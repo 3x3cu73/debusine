@@ -16,6 +16,7 @@ Documentation for Developers
    :caption: Contents:
 
    devel/design
+   devel/ontology
    devel/contributing
 
 Indices and tables
