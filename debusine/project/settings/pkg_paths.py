@@ -1,4 +1,5 @@
-"""Override path-related settings to use system wide paths.
+"""
+Override path-related settings to use system wide paths.
 
 The paths indicated in this file are those setup by the official Debian
 package.
