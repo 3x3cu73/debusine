@@ -331,6 +331,8 @@ LOGGING = {
 # The fully qualified domain name for the Debusine deployment
 DEBUSINE_FQDN = socket.getfqdn()
 
+# A default contact email
+DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
 
 # The lambda functions are evaluated at the end of the settings import
 # logic. They provide default values to settings which have not yet been
