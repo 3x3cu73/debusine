@@ -17,7 +17,6 @@ __all__ = [
     'INTERNAL_IPS',
     'MIDDLEWARE',
     'SITE_URL',
-    'TEMPLATES',
     'XHR_SIMULATED_DELAY',
 ]
 
@@ -34,15 +33,6 @@ CACHES = {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
     }
 }
-
-TEMPLATES = defaults.TEMPLATES.copy()
-TEMPLATES[0] = TEMPLATES[0].copy()
-TEMPLATES[0]['OPTIONS'] = TEMPLATES[0]['OPTIONS'].copy()
-TEMPLATES[0]['OPTIONS']['loaders'] = TEMPLATES[0]['OPTIONS']['loaders'].copy()
-TEMPLATES[0]['OPTIONS']['loaders'] = [
-    'django.template.loaders.filesystem.Loader',
-    'django.template.loaders.app_directories.Loader',
-]
 
 XHR_SIMULATED_DELAY = 0.5
 
