@@ -1,4 +1,6 @@
-image: 'debian:buster'
+# image: 'debian:buster'
+# Until we have Django 2.2 in buster-backports...
+image: 'debian:sid'
 
 before_script:
   - apt-get update

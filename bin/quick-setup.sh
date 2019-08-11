@@ -25,10 +25,10 @@ if ! dpkg-query -W $packages >/dev/null; then
     sudo apt install $packages
 fi
 version=$(dpkg-query -W -f'${Version}' python3-django)
-if dpkg --compare-versions $version lt 1:1.11; then
-    echo "WARNING: you need python3-django >= 1:1.11"
-    echo "Trying to install it from stretch-backports"
-    sudo apt install python3-django/stretch-backports
+if dpkg --compare-versions $version lt 2:2.2; then
+    echo "WARNING: you need python3-django >= 2:2.2"
+    echo "Trying to install it from buster-backports"
+    sudo apt install python3-django/buster-backports
 fi
 
 echo ">>> Installing a configuration file"
