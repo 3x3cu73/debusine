@@ -6,9 +6,10 @@ before_script:
   - apt-get update
   # Runtime dependencies
   - apt-get -y install python3-django
-  - apt-get -y install python3-requests python3-django-jsonfield python3-debian python3-django-debug-toolbar
+  - apt-get -y install python3-requests python3-debian python3-django-debug-toolbar
+  - apt-get -y install postgresql postgresql-client python3-psycopg2
   # Test dependencies
-  - apt-get -y install python3-coverage python3-selenium chromium-driver xvfb python3-pip postgresql postgresql-client python3-psycopg2
+  - apt-get -y install python3-coverage python3-selenium chromium-driver xvfb python3-pip
   # Dependencies to build docs
   - apt-get -y install make python3-sphinx python3-sphinx-rtd-theme
   - export LANG=C
@@ -26,7 +27,6 @@ unit-tests:
     - su - postgres -c "createuser -d root"
     - python3 -m coverage erase
     - python3 -m coverage run -p ./manage.py test debusine
-    - USE_PG=1 python3 -m coverage run -p ./manage.py test debusine
     - python3 -m coverage combine
     - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
     - service postgresql stop || true

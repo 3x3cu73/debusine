@@ -192,6 +192,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'debusine.artifacts',
 ]
 
 # Password validation

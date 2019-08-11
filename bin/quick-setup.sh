@@ -19,7 +19,7 @@ if [ ! -e debusine/project/settings/local.py.sample ]; then
 fi
 
 echo ">>> Ensuring we have the required packages"
-packages="python3-django python3-requests python3-django-jsonfield python3-django-debug-toolbar python3-debian python3-yaml python3-selenium chromium-driver"
+packages="python3-django python3-requests python3-django-debug-toolbar python3-debian python3-yaml python3-selenium chromium-driver postgresql"
 if ! dpkg-query -W $packages >/dev/null; then
     echo ">>> Installing the required packages with “sudo apt install”"
     sudo apt install $packages
@@ -33,6 +33,12 @@ fi
 
 echo ">>> Installing a configuration file"
 cp debusine/project/settings/local.py.sample debusine/project/settings/local.py
+
+echo ">>> Configuring postgresql user and databases"
+sudo -u postgres createuser -d $USER || true
+if ! sudo -u postgres psql -A -l | grep -q '^debusine|'; then
+    sudo -u postgres createdb -O $USER -E UTF8 debusine
+fi
 
 # echo ">>> Downloading a pre-built sample database file"
 # Note: when https://gitlab.com/gitlab-org/gitlab-ce/issues/45697 will be

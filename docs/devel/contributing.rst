@@ -73,7 +73,11 @@ Usual workflow
        $ bin/quick-setup.sh
        
      It will install required packages with apt and put a sample
-     configuration file in place.
+     configuration file in place. It will also create a user
+     and two databases in PostgreSQL. The user will be named
+     after your current Unix user and will own the new databases
+     so that it can connect to the newly created databases without any
+     other authentication.
 
   5. Start a local test server::
 
@@ -95,8 +99,9 @@ Usual workflow
 
        $ tox
 
-     This basically runs ``./manage.py test django_email_accounts
-     distro_tracker`` with multiple versions of Django and Python.
+     This basically runs ``./manage.py test`` with multiple versions of
+     Django and Python. It also ensures that you respected our coding
+     conventions. If you get errors, make sure to fix them.
 
      .. note::
         If you get errors like ``OSError: [Errno 38] Function not
