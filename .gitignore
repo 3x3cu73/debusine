@@ -10,6 +10,8 @@
 .ropeproject
 MANIFEST
 
+data/
+
 debusine/project/settings/local.py
 
 docs/_build/
