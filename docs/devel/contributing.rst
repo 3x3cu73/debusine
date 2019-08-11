@@ -58,7 +58,7 @@ Usual workflow
      help on how to fork a project
      <https://salsa.debian.org/help/gitlab-basics/fork-project.md>`_.
 
-  3. Clone distro-tracker locally::
+  3. Clone debusine locally::
 
        $ git clone git@salsa.debian.org:your-account-guest/debusine.git
 
@@ -237,11 +237,11 @@ Write access to the git repository
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 `Project (and Debian QA group) members
-<https://salsa.debian.org/qa/distro-tracker/project_members>`_ have write
+<https://salsa.debian.org/qa/debusine/project_members>`_ have write
 access to the main git repository. They can thus clone the repository
 with this URL::
 
-   $ git clone git@salsa.debian.org:qa/distro-tracker.git
+   $ git clone git@salsa.debian.org:qa/debusine.git
 
 From there they can push their changes directly. They are however free to
 use a fork and request review anyway when they prefer.
