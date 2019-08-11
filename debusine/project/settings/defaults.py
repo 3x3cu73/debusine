@@ -85,12 +85,11 @@ import socket
 from os.path import dirname
 
 import django
-from django.contrib.messages import constants as message_constants
 from django.core.exceptions import ImproperlyConfigured
 
 
-if django.VERSION < (1, 11):
-    raise ImproperlyConfigured("Debusine needs Django >= 1.11")
+if django.VERSION < (2, 2):
+    raise ImproperlyConfigured("Debusine needs Django >= 2.2")
 
 # Django's debug mode, never enable this in production
 DEBUG = False
@@ -153,10 +152,10 @@ TEMPLATES = [
             'context_processors': [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
-                #'django.template.context_processors.i18n',
-                #'django.template.context_processors.media',
-                #'django.template.context_processors.static',
-                #'django.template.context_processors.tz',
+                # 'django.template.context_processors.i18n',
+                # 'django.template.context_processors.media',
+                # 'django.template.context_processors.static',
+                # 'django.template.context_processors.tz',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -175,11 +174,11 @@ MIDDLEWARE = [
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-#AUTHENTICATION_BACKENDS = [
+# AUTHENTICATION_BACKENDS = [
 #    'django_email_accounts.auth.UserEmailBackend',
-#]
+# ]
 #
-#AUTH_USER_MODEL = 'accounts.User'
+# AUTH_USER_MODEL = 'accounts.User'
 
 ROOT_URLCONF = 'debusine.project.urls'
 
@@ -199,16 +198,20 @@ INSTALLED_APPS = [
 # https://docs.djangoproject.com/en/2.2/ref/settings/#auth-password-validators
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        'NAME': ('django.contrib.auth.password_validation.'
+                 'UserAttributeSimilarityValidator'),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'NAME': ('django.contrib.auth.password_validation.'
+                 'MinimumLengthValidator'),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        'NAME': ('django.contrib.auth.password_validation.'
+                 'CommonPasswordValidator'),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        'NAME': ('django.contrib.auth.password_validation.'
+                 'NumericPasswordValidator'),
     },
 ]
 
