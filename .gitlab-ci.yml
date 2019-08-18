@@ -62,7 +62,11 @@ pages:
     paths:
       - public
   only:
-    - master
+    refs:
+      - master
+    variables:
+      # Don't generate the documentation in random forks
+      - $CI_PROJECT_PATH == "qa/debusine" || $CI_PROJECT_PATH == "hertzog/debusine"
   except:
     - schedules
 
