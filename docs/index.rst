@@ -15,6 +15,8 @@ Documentation for Developers
    :maxdepth: 2
    :caption: Contents:
 
+   devel/why
+   devel/goals
    devel/design
    devel/ontology
    devel/contributing
