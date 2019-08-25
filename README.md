@@ -15,9 +15,13 @@ It aims to be flexible enough to handle:
 - many of the time-consuming tasks that are run by Distro Tracker and
   other QA tools
 
+## Why this project?
+
+Have a look at [the dedicated page in the documentation](https://hertzog.pages.debian.net/debusine/devel/why.html).
+
 ## Documentation
 
-The [documentation](https://qa.pages.debian.net/debusine/) always
+The [documentation](https://hertzog.pages.debian.net/debusine/) always
 matches what's in the git repository's master branch.
 
 Otherwise you can generate the documentation yourself by doing `make html`
@@ -28,7 +32,7 @@ in the docs subdirectory of the debusine git repository.
 ### How to contribute
 
 Have a look at the ["Contributing"
-section](https://qa.pages.debian.net/debusine/devel/contributing.html) of the
+section](https://hertzog.pages.debian.net/debusine/devel/contributing.html) of the
 documentation.
 
 ### Contact information
