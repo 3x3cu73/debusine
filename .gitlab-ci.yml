@@ -66,7 +66,7 @@ pages:
       - master
     variables:
       # Don't generate the documentation in random forks
-      - $CI_PROJECT_PATH == "qa/debusine" || $CI_PROJECT_PATH == "hertzog/debusine"
+      - $CI_PROJECT_PATH == "freexian-team/debusine"
   except:
     - schedules
 
