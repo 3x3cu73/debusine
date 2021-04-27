@@ -45,7 +45,7 @@ infrastructure is aging and that the idea of PPA in Debian has been
 stalled precisely for this reason and the lack of persons willing to
 hack on it. Then you remember of all the archive rebuilds that have
 been done on Amazon AWS without using buildd/wanna-build and you decide
-that debusine ough to be a replacement for wanna-build and the buildd
+that debusine ought to be a replacement for wanna-build and the buildd
 network, and that it will be cloud-friendly so that it's easy
 to do archive rebuild with some special tweaks.
 
