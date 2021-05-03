@@ -17,27 +17,22 @@ It aims to be flexible enough to handle:
 
 ## Why this project?
 
-Have a look at [the dedicated page in the documentation](https://rhertzog.gitlab.io/debusine/devel/why.html).
+Have a look at [the dedicated page in the documentation](https://freexian-team.pages.debian.net/debusine/devel/why.html).
 
 ## Documentation
 
-The [documentation](https://rhertzog.gitlab.io/debusine/) always
+The [documentation](https://freexian-team.pages.debian.net/debusine/) always
 matches what's in the git repository's master branch.
 
 Otherwise you can generate the documentation yourself by doing `make html`
 in the docs subdirectory of the debusine git repository.
-
-NOTE: The documentation should be hosted in
-https://freexian-team.pages.debian.net/debusine/ but until
-[this issue](https://salsa.debian.org/salsa/support/-/issues/256) is fixed
-it will be hosted in https://rhertzog.gitlab.io/debusine/.
 
 ## Interacting with the project
 
 ### How to contribute
 
 Have a look at the ["Contributing"
-section](https://rhertzog.gitlab.io/debusine/devel/contributing.html) of the
+section](https://freexian-team.pages.debian.net/debusine/devel/contributing.html) of the
 documentation.
 
 ### Contact information
