@@ -79,7 +79,7 @@ dedicated workers. They consume artifacts as input and generate artifacts
 as output. The generated artifacts automatically have *built-using*
 relationships linking to the artifacts used as input.
 
-Tasks can required specific features from the workers on which it will
+Tasks can require specific features from the workers on which it will
 run. This will be used to ensure things like:
 
 * architecture selection (when managing builders on different
