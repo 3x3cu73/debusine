@@ -14,6 +14,7 @@ import tempfile
 import uuid
 
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.test import TestCase
 
 from debusine.artifacts.models import Artifact, File
@@ -54,14 +55,18 @@ class FileTests(TestCase):
         return a
 
     @classmethod
-    def get_sample_file(cls):
+    def get_sample_file(cls, artifact=None, name='sample.txt',
+                        url='http://example.net/sample.txt',
+                        path='', size=1234):
         """Return a valid ``File`` model instance."""
+        if artifact is None:
+            artifact = cls.get_new_artifact()
         return File(
-            artifact=cls.get_new_artifact(),
-            name='sample.txt',
-            url='http://example.net/sample.txt',
-            path='',
-            size=1234,
+            artifact=artifact,
+            name=name,
+            url=url,
+            path=path,
+            size=size,
         )
 
     def test_default_values_of_fields(self):
@@ -133,3 +138,25 @@ class FileTests(TestCase):
         os.unlink(tf.name)
 
         self.assertEqual(f.size, len(data))
+
+    def test_ensure_artifact_filename_is_unique(self):
+        """For each artifact, filename of associated Files must be unique."""
+        a = self.get_new_artifact()
+
+        f1 = self.get_sample_file(artifact=a, name='duplicate-name')
+        f1.save()
+        f2 = self.get_sample_file(artifact=a, name='duplicate-name')
+
+        with self.assertRaises(IntegrityError):
+            f2.save()
+
+    def test_artifact_with_multiple_files(self):
+        """Each artifact can have multiple files with different names."""
+        a = self.get_new_artifact()
+
+        f1 = self.get_sample_file(artifact=a, name='file-1')
+        f1.save()
+        f2 = self.get_sample_file(artifact=a, name='file-2')
+        f2.save()
+        f3 = self.get_sample_file(artifact=a, name='file-3')
+        f3.save()

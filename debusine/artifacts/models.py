@@ -48,6 +48,9 @@ class File(models.Model):
     A file is always associated to a single artifact.
     """
 
+    class Meta:
+        unique_together = ('artifact', 'name')
+
     artifact = models.ForeignKey(Artifact, on_delete=models.CASCADE)
     name = models.CharField(max_length=400)
     url = models.URLField(max_length=500, blank=True)
