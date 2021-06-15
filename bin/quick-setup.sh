@@ -13,7 +13,7 @@ if [ -e data/debusine.sqlite ]; then
 fi
 
 if [ ! -e debusine/project/settings/local.py.sample ]; then
-    echo "ERROR: are you at the root of the debusine repository?"
+    echo "ERROR: are you at the root of the debusine repository?" >&2
     echo "USAGE: ./bin/$0"
     exit 1
 fi
@@ -24,12 +24,22 @@ if ! dpkg-query -W $packages >/dev/null; then
     echo ">>> Installing the required packages with “sudo apt install”"
     sudo apt install $packages
 fi
-version=$(dpkg-query -W -f'${Version}' python3-django)
-if dpkg --compare-versions $version lt 2:2.2; then
-    echo "WARNING: you need python3-django >= 2:2.2"
-    echo "Trying to install it from buster-backports"
-    sudo apt install python3-django/buster-backports
-fi
+
+verify_minimum_package_version() {
+    package_name="$1"
+    minimum_version="$2"
+
+    installed_version=$(dpkg-query -W -f'${Version}' "$package_name")
+
+    if dpkg --compare-versions "$installed_version" lt "$minimum_version"; then
+        echo "ERROR: you need $package_name >= $minimum_version" >&2
+        exit 1
+    fi
+}
+
+verify_minimum_package_version python3-django 2:3.2
+verify_minimum_package_version python3-asgiref 3.3.1-1
+verify_minimum_package_version python3-django-debug-toolbar 1:3.2.1-1
 
 echo ">>> Installing a configuration file"
 cp debusine/project/settings/local.py.sample debusine/project/settings/local.py
@@ -51,3 +61,4 @@ fi
 #    echo "ERROR: unable to find sample database url (bin/sample-database-url returned nothing)"
 #    exit 1
 # fi
+

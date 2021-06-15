@@ -87,8 +87,8 @@ import django
 from django.core.exceptions import ImproperlyConfigured
 
 
-if django.VERSION < (2, 2):
-    raise ImproperlyConfigured("Debusine needs Django >= 2.2")
+if django.VERSION < (3, 2):
+    raise ImproperlyConfigured("Debusine needs Django >= 3.2")
 
 # Django's debug mode, never enable this in production
 DEBUG = False
@@ -125,6 +125,8 @@ MEDIA_URL = '/media/'
 # URL prefix for static files.
 # Example: "http://example.com/static/", "http://static.example.com/"
 STATIC_URL = '/static/'
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # List of finder classes that know how to find static files in
 # various locations.

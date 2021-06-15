@@ -12,7 +12,6 @@
 import os.path
 import uuid
 
-from django.contrib.postgres.fields import JSONField
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -36,11 +35,10 @@ class Artifact(models.Model):
     those files.
     """
 
-    id = models.BigAutoField(primary_key=True)  # noqa
     kind = models.CharField(max_length=200,
                             verbose_name='Type of the artifact')
     name = models.SlugField(max_length=400, default=random_uuid)
-    data = JSONField(default=dict, blank=True)
+    data = models.JSONField(default=dict, blank=True)
 
 
 class File(models.Model):
@@ -50,7 +48,6 @@ class File(models.Model):
     A file is always associated to a single artifact.
     """
 
-    id = models.BigAutoField(primary_key=True)  # noqa
     artifact = models.ForeignKey(Artifact, on_delete=models.CASCADE)
     name = models.CharField(max_length=400)
     url = models.URLField(max_length=500, blank=True)
