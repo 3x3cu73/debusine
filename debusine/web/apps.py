@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2021 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,8 +7,12 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Administrative interface for the artifacts application."""
+"""Django Application Configuration for the artifacts application"""
 
-# from django.contrib import admin
+from django.apps import AppConfig
 
-# Register your models here.
+
+class WebConfig(AppConfig):
+    """Django's AppConfig for the web application"""
+
+    name = 'debusine.web'

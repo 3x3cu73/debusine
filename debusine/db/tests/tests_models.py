@@ -17,7 +17,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import TestCase
 
-from debusine.artifacts.models import Artifact, File
+from debusine.db.models import Artifact, File
 
 
 class ArtifactTests(TestCase):

@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2019-2021 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -6,13 +6,9 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
+"""
+The `db` application, part of Debusine.
 
-"""Django Application Configuration for the artifacts application"""
-
-from django.apps import AppConfig
-
-
-class ArtifactsConfig(AppConfig):
-    """Django's AppConfig for the artifacts application"""
-
-    name = 'debusine.artifacts'
+This Python library hosts the Django models used to persistently
+store the debusine data.
+"""

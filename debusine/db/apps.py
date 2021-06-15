@@ -6,10 +6,13 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""
-The `artifacts` application, part of Debusine.
 
-This application is the core of the debusine project since it handles
-the `Artifact` data model used to store all the files, those submitted
-as input and those generated as output.
-"""
+"""Django Application Configuration for the artifacts application"""
+
+from django.apps import AppConfig
+
+
+class DbConfig(AppConfig):
+    """Django's AppConfig for the db application"""
+
+    name = 'debusine.db'
