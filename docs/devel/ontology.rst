@@ -177,9 +177,11 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by a dictionnary with the following
   possible keys:
+
   * ``sources_list``: a single-line for an APT's sources.list file
   * ``authentication_key`` (optional): the ascii-armored public key used to
     authenticate the repository
+
 * ``host_architecture`` (required): the architecture that we want to build
   for, it defines the architecture of the resulting architecture-specific
   .deb (if any)
@@ -191,9 +193,11 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``build_components`` (optional, defaults to ``any``): space separated
   list that can contain the following 3 words (cf ``dpkg-buildpackage
   --build=any,all,source``):
+
   * ``any``: enables build of architecture-specific .deb
   * ``all``: enables build of architecture-independant .deb
   * ``source``: enables build of the source package (.dsc)
+
 * ``build_profiles``: space separated list of build profiles to enable
   during package build (cf ``dpkg-buildpackage --build-profiles``)
 * ``build_options``: value of ``DEB_BUILD_OPTIONS`` during build
