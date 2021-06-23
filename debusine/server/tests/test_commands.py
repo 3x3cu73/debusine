@@ -1,0 +1,123 @@
+# Copyright 2021 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Tests for the management command of tokens application."""
+import io
+import sys
+from io import StringIO
+
+from django.core.management import CommandError, call_command
+from django.test import TestCase
+
+from debusine.db.models import Token
+
+
+class TokenCommandTests(TestCase):
+    """Unit tests of the Token related commands."""
+
+    @classmethod
+    def _call_command(cls, *args):
+        stdout = StringIO()
+        stderr = StringIO()
+
+        call_command(
+            *args,
+            stdout=stdout,
+            stderr=stderr,
+        )
+
+        return stdout.getvalue(), stderr.getvalue()
+
+    def test_create_token(self):
+        """create-token creates a new token and prints the key on stdout."""
+        stdout, stderr = self._call_command('create-token', 'james')
+
+        token = Token.objects.first()
+
+        self.assertEqual(stdout, f'{token.key}\n')
+
+    def test_remove_tokens(self):
+        """remove-tokens deletes the token and prints the deleted key."""
+        token = Token.objects.create()
+
+        stdout, stderr = self._call_command('remove-tokens',
+                                            '--yes',
+                                            '--token',
+                                            token.key)
+
+        self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
+        self.assertTrue(token.key in stdout)
+
+    def test_remove_tokens_no_tokens(self):
+        """remove-tokens returns exit code 1 and prints error message."""
+        with self.assertRaises(CommandError):
+            stdout, stderr = self._call_command(
+                'remove-tokens',
+                '--token',
+                '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9')
+
+            self.assertEqual(
+                'There are no tokens to be removed\n',
+                stderr)
+
+    def test_remove_tokens_no_tokens_force(self):
+        """remove-tokens returns exit code 0 and prints error message."""
+        stdout, stderr = self._call_command(
+            'remove-tokens',
+            '--force',
+            '--token',
+            '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc93d099b9a38aa2')
+
+        self.assertEqual(
+            'There are no tokens to be removed\n',
+            stdout)
+
+    def test_remove_tokens_confirmation(self):
+        """remove-tokens doesn't delete the token (user does not confirm)."""
+        token = Token.objects.create()
+
+        sys.stdin = io.StringIO('N')
+
+        self._call_command(
+            'remove-tokens',
+            '--token',
+            token.key)
+
+        self.assertEqual(Token.objects.filter(key=token.key).count(), 1)
+
+    def test_remove_tokens_confirmed(self):
+        """remove-tokens delete the token (confirmed by the user)."""
+        token = Token.objects.create()
+
+        sys.stdin = io.StringIO('y')
+
+        self._call_command(
+            'remove-tokens',
+            '--token',
+            token.key)
+
+        self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
+
+    def test_list_tokens_no_filtering(self):
+        """list-tokens print the token key."""
+        token = Token.objects.create()
+
+        stdout, stderr = self._call_command('list-tokens')
+
+        self.assertTrue(token.key in stdout)
+
+    def test_list_tokens_filtered_by_owner(self):
+        """list-tokens print the correct filtered owners."""
+        token_john = Token.objects.create(owner='John')
+        token_bev = Token.objects.create(owner='Bev')
+
+        stdout, stderr = self._call_command('list-tokens', '--owner', 'John')
+
+        self.assertTrue(token_john.key in stdout)
+        self.assertFalse(token_bev.key in stdout)
