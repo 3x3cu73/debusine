@@ -194,6 +194,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'debusine.db',
+    'debusine.server',
 ]
 
 # Password validation

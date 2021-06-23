@@ -10,10 +10,12 @@
 """Data models for the artifacts application."""
 
 import os.path
+import secrets
 import uuid
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxLengthValidator, MinLengthValidator, \
+    MinValueValidator
 from django.db import models
 
 
@@ -77,3 +79,65 @@ class File(models.Model):
         if self.size is None and self.path and os.path.exists(self.path):
             self.size = os.path.getsize(self.path)
         super(File, self).save()
+
+
+class TokenManager(models.Manager):
+    """Add filtering methods."""
+
+    def get_tokens(self, owner=None, key=None):
+        """
+        Return all the tokens filtered by a specific owner and/or token.
+
+        To avoid filtering by owner or token set them to None
+        """
+        tokens = self.all()
+
+        if owner:
+            tokens = tokens.filter(owner=owner)
+
+        if key:
+            tokens = tokens.filter(key=key)
+
+        return tokens
+
+
+class Token(models.Model):
+    """
+    Database model of a token.
+
+    A token contains a key and other related data. It's used as a shared
+    key between debusine server and clients (workers).
+
+    This token model is very similar to rest_framework.authtoken.models.Token.
+    The bigger difference is that debusine's token's owner is plain text,
+    the rest_framework owner is a OneToOne foreign key to a user.
+    """
+
+    key = models.CharField(max_length=64, unique=True,
+                           verbose_name='Hexadecimal key, length is 64 chars',
+                           validators=[MaxLengthValidator(64),
+                                       MinLengthValidator(64)]
+                           )
+    owner = models.CharField(max_length=150,
+                             verbose_name='Owner, for traceability')
+    comment = models.CharField(max_length=100, default='',
+                               verbose_name='Reason that this token was created'
+                               )
+    created = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        """Save the token. If key is empty it generates a key."""
+        if not self.key:
+            self.key = self._generate_key()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        """Return key of the model."""
+        return self.key
+
+    @classmethod
+    def _generate_key(cls):
+        """Create and return a key."""
+        return secrets.token_hex(32)
+
+    objects = TokenManager()

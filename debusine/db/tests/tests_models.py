@@ -17,7 +17,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import TestCase
 
-from debusine.db.models import Artifact, File
+from debusine.db.models import Artifact, File, Token
 
 
 class ArtifactTests(TestCase):
@@ -160,3 +160,64 @@ class FileTests(TestCase):
         f2.save()
         f3 = self.get_sample_file(artifact=a, name='file-3')
         f3.save()
+
+
+class TokenTests(TestCase):
+    """Unit tests of the ``Token`` model."""
+
+    def test_save(self):
+        """The model creates a Token.key on save or keeps it if it existed."""
+        token = Token.objects.create(owner='John')
+
+        self.assertIsNotNone(token.id)
+        self.assertEqual(len(token.key), 64)
+
+        key = token.key
+        token.save()
+        self.assertEqual(token.key, key)
+
+
+class TokenManagerTests(TestCase):
+    """Unit tests for the ``TokenManager`` class."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Test data used by all the tests."""
+        cls.token_john = Token.objects.create(owner='John')
+        cls.token_bev = Token.objects.create(owner='Bev')
+
+    def test_get_tokens_all(self):
+        """get_tokens returns all the tokens if no filter is applied."""
+        self.assertListEqual(
+            list(Token.objects.get_tokens().order_by('owner')),
+            [self.token_bev, self.token_john])
+
+    def test_get_tokens_by_owner(self):
+        """get_tokens returns the correct tokens when filtering by owner."""
+        self.assertListEqual(list(Token.objects.get_tokens(owner='John')),
+                             [self.token_john])
+        self.assertListEqual(list(Token.objects.get_tokens(owner='Bev')),
+                             [self.token_bev])
+        self.assertListEqual(list(Token.objects.get_tokens(owner='Someone')),
+                             [])
+
+    def test_get_tokens_by_key(self):
+        """get_tokens returns the correct tokens when filtering by key."""
+        self.assertListEqual(
+            list(Token.objects.get_tokens(key=self.token_john.key)),
+            [self.token_john])
+        self.assertListEqual(
+            list(Token.objects.get_tokens(key='non-existing-key')),
+            [])
+
+    def test_get_tokens_by_key_owner_empty(self):
+        """
+        get_tokens returns nothing if using a key and owner of different keys.
+
+        Key for the key parameter or owner for the owner parameter exist
+        but are for different tokens.
+        """
+        self.assertListEqual(
+            list(Token.objects.get_tokens(key=self.token_john.key,
+                                          owner=self.token_bev.owner)),
+            [])
