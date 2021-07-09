@@ -10,10 +10,18 @@ before_script:
   - apt-get -y install postgresql postgresql-client python3-psycopg2
   - apt-get -y -t experimental install python3-django
   # Test dependencies
-  - apt-get -y install python3-coverage python3-selenium chromium-driver xvfb python3-pip
+  - apt-get -y install python3-coverage python3-selenium chromium-driver xvfb python3-pip black
   # Dependencies to build docs
   - apt-get -y install make python3-sphinx python3-sphinx-rtd-theme
   - export LANG=C
+
+black:
+  script:
+    - black --line-length 80 --skip-string-normalization --check --diff debusine/
+  # Until we have reformatted everything
+  allow_failure: true
+  except:
+    - schedules
 
 flake8:
   script:
