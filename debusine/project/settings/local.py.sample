@@ -8,7 +8,7 @@ overrides on top of those type-of-installation-specific settings.
 """
 # Load the selected configuration (selected.py is a symlink to preferred config)
 
-from . imports defaults
+from . import defaults
 from .selected import *
 
 ## Add your custom settings here
