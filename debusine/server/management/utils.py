@@ -9,20 +9,21 @@
 
 """Utility methods used by management."""
 
-
-import csv
+from tabulate import tabulate
 
 
 def print_tokens(stdout, tokens, *, verbose):
     """Print @p tokens to @p stdout. If @p verbose prints the total number."""
-    csvwriter = csv.writer(stdout, delimiter=' ')
+    headers = ['Token', 'Owner', 'Created', 'Enabled', 'Comment']
+    table = []
 
     for token in tokens.order_by('owner'):
-        created_at = token.created_at.isoformat()
-        csvwriter.writerow([token.key,
-                            token.owner,
-                            created_at,
-                            token.comment])
+        table.append([token.key,
+                      token.owner,
+                      token.created_at.isoformat(),
+                      token.comment])
+
+    stdout.write(tabulate(table, headers))
 
     if verbose:
         stdout.write()
