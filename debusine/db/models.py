@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Data models for the artifacts application."""
+"""Data models for the db application."""
 
 import os.path
 import secrets
@@ -82,7 +82,7 @@ class File(models.Model):
 
 
 class TokenManager(models.Manager):
-    """Add filtering methods."""
+    """Manager for Token model."""
 
     def get_tokens(self, owner=None, key=None):
         """

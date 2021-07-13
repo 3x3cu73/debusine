@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Base of all the CLI commands available under "debusine-admin" command."""
+"""debusine-admin command to create tokens."""
 
 from django.core.management.base import BaseCommand
 
