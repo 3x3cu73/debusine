@@ -14,8 +14,9 @@ from io import StringIO
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
+from django.utils import timezone
 
-from debusine.db.models import Token
+from debusine.db.models import Token, Worker
 
 
 def _call_command(*args):
@@ -121,3 +122,54 @@ class TokenCommandTests(TestCase):
 
         self.assertTrue(token_john.key in stdout)
         self.assertFalse(token_bev.key in stdout)
+
+
+class ListWorkersCommandTests(TestCase):
+    """Test for listing workers."""
+
+    def test_list_workers_connected(self):
+        """
+        List worker command prints worker information.
+
+        The worker is connected.
+        """
+        token = Token.objects.create()
+
+        worker_1 = Worker.objects.create(
+            name='recent-ping',
+            registered_at=timezone.now(),
+            connected_at=timezone.now(),
+            token=token
+        )
+        stdout, stderr = _call_command('list-workers')
+
+        self.assertIn(worker_1.name, stdout)
+        self.assertIn(worker_1.registered_at.isoformat(), stdout)
+        self.assertIn(worker_1.connected_at.isoformat(), stdout)
+        self.assertIn(token.key, stdout)
+        self.assertIn('Number of workers: 1', stdout)
+
+    def test_list_workers_not_connected(self):
+        """
+        List worker command prints worker information
+
+        The worker is not connected.
+        """
+        token = Token.objects.create()
+
+        worker_1 = Worker.objects.create(
+            name='recent-ping',
+            registered_at=timezone.now(),
+            token=token
+        )
+        stdout, stderr = _call_command('list-workers')
+
+        registered_at = worker_1.registered_at.isoformat()
+
+        self.assertIn(worker_1.name, stdout)
+        self.assertIn(registered_at, stdout)
+
+        # Connected column has a "-"
+        self.assertIn(registered_at + '  -', stdout)
+        self.assertIn(token.key, stdout)
+        self.assertIn('Number of workers: 1', stdout)
