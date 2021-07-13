@@ -18,10 +18,10 @@ def print_tokens(stdout, tokens, *, verbose):
     csvwriter = csv.writer(stdout, delimiter=' ')
 
     for token in tokens.order_by('owner'):
-        created = token.created.isoformat()
+        created_at = token.created_at.isoformat()
         csvwriter.writerow([token.key,
                             token.owner,
-                            created,
+                            created_at,
                             token.comment])
 
     if verbose:
