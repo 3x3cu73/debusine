@@ -183,29 +183,29 @@ class TokenManagerTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Test data used by all the tests."""
-        cls.token_john = Token.objects.create(owner='John')
-        cls.token_bev = Token.objects.create(owner='Bev')
+        cls._token_john = Token.objects.create(owner='John')
+        cls._token_bev = Token.objects.create(owner='Bev')
 
     def test_get_tokens_all(self):
         """get_tokens returns all the tokens if no filter is applied."""
         self.assertListEqual(
             list(Token.objects.get_tokens().order_by('owner')),
-            [self.token_bev, self.token_john])
+            [self._token_bev, self._token_john])
 
     def test_get_tokens_by_owner(self):
         """get_tokens returns the correct tokens when filtering by owner."""
         self.assertListEqual(list(Token.objects.get_tokens(owner='John')),
-                             [self.token_john])
+                             [self._token_john])
         self.assertListEqual(list(Token.objects.get_tokens(owner='Bev')),
-                             [self.token_bev])
+                             [self._token_bev])
         self.assertListEqual(list(Token.objects.get_tokens(owner='Someone')),
                              [])
 
     def test_get_tokens_by_key(self):
         """get_tokens returns the correct tokens when filtering by key."""
         self.assertListEqual(
-            list(Token.objects.get_tokens(key=self.token_john.key)),
-            [self.token_john])
+            list(Token.objects.get_tokens(key=self._token_john.key)),
+            [self._token_john])
         self.assertListEqual(
             list(Token.objects.get_tokens(key='non-existing-key')),
             [])
@@ -218,6 +218,6 @@ class TokenManagerTests(TestCase):
         but are for different tokens.
         """
         self.assertListEqual(
-            list(Token.objects.get_tokens(key=self.token_john.key,
-                                          owner=self.token_bev.owner)),
+            list(Token.objects.get_tokens(key=self._token_john.key,
+                                          owner=self._token_bev.owner)),
             [])
