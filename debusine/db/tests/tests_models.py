@@ -16,8 +16,9 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import TestCase
+from django.utils import timezone
 
-from debusine.db.models import Artifact, File, Token
+from debusine.db.models import Artifact, File, Token, Worker
 
 
 class ArtifactTests(TestCase):
@@ -221,3 +222,92 @@ class TokenManagerTests(TestCase):
             list(Token.objects.get_tokens(key=self._token_john.key,
                                           owner=self._token_bev.owner)),
             [])
+
+
+class WorkerManagerTests(TestCase):
+    """Tests for the WorkerManager."""
+
+    def test_connected(self):
+        """WorkerManager.connected() return the connected Workers."""
+        worker_connected = Worker.objects.create(
+            name='connected-worker',
+            registered_at=timezone.now(),
+            connected_at=timezone.now(),
+            token=Token.objects.create()
+        )
+
+        Worker.objects.create(
+            name='not-connected-worker',
+            registered_at=timezone.now(),
+            token=Token.objects.create()
+        )
+
+        self.assertListEqual(list(Worker.objects.connected()),
+                             [worker_connected])
+
+    def test_create_with_fqdn_new_fqdn(self):
+        """WorkerManager.create_with_fqdn() return a worker."""
+        token = Token.objects.create()
+        worker = Worker.objects.create_with_fqdn('a-new-and-unique-name',
+                                                 token=token)
+
+        self.assertEqual(worker.name, 'a-new-and-unique-name')
+        self.assertEqual(worker.token, token)
+        self.assertIsNotNone(worker.pk)
+
+    def test_create_with_fqdn_duplicate_fqdn(self):
+        """WorkerManager.create_with_fqdn() return a worker.
+
+        The name ends with -2 because 'connected-worker' is already used.
+        """
+        Worker.objects.create_with_fqdn('connected-worker',
+                                        token=Token.objects.create())
+
+        token = Token.objects.create()
+        worker = Worker.objects.create_with_fqdn('connected-worker',
+                                                 token=token)
+
+        self.assertEqual(worker.name, 'connected-worker-2')
+        self.assertEqual(worker.token, token)
+        self.assertIsNotNone(worker.pk)
+
+
+class WorkerTests(TestCase):
+    """Tests for the Worker model."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up the Worker for the tests."""
+        cls._worker = Worker.objects.create(
+            name='computer.lan',
+            registered_at=timezone.now(),
+            token=Token.objects.create()
+        )
+
+    def test_mark_connected(self):
+        """Test mark_connect method."""
+        time_before = timezone.now()
+        self.assertIsNone(self._worker.connected_at)
+
+        self._worker.mark_connected()
+
+        self.assertGreaterEqual(self._worker.connected_at, time_before)
+        self.assertLessEqual(self._worker.connected_at, timezone.now())
+
+    def test_mark_disconnected(self):
+        """Test mark_disconnected method."""
+        self._worker.mark_connected()
+
+        self.assertTrue(self._worker.connected())
+        self._worker.mark_disconnected()
+
+        self.assertFalse(self._worker.connected())
+        self.assertIsNone(self._worker.connected_at)
+
+    def test_connected(self):
+        """Test connected method."""
+        self.assertFalse(self._worker.connected())
+
+        self._worker.connected_at = timezone.now()
+
+        self.assertTrue(self._worker.connected())

@@ -17,6 +17,9 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator, \
     MinValueValidator
 from django.db import models
+from django.db.models import JSONField
+from django.utils import timezone
+from django.utils.text import slugify
 
 
 def random_uuid():
@@ -141,3 +144,63 @@ class Token(models.Model):
         return secrets.token_hex(32)
 
     objects = TokenManager()
+
+
+class WorkerManager(models.Manager):
+    """Manager for Worker model."""
+
+    def connected(self):
+        """Return connected workers."""
+        return Worker.objects.filter(connected_at__isnull=False)
+
+    def create_with_fqdn(self, fqdn, token):
+        """Return a new Worker with its name based on @p fqdn with @p token."""
+        name = Worker.generate_unique_name(fqdn)
+
+        return Worker.objects.create(name=name,
+                                     token=token,
+                                     registered_at=timezone.now())
+
+
+class Worker(models.Model):
+    """Database model of a worker."""
+
+    name = models.SlugField(unique=True,
+                            help_text='Human readable name of the worker '
+                                      'based on the FQDN')
+    registered_at = models.DateTimeField()
+    connected_at = models.DateTimeField(blank=True, null=True)
+    token = models.OneToOneField(Token, on_delete=models.PROTECT)
+    static_metadata = JSONField(default=dict, blank=True)
+    dynamic_metadata = JSONField(default=dict, blank=True)
+
+    @staticmethod
+    def generate_unique_name(name):
+        """Return a name not used in the database.
+
+        If @p name was not used returns @p name. Else it appends -2, -3, etc.
+        """
+        name_candidate = name_original = slugify(name.replace('.', '-'))
+
+        i = 1
+        while Worker.objects.filter(name=name_candidate).exists():
+            i += 1
+            name_candidate = '{}-{}'.format(name_original, i)
+
+        return name_candidate
+
+    def mark_disconnected(self):
+        """Update and save relevant Worker fields after disconnecting."""
+        self.connected_at = None
+        self.save()
+
+    def mark_connected(self):
+        """Update and save relevant Worker fields after connecting."""
+        self.connected_at = timezone.now()
+        self.save()
+
+    def connected(self):
+        """Return True if the Worker is connected."""
+        return self.connected_at is not None
+
+    objects = WorkerManager()
