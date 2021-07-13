@@ -18,25 +18,25 @@ from django.test import TestCase
 from debusine.db.models import Token
 
 
+def _call_command(*args):
+    stdout = StringIO()
+    stderr = StringIO()
+
+    call_command(
+        *args,
+        stdout=stdout,
+        stderr=stderr,
+    )
+
+    return stdout.getvalue(), stderr.getvalue()
+
+
 class TokenCommandTests(TestCase):
     """Unit tests of the Token related commands."""
 
-    @classmethod
-    def _call_command(cls, *args):
-        stdout = StringIO()
-        stderr = StringIO()
-
-        call_command(
-            *args,
-            stdout=stdout,
-            stderr=stderr,
-        )
-
-        return stdout.getvalue(), stderr.getvalue()
-
     def test_create_token(self):
         """create-token creates a new token and prints the key on stdout."""
-        stdout, stderr = self._call_command('create-token', 'james')
+        stdout, stderr = _call_command('create-token', 'james')
 
         token = Token.objects.first()
 
@@ -46,10 +46,10 @@ class TokenCommandTests(TestCase):
         """remove-tokens deletes the token and prints the deleted key."""
         token = Token.objects.create()
 
-        stdout, stderr = self._call_command('remove-tokens',
-                                            '--yes',
-                                            '--token',
-                                            token.key)
+        stdout, stderr = _call_command('remove-tokens',
+                                       '--yes',
+                                       '--token',
+                                       token.key)
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
         self.assertTrue(token.key in stdout)
@@ -57,7 +57,7 @@ class TokenCommandTests(TestCase):
     def test_remove_tokens_no_tokens(self):
         """remove-tokens returns exit code 1 and prints error message."""
         with self.assertRaises(CommandError):
-            stdout, stderr = self._call_command(
+            stdout, stderr = _call_command(
                 'remove-tokens',
                 '--token',
                 '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9')
@@ -68,7 +68,7 @@ class TokenCommandTests(TestCase):
 
     def test_remove_tokens_no_tokens_force(self):
         """remove-tokens returns exit code 0 and prints error message."""
-        stdout, stderr = self._call_command(
+        stdout, stderr = _call_command(
             'remove-tokens',
             '--force',
             '--token',
@@ -84,7 +84,7 @@ class TokenCommandTests(TestCase):
 
         sys.stdin = io.StringIO('N')
 
-        self._call_command(
+        _call_command(
             'remove-tokens',
             '--token',
             token.key)
@@ -97,7 +97,7 @@ class TokenCommandTests(TestCase):
 
         sys.stdin = io.StringIO('y')
 
-        self._call_command(
+        _call_command(
             'remove-tokens',
             '--token',
             token.key)
@@ -108,7 +108,7 @@ class TokenCommandTests(TestCase):
         """list-tokens print the token key."""
         token = Token.objects.create()
 
-        stdout, stderr = self._call_command('list-tokens')
+        stdout, stderr = _call_command('list-tokens')
 
         self.assertTrue(token.key in stdout)
 
@@ -117,7 +117,7 @@ class TokenCommandTests(TestCase):
         token_john = Token.objects.create(owner='John')
         token_bev = Token.objects.create(owner='Bev')
 
-        stdout, stderr = self._call_command('list-tokens', '--owner', 'John')
+        stdout, stderr = _call_command('list-tokens', '--owner', 'John')
 
         self.assertTrue(token_john.key in stdout)
         self.assertFalse(token_bev.key in stdout)
