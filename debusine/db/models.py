@@ -123,7 +123,7 @@ class Token(models.Model):
     comment = models.CharField(max_length=100, default='',
                                verbose_name='Reason that this token was created'
                                )
-    created = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
         """Save the token. If key is empty it generates a key."""
