@@ -1,0 +1,225 @@
+# Copyright 2021 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Test for the Config class."""
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+from configparser import ConfigParser
+from pathlib import Path
+
+from worker.config import ConfigHandler
+
+
+@contextlib.contextmanager
+def configuration_temp_directory(configuration):
+    """
+    Create a context to create a configuration file.
+
+    The context returns the path of the file. It contains @p configuration.
+    """
+    with tempfile.TemporaryDirectory() as temp_directory:
+        config_file_name = os.path.join(temp_directory, 'config.ini')
+        with open(config_file_name, 'w') as config_file:
+            configuration.write(config_file)
+
+        yield temp_directory
+
+
+class TestConfigHandler(unittest.TestCase):
+    """Test of ConfigHandler class."""
+
+    def test_get_key_succeeds(self):
+        """ConfigHandler.get_key returns the value of a key."""
+        config_writer = ConfigParser()
+        config_writer.add_section('General')
+
+        debusine_url = 'http://localhost'
+        config_writer['General']['debusine_url'] = debusine_url
+
+        with configuration_temp_directory(config_writer) as config_dir:
+            config_handler = ConfigHandler(config_dir)
+            read_debusine_url = config_handler.get_key('General',
+                                                       'debusine_url')
+
+            self.assertEqual(read_debusine_url, debusine_url)
+
+    def test_get_key_missing_section(self):
+        """ConfigHandler.get_key with a non-existing section aborts.
+
+        ConfigHandler writes a message to stderr and raises SystemExit.
+        """
+        config_writer = ConfigParser()
+
+        with configuration_temp_directory(config_writer) as config_dir:
+            stderr = io.StringIO()
+
+            config_handler = ConfigHandler(config_dir, stderr=stderr)
+
+            with self.assertRaisesRegex(SystemExit, '1'):
+                config_handler.get_key('General',
+                                       'debusine_url')
+        stderr.seek(0)
+        self.assertEqual('Missing section: [General]\n', stderr.read())
+
+    def test_get_key_missing_key(self):
+        """ConfigHandler.get_key with a non-existing key aborts.
+
+        ConfigHandler writes a message to stderr and raises SystemExit.
+        """
+        config_writer = ConfigParser()
+        config_writer.add_section('General')
+
+        with configuration_temp_directory(config_writer) as config_dir:
+            stderr = io.StringIO()
+
+            config_handler = ConfigHandler(config_dir, stderr=stderr)
+
+            config_file = config_handler._active_configuration_file
+
+            with self.assertRaisesRegex(SystemExit, '1'):
+                config_handler.get_key('General',
+                                       'debusine_url')
+
+            stderr.seek(0)
+            self.assertEqual(
+                f'Missing required key "debusine_url" in section '
+                f'"General" (using: {config_file})\n', stderr.read())
+
+    def test_choose_from_force_directory_succeeds(self):
+        """ConfigHandler._choose_directory returns the force directory.
+
+        The force_directory exists.
+        """
+        with tempfile.TemporaryDirectory() as temp_directory:
+            config = ConfigHandler()
+
+            selected_directory = config._choose_directory(
+                force_directory=temp_directory)
+
+            self.assertEqual(temp_directory, selected_directory)
+
+    def test_choose_from_force_directory_fails(self):
+        """ConfigHandler._choose_directory aborts.
+
+        The force_directory does not exist.
+        """
+        stderr = io.StringIO()
+
+        config = ConfigHandler(stderr=stderr)
+        directory = '/this/directory/does/not/exist/024024024'
+
+        with self.assertRaisesRegex(SystemExit, '1'):
+            config._choose_directory(force_directory=directory)
+
+        stderr.seek(0)
+        self.assertEqual(f'Directory does not exist: {directory}\n',
+                         stderr.read())
+
+    def test_choose_from_default_directories_fails(self):
+        """ConfigHandler._choose_directory from the default directories aborts.
+
+        Default directories do not exist.
+        """
+        stderr = io.StringIO()
+
+        default_directories = ['/this/directory/no/exist']
+
+        with self.assertRaisesRegex(SystemExit, '1'):
+            ConfigHandler(stderr=stderr,
+                          default_directories=default_directories)
+
+        stderr.seek(0)
+
+        self.assertEqual(f'Configuration directory cannot be found in '
+                         f'{default_directories}\n',
+                         stderr.read())
+
+    def test_choose_from_default_directories_succeeds(self):
+        """ConfigHandler._choose_directory from the default directories works.
+
+        Returns the directory that exist.
+        """
+        stderr = io.StringIO()
+
+        config = ConfigHandler(stderr=stderr)
+
+        with tempfile.TemporaryDirectory() as temp_directory:
+            config._default_directories = ['/this/directory/does/not/exist/242',
+                                           temp_directory]
+
+            selected_directory = config._choose_directory()
+
+            self.assertEqual(temp_directory, selected_directory)
+
+    def test_read_token_succeeds(self):
+        """ConfigHandler.read_token returns the token."""
+        with tempfile.TemporaryDirectory() as temp_directory:
+            token = 'a84b92e3c3379733bf0d2b25700c4c'
+            with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
+                token_file.write(token)
+
+                Path(token_file.name).chmod(0o600)
+
+            config = ConfigHandler(temp_directory)
+            read_token = config.read_token()
+
+            self.assertEqual(token, read_token)
+
+    def test_read_token_too_open_fails(self):
+        """ConfigHandler.read_token aborts: too open permissions."""
+        with tempfile.TemporaryDirectory() as temp_directory:
+            token = 'a84b92e3c3379733bf0d2b25700c4c'
+            with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
+                token_file.write(token)
+
+                Path(token_file.name).chmod(0o640)
+
+            stderr = io.StringIO()
+            config = ConfigHandler(temp_directory, stderr=stderr)
+
+            with self.assertRaisesRegex(SystemExit, '2'):
+                config.read_token()
+
+            stderr.seek(0)
+
+            self.assertEqual(f'Permission too open for {token_file.name}. '
+                             f'Make sure that the file is not accessible '
+                             f'by group or others\n', stderr.read())
+
+    def test_write_token_succeeds(self):
+        """ConfigHandler.write_token writes the token."""
+        with tempfile.TemporaryDirectory() as temp_directory:
+            token = 'a84b92e3c3379733bf0d2b25700c4c'
+            config = ConfigHandler(temp_directory)
+            config.write_token(token)
+
+            token_file = os.path.join(temp_directory, 'token')
+
+            self.assertEqual(open(token_file).read(), token)
+
+            config._file_permissions_are_restricted_or_abort(token_file)
+
+    def test_write_token_failure(self):
+        """ConfigHandler.write_token cannot write to the token file."""
+        with tempfile.TemporaryDirectory() as temp_directory:
+            stderr = io.StringIO()
+
+            config = ConfigHandler(temp_directory, stderr=stderr)
+
+        with self.assertRaisesRegex(SystemExit, '1'):
+            config.write_token('some-random-token')
+
+        stderr.seek(0)
+
+        token_file = os.path.join(temp_directory, 'token')
+        self.assertEqual(f'Cannot write token file: {token_file}\n',
+                         stderr.read())
