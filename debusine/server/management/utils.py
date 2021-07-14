@@ -28,3 +28,24 @@ def print_tokens(stdout, tokens, *, verbose):
     if verbose:
         stdout.write()
         stdout.write(f'Number of tokens: {len(tokens)}')
+
+
+def print_workers(stdout, workers):
+    """Print @p workers formatted as a table to @p stdout."""
+    headers = ['Name', 'Registered', 'Connected', 'Token']
+    table = []
+
+    for worker in workers.order_by('registered_at'):
+        registered_at = worker.registered_at.isoformat()
+        connected_at = worker.connected_at.isoformat() if \
+            worker.connected_at \
+            else '-'
+        token = worker.token
+        table.append([worker.name,
+                      registered_at,
+                      connected_at,
+                      token.key])
+
+    stdout.write(tabulate(table, headers))
+    stdout.write()
+    stdout.write(f'Number of workers: {len(workers)}')
