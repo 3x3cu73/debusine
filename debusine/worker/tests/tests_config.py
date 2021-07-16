@@ -90,9 +90,8 @@ class TestConfigHandler(unittest.TestCase):
         with configuration_temp_directory(config_writer) as config_dir:
             stderr = io.StringIO()
 
-            config_handler = ConfigHandler(directories=[config_dir], stderr=stderr)
-
-            config_file = config_handler._active_configuration_file
+            config_handler = ConfigHandler(directories=[config_dir],
+                                           stderr=stderr)
 
             with self.assertRaisesRegex(KeyError, 'debusine_url'):
                 config_handler['General']['debusine_url']
