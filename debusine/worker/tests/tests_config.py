@@ -213,7 +213,8 @@ class TestConfigHandler(unittest.TestCase):
 
             token_file = os.path.join(temp_directory, 'token')
 
-            self.assertEqual(open(token_file).read(), token)
+            with open(token_file) as file:
+                self.assertEqual(file.read(), token)
 
             config._file_permissions_are_restricted_or_abort(token_file)
 
