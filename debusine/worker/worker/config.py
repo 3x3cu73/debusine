@@ -9,7 +9,6 @@
 
 """Config reader for the debusine workers."""
 import os
-import stat
 import sys
 from configparser import ConfigParser
 from pathlib import Path
@@ -100,10 +99,10 @@ class ConfigHandler:
     def write_token(self, token):
         """Write @p token into the token file."""
         try:
-            with open(self._token_file, 'w') as f:
-                f.write(token)
-                f.close()
-                os.chmod(f.name, 0o400)
+            fd = os.open(self._token_file, os.O_WRONLY | os.O_CREAT, mode=0o600)
         except OSError:
-            self._stderr.write(f'Cannot write token file: {self._token_file}\n')
+            self._stderr.write(f'Cannot open token file: {self._token_file}\n')
             sys.exit(1)
+
+        os.write(fd, token.encode('utf-8'))
+        os.close(fd)

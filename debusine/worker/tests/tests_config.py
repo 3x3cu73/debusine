@@ -221,5 +221,5 @@ class TestConfigHandler(unittest.TestCase):
         stderr.seek(0)
 
         token_file = os.path.join(temp_directory, 'token')
-        self.assertEqual(f'Cannot write token file: {token_file}\n',
+        self.assertEqual(f'Cannot open token file: {token_file}\n',
                          stderr.read())
