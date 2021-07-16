@@ -36,6 +36,7 @@ unit-tests:
     - su - postgres -c "createuser -d root"
     - python3 -m coverage erase
     - python3 -m coverage run -p ./manage.py test debusine
+    - python3 -m coverage run -p -m unittest discover debusine/worker/
     - python3 -m coverage combine
     - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
     - service postgresql stop || true
