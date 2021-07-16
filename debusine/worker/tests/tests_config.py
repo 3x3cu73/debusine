@@ -222,8 +222,8 @@ class TestConfigHandler(unittest.TestCase):
         """ConfigHandler.write_token cannot write to the token file."""
         with tempfile.TemporaryDirectory() as temp_directory:
             stderr = io.StringIO()
-
             config = ConfigHandler(temp_directory, stderr=stderr)
+            token_file = os.path.join(temp_directory, 'token')
 
         with self.assertRaisesRegex(SystemExit, '1'):
             config.write_token('some-random-token')
@@ -231,5 +231,6 @@ class TestConfigHandler(unittest.TestCase):
         stderr.seek(0)
 
         token_file = os.path.join(temp_directory, 'token')
-        self.assertEqual(f'Cannot open token file: {token_file}\n',
+        self.assertEqual(f"Cannot open token file: [Errno 2] "
+                         f"No such file or directory: '{token_file}'\n",
                          stderr.read())

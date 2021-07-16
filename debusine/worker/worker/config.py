@@ -84,7 +84,7 @@ class ConfigHandler:
         try:
             with open(self._token_file) as f:
                 return f.read()
-        except OSError:
+        except FileNotFoundError:
             return None
 
     def _file_permissions_are_restricted_or_abort(self, file_path):
@@ -104,8 +104,8 @@ class ConfigHandler:
         """Write @p token into the token file."""
         try:
             fd = os.open(self._token_file, os.O_WRONLY | os.O_CREAT, mode=0o600)
-        except OSError:
-            self._stderr.write(f'Cannot open token file: {self._token_file}\n')
+        except OSError as exc:
+            self._stderr.write(f'Cannot open token file: {exc}\n')
             sys.exit(1)
 
         os.write(fd, token.encode('utf-8'))
