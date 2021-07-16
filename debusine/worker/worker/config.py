@@ -88,7 +88,11 @@ class ConfigHandler:
             return None
 
     def _file_permissions_are_restricted_or_abort(self, file_path):
-        valid = not bool(os.stat(file_path).st_mode & 0o077)
+        try:
+            valid = not bool(os.stat(file_path).st_mode & 0o077)
+        except FileNotFoundError:
+            # File is not found: the file permissions are not too open
+            return
 
         if not valid:
             self._stderr.write(f'Permission too open for {file_path}. '

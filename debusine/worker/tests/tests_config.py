@@ -174,6 +174,15 @@ class TestConfigHandler(unittest.TestCase):
 
             self.assertEqual(token, read_token)
 
+    def test_read_token_file_does_not_exist(self):
+        """ConfigHandler.read_token returns None for non-existing file."""
+        with tempfile.TemporaryDirectory() as temp_directory:
+            stderr = io.StringIO()
+
+            config = ConfigHandler(temp_directory, stderr=stderr)
+            token = config.read_token()
+            self.assertIsNone(token)
+
     def test_read_token_too_open_fails(self):
         """ConfigHandler.read_token aborts: too open permissions."""
         with tempfile.TemporaryDirectory() as temp_directory:
