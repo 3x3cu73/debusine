@@ -202,9 +202,9 @@ class TestConfigHandler(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_directory:
             stderr = io.StringIO()
             config = ConfigHandler(directories=[temp_directory], stderr=stderr)
-            token_file = os.path.join(temp_directory, 'token')
 
         with self.assertRaisesRegex(SystemExit, '1'):
+            # it fails because temp_directory has already been deleted
             config.write_token('some-random-token')
 
         stderr.seek(0)
