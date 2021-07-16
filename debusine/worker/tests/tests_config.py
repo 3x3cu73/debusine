@@ -19,33 +19,6 @@ from pathlib import Path
 from worker.config import ConfigHandler
 
 
-def create_configuration(directory, configuration=None):
-    """Create a file named config.ini in @p directory
-
-    If @p configuration is None writes an empty section, else @p configuration.
-    """
-    if configuration is None:
-        configuration = '[General]\n'
-
-    with open(os.path.join(directory, 'config.ini'), 'w') as config_file:
-        config_file.write(configuration)
-
-
-@contextlib.contextmanager
-def configuration_temp_directory(configuration):
-    """
-    Create a context to create a configuration file in a new directory.
-
-    Writes @p configuration and returns the path of the temporary directory.
-    """
-    with tempfile.TemporaryDirectory() as temp_directory:
-        config_file_name = os.path.join(temp_directory, 'config.ini')
-        with open(config_file_name, 'w') as config_file:
-            configuration.write(config_file)
-
-        yield temp_directory
-
-
 class TestConfigHandler(unittest.TestCase):
     """Test of ConfigHandler class."""
 
@@ -57,7 +30,8 @@ class TestConfigHandler(unittest.TestCase):
         debusine_url = 'http://localhost'
         config_writer['General']['debusine_url'] = debusine_url
 
-        with configuration_temp_directory(config_writer) as config_dir:
+        with TestConfigHandler._configuration_temp_directory(config_writer) \
+                as config_dir:
             config_handler = ConfigHandler(directories=[config_dir])
             read_debusine_url = config_handler['General']['debusine_url']
 
@@ -70,7 +44,8 @@ class TestConfigHandler(unittest.TestCase):
         """
         config_writer = ConfigParser()
 
-        with configuration_temp_directory(config_writer) as config_dir:
+        with TestConfigHandler._configuration_temp_directory(config_writer) \
+                as config_dir:
             stderr = io.StringIO()
 
             config_handler = ConfigHandler(directories=[config_dir],
@@ -87,7 +62,8 @@ class TestConfigHandler(unittest.TestCase):
         config_writer = ConfigParser()
         config_writer.add_section('General')
 
-        with configuration_temp_directory(config_writer) as config_dir:
+        with TestConfigHandler._configuration_temp_directory(config_writer) as \
+                config_dir:
             stderr = io.StringIO()
 
             config_handler = ConfigHandler(directories=[config_dir],
@@ -154,7 +130,7 @@ class TestConfigHandler(unittest.TestCase):
         stderr = io.StringIO()
 
         with tempfile.TemporaryDirectory() as temp_directory:
-            create_configuration(temp_directory)
+            TestConfigHandler._create_configuration(temp_directory)
             default_directories = ['/this/directory/does/not/exist/242',
                                    temp_directory]
 
@@ -237,3 +213,32 @@ class TestConfigHandler(unittest.TestCase):
         self.assertEqual(f"Cannot open token file: [Errno 2] "
                          f"No such file or directory: '{token_file}'\n",
                          stderr.read())
+
+    @staticmethod
+    def _create_configuration(directory, configuration_str=None):
+        """
+        Create a file named config.ini in @p directory
+
+        If @p configuration is None writes an empty section,
+        else @p configuration.
+        """
+        if configuration_str is None:
+            configuration_str = '[General]\n'
+
+        with open(os.path.join(directory, 'config.ini'), 'w') as config_file:
+            config_file.write(configuration_str)
+
+    @staticmethod
+    @contextlib.contextmanager
+    def _configuration_temp_directory(configuration):
+        """
+        Create a context to create a configuration file in a new directory.
+
+        Writes @p configuration and returns the path of the temporary directory.
+        """
+        with tempfile.TemporaryDirectory() as temp_directory:
+            config_file_name = os.path.join(temp_directory, 'config.ini')
+            with open(config_file_name, 'w') as config_file:
+                configuration.write(config_file)
+
+            yield temp_directory
