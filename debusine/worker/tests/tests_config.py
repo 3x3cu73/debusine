@@ -19,12 +19,24 @@ from pathlib import Path
 from worker.config import ConfigHandler
 
 
+def create_configuration(directory, configuration=None):
+    """Create a file named config.ini in @p directory
+
+    If @p configuration is None writes an empty section, else @p configuration.
+    """
+    if configuration is None:
+        configuration = '[General]\n'
+
+    with open(os.path.join(directory, 'config.ini'), 'w') as config_file:
+        config_file.write(configuration)
+
+
 @contextlib.contextmanager
 def configuration_temp_directory(configuration):
     """
-    Create a context to create a configuration file.
+    Create a context to create a configuration file in a new directory.
 
-    The context returns the path of the file. It contains @p configuration.
+    Writes @p configuration and returns the path of the temporary directory.
     """
     with tempfile.TemporaryDirectory() as temp_directory:
         config_file_name = os.path.join(temp_directory, 'config.ini')
@@ -46,9 +58,8 @@ class TestConfigHandler(unittest.TestCase):
         config_writer['General']['debusine_url'] = debusine_url
 
         with configuration_temp_directory(config_writer) as config_dir:
-            config_handler = ConfigHandler(config_dir)
-            read_debusine_url = config_handler.get_key('General',
-                                                       'debusine_url')
+            config_handler = ConfigHandler(directories=[config_dir])
+            read_debusine_url = config_handler['General']['debusine_url']
 
             self.assertEqual(read_debusine_url, debusine_url)
 
@@ -62,13 +73,11 @@ class TestConfigHandler(unittest.TestCase):
         with configuration_temp_directory(config_writer) as config_dir:
             stderr = io.StringIO()
 
-            config_handler = ConfigHandler(config_dir, stderr=stderr)
+            config_handler = ConfigHandler(directories=[config_dir],
+                                           stderr=stderr)
 
-            with self.assertRaisesRegex(SystemExit, '1'):
-                config_handler.get_key('General',
-                                       'debusine_url')
-        stderr.seek(0)
-        self.assertEqual('Missing section: [General]\n', stderr.read())
+            with self.assertRaisesRegex(KeyError, 'A non existing section'):
+                config_handler['A non existing section']
 
     def test_get_key_missing_key(self):
         """ConfigHandler.get_key with a non-existing key aborts.
@@ -81,18 +90,12 @@ class TestConfigHandler(unittest.TestCase):
         with configuration_temp_directory(config_writer) as config_dir:
             stderr = io.StringIO()
 
-            config_handler = ConfigHandler(config_dir, stderr=stderr)
+            config_handler = ConfigHandler(directories=[config_dir], stderr=stderr)
 
             config_file = config_handler._active_configuration_file
 
-            with self.assertRaisesRegex(SystemExit, '1'):
-                config_handler.get_key('General',
-                                       'debusine_url')
-
-            stderr.seek(0)
-            self.assertEqual(
-                f'Missing required key "debusine_url" in section '
-                f'"General" (using: {config_file})\n', stderr.read())
+            with self.assertRaisesRegex(KeyError, 'debusine_url'):
+                config_handler['General']['debusine_url']
 
     def test_choose_from_force_directory_succeeds(self):
         """ConfigHandler._choose_directory returns the force directory.
@@ -100,10 +103,10 @@ class TestConfigHandler(unittest.TestCase):
         The force_directory exists.
         """
         with tempfile.TemporaryDirectory() as temp_directory:
-            config = ConfigHandler(force_config_directory=temp_directory)
+            config = ConfigHandler(directories=[temp_directory])
 
             selected_directory = config._choose_directory(
-                force_directory=temp_directory)
+                directories=[temp_directory])
 
             self.assertEqual(temp_directory, selected_directory)
 
@@ -114,14 +117,15 @@ class TestConfigHandler(unittest.TestCase):
         """
         stderr = io.StringIO()
 
-        config = ConfigHandler(default_directories=['/'], stderr=stderr)
+        config = ConfigHandler(directories=['/'], stderr=stderr)
         directory = '/this/directory/does/not/exist/024024024'
 
         with self.assertRaisesRegex(SystemExit, '1'):
-            config._choose_directory(force_directory=directory)
+            config._choose_directory(directories=[directory])
 
         stderr.seek(0)
-        self.assertEqual(f'Directory does not exist: {directory}\n',
+        self.assertEqual(f"Configuration directory cannot "
+                         f"be found in: ['{directory}']\n",
                          stderr.read())
 
     def test_choose_from_default_directories_fails(self):
@@ -131,16 +135,16 @@ class TestConfigHandler(unittest.TestCase):
         """
         stderr = io.StringIO()
 
-        default_directories = ['/this/directory/no/exist']
+        directory = '/this/directory/no/exist'
 
         with self.assertRaisesRegex(SystemExit, '1'):
             ConfigHandler(stderr=stderr,
-                          default_directories=default_directories)
+                          directories=[directory])
 
         stderr.seek(0)
 
-        self.assertEqual(f'Configuration directory cannot be found in '
-                         f'{default_directories}\n',
+        self.assertEqual(f"Configuration directory cannot be found in: "
+                         f"['{directory}']\n",
                          stderr.read())
 
     def test_choose_from_default_directories_succeeds(self):
@@ -151,15 +155,14 @@ class TestConfigHandler(unittest.TestCase):
         stderr = io.StringIO()
 
         with tempfile.TemporaryDirectory() as temp_directory:
+            create_configuration(temp_directory)
             default_directories = ['/this/directory/does/not/exist/242',
                                    temp_directory]
 
-            config = ConfigHandler(default_directories=default_directories,
+            config = ConfigHandler(directories=default_directories,
                                    stderr=stderr)
 
-            selected_directory = config._choose_directory()
-
-            self.assertEqual(temp_directory, selected_directory)
+            self.assertEqual(temp_directory, config._configuration_directory)
 
     def test_read_token_succeeds(self):
         """ConfigHandler.read_token returns the token."""
@@ -170,7 +173,7 @@ class TestConfigHandler(unittest.TestCase):
 
                 Path(token_file.name).chmod(0o600)
 
-            config = ConfigHandler(temp_directory)
+            config = ConfigHandler(directories=[temp_directory])
             read_token = config.read_token()
 
             self.assertEqual(token, read_token)
@@ -180,7 +183,7 @@ class TestConfigHandler(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_directory:
             stderr = io.StringIO()
 
-            config = ConfigHandler(temp_directory, stderr=stderr)
+            config = ConfigHandler(directories=temp_directory, stderr=stderr)
             token = config.read_token()
             self.assertIsNone(token)
 
@@ -194,7 +197,7 @@ class TestConfigHandler(unittest.TestCase):
                 Path(token_file.name).chmod(0o640)
 
             stderr = io.StringIO()
-            config = ConfigHandler(temp_directory, stderr=stderr)
+            config = ConfigHandler(directories=[temp_directory], stderr=stderr)
 
             with self.assertRaisesRegex(SystemExit, '2'):
                 config.read_token()
@@ -209,7 +212,7 @@ class TestConfigHandler(unittest.TestCase):
         """ConfigHandler.write_token writes the token."""
         with tempfile.TemporaryDirectory() as temp_directory:
             token = 'a84b92e3c3379733bf0d2b25700c4c'
-            config = ConfigHandler(temp_directory)
+            config = ConfigHandler(directories=[temp_directory])
             config.write_token(token)
 
             token_file = os.path.join(temp_directory, 'token')
@@ -223,7 +226,7 @@ class TestConfigHandler(unittest.TestCase):
         """ConfigHandler.write_token cannot write to the token file."""
         with tempfile.TemporaryDirectory() as temp_directory:
             stderr = io.StringIO()
-            config = ConfigHandler(temp_directory, stderr=stderr)
+            config = ConfigHandler(directories=[temp_directory], stderr=stderr)
             token_file = os.path.join(temp_directory, 'token')
 
         with self.assertRaisesRegex(SystemExit, '1'):

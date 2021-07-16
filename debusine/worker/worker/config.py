@@ -14,64 +14,40 @@ from configparser import ConfigParser
 from pathlib import Path
 
 
-class ConfigHandler:
+class ConfigHandler(ConfigParser):
     """Handle debusine worker configuration file (.ini format) and token."""
 
     _default_directories = ['/etc/debusine/worker',
                             str(Path.home() / '.config/debusine/worker')]
 
-    def __init__(self, force_config_directory=None,
-                 stdout=sys.stdout, stderr=sys.stderr,
-                 default_directories=None):
+    def __init__(self, *, directories=None,
+                 stdout=sys.stdout, stderr=sys.stderr):
         """Initialize variables and reads the configuration file."""
+        super().__init__()
+
         self._stdout = stdout
         self._stderr = stderr
 
-        if default_directories:
-            self._default_directories = default_directories
-
-        self._configuration_directory = \
-            self._choose_directory(force_directory=force_config_directory)
+        self._configuration_directory = self._choose_directory(directories)
 
         self._active_configuration_file = \
             os.path.join(self._configuration_directory, 'config.ini')
 
-        self._config = ConfigParser()
-        self._config.read(self._active_configuration_file)
+        self.read(self._active_configuration_file)
 
         self._token_file = os.path.join(self._configuration_directory,
                                         'token')
 
-    def get_key(self, section, key):
-        """Return @p key from @p section or aborts."""
-        if not self._config.has_section(section):
-            self._stderr.write(f'Missing section: [{section}]\n')
-            sys.exit(1)
+    def _choose_directory(self, directories=None):
+        if not directories:
+            directories = self._default_directories
 
-        value = self._config[section].get(key, None)
-        if value is None:
-            self._stderr.write(
-                f'Missing required key "{key}" in section "{section}" '
-                f'(using: {self._active_configuration_file})\n')
-            sys.exit(1)
-
-        return value
-
-    def _choose_directory(self, *, force_directory=None):
-        if force_directory:
-            if os.path.isdir(force_directory):
-                return force_directory
-            else:
-                self._stderr.write(f'Directory does not exist: '
-                                   f'{force_directory}\n')
-                sys.exit(1)
-        else:
-            for possible_directory in self._default_directories:
-                if os.path.isdir(possible_directory):
-                    return possible_directory
+        for possible_directory in directories:
+            if os.path.isdir(possible_directory):
+                return possible_directory
 
         self._stderr.write(f'Configuration directory cannot be found '
-                           f'in {self._default_directories}\n')
+                           f'in: {directories}\n')
         sys.exit(1)
 
     def read_token(self):
