@@ -100,7 +100,7 @@ class TestConfigHandler(unittest.TestCase):
         The force_directory exists.
         """
         with tempfile.TemporaryDirectory() as temp_directory:
-            config = ConfigHandler()
+            config = ConfigHandler(force_config_directory=temp_directory)
 
             selected_directory = config._choose_directory(
                 force_directory=temp_directory)
@@ -114,7 +114,7 @@ class TestConfigHandler(unittest.TestCase):
         """
         stderr = io.StringIO()
 
-        config = ConfigHandler(stderr=stderr)
+        config = ConfigHandler(default_directories=['/'], stderr=stderr)
         directory = '/this/directory/does/not/exist/024024024'
 
         with self.assertRaisesRegex(SystemExit, '1'):
@@ -150,11 +150,12 @@ class TestConfigHandler(unittest.TestCase):
         """
         stderr = io.StringIO()
 
-        config = ConfigHandler(stderr=stderr)
-
         with tempfile.TemporaryDirectory() as temp_directory:
-            config._default_directories = ['/this/directory/does/not/exist/242',
-                                           temp_directory]
+            default_directories = ['/this/directory/does/not/exist/242',
+                                   temp_directory]
+
+            config = ConfigHandler(default_directories=default_directories,
+                                   stderr=stderr)
 
             selected_directory = config._choose_directory()
 
