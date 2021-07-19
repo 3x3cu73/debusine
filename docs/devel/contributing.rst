@@ -33,6 +33,9 @@ contributions are welcome.
 Contribute
 ----------
 
+.. note:: debusine requires python3-django from experimental and 
+   python3-tabulate == 0.8.7 (Debian unstable & Debian bullseye).
+
 Ready to contribute? Here's how to set up debusine for local
 development:
 
