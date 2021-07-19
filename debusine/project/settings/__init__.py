@@ -20,13 +20,13 @@ is special cased and doesn't use any of those, instead it uses
 """
 
 import sys
-from .defaults import *          # noqa
+from .defaults import *  # noqa
 
 if sys.argv[1:2] == ['test']:
-    from .test import *          # noqa
+    from .test import *  # noqa
 else:
     try:
-        from .local import *     # noqa
+        from .local import *  # noqa
     except ImportError:
         from .selected import *  # noqa
 

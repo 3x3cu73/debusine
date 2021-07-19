@@ -22,18 +22,22 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         """Add CLI arguments for the remove-tokens command."""
-        parser.add_argument('--yes', action='store_true',
-                            help='Skips confirmation of deletion')
-        parser.add_argument('--force', action='store_true',
-                            help='Does not fail if trying to delete '
-                                 'nonexistent tokens')
+        parser.add_argument(
+            '--yes', action='store_true', help='Skips confirmation of deletion'
+        )
+        parser.add_argument(
+            '--force',
+            action='store_true',
+            help='Does not fail if trying to delete ' 'nonexistent tokens',
+        )
         parser.add_argument('--token', help='Deletes only this token')
         parser.add_argument('--owner', help='Deletes tokens owner by {owner}')
 
     def handle(self, *args, **options):
         """Remove (if selected and confirmed) tokens."""
-        tokens = Token.objects.get_tokens(owner=options['owner'],
-                                          key=options['token'])
+        tokens = Token.objects.get_tokens(
+            owner=options['owner'], key=options['token']
+        )
 
         if not tokens:
             error_message = 'There are no tokens to be removed'
@@ -41,8 +45,7 @@ class Command(BaseCommand):
                 self.stdout.write(error_message)
                 return
             else:
-                raise CommandError(error_message,
-                                   returncode=1)
+                raise CommandError(error_message, returncode=1)
 
         print_tokens(self.stdout, tokens, verbose=True)
         self.stdout.write()

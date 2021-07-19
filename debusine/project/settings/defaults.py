@@ -159,9 +159,9 @@ TEMPLATES = [
                 # 'django.template.context_processors.tz',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
-            ],
-        }
-    },
+            ]
+        },
+    }
 ]
 
 MIDDLEWARE = [
@@ -201,20 +201,26 @@ INSTALLED_APPS = [
 # https://docs.djangoproject.com/en/2.2/ref/settings/#auth-password-validators
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': ('django.contrib.auth.password_validation.'
-                 'UserAttributeSimilarityValidator'),
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'UserAttributeSimilarityValidator'
+        )
     },
     {
-        'NAME': ('django.contrib.auth.password_validation.'
-                 'MinimumLengthValidator'),
+        'NAME': (
+            'django.contrib.auth.password_validation.' 'MinimumLengthValidator'
+        )
     },
     {
-        'NAME': ('django.contrib.auth.password_validation.'
-                 'CommonPasswordValidator'),
+        'NAME': (
+            'django.contrib.auth.password_validation.' 'CommonPasswordValidator'
+        )
     },
     {
-        'NAME': ('django.contrib.auth.password_validation.'
-                 'NumericPasswordValidator'),
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'NumericPasswordValidator'
+        )
     },
 ]
 
@@ -225,23 +231,17 @@ LOGGING = {
     'disable_existing_loggers': True,
     'formatters': {
         'verbose': {
-            'format': '%(asctime)s [%(module)s/%(process)d/%(thread)d] ' +
-                      '%(levelname)s: %(message)s'
+            'format': '%(asctime)s [%(module)s/%(process)d/%(thread)d] '
+            + '%(levelname)s: %(message)s'
         },
         'standard': {
             'format': '%(asctime)s %(process)d %(levelname)s: %(message)s'
         },
-        'simple': {
-            'format': '%(asctime)s %(levelname)s: %(message)s'
-        },
+        'simple': {'format': '%(asctime)s %(levelname)s: %(message)s'},
     },
     'filters': {
-        'require_debug_false': {
-            '()': 'django.utils.log.RequireDebugFalse'
-        },
-        'require_debug_true': {
-            '()': 'django.utils.log.RequireDebugTrue',
-        },
+        'require_debug_false': {'()': 'django.utils.log.RequireDebugFalse'},
+        'require_debug_true': {'()': 'django.utils.log.RequireDebugTrue'},
     },
     'handlers': {
         'console': {
@@ -255,10 +255,7 @@ LOGGING = {
             'filters': ['require_debug_false'],
             'class': 'django.utils.log.AdminEmailHandler',
         },
-        'null': {
-            'level': 'DEBUG',
-            'class': 'logging.NullHandler',
-        },
+        'null': {'level': 'DEBUG', 'class': 'logging.NullHandler'},
         'mail.log': {
             'level': 'INFO',
             'class': 'logging.handlers.TimedRotatingFileHandler',
@@ -306,13 +303,8 @@ LOGGING = {
             'level': 'ERROR',
             'propagate': False,
         },
-        'py.warnings': {
-            'handlers': ['console'],
-        },
-        'debusine': {
-            'handlers': ['errors.log', 'console'],
-            'level': 'DEBUG',
-        },
+        'py.warnings': {'handlers': ['console']},
+        'debusine': {'handlers': ['errors.log', 'console'], 'level': 'DEBUG'},
         'debusine.mail': {
             'handlers': ['mail.log', 'mail_admins'],
             'level': 'DEBUG',
@@ -323,7 +315,7 @@ LOGGING = {
             'level': 'DEBUG',
             'propagate': True,
         },
-    }
+    },
 }
 
 # === Debusine specific settings ===
@@ -339,21 +331,23 @@ DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
 # set (neither above nor in local.py).
 _COMPUTE_DEFAULT_SETTINGS = (
     ('ALLOWED_HOSTS', lambda t: [t['DEBUSINE_FQDN']]),
-    ('ADMINS', lambda t: (
-        ('Debusine Admins', t['DEBUSINE_CONTACT_EMAIL']),
-    )),
+    ('ADMINS', lambda t: (('Debusine Admins', t['DEBUSINE_CONTACT_EMAIL']),)),
     ('SERVER_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
     ('DEFAULT_FROM_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
-    ('STATIC_ROOT',
-     lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'static')),
-    ('MEDIA_ROOT',
-     lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'media')),
-    ('DEBUSINE_CACHE_DIRECTORY',
-     lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'cache')),
-    ('DEBUSINE_TEMPLATE_DIRECTORY',
-     lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'templates')),
-    ('DEBUSINE_LOG_DIRECTORY',
-     lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'logs')),
+    ('STATIC_ROOT', lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'static')),
+    ('MEDIA_ROOT', lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'media')),
+    (
+        'DEBUSINE_CACHE_DIRECTORY',
+        lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'cache'),
+    ),
+    (
+        'DEBUSINE_TEMPLATE_DIRECTORY',
+        lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'templates'),
+    ),
+    (
+        'DEBUSINE_LOG_DIRECTORY',
+        lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'logs'),
+    ),
 )
 
 
@@ -370,21 +364,26 @@ def compute_default_settings(target):
             continue  # Settings is already defined
         target[setting] = value(target)
     # Extend TEMPLATE_DIRS with our directory
-    target['TEMPLATES'][0]['DIRS'].append(
-        target['DEBUSINE_TEMPLATE_DIRECTORY'])
+    target['TEMPLATES'][0]['DIRS'].append(target['DEBUSINE_TEMPLATE_DIRECTORY'])
     # Update LOGGING with full paths
     for handler in target['LOGGING']['handlers'].values():
         if 'filename' not in handler or "/" in handler['filename']:
             continue
         handler['filename'] = os.path.join(
-            target['DEBUSINE_LOG_DIRECTORY'], handler['filename'])
+            target['DEBUSINE_LOG_DIRECTORY'], handler['filename']
+        )
     # Update DATABASES with full paths
     dbconf = target['DATABASES']['default']
     if dbconf['ENGINE'] == 'django.db.backends.sqlite3':
         if '/' not in dbconf['NAME']:
-            dbconf['NAME'] = os.path.join(target['DEBUSINE_DATA_PATH'],
-                                          dbconf['NAME'])
-        if ('TEST' in dbconf and 'NAME' in dbconf['TEST'] and
-                '/' not in dbconf['TEST']['NAME']):
+            dbconf['NAME'] = os.path.join(
+                target['DEBUSINE_DATA_PATH'], dbconf['NAME']
+            )
+        if (
+            'TEST' in dbconf
+            and 'NAME' in dbconf['TEST']
+            and '/' not in dbconf['TEST']['NAME']
+        ):
             dbconf['TEST']['NAME'] = os.path.join(
-                target['DEBUSINE_DATA_PATH'], dbconf['TEST']['NAME'])
+                target['DEBUSINE_DATA_PATH'], dbconf['TEST']['NAME']
+            )

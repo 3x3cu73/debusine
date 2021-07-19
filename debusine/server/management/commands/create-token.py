@@ -22,12 +22,15 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         """Add CLI arguments for the create-token command."""
         parser.add_argument('owner', help='Owner (free text)')
-        parser.add_argument('--comment',
-                            default='',
-                            help='Reason for the creation of this token')
+        parser.add_argument(
+            '--comment',
+            default='',
+            help='Reason for the creation of this token',
+        )
 
     def handle(self, *args, **options):
         """Create the token."""
-        token = Token.objects.create(owner=options['owner'],
-                                     comment=options['comment'])
+        token = Token.objects.create(
+            owner=options['owner'], comment=options['comment']
+        )
         self.stdout.write(token.key)

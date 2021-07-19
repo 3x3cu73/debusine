@@ -13,8 +13,6 @@ DATABASES = {
         'PASSWORD': '',
         'HOST': '',
         'PORT': '',
-        'TEST': {
-            'NAME': 'debusine-test',
-        },
+        'TEST': {'NAME': 'debusine-test'},
     }
 }
