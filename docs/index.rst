@@ -20,6 +20,7 @@ Documentation for Developers
    devel/design
    devel/ontology
    devel/contributing
+   devel/coding-style
 
 Indices and tables
 ==================
