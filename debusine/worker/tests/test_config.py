@@ -32,6 +32,9 @@ class StringIOAutoRewind(io.StringIO):
 class TestConfigHandler(unittest.TestCase):
     """Test of ConfigHandler class."""
 
+    def setUp(self):
+        self._stderr = StringIOAutoRewind()
+
     def test_get_key_succeeds(self):
         """ConfigHandler.get_key returns the value of a key."""
         config_writer = ConfigParser()
@@ -94,9 +97,8 @@ class TestConfigHandler(unittest.TestCase):
 
         The force_directory does not exist.
         """
-        stderr = StringIOAutoRewind()
 
-        config = ConfigHandler(directories=['/'], stderr=stderr)
+        config = ConfigHandler(directories=['/'], stderr=self._stderr)
         directory = '/this/directory/does/not/exist/024024024'
 
         with self.assertRaisesRegex(SystemExit, '1'):
@@ -104,24 +106,22 @@ class TestConfigHandler(unittest.TestCase):
 
         self.assertEqual(f"Configuration directory cannot "
                          f"be found in: ['{directory}']\n",
-                         stderr.read_all())
+                         self._stderr.read_all())
 
     def test_choose_from_default_directories_fails(self):
         """ConfigHandler._choose_directory from the default directories aborts.
 
         Default directories do not exist.
         """
-        stderr = StringIOAutoRewind()
-
         directory = '/this/directory/no/exist'
 
         with self.assertRaisesRegex(SystemExit, '1'):
-            ConfigHandler(stderr=stderr,
+            ConfigHandler(stderr=self._stderr,
                           directories=[directory])
 
         self.assertEqual(f"Configuration directory cannot be found in: "
                          f"['{directory}']\n",
-                         stderr.read_all())
+                         self._stderr.read_all())
 
     def test_choose_from_default_directories_succeeds(self):
         """ConfigHandler._choose_directory from the default directories works.
@@ -168,15 +168,16 @@ class TestConfigHandler(unittest.TestCase):
 
                 Path(token_file.name).chmod(0o640)
 
-            stderr = StringIOAutoRewind()
-            config = ConfigHandler(directories=[temp_directory], stderr=stderr)
+            config = ConfigHandler(directories=[temp_directory],
+                                   stderr=self._stderr)
 
             with self.assertRaisesRegex(SystemExit, '2'):
                 config.read_token()
 
             self.assertEqual(f'Permission too open for {token_file.name}. '
                              f'Make sure that the file is not accessible '
-                             f'by group or others\n', stderr.read_all())
+                             f'by group or others\n',
+                             self._stderr.read_all())
 
     def test_write_token_succeeds(self):
         """ConfigHandler.write_token writes the token."""
@@ -195,8 +196,8 @@ class TestConfigHandler(unittest.TestCase):
     def test_write_token_failure(self):
         """ConfigHandler.write_token cannot write to the token file."""
         with tempfile.TemporaryDirectory() as temp_directory:
-            stderr = StringIOAutoRewind()
-            config = ConfigHandler(directories=[temp_directory], stderr=stderr)
+            config = ConfigHandler(directories=[temp_directory],
+                                   stderr=self._stderr)
 
         with self.assertRaisesRegex(SystemExit, '1'):
             # it fails because temp_directory has already been deleted
@@ -205,7 +206,7 @@ class TestConfigHandler(unittest.TestCase):
         token_file = os.path.join(temp_directory, 'token')
         self.assertEqual(f"Cannot open token file: [Errno 2] "
                          f"No such file or directory: '{token_file}'\n",
-                         stderr.read_all())
+                         self._stderr.read_all())
 
     @staticmethod
     def _create_configuration(directory, configuration_str=None):
