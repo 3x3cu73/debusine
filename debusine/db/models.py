@@ -56,7 +56,6 @@ class File(models.Model):
     """
 
     class Meta:
-        """flaky"""
 
         unique_together = ('artifact', 'name')
 
