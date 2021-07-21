@@ -48,8 +48,9 @@ class TestConfigHandler(unittest.TestCase):
 
         with TestConfigHandler._configuration_temp_directory(config_writer) \
                 as config_dir:
-            config_handler = ConfigHandler(directories=[config_dir],
-                                           stderr=self._stderr)
+            config_handler = self._build_config_handler(
+                directories=[config_dir])
+
             read_debusine_url = config_handler['General']['debusine_url']
 
             self.assertEqual(read_debusine_url, debusine_url)
@@ -65,8 +66,8 @@ class TestConfigHandler(unittest.TestCase):
 
         with TestConfigHandler._configuration_temp_directory(config_writer) \
                 as config_dir:
-            config_handler = ConfigHandler(directories=[config_dir],
-                                           stderr=self._stderr)
+            config_handler = self._build_config_handler(
+                directories=[config_dir])
 
             with self.assertRaisesRegex(KeyError, 'A non existing section'):
                 config_handler['A non existing section']
@@ -83,8 +84,8 @@ class TestConfigHandler(unittest.TestCase):
 
         with TestConfigHandler._configuration_temp_directory(config_writer) as \
                 config_dir:
-            config_handler = ConfigHandler(directories=[config_dir],
-                                           stderr=self._stderr)
+            config_handler = self._build_config_handler(
+                directories=[config_dir])
 
             with self.assertRaisesRegex(KeyError, 'debusine_url'):
                 config_handler['General']['debusine_url']
@@ -97,8 +98,7 @@ class TestConfigHandler(unittest.TestCase):
         The force_directory exists.
         """
         with tempfile.TemporaryDirectory() as temp_directory:
-            config = ConfigHandler(directories=[temp_directory],
-                                   stderr=self._stderr)
+            config = self._build_config_handler(directories=[temp_directory])
 
             selected_directory = config._choose_directory(
                 directories=[temp_directory])
@@ -113,7 +113,7 @@ class TestConfigHandler(unittest.TestCase):
 
         The force_directory does not exist.
         """
-        config = ConfigHandler(directories=['/'], stderr=self._stderr)
+        config = self._build_config_handler(directories=['/'])
         directory = '/this/directory/does/not/exist/024024024'
 
         with self.assertRaisesRegex(SystemExit, '1'):
@@ -132,8 +132,7 @@ class TestConfigHandler(unittest.TestCase):
         directory = '/this/directory/no/exist'
 
         with self.assertRaisesRegex(SystemExit, '1'):
-            ConfigHandler(stderr=self._stderr,
-                          directories=[directory])
+            self._build_config_handler(directories=[directory])
 
         self.assertEqual(f"Configuration directory cannot be found in: "
                          f"['{directory}']\n",
@@ -150,7 +149,7 @@ class TestConfigHandler(unittest.TestCase):
             default_directories = ['/this/directory/does/not/exist/242',
                                    temp_directory]
 
-            config = ConfigHandler(directories=default_directories)
+            config = self._build_config_handler(directories=default_directories)
 
             self.assertEqual(temp_directory, config._configuration_directory)
 
@@ -165,7 +164,7 @@ class TestConfigHandler(unittest.TestCase):
 
                 Path(token_file.name).chmod(0o600)
 
-            config = ConfigHandler(directories=[temp_directory])
+            config = self._build_config_handler(directories=[temp_directory])
             read_token = config.read_token()
 
             self.assertEqual(token, read_token)
@@ -175,7 +174,7 @@ class TestConfigHandler(unittest.TestCase):
     def test_read_token_file_does_not_exist(self):
         """ConfigHandler.read_token returns None for non-existing file."""
         with tempfile.TemporaryDirectory() as temp_directory:
-            config = ConfigHandler(directories=temp_directory)
+            config = self._build_config_handler(directories=temp_directory)
             token = config.read_token()
             self.assertIsNone(token)
 
@@ -190,8 +189,7 @@ class TestConfigHandler(unittest.TestCase):
 
                 Path(token_file.name).chmod(0o640)
 
-            config = ConfigHandler(directories=[temp_directory],
-                                   stderr=self._stderr)
+            config = self._build_config_handler(directories=[temp_directory])
 
             with self.assertRaisesRegex(SystemExit, '2'):
                 config.read_token()
@@ -205,7 +203,7 @@ class TestConfigHandler(unittest.TestCase):
         """ConfigHandler.write_token writes the token."""
         with tempfile.TemporaryDirectory() as temp_directory:
             token = 'a84b92e3c3379733bf0d2b25700c4c'
-            config = ConfigHandler(directories=[temp_directory])
+            config = self._build_config_handler(directories=[temp_directory])
             config.write_token(token)
 
             token_file = os.path.join(temp_directory, 'token')
@@ -220,8 +218,7 @@ class TestConfigHandler(unittest.TestCase):
     def test_write_token_failure(self):
         """ConfigHandler.write_token cannot write to the token file."""
         with tempfile.TemporaryDirectory() as temp_directory:
-            config = ConfigHandler(directories=[temp_directory],
-                                   stderr=self._stderr)
+            config = self._build_config_handler(directories=[temp_directory])
 
         with self.assertRaisesRegex(SystemExit, '1'):
             # it fails because temp_directory has already been deleted
@@ -231,6 +228,9 @@ class TestConfigHandler(unittest.TestCase):
         self.assertEqual(f"Cannot open token file: [Errno 2] "
                          f"No such file or directory: '{token_file}'\n",
                          self._stderr.read_all())
+
+    def _build_config_handler(self, **kwargs):
+        return ConfigHandler(**kwargs, stderr=self._stderr)
 
     @staticmethod
     def _create_configuration(directory, configuration_str=None):
