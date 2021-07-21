@@ -20,6 +20,8 @@ from worker.config import ConfigHandler
 
 
 class StringIOAutoRewind(io.StringIO):
+    """Add functionality to io.StringIO to facilitate reading the output."""
+
     def read_all(self, *args, **kwargs):
         """Return all the contents."""
         old_position = self.tell()
@@ -33,6 +35,7 @@ class TestConfigHandler(unittest.TestCase):
     """Test of ConfigHandler class."""
 
     def setUp(self):
+        """Set up TestConfigHandler."""
         self._stderr = StringIOAutoRewind()
 
     def test_get_key_succeeds(self):
@@ -93,11 +96,11 @@ class TestConfigHandler(unittest.TestCase):
             self.assertEqual(temp_directory, selected_directory)
 
     def test_choose_from_force_directory_fails(self):
-        """ConfigHandler._choose_directory aborts.
+        """
+        ConfigHandler._choose_directory aborts.
 
         The force_directory does not exist.
         """
-
         config = ConfigHandler(directories=['/'], stderr=self._stderr)
         directory = '/this/directory/does/not/exist/024024024'
 
@@ -109,7 +112,8 @@ class TestConfigHandler(unittest.TestCase):
                          self._stderr.read_all())
 
     def test_choose_from_default_directories_fails(self):
-        """ConfigHandler._choose_directory from the default directories aborts.
+        """
+        ConfigHandler._choose_directory from the default directories aborts.
 
         Default directories do not exist.
         """
@@ -124,11 +128,11 @@ class TestConfigHandler(unittest.TestCase):
                          self._stderr.read_all())
 
     def test_choose_from_default_directories_succeeds(self):
-        """ConfigHandler._choose_directory from the default directories works.
+        """
+        ConfigHandler._choose_directory from the default directories works.
 
         Returns the directory that exist.
         """
-
         with tempfile.TemporaryDirectory() as temp_directory:
             TestConfigHandler._create_configuration(temp_directory)
             default_directories = ['/this/directory/does/not/exist/242',
