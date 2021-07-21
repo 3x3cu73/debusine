@@ -48,10 +48,13 @@ class TestConfigHandler(unittest.TestCase):
 
         with TestConfigHandler._configuration_temp_directory(config_writer) \
                 as config_dir:
-            config_handler = ConfigHandler(directories=[config_dir])
+            config_handler = ConfigHandler(directories=[config_dir],
+                                           stderr=self._stderr)
             read_debusine_url = config_handler['General']['debusine_url']
 
             self.assertEqual(read_debusine_url, debusine_url)
+
+            self.assertEqual(self._stderr.read_all(), '')
 
     def test_get_key_missing_section(self):
         """ConfigHandler.get_key with a non-existing section aborts.
@@ -62,10 +65,13 @@ class TestConfigHandler(unittest.TestCase):
 
         with TestConfigHandler._configuration_temp_directory(config_writer) \
                 as config_dir:
-            config_handler = ConfigHandler(directories=[config_dir])
+            config_handler = ConfigHandler(directories=[config_dir],
+                                           stderr=self._stderr)
 
             with self.assertRaisesRegex(KeyError, 'A non existing section'):
                 config_handler['A non existing section']
+
+                self.assertEqual(self._stderr.read_all(), '')
 
     def test_get_key_missing_key(self):
         """ConfigHandler.get_key with a non-existing key aborts.
@@ -77,10 +83,13 @@ class TestConfigHandler(unittest.TestCase):
 
         with TestConfigHandler._configuration_temp_directory(config_writer) as \
                 config_dir:
-            config_handler = ConfigHandler(directories=[config_dir])
+            config_handler = ConfigHandler(directories=[config_dir],
+                                           stderr=self._stderr)
 
             with self.assertRaisesRegex(KeyError, 'debusine_url'):
                 config_handler['General']['debusine_url']
+
+                self.assertEqual(self._stderr.read_all(), '')
 
     def test_choose_from_force_directory_succeeds(self):
         """ConfigHandler._choose_directory returns the force directory.
@@ -88,12 +97,15 @@ class TestConfigHandler(unittest.TestCase):
         The force_directory exists.
         """
         with tempfile.TemporaryDirectory() as temp_directory:
-            config = ConfigHandler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory],
+                                   stderr=self._stderr)
 
             selected_directory = config._choose_directory(
                 directories=[temp_directory])
 
             self.assertEqual(temp_directory, selected_directory)
+
+            self.assertEqual(self._stderr.read_all(), '')
 
     def test_choose_from_force_directory_fails(self):
         """
@@ -142,6 +154,8 @@ class TestConfigHandler(unittest.TestCase):
 
             self.assertEqual(temp_directory, config._configuration_directory)
 
+            self.assertEqual(self._stderr.read_all(), '')
+
     def test_read_token_succeeds(self):
         """ConfigHandler.read_token returns the token."""
         with tempfile.TemporaryDirectory() as temp_directory:
@@ -156,12 +170,16 @@ class TestConfigHandler(unittest.TestCase):
 
             self.assertEqual(token, read_token)
 
+            self.assertEqual(self._stderr.read_all(), '')
+
     def test_read_token_file_does_not_exist(self):
         """ConfigHandler.read_token returns None for non-existing file."""
         with tempfile.TemporaryDirectory() as temp_directory:
             config = ConfigHandler(directories=temp_directory)
             token = config.read_token()
             self.assertIsNone(token)
+
+            self.assertEqual(self._stderr.read_all(), '')
 
     def test_read_token_too_open_fails(self):
         """ConfigHandler.read_token aborts: too open permissions."""
@@ -196,6 +214,8 @@ class TestConfigHandler(unittest.TestCase):
                 self.assertEqual(file.read(), token)
 
             config._file_permissions_are_restricted_or_abort(token_file)
+
+            self.assertEqual(self._stderr.read_all(), '')
 
     def test_write_token_failure(self):
         """ConfigHandler.write_token cannot write to the token file."""
