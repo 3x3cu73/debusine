@@ -40,13 +40,10 @@ class TestConfigHandler(unittest.TestCase):
 
     def test_get_key_succeeds(self):
         """ConfigHandler.get_key returns the value of a key."""
-        config_writer = ConfigParser()
-        config_writer.add_section('General')
-
         debusine_url = 'http://localhost'
-        config_writer['General']['debusine_url'] = debusine_url
 
-        with TestConfigHandler._configuration_temp_directory(config_writer) \
+        with TestConfigHandler._configuration_temp_directory(
+                {'debusine_url': debusine_url}) \
                 as config_dir:
             config_handler = self._build_config_handler(
                 directories=[config_dir])
@@ -62,9 +59,7 @@ class TestConfigHandler(unittest.TestCase):
 
         ConfigHandler writes a message to stderr and raises SystemExit.
         """
-        config_writer = ConfigParser()
-
-        with TestConfigHandler._configuration_temp_directory(config_writer) \
+        with TestConfigHandler._configuration_temp_directory({}) \
                 as config_dir:
             config_handler = self._build_config_handler(
                 directories=[config_dir])
@@ -75,14 +70,12 @@ class TestConfigHandler(unittest.TestCase):
                 self.assertEqual(self._stderr.read_all(), '')
 
     def test_get_key_missing_key(self):
-        """ConfigHandler.get_key with a non-existing key aborts.
+        """
+        ConfigHandler.get_key with a non-existing key aborts.
 
         ConfigHandler writes a message to stderr and raises SystemExit.
         """
-        config_writer = ConfigParser()
-        config_writer.add_section('General')
-
-        with TestConfigHandler._configuration_temp_directory(config_writer) as \
+        with TestConfigHandler._configuration_temp_directory({}) as \
                 config_dir:
             config_handler = self._build_config_handler(
                 directories=[config_dir])
@@ -252,11 +245,16 @@ class TestConfigHandler(unittest.TestCase):
         """
         Create a context to create a configuration file in a new directory.
 
-        Writes @p configuration and returns the path of the temporary directory.
+        Creates a section named 'General' and writes @p configuration
+        (expects a dictionary) in 'General'. Yields the name of the
+        temporary directory.
         """
         with tempfile.TemporaryDirectory() as temp_directory:
             config_file_name = os.path.join(temp_directory, 'config.ini')
             with open(config_file_name, 'w') as config_file:
-                configuration.write(config_file)
+                config_writer = ConfigParser()
+                config_writer['General'] = configuration
+
+                config_writer.write(config_file)
 
             yield temp_directory
