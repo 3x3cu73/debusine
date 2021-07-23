@@ -58,7 +58,7 @@ class ConfigHandler(ConfigParser):
 
         Aborts if the permissions are too open.
         """
-        self._file_permissions_are_restricted_or_abort(self._token_file)
+        self._file_permissions_are_restricted_or_fail(self._token_file)
 
         try:
             with open(self._token_file) as f:
@@ -66,7 +66,7 @@ class ConfigHandler(ConfigParser):
         except FileNotFoundError:
             return None
 
-    def _file_permissions_are_restricted_or_abort(self, file_path):
+    def _file_permissions_are_restricted_or_fail(self, file_path):
         try:
             valid = not bool(os.stat(file_path).st_mode & 0o077)
         except FileNotFoundError:

@@ -204,7 +204,7 @@ class TestConfigHandler(unittest.TestCase):
             with open(token_file) as file:
                 self.assertEqual(file.read(), token)
 
-            config._file_permissions_are_restricted_or_abort(token_file)
+            config._file_permissions_are_restricted_or_fail(token_file)
 
             self.assertEqual(self._stderr.read_all(), '')
 
