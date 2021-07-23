@@ -38,6 +38,10 @@ class ConfigHandler(ConfigParser):
         self._token_file = os.path.join(self._configuration_directory,
                                         'token')
 
+    def _fail(self, message, *, exit_code):
+        self._stderr.write(message + '\n')
+        sys.exit(exit_code)
+
     def _choose_directory(self, directories=None):
         if not directories:
             directories = self._default_directories
@@ -46,9 +50,8 @@ class ConfigHandler(ConfigParser):
             if os.path.isdir(possible_directory):
                 return possible_directory
 
-        self._stderr.write(f'Configuration directory cannot be found '
-                           f'in: {directories}\n')
-        sys.exit(1)
+        self._fail(f'Configuration directory cannot be found '
+                   f'in: {directories}', exit_code=1)
 
     def read_token(self):
         """Read the token from the file. Check the permissions are correct.
@@ -71,18 +74,16 @@ class ConfigHandler(ConfigParser):
             return
 
         if not valid:
-            self._stderr.write(f'Permission too open for {file_path}. '
-                               f'Make sure that the file is not accessible by '
-                               f'group or others\n')
-            sys.exit(2)
+            self._fail(f'Permission too open for {file_path}. '
+                       f'Make sure that the file is not accessible by '
+                       f'group or others', exit_code=2)
 
     def write_token(self, token):
         """Write @p token into the token file."""
         try:
             fd = os.open(self._token_file, os.O_WRONLY | os.O_CREAT, mode=0o600)
         except OSError as exc:
-            self._stderr.write(f'Cannot open token file: {exc}\n')
-            sys.exit(1)
+            self._fail(f'Cannot open token file: {exc}', exit_code=1)
 
         os.write(fd, token.encode('utf-8'))
         os.close(fd)
