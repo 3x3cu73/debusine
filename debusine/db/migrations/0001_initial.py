@@ -10,31 +10,69 @@ class Migration(migrations.Migration):
 
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
             name='Artifact',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('kind', models.CharField(max_length=200, verbose_name='Type of the artifact')),
-                ('name', models.SlugField(default=debusine.db.models.random_uuid, max_length=400)),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
+                (
+                    'kind',
+                    models.CharField(
+                        max_length=200, verbose_name='Type of the artifact'
+                    ),
+                ),
+                (
+                    'name',
+                    models.SlugField(
+                        default=debusine.db.models.random_uuid, max_length=400
+                    ),
+                ),
                 ('data', models.JSONField(blank=True, default=dict)),
             ],
         ),
         migrations.CreateModel(
             name='File',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
                 ('name', models.CharField(max_length=400)),
                 ('url', models.URLField(blank=True, max_length=500)),
                 ('path', models.CharField(blank=True, max_length=500)),
-                ('size', models.BigIntegerField(blank=True, null=True, validators=[django.core.validators.MinValueValidator(0)])),
-                ('artifact', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='db.artifact')),
+                (
+                    'size',
+                    models.BigIntegerField(
+                        blank=True,
+                        null=True,
+                        validators=[
+                            django.core.validators.MinValueValidator(0)
+                        ],
+                    ),
+                ),
+                (
+                    'artifact',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to='db.artifact',
+                    ),
+                ),
             ],
-            options={
-                'unique_together': {('artifact', 'name')},
-            },
+            options={'unique_together': {('artifact', 'name')}},
         ),
     ]

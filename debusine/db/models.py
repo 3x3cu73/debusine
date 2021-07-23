@@ -14,8 +14,11 @@ import secrets
 import uuid
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxLengthValidator, MinLengthValidator, \
-    MinValueValidator
+from django.core.validators import (
+    MaxLengthValidator,
+    MinLengthValidator,
+    MinValueValidator,
+)
 from django.db import models
 from django.db.models import JSONField
 from django.utils import timezone
@@ -40,8 +43,7 @@ class Artifact(models.Model):
     those files.
     """
 
-    kind = models.CharField(max_length=200,
-                            verbose_name='Type of the artifact')
+    kind = models.CharField(max_length=200, verbose_name='Type of the artifact')
     name = models.SlugField(max_length=400, default=random_uuid)
     data = models.JSONField(default=dict, blank=True)
 
@@ -54,6 +56,7 @@ class File(models.Model):
     """
 
     class Meta:
+
         unique_together = ('artifact', 'name')
 
     artifact = models.ForeignKey(Artifact, on_delete=models.CASCADE)
@@ -61,8 +64,7 @@ class File(models.Model):
     url = models.URLField(max_length=500, blank=True)
     path = models.CharField(max_length=500, blank=True)
     size = models.BigIntegerField(
-        null=True, blank=True,
-        validators=[MinValueValidator(0)],
+        null=True, blank=True, validators=[MinValueValidator(0)]
     )
 
     def clean(self):
@@ -74,7 +76,8 @@ class File(models.Model):
         """
         if self.url == "" and self.path == "":
             raise ValidationError(
-                'At least one of `url` and `path` must be set.')
+                'At least one of `url` and `path` must be set.'
+            )
         super(File, self).clean()
 
     def save(self):
@@ -116,16 +119,20 @@ class Token(models.Model):
     the rest_framework owner is a OneToOne foreign key to a user.
     """
 
-    key = models.CharField(max_length=64, unique=True,
-                           verbose_name='Hexadecimal key, length is 64 chars',
-                           validators=[MaxLengthValidator(64),
-                                       MinLengthValidator(64)]
-                           )
-    owner = models.CharField(max_length=150,
-                             verbose_name='Owner, for traceability')
-    comment = models.CharField(max_length=100, default='',
-                               verbose_name='Reason that this token was created'
-                               )
+    key = models.CharField(
+        max_length=64,
+        unique=True,
+        verbose_name='Hexadecimal key, length is 64 chars',
+        validators=[MaxLengthValidator(64), MinLengthValidator(64)],
+    )
+    owner = models.CharField(
+        max_length=150, verbose_name='Owner, for traceability'
+    )
+    comment = models.CharField(
+        max_length=100,
+        default='',
+        verbose_name='Reason that this token was created',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
@@ -157,17 +164,18 @@ class WorkerManager(models.Manager):
         """Return a new Worker with its name based on @p fqdn with @p token."""
         name = Worker.generate_unique_name(fqdn)
 
-        return Worker.objects.create(name=name,
-                                     token=token,
-                                     registered_at=timezone.now())
+        return Worker.objects.create(
+            name=name, token=token, registered_at=timezone.now()
+        )
 
 
 class Worker(models.Model):
     """Database model of a worker."""
 
-    name = models.SlugField(unique=True,
-                            help_text='Human readable name of the worker '
-                                      'based on the FQDN')
+    name = models.SlugField(
+        unique=True,
+        help_text='Human readable name of the worker ' 'based on the FQDN',
+    )
     registered_at = models.DateTimeField()
     connected_at = models.DateTimeField(blank=True, null=True)
     token = models.OneToOneField(Token, on_delete=models.PROTECT)

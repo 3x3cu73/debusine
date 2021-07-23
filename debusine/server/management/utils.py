@@ -18,10 +18,14 @@ def print_tokens(stdout, tokens, *, verbose):
     table = []
 
     for token in tokens.order_by('owner'):
-        table.append([token.key,
-                      token.owner,
-                      token.created_at.isoformat(),
-                      token.comment])
+        table.append(
+            [
+                token.key,
+                token.owner,
+                token.created_at.isoformat(),
+                token.comment,
+            ]
+        )
 
     stdout.write(tabulate(table, headers))
 
@@ -37,14 +41,11 @@ def print_workers(stdout, workers):
 
     for worker in workers.order_by('registered_at'):
         registered_at = worker.registered_at.isoformat()
-        connected_at = worker.connected_at.isoformat() if \
-            worker.connected_at \
-            else '-'
+        connected_at = (
+            worker.connected_at.isoformat() if worker.connected_at else '-'
+        )
         token = worker.token
-        table.append([worker.name,
-                      registered_at,
-                      connected_at,
-                      token.key])
+        table.append([worker.name, registered_at, connected_at, token.key])
 
     stdout.write(tabulate(table, headers))
     stdout.write()

@@ -29,19 +29,15 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 SITE_URL = 'http://127.0.0.1:8000'
 
 CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-    }
+    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
 }
 
 XHR_SIMULATED_DELAY = 0.5
 
 INSTALLED_APPS = defaults.INSTALLED_APPS.copy()
-INSTALLED_APPS.append('debug_toolbar')
+# INSTALLED_APPS.append('debug_toolbar')
 
 MIDDLEWARE = defaults.MIDDLEWARE.copy()
-MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
+# MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
 
-INTERNAL_IPS = [
-    '127.0.0.1',
-]
+INTERNAL_IPS = ['127.0.0.1']

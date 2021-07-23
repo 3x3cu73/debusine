@@ -56,19 +56,18 @@ class FileTests(TestCase):
         return a
 
     @classmethod
-    def get_sample_file(cls, artifact=None, name='sample.txt',
-                        url='http://example.net/sample.txt',
-                        path='', size=1234):
+    def get_sample_file(
+        cls,
+        artifact=None,
+        name='sample.txt',
+        url='http://example.net/sample.txt',
+        path='',
+        size=1234,
+    ):
         """Return a valid ``File`` model instance."""
         if artifact is None:
             artifact = cls.get_new_artifact()
-        return File(
-            artifact=artifact,
-            name=name,
-            url=url,
-            path=path,
-            size=size,
-        )
+        return File(artifact=artifact, name=name, url=url, path=path, size=size)
 
     def test_default_values_of_fields(self):
         """Define the fields of the model and test their default values."""
@@ -104,8 +103,8 @@ class FileTests(TestCase):
         f.url = ''
         f.path = ''
         with self.assertRaisesRegex(
-                ValidationError,
-                'At least one of `url` and `path` must be set.'):
+            ValidationError, 'At least one of `url` and `path` must be set.'
+        ):
             f.full_clean()
 
         # Only the URL is enough to validate
@@ -191,25 +190,30 @@ class TokenManagerTests(TestCase):
         """get_tokens returns all the tokens if no filter is applied."""
         self.assertListEqual(
             list(Token.objects.get_tokens().order_by('owner')),
-            [self._token_bev, self._token_john])
+            [self._token_bev, self._token_john],
+        )
 
     def test_get_tokens_by_owner(self):
         """get_tokens returns the correct tokens when filtering by owner."""
-        self.assertListEqual(list(Token.objects.get_tokens(owner='John')),
-                             [self._token_john])
-        self.assertListEqual(list(Token.objects.get_tokens(owner='Bev')),
-                             [self._token_bev])
-        self.assertListEqual(list(Token.objects.get_tokens(owner='Someone')),
-                             [])
+        self.assertListEqual(
+            list(Token.objects.get_tokens(owner='John')), [self._token_john]
+        )
+        self.assertListEqual(
+            list(Token.objects.get_tokens(owner='Bev')), [self._token_bev]
+        )
+        self.assertListEqual(
+            list(Token.objects.get_tokens(owner='Someone')), []
+        )
 
     def test_get_tokens_by_key(self):
         """get_tokens returns the correct tokens when filtering by key."""
         self.assertListEqual(
             list(Token.objects.get_tokens(key=self._token_john.key)),
-            [self._token_john])
+            [self._token_john],
+        )
         self.assertListEqual(
-            list(Token.objects.get_tokens(key='non-existing-key')),
-            [])
+            list(Token.objects.get_tokens(key='non-existing-key')), []
+        )
 
     def test_get_tokens_by_key_owner_empty(self):
         """
@@ -219,9 +223,13 @@ class TokenManagerTests(TestCase):
         but are for different tokens.
         """
         self.assertListEqual(
-            list(Token.objects.get_tokens(key=self._token_john.key,
-                                          owner=self._token_bev.owner)),
-            [])
+            list(
+                Token.objects.get_tokens(
+                    key=self._token_john.key, owner=self._token_bev.owner
+                )
+            ),
+            [],
+        )
 
 
 class WorkerManagerTests(TestCase):
@@ -233,23 +241,25 @@ class WorkerManagerTests(TestCase):
             name='connected-worker',
             registered_at=timezone.now(),
             connected_at=timezone.now(),
-            token=Token.objects.create()
+            token=Token.objects.create(),
         )
 
         Worker.objects.create(
             name='not-connected-worker',
             registered_at=timezone.now(),
-            token=Token.objects.create()
+            token=Token.objects.create(),
         )
 
-        self.assertListEqual(list(Worker.objects.connected()),
-                             [worker_connected])
+        self.assertListEqual(
+            list(Worker.objects.connected()), [worker_connected]
+        )
 
     def test_create_with_fqdn_new_fqdn(self):
         """WorkerManager.create_with_fqdn() return a worker."""
         token = Token.objects.create()
-        worker = Worker.objects.create_with_fqdn('a-new-and-unique-name',
-                                                 token=token)
+        worker = Worker.objects.create_with_fqdn(
+            'a-new-and-unique-name', token=token
+        )
 
         self.assertEqual(worker.name, 'a-new-and-unique-name')
         self.assertEqual(worker.token, token)
@@ -260,12 +270,14 @@ class WorkerManagerTests(TestCase):
 
         The name ends with -2 because 'connected-worker' is already used.
         """
-        Worker.objects.create_with_fqdn('connected-worker',
-                                        token=Token.objects.create())
+        Worker.objects.create_with_fqdn(
+            'connected-worker', token=Token.objects.create()
+        )
 
         token = Token.objects.create()
-        worker = Worker.objects.create_with_fqdn('connected-worker',
-                                                 token=token)
+        worker = Worker.objects.create_with_fqdn(
+            'connected-worker', token=token
+        )
 
         self.assertEqual(worker.name, 'connected-worker-2')
         self.assertEqual(worker.token, token)
@@ -281,7 +293,7 @@ class WorkerTests(TestCase):
         cls._worker = Worker.objects.create(
             name='computer.lan',
             registered_at=timezone.now(),
-            token=Token.objects.create()
+            token=Token.objects.create(),
         )
 
     def test_mark_connected(self):

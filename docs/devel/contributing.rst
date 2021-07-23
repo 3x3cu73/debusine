@@ -33,6 +33,9 @@ contributions are welcome.
 Contribute
 ----------
 
+.. note:: debusine requires python3-django from experimental and
+   python3-tabulate == 0.8.7 (Debian unstable & Debian bullseye).
+
 Ready to contribute? Here's how to set up debusine for local
 development:
 
@@ -73,7 +76,7 @@ Usual workflow
   4. For a quick startup, run this command::
 
        $ bin/quick-setup.sh
-       
+
      It will install required packages with apt and put a sample
      configuration file in place. It will also create a user
      and two databases in PostgreSQL. The user will be named
@@ -252,3 +255,13 @@ with this URL::
 
 From there they can push their changes directly. They are however free to
 use a fork and request review anyway when they prefer.
+
+Django Debug Toolbar
+~~~~~~~~~~~~~~~~~~~~
+
+https://django-debug-toolbar.readthedocs.io/en/latest/
+
+Django Debug Toolbar can be used but only on development branches.
+There are commented out lines in
+`debusine/project/settings/development.py` and
+`debusine/project/urls.py` which can be used to add the support.
