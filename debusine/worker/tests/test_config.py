@@ -43,10 +43,11 @@ class TestConfigHandler(unittest.TestCase):
         debusine_url = 'http://localhost'
 
         with TestConfigHandler._configuration_temp_directory(
-                {'debusine_url': debusine_url}) \
-                as config_dir:
+            {'debusine_url': debusine_url}
+        ) as config_dir:
             config_handler = self._build_config_handler(
-                directories=[config_dir])
+                directories=[config_dir]
+            )
 
             read_debusine_url = config_handler['General']['debusine_url']
 
@@ -59,10 +60,10 @@ class TestConfigHandler(unittest.TestCase):
 
         ConfigHandler writes a message to stderr and raises SystemExit.
         """
-        with TestConfigHandler._configuration_temp_directory({}) \
-                as config_dir:
+        with TestConfigHandler._configuration_temp_directory({}) as config_dir:
             config_handler = self._build_config_handler(
-                directories=[config_dir])
+                directories=[config_dir]
+            )
 
             with self.assertRaisesRegex(KeyError, 'A non existing section'):
                 config_handler['A non existing section']
@@ -75,10 +76,10 @@ class TestConfigHandler(unittest.TestCase):
 
         ConfigHandler writes a message to stderr and raises SystemExit.
         """
-        with TestConfigHandler._configuration_temp_directory({}) as \
-                config_dir:
+        with TestConfigHandler._configuration_temp_directory({}) as config_dir:
             config_handler = self._build_config_handler(
-                directories=[config_dir])
+                directories=[config_dir]
+            )
 
             with self.assertRaisesRegex(KeyError, 'debusine_url'):
                 config_handler['General']['debusine_url']
@@ -94,7 +95,8 @@ class TestConfigHandler(unittest.TestCase):
             config = self._build_config_handler(directories=[temp_directory])
 
             selected_directory = config._choose_directory(
-                directories=[temp_directory])
+                directories=[temp_directory]
+            )
 
             self.assertEqual(temp_directory, selected_directory)
 
@@ -112,9 +114,11 @@ class TestConfigHandler(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, '1'):
             config._choose_directory(directories=[directory])
 
-        self.assertEqual(f"Configuration directory cannot "
-                         f"be found in: ['{directory}']\n",
-                         self._stderr.read_all())
+        self.assertEqual(
+            f"Configuration directory cannot "
+            f"be found in: ['{directory}']\n",
+            self._stderr.read_all(),
+        )
 
     def test_choose_from_default_directories_fails(self):
         """
@@ -127,9 +131,11 @@ class TestConfigHandler(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, '1'):
             self._build_config_handler(directories=[directory])
 
-        self.assertEqual(f"Configuration directory cannot be found in: "
-                         f"['{directory}']\n",
-                         self._stderr.read_all())
+        self.assertEqual(
+            f"Configuration directory cannot be found in: "
+            f"['{directory}']\n",
+            self._stderr.read_all(),
+        )
 
     def test_choose_from_default_directories_succeeds(self):
         """
@@ -139,8 +145,10 @@ class TestConfigHandler(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory() as temp_directory:
             TestConfigHandler._create_configuration(temp_directory)
-            default_directories = ['/this/directory/does/not/exist/242',
-                                   temp_directory]
+            default_directories = [
+                '/this/directory/does/not/exist/242',
+                temp_directory,
+            ]
 
             config = self._build_config_handler(directories=default_directories)
 
@@ -187,10 +195,12 @@ class TestConfigHandler(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, '2'):
                 config.read_token()
 
-            self.assertEqual(f'Permission too open for {token_file.name}. '
-                             f'Make sure that the file is not accessible '
-                             f'by group or others\n',
-                             self._stderr.read_all())
+            self.assertEqual(
+                f'Permission too open for {token_file.name}. '
+                f'Make sure that the file is not accessible '
+                f'by group or others\n',
+                self._stderr.read_all(),
+            )
 
     def test_write_token_succeeds(self):
         """ConfigHandler.write_token writes the token."""
@@ -218,9 +228,11 @@ class TestConfigHandler(unittest.TestCase):
             config.write_token('some-random-token')
 
         token_file = os.path.join(temp_directory, 'token')
-        self.assertEqual(f"Cannot open token file: [Errno 2] "
-                         f"No such file or directory: '{token_file}'\n",
-                         self._stderr.read_all())
+        self.assertEqual(
+            f"Cannot open token file: [Errno 2] "
+            f"No such file or directory: '{token_file}'\n",
+            self._stderr.read_all(),
+        )
 
     def _build_config_handler(self, **kwargs):
         return ConfigHandler(**kwargs, stderr=self._stderr)

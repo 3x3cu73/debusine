@@ -17,11 +17,14 @@ from pathlib import Path
 class ConfigHandler(ConfigParser):
     """Handle debusine worker configuration file (.ini format) and token."""
 
-    _default_directories = ['/etc/debusine/worker',
-                            str(Path.home() / '.config/debusine/worker')]
+    _default_directories = [
+        '/etc/debusine/worker',
+        str(Path.home() / '.config/debusine/worker'),
+    ]
 
-    def __init__(self, *, directories=None,
-                 stdout=sys.stdout, stderr=sys.stderr):
+    def __init__(
+        self, *, directories=None, stdout=sys.stdout, stderr=sys.stderr
+    ):
         """Initialize variables and reads the configuration file."""
         super().__init__()
 
@@ -30,13 +33,13 @@ class ConfigHandler(ConfigParser):
 
         self._configuration_directory = self._choose_directory(directories)
 
-        self._active_configuration_file = \
-            os.path.join(self._configuration_directory, 'config.ini')
+        self._active_configuration_file = os.path.join(
+            self._configuration_directory, 'config.ini'
+        )
 
         self.read(self._active_configuration_file)
 
-        self._token_file = os.path.join(self._configuration_directory,
-                                        'token')
+        self._token_file = os.path.join(self._configuration_directory, 'token')
 
     def _fail(self, message, *, exit_code):
         self._stderr.write(message + '\n')
@@ -50,8 +53,10 @@ class ConfigHandler(ConfigParser):
             if os.path.isdir(possible_directory):
                 return possible_directory
 
-        self._fail(f'Configuration directory cannot be found '
-                   f'in: {directories}', exit_code=1)
+        self._fail(
+            f'Configuration directory cannot be found ' f'in: {directories}',
+            exit_code=1,
+        )
 
     def read_token(self):
         """Read the token from the file. Check the permissions are correct.
@@ -74,9 +79,12 @@ class ConfigHandler(ConfigParser):
             return
 
         if not valid:
-            self._fail(f'Permission too open for {file_path}. '
-                       f'Make sure that the file is not accessible by '
-                       f'group or others', exit_code=2)
+            self._fail(
+                f'Permission too open for {file_path}. '
+                f'Make sure that the file is not accessible by '
+                f'group or others',
+                exit_code=2,
+            )
 
     def write_token(self, token):
         """Write @p token into the token file."""
