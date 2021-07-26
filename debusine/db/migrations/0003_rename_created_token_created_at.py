@@ -5,14 +5,10 @@ from django.db import migrations
 
 class Migration(migrations.Migration):
 
-    dependencies = [
-        ('db', '0002_token'),
-    ]
+    dependencies = [('db', '0002_token')]
 
     operations = [
         migrations.RenameField(
-            model_name='token',
-            old_name='created',
-            new_name='created_at',
-        ),
+            model_name='token', old_name='created', new_name='created_at'
+        )
     ]

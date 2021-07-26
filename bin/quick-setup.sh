@@ -19,7 +19,7 @@ if [ ! -e debusine/project/settings/local.py.sample ]; then
 fi
 
 echo ">>> Ensuring we have the required packages"
-packages="python3-django python3-requests python3-django-debug-toolbar python3-debian python3-yaml python3-selenium python3-tabulate chromium-driver postgresql"
+packages="python3-django python3-requests python3-django-debug-toolbar python3-debian python3-yaml python3-selenium python3-tabulate chromium-driver postgresql python3-psycopg2"
 if ! dpkg-query -W $packages >/dev/null; then
     echo ">>> Installing the required packages with “sudo apt install”"
     sudo apt install $packages

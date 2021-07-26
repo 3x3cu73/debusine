@@ -6,21 +6,42 @@ import django.db.models.deletion
 
 class Migration(migrations.Migration):
 
-    dependencies = [
-        ('db', '0003_rename_created_token_created_at'),
-    ]
+    dependencies = [('db', '0003_rename_created_token_created_at')]
 
     operations = [
         migrations.CreateModel(
             name='Worker',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('name', models.SlugField(help_text='Human readable name of the worker based on their FQDN', unique=True)),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
+                (
+                    'name',
+                    models.SlugField(
+                        help_text='Human readable name of the worker based on their FQDN',
+                        unique=True,
+                    ),
+                ),
                 ('registered_at', models.DateTimeField()),
                 ('connected_at', models.DateTimeField(blank=True, null=True)),
                 ('static_metadata', models.JSONField(blank=True, default=dict)),
-                ('dynamic_metadata', models.JSONField(blank=True, default=dict)),
-                ('token', models.OneToOneField(on_delete=django.db.models.deletion.PROTECT, to='db.token')),
+                (
+                    'dynamic_metadata',
+                    models.JSONField(blank=True, default=dict),
+                ),
+                (
+                    'token',
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        to='db.token',
+                    ),
+                ),
             ],
-        ),
+        )
     ]

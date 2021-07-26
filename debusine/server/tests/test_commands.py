@@ -23,11 +23,7 @@ def _call_command(*args):
     stdout = StringIO()
     stderr = StringIO()
 
-    call_command(
-        *args,
-        stdout=stdout,
-        stderr=stderr,
-    )
+    call_command(*args, stdout=stdout, stderr=stderr)
 
     return stdout.getvalue(), stderr.getvalue()
 
@@ -47,10 +43,9 @@ class TokenCommandTests(TestCase):
         """remove-tokens deletes the token and prints the deleted key."""
         token = Token.objects.create()
 
-        stdout, stderr = _call_command('remove-tokens',
-                                       '--yes',
-                                       '--token',
-                                       token.key)
+        stdout, stderr = _call_command(
+            'remove-tokens', '--yes', '--token', token.key
+        )
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
         self.assertTrue(token.key in stdout)
@@ -61,11 +56,10 @@ class TokenCommandTests(TestCase):
             stdout, stderr = _call_command(
                 'remove-tokens',
                 '--token',
-                '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9')
+                '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9',
+            )
 
-            self.assertEqual(
-                'There are no tokens to be removed\n',
-                stderr)
+            self.assertEqual('There are no tokens to be removed\n', stderr)
 
     def test_remove_tokens_no_tokens_force(self):
         """remove-tokens returns exit code 0 and prints error message."""
@@ -73,11 +67,10 @@ class TokenCommandTests(TestCase):
             'remove-tokens',
             '--force',
             '--token',
-            '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc93d099b9a38aa2')
+            '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc93d099b9a38aa2',
+        )
 
-        self.assertEqual(
-            'There are no tokens to be removed\n',
-            stdout)
+        self.assertEqual('There are no tokens to be removed\n', stdout)
 
     def test_remove_tokens_confirmation(self):
         """remove-tokens doesn't delete the token (user does not confirm)."""
@@ -85,10 +78,7 @@ class TokenCommandTests(TestCase):
 
         sys.stdin = io.StringIO('N')
 
-        _call_command(
-            'remove-tokens',
-            '--token',
-            token.key)
+        _call_command('remove-tokens', '--token', token.key)
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 1)
 
@@ -98,10 +88,7 @@ class TokenCommandTests(TestCase):
 
         sys.stdin = io.StringIO('y')
 
-        _call_command(
-            'remove-tokens',
-            '--token',
-            token.key)
+        _call_command('remove-tokens', '--token', token.key)
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
 
@@ -139,7 +126,7 @@ class ListWorkersCommandTests(TestCase):
             name='recent-ping',
             registered_at=timezone.now(),
             connected_at=timezone.now(),
-            token=token
+            token=token,
         )
         stdout, stderr = _call_command('list-workers')
 
@@ -158,9 +145,7 @@ class ListWorkersCommandTests(TestCase):
         token = Token.objects.create()
 
         worker_1 = Worker.objects.create(
-            name='recent-ping',
-            registered_at=timezone.now(),
-            token=token
+            name='recent-ping', registered_at=timezone.now(), token=token
         )
         stdout, stderr = _call_command('list-workers')
 
