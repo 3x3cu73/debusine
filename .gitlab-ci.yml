@@ -30,10 +30,11 @@ flake8:
   except:
     - schedules
 
+
 unit-tests:
   script:
     - service postgresql start || true
-    - su - postgres -c "createuser -d root"
+    - su - postgres -c "createuser -d root" || true
     - python3 -m coverage erase
     - python3 -m coverage run -p ./manage.py test debusine
     - python3 -m coverage combine
@@ -47,6 +48,14 @@ unit-tests:
     expire_in: 6h
   except:
     - schedules
+
+migrations:
+  script:
+    - service postgresql start || true
+    - su - postgres -c "createuser -d root" || true
+    - su - postgres -c "createdb debusine"
+    - python3 manage.py migrate
+    - python3 manage.py makemigrations --check --dry-run
 
 #functional-tests:
 #  # We have to run the tests as user nobody as chromium will not run as root
