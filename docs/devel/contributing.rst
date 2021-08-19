@@ -42,7 +42,7 @@ development:
 Usual workflow
 ~~~~~~~~~~~~~~
 
-  1. Create a guest account on `Salsa <https://salsa.debian.org>`_ (a GitLab
+  #. Create a guest account on `Salsa <https://salsa.debian.org>`_ (a GitLab
      instance run by the Debian project) by visiting this page:
      https://signup.salsa.debian.org
 
@@ -58,12 +58,12 @@ Usual workflow
      Note that Debian Developers can skip this step as they already have
      an account on this service.
 
-  2. Visit the `project's page <https://salsa.debian.org/qa/debusine>`_
+  #. Visit the `project's page <https://salsa.debian.org/qa/debusine>`_
      and fork debusine in your own account. See `GitLab's
      help on how to fork a project
      <https://salsa.debian.org/help/gitlab-basics/fork-project.md>`_.
 
-  3. Clone debusine locally::
+  #. Clone debusine locally::
 
        $ git clone git@salsa.debian.org:your-account-guest/debusine.git
 
@@ -73,7 +73,7 @@ Usual workflow
 
        $ git clone https://salsa.debian.org/qa/debusine.git
 
-  4. For a quick startup, run this command::
+  #. For a quick startup, run this command::
 
        $ bin/quick-setup.sh
 
@@ -84,7 +84,7 @@ Usual workflow
      so that it can connect to the newly created databases without any
      other authentication.
 
-  5. Start a local test server::
+  #. Start a local test server::
 
        $ ./manage.py runserver
        [...]
@@ -93,13 +93,20 @@ Usual workflow
 
      Visit the URL returned to have access to the test website.
 
-  6. Switch to a new branch::
+  #. Create a local Django superuser on your test instance::
+
+        $ ./manage.py createsuperuser
+
+  #. Login as that user using the link in the top right of the initial REST
+     framework site.
+
+  #. Switch to a new branch::
 
        $ git checkout -b name-of-your-bugfix-or-feature
 
-  7. Develop your new feature, ideally following the rules of :ref:`tdd`.
+  #. Develop your new feature, ideally following the rules of :ref:`tdd`.
 
-  8. When you're done, check that all tests are succeeding in all
+  #. When you're done, check that all tests are succeeding in all
      supported platforms::
 
        $ tox
@@ -113,18 +120,17 @@ Usual workflow
         implemented``, then it means that you are lacking /dev/shm
         with proper permissions.
 
-  9. Push your branch to your repository::
+  #. Push your branch to your repository::
 
        $ git push -u origin name-of-your-bugfix-or-feature
 
-  10. Submit us your work, ideally by opening a `merge
-      request <https://salsa.debian.org/qa/debusine/merge_requests/>`_.
-      You can do this easily by visiting the debusine
-      project fork hosted in your own account (either through the “Branches”
-      page, or through the “Merge requests” page). See `GitLab's
-      help on merge requests
-      <https://salsa.debian.org/help/gitlab-basics/add-merge-request.md>`_
-      if needed.
+  #. Submit us your work, ideally by opening a
+      `merge request <https://salsa.debian.org/qa/debusine/merge_requests/>`_.
+      You can do this easily by visiting the debusine project fork hosted in
+      your own account (either through the “Branches” page, or through the
+      “Merge requests” page). See `GitLab's help on merge requests
+      <https://salsa.debian.org/help/gitlab-basics/add-merge-request.md>`_ if
+      needed.
 
       Make sure to address any issue identified by the continuous
       integration system, the result of its “pipeline” can be directly
