@@ -169,10 +169,16 @@ a source package (.dsc) into binary packages (.deb).
 
 The ``task_data`` associated to this task can contain the following keys:
 
-* ``source_package_url`` (required): an URL pointing to a source package
-  (.dsc file), it is used to retrieve the source package to build, it can
-  be a publicly acessible URL or a debusine artifact (that might be
-  private but accessible with a token).
+* ``input`` (required): a dictionary of values describing the input data
+
+  * ``source_package_url`` (required): an URL pointing to a source package
+    (.dsc file), it is used to retrieve the source package to build, it can
+    be a publicly acessible URL or a debusine artifact (that might be
+    private but accessible with a token).
+  * ``checksums`` (optional): a dictionary of checksum data.
+
+    * ``sha256sum``: SHA256 checksum of the file at ``source_package_url``.
+
 * ``distribution`` (required): name of the target distribution
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by a dictionnary with the following
@@ -190,16 +196,15 @@ The ``task_data`` associated to this task can contain the following keys:
   cross-compilation if different from the host architecture). Can be
   explicitly set to the undefined value (Python's ``Ǹone`` or javascript's
   ``null``) if we want to allow cross-compilation with any build architecture.
-* ``build_components`` (optional, defaults to ``any``): space separated
-  list that can contain the following 3 words (cf ``dpkg-buildpackage
-  --build=any,all,source``):
+* ``build_components`` (optional, defaults to ``any``): list that can contain
+  the following 3 words (cf ``dpkg-buildpackage --build=any,all,source``):
 
   * ``any``: enables build of architecture-specific .deb
   * ``all``: enables build of architecture-independant .deb
   * ``source``: enables build of the source package (.dsc)
+* ``build_profiles``: list of build profiles to enable during package build (cf
+  ``dpkg-buildpackage --build-profiles``)
 
-* ``build_profiles``: space separated list of build profiles to enable
-  during package build (cf ``dpkg-buildpackage --build-profiles``)
 * ``build_options``: value of ``DEB_BUILD_OPTIONS`` during build
 * ``build_path`` (optional, default unset): forces the build to happen
   through a path named according to the passed value. When this value
