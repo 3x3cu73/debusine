@@ -53,7 +53,8 @@ class Command(BaseCommand):
         deletion_confirmed = False
         deletion_forced = options['yes']
         if not deletion_forced:
-            deletion_answer = input('Would you like to delete them? [yN] ')
+            self.stdout.write('Would you like to delete them? [yN] ')
+            deletion_answer = input()
             deletion_confirmed = deletion_answer in ('y', 'Y')
 
         if deletion_forced or deletion_confirmed:
