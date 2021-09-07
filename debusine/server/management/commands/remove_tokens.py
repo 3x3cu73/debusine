@@ -9,6 +9,8 @@
 
 """debusine-admin command to remove tokens. Allows filtering."""
 
+import sys
+
 from django.core.management.base import BaseCommand, CommandError
 
 from debusine.db.models import Token
@@ -19,6 +21,7 @@ class Command(BaseCommand):
     """Command to aggregate other sub-commands from different applications."""
 
     requires_migrations_checks = True
+    input_file = sys.stdin
 
     def add_arguments(self, parser):
         """Add CLI arguments for the remove-tokens command."""
@@ -54,7 +57,7 @@ class Command(BaseCommand):
         deletion_forced = options['yes']
         if not deletion_forced:
             self.stdout.write('Would you like to delete them? [yN] ')
-            deletion_answer = input()
+            deletion_answer = self.input_file.readline().strip()
             deletion_confirmed = deletion_answer in ('y', 'Y')
 
         if deletion_forced or deletion_confirmed:

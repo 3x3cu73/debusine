@@ -9,7 +9,6 @@
 
 """Tests for the management command of tokens application."""
 import io
-import sys
 from io import StringIO
 
 from django.core.management import CommandError, call_command
@@ -17,6 +16,9 @@ from django.test import TestCase
 from django.utils import timezone
 
 from debusine.db.models import Token, Worker
+from debusine.server.management.commands.remove_tokens import (
+    Command as RemoveTokensCommand
+)
 
 
 def _call_command(*args):
@@ -76,9 +78,10 @@ class TokenCommandTests(TestCase):
         """remove_tokens doesn't delete the token (user does not confirm)."""
         token = Token.objects.create()
 
-        sys.stdin = io.StringIO('N')
+        cmd = RemoveTokensCommand()
+        cmd.input_file = io.StringIO('N\n')
 
-        _call_command('remove_tokens', '--token', token.key)
+        _call_command(cmd, '--token', token.key)
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 1)
 
@@ -86,9 +89,10 @@ class TokenCommandTests(TestCase):
         """remove_tokens delete the token (confirmed by the user)."""
         token = Token.objects.create()
 
-        sys.stdin = io.StringIO('y')
+        cmd = RemoveTokensCommand()
+        cmd.input_file = io.StringIO('y\n')
 
-        _call_command('remove_tokens', '--token', token.key)
+        _call_command(cmd, '--token', token.key)
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
 
