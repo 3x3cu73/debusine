@@ -11,6 +11,8 @@
 
 from django.core.management.base import BaseCommand
 
+from debusine.db.models import WorkRequest
+
 
 class Command(BaseCommand):
     """Command to schedule tasks"""
@@ -21,3 +23,4 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Register the work request in the database"""
+        WorkRequest.objects.create(task_name=options['task_name'])

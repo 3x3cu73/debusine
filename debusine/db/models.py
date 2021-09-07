@@ -212,3 +212,12 @@ class Worker(models.Model):
         return self.connected_at is not None
 
     objects = WorkerManager()
+
+
+class WorkRequest(models.Model):
+    """Database model of a request to execute a task."""
+
+    task_name = models.CharField(
+        max_length=100,
+        verbose_name='Name of the task to execute',
+    )

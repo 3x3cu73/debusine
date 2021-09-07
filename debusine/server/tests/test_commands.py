@@ -15,7 +15,7 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.db.models import Token, Worker
+from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.management.commands.remove_tokens import (
     Command as RemoveTokensCommand,
 )
@@ -41,6 +41,9 @@ class ScheduleTaskTests(TestCase):
     def test_command_with_required_parameter(self):
         """Ensure we don't fail when the task name is passed"""
         _call_command('schedule_task', 'sample-command')
+
+        work_request = WorkRequest.objects.first()
+        self.assertEqual(work_request.task_name, 'sample-command')
 
 
 class TokenCommandTests(TestCase):
