@@ -32,29 +32,29 @@ class TokenCommandTests(TestCase):
     """Unit tests of the Token related commands."""
 
     def test_create_token(self):
-        """create-token creates a new token and prints the key on stdout."""
-        stdout, stderr = _call_command('create-token', 'james')
+        """create_token creates a new token and prints the key on stdout."""
+        stdout, stderr = _call_command('create_token', 'james')
 
         token = Token.objects.first()
 
         self.assertEqual(stdout, f'{token.key}\n')
 
     def test_remove_tokens(self):
-        """remove-tokens deletes the token and prints the deleted key."""
+        """remove_tokens deletes the token and prints the deleted key."""
         token = Token.objects.create()
 
         stdout, stderr = _call_command(
-            'remove-tokens', '--yes', '--token', token.key
+            'remove_tokens', '--yes', '--token', token.key
         )
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
         self.assertTrue(token.key in stdout)
 
     def test_remove_tokens_no_tokens(self):
-        """remove-tokens returns exit code 1 and prints error message."""
+        """remove_tokens returns exit code 1 and prints error message."""
         with self.assertRaises(CommandError):
             stdout, stderr = _call_command(
-                'remove-tokens',
+                'remove_tokens',
                 '--token',
                 '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9',
             )
@@ -62,9 +62,9 @@ class TokenCommandTests(TestCase):
             self.assertEqual('There are no tokens to be removed\n', stderr)
 
     def test_remove_tokens_no_tokens_force(self):
-        """remove-tokens returns exit code 0 and prints error message."""
+        """remove_tokens returns exit code 0 and prints error message."""
         stdout, stderr = _call_command(
-            'remove-tokens',
+            'remove_tokens',
             '--force',
             '--token',
             '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc93d099b9a38aa2',
@@ -73,39 +73,39 @@ class TokenCommandTests(TestCase):
         self.assertEqual('There are no tokens to be removed\n', stdout)
 
     def test_remove_tokens_confirmation(self):
-        """remove-tokens doesn't delete the token (user does not confirm)."""
+        """remove_tokens doesn't delete the token (user does not confirm)."""
         token = Token.objects.create()
 
         sys.stdin = io.StringIO('N')
 
-        _call_command('remove-tokens', '--token', token.key)
+        _call_command('remove_tokens', '--token', token.key)
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 1)
 
     def test_remove_tokens_confirmed(self):
-        """remove-tokens delete the token (confirmed by the user)."""
+        """remove_tokens delete the token (confirmed by the user)."""
         token = Token.objects.create()
 
         sys.stdin = io.StringIO('y')
 
-        _call_command('remove-tokens', '--token', token.key)
+        _call_command('remove_tokens', '--token', token.key)
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
 
     def test_list_tokens_no_filtering(self):
-        """list-tokens print the token key."""
+        """list_tokens print the token key."""
         token = Token.objects.create()
 
-        stdout, stderr = _call_command('list-tokens')
+        stdout, stderr = _call_command('list_tokens')
 
         self.assertTrue(token.key in stdout)
 
     def test_list_tokens_filtered_by_owner(self):
-        """list-tokens print the correct filtered owners."""
+        """list_tokens print the correct filtered owners."""
         token_john = Token.objects.create(owner='John')
         token_bev = Token.objects.create(owner='Bev')
 
-        stdout, stderr = _call_command('list-tokens', '--owner', 'John')
+        stdout, stderr = _call_command('list_tokens', '--owner', 'John')
 
         self.assertTrue(token_john.key in stdout)
         self.assertFalse(token_bev.key in stdout)
@@ -128,7 +128,7 @@ class ListWorkersCommandTests(TestCase):
             connected_at=timezone.now(),
             token=token,
         )
-        stdout, stderr = _call_command('list-workers')
+        stdout, stderr = _call_command('list_workers')
 
         self.assertIn(worker_1.name, stdout)
         self.assertIn(worker_1.registered_at.isoformat(), stdout)
@@ -147,7 +147,7 @@ class ListWorkersCommandTests(TestCase):
         worker_1 = Worker.objects.create(
             name='recent-ping', registered_at=timezone.now(), token=token
         )
-        stdout, stderr = _call_command('list-workers')
+        stdout, stderr = _call_command('list_workers')
 
         registered_at = worker_1.registered_at.isoformat()
 
