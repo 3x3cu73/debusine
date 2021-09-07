@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from debusine.db.models import Token, Worker
 from debusine.server.management.commands.remove_tokens import (
-    Command as RemoveTokensCommand
+    Command as RemoveTokensCommand,
 )
 
 
