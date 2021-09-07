@@ -29,7 +29,10 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Register the work request in the database"""
-        task_data = yaml.safe_load(self.input_file)
+        task_data = {}
+        input_data = self.input_file.read()
+        if input_data != '':
+            task_data = yaml.safe_load(input_data)
         WorkRequest.objects.create(
             task_name=options['task_name'], task_data=task_data
         )

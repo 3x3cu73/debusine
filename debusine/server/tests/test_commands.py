@@ -46,6 +46,10 @@ class ScheduleTaskTests(TestCase):
         with self.assertRaises(CommandError):
             self.call_command()
 
+    def test_command_without_any_input(self):
+        """The command should accept an empty input"""
+        self.call_command("sample-command", input_data='')
+
     def test_command_stores_task_name(self):
         """Ensure the command stores the task name"""
         self.call_command('sample-command')
