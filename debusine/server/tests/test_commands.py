@@ -30,6 +30,13 @@ def _call_command(*args):
     return stdout.getvalue(), stderr.getvalue()
 
 
+class ScheduleTaskTests(TestCase):
+    """Unit tests for the schedule_task command."""
+
+    def test_command_exists(self):
+        _call_command('schedule_task')
+
+
 class TokenCommandTests(TestCase):
     """Unit tests of the Token related commands."""
 
