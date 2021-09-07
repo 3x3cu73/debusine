@@ -15,5 +15,9 @@ from django.core.management.base import BaseCommand
 class Command(BaseCommand):
     """Command to schedule tasks"""
 
+    def add_arguments(self, parser):
+        """Add CLI arguments for the schedule_task command."""
+        parser.add_argument("task_name", help="Name of the task to schedule")
+
     def handle(self, *args, **options):
         """Register the work request in the database"""

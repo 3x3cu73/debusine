@@ -33,8 +33,14 @@ def _call_command(*args):
 class ScheduleTaskTests(TestCase):
     """Unit tests for the schedule_task command."""
 
-    def test_command_exists(self):
-        _call_command('schedule_task')
+    def test_command_without_required_parameter(self):
+        """Ensure we fail when we lack the task name"""
+        with self.assertRaises(CommandError):
+            _call_command('schedule_task')
+
+    def test_command_with_required_parameter(self):
+        """Ensure we don't fail when the task name is passed"""
+        _call_command('schedule_task', 'sample-command')
 
 
 class TokenCommandTests(TestCase):
