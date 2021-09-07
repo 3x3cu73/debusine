@@ -9,7 +9,11 @@
 
 """debusine-admin command to schedule tasks."""
 
+import sys
+
 from django.core.management.base import BaseCommand
+
+import yaml
 
 from debusine.db.models import WorkRequest
 
@@ -17,10 +21,15 @@ from debusine.db.models import WorkRequest
 class Command(BaseCommand):
     """Command to schedule tasks"""
 
+    input_file = sys.stdin
+
     def add_arguments(self, parser):
         """Add CLI arguments for the schedule_task command."""
         parser.add_argument("task_name", help="Name of the task to schedule")
 
     def handle(self, *args, **options):
         """Register the work request in the database"""
-        WorkRequest.objects.create(task_name=options['task_name'])
+        task_data = yaml.safe_load(self.input_file)
+        WorkRequest.objects.create(
+            task_name=options['task_name'], task_data=task_data
+        )

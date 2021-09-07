@@ -8,6 +8,7 @@ before_script:
   # Runtime dependencies
   - apt-get -y install python3-requests python3-debian python3-django-debug-toolbar
   - apt-get -y install postgresql postgresql-client python3-psycopg2 python3-tabulate
+  - apt-get -y install python3-yaml
   - apt-get -y -t experimental install python3-django
   # Test dependencies
   - apt-get -y install python3-coverage python3-selenium chromium-driver xvfb python3-pip black

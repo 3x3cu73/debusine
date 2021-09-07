@@ -9,7 +9,6 @@
 
 """Tests for the management command of tokens application."""
 import io
-from io import StringIO
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
@@ -19,11 +18,14 @@ from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.management.commands.remove_tokens import (
     Command as RemoveTokensCommand,
 )
+from debusine.server.management.commands.schedule_task import (
+    Command as ScheduleTaskCommand,
+)
 
 
 def _call_command(*args):
-    stdout = StringIO()
-    stderr = StringIO()
+    stdout = io.StringIO()
+    stderr = io.StringIO()
 
     call_command(*args, stdout=stdout, stderr=stderr)
 
@@ -33,21 +35,30 @@ def _call_command(*args):
 class ScheduleTaskTests(TestCase):
     """Unit tests for the schedule_task command."""
 
-    def call_command(self, *args):
-        """Executes the schedule_task command"""
-        _call_command('schedule_task', *args)
+    def call_command(self, *args, **kwargs):
+        """Execute the schedule_task command"""
+        cmd = ScheduleTaskCommand()
+        cmd.input_file = io.StringIO(kwargs.get("input_data", "{}"))
+        _call_command(cmd, *args)
 
     def test_command_without_required_parameter(self):
         """Ensure we fail when we lack the task name"""
         with self.assertRaises(CommandError):
             self.call_command()
 
-    def test_command_with_required_parameter(self):
-        """Ensure we don't fail when the task name is passed"""
+    def test_command_stores_task_name(self):
+        """Ensure the command stores the task name"""
         self.call_command('sample-command')
 
         work_request = WorkRequest.objects.first()
         self.assertEqual(work_request.task_name, 'sample-command')
+
+    def test_command_stores_task_data(self):
+        """Ensure the command stores the task data"""
+        self.call_command('sample-command', input_data="hello: world\n")
+
+        work_request = WorkRequest.objects.first()
+        self.assertEqual(work_request.task_data, {"hello": "world"})
 
 
 class TokenCommandTests(TestCase):

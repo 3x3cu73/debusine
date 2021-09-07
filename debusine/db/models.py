@@ -221,3 +221,4 @@ class WorkRequest(models.Model):
         max_length=100,
         verbose_name='Name of the task to execute',
     )
+    task_data = JSONField(default=dict, blank=True)
