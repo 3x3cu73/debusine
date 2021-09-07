@@ -11,11 +11,13 @@
 
 import sys
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 
 import yaml
 
 from debusine.db.models import WorkRequest
+from debusine.tasks import is_valid_task_name
 
 
 class Command(BaseCommand):
@@ -29,10 +31,17 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Register the work request in the database"""
+        task_name = options["task_name"]
+        if not is_valid_task_name(task_name):
+            self.stdout.write("result: failure\n")
+            self.stdout.write(
+                "message: Task %s is not known by %s.\n"
+                % (task_name, settings.DEBUSINE_FQDN)
+            )
+            return
+
         task_data = {}
         input_data = self.input_file.read()
         if input_data != '':
             task_data = yaml.safe_load(input_data)
-        WorkRequest.objects.create(
-            task_name=options['task_name'], task_data=task_data
-        )
+        WorkRequest.objects.create(task_name=task_name, task_data=task_data)

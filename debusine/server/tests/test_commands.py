@@ -9,10 +9,13 @@
 
 """Tests for the management command of tokens application."""
 import io
+from unittest import mock
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
+
+import yaml
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.management.commands.remove_tokens import (
@@ -35,11 +38,26 @@ def _call_command(*args):
 class ScheduleTaskTests(TestCase):
     """Unit tests for the schedule_task command."""
 
+    def setUp(self):
+        """Configure test object"""
+        self.patch_is_valid_task_name()
+
+    def patch_is_valid_task_name(self, result=True):
+        """Configure a mock for is_valid_task_name()"""
+        function_path = (
+            "debusine.server.management.commands.schedule_task."
+            "is_valid_task_name"
+        )
+        patcher = mock.patch(function_path)
+        mocked_function = patcher.start()
+        mocked_function.return_value = result
+        self.addCleanup(patcher.stop)
+
     def call_command(self, *args, **kwargs):
         """Execute the schedule_task command"""
         cmd = ScheduleTaskCommand()
         cmd.input_file = io.StringIO(kwargs.get("input_data", "{}"))
-        _call_command(cmd, *args)
+        return _call_command(cmd, *args)
 
     def test_command_without_required_parameter(self):
         """Ensure we fail when we lack the task name"""
@@ -63,6 +81,19 @@ class ScheduleTaskTests(TestCase):
 
         work_request = WorkRequest.objects.first()
         self.assertEqual(work_request.task_data, {"hello": "world"})
+
+    def test_command_fails_with_unknown_task(self):
+        """Should gracefully fail when given an unknown command"""
+        self.patch_is_valid_task_name(result=False)
+
+        stdout, stderr = self.call_command("unknown-command")
+
+        data = yaml.safe_load(stdout)
+
+        self.assertEqual(data["result"], "failure")
+        self.assertTrue(
+            data["message"].startswith("Task unknown-command is not known by ")
+        )
 
 
 class TokenCommandTests(TestCase):
