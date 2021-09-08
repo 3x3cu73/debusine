@@ -26,11 +26,15 @@ from debusine.server.management.commands.schedule_task import (
 )
 
 
-def _call_command(*args):
+def _call_command(*args, ignore_exit=False):
     stdout = io.StringIO()
     stderr = io.StringIO()
 
-    call_command(*args, stdout=stdout, stderr=stderr)
+    try:
+        call_command(*args, stdout=stdout, stderr=stderr)
+    except SystemExit:
+        if not ignore_exit:
+            raise
 
     return stdout.getvalue(), stderr.getvalue()
 
@@ -57,7 +61,9 @@ class ScheduleTaskTests(TestCase):
         """Execute the schedule_task command"""
         cmd = ScheduleTaskCommand()
         cmd.input_file = io.StringIO(kwargs.get("input_data", "{}"))
-        return _call_command(cmd, *args)
+        return _call_command(
+            cmd, *args, ignore_exit=kwargs.pop("ignore_exit", False)
+        )
 
     def test_command_without_required_parameter(self):
         """Ensure we fail when we lack the task name"""
@@ -93,6 +99,26 @@ class ScheduleTaskTests(TestCase):
         self.assertEqual(data["result"], "failure")
         self.assertTrue(
             data["message"].startswith("Task unknown-command is not known by ")
+        )
+
+    def test_command_invalid_yaml_input_exits_with_error_code_1(self):
+        """Test submitting task with bad data"""
+        with self.assertRaises(SystemExit) as cm:
+            self.call_command('sample-command', input_data="{[")
+
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_command_invalid_yaml_input_prints_failure_message(self):
+        """Test submitting task with bad data"""
+        stdout, stderr = self.call_command(
+            'sample-command', input_data="{[", ignore_exit=True
+        )
+
+        data = yaml.safe_load(stdout)
+
+        self.assertEqual(data["result"], "failure")
+        self.assertTrue(
+            data["message"].startswith("Input data is not valid YAML")
         )
 
 

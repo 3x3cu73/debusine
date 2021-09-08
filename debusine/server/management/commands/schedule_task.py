@@ -29,19 +29,28 @@ class Command(BaseCommand):
         """Add CLI arguments for the schedule_task command."""
         parser.add_argument("task_name", help="Name of the task to schedule")
 
+    def _print_yaml(self, **kwargs):
+        # Dumping directly to self.stdout doesn't give the expected result
+        output = yaml.safe_dump(kwargs)
+        self.stdout.write(output)
+
     def handle(self, *args, **options):
         """Register the work request in the database"""
         task_name = options["task_name"]
         if not is_valid_task_name(task_name):
-            self.stdout.write("result: failure\n")
-            self.stdout.write(
-                "message: Task %s is not known by %s.\n"
-                % (task_name, settings.DEBUSINE_FQDN)
+            message = "Task %s is not known by %s." % (
+                task_name, settings.DEBUSINE_FQDN
             )
+            self._print_yaml(result="failure", message=message)
             return
 
         task_data = {}
         input_data = self.input_file.read()
         if input_data != '':
-            task_data = yaml.safe_load(input_data)
+            try:
+                task_data = yaml.safe_load(input_data)
+            except yaml.YAMLError as exc:
+                message = f"Input data is not valid YAML: {exc}"
+                self._print_yaml(result="failure", message=message)
+                sys.exit(1)
         WorkRequest.objects.create(task_name=task_name, task_data=task_data)
