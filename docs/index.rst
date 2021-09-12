@@ -8,12 +8,15 @@ of a Debian-based distribution. It brings together:
 * a task scheduler
 * a workflow management system
 
-Documentation for Developers
-----------------------------
+.. toctree::
+   :maxdepth: 2
+   :caption: Documentation for Administrators:
+
+   admin/environment
 
 .. toctree::
    :maxdepth: 2
-   :caption: Contents:
+   :caption: Documentation for Developers:
 
    devel/why
    devel/goals
