@@ -88,6 +88,17 @@ class ScheduleTaskTests(TestCase):
         work_request = WorkRequest.objects.first()
         self.assertEqual(work_request.task_data, {"hello": "world"})
 
+    def test_command_output_successful_case(self):
+        """Ensure the command prints YAML output documenting result"""
+        stdout, stderr = self.call_command('sample-command')
+
+        data = yaml.safe_load(stdout)
+
+        self.assertEqual(data["result"], "success")
+        self.assertTrue(data["message"].startswith("Task registered on"))
+        self.assertTrue(data["message"].endswith("with task_id 1."))
+        self.assertEqual(data["task_id"], 1)
+
     def test_command_fails_with_unknown_task(self):
         """Should gracefully fail when given an unknown command"""
         self.patch_is_valid_task_name(result=False)

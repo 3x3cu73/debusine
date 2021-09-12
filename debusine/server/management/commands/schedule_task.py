@@ -36,11 +36,10 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Register the work request in the database"""
+        fqdn = settings.DEBUSINE_FQDN
         task_name = options["task_name"]
         if not is_valid_task_name(task_name):
-            message = "Task %s is not known by %s." % (
-                task_name, settings.DEBUSINE_FQDN
-            )
+            message = f"Task {task_name} is not known by {fqdn}."
             self._print_yaml(result="failure", message=message)
             return
 
@@ -53,4 +52,10 @@ class Command(BaseCommand):
                 message = f"Input data is not valid YAML: {exc}"
                 self._print_yaml(result="failure", message=message)
                 sys.exit(1)
-        WorkRequest.objects.create(task_name=task_name, task_data=task_data)
+
+        w = WorkRequest.objects.create(task_name=task_name, task_data=task_data)
+        self._print_yaml(
+            result="success",
+            message=f"Task registered on {fqdn} with task_id {w.id}.",
+            task_id=w.id,
+        )
