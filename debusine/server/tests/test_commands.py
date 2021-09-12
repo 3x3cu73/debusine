@@ -105,6 +105,7 @@ class ScheduleTaskTests(TestCase):
 
         data = yaml.safe_load(stdout)
 
+        self.assertEqual(exit_code, 1)
         self.assertEqual(data["result"], "failure")
         self.assertTrue(
             data["message"].startswith("Task unknown-command is not known by ")

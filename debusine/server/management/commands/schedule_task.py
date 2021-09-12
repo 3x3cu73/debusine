@@ -38,10 +38,11 @@ class Command(BaseCommand):
         """Register the work request in the database"""
         fqdn = settings.DEBUSINE_FQDN
         task_name = options["task_name"]
+
         if not is_valid_task_name(task_name):
             message = f"Task {task_name} is not known by {fqdn}."
             self._print_yaml(result="failure", message=message)
-            return
+            sys.exit(1)
 
         task_data = {}
         input_data = self.input_file.read()
