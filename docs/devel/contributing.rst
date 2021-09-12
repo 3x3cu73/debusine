@@ -9,32 +9,46 @@ posts, or fixing bugs and implementing new features.
 
 Join the community
 ------------------
-The recommended way to send feedback is to write to the Debian Quality
-Assurance mailing list <debian-qa@lists.debian.org>. You can also reach us
-using IRC on the #debian-qa channel at irc.debian.org.
+We don't have an official mailing list (yet). But you can reach us
+using IRC on the #debian-qaechannel at irc.debian.org.
 
-You can also `report bugs <https://salsa.debian.org/qa/debusine/issues>`_
-in GitLab's interface. When you report a bug, ensure you include detailed
+You can also `report bugs
+<https://salsa.debian.org/freexian-team/debusine/issues>`_ in GitLab's
+interface. When you report a bug, ensure you include detailed
 steps to reproduce it and any details that might be helpful in
 troubleshooting.
 
-If you are proposing a feature, please explain in detail how it would work,
-and keep the scope as narrow as possible, to make it easier to implement.
-
-If you do not know where to start, we might have `tasks suitable for
-newcomers <https://salsa.debian.org/qa/debusine/issues?label_name%5B%5D=newcomer>`_.
-
-There are mentors willing to review your changes with special care when
-you try to tackle those.
+If you are proposing a feature, please explain in detail how it would
+work, and keep the scope as narrow as possible, to make it easier to
+implement.
 
 Please remember that this is a volunteer-driven project, and that
 contributions are welcome.
 
+Where to start?
+---------------
+
+We are usually focused on all the issues planned in the `current milestone
+<https://salsa.debian.org/freexian-team/debusine/-/milestones>`_.
+Helping to fix issues and implement features listed there is likely to
+attract our attention and get quicker reviews.
+
+If you want to work on a new feature, unrelated to the current
+milestone, then you should aim to create a new issue to describe the
+associated user story and other requirements. We will often make multiple
+updates to the issue description to integrate suggestions received in
+comments.
+
+For larger features, it is recommended to come up with proper design
+documentation that we can merge in this documentation (in the ``devel``
+section).
+
 Contribute
 ----------
 
-.. note:: debusine requires python3-django from experimental and
-   python3-tabulate == 0.8.7 (Debian unstable & Debian bullseye).
+.. note:: See `runtime environment <../admin/environment>`_ to choose and
+   prepare your development environment. You need Django 3.2 from
+   bullseye-backport.
 
 Ready to contribute? Here's how to set up debusine for local
 development:
@@ -58,7 +72,7 @@ Usual workflow
      Note that Debian Developers can skip this step as they already have
      an account on this service.
 
-  #. Visit the `project's page <https://salsa.debian.org/qa/debusine>`_
+  #. Visit the `project's page <https://salsa.debian.org/freexian-team/debusine>`_
      and fork debusine in your own account. See `GitLab's
      help on how to fork a project
      <https://salsa.debian.org/help/gitlab-basics/fork-project.md>`_.
@@ -125,23 +139,17 @@ Usual workflow
        $ git push -u origin name-of-your-bugfix-or-feature
 
   #. Submit us your work, ideally by opening a
-      `merge request <https://salsa.debian.org/qa/debusine/merge_requests/>`_.
-      You can do this easily by visiting the debusine project fork hosted in
-      your own account (either through the “Branches” page, or through the
-      “Merge requests” page). See `GitLab's help on merge requests
-      <https://salsa.debian.org/help/gitlab-basics/add-merge-request.md>`_ if
-      needed.
+     `merge request <https://salsa.debian.org/freexian-team/debusine/merge_requests/>`_.
+     You can do this easily by visiting the debusine project fork hosted in
+     your own account (either through the “Branches” page, or through the
+     “Merge requests” page). See `GitLab's help on merge requests
+     <https://salsa.debian.org/help/user/project/merge_requests/creating_merge_requests.md#new-merge-request-from-a-fork>`_
+     if needed.
 
-      Make sure to address any issue identified by the continuous
-      integration system, the result of its “pipeline” can be directly
-      seen in the merge request (and in the commits pushed in your own
-      repository).
-
-      If you don't have any Salsa account, you can generate patches and
-      send them by email to the Debian Quality Assurance team::
-
-       $ git format-patch -o . origin/master
-       $ mutt debian-qa@lists.debian.org -a *.patch
+     Make sure to address any issue identified by the continuous
+     integration system, the result of its “pipeline” can be directly
+     seen in the merge request (and in the commits pushed in your own
+     repository).
 
 .. _tdd:
 
@@ -252,12 +260,12 @@ pseudo-fields at the end of the description:
 Write access to the git repository
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-`Project (and Debian QA group) members
-<https://salsa.debian.org/qa/debusine/project_members>`_ have write
-access to the main git repository. They can thus clone the repository
-with this URL::
+`Project members
+<https://salsa.debian.org/freexian-team/debusine/project_members>`_ have
+write access to the main git repository. They can thus clone the
+repository with this URL::
 
-   $ git clone git@salsa.debian.org:qa/debusine.git
+   $ git clone git@salsa.debian.org:freexian-team/debusine.git
 
 From there they can push their changes directly. They are however free to
 use a fork and request review anyway when they prefer.
