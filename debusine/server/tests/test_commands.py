@@ -26,17 +26,17 @@ from debusine.server.management.commands.schedule_task import (
 )
 
 
-def _call_command(*args, ignore_exit=False):
+def _call_command(*args):
     stdout = io.StringIO()
     stderr = io.StringIO()
+    exit_code = "command did not call sys.exit"
 
     try:
         call_command(*args, stdout=stdout, stderr=stderr)
-    except SystemExit:
-        if not ignore_exit:
-            raise
+    except SystemExit as exc:
+        exit_code = exc.code
 
-    return stdout.getvalue(), stderr.getvalue()
+    return stdout.getvalue(), stderr.getvalue(), exit_code
 
 
 class ScheduleTaskTests(TestCase):
@@ -61,9 +61,7 @@ class ScheduleTaskTests(TestCase):
         """Execute the schedule_task command"""
         cmd = ScheduleTaskCommand()
         cmd.input_file = io.StringIO(kwargs.get("input_data", "{}"))
-        return _call_command(
-            cmd, *args, ignore_exit=kwargs.pop("ignore_exit", False)
-        )
+        return _call_command(cmd, *args)
 
     def test_command_without_required_parameter(self):
         """Ensure we fail when we lack the task name"""
@@ -90,7 +88,7 @@ class ScheduleTaskTests(TestCase):
 
     def test_command_output_successful_case(self):
         """Ensure the command prints YAML output documenting result"""
-        stdout, stderr = self.call_command('sample-command')
+        stdout, stderr, _ = self.call_command('sample-command')
 
         data = yaml.safe_load(stdout)
 
@@ -103,7 +101,7 @@ class ScheduleTaskTests(TestCase):
         """Should gracefully fail when given an unknown command"""
         self.patch_is_valid_task_name(result=False)
 
-        stdout, stderr = self.call_command("unknown-command")
+        stdout, _, exit_code = self.call_command("unknown-command")
 
         data = yaml.safe_load(stdout)
 
@@ -112,21 +110,15 @@ class ScheduleTaskTests(TestCase):
             data["message"].startswith("Task unknown-command is not known by ")
         )
 
-    def test_command_invalid_yaml_input_exits_with_error_code_1(self):
-        """Test submitting task with bad data"""
-        with self.assertRaises(SystemExit) as cm:
-            self.call_command('sample-command', input_data="{[")
-
-        self.assertEqual(cm.exception.code, 1)
-
-    def test_command_invalid_yaml_input_prints_failure_message(self):
-        """Test submitting task with bad data"""
-        stdout, stderr = self.call_command(
-            'sample-command', input_data="{[", ignore_exit=True
+    def test_command_invalid_yaml(self):
+        """Test submitting task with bad input data"""
+        stdout, _, exit_code = self.call_command(
+            'sample-command', input_data="{["
         )
 
         data = yaml.safe_load(stdout)
 
+        self.assertEqual(exit_code, 1)
         self.assertEqual(data["result"], "failure")
         self.assertTrue(
             data["message"].startswith("Input data is not valid YAML")
@@ -138,7 +130,7 @@ class TokenCommandTests(TestCase):
 
     def test_create_token(self):
         """create_token creates a new token and prints the key on stdout."""
-        stdout, stderr = _call_command('create_token', 'james')
+        stdout, stderr, _ = _call_command('create_token', 'james')
 
         token = Token.objects.first()
 
@@ -148,7 +140,7 @@ class TokenCommandTests(TestCase):
         """remove_tokens deletes the token and prints the deleted key."""
         token = Token.objects.create()
 
-        stdout, stderr = _call_command(
+        stdout, stderr, _ = _call_command(
             'remove_tokens', '--yes', '--token', token.key
         )
 
@@ -158,7 +150,7 @@ class TokenCommandTests(TestCase):
     def test_remove_tokens_no_tokens(self):
         """remove_tokens returns exit code 1 and prints error message."""
         with self.assertRaises(CommandError):
-            stdout, stderr = _call_command(
+            stdout, stderr, _ = _call_command(
                 'remove_tokens',
                 '--token',
                 '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9',
@@ -168,7 +160,7 @@ class TokenCommandTests(TestCase):
 
     def test_remove_tokens_no_tokens_force(self):
         """remove_tokens returns exit code 0 and prints error message."""
-        stdout, stderr = _call_command(
+        stdout, stderr, _ = _call_command(
             'remove_tokens',
             '--force',
             '--token',
@@ -203,7 +195,7 @@ class TokenCommandTests(TestCase):
         """list_tokens print the token key."""
         token = Token.objects.create()
 
-        stdout, stderr = _call_command('list_tokens')
+        stdout, stderr, _ = _call_command('list_tokens')
 
         self.assertTrue(token.key in stdout)
 
@@ -212,7 +204,7 @@ class TokenCommandTests(TestCase):
         token_john = Token.objects.create(owner='John')
         token_bev = Token.objects.create(owner='Bev')
 
-        stdout, stderr = _call_command('list_tokens', '--owner', 'John')
+        stdout, stderr, _ = _call_command('list_tokens', '--owner', 'John')
 
         self.assertTrue(token_john.key in stdout)
         self.assertFalse(token_bev.key in stdout)
@@ -235,7 +227,7 @@ class ListWorkersCommandTests(TestCase):
             connected_at=timezone.now(),
             token=token,
         )
-        stdout, stderr = _call_command('list_workers')
+        stdout, stderr, _ = _call_command('list_workers')
 
         self.assertIn(worker_1.name, stdout)
         self.assertIn(worker_1.registered_at.isoformat(), stdout)
@@ -254,7 +246,7 @@ class ListWorkersCommandTests(TestCase):
         worker_1 = Worker.objects.create(
             name='recent-ping', registered_at=timezone.now(), token=token
         )
-        stdout, stderr = _call_command('list_workers')
+        stdout, stderr, _ = _call_command('list_workers')
 
         registered_at = worker_1.registered_at.isoformat()
 
