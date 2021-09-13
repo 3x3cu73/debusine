@@ -10,17 +10,12 @@ posts, or fixing bugs and implementing new features.
 Join the community
 ------------------
 We don't have an official mailing list (yet). But you can reach us
-using IRC on the #debian-qaechannel at irc.debian.org.
+using IRC on the #debusine channel at irc.debian.org.
 
-You can also `report bugs
+You can also `file issues
 <https://salsa.debian.org/freexian-team/debusine/issues>`_ in GitLab's
-interface. When you report a bug, ensure you include detailed
-steps to reproduce it and any details that might be helpful in
-troubleshooting.
-
-If you are proposing a feature, please explain in detail how it would
-work, and keep the scope as narrow as possible, to make it easier to
-implement.
+interface. There are two templates to help you file bug reports and feature
+requests.
 
 Please remember that this is a volunteer-driven project, and that
 contributions are welcome.
@@ -34,21 +29,21 @@ Helping to fix issues and implement features listed there is likely to
 attract our attention and get quicker reviews.
 
 If you want to work on a new feature, unrelated to the current
-milestone, then you should aim to create a new issue to describe the
-associated user story and other requirements. We will often make multiple
-updates to the issue description to integrate suggestions received in
-comments.
+milestone, then you should aim to create a new issue using the
+``Feature Request`` template to describe the associated user story and
+other requirements. We will often make multiple updates to the issue
+description to integrate suggestions received in comments.
 
 For larger features, it is recommended to come up with proper design
 documentation that we can merge in this documentation (in the ``devel``
 section).
 
-Contribute
-----------
+How to contribute
+-----------------
 
 .. note:: See `runtime environment <../admin/environment>`_ to choose and
    prepare your development environment. You need Django 3.2 from
-   bullseye-backport.
+   bullseye-backports.
 
 Ready to contribute? Here's how to set up debusine for local
 development:
@@ -151,10 +146,70 @@ Usual workflow
      seen in the merge request (and in the commits pushed in your own
      repository).
 
+About merge requests and code reviews
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Size of merge requests
+**********************
+
+Submitted Merge Requests should consist of a single commit and should have
+a reasonable size: that is no more than 1000 lines of changes (total of
+added and removed lines, excluding test data and other auto-generated
+files) for large changes. We expect the majority of MR to be smaller than
+that. The single commit approach ensures that the CI runs on all commits
+that we merge, and makes it easy to push fixup commits that are all
+squashed together prior to merge.
+
+If you are working on a large feature, we expect you to submit it
+progressively in multiple independant steps. If the separate merge of
+those individual steps would break debusine, then ask us to create a
+staging branch for your new feature and target that separate branch in
+your merge requests.
+
+If you want to provide a merge request with multiple commits to make
+it easier to review, it's possible but be aware that the commits will be
+squashed together: thus please write the global commit message in your
+first commit. If you don't want your commits to be squashed together,
+please say so in the merge request description and explain your reasons.
+
+Discussions in merge requests
+*****************************
+
+Discussions within Merge Requests should be limited to code reviews:
+pointing out mistakes and inconsistencies with the associated issue,
+suggesting improvements, etc. If there are architecture or design issues
+that need to be adressed, or if there are disagreements between the coder
+and the reviewer, then those discussions should be moved to a separate
+issue and be resolved there before getting back to the MR.
+
+Use of 'Draft' status
+*********************
+
+Draft merge requests are not open for detailed review. They are usually
+created early to benefit from the full CI testing during development. Thus
+they can be freely rebased, refactored and can be subject to large
+changes. They also don't have any assignee or reviewer set.
+
+Once the draft status is dropped, the merge request is open for review and
+subsequent changes to respond to review comments will be restricted to
+adding new commits.
+
+Usage of 'Assignee' and 'Reviewer'
+**********************************
+
+As a submitter of a merge request, you don't have to set those fields,
+by default every contributor is encouraged to review open merge requests.
+There are two cases where we might set the Reviewer field:
+
+* when the submitter would like to ask someone specific to review the MR
+  (due to former experience on the code being modified for example)
+* when a reviewer wants to notify other team members that he is currently
+  reviewing that merge request
+
 .. _tdd:
 
-Test Driven Development
-~~~~~~~~~~~~~~~~~~~~~~~
+Introduction to Test Driven Development
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Have a look at `Test-Driven Web Development with Python
 <http://www.obeythetestinggoat.com/>`_ if you don't know yet about this
@@ -195,11 +250,14 @@ The suggested workflow looks like this:
 When you don't develop a new feature, your workflow is restricted to steps
 3 to 6.
 
-Conventions
-~~~~~~~~~~~
+Coding style
+~~~~~~~~~~~~
 
   1. In regard to coding style, we observe `PEP8\
      <http://legacy.python.org/dev/peps/pep-0008/>`_ with a few exceptions.
+     And we format the code with `black <https://github.com/psf/black>`_
+     by running ``make black`` (we use a different line length and don't
+     impose the single type of quote for strings).
 
   2. Functions are documented using doctrings with `Sphinx markup
      <http://sphinx-doc.org/en/master/>`_.
@@ -234,7 +292,6 @@ Conventions
    from requests.structures import CaseInsensitiveDict
 
    from debusine.artifacts.models import Artifact
-
 
 Git commit notices
 ~~~~~~~~~~~~~~~~~~
