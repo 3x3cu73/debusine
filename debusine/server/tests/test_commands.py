@@ -94,8 +94,12 @@ class ScheduleTaskTests(TestCase):
 
         self.assertEqual(data["result"], "success")
         self.assertTrue(data["message"].startswith("Task registered on"))
-        self.assertTrue(data["message"].endswith("with task_id 1."))
-        self.assertEqual(data["task_id"], 1)
+        tasks = WorkRequest.objects.all()
+        self.assertEqual(tasks.count(), 1)
+        self.assertTrue(
+            data["message"].endswith(f"with task_id {tasks.first().pk}.")
+        )
+        self.assertEqual(data["task_id"], tasks.first().pk)
 
     def test_command_fails_with_unknown_task(self):
         """Should gracefully fail when given an unknown command"""
