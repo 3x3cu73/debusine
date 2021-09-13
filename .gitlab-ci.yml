@@ -85,7 +85,7 @@ pages:
       - public
   only:
     refs:
-      - master
+      - devel
     variables:
       # Don't generate the documentation in random forks
       - $CI_PROJECT_PATH == "freexian-team/debusine" || $CI_PROJECT_PATH == "rhertzog/debusine"
