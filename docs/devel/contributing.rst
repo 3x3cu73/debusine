@@ -293,10 +293,10 @@ Coding style
 
    from debusine.artifacts.models import Artifact
 
-Git commit notices
-~~~~~~~~~~~~~~~~~~
+Git commit messages
+~~~~~~~~~~~~~~~~~~~
 
-Please invest some time to write good commit notices. Just like your code,
+Please invest some time to write good commit messages. Just like your code,
 you write it once but it will be read many times by different persons
 looking to understand why you made the change. So make it pleasant to
 read.
