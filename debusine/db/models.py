@@ -114,6 +114,13 @@ class TokenManager(models.Manager):
 
         return tokens
 
+    def get_token_or_none(self, token_key):
+        """Return the token with @p token_key or None."""
+        try:
+            return self.get(key=token_key)
+        except Token.DoesNotExist:
+            return None
+
 
 class Token(models.Model):
     """

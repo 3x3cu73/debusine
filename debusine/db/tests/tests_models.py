@@ -194,6 +194,16 @@ class TokenTests(TestCase):
         token = Token.objects.create(owner='John')
         self.assertEqual(token.__str__(), token.key)
 
+    def test_get_token_or_none_found(self):
+        """get_token_or_none looks up a token and returns it."""
+        token = Token.objects.create(key='some_key')
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+    def test_get_token_or_none_not_found(self):
+        """get_token_or_none cannot find a token and returns None."""
+        self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
+
 
 class TokenManagerTests(TestCase):
     """Unit tests for the ``TokenManager`` class."""
