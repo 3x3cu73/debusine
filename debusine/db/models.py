@@ -130,7 +130,7 @@ class Token(models.Model):
     key between debusine server and clients (workers).
 
     This token model is very similar to rest_framework.authtoken.models.Token.
-    The bigger difference is that debusine's token's owner is plain text,
+    The bigger difference is that debusine's token's owner is a CharField,
     the rest_framework owner is a OneToOne foreign key to a user.
     """
 

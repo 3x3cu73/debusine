@@ -27,3 +27,11 @@ INSTALLED_APPS.extend([
     # Can be useful to create visualizations of the models
     # 'django_extensions',
 ])
+
+# You can change CHANNEL_LAYERS configuration
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [("127.0.0.1", 6379)]},
+    }
+}

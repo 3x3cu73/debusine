@@ -186,6 +186,9 @@ ROOT_URLCONF = 'debusine.project.urls'
 # Python dotted path to the WSGI application used by Django's runserver.
 WSGI_APPLICATION = 'debusine.project.wsgi.application'
 
+# Python dotted path to the ASGI application used by Django's runserver.
+ASGI_APPLICATION = "debusine.project.asgi.application"
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -193,6 +196,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'channels',
+    'rest_framework',
     'debusine.db',
     'debusine.server',
 ]
@@ -322,6 +327,15 @@ LOGGING = {
 
 # The fully qualified domain name for the Debusine deployment
 DEBUSINE_FQDN = socket.getfqdn()
+
+# Default CHANNELS_LAYERS pointing at a Redis local configuration
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [("127.0.0.1", 6379)]},
+    }
+}
+
 
 # A default contact email
 DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
