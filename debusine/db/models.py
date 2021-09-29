@@ -174,7 +174,7 @@ class Worker(models.Model):
 
     name = models.SlugField(
         unique=True,
-        help_text='Human readable name of the worker ' 'based on the FQDN',
+        help_text='Human readable name of the worker based on the FQDN',
     )
     registered_at = models.DateTimeField()
     connected_at = models.DateTimeField(blank=True, null=True)
