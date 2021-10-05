@@ -42,7 +42,7 @@ class Command(BaseCommand):
         try:
             worker = Worker.objects.get(name=worker_name)
         except Worker.DoesNotExist:
-            self.stderr.write(f'Cannot find worker with name {worker_name}')
+            self.stderr.write(f'Error: cannot find worker "{worker_name}"')
             sys.exit(1)
 
         metadata = read_yaml_file(options['set'])

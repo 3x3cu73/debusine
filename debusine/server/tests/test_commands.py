@@ -284,7 +284,7 @@ class EditWorkerMetadata(TestCase):
             )
             static_metadata_file.seek(0)
 
-            call_command(
+            _call_command(
                 'edit_worker_metadata',
                 '--set',
                 static_metadata_file.name,
@@ -302,3 +302,17 @@ class EditWorkerMetadata(TestCase):
                     }
                 },
             )
+
+    def test_set_worker_metadata_worker_does_not_exist(self):
+        """Error in stderr if the worker name does not exist."""
+        worker_name = 'name-of-the-worker-does-not-exist.lan'
+
+        stdout, stderr, exit_code = _call_command(
+            'edit_worker_metadata',
+            '--set',
+            '/tmp/does_not_exist_file.yaml',
+            worker_name,
+        )
+
+        self.assertEqual(stderr, f'Error: cannot find worker "{worker_name}"\n')
+        self.assertEqual(exit_code, 1)
