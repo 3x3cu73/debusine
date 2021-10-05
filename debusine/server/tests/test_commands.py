@@ -304,7 +304,7 @@ class EditWorkerMetadata(TestCase):
             )
 
     def test_set_worker_metadata_worker_does_not_exist(self):
-        """Error in stderr if the worker name does not exist."""
+        """Error message in stderr if the worker name does not exist."""
         worker_name = 'name-of-the-worker-does-not-exist.lan'
 
         stdout, stderr, exit_code = _call_command(
@@ -316,3 +316,48 @@ class EditWorkerMetadata(TestCase):
 
         self.assertEqual(stderr, f'Error: cannot find worker "{worker_name}"\n')
         self.assertEqual(exit_code, 1)
+
+    def test_set_worker_metadata_file_not_found(self):
+        """Error message stderr if the YAML file is not found."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan', token=token, registered_at=timezone.now()
+        )
+
+        file_path = '/tmp/does_not_exist_file.yaml'
+
+        stdout, stderr, exit_code = _call_command(
+            'edit_worker_metadata', '--set', file_path, worker.name
+        )
+
+        self.assertEqual(stderr, f'Error: file not found: "{file_path}"\n')
+        self.assertEqual(exit_code, 2)
+
+    def test_set_worker_metadata_file_is_invalid(self):
+        """Error message stderr if the YAML file is not found."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan', token=token, registered_at=timezone.now()
+        )
+
+        with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
+            static_metadata_file.write(
+                b'''a
+b:
+'''
+            )
+            static_metadata_file.seek(0)
+
+            stdout, stderr, exit_code = _call_command(
+                'edit_worker_metadata',
+                '--set',
+                static_metadata_file.name,
+                worker.name,
+            )
+
+        self.assertEqual(
+            stderr,
+            f'Error: "mapping values are not allowed here\n'
+            f'  in "{static_metadata_file.name}", line 2, column 2"\n',
+        )
+        self.assertEqual(exit_code, 3)

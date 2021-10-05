@@ -17,10 +17,18 @@ import yaml
 from debusine.db.models import Worker
 
 
-def read_yaml_file(yaml_path):
+def read_yaml_file(yaml_path, stderr):
     """Read YAML file and returns it as dictionary."""
-    with open(yaml_path) as yaml_file:
-        return yaml.safe_load(yaml_file)
+    try:
+        with open(yaml_path) as yaml_file:
+            try:
+                return yaml.safe_load(yaml_file)
+            except yaml.YAMLError as e:
+                stderr.write(f'Error: "{e}"\n')
+                sys.exit(3)
+    except FileNotFoundError:
+        stderr.write(f'Error: file not found: "{yaml_path}"\n')
+        sys.exit(2)
 
 
 class Command(BaseCommand):
@@ -45,7 +53,8 @@ class Command(BaseCommand):
             self.stderr.write(f'Error: cannot find worker "{worker_name}"')
             sys.exit(1)
 
-        metadata = read_yaml_file(options['set'])
+        metadata = read_yaml_file(options['set'], self.stderr)
 
-        worker.static_metadata = metadata
-        worker.save()
+        if metadata:
+            worker.static_metadata = metadata
+            worker.save()
