@@ -330,7 +330,7 @@ class EditWorkerMetadata(TestCase):
             'edit_worker_metadata', '--set', file_path, worker.name
         )
 
-        self.assertEqual(stderr, f'Error: file not found: "{file_path}"\n')
+        self.assertEqual(stderr, f"Error: file not found: '{file_path}'\n")
         self.assertEqual(exit_code, 2)
 
     def test_set_worker_metadata_cannot_open_file(self):
