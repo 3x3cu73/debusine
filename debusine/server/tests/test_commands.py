@@ -333,6 +333,25 @@ class EditWorkerMetadata(TestCase):
         self.assertEqual(stderr, f'Error: file not found: "{file_path}"\n')
         self.assertEqual(exit_code, 2)
 
+    def test_set_worker_metadata_cannot_open_file(self):
+        """Error message stderr if the YAML file cannot be opened."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan', token=token, registered_at=timezone.now()
+        )
+
+        with tempfile.TemporaryDirectory() as temp_directory:
+            stdout, stderr, exit_code = _call_command(
+                'edit_worker_metadata', '--set', temp_directory, worker.name
+            )
+
+        self.assertEqual(
+            stderr,
+            f"Error: cannot open file '{temp_directory}'. "
+            f"Exception: [Errno 21] Is a directory: '{temp_directory}'\n",
+        )
+        self.assertEqual(exit_code, 4)
+
     def test_set_worker_metadata_file_is_invalid(self):
         """Error message stderr if the YAML file is not found."""
         token = Token.objects.create()

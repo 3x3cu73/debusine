@@ -29,6 +29,9 @@ def read_yaml_file(yaml_path, stderr):
     except FileNotFoundError:
         stderr.write(f'Error: file not found: "{yaml_path}"\n')
         sys.exit(2)
+    except OSError as e:
+        stderr.write(f"Error: cannot open file '{yaml_path}'. Exception: {e}\n")
+        sys.exit(4)
 
 
 class Command(BaseCommand):
