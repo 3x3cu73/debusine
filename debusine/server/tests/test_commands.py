@@ -9,6 +9,7 @@
 
 """Tests for the management command of tokens application."""
 import io
+import tempfile
 from unittest import mock
 
 from django.core.management import CommandError, call_command
@@ -258,3 +259,41 @@ class ListWorkersCommandTests(TestCase):
         self.assertIn(registered_at + '  -', stdout)
         self.assertIn(token.key, stdout)
         self.assertIn('Number of workers: 1', stdout)
+
+
+class EditWorkerMetadata(TestCase):
+    """Test for edit worker metadata command."""
+
+    def test_set_worker_metadata(self):
+        """Set the worker metadata from the YAML file."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan', token=token, registered_at=timezone.now()
+        )
+
+        with tempfile.TemporaryFile() as static_metadata_file:
+            static_metadata_file.write(
+                b'''sbuild:
+  architectures:
+    - amd64
+    - i386
+  distributions:
+    - jessie
+    - stretch
+'''
+            )
+            stdout, stderr, _ = _call_command(
+                'edit_worker_metadata',
+                '--set',
+                static_metadata_file.name,
+                worker.name,
+            )
+
+            worker.refresh_from_db()
+
+            self.assertEqual(
+                worker.static_metadata['architectures'], ['amd64', 'i386']
+            )
+            self.assertEqual(
+                worker.static_metadata['distributions'], ['jessie', 'stretch']
+            )
