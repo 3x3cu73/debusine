@@ -8,3 +8,44 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to edit workers metadata."""
+import sys
+
+from django.core.management.base import BaseCommand
+
+import yaml
+
+from debusine.db.models import Worker
+
+
+def read_yaml_file(yaml_path):
+    """Read YAML file and returns it as dictionary."""
+    with open(yaml_path) as yaml_file:
+        return yaml.safe_load(yaml_file)
+
+
+class Command(BaseCommand):
+    """Command to edit the metadata of a Worker."""
+
+    requires_migrations_checks = True
+
+    def add_arguments(self, parser):
+        """Add CLI arguments for the edit_worker_metadata command."""
+        parser.add_argument('--set', help='Filename with the metadata in YAML')
+        parser.add_argument(
+            'worker_name', help='Name of the worker to set the metadata'
+        )
+
+    def handle(self, *args, **options):
+        """Edit the Worker based on the command options."""
+        worker_name = options['worker_name']
+
+        try:
+            worker = Worker.objects.get(name=worker_name)
+        except Worker.DoesNotExist:
+            self.stderr.write(f'Cannot find worker with name {worker_name}')
+            sys.exit(1)
+
+        metadata = read_yaml_file(options['set'])
+
+        worker.static_metadata = metadata
+        worker.save()

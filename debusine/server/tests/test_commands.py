@@ -271,7 +271,7 @@ class EditWorkerMetadata(TestCase):
             name='worker-01.lan', token=token, registered_at=timezone.now()
         )
 
-        with tempfile.TemporaryFile() as static_metadata_file:
+        with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
             static_metadata_file.write(
                 b'''sbuild:
   architectures:
@@ -282,7 +282,9 @@ class EditWorkerMetadata(TestCase):
     - stretch
 '''
             )
-            stdout, stderr, _ = _call_command(
+            static_metadata_file.seek(0)
+
+            call_command(
                 'edit_worker_metadata',
                 '--set',
                 static_metadata_file.name,
@@ -291,9 +293,12 @@ class EditWorkerMetadata(TestCase):
 
             worker.refresh_from_db()
 
-            self.assertEqual(
-                worker.static_metadata['architectures'], ['amd64', 'i386']
-            )
-            self.assertEqual(
-                worker.static_metadata['distributions'], ['jessie', 'stretch']
+            self.assertDictEqual(
+                worker.static_metadata,
+                {
+                    'sbuild': {
+                        'architectures': ['amd64', 'i386'],
+                        'distributions': ['jessie', 'stretch'],
+                    }
+                },
             )
