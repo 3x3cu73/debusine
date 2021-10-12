@@ -315,7 +315,7 @@ class EditWorkerMetadata(TestCase):
         )
 
         self.assertEqual(stderr, f'Error: cannot find worker "{worker_name}"\n')
-        self.assertEqual(exit_code, 1)
+        self.assertEqual(exit_code, 2)
 
     def test_set_worker_metadata_file_not_found(self):
         """Error message stderr if the YAML file is not found."""
@@ -331,7 +331,7 @@ class EditWorkerMetadata(TestCase):
         )
 
         self.assertEqual(stderr, f"Error: file not found: '{file_path}'\n")
-        self.assertEqual(exit_code, 2)
+        self.assertEqual(exit_code, 3)
 
     def test_set_worker_metadata_cannot_open_file(self):
         """Error message stderr if the YAML file cannot be opened."""
@@ -350,7 +350,7 @@ class EditWorkerMetadata(TestCase):
             f"Error: cannot open file '{temp_directory}'. "
             f"Exception: [Errno 21] Is a directory: '{temp_directory}'\n",
         )
-        self.assertEqual(exit_code, 4)
+        self.assertEqual(exit_code, 5)
 
     def test_set_worker_metadata_file_is_invalid(self):
         """Error message stderr if the YAML file is not found."""
@@ -379,4 +379,4 @@ b:
             f'Error: "mapping values are not allowed here\n'
             f'  in "{static_metadata_file.name}", line 2, column 2"\n',
         )
-        self.assertEqual(exit_code, 3)
+        self.assertEqual(exit_code, 4)

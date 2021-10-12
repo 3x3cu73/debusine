@@ -25,13 +25,13 @@ def read_yaml_file(yaml_path, stderr):
                 return yaml.safe_load(yaml_file)
             except yaml.YAMLError as e:
                 stderr.write(f'Error: "{e}"\n')
-                sys.exit(3)
+                sys.exit(4)
     except FileNotFoundError:
         stderr.write(f"Error: file not found: '{yaml_path}'\n")
-        sys.exit(2)
+        sys.exit(3)
     except OSError as e:
         stderr.write(f"Error: cannot open file '{yaml_path}'. Exception: {e}\n")
-        sys.exit(4)
+        sys.exit(5)
 
 
 class Command(BaseCommand):
@@ -54,7 +54,7 @@ class Command(BaseCommand):
             worker = Worker.objects.get(name=worker_name)
         except Worker.DoesNotExist:
             self.stderr.write(f'Error: cannot find worker "{worker_name}"')
-            sys.exit(1)
+            sys.exit(2)
 
         metadata = read_yaml_file(options['set'], self.stderr)
 
