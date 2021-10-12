@@ -11,6 +11,7 @@
 import io
 import tempfile
 from unittest import mock
+from unittest.mock import patch
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
@@ -19,6 +20,9 @@ from django.utils import timezone
 import yaml
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.server.management.commands.edit_worker_metadata import (
+    WorkerStaticMetadataEditor,
+)
 from debusine.server.management.commands.remove_tokens import (
     Command as RemoveTokensCommand,
 )
@@ -374,9 +378,147 @@ b:
                 worker.name,
             )
 
-        self.assertEqual(
-            stderr,
-            f'Error: "mapping values are not allowed here\n'
-            f'  in "{static_metadata_file.name}", line 2, column 2"\n',
+        self.assertTrue(
+            stderr.startswith(
+                'Invalid YAML: mapping values are ' 'not allowed here'
+            )
         )
-        self.assertEqual(exit_code, 4)
+
+    def test_edit_interactive_worker_valid_json(self):
+        """Editor changes the contents of Worker's metadata."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan', token=token, registered_at=timezone.now()
+        )
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        worker_editor = WorkerStaticMetadataEditor(
+            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+        )
+
+        def _set_valid_file_contents(file_path):
+            with open(file_path, 'w') as file:
+                file.write(
+                    '''
+distributions:
+  - buster
+  - bullseye
+'''
+                )
+
+        with patch.object(
+            worker_editor, '_open_editor', new=_set_valid_file_contents
+        ):
+            worker_editor.edit()
+
+        worker.refresh_from_db()
+
+        self.assertDictEqual(
+            worker.static_metadata, {'distributions': ['buster', 'bullseye']}
+        )
+
+        self.assertEqual(
+            stdout.getvalue(), 'debusine: metadata set for ' 'worker-01.lan'
+        )
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_edit_interactive_worker_invalid_json(self):
+        """Editor changes the contents of Worker's invalid then abort edit."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan',
+            token=token,
+            registered_at=timezone.now(),
+            static_metadata={'distributions': ['potato']},
+        )
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        worker_editor = WorkerStaticMetadataEditor(
+            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+        )
+
+        def _set_valid_file_contents(file_path):
+            with open(file_path, 'w') as file:
+                file.write('"')
+
+        with patch.object(
+            worker_editor, '_open_editor', new=_set_valid_file_contents
+        ), patch.object(worker_editor, '_input', return_value='n'):
+            worker_editor.edit()
+
+        worker.refresh_from_db()
+
+        self.assertDictEqual(
+            worker.static_metadata, {'distributions': ['potato']}
+        )
+
+        stdout = stdout.getvalue()
+        stderr = stderr.getvalue()
+
+        self.assertTrue(
+            stdout.startswith(
+                'Do you want to retry the same edit? (y/n)\ndebusine: '
+                'edits left in'
+            )
+        )
+        self.assertTrue(stdout.endswith('.yaml'))
+        self.assertTrue(
+            stderr.startswith('Invalid YAML: while scanning a quoted scalar')
+        )
+
+    def test_edit_interactive_worker_invalid_then_valid_json(self):
+        """Editor changes the contents of Worker's invalid then valid."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan',
+            token=token,
+            registered_at=timezone.now(),
+            static_metadata={'distributions': ['potato']},
+        )
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        worker_editor = WorkerStaticMetadataEditor(
+            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+        )
+
+        def _set_valid_file_contents(file_path):
+            # TODO: change this implementation?
+            if not getattr(_set_valid_file_contents, '_executed', False):
+                setattr(_set_valid_file_contents, '_executed', True)
+                contents = '"'
+            else:
+                contents = '''distributions:
+  - bookworm
+'''
+            with open(file_path, 'w') as file:
+                file.write(contents)
+
+        with patch.object(
+            worker_editor, '_open_editor', new=_set_valid_file_contents
+        ), patch.object(worker_editor, '_input', return_value='y'):
+            worker_editor.edit()
+
+        worker.refresh_from_db()
+
+        self.assertDictEqual(
+            worker.static_metadata, {'distributions': ['bookworm']}
+        )
+
+        stdout = stdout.getvalue()
+        stderr = stderr.getvalue()
+
+        self.assertTrue(
+            stdout.startswith(
+                'Do you want to retry the same edit? (y/n)\ndebusine: metadata '
+                'set for worker-01.lan'
+            )
+        )
+        self.assertTrue(
+            stderr.startswith('Invalid YAML: while scanning a quoted scalar')
+        )

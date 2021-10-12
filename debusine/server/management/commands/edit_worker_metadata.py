@@ -8,7 +8,10 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to edit workers metadata."""
+import os
+import subprocess
 import sys
+import tempfile
 
 from django.core.management.base import BaseCommand
 
@@ -17,21 +20,84 @@ import yaml
 from debusine.db.models import Worker
 
 
-def read_yaml_file(yaml_path, stderr):
-    """Read YAML file and returns it as dictionary."""
-    try:
-        with open(yaml_path) as yaml_file:
-            try:
-                return yaml.safe_load(yaml_file)
-            except yaml.YAMLError as e:
-                stderr.write(f'Error: "{e}"\n')
+class WorkerStaticMetadataEditor:
+    """Edit Worker static metadata."""
+
+    def __init__(self, worker, filename_to_set, stdout, stderr):
+        """Initialize fields of WorkerStaticMetadataEditor."""
+        self._worker = worker
+        self._filename_to_set = filename_to_set
+        self._stdout = stdout
+        self._stderr = stderr
+
+    def edit(self):
+        """Edit the Worker's static_metadata."""
+        if self._filename_to_set:
+            metadata = self._read_yaml_file(self._filename_to_set, self._stderr)
+            if metadata is None:
                 sys.exit(4)
-    except FileNotFoundError:
-        stderr.write(f"Error: file not found: '{yaml_path}'\n")
-        sys.exit(3)
-    except OSError as e:
-        stderr.write(f"Error: cannot open file '{yaml_path}'. Exception: {e}\n")
-        sys.exit(5)
+        else:
+            metadata = self._edit_worker_metadata(self._worker.static_metadata,
+                                                  self._stdout, self._stderr)
+
+        if metadata:
+            self._worker.static_metadata = metadata
+            self._worker.save()
+            self._stdout.write(
+                f'debusine: metadata set for {self._worker.name}')
+
+    def _read_yaml_file(self, yaml_path, stderr):
+        """Read YAML file and returns it as dictionary."""
+        try:
+            with open(yaml_path) as yaml_file:
+                try:
+                    return yaml.safe_load(yaml_file)
+                except (yaml.YAMLError, yaml.scanner.ScannerError) as e:
+                    stderr.write(f'Invalid YAML: {e}')
+                    return None
+        except FileNotFoundError:
+            stderr.write(f"Error: file not found: '{yaml_path}'\n")
+            sys.exit(3)
+        except OSError as e:
+            stderr.write(
+                f"Error: cannot open file '{yaml_path}'. Exception: {e}\n")
+            sys.exit(5)
+
+    def _input(self):
+        return input()
+
+    def _edit_worker_metadata(self, metadata, stdout, stderr):
+        temp_file = tempfile.NamedTemporaryFile(suffix='.yaml', delete=False)
+        temp_file.close()
+
+        while True:
+            yaml_file = open(temp_file.name, 'w')
+            yaml.dump(data=metadata, stream=yaml_file)
+            self._open_editor(yaml_file.name)
+
+            try:
+                metadata = self._read_yaml_file(yaml_file.name, stderr)
+            except yaml.scanner.ScannerError:
+                sys.exit(4)
+
+            if metadata:
+                os.unlink(temp_file.name)
+                return metadata
+            else:
+                stderr.write('Error reading metadata.\n')
+                stdout.write('Do you want to retry the same edit? (y/n)\n')
+                answer = self._input()
+
+                if answer != 'y':
+                    stdout.write(
+                        f'debusine: edits left in {yaml_file.name}')
+                    return None
+
+    def _open_editor(self, file_path):
+        try:
+            subprocess.run(['/etc/alternatives/editor', file_path])
+        except FileNotFoundError:
+            subprocess.run(['vi', file_path])
 
 
 class Command(BaseCommand):
@@ -56,8 +122,6 @@ class Command(BaseCommand):
             self.stderr.write(f'Error: cannot find worker "{worker_name}"')
             sys.exit(2)
 
-        metadata = read_yaml_file(options['set'], self.stderr)
-
-        if metadata:
-            worker.static_metadata = metadata
-            worker.save()
+        worker_editor = WorkerStaticMetadataEditor(worker, options['set'],
+                                                   self.stdout, self.stderr)
+        worker_editor.edit()
