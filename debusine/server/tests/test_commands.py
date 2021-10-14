@@ -380,7 +380,7 @@ b:
 
         self.assertTrue(
             stderr.startswith(
-                'Invalid YAML: mapping values are ' 'not allowed here'
+                'Invalid YAML: mapping values are not allowed here'
             )
         )
 
