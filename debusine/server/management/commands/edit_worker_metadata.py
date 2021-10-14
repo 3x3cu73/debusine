@@ -98,7 +98,8 @@ class WorkerStaticMetadataEditor:
     @staticmethod
     def _open_editor(file_path):
         try:
-            subprocess.run(['/etc/alternatives/editor', file_path])
+            # sensible-editor is in sensible-utils package
+            subprocess.run(['sensible-editor', file_path])
         except FileNotFoundError:
             subprocess.run(['vi', file_path])
 
