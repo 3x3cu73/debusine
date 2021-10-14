@@ -93,12 +93,10 @@ class ScheduleTaskTests(TestCase):
         data = yaml.safe_load(stdout)
 
         self.assertEqual(data["result"], "success")
-        self.assertTrue(data["message"].startswith("Task registered on"))
+        self.assertRegex(data["message"], '^Task registered on')
         tasks = WorkRequest.objects.all()
         self.assertEqual(tasks.count(), 1)
-        self.assertTrue(
-            data["message"].endswith(f"with task_id {tasks.first().pk}.")
-        )
+        self.assertRegex(data["message"], f"with task_id {tasks.first().pk}.$")
         self.assertEqual(data["task_id"], tasks.first().pk)
 
     def test_command_fails_with_unknown_task(self):
@@ -111,8 +109,8 @@ class ScheduleTaskTests(TestCase):
 
         self.assertEqual(exit_code, 1)
         self.assertEqual(data["result"], "failure")
-        self.assertTrue(
-            data["message"].startswith("Task unknown-command is not known by ")
+        self.assertRegex(
+            data["message"], "^Task unknown-command is not known by "
         )
 
     def test_command_invalid_yaml(self):
@@ -125,9 +123,7 @@ class ScheduleTaskTests(TestCase):
 
         self.assertEqual(exit_code, 1)
         self.assertEqual(data["result"], "failure")
-        self.assertTrue(
-            data["message"].startswith("Input data is not valid YAML")
-        )
+        self.assertRegex(data["message"], "^Input data is not valid YAML")
 
 
 class TokenCommandTests(TestCase):
@@ -150,7 +146,7 @@ class TokenCommandTests(TestCase):
         )
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
-        self.assertTrue(token.key in stdout)
+        self.assertIn(token.key, stdout)
 
     def test_remove_tokens_no_tokens(self):
         """remove_tokens returns exit code 1 and prints error message."""
@@ -202,7 +198,7 @@ class TokenCommandTests(TestCase):
 
         stdout, stderr, _ = _call_command('list_tokens')
 
-        self.assertTrue(token.key in stdout)
+        self.assertIn(token.key, stdout)
 
     def test_list_tokens_filtered_by_owner(self):
         """list_tokens print the correct filtered owners."""
@@ -211,8 +207,8 @@ class TokenCommandTests(TestCase):
 
         stdout, stderr, _ = _call_command('list_tokens', '--owner', 'John')
 
-        self.assertTrue(token_john.key in stdout)
-        self.assertFalse(token_bev.key in stdout)
+        self.assertIn(token_john.key, stdout)
+        self.assertNotIn(token_bev.key, stdout)
 
 
 class ListWorkersCommandTests(TestCase):
