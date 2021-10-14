@@ -486,10 +486,17 @@ distributions:
         )
 
         def _set_valid_file_contents(file_path):
+            """Write YAML into @param file_path.
+
+            The first time that it is executed writes invalid YAML.
+            The next times writes valid YAML.
+            """
             # TODO: change this implementation?
+            # E.g. if file is empty write invalid YAML, else write valid?
+            # Or some Python mock library option to do this?
             if not getattr(_set_valid_file_contents, '_executed', False):
                 setattr(_set_valid_file_contents, '_executed', True)
-                contents = '&'
+                contents = '&'  # Invalid YAML
             else:
                 contents = '''distributions:
   - bookworm
