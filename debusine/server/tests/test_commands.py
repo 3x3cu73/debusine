@@ -383,6 +383,7 @@ b:
                 'Invalid YAML: mapping values are not allowed here'
             )
         )
+        self.assertEqual(exit_code, 4)
 
     def test_edit_interactive_worker_valid_json(self):
         """Editor changes the contents of Worker's metadata."""
@@ -459,13 +460,12 @@ distributions:
         stdout = stdout.getvalue()
         stderr = stderr.getvalue()
 
-        self.assertTrue(
-            stdout.startswith(
-                'Do you want to retry the same edit? (y/n)\ndebusine: '
-                'edits left in'
-            )
+        self.assertRegexpMatches(
+            stdout,
+            r'Do you want to retry the same edit\? \(y/n\)\n'
+            r'debusine: edits left in (.+?)\.yaml',
         )
-        self.assertTrue(stdout.endswith('.yaml'))
+
         self.assertTrue(
             stderr.startswith('Invalid YAML: while scanning a quoted scalar')
         )
@@ -513,11 +513,10 @@ distributions:
         stdout = stdout.getvalue()
         stderr = stderr.getvalue()
 
-        self.assertTrue(
-            stdout.startswith(
-                'Do you want to retry the same edit? (y/n)\ndebusine: metadata '
-                'set for worker-01.lan'
-            )
+        self.assertEqual(
+            'Do you want to retry the same edit? (y/n)\ndebusine: metadata '
+            'set for worker-01.lan',
+            stdout,
         )
         self.assertTrue(
             stderr.startswith('Invalid YAML: while scanning a quoted scalar')
