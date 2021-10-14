@@ -74,7 +74,7 @@ class WorkerStaticMetadataEditor:
 
         while True:
             yaml_file = open(temp_file.name, 'w')
-            yaml.dump(data=metadata, stream=yaml_file)
+            yaml.safe_dump(data=metadata, stream=yaml_file)
             self._open_editor(yaml_file.name)
 
             try:
