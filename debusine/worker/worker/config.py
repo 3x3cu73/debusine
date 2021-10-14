@@ -54,7 +54,7 @@ class ConfigHandler(ConfigParser):
                 return possible_directory
 
         self._fail(
-            f'Configuration directory cannot be found ' f'in: {directories}',
+            f'Configuration directory cannot be found in: {directories}',
             exit_code=1,
         )
 
