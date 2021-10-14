@@ -55,7 +55,7 @@ class ConfigHandler(ConfigParser):
 
         self._fail(
             f'Configuration directory cannot be found in: {directories}',
-            exit_code=1,
+            exit_code=3,
         )
 
     def read_token(self):

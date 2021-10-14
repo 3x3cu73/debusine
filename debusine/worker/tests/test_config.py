@@ -111,7 +111,7 @@ class TestConfigHandler(unittest.TestCase):
         config = self._build_config_handler(directories=['/'])
         directory = '/this/directory/does/not/exist/024024024'
 
-        with self.assertRaisesRegex(SystemExit, '1'):
+        with self.assertRaisesRegex(SystemExit, '3'):
             config._choose_directory(directories=[directory])
 
         self.assertEqual(
@@ -128,7 +128,7 @@ class TestConfigHandler(unittest.TestCase):
         """
         directory = '/this/directory/no/exist'
 
-        with self.assertRaisesRegex(SystemExit, '1'):
+        with self.assertRaisesRegex(SystemExit, '3'):
             self._build_config_handler(directories=[directory])
 
         self.assertEqual(
