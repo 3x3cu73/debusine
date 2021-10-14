@@ -37,14 +37,16 @@ class WorkerStaticMetadataEditor:
             if metadata is None:
                 sys.exit(4)
         else:
-            metadata = self._edit_worker_metadata(self._worker.static_metadata,
-                                                  self._stdout, self._stderr)
+            metadata = self._edit_worker_metadata(
+                self._worker.static_metadata, self._stdout, self._stderr
+            )
 
         if metadata:
             self._worker.static_metadata = metadata
             self._worker.save()
             self._stdout.write(
-                f'debusine: metadata set for {self._worker.name}')
+                f'debusine: metadata set for {self._worker.name}'
+            )
 
     def _read_yaml_file(self, yaml_path, stderr):
         """Read YAML file and returns it as dictionary."""
@@ -60,7 +62,8 @@ class WorkerStaticMetadataEditor:
             sys.exit(3)
         except OSError as e:
             stderr.write(
-                f"Error: cannot open file '{yaml_path}'. Exception: {e}\n")
+                f"Error: cannot open file '{yaml_path}'. Exception: {e}\n"
+            )
             sys.exit(5)
 
     def _input(self):
@@ -89,8 +92,7 @@ class WorkerStaticMetadataEditor:
                 answer = self._input()
 
                 if answer != 'y':
-                    stdout.write(
-                        f'debusine: edits left in {yaml_file.name}')
+                    stdout.write(f'debusine: edits left in {yaml_file.name}')
                     return None
 
     def _open_editor(self, file_path):
@@ -122,6 +124,7 @@ class Command(BaseCommand):
             self.stderr.write(f'Error: cannot find worker "{worker_name}"')
             sys.exit(2)
 
-        worker_editor = WorkerStaticMetadataEditor(worker, options['set'],
-                                                   self.stdout, self.stderr)
+        worker_editor = WorkerStaticMetadataEditor(
+            worker, options['set'], self.stdout, self.stderr
+        )
         worker_editor.edit()
