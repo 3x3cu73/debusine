@@ -378,10 +378,8 @@ b:
                 worker.name,
             )
 
-        self.assertTrue(
-            stderr.startswith(
-                'Invalid YAML: mapping values are not allowed here'
-            )
+        self.assertRegexpMatches(
+            stderr, 'Invalid YAML: mapping values are not allowed here.*'
         )
         self.assertEqual(exit_code, 4)
 
@@ -466,8 +464,8 @@ distributions:
             r'debusine: edits left in (.+?)\.yaml',
         )
 
-        self.assertTrue(
-            stderr.startswith('Invalid YAML: while scanning a quoted scalar')
+        self.assertRegexpMatches(
+            stderr, 'Invalid YAML: while scanning a quoted scalar.*'
         )
 
     def test_edit_interactive_worker_invalid_then_valid_json(self):
@@ -491,7 +489,7 @@ distributions:
             # TODO: change this implementation?
             if not getattr(_set_valid_file_contents, '_executed', False):
                 setattr(_set_valid_file_contents, '_executed', True)
-                contents = '"'
+                contents = '&'
             else:
                 contents = '''distributions:
   - bookworm
@@ -518,6 +516,6 @@ distributions:
             'set for worker-01.lan',
             stdout,
         )
-        self.assertTrue(
-            stderr.startswith('Invalid YAML: while scanning a quoted scalar')
+        self.assertRegexpMatches(
+            stderr, 'Invalid YAML: while scanning an anchor.*'
         )
