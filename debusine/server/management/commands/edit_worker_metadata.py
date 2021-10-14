@@ -10,7 +10,6 @@
 """debusine-admin command to edit workers metadata."""
 import os
 import subprocess
-import sys
 import tempfile
 
 from django.core.management.base import BaseCommand
@@ -35,7 +34,7 @@ class WorkerStaticMetadataEditor:
         if self._filename_to_set:
             metadata = self._read_yaml_file(self._filename_to_set, self._stderr)
             if metadata is None:
-                sys.exit(4)
+                raise SystemExit(4)
         else:
             metadata = self._edit_worker_metadata(
                 self._worker.static_metadata, self._stdout, self._stderr
@@ -59,12 +58,12 @@ class WorkerStaticMetadataEditor:
                     return None
         except FileNotFoundError:
             stderr.write(f"Error: file not found: '{yaml_path}'\n")
-            sys.exit(3)
+            raise SystemExit(3)
         except OSError as e:
             stderr.write(
                 f"Error: cannot open file '{yaml_path}'. Exception: {e}\n"
             )
-            sys.exit(5)
+            raise SystemExit(5)
 
     def _input(self):
         return input()
@@ -81,7 +80,7 @@ class WorkerStaticMetadataEditor:
             try:
                 metadata = self._read_yaml_file(yaml_file.name, stderr)
             except yaml.scanner.ScannerError:
-                sys.exit(4)
+                raise SystemExit(4)
 
             if metadata:
                 os.unlink(temp_file.name)
@@ -124,7 +123,7 @@ class Command(BaseCommand):
             worker = Worker.objects.get(name=worker_name)
         except Worker.DoesNotExist:
             self.stderr.write(f'Error: cannot find worker "{worker_name}"')
-            sys.exit(2)
+            raise SystemExit(2)
 
         worker_editor = WorkerStaticMetadataEditor(
             worker, options['set'], self.stdout, self.stderr
