@@ -95,7 +95,8 @@ class WorkerStaticMetadataEditor:
                     stdout.write(f'debusine: edits left in {yaml_file.name}')
                     return None
 
-    def _open_editor(self, file_path):
+    @staticmethod
+    def _open_editor(file_path):
         try:
             subprocess.run(['/etc/alternatives/editor', file_path])
         except FileNotFoundError:
