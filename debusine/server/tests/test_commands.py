@@ -370,7 +370,7 @@ b:
                 self._worker.name,
             )
 
-        self.assertRegexpMatches(
+        self.assertRegex(
             stderr, 'Invalid YAML: mapping values are not allowed here.*'
         )
         self.assertEqual(exit_code, 4)
@@ -441,13 +441,13 @@ distributions:
         stdout = stdout.getvalue()
         stderr = stderr.getvalue()
 
-        self.assertRegexpMatches(
+        self.assertRegex(
             stdout,
             r'Do you want to retry the same edit\? \(y/n\)\n'
             r'debusine: edits left in (.+?)\.yaml',
         )
 
-        self.assertRegexpMatches(
+        self.assertRegex(
             stderr, 'Invalid YAML: while scanning a quoted scalar.*'
         )
 
@@ -523,7 +523,7 @@ distributions:
         stdout = stdout.getvalue()
         stderr = stderr.getvalue()
 
-        self.assertRegexpMatches(
+        self.assertRegex(
             stderr, 'Invalid YAML: while scanning an anchor.*'
         )
 
