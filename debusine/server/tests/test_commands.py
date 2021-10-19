@@ -381,7 +381,7 @@ b:
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _set_valid_file_contents(file_path):
@@ -420,7 +420,7 @@ distributions:
         self._worker.save()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _set_valid_file_contents(file_path):
@@ -457,7 +457,7 @@ distributions:
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _set_empty_yaml(file_path):
@@ -484,7 +484,7 @@ distributions:
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _verify_and_edit(file_path):

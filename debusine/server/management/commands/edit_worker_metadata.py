@@ -23,19 +23,21 @@ from debusine.db.models import Worker
 class WorkerStaticMetadataEditor:
     """Edit Worker static metadata."""
 
-    def __init__(self, worker, filename_to_set, stdout, stderr):
-        """Initialize fields of WorkerStaticMetadataEditor."""
+    def __init__(self, worker, yaml_file, stdout, stderr):
+        """Initialize fields of WorkerStaticMetadataEditor.
+
+        If @param yaml_file is not None: WorkerStaticMetadataEditor.edit()
+        will read it and set it to @param worker.static_metadata.
+        """
         self._worker = worker
-        self._filename_to_set = filename_to_set
+        self._yaml_file = yaml_file
         self._stdout = stdout
         self._stderr = stderr
 
     def edit(self):
         """Edit the Worker's static_metadata."""
-        if self._filename_to_set:
-            metadata = self._read_yaml_file(self._filename_to_set, self._stderr)
-            if metadata is None:
-                raise SystemExit(4)
+        if self._yaml_file:
+            metadata = self._read_yaml_file(self._yaml_file, self._stderr)
         else:
             metadata = self._edit_worker_metadata(
                 self._worker.static_metadata, self._stdout, self._stderr
@@ -47,6 +49,9 @@ class WorkerStaticMetadataEditor:
             self._stdout.write(
                 f'debusine: metadata set for {self._worker.name}'
             )
+            return True
+        else:
+            return False
 
     def _read_yaml_file(self, yaml_path, stderr):
         """Read YAML file and returns it as dictionary."""
@@ -146,4 +151,7 @@ class Command(BaseCommand):
         worker_editor = WorkerStaticMetadataEditor(
             worker, options['set'], self.stdout, self.stderr
         )
-        worker_editor.edit()
+        if worker_editor.edit():
+            raise SystemExit(0)
+        else:
+            raise SystemExit(4)
