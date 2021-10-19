@@ -468,6 +468,38 @@ distributions:
             stderr, 'Invalid YAML: while scanning a quoted scalar.*'
         )
 
+    def test_edit_interactive_worker_empty_yaml(self):
+        """Editor sets the contents of the YAML to an empty file."""
+        token = Token.objects.create()
+        worker = Worker.objects.create(
+            name='worker-01.lan',
+            token=token,
+            registered_at=timezone.now(),
+            static_metadata={'distributions': ['potato']},
+        )
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        worker_editor = WorkerStaticMetadataEditor(
+            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+        )
+
+        def _set_empty_yaml(file_path):
+            with open(file_path, 'w') as file:
+                file.write('')
+
+        def _assert_not_called():
+            self.assertTrue(False)
+
+        with patch.object(
+            worker_editor, '_open_editor', new=_set_empty_yaml
+        ), patch.object(worker_editor, '_input', new=_assert_not_called):
+            worker_editor.edit()
+
+        worker.refresh_from_db()
+        self.assertDictEqual(worker.static_metadata, {})
+
     def test_edit_interactive_worker_invalid_then_valid_json(self):
         """Editor changes the contents of Worker's invalid then valid."""
         token = Token.objects.create()

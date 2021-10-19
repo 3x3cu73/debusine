@@ -41,7 +41,7 @@ class WorkerStaticMetadataEditor:
                 self._worker.static_metadata, self._stdout, self._stderr
             )
 
-        if metadata:
+        if metadata is not None:
             self._worker.static_metadata = metadata
             self._worker.save()
             self._stdout.write(
@@ -53,7 +53,11 @@ class WorkerStaticMetadataEditor:
         try:
             with open(yaml_path) as yaml_file:
                 try:
-                    return yaml.safe_load(yaml_file)
+                    contents = yaml.safe_load(yaml_file)
+                    if contents is None:
+                        return {}
+                    else:
+                        return contents
                 except (yaml.YAMLError, yaml.scanner.ScannerError) as e:
                     stderr.write(f'Invalid YAML: {e}')
                     return None
@@ -92,7 +96,7 @@ class WorkerStaticMetadataEditor:
 
             metadata = self._read_yaml_file(edit_metadata.name, stderr)
 
-            if metadata:
+            if metadata is not None:
                 os.unlink(edit_metadata.name)
                 os.unlink(original_metadata.name)
                 return metadata
