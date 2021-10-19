@@ -9,6 +9,7 @@
 
 """debusine-admin command to edit workers metadata."""
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -69,21 +70,31 @@ class WorkerStaticMetadataEditor:
         return input()
 
     def _edit_worker_metadata(self, metadata, stdout, stderr):
-        temp_file = tempfile.NamedTemporaryFile(suffix='.yaml', delete=False)
-        temp_file.close()
+        edit_metadata = tempfile.NamedTemporaryFile(
+            prefix='debusine-edit_worker_metadata_',
+            suffix='.tmp.yaml',
+            delete=False,
+        )
+        edit_metadata.close()
+
+        original_metadata = tempfile.NamedTemporaryFile(
+            prefix='debusine-edit_worker_metadata', suffix='.yaml', delete=False
+        )
+        original_metadata.close()
+
+        original_yaml_file = open(original_metadata.name, 'w')
+        yaml.safe_dump(data=metadata, stream=original_yaml_file)
+
+        shutil.copy2(original_metadata.name, edit_metadata.name)
 
         while True:
-            yaml_file = open(temp_file.name, 'w')
-            yaml.safe_dump(data=metadata, stream=yaml_file)
-            self._open_editor(yaml_file.name)
+            self._open_editor(edit_metadata.name)
 
-            try:
-                metadata = self._read_yaml_file(yaml_file.name, stderr)
-            except yaml.scanner.ScannerError:
-                raise SystemExit(4)
+            metadata = self._read_yaml_file(edit_metadata.name, stderr)
 
             if metadata:
-                os.unlink(temp_file.name)
+                os.unlink(edit_metadata.name)
+                os.unlink(original_metadata.name)
                 return metadata
             else:
                 stderr.write('Error reading metadata.\n')
@@ -91,7 +102,10 @@ class WorkerStaticMetadataEditor:
                 answer = self._input()
 
                 if answer != 'y':
-                    stdout.write(f'debusine: edits left in {yaml_file.name}')
+                    os.unlink(original_metadata.name)
+                    stdout.write(
+                        f'debusine: edits left in {edit_metadata.name}'
+                    )
                     return None
 
     @staticmethod

@@ -485,7 +485,7 @@ distributions:
             worker, filename_to_set=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_valid_file_contents(file_path):
+        def _verify_and_edit(file_path):
             """Write YAML into @param file_path.
 
             The first time that it is executed writes invalid YAML.
@@ -494,10 +494,13 @@ distributions:
             # TODO: change this implementation?
             # E.g. if file is empty write invalid YAML, else write valid?
             # Or some Python mock library option to do this?
-            if not getattr(_set_valid_file_contents, '_executed', False):
-                setattr(_set_valid_file_contents, '_executed', True)
+            if not getattr(_verify_and_edit, '_executed', False):
+                setattr(_verify_and_edit, '_executed', True)
                 contents = '&'  # Invalid YAML
             else:
+                with open(file_path) as file:
+                    self.assertEqual(file.read(), '&')
+
                 contents = '''distributions:
   - bookworm
 '''
@@ -505,7 +508,7 @@ distributions:
                 file.write(contents)
 
         with patch.object(
-            worker_editor, '_open_editor', new=_set_valid_file_contents
+            worker_editor, '_open_editor', new=_verify_and_edit
         ), patch.object(worker_editor, '_input', return_value='y'):
             worker_editor.edit()
 
@@ -518,11 +521,12 @@ distributions:
         stdout = stdout.getvalue()
         stderr = stderr.getvalue()
 
-        self.assertEqual(
-            'Do you want to retry the same edit? (y/n)\ndebusine: metadata '
-            'set for worker-01.lan',
-            stdout,
-        )
         self.assertRegexpMatches(
             stderr, 'Invalid YAML: while scanning an anchor.*'
+        )
+
+        self.assertEqual(
+            'Do you want to retry the same edit? (y/n)\n'
+            'debusine: metadata set for worker-01.lan',
+            stdout,
         )
