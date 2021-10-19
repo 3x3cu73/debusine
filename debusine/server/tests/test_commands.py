@@ -498,6 +498,8 @@ distributions:
             # Or some Python mock library option to do this?
             if not getattr(_verify_and_edit, '_executed', False):
                 setattr(_verify_and_edit, '_executed', True)
+                with open(file_path) as file:
+                    self.assertEqual(file.read(), 'distributions:\n- potato\n')
                 contents = '&'  # Invalid YAML
             else:
                 with open(file_path) as file:
@@ -523,9 +525,7 @@ distributions:
         stdout = stdout.getvalue()
         stderr = stderr.getvalue()
 
-        self.assertRegex(
-            stderr, 'Invalid YAML: while scanning an anchor.*'
-        )
+        self.assertRegex(stderr, 'Invalid YAML: while scanning an anchor.*')
 
         self.assertEqual(
             'Do you want to retry the same edit? (y/n)\n'
