@@ -268,13 +268,17 @@ class ListWorkersCommandTests(TestCase):
 class EditWorkerMetadata(TestCase):
     """Test for edit worker metadata command."""
 
-    def test_set_worker_metadata(self):
-        """Set the worker metadata from the YAML file."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan', token=token, registered_at=timezone.now()
+    def setUp(self):
+        """Create a default Token and Worker."""
+        self._token = Token.objects.create()
+        self._worker = Worker.objects.create(
+            name='worker-01.lan',
+            token=self._token,
+            registered_at=timezone.now(),
         )
 
+    def test_set_worker_metadata(self):
+        """Set the worker metadata from the YAML file."""
         with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
             static_metadata_file.write(
                 b'''sbuild:
@@ -292,13 +296,13 @@ class EditWorkerMetadata(TestCase):
                 'edit_worker_metadata',
                 '--set',
                 static_metadata_file.name,
-                worker.name,
+                self._worker.name,
             )
 
-            worker.refresh_from_db()
+            self._worker.refresh_from_db()
 
             self.assertDictEqual(
-                worker.static_metadata,
+                self._worker.static_metadata,
                 {
                     'sbuild': {
                         'architectures': ['amd64', 'i386'],
@@ -323,15 +327,10 @@ class EditWorkerMetadata(TestCase):
 
     def test_set_worker_metadata_file_not_found(self):
         """Error message stderr if the YAML file is not found."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan', token=token, registered_at=timezone.now()
-        )
-
         file_path = '/tmp/does_not_exist_file.yaml'
 
         stdout, stderr, exit_code = _call_command(
-            'edit_worker_metadata', '--set', file_path, worker.name
+            'edit_worker_metadata', '--set', file_path, self._worker.name
         )
 
         self.assertEqual(stderr, f"Error: file not found: '{file_path}'\n")
@@ -339,14 +338,12 @@ class EditWorkerMetadata(TestCase):
 
     def test_set_worker_metadata_cannot_open_file(self):
         """Error message stderr if the YAML file cannot be opened."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan', token=token, registered_at=timezone.now()
-        )
-
         with tempfile.TemporaryDirectory() as temp_directory:
             stdout, stderr, exit_code = _call_command(
-                'edit_worker_metadata', '--set', temp_directory, worker.name
+                'edit_worker_metadata',
+                '--set',
+                temp_directory,
+                self._worker.name,
             )
 
         self.assertEqual(
@@ -358,11 +355,6 @@ class EditWorkerMetadata(TestCase):
 
     def test_set_worker_metadata_file_is_invalid(self):
         """Error message stderr if the YAML file is not found."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan', token=token, registered_at=timezone.now()
-        )
-
         with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
             static_metadata_file.write(
                 b'''a
@@ -375,7 +367,7 @@ b:
                 'edit_worker_metadata',
                 '--set',
                 static_metadata_file.name,
-                worker.name,
+                self._worker.name,
             )
 
         self.assertRegexpMatches(
@@ -385,16 +377,11 @@ b:
 
     def test_edit_interactive_worker_valid_json(self):
         """Editor changes the contents of Worker's metadata."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan', token=token, registered_at=timezone.now()
-        )
-
         stdout = io.StringIO()
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
         )
 
         def _set_valid_file_contents(file_path):
@@ -412,10 +399,11 @@ distributions:
         ):
             worker_editor.edit()
 
-        worker.refresh_from_db()
+        self._worker.refresh_from_db()
 
         self.assertDictEqual(
-            worker.static_metadata, {'distributions': ['buster', 'bullseye']}
+            self._worker.static_metadata,
+            {'distributions': ['buster', 'bullseye']},
         )
 
         self.assertEqual(
@@ -425,19 +413,14 @@ distributions:
 
     def test_edit_interactive_worker_invalid_json(self):
         """Editor changes the contents of Worker's invalid then abort edit."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan',
-            token=token,
-            registered_at=timezone.now(),
-            static_metadata={'distributions': ['potato']},
-        )
-
         stdout = io.StringIO()
         stderr = io.StringIO()
 
+        self._worker.static_metadata = {'distributions': ['potato']}
+        self._worker.save()
+
         worker_editor = WorkerStaticMetadataEditor(
-            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
         )
 
         def _set_valid_file_contents(file_path):
@@ -449,10 +432,10 @@ distributions:
         ), patch.object(worker_editor, '_input', return_value='n'):
             worker_editor.edit()
 
-        worker.refresh_from_db()
+        self._worker.refresh_from_db()
 
         self.assertDictEqual(
-            worker.static_metadata, {'distributions': ['potato']}
+            self._worker.static_metadata, {'distributions': ['potato']}
         )
 
         stdout = stdout.getvalue()
@@ -470,19 +453,11 @@ distributions:
 
     def test_edit_interactive_worker_empty_yaml(self):
         """Editor sets the contents of the YAML to an empty file."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan',
-            token=token,
-            registered_at=timezone.now(),
-            static_metadata={'distributions': ['potato']},
-        )
-
         stdout = io.StringIO()
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
         )
 
         def _set_empty_yaml(file_path):
@@ -497,24 +472,19 @@ distributions:
         ), patch.object(worker_editor, '_input', new=_assert_not_called):
             worker_editor.edit()
 
-        worker.refresh_from_db()
-        self.assertDictEqual(worker.static_metadata, {})
+        self._worker.refresh_from_db()
+        self.assertDictEqual(self._worker.static_metadata, {})
 
     def test_edit_interactive_worker_invalid_then_valid_json(self):
         """Editor changes the contents of Worker's invalid then valid."""
-        token = Token.objects.create()
-        worker = Worker.objects.create(
-            name='worker-01.lan',
-            token=token,
-            registered_at=timezone.now(),
-            static_metadata={'distributions': ['potato']},
-        )
+        self._worker.static_metadata = {'distributions': ['potato']}
+        self._worker.save()
 
         stdout = io.StringIO()
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            worker, filename_to_set=None, stdout=stdout, stderr=stderr
+            self._worker, filename_to_set=None, stdout=stdout, stderr=stderr
         )
 
         def _verify_and_edit(file_path):
@@ -544,10 +514,10 @@ distributions:
         ), patch.object(worker_editor, '_input', return_value='y'):
             worker_editor.edit()
 
-        worker.refresh_from_db()
+        self._worker.refresh_from_db()
 
         self.assertDictEqual(
-            worker.static_metadata, {'distributions': ['bookworm']}
+            self._worker.static_metadata, {'distributions': ['bookworm']}
         )
 
         stdout = stdout.getvalue()
