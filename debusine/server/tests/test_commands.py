@@ -281,14 +281,8 @@ class EditWorkerMetadata(TestCase):
         """Set the worker metadata from the YAML file."""
         with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
             static_metadata_file.write(
-                b'''sbuild:
-  architectures:
-    - amd64
-    - i386
-  distributions:
-    - jessie
-    - stretch
-'''
+                b'sbuild:\n  architectures:\n    - amd64\n    - i386\n'
+                b'  distributions:\n    - jessie\n    - stretch'
             )
             static_metadata_file.seek(0)
 
@@ -356,11 +350,7 @@ class EditWorkerMetadata(TestCase):
     def test_set_worker_metadata_file_is_invalid(self):
         """Error message stderr if the YAML file is not found."""
         with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
-            static_metadata_file.write(
-                b'''a
-b:
-'''
-            )
+            static_metadata_file.write(b'a\nb:')
             static_metadata_file.seek(0)
 
             stdout, stderr, exit_code = _call_command(
@@ -386,13 +376,7 @@ b:
 
         def _set_valid_file_contents(file_path):
             with open(file_path, 'w') as file:
-                file.write(
-                    '''
-distributions:
-  - buster
-  - bullseye
-'''
-                )
+                file.write('distributions:\n - buster\n - bullseye')
 
         with patch.object(
             worker_editor, '_open_editor', new=_set_valid_file_contents
@@ -505,9 +489,7 @@ distributions:
                 with open(file_path) as file:
                     self.assertEqual(file.read(), '&')
 
-                contents = '''distributions:
-  - bookworm
-'''
+                contents = 'distributions:\n - bookworm'
             with open(file_path, 'w') as file:
                 file.write(contents)
 
