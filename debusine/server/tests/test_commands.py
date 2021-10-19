@@ -407,7 +407,7 @@ distributions:
         )
 
         self.assertEqual(
-            stdout.getvalue(), 'debusine: metadata set for ' 'worker-01.lan'
+            stdout.getvalue(), 'debusine: metadata set for worker-01.lan'
         )
         self.assertEqual(stderr.getvalue(), '')
 
