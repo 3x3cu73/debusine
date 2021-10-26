@@ -474,24 +474,29 @@ class EditWorkerMetadata(TestCase):
         def _verify_and_edit(file_path):
             """Write YAML into @param file_path.
 
-            The first time that it is executed writes invalid YAML.
-            The next times writes valid YAML.
+            First time called writes invalid YAML, the second time correct YAML.
             """
-            # TODO: change this implementation?
-            # E.g. if file is empty write invalid YAML, else write valid?
-            # Or some Python mock library option to do this?
-            if not getattr(_verify_and_edit, '_executed', False):
+            execution_count = (
+                getattr(_verify_and_edit, '_execution_count', 0) + 1
+            )
+
+            if execution_count == 1:
                 setattr(_verify_and_edit, '_executed', True)
                 with open(file_path) as file:
                     self.assertEqual(file.read(), 'distributions:\n- potato\n')
                 contents = '&'  # Invalid YAML
-            else:
+            elif execution_count == 2:
                 with open(file_path) as file:
                     self.assertEqual(file.read(), '&')
 
                 contents = 'distributions:\n - bookworm'
+            else:
+                self.assertTrue(False)
+
             with open(file_path, 'w') as file:
                 file.write(contents)
+
+            setattr(_verify_and_edit, '_execution_count', execution_count)
 
         with patch.object(
             worker_editor, '_open_editor', new=_verify_and_edit
