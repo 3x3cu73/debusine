@@ -407,12 +407,12 @@ class EditWorkerMetadata(TestCase):
             self._worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_valid_file_contents(file_path):
+        def _set_invalid_file_contents(file_path):
             with open(file_path, 'w') as file:
                 file.write('"')
 
         with patch.object(
-            worker_editor, '_open_editor', new=_set_valid_file_contents
+            worker_editor, '_open_editor', new=_set_invalid_file_contents
         ), patch.object(worker_editor, '_input', return_value='n'):
             worker_editor.edit()
 
