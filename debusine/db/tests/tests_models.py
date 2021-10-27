@@ -18,7 +18,7 @@ from django.db import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.db.models import Artifact, File, Token, Worker
+from debusine.db.models import Artifact, File, Token, WorkRequest, Worker
 
 
 class ArtifactTests(TestCase):
@@ -43,6 +43,12 @@ class ArtifactTests(TestCase):
 
         artifact.clean_fields()
         artifact.save()
+
+    def test_str(self):
+        """Artifact.__str__() return the name of the artifact."""
+        artifact = Artifact(name='an-artifact')
+
+        self.assertEqual(artifact.__str__(), 'an-artifact')
 
 
 class FileTests(TestCase):
@@ -161,6 +167,13 @@ class FileTests(TestCase):
         f3 = self.get_sample_file(artifact=a, name='file-3')
         f3.save()
 
+    def test_str(self):
+        """File.__str__() return the name of the file."""
+        artifact = self.get_new_artifact()
+        file = self.get_sample_file(artifact=artifact, name='file-1')
+
+        self.assertEqual(file.__str__(), 'file-1')
+
 
 class TokenTests(TestCase):
     """Unit tests of the ``Token`` model."""
@@ -175,6 +188,11 @@ class TokenTests(TestCase):
         key = token.key
         token.save()
         self.assertEqual(token.key, key)
+
+    def test_str(self):
+        """Test Token.__str__."""
+        token = Token.objects.create(owner='John')
+        self.assertEqual(token.__str__(), token.key)
 
 
 class TokenManagerTests(TestCase):
@@ -323,3 +341,17 @@ class WorkerTests(TestCase):
         self._worker.connected_at = timezone.now()
 
         self.assertTrue(self._worker.connected())
+
+    def test_str(self):
+        """Test WorkerTests.__str__."""
+        self.assertEqual(self._worker.__str__(), 'computer.lan')
+
+
+class WorkRequestTest(TestCase):
+    """Tests for the WorkRequest class."""
+
+    def test_str(self):
+        """Test WorkerRequest.__str__ return WorkRequest.task_name."""
+        work_request = WorkRequest.objects.create(task_name='request-01')
+
+        self.assertEqual(work_request.__str__(), 'request-01')

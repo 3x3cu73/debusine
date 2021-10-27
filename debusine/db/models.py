@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2019, 2021 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -47,6 +47,10 @@ class Artifact(models.Model):
     name = models.SlugField(max_length=400, default=random_uuid)
     data = models.JSONField(default=dict, blank=True)
 
+    def __str__(self):
+        """Return the name of the Artifact."""
+        return self.name
+
 
 class File(models.Model):
     """
@@ -85,6 +89,10 @@ class File(models.Model):
         if self.size is None and self.path and os.path.exists(self.path):
             self.size = os.path.getsize(self.path)
         super(File, self).save()
+
+    def __str__(self):
+        """Return the name of the File."""
+        return self.name
 
 
 class TokenManager(models.Manager):
@@ -142,7 +150,7 @@ class Token(models.Model):
         return super().save(*args, **kwargs)
 
     def __str__(self):
-        """Return key of the model."""
+        """Return the key of the Token."""
         return self.key
 
     @classmethod
@@ -211,6 +219,10 @@ class Worker(models.Model):
         """Return True if the Worker is connected."""
         return self.connected_at is not None
 
+    def __str__(self):
+        """Return the name of the Worker."""
+        return self.name
+
     objects = WorkerManager()
 
 
@@ -222,3 +234,7 @@ class WorkRequest(models.Model):
         verbose_name='Name of the task to execute',
     )
     task_data = JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        """Return the name of the WorkRequest."""
+        return self.task_name
