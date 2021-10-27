@@ -79,3 +79,40 @@ Private methods
 ~~~~~~~~~~~~~~~
 To facilitate TDD and localised tests, it is ok to call private methods
 from the tests.
+
+General guidelines
+------------------
+Constants
+~~~~~~~~~
+If one of our dependencies provides defined public constants, use them instead
+of re-defining them or using magic numbers.
+
+.. code-block:: python3
+
+    # Use:
+    from rest_framework import status
+    code = status.HTTP_501_NOT_IMPLEMENTED
+
+    # Instead of:
+    code = 501
+
+This helps readability for readers that might not know all the internal codes,
+might avoid typos and if the "constants" depended on versions, environment, etc.
+the library will take care of them.
+
+Type hints
+~~~~~~~~~~
+If you want to indicate the type of a variable, type hints are preferable to
+adding suffixes to the variable.
+
+.. code-block:: python3
+
+    # Use:
+    def method(information: dict):
+       ...
+
+    # Instead of:
+    def method(information_dict):
+        ...
+This helps (IDEs, mypy) to give hints to the programmer and it keeps
+the variable names shorter, avoiding the type repetition.
