@@ -9,6 +9,8 @@
 
 """Tests for the management command of tokens application."""
 import io
+import os
+import re
 import tempfile
 from unittest import mock
 from unittest.mock import patch
@@ -438,6 +440,15 @@ class EditWorkerMetadataTests(TestCase):
         self.assertRegex(
             stderr, 'Invalid YAML: while scanning a quoted scalar.*'
         )
+
+        # Check contents of the file
+        m = re.search(r'debusine: edits left in (.+?\.yaml)$', stdout)
+        edits_left_file_path = m.group(1)
+
+        self.assertTrue(os.path.exists(edits_left_file_path))
+        self.assertEqual(open(edits_left_file_path).read(), '"')
+
+        os.remove(edits_left_file_path)
 
     def test_edit_interactive_worker_empty_yaml(self):
         """Editor sets the contents of Worker's YAML to an empty file."""
