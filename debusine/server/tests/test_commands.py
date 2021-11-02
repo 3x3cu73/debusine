@@ -265,7 +265,7 @@ class ListWorkersCommandTests(TestCase):
         self.assertIn('Number of workers: 1', stdout)
 
 
-class EditWorkerMetadata(TestCase):
+class EditWorkerMetadataTests(TestCase):
     """Test for edit worker metadata command."""
 
     def setUp(self):
@@ -365,8 +365,8 @@ class EditWorkerMetadata(TestCase):
         )
         self.assertEqual(exit_code, 4)
 
-    def test_edit_interactive_worker_valid_json(self):
-        """Editor changes the contents of Worker's metadata."""
+    def test_edit_interactive_worker_valid_yaml(self):
+        """Editor changes the contents of Worker's YAML metadata."""
         stdout = io.StringIO()
         stderr = io.StringIO()
 
@@ -395,8 +395,12 @@ class EditWorkerMetadata(TestCase):
         )
         self.assertEqual(stderr.getvalue(), '')
 
-    def test_edit_interactive_worker_invalid_json(self):
-        """Editor changes the contents of Worker's invalid then abort edit."""
+    def test_edit_interactive_worker_invalid_yaml(self):
+        """
+        Editor changes the contents of Worker's static data to invalid YAML.
+
+        Then it aborts the editing.
+        """
         stdout = io.StringIO()
         stderr = io.StringIO()
 
@@ -436,7 +440,7 @@ class EditWorkerMetadata(TestCase):
         )
 
     def test_edit_interactive_worker_empty_yaml(self):
-        """Editor sets the contents of the YAML to an empty file."""
+        """Editor sets the contents of Worker's YAML to an empty file."""
         stdout = io.StringIO()
         stderr = io.StringIO()
 
@@ -459,8 +463,12 @@ class EditWorkerMetadata(TestCase):
         self._worker.refresh_from_db()
         self.assertDictEqual(self._worker.static_metadata, {})
 
-    def test_edit_interactive_worker_invalid_then_valid_json(self):
-        """Editor changes the contents of Worker's invalid then valid."""
+    def test_edit_interactive_worker_invalid_then_valid_yaml(self):
+        """
+        Editor changes the contents of Worker's static data to invalid YAML.
+
+        Then it fixes the YAML file.
+        """
         self._worker.static_metadata = {'distributions': ['potato']}
         self._worker.save()
 
