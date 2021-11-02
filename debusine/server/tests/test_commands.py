@@ -312,7 +312,7 @@ class EditWorkerMetadataTests(TestCase):
         stdout, stderr, exit_code = _call_command(
             'edit_worker_metadata',
             '--set',
-            '/tmp/does_not_exist_file.yaml',
+            '/tmp/some_file_not_accessed_because_worker_does_not_exist.yaml',
             worker_name,
         )
 
