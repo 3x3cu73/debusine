@@ -60,16 +60,6 @@ class WorkerStaticMetadataEditor:
             with open(yaml_path) as yaml_file:
                 try:
                     contents = yaml.safe_load(yaml_file)
-
-                    if contents is None:
-                        return {}
-                    elif not isinstance(contents, dict):
-                        stderr.write(
-                            'Worker metadata must be a dictionary or empty'
-                        )
-                        return None
-                    else:
-                        return contents
                 except (yaml.YAMLError, yaml.scanner.ScannerError) as e:
                     stderr.write(f'Invalid YAML: {e}')
                     return None
@@ -79,6 +69,15 @@ class WorkerStaticMetadataEditor:
                 f"'{yaml_path}': {e}\n"
             )
             raise SystemExit(3)
+
+        if contents is None:
+            # Empty YAML is normalised to an empty dictionary
+            contents = {}
+        elif not isinstance(contents, dict):
+            stderr.write('Worker metadata must be a dictionary or empty')
+            return None
+
+        return contents
 
     def _input(self):
         return input()
