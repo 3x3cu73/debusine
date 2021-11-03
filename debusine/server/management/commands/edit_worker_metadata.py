@@ -142,7 +142,8 @@ class Command(BaseCommand):
         except Worker.DoesNotExist:
             self.stderr.write(
                 f"Error: worker '{worker_name}' is not registered\n"
-                f"Use the command 'list_workers' to list the existing workers")
+                f"Use the command 'list_workers' to list the existing workers"
+            )
             raise SystemExit(2)
 
         worker_editor = WorkerStaticMetadataEditor(
