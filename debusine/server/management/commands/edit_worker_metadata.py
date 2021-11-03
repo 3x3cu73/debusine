@@ -55,7 +55,16 @@ class WorkerStaticMetadataEditor:
             return False
 
     def _read_yaml_file(self, yaml_path, stderr) -> Optional[dict]:
-        """Read YAML file and returns it as dictionary (or None if invalid)."""
+        """Read @p yaml_path and returns it as dictionary (or None if invalid).
+
+        If @p yaml_path is parsed as an empty object it returns {}.
+
+        If @p yaml_path does not contain a dictionary structure: writes a
+        message to stderr and returns None
+
+        If @p yaml_path cannot be opened writes a message to @p stderr and
+        raises SystemExit(3).
+        """
         try:
             with open(yaml_path) as yaml_file:
                 try:
