@@ -318,7 +318,10 @@ class EditWorkerMetadataTests(TestCase):
             worker_name,
         )
 
-        self.assertEqual(stderr, f'Error: cannot find worker "{worker_name}"\n')
+        self.assertEqual(stderr,
+                         f"Error: worker '{worker_name}' is not registered\n"
+                         f"Use the command 'list_workers' to list the "
+                         f"existing workers\n")
         self.assertEqual(exit_code, 2)
 
     def test_set_worker_metadata_file_not_found(self):
@@ -329,7 +332,10 @@ class EditWorkerMetadataTests(TestCase):
             'edit_worker_metadata', '--set', file_path, self._worker.name
         )
 
-        self.assertEqual(stderr, f"Error: file not found: '{file_path}'\n")
+        self.assertEqual(stderr,
+                         f"Error: cannot open worker configuration "
+                         f"file '{file_path}': [Errno 2] No such file or "
+                         f"directory: '/tmp/does_not_exist_file.yaml'\n")
         self.assertEqual(exit_code, 3)
 
     def test_set_worker_metadata_cannot_open_file(self):
@@ -344,10 +350,10 @@ class EditWorkerMetadataTests(TestCase):
 
         self.assertEqual(
             stderr,
-            f"Error: cannot open file '{temp_directory}'. "
-            f"Exception: [Errno 21] Is a directory: '{temp_directory}'\n",
+            f"Error: cannot open worker configuration file '{temp_directory}': "
+            f"[Errno 21] Is a directory: '{temp_directory}'\n",
         )
-        self.assertEqual(exit_code, 5)
+        self.assertEqual(exit_code, 3)
 
     def test_set_worker_metadata_file_is_invalid(self):
         """Error message stderr if the YAML file is not found."""

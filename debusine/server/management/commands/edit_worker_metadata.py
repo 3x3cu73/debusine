@@ -66,14 +66,12 @@ class WorkerStaticMetadataEditor:
                 except (yaml.YAMLError, yaml.scanner.ScannerError) as e:
                     stderr.write(f'Invalid YAML: {e}')
                     return None
-        except FileNotFoundError:
-            stderr.write(f"Error: file not found: '{yaml_path}'\n")
-            raise SystemExit(3)
         except OSError as e:
             stderr.write(
-                f"Error: cannot open file '{yaml_path}'. Exception: {e}\n"
+                f"Error: cannot open worker configuration file "
+                f"'{yaml_path}': {e}\n"
             )
-            raise SystemExit(5)
+            raise SystemExit(3)
 
     def _input(self):
         return input()
@@ -142,7 +140,9 @@ class Command(BaseCommand):
         try:
             worker = Worker.objects.get(name=worker_name)
         except Worker.DoesNotExist:
-            self.stderr.write(f'Error: cannot find worker "{worker_name}"')
+            self.stderr.write(
+                f"Error: worker '{worker_name}' is not registered\n"
+                f"Use the command 'list_workers' to list the existing workers")
             raise SystemExit(2)
 
         worker_editor = WorkerStaticMetadataEditor(
