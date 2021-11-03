@@ -407,6 +407,25 @@ class EditWorkerMetadataTests(TestCase):
         )
         self.assertEqual(stderr.getvalue(), '')
 
+    def test_edit_worker_metadata_not_dictionary(self):
+        """Return error when the metadata file is a string."""
+        with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
+            static_metadata_file.write(b'bullseye')
+
+            static_metadata_file.seek(0)
+
+            stdout, stderr, exit_code = _call_command(
+                'edit_worker_metadata',
+                '--set',
+                static_metadata_file.name,
+                self._worker.name,
+            )
+
+            self.assertEqual(
+                stderr, 'Worker metadata must be a dictionary or empty\n'
+            )
+            self.assertEqual(exit_code, 4)
+
     def test_edit_interactive_worker_invalid_yaml(self):
         """
         Editor changes the contents of Worker's static data to invalid YAML.

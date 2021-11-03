@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from typing import Optional
 
 from django.core.management.base import BaseCommand
 
@@ -53,14 +54,20 @@ class WorkerStaticMetadataEditor:
         else:
             return False
 
-    def _read_yaml_file(self, yaml_path, stderr):
-        """Read YAML file and returns it as dictionary."""
+    def _read_yaml_file(self, yaml_path, stderr) -> Optional[dict]:
+        """Read YAML file and returns it as dictionary (or None if invalid)."""
         try:
             with open(yaml_path) as yaml_file:
                 try:
                     contents = yaml.safe_load(yaml_file)
+
                     if contents is None:
                         return {}
+                    elif not isinstance(contents, dict):
+                        stderr.write(
+                            'Worker metadata must be a dictionary or empty'
+                        )
+                        return None
                     else:
                         return contents
                 except (yaml.YAMLError, yaml.scanner.ScannerError) as e:
@@ -131,7 +138,7 @@ class Command(BaseCommand):
         parser.add_argument('--set', help='Filename with the metadata in YAML')
         parser.add_argument(
             'worker_name',
-            help='Name of the worker of which the metadata will be edited'
+            help='Name of the worker of which the metadata will be edited',
         )
 
     def handle(self, *args, **options):
