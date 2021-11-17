@@ -82,13 +82,13 @@ class File(models.Model):
             raise ValidationError(
                 'At least one of `url` and `path` must be set.'
             )
-        super(File, self).clean()
+        super().clean()
 
-    def save(self):
+    def save(self, *args, **kwargs):
         """Initialize the ``size`` field when possible."""
         if self.size is None and self.path and os.path.exists(self.path):
             self.size = os.path.getsize(self.path)
-        super(File, self).save()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         """Return the name of the File."""
@@ -147,7 +147,7 @@ class Token(models.Model):
         """Save the token. If key is empty it generates a key."""
         if not self.key:
             self.key = self._generate_key()
-        return super().save(*args, **kwargs)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         """Return the key of the Token."""
