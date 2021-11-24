@@ -42,7 +42,7 @@ class Command(BaseCommand):
         if not is_valid_task_name(task_name):
             message = f"Task {task_name} is not known by {fqdn}."
             self._print_yaml(result="failure", message=message)
-            sys.exit(1)
+            raise SystemExit(2)
 
         task_data = {}
         input_data = self.input_file.read()
@@ -52,7 +52,7 @@ class Command(BaseCommand):
             except yaml.YAMLError as exc:
                 message = f"Input data is not valid YAML: {exc}"
                 self._print_yaml(result="failure", message=message)
-                sys.exit(1)
+                raise SystemExit(3)
 
         w = WorkRequest.objects.create(task_name=task_name, task_data=task_data)
         self._print_yaml(

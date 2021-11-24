@@ -114,7 +114,7 @@ class ScheduleTaskTests(TestCase):
 
         data = yaml.safe_load(stdout)
 
-        self.assertEqual(exit_code, 1)
+        self.assertEqual(exit_code, 2)
         self.assertEqual(data["result"], "failure")
         self.assertRegex(
             data["message"], "^Task unknown-command is not known by "
@@ -128,7 +128,7 @@ class ScheduleTaskTests(TestCase):
 
         data = yaml.safe_load(stdout)
 
-        self.assertEqual(exit_code, 1)
+        self.assertEqual(exit_code, 3)
         self.assertEqual(data["result"], "failure")
         self.assertRegex(data["message"], "^Input data is not valid YAML")
 
