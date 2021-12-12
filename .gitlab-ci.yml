@@ -1,15 +1,12 @@
-# image: 'debian:bookworm'
-# Until we have Django 3.2 in bookworm
-image: 'debian:sid'
+image: 'debian:bullseye-backports'
 
 before_script:
-  # - echo "deb http://deb.debian.org/debian experimental main" >> /etc/apt/sources.list
   - apt-get update
   # Runtime dependencies
   - apt-get -y install python3-requests python3-debian python3-django-debug-toolbar
   - apt-get -y install postgresql postgresql-client python3-psycopg2 python3-tabulate
   - apt-get -y install python3-yaml
-  - apt-get -y install python3-django
+  - apt-get -y install python3-django/bullseye-backports
   # Test dependencies
   - apt-get -y install python3-coverage python3-selenium chromium-driver xvfb python3-pip black
   # Dependencies to build docs
