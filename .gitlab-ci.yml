@@ -36,20 +36,16 @@ unit-tests:
   script:
     - service postgresql start || true
     - su - postgres -c "createuser -d root" || true
-    - python3 -m coverage erase
-    - python3 -m coverage run -p ./manage.py test debusine
-    - python3 -m coverage run -m unittest discover debusine/worker/
-    - python3 -m coverage combine
+    - make coverage
     - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
-    - python3 -m coverage html -d coverage
     - service postgresql stop || true
   coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
   artifacts:
     paths:
-      - coverage
+      - coverage.html
       - .coverage
     when: always
-    expire_in: 6h
+    expire_in: 24h
   except:
     - schedules
 
