@@ -12,7 +12,7 @@
 from tabulate import tabulate
 
 
-def print_tokens(output_file, tokens, *, verbose):
+def print_tokens(output_file, tokens):
     """Print @p tokens to @p stdout. If @p verbose prints the total number."""
     headers = ['Token', 'Owner', 'Created', 'Enabled', 'Comment']
     table = []
@@ -28,10 +28,8 @@ def print_tokens(output_file, tokens, *, verbose):
         )
 
     output_file.write(tabulate(table, headers))
-
-    if verbose:
-        output_file.write()
-        output_file.write(f'Number of tokens: {len(tokens)}')
+    output_file.write()
+    output_file.write(f'Number of tokens: {len(tokens)}')
 
 
 def print_workers(output_file, workers):

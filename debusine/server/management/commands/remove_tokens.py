@@ -50,7 +50,7 @@ class Command(BaseCommand):
             else:
                 raise CommandError(error_message, returncode=1)
 
-        print_tokens(self.stdout, tokens, verbose=True)
+        print_tokens(self.stdout, tokens)
         self.stdout.write()
 
         deletion_confirmed = False

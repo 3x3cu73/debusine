@@ -157,14 +157,17 @@ class TokenCommandTests(TestCase):
 
     def test_remove_tokens_no_tokens(self):
         """remove_tokens returns exit code 1 and prints error message."""
-        with self.assertRaises(CommandError):
+        with self.assertRaises(CommandError) as cm:
             stdout, stderr, _ = _call_command(
                 'remove_tokens',
                 '--token',
                 '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9',
             )
 
-            self.assertEqual('There are no tokens to be removed\n', stderr)
+        self.assertEqual(
+            cm.exception.args[0], 'There are no tokens to be removed'
+        )
+        self.assertEqual(cm.exception.returncode, 1)
 
     def test_remove_tokens_no_tokens_force(self):
         """remove_tokens returns exit code 0 and prints error message."""
@@ -493,7 +496,7 @@ class EditWorkerMetadataTests(TestCase):
                 file.write('')
 
         def _assert_not_called():
-            self.assertTrue(False)
+            self.fail("should not have been called")  # pragma: no cover
 
         with patch.object(
             worker_editor, '_open_editor', new=_set_empty_yaml
@@ -533,13 +536,11 @@ class EditWorkerMetadataTests(TestCase):
                 with open(file_path) as file:
                     self.assertEqual(file.read(), 'distributions:\n- potato\n')
                 contents = '&'  # Invalid YAML
-            elif execution_count == 2:
+            else:
                 with open(file_path) as file:
                     self.assertEqual(file.read(), '&')
 
                 contents = 'distributions:\n - bookworm'
-            else:
-                self.assertTrue(False)
 
             with open(file_path, 'w') as file:
                 file.write(contents)

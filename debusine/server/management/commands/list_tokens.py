@@ -30,4 +30,4 @@ class Command(BaseCommand):
         tokens = Token.objects.get_tokens(
             owner=options['owner'], key=options['token']
         )
-        print_tokens(self.stdout, tokens=tokens, verbose=True)
+        print_tokens(self.stdout, tokens=tokens)

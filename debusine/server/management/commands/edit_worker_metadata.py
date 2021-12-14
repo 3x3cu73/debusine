@@ -89,7 +89,7 @@ class WorkerStaticMetadataEditor:
         return contents
 
     def _input(self):
-        return input()
+        return input()  # pragma: no cover
 
     def _edit_worker_metadata(self, metadata, stdout, stderr):
         edit_metadata = tempfile.NamedTemporaryFile(
@@ -133,7 +133,7 @@ class WorkerStaticMetadataEditor:
     @staticmethod
     def _open_editor(file_path):
         # sensible-editor is in sensible-utils package
-        subprocess.run(['sensible-editor', file_path])
+        subprocess.run(['sensible-editor', file_path])  # pragma: no cover
 
 
 class Command(BaseCommand):
