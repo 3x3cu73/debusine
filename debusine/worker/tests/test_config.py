@@ -15,8 +15,9 @@ import tempfile
 import unittest
 from configparser import ConfigParser
 from pathlib import Path
+from unittest import mock
 
-from worker.config import ConfigHandler
+from debusine.worker.config import ConfigHandler
 
 
 class StringIOAutoRewind(io.StringIO):
@@ -68,7 +69,7 @@ class TestConfigHandler(unittest.TestCase):
             with self.assertRaisesRegex(KeyError, 'A non existing section'):
                 config_handler['A non existing section']
 
-                self.assertEqual(self._stderr.read_all(), '')
+            self.assertEqual(self._stderr.read_all(), '')
 
     def test_get_key_missing_key(self):
         """
@@ -84,7 +85,7 @@ class TestConfigHandler(unittest.TestCase):
             with self.assertRaisesRegex(KeyError, 'debusine_url'):
                 config_handler['General']['debusine_url']
 
-                self.assertEqual(self._stderr.read_all(), '')
+            self.assertEqual(self._stderr.read_all(), '')
 
     def test_choose_from_force_directory_succeeds(self):
         """ConfigHandler._choose_directory returns the force directory.
@@ -128,8 +129,11 @@ class TestConfigHandler(unittest.TestCase):
         """
         directory = '/this/directory/no/exist'
 
-        with self.assertRaisesRegex(SystemExit, '3'):
-            self._build_config_handler(directories=[directory])
+        with mock.patch.object(
+            ConfigHandler, 'default_directories', new=[directory]
+        ):
+            with self.assertRaisesRegex(SystemExit, '3'):
+                self._build_config_handler()
 
         self.assertEqual(
             f"Configuration directory cannot be found in: "
@@ -149,15 +153,17 @@ class TestConfigHandler(unittest.TestCase):
                 '/this/directory/does/not/exist/242',
                 temp_directory,
             ]
-
-            config = self._build_config_handler(directories=default_directories)
+            with mock.patch.object(
+                ConfigHandler, 'default_directories', new=default_directories
+            ):
+                config = self._build_config_handler()
 
             self.assertEqual(temp_directory, config._configuration_directory)
 
             self.assertEqual(self._stderr.read_all(), '')
 
     def test_read_token_succeeds(self):
-        """ConfigHandler.read_token returns the token."""
+        """ConfigHandler.read_token() returns the token."""
         with tempfile.TemporaryDirectory() as temp_directory:
             token = 'a84b92e3c3379733bf0d2b25700c4c'
             with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
@@ -169,7 +175,25 @@ class TestConfigHandler(unittest.TestCase):
             read_token = config.read_token()
 
             self.assertEqual(token, read_token)
+            self.assertEqual(self._stderr.read_all(), '')
 
+    def test_read_token_strip_new_line(self):
+        """
+        ConfigHandler.read_token() returns the token without a new line
+
+        If the token file had a newline after the token: it's stripped.
+        """
+        with tempfile.TemporaryDirectory() as temp_directory:
+            token = 'a84b92e3c3379733bf0d2b25700c4c'
+            with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
+                token_file.write(token + '\n')
+
+                Path(token_file.name).chmod(0o600)
+
+            config = self._build_config_handler(directories=[temp_directory])
+            read_token = config.read_token()
+
+            self.assertEqual(read_token, token)
             self.assertEqual(self._stderr.read_all(), '')
 
     def test_read_token_file_does_not_exist(self):
@@ -238,16 +262,13 @@ class TestConfigHandler(unittest.TestCase):
         return ConfigHandler(**kwargs, stderr=self._stderr)
 
     @staticmethod
-    def _create_configuration(directory, configuration_str=None):
+    def _create_configuration(directory, configuration_str='[General]\n'):
         """
         Create a file named config.ini in @p directory
 
         If @p configuration is None writes an empty section,
         else @p configuration.
         """
-        if configuration_str is None:
-            configuration_str = '[General]\n'
-
         with open(os.path.join(directory, 'config.ini'), 'w') as config_file:
             config_file.write(configuration_str)
 

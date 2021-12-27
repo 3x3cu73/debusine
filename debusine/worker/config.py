@@ -17,7 +17,7 @@ from pathlib import Path
 class ConfigHandler(ConfigParser):
     """Handle debusine worker configuration file (.ini format) and token."""
 
-    _default_directories = [
+    default_directories = [
         '/etc/debusine/worker',
         str(Path.home() / '.config/debusine/worker'),
     ]
@@ -31,13 +31,16 @@ class ConfigHandler(ConfigParser):
         self._stdout = stdout
         self._stderr = stderr
 
+        if directories is None:
+            directories = self.default_directories
+
         self._configuration_directory = self._choose_directory(directories)
 
-        self._active_configuration_file = os.path.join(
+        self.active_configuration_file = os.path.join(
             self._configuration_directory, 'config.ini'
         )
 
-        self.read(self._active_configuration_file)
+        self.read(self.active_configuration_file)
 
         self._token_file = os.path.join(self._configuration_directory, 'token')
 
@@ -45,10 +48,7 @@ class ConfigHandler(ConfigParser):
         self._stderr.write(message + '\n')
         sys.exit(exit_code)
 
-    def _choose_directory(self, directories=None):
-        if not directories:
-            directories = self._default_directories
-
+    def _choose_directory(self, directories):
         for possible_directory in directories:
             if os.path.isdir(possible_directory):
                 return possible_directory
@@ -67,7 +67,7 @@ class ConfigHandler(ConfigParser):
 
         try:
             with open(self._token_file) as f:
-                return f.read()
+                return f.read().rstrip('\n')
         except FileNotFoundError:
             return None
 

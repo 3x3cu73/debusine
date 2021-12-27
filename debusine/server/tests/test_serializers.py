@@ -11,9 +11,7 @@
 
 from unittest import TestCase
 
-from debusine.server.serializers import (
-    WorkerRegisterSerializer,
-)
+from debusine.server.serializers import WorkerRegisterSerializer
 
 
 class WorkerRegisterSerializerTests(TestCase):

@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+
+# Copyright 2021 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Worker client: connects to debusine server."""
+import configparser
+import json
+import random
+import secrets
+import socket
+import sys
+import time
+
+import aiohttp
+from aiohttp import WSMessage, WSMsgType
+from aiohttp.web_exceptions import HTTPCreated
+
+from .config import ConfigHandler
+
+
+class Worker:
+    """Worker class: waits for commands from the debusine server."""
+
+    def __init__(self, *, stdout=sys.stdout, stderr=sys.stderr):
+        """Initialize Worker, load config."""
+        self._config = None
+        self._configuration_loaded = False
+        self._stdout = stdout
+        self._stderr = stderr
+        self._connected = False
+        self._aiohttp_client_session = None
+
+    def set_config_handler(self, config: ConfigHandler):
+        """Override the default ConfigHandler"""
+        self._config = config
+
+    def _ensure_load_config(self):
+        if self._configuration_loaded:
+            return
+
+        if self._config is None:  # pragma: no cover
+            self._config = ConfigHandler()
+
+        self._debusine_http_url = self._get_config_general_debusine_url()
+        self._token = self._config.read_token()
+
+        self._configuration_loaded = True
+
+    def _ensure_has_session(self):
+        if self._aiohttp_client_session is None:
+            self._aiohttp_client_session = aiohttp.ClientSession()
+
+    async def main(self):
+        """Run the worker"""
+        self._ensure_load_config()
+        self._ensure_has_session()
+
+        await self.connect()
+        await self.close()
+
+    async def close(self):
+        """Close the AioHTTP session"""
+        self._ensure_has_session()
+
+        await self._aiohttp_client_session.close()
+
+    def _get_config_general_debusine_url(self):
+        """
+        Return self.config['General']['debusine_url'] or raise exception.
+
+        The exception raised is WorkerConfigurationError.
+        """
+        try:
+            url = self._config.get("General", "debusine_url")
+        except configparser.NoSectionError:
+            self._fail(
+                f'Missing required section "General" in the configuration file '
+                f'({self._config.active_configuration_file})',
+                exit_code=2,
+            )
+        except configparser.NoOptionError:
+            self._fail(
+                f'Missing required key "debusine_url" in General section '
+                f'in the configuration file '
+                f'({self._config.active_configuration_file})',
+                exit_code=2,
+            )
+
+        return url
+
+    def _log_server_error(self, status_code, body):
+        print(
+            f'Could not register. Server HTTP status code: {status_code}\n'
+            f'Body:\n'
+            f'{body}',
+            file=self._stderr,
+        )
+
+    def _post(self, *args, **kwargs):
+        return self._aiohttp_client_session.post(*args, **kwargs)
+
+    async def _register(self):
+        """
+        Create a token, registers it to debusine, saves it locally.
+
+        The worker will not receive any tasks until the debusine admin
+        has approved the token.
+        """
+        token = secrets.token_hex(32)
+
+        register_url = f'{self._debusine_http_url}/api/1.0/worker/register/'
+
+        data = {'token': token, 'fqdn': socket.getfqdn()}
+
+        try:
+            response = await self._post(register_url, json=data)
+        except aiohttp.client_exceptions.ClientResponseError as err:
+            self._log_server_error(err.status, 'Not available')
+            return False
+
+        status, body = (
+            response.status,
+            (await response.content.read()).decode('utf-8'),
+        )
+
+        if status == HTTPCreated.status_code:
+            self._config.write_token(token)
+            self._token = token
+            return True
+        else:
+            self._log_server_error(status, body)
+            return False
+
+    async def connect(self):
+        """Connect (registering if needed) to the debusine server.
+
+        Uses the URL for debusine server from the configuration file.
+        """
+        self._ensure_load_config()
+        self._ensure_has_session()
+
+        if not self._token:
+            result = await self._register()
+            if result is False:
+                self._fail('Exiting...', exit_code=7)
+
+        debusine_ws_url = self._debusine_http_url.replace('http', 'ws', 1)
+        worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
+
+        async def _do_wait_for_messages():
+            """Connect to the server and waits for commands."""
+            headers = {'token': self._token}
+
+            while True:
+                try:
+                    async with self._aiohttp_client_session.ws_connect(
+                        worker_connect_ws_url, headers=headers
+                    ) as ws:
+                        async for msg in ws:  # pragma: no branch
+                            msg: WSMessage
+                            self._process_message(msg)
+
+                        return True
+                except (
+                    aiohttp.client_exceptions.ClientConnectorError,
+                    aiohttp.client_exceptions.WSServerHandshakeError,
+                ) as e:
+                    print('Error connecting:', e, file=self._stderr)
+                    self._wait_before_reconnect()
+                except ConnectionResetError:
+                    print(
+                        'ConnectionResetError, will reconnect',
+                        file=self._stderr,
+                    )
+                    self._wait_before_reconnect()
+
+        await _do_wait_for_messages()
+
+    def _wait_before_reconnect(self, sleep=time.sleep):
+        wait_time = random.randint(1, 6)
+        print(f'Trying to reconnect in {wait_time} seconds', file=self._stderr)
+        sleep(wait_time)
+
+    def _fail(self, message, *, exit_code):
+        self._stderr.write(message + '\n')
+        raise SystemExit(exit_code)
+
+    def _process_message(self, msg):
+        """
+        Process messages pushed by the debusine server to the client.
+
+        Return True for processed messages; False for non-processed messages
+         and it logs the reason.
+        """
+        if not isinstance(msg, aiohttp.http_websocket.WSMessage):
+            print(
+                'Worker._process_message: unexpected type:',
+                type(msg),
+                'is not an instance of',
+                aiohttp.http_websocket.WSMessage,
+                file=self._stderr,
+            )
+            return False
+
+        if msg.type == WSMsgType.TEXT:
+            try:
+                msg_content = json.loads(msg.data)
+            except json.JSONDecodeError as e:
+                print(
+                    'Worker._process_message: JSONDecodeError on a message '
+                    'received from the server: Received: "%s" Error: "%s"',
+                    (msg.data, e),
+                    file=self._stderr,
+                )
+                return False
+
+            if 'msg' in msg_content:
+                if msg_content['msg'] == 'connected':
+                    self._connected = True
+                    return True
+                else:
+                    print(
+                        'Worker._process_message: invalid msg_content received '
+                        'from the server:',
+                        file=self._stderr,
+                    )
+                    print(msg_content['msg'], file=self._stderr)
+            else:
+                print('Could not connect. Server sent:', file=self._stderr)
+                print(msg_content, file=self._stderr)
+
+        return False

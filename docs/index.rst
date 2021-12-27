@@ -22,6 +22,7 @@ of a Debian-based distribution. It brings together:
    devel/goals
    devel/design
    devel/ontology
+   devel/worker-debusine-interaction
    devel/contributing
    devel/coding-style
 
