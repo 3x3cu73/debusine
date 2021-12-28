@@ -50,6 +50,10 @@ This artifact represents the set of binary packages (``.deb`` files and
 similar) produced during the build of a source package for a given
 architecture.
 
+If the build of a source-package produces binaries of more than one
+architecture, one ``binary-packages`` artifact is created for each
+architecture, listing only the binary packages for that architecture.
+
 * Slug: *srcpkg-name* _ *version* _ *architecture*
 * Data:
 
@@ -60,6 +64,7 @@ architecture.
   * architecture: the architecture that the packages have been built for.
     Can be any real Debian architecture or ``all``.
   * packages: the list of binary packages that are part of the build
+    for this architecture.
 
 * Files:
 * Relationships:
