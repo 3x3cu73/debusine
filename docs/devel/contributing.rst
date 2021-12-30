@@ -53,11 +53,11 @@ Usual workflow
 
   #. Create a guest account on `Salsa <https://salsa.debian.org>`_ (a GitLab
      instance run by the Debian project) by visiting this page:
-     https://signup.salsa.debian.org
+     https://salsa.debian.org/users/sign_up
 
      Follow all the steps to confirm your email, fill your profile,
      `setup your SSH keys
-     <https://salsa.debian.org/help/gitlab-basics/create-your-ssh-keys.md>`_.
+     <https://salsa.debian.org/help/ssh/README.md>`_.
 
      You might want to have a look at `Salsa's
      documentation <https://wiki.debian.org/Salsa/Doc>`_ and `GitLab's
@@ -70,17 +70,17 @@ Usual workflow
   #. Visit the `project's page <https://salsa.debian.org/freexian-team/debusine>`_
      and fork debusine in your own account. See `GitLab's
      help on how to fork a project
-     <https://salsa.debian.org/help/gitlab-basics/fork-project.md>`_.
+     <https://salsa.debian.org/help/user/project/repository/forking_workflow.md#creating-a-fork>`_.
 
   #. Clone debusine locally::
 
-       $ git clone git@salsa.debian.org:your-account-guest/debusine.git
+       $ git clone git@salsa.debian.org:your-account/debusine.git
 
-     Note that ``your-account-guest`` should be replaced by your Salsa's username.
+     Note that ``your-account`` should be replaced by your Salsa's username.
      If you want to clone the project without creating any account then
      use this command::
 
-       $ git clone https://salsa.debian.org/qa/debusine.git
+       $ git clone https://salsa.debian.org/freexian-team/debusine.git
 
   #. For a quick startup, run this command::
 
@@ -318,7 +318,7 @@ Write access to the git repository
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 `Project members
-<https://salsa.debian.org/freexian-team/debusine/project_members>`_ have
+<https://salsa.debian.org/freexian-team/debusine/-/project_members>`_ have
 write access to the main git repository. They can thus clone the
 repository with this URL::
 
