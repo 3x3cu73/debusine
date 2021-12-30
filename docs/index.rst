@@ -19,7 +19,7 @@ of a Debian-based distribution. It brings together:
    devel/why
    design/index
    devel/contributing
-   devel/coding-style
+   devel/coding-practices
 
 Indices and tables
 ==================
