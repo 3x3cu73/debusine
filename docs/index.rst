@@ -9,20 +9,15 @@ of a Debian-based distribution. It brings together:
 * a workflow management system
 
 .. toctree::
-   :maxdepth: 2
    :caption: Documentation for Administrators:
 
    admin/environment
 
 .. toctree::
-   :maxdepth: 2
    :caption: Documentation for Developers:
 
    devel/why
-   devel/goals
-   devel/design
-   devel/ontology
-   devel/worker-debusine-interaction
+   design/index
    devel/contributing
    devel/coding-style
 

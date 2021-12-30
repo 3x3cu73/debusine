@@ -1,5 +1,5 @@
 =================
-Debusine Concepts
+Debusine concepts
 =================
 
 Artifacts

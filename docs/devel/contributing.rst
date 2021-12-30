@@ -35,7 +35,7 @@ other requirements. We will often make multiple updates to the issue
 description to integrate suggestions received in comments.
 
 For larger features, it is recommended to come up with proper design
-documentation that we can merge in this documentation (in the ``devel``
+documentation that we can merge in this documentation (in the ``design``
 section).
 
 How to contribute
