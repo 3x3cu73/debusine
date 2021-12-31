@@ -7,7 +7,19 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Collection of tasks that can be executed by debusine."""
+"""
+Collection of tasks.
+
+The debusine.tasks module hierarchy hosts a collection of :class:`Task` that are
+used by workers to fulfill WorkRequest sent by the debusine scheduler.
+
+Creating a new task requires adding a new file containing a class inheriting
+from the :class:`Task` base class. The name of the class must be unique among
+all child classes.
+
+A child class must, at the very least, override the :py:meth:`Task.execute`
+method.
+"""
 
 import logging
 
@@ -23,22 +35,32 @@ class Task:
     Base class for tasks
 
     A Task object serves two purpose: encapsulating the logic of what
-    needs to be done to execute the task (cf :py:method:`configure`
-    and :py:method:`execute` that are run on a worker), and supporting the
+    needs to be done to execute the task (cf :py:meth:`configure`
+    and :py:meth:`execute` that are run on a worker), and supporting the
     scheduler by determining if a task is suitable for a given worker. That is
-    done in a two-step proces, collating metadata from each worker (with the
-    :py:method:`analyze_worker` method that is run on a worker) and then,
+    done in a two-step process, collating metadata from each worker (with the
+    :py:meth:`analyze_worker` method that is run on a worker) and then,
     based on this metadata, see if a task is suitable (with
-    :py:method:`can_run_on` that is executed on the scheduler).
+    :py:meth:`can_run_on` that is executed on the scheduler).
     """
 
+    #: Must be overriden by child classes to document the current version of the
+    #: task's code. A task will only be scheduled on a worker if its task
+    #: version is the same as the one running on the scheduler.
     TASK_VERSION = None
+    #: Can be overriden to enable jsonschema validation of the ``task_data``
+    #: parameter passed to :py:meth:`configure`.
     TASK_DATA_SCHEMA = {}
 
     def __init__(self):
         """Initialise the task"""
+        #: Validated task data submitted through :py:meth:`configure`.
         self.data = None
+        #: The name of the task. It is computed by :py:meth:`__init__` by
+        #: converting the class name to lowercase.
         self.name = self.__class__.__name__.lower()
+        #: A :class:`logging.Logger` instance that can be used in child classes
+        #: when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
 
     def prefix_with_task_name(self, text: str) -> str:
@@ -53,7 +75,7 @@ class Task:
         dictionary.
 
         That information is then reused on the scheduler to be fed to
-        :py:method:`can_run_on` and determine if a task is suitable to be
+        :py:meth:`can_run_on` and determine if a task is suitable to be
         executed on the worker.
 
         Derived objects can extend the behaviour by overriding
@@ -95,7 +117,7 @@ class Task:
             return True
 
         :param dict worker_metadata: The metadata collected from the worker by
-            running:py:method:`analyze_worker` on all the tasks on the worker
+            running :py:meth:`analyze_worker` on all the tasks on the worker
             under consideration.
         :return: the boolean result of the check
         :rtype: bool

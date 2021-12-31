@@ -1,0 +1,6 @@
+=====
+Tasks
+=====
+
+.. automodule:: debusine.tasks
+

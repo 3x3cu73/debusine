@@ -16,11 +16,13 @@ import os
 import sys
 sys.path.insert(0, os.path.abspath('..'))
 
+# Define django settings so that all modules can be loaded
+os.environ["DJANGO_SETTINGS_MODULE"] = "debusine.project.settings"
 
 # -- Project information -----------------------------------------------------
 
 project = 'Debusine'
-copyright = '2019, Raphaël Hertzog and other Debusine contributors'
+copyright = '2019-2021, Raphaël Hertzog and other Debusine contributors'
 author = 'Raphaël Hertzog and other Debusine contributors'
 
 # The short X.Y version
@@ -193,4 +195,11 @@ intersphinx_mapping = {'https://docs.python.org/': None}
 # If true, `todo` and `todoList` produce output, else they produce nothing.
 todo_include_todos = True
 
-os.environ["DJANGO_SETTINGS_MODULE"] = "debusine.project.settings"
+# -- Options for autodoc extension -------------------------------------------
+autodoc_default_options = {
+    'members': True,
+    'member-order': 'alphabetical',
+    'special-members': '__init__',
+    'undoc-members': True,
+    'exclude-members': '__weakref__',
+}
