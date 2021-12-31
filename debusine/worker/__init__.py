@@ -8,7 +8,13 @@
 # contained in the LICENSE file.
 """Debusine worker"""
 
+import sys
+
 from ._worker import Worker
+
+
+# Import the documentation from where the code lives
+__doc__ = sys.modules[Worker.__module__].__doc__
 
 __all__ = [
     'Worker',

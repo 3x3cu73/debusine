@@ -9,7 +9,38 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Worker client: connects to debusine server."""
+"""
+Worker client: connects to debusine server.
+
+Overview
+--------
+* Registration (needed only once per worker): If the worker doesn't have a
+  token: it will generate it and register with the server
+  (HTTP POST to ``/api/1.0/worker/register``)
+* The client will use this token to connect to the server (WebSocket to
+  ``/ws/1.0/worker/connect``)
+
+Flow
+----
+
+  #. The worker is executed and chooses ``~/.config/debusine/worker``
+     (if it exists) or ``/etc/debusine/worker``. It reads the file
+     ``config.ini`` from the directory and if it already exists the file
+     ``token``.
+  #. If there isn't a token the worker generates one (using
+     :py:func:`secrets.token_hex`) and registers it to the Debusine server
+     via HTTP POST to `/api/1.0/worker/register` sending the generated token
+     and the worker's FQDN. The token is saved to the ``token`` file in the
+     chosen config directory.
+  #. The server will create a new Token and Worker in the DB via the models.
+     They wouldn't be used until manual validation.
+  #. The client can then connect using WebSockets to ``/ws/1.0/worker/connect``
+     to wait for commands to execute.
+
+Objects documentation
+---------------------
+
+"""
 import configparser
 import json
 import random
