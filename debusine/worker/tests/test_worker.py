@@ -13,7 +13,6 @@ import shutil
 import socket
 from unittest import mock
 
-import aiohttp.test_utils
 from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType, web
 from aiohttp.client_exceptions import ClientResponse
 from aiohttp.test_utils import AioHTTPTestCase, unittest_run_loop
@@ -26,6 +25,7 @@ from aiohttp.web_exceptions import (
 from yarl import URL
 
 from debusine.worker import Worker
+from debusine.worker.__main__ import main
 from debusine.worker.tests.test_config import StringIOAutoRewind
 from debusine.worker.tests.utils import temp_configuration
 
@@ -417,8 +417,13 @@ class TestWorker(AioHTTPTestCase):
         """Ensure worker.main() calls worker.connect()"""
         self.setup_worker()
         mock_connect = self.patch_worker("connect")
-        mock_connect.return_value = aiohttp.test_utils.make_mocked_coro()
 
         await self.worker.main()
 
-        mock_connect.assert_called()
+        mock_connect.assert_awaited()
+
+    def test_main_entry_point(self):
+        """Ensure worker's main entry point calls Worker().main()"""
+        with mock.patch("debusine.worker.__main__.Worker.main") as mocked_main:
+            main([])
+            mocked_main.assert_awaited_once()

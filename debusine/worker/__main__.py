@@ -11,12 +11,13 @@
 
 import argparse
 import asyncio
+import sys
 
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 
 
-def main():
+def main(argv=sys.argv):
     """Run the debusine-worker command (main entry-point)"""
     config_paths = ', '.join(ConfigHandler.default_directories)
     parser = argparse.ArgumentParser(
@@ -27,7 +28,7 @@ def main():
         f'directories {config_paths})',
     )
 
-    args = parser.parse_args()  # noqa
+    args = parser.parse_args(argv)  # noqa
     worker = Worker()
     asyncio.run(worker.main())
 
