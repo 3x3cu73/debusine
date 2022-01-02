@@ -12,19 +12,25 @@
 import argparse
 import asyncio
 
-from .config import ConfigHandler
-from .worker import Worker
+from debusine.worker import Worker
+from debusine.worker.config import ConfigHandler
 
-if __name__ == '__main__':
+
+def main():
+    """Run the debusine-worker command (main entry-point)"""
     config_paths = ', '.join(ConfigHandler.default_directories)
     parser = argparse.ArgumentParser(
-        prog='worker',  # TODO: remove/fix when is packaged
+        prog='debusine-worker',
         description=f'Start Debusine worker process: register if needed and '
         f'connects to the server. The configuration is searched in '
         f'the files config.ini and token in the '
         f'directories {config_paths})',
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args()  # noqa
     worker = Worker()
     asyncio.run(worker.main())
+
+
+if __name__ == '__main__':
+    main()
