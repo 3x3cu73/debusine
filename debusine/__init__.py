@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2019-2021 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """
-Debusine is a software factory.
+Debusine is a software factory tailored for Debian.
 
-See https://qa.pages.debian.net/debusine/ for more information.
+See https://freexian-team.pages.debian.net/debusine/ for more information.
 """
