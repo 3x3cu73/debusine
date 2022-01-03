@@ -46,6 +46,7 @@ Architecture: all
 Depends:
  python3-debusine-server (= ${source:Version}),
  ${misc:Depends},
+ ${python3:Depends},
 Description: Services to run a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
@@ -57,6 +58,7 @@ Architecture: all
 Depends:
  python3-debusine (= ${source:Version}),
  ${misc:Depends},
+ ${python3:Depends},
 Description: Command line client to interact with a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
