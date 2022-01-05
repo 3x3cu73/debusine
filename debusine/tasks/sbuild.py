@@ -143,12 +143,6 @@ class Sbuild(Task):
         """Handle sbuild-specific configuration"""
         super().configure(task_data)
 
-        if not self._verify_distribution():
-            raise TaskConfigError(
-                "No suitable schroot for %s-%s"
-                % (self.data["distribution"], self.data["host_architecture"])
-            )
-
         # Handle default values
         self.data.setdefault("build_components", ["any"])
         self.data.setdefault("sbuild_options", [])
@@ -180,8 +174,13 @@ class Sbuild(Task):
 
     def execute(self):
         """Call sbuild with the right options"""
-        cmd = self._cmdline()
+        if not self._verify_distribution():
+            raise TaskConfigError(
+                "No suitable schroot for %s-%s"
+                % (self.data["distribution"], self.data["host_architecture"])
+            )
 
+        cmd = self._cmdline()
         self.logger.info("Executing %s", " ".join(cmd))
         try:
             subprocess.check_call(cmd)

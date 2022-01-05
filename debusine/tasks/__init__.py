@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -138,7 +138,10 @@ class Task:
         the supplied `task_data` is stored in the `data` attribute.
 
         Derived objects can extend the behaviour by overriding
-        the method and calling ``super().configure(task_data)``.
+        the method and calling ``super().configure(task_data)`` however the
+        extra checks must not access any resource of the worker as the method
+        can also be executed on the server when it tries to schedule
+        work requests.
 
         :param dict task_data: The supplied data describing the task.
         :raises TaskConfigError: if the JSON schema is not respected.
@@ -155,10 +158,17 @@ class Task:
         Execute the requested task.
 
         The task must first have been configured. It is allowed to take
-        as much time as required.
+        as much time as required. This method will only be run on a worker. It
+        is thus allowed to access resources local to the worker.
+
+        It is recommended to fail early by raising a :py:exc:TaskConfigError if
+        the parameters of the task let you anticipate that it has no chance of
+        completing successfully.
 
         :return: True to indicate success, False for a failure
         :rtype: bool
+        :raises TaskConfigError: if the parameters of the work request are
+            incompatible with the worker.
         """
         raise NotImplementedError()
 

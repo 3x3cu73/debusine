@@ -90,18 +90,6 @@ class TestSbuildTask(TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(task_data=task_data)
 
-    def test_configure_fails_with_unsupported_distribution(self):
-        """Configure fails when the requested distribution is unsupported"""
-        with self.assertRaises(TaskConfigError):
-            # Default mocked setup only support bullseye
-            self.configure_task(override={"distribution": "jessie"})
-
-    def test_configure_fails_with_no_available_chroots(self):
-        """Configure fails when no sbuild chroots are available"""
-        with self.assertRaises(TaskConfigError):
-            self.schroot_list_mock.return_value = ""
-            self.configure_task()
-
     def test_configure_sets_default_values(self):
         """Optional task data have good default values"""
         self.configure_task(remove=["build_components", "sbuild_options"])
@@ -195,6 +183,20 @@ class TestSbuildTask(TestCase):
         cmdline = self.task._cmdline()
 
         self.assertEqual("--foobar", cmdline[-2])
+
+    def test_execute_fails_with_unsupported_distribution(self):
+        """execute() fails when the requested distribution is unsupported"""
+        # Default mocked setup only support bullseye
+        self.configure_task(override={"distribution": "jessie"})
+        with self.assertRaises(TaskConfigError):
+            self.task.execute()
+
+    def test_execute_fails_with_no_available_chroots(self):
+        """execute() fails when no sbuild chroots are available"""
+        self.schroot_list_mock.return_value = ""
+        self.configure_task()
+        with self.assertRaises(TaskConfigError):
+            self.task.execute()
 
     def test_execute_returns_true_with_successful_command(self):
         """The execute method returns True when cmd returns 0"""
