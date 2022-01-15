@@ -104,8 +104,8 @@ class WorkerStaticMetadataEditor:
         )
         original_metadata.close()
 
-        original_yaml_file = open(original_metadata.name, 'w')
-        yaml.safe_dump(data=metadata, stream=original_yaml_file)
+        with open(original_metadata.name, 'w') as original_yaml_file:
+            yaml.safe_dump(data=metadata, stream=original_yaml_file)
 
         shutil.copy2(original_metadata.name, edit_metadata.name)
 

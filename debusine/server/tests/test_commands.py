@@ -478,7 +478,8 @@ class EditWorkerMetadataTests(TestCase):
         edits_left_file_path = m.group(1)
 
         self.assertTrue(os.path.exists(edits_left_file_path))
-        self.assertEqual(open(edits_left_file_path).read(), '"')
+        with open(edits_left_file_path) as fd:
+            self.assertEqual(fd.read(), '"')
 
         os.remove(edits_left_file_path)
 
