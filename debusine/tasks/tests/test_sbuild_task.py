@@ -110,6 +110,7 @@ class TestSbuildTask(TestCase):
         )
 
         self.task._update_chroots_list()
+        self.task._update_chroots_list()  # second call triggers no-op branch
 
         self.assertEqual(self.task.chroots, ["wanted"])
 
