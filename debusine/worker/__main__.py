@@ -17,7 +17,7 @@ from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 
 
-def main(argv=sys.argv):
+def main(argv):
     """Run the debusine-worker command (main entry-point)"""
     config_paths = ', '.join(ConfigHandler.default_directories)
     parser = argparse.ArgumentParser(
@@ -33,5 +33,10 @@ def main(argv=sys.argv):
     asyncio.run(worker.main())
 
 
+def entry_point():  # pragma: no cover
+    """Entry point for the packaging"""
+    main(sys.argv[1:])
+
+
 if __name__ == '__main__':
-    main()
+    entry_point()
