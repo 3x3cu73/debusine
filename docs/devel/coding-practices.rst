@@ -267,6 +267,33 @@ Private methods
 To facilitate Test-Driven Development and localised tests, it is ok to
 call private methods from the tests.
 
+Assert function: order of the parameters
+****************************************
+In the assert methods, put the "expected" value as second parameter, for example:
+
+.. code-block:: python3
+
+   self.assertEqual(actual, expected)
+
+Reason: some test methods such as ``assertQuerysetEqual`` expect "actual"
+to be the first parameter. Always using this order helps the tests to be
+more easily read.
+
+Assert functions: assertEqual or specific
+*****************************************
+When there is a TestCase method with specific semantics, use them:
+
+ * ``self.assertQuerysetEqual()`` for testing querysets
+ * ``self.assertTrue()`` or ``self.assertFalse()`` for testing boolean expressions
+ * ``self.assertIn()`` or ``self.assertNotIn()``
+
+Using the specific methods such as ``self.assertIn()`` helps to have a better test
+output compared with constructions such as ``self.assertTrue('john' in people)``.
+
+When possible (actual and expected are the same type), use ``self.assertEqual()``
+instead of methods such as ``self.assertDictEqual()``. ``self.assertEqual()`` will
+use the correct underlying method.
+
 General guidelines
 ~~~~~~~~~~~~~~~~~~
 

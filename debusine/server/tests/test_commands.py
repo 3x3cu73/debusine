@@ -189,7 +189,7 @@ class TokenCommandTests(TestCase):
 
         _call_command(cmd, '--token', token.key)
 
-        self.assertEqual(Token.objects.filter(key=token.key).count(), 1)
+        self.assertQuerysetEqual(Token.objects.filter(key=token.key), [token])
 
     def test_remove_tokens_confirmed(self):
         """remove_tokens delete the token (confirmed by the user)."""
@@ -271,9 +271,9 @@ class EditWorkerMetadataTests(TestCase):
 
     def setUp(self):
         """Create a default Token and Worker."""
-        self._token = Token.objects.create()
-        self._worker = Worker.objects.create_with_fqdn(
-            "worker-01.lan", self._token
+        self.token = Token.objects.create()
+        self.worker = Worker.objects.create_with_fqdn(
+            "worker-01.lan", self.token
         )
 
     def test_set_worker_metadata(self):
@@ -289,13 +289,13 @@ class EditWorkerMetadataTests(TestCase):
                 'edit_worker_metadata',
                 '--set',
                 static_metadata_file.name,
-                self._worker.name,
+                self.worker.name,
             )
 
-            self._worker.refresh_from_db()
+            self.worker.refresh_from_db()
 
-            self.assertDictEqual(
-                self._worker.static_metadata,
+            self.assertEqual(
+                self.worker.static_metadata,
                 {
                     'sbuild': {
                         'architectures': ['amd64', 'i386'],
@@ -328,7 +328,7 @@ class EditWorkerMetadataTests(TestCase):
         file_path = '/tmp/does_not_exist_file.yaml'
 
         stdout, stderr, exit_code = _call_command(
-            'edit_worker_metadata', '--set', file_path, self._worker.name
+            'edit_worker_metadata', '--set', file_path, self.worker.name
         )
 
         self.assertEqual(
@@ -346,7 +346,7 @@ class EditWorkerMetadataTests(TestCase):
                 'edit_worker_metadata',
                 '--set',
                 temp_directory,
-                self._worker.name,
+                self.worker.name,
             )
 
         self.assertEqual(
@@ -366,7 +366,7 @@ class EditWorkerMetadataTests(TestCase):
                 'edit_worker_metadata',
                 '--set',
                 static_metadata_file.name,
-                self._worker.name,
+                self.worker.name,
             )
 
         self.assertRegex(
@@ -380,7 +380,7 @@ class EditWorkerMetadataTests(TestCase):
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
+            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _set_valid_file_contents(file_path):
@@ -392,10 +392,10 @@ class EditWorkerMetadataTests(TestCase):
         ):
             worker_editor.edit()
 
-        self._worker.refresh_from_db()
+        self.worker.refresh_from_db()
 
-        self.assertDictEqual(
-            self._worker.static_metadata,
+        self.assertEqual(
+            self.worker.static_metadata,
             {'distributions': ['buster', 'bullseye']},
         )
 
@@ -415,7 +415,7 @@ class EditWorkerMetadataTests(TestCase):
                 'edit_worker_metadata',
                 '--set',
                 static_metadata_file.name,
-                self._worker.name,
+                self.worker.name,
             )
 
             self.assertEqual(
@@ -432,11 +432,11 @@ class EditWorkerMetadataTests(TestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
 
-        self._worker.static_metadata = {'distributions': ['potato']}
-        self._worker.save()
+        self.worker.static_metadata = {'distributions': ['potato']}
+        self.worker.save()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
+            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _set_invalid_file_contents(file_path):
@@ -448,10 +448,10 @@ class EditWorkerMetadataTests(TestCase):
         ), patch.object(worker_editor, '_input', return_value='n'):
             worker_editor.edit()
 
-        self._worker.refresh_from_db()
+        self.worker.refresh_from_db()
 
-        self.assertDictEqual(
-            self._worker.static_metadata, {'distributions': ['potato']}
+        self.assertEqual(
+            self.worker.static_metadata, {'distributions': ['potato']}
         )
 
         stdout = stdout.getvalue()
@@ -483,7 +483,7 @@ class EditWorkerMetadataTests(TestCase):
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
+            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _set_empty_yaml(file_path):
@@ -498,8 +498,8 @@ class EditWorkerMetadataTests(TestCase):
         ), patch.object(worker_editor, '_input', new=_assert_not_called):
             worker_editor.edit()
 
-        self._worker.refresh_from_db()
-        self.assertDictEqual(self._worker.static_metadata, {})
+        self.worker.refresh_from_db()
+        self.assertEqual(self.worker.static_metadata, {})
 
     def test_edit_interactive_worker_invalid_then_valid_yaml(self):
         """
@@ -507,14 +507,14 @@ class EditWorkerMetadataTests(TestCase):
 
         Then it fixes the YAML file.
         """
-        self._worker.static_metadata = {'distributions': ['potato']}
-        self._worker.save()
+        self.worker.static_metadata = {'distributions': ['potato']}
+        self.worker.save()
 
         stdout = io.StringIO()
         stderr = io.StringIO()
 
         worker_editor = WorkerStaticMetadataEditor(
-            self._worker, yaml_file=None, stdout=stdout, stderr=stderr
+            self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
         def _verify_and_edit(file_path):
@@ -547,10 +547,10 @@ class EditWorkerMetadataTests(TestCase):
         ), patch.object(worker_editor, '_input', return_value='y'):
             worker_editor.edit()
 
-        self._worker.refresh_from_db()
+        self.worker.refresh_from_db()
 
-        self.assertDictEqual(
-            self._worker.static_metadata, {'distributions': ['bookworm']}
+        self.assertEqual(
+            self.worker.static_metadata, {'distributions': ['bookworm']}
         )
 
         stdout = stdout.getvalue()

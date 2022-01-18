@@ -28,8 +28,8 @@ class RegisterViewTests(TestCase):
 
     def test_create_token_and_worker(self):
         """Token and Worker are created by the view."""
-        self.assertEqual(Token.objects.count(), 0)
-        self.assertEqual(Worker.objects.count(), 0)
+        self.assertQuerysetEqual(Token.objects.all(), [])
+        self.assertQuerysetEqual(Worker.objects.all(), [])
 
         time_start = timezone.now()
 

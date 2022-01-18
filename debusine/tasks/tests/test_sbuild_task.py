@@ -54,7 +54,8 @@ class TestSbuildTask(TestCase):
         self.dpkg_architecture_mock.return_value = "amd64"
         self.addCleanup(patcher.stop)
 
-    def _mock_cmdline(self, cmdline: list):
+    def mock_cmdline(self, cmdline: list):
+        """Patch self.task to return cmdline"""
         patcher = mock.patch.object(self.task, "_cmdline")
         self.cmdline_mock = patcher.start()
         self.cmdline_mock.return_value = cmdline
@@ -201,7 +202,7 @@ class TestSbuildTask(TestCase):
 
     def test_execute_returns_true_with_successful_command(self):
         """The execute method returns True when cmd returns 0"""
-        self._mock_cmdline(["true"])
+        self.mock_cmdline(["true"])
 
         self.configure_task()
         result = self.task.execute()
@@ -211,7 +212,7 @@ class TestSbuildTask(TestCase):
 
     def test_execute_returns_false(self):
         """The execute method returns False when cmd returns 1"""
-        self._mock_cmdline(["false"])
+        self.mock_cmdline(["false"])
 
         self.configure_task()
         result = self.task.execute()
@@ -228,7 +229,8 @@ class TestSbuildTask(TestCase):
         self.assertEqual(metadata["sbuild:chroots"], ["jessie-arm64"])
         self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
-    def _worker_metadata(self):
+    def worker_metadata(self):
+        """Return worker_metadata with sbuild:version=self.task.TASK_VERSION"""
         return {
             "sbuild:version": self.task.TASK_VERSION,
             "sbuild:chroots": ["bullseye-amd64"],
@@ -237,7 +239,7 @@ class TestSbuildTask(TestCase):
 
     def test_can_run_on_good_case(self):
         """Ensure can_run_on returns True if all conditions are met"""
-        worker_metadata = self._worker_metadata()
+        worker_metadata = self.worker_metadata()
         self.configure_task()
 
         result = self.task.can_run_on(worker_metadata)
@@ -246,7 +248,7 @@ class TestSbuildTask(TestCase):
 
     def test_can_run_mismatched_task_version(self):
         """Ensure can_run_on returns False for mismatched versions"""
-        worker_metadata = self._worker_metadata()
+        worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:version"] += 1
         self.configure_task()
 
@@ -256,7 +258,7 @@ class TestSbuildTask(TestCase):
 
     def test_can_run_chroot_not_available(self):
         """Ensure can_run_on returns False when needed chroot is not there"""
-        worker_metadata = self._worker_metadata()
+        worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
         self.configure_task()
 

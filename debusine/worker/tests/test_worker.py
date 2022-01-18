@@ -81,7 +81,7 @@ class TestWorker(AioHTTPTestCase):
         self.worker.set_config_handler(config)
 
         if connect:
-            self._async_run(self.worker.connect())
+            self.async_run(self.worker.connect())
 
     def patch_worker(self, attribute, **kwargs):
         """Patch an attribute of the worker object"""
@@ -126,7 +126,8 @@ class TestWorker(AioHTTPTestCase):
         return debusine
 
     @staticmethod
-    def _async_run(coroutine):
+    def async_run(coroutine):
+        """Run coroutine in an event loop"""
         loop = asyncio.get_event_loop()
         loop.run_until_complete(coroutine)
 

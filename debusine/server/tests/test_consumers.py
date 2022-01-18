@@ -22,12 +22,14 @@ class WorkerConsumerTests(TransactionTestCase):
     """Tests for the WorkerConsumer class."""
 
     @database_sync_to_async
-    def _create_worker(self):
+    def create_worker(self):
+        """Return a new Worker"""
         return Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
         )
 
-    async def _connect(self, *, token_key):
+    async def connect(self, *, token_key):
+        """Return WebsocketCommunitor to ws/1.0/worker/connect/"""
         headers = [(b'User-Agent', b'A user agent')]
 
         if token_key:
@@ -46,9 +48,9 @@ class WorkerConsumerTests(TransactionTestCase):
 
     async def test_connect_valid_token(self):
         """Connect succeeds and nothing is received."""
-        worker = await self._create_worker()
+        worker = await self.create_worker()
 
-        communicator = await self._connect(token_key=worker.token.key)
+        communicator = await self.connect(token_key=worker.token.key)
 
         self.assertTrue(await communicator.receive_nothing())
 
@@ -60,10 +62,10 @@ class WorkerConsumerTests(TransactionTestCase):
 
         The token does not exist.
         """
-        communicator = await self._connect(token_key='does-not-exist')
+        communicator = await self.connect(token_key='does-not-exist')
 
         # Assert that the server returns that the token does not exist
-        self.assertDictEqual(
+        self.assertEqual(
             await communicator.receive_json_from(),
             {
                 'type': 'connection_rejected',
@@ -72,7 +74,7 @@ class WorkerConsumerTests(TransactionTestCase):
         )
 
         # Assert that the communication is closed
-        self.assertDictEqual(
+        self.assertEqual(
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
 
@@ -86,10 +88,10 @@ class WorkerConsumerTests(TransactionTestCase):
             Token.objects.create, thread_sensitive=True
         )()
 
-        communicator = await self._connect(token_key=token.key)
+        communicator = await self.connect(token_key=token.key)
 
         # Assert that the server returns that the token does not exist
-        self.assertDictEqual(
+        self.assertEqual(
             await communicator.receive_json_from(),
             {
                 'type': 'connection_rejected',
@@ -99,16 +101,16 @@ class WorkerConsumerTests(TransactionTestCase):
         )
 
         # Assert that the communication is closed
-        self.assertDictEqual(
+        self.assertEqual(
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
 
     async def test_connect_without_token(self):
         """Connect succeeds and an error message is returned."""
-        communicator = await self._connect(token_key=None)
+        communicator = await self.connect(token_key=None)
 
         # Assert that the server returns that the token header is missing
-        self.assertDictEqual(
+        self.assertEqual(
             await communicator.receive_json_from(),
             {
                 'type': 'connection_rejected',
@@ -117,15 +119,15 @@ class WorkerConsumerTests(TransactionTestCase):
         )
 
         # Assert that the communication is closed
-        self.assertDictEqual(
+        self.assertEqual(
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
 
     async def test_disconnect(self):
         """Disconnect marks the Worker as disconnected."""
-        worker = await self._create_worker()
+        worker = await self.create_worker()
 
-        communicator = await self._connect(token_key=worker.token.key)
+        communicator = await self.connect(token_key=worker.token.key)
 
         self.assertTrue(await communicator.receive_nothing())
 

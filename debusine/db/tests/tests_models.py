@@ -39,7 +39,7 @@ class ArtifactTests(TestCase):
 
         # data is a JSON field defaulting to an empty dict
         self.assertIsInstance(artifact.data, dict)
-        self.assertDictEqual(artifact.data, {})
+        self.assertEqual(artifact.data, {})
 
         artifact.clean_fields()
         artifact.save()
@@ -211,36 +211,34 @@ class TokenManagerTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Test data used by all the tests."""
-        cls._token_john = Token.objects.create(owner='John')
-        cls._token_bev = Token.objects.create(owner='Bev')
+        cls.token_john = Token.objects.create(owner='John')
+        cls.token_bev = Token.objects.create(owner='Bev')
 
     def test_get_tokens_all(self):
         """get_tokens returns all the tokens if no filter is applied."""
-        self.assertListEqual(
-            list(Token.objects.get_tokens().order_by('owner')),
-            [self._token_bev, self._token_john],
+        self.assertQuerysetEqual(
+            Token.objects.get_tokens().order_by('owner'),
+            [self.token_bev, self.token_john],
         )
 
     def test_get_tokens_by_owner(self):
         """get_tokens returns the correct tokens when filtering by owner."""
-        self.assertListEqual(
-            list(Token.objects.get_tokens(owner='John')), [self._token_john]
+        self.assertQuerysetEqual(
+            Token.objects.get_tokens(owner='John'), [self.token_john]
         )
-        self.assertListEqual(
-            list(Token.objects.get_tokens(owner='Bev')), [self._token_bev]
+        self.assertQuerysetEqual(
+            Token.objects.get_tokens(owner='Bev'), [self.token_bev]
         )
-        self.assertListEqual(
-            list(Token.objects.get_tokens(owner='Someone')), []
-        )
+        self.assertQuerysetEqual(Token.objects.get_tokens(owner='Someone'), [])
 
     def test_get_tokens_by_key(self):
         """get_tokens returns the correct tokens when filtering by key."""
-        self.assertListEqual(
-            list(Token.objects.get_tokens(key=self._token_john.key)),
-            [self._token_john],
+        self.assertQuerysetEqual(
+            Token.objects.get_tokens(key=self.token_john.key),
+            [self.token_john],
         )
-        self.assertListEqual(
-            list(Token.objects.get_tokens(key='non-existing-key')), []
+        self.assertQuerysetEqual(
+            Token.objects.get_tokens(key='non-existing-key'), []
         )
 
     def test_get_tokens_by_key_owner_empty(self):
@@ -250,11 +248,9 @@ class TokenManagerTests(TestCase):
         Key for the key parameter or owner for the owner parameter exist
         but are for different tokens.
         """
-        self.assertListEqual(
-            list(
-                Token.objects.get_tokens(
-                    key=self._token_john.key, owner=self._token_bev.owner
-                )
+        self.assertQuerysetEqual(
+            Token.objects.get_tokens(
+                key=self.token_john.key, owner=self.token_bev.owner
             ),
             [],
         )
