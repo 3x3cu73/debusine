@@ -11,6 +11,7 @@
 import unittest
 
 from debusine.tasks import Task, TaskConfigError
+from debusine.tasks.sbuild import Sbuild
 
 
 class TestTask(Task):
@@ -110,6 +111,31 @@ class BaseTaskTests(unittest.TestCase):
         metadata = self.task.analyze_worker()
         metadata["testtask:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
+
+    def test_class_for_name_sbuild(self):
+        """class_from_name returns Sbuild (case-insensitive)"""
+        self.assertEqual(Task.class_from_name('sBuIlD'), Sbuild)
+
+    def test_class_for_name_no_class(self):
+        """class_from_name raises a ValueError exception"""
+        with self.assertRaisesRegex(
+            ValueError, "'non-existing-class' is not a registered task_name"
+        ):
+            Task.class_from_name('non-existing-class')
+
+    def test_class_for_name_no_duplicates(self):
+        """Task.__init_subclass__ raises AssertionError for duplicated names
+
+        Task.__init_subclass__ uses the class name in lowercase: it can cause
+        unexpected duplicated names. Check that are detected
+        """
+        with self.assertRaises(AssertionError):
+
+            class Somesubclassname(Task):
+                pass
+
+            class SomeSubclassName(Task):
+                pass
 
 
 if __name__ == '__main__':

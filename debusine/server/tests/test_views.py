@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,15 +8,19 @@
 # contained in the LICENSE file.
 
 """Tests for the views."""
+import json
 import secrets
 
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.datetime_safe import datetime
+
+import pytz
 
 from rest_framework import status
 
-from debusine.db.models import Token, Worker
+from debusine.db.models import Token, WorkRequest, Worker
 
 
 class RegisterViewTests(TestCase):
@@ -33,7 +37,7 @@ class RegisterViewTests(TestCase):
 
         data = {'token': token_key, 'fqdn': 'worker-bee.lan'}
 
-        response = self.client.post(reverse('rest-register'), data)
+        response = self.client.post(reverse('api:register'), data)
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
@@ -62,7 +66,7 @@ class RegisterViewTests(TestCase):
 
         token_key = secrets.token_hex(32)
         data = {'token': token_key, 'fqdn': 'worker.lan'}
-        response = self.client.post(reverse('rest-register'), data)
+        response = self.client.post(reverse('api:register'), data)
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
@@ -75,7 +79,255 @@ class RegisterViewTests(TestCase):
             'fqdn': 'worker.lan',
         }
 
-        response = self.client.post(reverse('rest-register'), data)
+        response = self.client.post(reverse('api:register'), data)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(Worker.objects.filter(name='worker-lan').exists())
+
+
+class GetNextWorkRequestViewTest(TestCase):
+    """Tests for WorkRequestView"""
+
+    def setUp(self):
+        """Set up common data"""
+        self.worker = Worker.objects.create_with_fqdn(
+            "worker-test", Token.objects.create()
+        )
+
+    def create_work_request(self, state, created_at):
+        """Return a new work_request as specified by the parameters"""
+        task_data = {'to_be_written': 'something', 'architecture': 'test'}
+
+        work_request = WorkRequest.objects.create(
+            worker=self.worker,
+            task_name="sbuild",
+            task_data=task_data,
+            state=state,
+        )
+
+        work_request.created_at = created_at
+
+        work_request.save()
+
+        return work_request
+
+    def test_get_running_work_request(self):
+        """Assert worker can get a WorkRequest"""
+        # Create WorkRequest pending
+        self.create_work_request(
+            WorkRequest.States.PENDING,
+            datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
+        )
+
+        # Create WorkRequest running
+        work_request_running = self.create_work_request(
+            WorkRequest.States.RUNNING,
+            datetime(2022, 1, 5, 11, 14, 22, 242178, pytz.UTC),
+        )
+
+        # Request
+        response = self.client.get(
+            reverse('api:get-next-work-request'),
+            HTTP_TOKEN=self.worker.token.key,
+        )
+
+        # Assert that we got the WorkRequest running
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {
+                'pk': work_request_running.pk,
+                'task_name': 'sbuild',
+                'created_at': '2022-01-05T11:14:22.242178Z',
+                'worker': work_request_running.worker_id,
+                'task_data': work_request_running.task_data,
+                'state': 'Running',
+                'result': '',
+            },
+        )
+
+    def test_get_older_pending(self):
+        """View return the older pending work request"""
+        task_data = {'to_be_written': 'something', 'architecture': 'test'}
+
+        # Create WorkRequest pending
+        work_request_pending_01 = self.create_work_request(
+            WorkRequest.States.PENDING,
+            datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
+        )
+
+        work_request_pending_02 = self.create_work_request(
+            WorkRequest.States.PENDING,
+            datetime(2022, 1, 5, 10, 14, 20, 204242, pytz.UTC),
+        )
+        # Request
+        response = self.client.get(
+            reverse('api:get-next-work-request'),
+            HTTP_TOKEN=self.worker.token.key,
+        )
+
+        self.assertEqual(
+            response.json(),
+            {
+                'pk': work_request_pending_01.pk,
+                'task_name': 'sbuild',
+                'created_at': '2022-01-05T10:13:20.204242Z',
+                'worker': work_request_pending_01.worker_id,
+                'task_data': task_data,
+                'state': 'Pending',
+                'result': '',
+            },
+        )
+
+        # Update created_at to test the order returned by the view
+        work_request_pending_02.created_at = datetime(
+            2022, 1, 5, 10, 12, 20, 204242, pytz.UTC
+        )
+        work_request_pending_02.save()
+
+        # New request to check the new order
+        response = self.client.get(
+            reverse('api:get-next-work-request'),
+            HTTP_TOKEN=self.worker.token.key,
+        )
+
+        self.assertEqual(
+            response.json(),
+            {
+                'pk': work_request_pending_02.pk,
+                'task_name': 'sbuild',
+                'created_at': '2022-01-05T10:12:20.204242Z',
+                'worker': work_request_pending_02.worker_id,
+                'task_data': task_data,
+                'state': 'Pending',
+                'result': '',
+            },
+        )
+
+    def test_get_no_work_request(self):
+        """Assert debusine sends HTTP 204 when nothing assigned to the Worker"""
+        response = self.client.get(
+            reverse('api:get-next-work-request'),
+            HTTP_TOKEN=self.worker.token.key,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_authentication_credentials_not_provided(self):
+        """Assert Token is required to use the endpoint"""
+        response = self.client.get(reverse('api:get-next-work-request'))
+        self.assertEqual(
+            response.json(),
+            {'detail': 'Authentication credentials were not provided.'},
+        )
+
+
+class UpdateTaskAsCompleted(TestCase):
+    """Tests for UpdateTaskAsCompleted class"""
+
+    def setUp(self):
+        """Set up common data"""
+        self.worker = Worker.objects.create_with_fqdn(
+            "worker-test", Token.objects.create()
+        )
+
+        task_data = {'to_be_written': 'something', 'architecture': 'test'}
+
+        self.work_request = WorkRequest.objects.create(
+            worker=self.worker,
+            task_name='sbuild',
+            task_data=task_data,
+            state=WorkRequest.States.PENDING,
+        )
+
+    def put_api_work_requested_completed(self, result):
+        """Assert Worker can update WorkRequest result to completed-success"""
+        self.work_request.state = WorkRequest.States.RUNNING
+        self.work_request.save()
+
+        response = self.client.put(
+            reverse(
+                'api:work-request-completed',
+                kwargs={'work_request': self.work_request.id},
+            ),
+            data=json.dumps({"result": result}),
+            HTTP_TOKEN=self.worker.token.key,
+            CONTENT_TYPE="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.state, WorkRequest.States.COMPLETED)
+        self.assertEqual(self.work_request.result, result)
+
+    def test_update_completed_result_is_success(self):
+        """Assert Worker can update WorkRequest result to completed-success"""
+        self.put_api_work_requested_completed(WorkRequest.Results.SUCCESS)
+
+    def test_update_completed_result_is_failure(self):
+        """Assert Worker can update WorkRequest result to completed-error"""
+        self.put_api_work_requested_completed(WorkRequest.Results.ERROR)
+
+    def test_update_failure_invalid_result(self):
+        """Assert Worker get HTTP 400 and error for invalid result field"""
+        self.work_request.state = WorkRequest.States.RUNNING
+        self.work_request.save()
+
+        response = self.client.put(
+            reverse(
+                'api:work-request-completed',
+                kwargs={'work_request': self.work_request.id},
+            ),
+            data=json.dumps({"result": "something not recognised"}),
+            HTTP_TOKEN=self.worker.token.key,
+            CONTENT_TYPE="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json(),
+            {'result': ['"something not recognised" is not a valid choice.']},
+        )
+
+    def test_unauthorized(self):
+        """Assert worker cannot modify a task of another worker"""
+        another_worker = Worker.objects.create_with_fqdn(
+            "another-worker-test", Token.objects.create()
+        )
+
+        task_data = {'to_be_written': 'something', 'architecture': 'test'}
+
+        another_work_request = WorkRequest.objects.create(
+            worker=another_worker,
+            task_name='sbuild',
+            task_data=task_data,
+            state=WorkRequest.States.PENDING,
+        )
+
+        response = self.client.put(
+            reverse(
+                'api:work-request-completed',
+                kwargs={'work_request': another_work_request.id},
+            ),
+            HTTP_TOKEN=self.worker.token.key,
+        )
+
+        self.assertEqual(
+            response.json(),
+            {'detail': 'Invalid worker to update the WorkRequest.'},
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_authentication_credentials_not_provided(self):
+        """Assert Token is required to use the endpoint"""
+        response = self.client.get(
+            reverse(
+                'api:work-request-completed',
+                kwargs={'work_request': self.work_request.id},
+            )
+        )
+        self.assertEqual(
+            response.json(),
+            {'detail': 'Authentication credentials were not provided.'},
+        )

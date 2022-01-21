@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,7 +12,6 @@ from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 
 from django.test import TransactionTestCase
-from django.utils import timezone
 
 from debusine.db.models import Token, Worker
 from debusine.server import consumers
@@ -24,10 +23,8 @@ class WorkerConsumerTests(TransactionTestCase):
 
     @database_sync_to_async
     def _create_worker(self):
-        return Worker.objects.create(
-            name='computer.lan',
-            registered_at=timezone.now(),
-            token=Token.objects.create(),
+        return Worker.objects.create_with_fqdn(
+            "computer.lan", Token.objects.create()
         )
 
     async def _connect(self, *, token_key):

@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,16 +12,38 @@
 import logging
 
 from rest_framework import status, views
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
-from debusine.db.models import Token, Worker
-from debusine.server.serializers import WorkerRegisterSerializer
+from debusine.db.models import Token, WorkRequest, Worker
+from debusine.server.serializers import (
+    WorkRequestCompletedSerializer,
+    WorkRequestSerializer,
+    WorkerRegisterSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
 
+class IsTokenAuthenticated(BasePermission):
+    """Allows access only to requests that passed a Token"""
+
+    def has_permission(self, request, view):
+        """
+        Return True if the request is authenticated with a Token.
+
+        The Token must exist in the database and have a Worker.
+        """
+        token_key = request.headers.get('token')
+
+        if token_key is None:
+            return False
+
+        return bool(Token.objects.get_token_or_none(token_key=token_key))
+
+
 class RegisterView(views.APIView):
-    """View used by workers to register to debusine."""
+    """View used by workers to register to debusine"""
 
     def post(self, request):
         """Worker registers (sends token and fqdn)"""
@@ -42,3 +64,61 @@ class RegisterView(views.APIView):
         logger.info('Client registered. Token key: %s', token_key)
 
         return Response(status=status.HTTP_201_CREATED)
+
+
+class GetNextWorkRequestView(views.APIView):
+    """View used by workers to request a task"""
+
+    permission_classes = [IsTokenAuthenticated]
+
+    def get(self, request):
+        """Return the task to build"""
+        token_key = request.headers['token']
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        work_request = WorkRequest.objects.running(worker=worker).first()
+
+        if work_request is None:
+            work_request = WorkRequest.objects.pending(worker=worker).first()
+
+        if work_request:
+            content = WorkRequestSerializer(work_request).data
+            status_code = status.HTTP_200_OK
+        else:
+            content = None
+            status_code = status.HTTP_204_NO_CONTENT
+
+        return Response(content, status=status_code)
+
+
+class UpdateWorkRequestAsCompletedView(views.APIView):
+    """View used by the workers to mark a task as completed"""
+
+    permission_classes = [IsTokenAuthenticated]
+
+    def put(self, request, work_request: int):
+        """Mark a task as completed"""
+        token_key = request.headers['token']
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        work_request = WorkRequest.objects.get(pk=work_request)
+
+        if work_request.worker == worker:
+            work_request_completed_serializer = WorkRequestCompletedSerializer(
+                data=request.data
+            )
+
+            if work_request_completed_serializer.is_valid():
+                work_request.mark_completed(
+                    work_request_completed_serializer.validated_data['result']
+                )
+                content = None
+                status_code = status.HTTP_200_OK
+            else:
+                content = work_request_completed_serializer.errors
+                status_code = status.HTTP_400_BAD_REQUEST
+        else:
+            content = {'detail': 'Invalid worker to update the WorkRequest.'}
+            status_code = status.HTTP_401_UNAUTHORIZED
+
+        return Response(content, status=status_code)

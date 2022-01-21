@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -232,12 +232,10 @@ class ListWorkersCommandTests(TestCase):
         """
         token = Token.objects.create()
 
-        worker_1 = Worker.objects.create(
-            name='recent-ping',
-            registered_at=timezone.now(),
-            connected_at=timezone.now(),
-            token=token,
-        )
+        worker_1 = Worker.objects.create_with_fqdn('recent-ping', token)
+        worker_1.connected_at = timezone.now()
+        worker_1.save()
+
         stdout, stderr, _ = _call_command('list_workers')
 
         self.assertIn(worker_1.name, stdout)
@@ -254,9 +252,7 @@ class ListWorkersCommandTests(TestCase):
         """
         token = Token.objects.create()
 
-        worker_1 = Worker.objects.create(
-            name='recent-ping', registered_at=timezone.now(), token=token
-        )
+        worker_1 = Worker.objects.create_with_fqdn('recent-ping', token=token)
         stdout, stderr, _ = _call_command('list_workers')
 
         registered_at = worker_1.registered_at.isoformat()
@@ -276,10 +272,8 @@ class EditWorkerMetadataTests(TestCase):
     def setUp(self):
         """Create a default Token and Worker."""
         self._token = Token.objects.create()
-        self._worker = Worker.objects.create(
-            name='worker-01.lan',
-            token=self._token,
-            registered_at=timezone.now(),
+        self._worker = Worker.objects.create_with_fqdn(
+            "worker-01.lan", self._token
         )
 
     def test_set_worker_metadata(self):
@@ -406,7 +400,7 @@ class EditWorkerMetadataTests(TestCase):
         )
 
         self.assertEqual(
-            stdout.getvalue(), 'debusine: metadata set for worker-01.lan'
+            stdout.getvalue(), 'debusine: metadata set for worker-01-lan'
         )
         self.assertEqual(stderr.getvalue(), '')
 
@@ -566,6 +560,6 @@ class EditWorkerMetadataTests(TestCase):
 
         self.assertEqual(
             'Do you want to retry the same edit? (y/n)\n'
-            'debusine: metadata set for worker-01.lan',
+            'debusine: metadata set for worker-01-lan',
             stdout,
         )

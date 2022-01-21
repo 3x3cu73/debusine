@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2019, 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -85,7 +85,6 @@ from os.path import dirname
 
 import django
 from django.core.exceptions import ImproperlyConfigured
-
 
 if django.VERSION < (3, 2):
     raise ImproperlyConfigured("Debusine needs Django >= 3.2")
@@ -202,6 +201,13 @@ INSTALLED_APPS = [
     'debusine.server',
 ]
 
+# This will need to be tightened up later.
+PAGE_CLASS = 'DEFAULT_PAGINATION_CLASS'
+REST_FRAMEWORK = {
+    PAGE_CLASS: 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 10,
+}
+
 # Password validation
 # https://docs.djangoproject.com/en/2.2/ref/settings/#auth-password-validators
 AUTH_PASSWORD_VALIDATORS = [
@@ -291,6 +297,16 @@ LOGGING = {
             'delay': True,
             'backupCount': 52,
         },
+        'debug.log': {
+            'level': 'WARNING',
+            'class': 'logging.handlers.TimedRotatingFileHandler',
+            'filename': 'debug.log',
+            'encoding': 'utf-8',
+            'formatter': 'verbose',
+            'when': 'W0',
+            'delay': True,
+            'backupCount': 52,
+        },
     },
     'loggers': {
         'django.request': {
@@ -320,6 +336,11 @@ LOGGING = {
             'level': 'DEBUG',
             'propagate': True,
         },
+        'debusine.db.models': {
+            'handlers': ['debug.log'],
+            'level': 'DEBUG',
+            'propagate': True,
+        },
     },
 }
 
@@ -335,7 +356,6 @@ CHANNEL_LAYERS = {
         "CONFIG": {"hosts": [("127.0.0.1", 6379)]},
     }
 }
-
 
 # A default contact email
 DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'

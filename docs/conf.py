@@ -14,10 +14,12 @@
 
 import os
 import sys
+import django
 sys.path.insert(0, os.path.abspath('..'))
 
 # Define django settings so that all modules can be loaded
 os.environ["DJANGO_SETTINGS_MODULE"] = "debusine.project.settings"
+django.setup()
 
 # -- Project information -----------------------------------------------------
 
@@ -46,6 +48,7 @@ extensions = [
     'sphinx.ext.todo',
     'sphinx.ext.coverage',
     'sphinx.ext.viewcode',
+    'sphinx.ext.graphviz',
 ]
 
 # Add any paths that contain templates here, relative to this directory.

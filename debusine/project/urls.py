@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2019, 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -29,16 +29,15 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
-# from django.urls import include
 # from django.conf import settings
 
 # if settings.DEBUG:
 #     import debug_toolbar
 
 urlpatterns = [
-    path('', include('debusine.server.urls')),
+    path('api/', include('debusine.server.urls.api', namespace='api')),
     path("admin/", admin.site.urls),
+    path(
+        'api-auth/', include('rest_framework.urls', namespace='rest_framework')
+    ),
 ]
-
-# if settings.DEBUG:
-#     urlpatterns += [path("__debug__", include(debug_toolbar.urls))]

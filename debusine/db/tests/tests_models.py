@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2019, 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -265,21 +265,51 @@ class WorkerManagerTests(TestCase):
 
     def test_connected(self):
         """WorkerManager.connected() return the connected Workers."""
-        worker_connected = Worker.objects.create(
-            name='connected-worker',
-            registered_at=timezone.now(),
-            connected_at=timezone.now(),
-            token=Token.objects.create(),
+        worker_connected = Worker.objects.create_with_fqdn(
+            'connected-worker', Token.objects.create()
+        )
+        worker_connected.connected_at = timezone.now()
+        worker_connected.save()
+
+        Worker.objects.create_with_fqdn(
+            'not-connected-worker',
+            Token.objects.create(),
         )
 
-        Worker.objects.create(
-            name='not-connected-worker',
-            registered_at=timezone.now(),
-            token=Token.objects.create(),
+        self.assertQuerysetEqual(Worker.objects.connected(), [worker_connected])
+
+    def test_waiting_for_ready_workers(self):
+        """Test WorkerManager.ready_workers() return a Worker when is ready"""
+        worker = Worker.objects.create_with_fqdn(
+            'worker-a', Token.objects.create()
         )
 
-        self.assertListEqual(
-            list(Worker.objects.connected()), [worker_connected]
+        # WorkerManagement.ready_workers: returns nothing because
+        # worker is not connected
+        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+
+        # Connect the worker
+        worker.connected_at = timezone.now()
+        worker.save()
+
+        # Now the Worker is ready to have a task assigned
+        self.assertQuerysetEqual(
+            Worker.objects.waiting_for_work_request(), [worker]
+        )
+
+        # A task is assigned to the worker
+        work_request = WorkRequest.objects.create(worker=worker)
+
+        # The worker is not ready (it is busy with a task assigned)
+        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+
+        # The task finished
+        work_request.state = WorkRequest.States.COMPLETED
+        work_request.save()
+
+        # The worker is ready: the WorkRequest that had assigned finished
+        self.assertQuerysetEqual(
+            Worker.objects.waiting_for_work_request(), [worker]
         )
 
     def test_create_with_fqdn_new_fqdn(self):
@@ -311,6 +341,22 @@ class WorkerManagerTests(TestCase):
         self.assertEqual(worker.token, token)
         self.assertIsNotNone(worker.pk)
 
+    def test_get_worker_by_token_or_none_return_none(self):
+        """WorkerManager.get_worker_by_token_or_none() return None"""
+        self.assertIsNone(
+            Worker.objects.get_worker_by_token_key_or_none('non-existing-key')
+        )
+
+    def test_get_worker_by_token_or_none_return_worker(self):
+        """WorkerManager.get_worker_by_token_or_none() return the Worker"""
+        token = Token.objects.create()
+
+        worker = Worker.objects.create_with_fqdn('worker-a', token)
+
+        self.assertEqual(
+            Worker.objects.get_worker_by_token_key_or_none(token.key), worker
+        )
+
 
 class WorkerTests(TestCase):
     """Tests for the Worker model."""
@@ -318,50 +364,312 @@ class WorkerTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up the Worker for the tests."""
-        cls._worker = Worker.objects.create(
-            name='computer.lan',
-            registered_at=timezone.now(),
-            token=Token.objects.create(),
+        cls.worker = Worker.objects.create_with_fqdn(
+            "computer.lan", Token.objects.create()
         )
+        cls.worker.static_metadata = {"os": "debian"}
+        cls.worker.dynamic_metadata = {"cpu_cores": "4"}
+        cls.worker.save()
 
     def test_mark_connected(self):
         """Test mark_connect method."""
         time_before = timezone.now()
-        self.assertIsNone(self._worker.connected_at)
+        self.assertIsNone(self.worker.connected_at)
 
-        self._worker.mark_connected()
+        self.worker.mark_connected()
 
-        self.assertGreaterEqual(self._worker.connected_at, time_before)
-        self.assertLessEqual(self._worker.connected_at, timezone.now())
+        self.assertGreaterEqual(self.worker.connected_at, time_before)
+        self.assertLessEqual(self.worker.connected_at, timezone.now())
 
     def test_mark_disconnected(self):
         """Test mark_disconnected method."""
-        self._worker.mark_connected()
+        self.worker.mark_connected()
 
-        self.assertTrue(self._worker.connected())
-        self._worker.mark_disconnected()
+        self.assertTrue(self.worker.connected())
+        self.worker.mark_disconnected()
 
-        self.assertFalse(self._worker.connected())
-        self.assertIsNone(self._worker.connected_at)
+        self.assertFalse(self.worker.connected())
+        self.assertIsNone(self.worker.connected_at)
 
     def test_connected(self):
         """Test connected method."""
-        self.assertFalse(self._worker.connected())
+        self.assertFalse(self.worker.connected())
 
-        self._worker.connected_at = timezone.now()
+        self.worker.connected_at = timezone.now()
 
-        self.assertTrue(self._worker.connected())
+        self.assertTrue(self.worker.connected())
+
+    def test_metadata_no_conflict(self):
+        """Test metadata method: return all the metadata"""
+        self.assertEqual(
+            self.worker.metadata(), {'cpu_cores': '4', 'os': 'debian'}
+        )
+
+    def test_metadata_with_conflict(self):
+        """
+        Test metadata method: return all the metadata.
+
+        static_metadata has priority over dynamic_metadata
+        """
+        # Assert initial state
+        self.assertEqual(self.worker.dynamic_metadata['cpu_cores'], '4')
+
+        # Add new static_metadata key
+        self.worker.static_metadata['cpu_cores'] = '8'
+
+        self.assertEqual(
+            self.worker.metadata(), {'cpu_cores': '8', 'os': 'debian'}
+        )
+
+    def test_metadata_is_deep_copy(self):
+        """Test metadata does a deep copy"""
+        self.worker.dynamic_metadata['schroots'] = ['buster', 'bullseye']
+        self.worker.metadata()['schroots'].append('bookworm')
+
+        self.assertEqual(
+            self.worker.dynamic_metadata['schroots'], ['buster', 'bullseye']
+        )
 
     def test_str(self):
         """Test WorkerTests.__str__."""
-        self.assertEqual(self._worker.__str__(), 'computer.lan')
+        self.assertEqual(self.worker.__str__(), 'computer-lan')
+
+
+class WorkRequestManagerTest(TestCase):
+    """Tests for WorkRequestManager"""
+
+    def test_pending(self):
+        """WorkRequestManager.pending() returns pending WorkRequests"""
+        work_request_1 = WorkRequest.objects.create(
+            state=WorkRequest.States.PENDING
+        )
+
+        work_request_2 = WorkRequest.objects.create(
+            state=WorkRequest.States.PENDING
+        )
+
+        WorkRequest.objects.create(state=WorkRequest.States.ABORTED)
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(), [work_request_1, work_request_2]
+        )
+
+        work_request_1.created_at = timezone.now()
+        work_request_1.save()
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(), [work_request_2, work_request_1]
+        )
+
+    def test_pending_filter_by_worker(self):
+        """WorkRequestManager.pending() returns WorkRequest for the worker"""
+        WorkRequest.objects.create(state=WorkRequest.States.PENDING)
+
+        worker = Worker.objects.create_with_fqdn(
+            "computer.lan", Token.objects.create()
+        )
+
+        work_request_2 = WorkRequest.objects.create(
+            state=WorkRequest.States.PENDING, worker=worker
+        )
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(worker=worker), [work_request_2]
+        )
+
+    def test_raise_value_error_exclude_assigned_and_worker(self):
+        """WorkRequestManager.pending() raises ValueError"""
+        worker = Worker.objects.create_with_fqdn(
+            "computer.lan", Token.objects.create()
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, "Cannot exclude_assigned and filter by worker"
+        ):
+            WorkRequest.objects.pending(exclude_assigned=True, worker=worker)
+
+    def test_pending_exclude_assigned(self):
+        """
+        Test WorkRequestManager.pending(exclude_assigned=True)
+
+        It excludes work requests that are assigned to a worker
+        """
+        # Pending, not assigned to a worker WorkRequest
+        work_request = WorkRequest.objects.create(
+            state=WorkRequest.States.PENDING
+        )
+
+        # Is returned as expected
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(exclude_assigned=True), [work_request]
+        )
+
+        # Creates a worker
+        worker = Worker.objects.create_with_fqdn(
+            'test', token=Token.objects.create()
+        )
+
+        # Assigns the worker to the work_request
+        work_request.worker = worker
+        work_request.save()
+
+        # pending(exclude_assigned=True) doesn't return it anymore
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(exclude_assigned=True), []
+        )
+
+        # without the exclude_assigned it returns it
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(exclude_assigned=False), [work_request]
+        )
+
+    def test_running(self):
+        """WorkRequestManager.running() returns running WorkRequests"""
+        work_request = WorkRequest.objects.create(
+            state=WorkRequest.States.RUNNING
+        )
+        WorkRequest.objects.create(state=WorkRequest.States.ABORTED)
+
+        self.assertQuerysetEqual(WorkRequest.objects.running(), [work_request])
+
+    def test_completed(self):
+        """WorkRequestManager.completed() returns completed WorkRequests"""
+        work_request = WorkRequest.objects.create(
+            state=WorkRequest.States.COMPLETED
+        )
+        WorkRequest.objects.create(state=WorkRequest.States.RUNNING)
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.completed(), [work_request]
+        )
+
+    def test_aborted(self):
+        """WorkRequestManager.aborted() returns aborted WorkRequests"""
+        work_request = WorkRequest.objects.create(
+            state=WorkRequest.States.ABORTED
+        )
+        WorkRequest.objects.create(state=WorkRequest.States.RUNNING)
+
+        self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
 
 class WorkRequestTest(TestCase):
     """Tests for the WorkRequest class."""
 
+    def setUp(self):
+        """Set up WorkRequest to be used in the tests."""
+        worker = Worker.objects.create_with_fqdn(
+            "computer.lan", Token.objects.create()
+        )
+
+        self.work_request = WorkRequest.objects.create(
+            task_name='request-01',
+            worker=worker,
+            state=WorkRequest.States.PENDING,
+        )
+
     def test_str(self):
         """Test WorkerRequest.__str__ return WorkRequest.task_name."""
-        work_request = WorkRequest.objects.create(task_name='request-01')
+        self.assertEqual(self.work_request.__str__(), 'request-01')
 
-        self.assertEqual(work_request.__str__(), 'request-01')
+    def test_mark_running_from_aborted(self):
+        """Test WorkRequest.mark_running() doesn't change (was aborted)"""
+        self.work_request.state = WorkRequest.States.ABORTED
+        self.work_request.save()
+
+        self.assertFalse(self.work_request.mark_running())
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.state, WorkRequest.States.ABORTED)
+
+    def test_mark_running(self):
+        """Test WorkRequest.mark_running() change state to running."""
+        self.work_request.state = WorkRequest.States.PENDING
+        self.work_request.save()
+        self.assertIsNone(self.work_request.started_at)
+
+        self.assertTrue(self.work_request.mark_running())
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.state, WorkRequest.States.RUNNING)
+        self.assertLess(self.work_request.started_at, timezone.now())
+
+    def test_mark_running_fails_worker_already_running(self):
+        """WorkRequest.mark_running() return False: worker already running"""
+        self.work_request.state = WorkRequest.States.PENDING
+        self.work_request.save()
+
+        WorkRequest.objects.create(
+            state=WorkRequest.States.RUNNING, worker=self.work_request.worker
+        )
+
+        self.assertFalse(self.work_request.mark_running())
+
+    def test_mark_running_fails_no_assigned_worker(self):
+        """WorkRequest.mark_running() return False: no worker assigned"""
+        self.work_request.state = WorkRequest.States.PENDING
+        self.work_request.worker = None
+        self.work_request.save()
+
+        self.assertFalse(self.work_request.mark_running())
+
+    def test_mark_completed_from_aborted(self):
+        """Test WorkRequest.mark_completed() doesn't change (was aborted)."""
+        self.work_request.state = WorkRequest.States.ABORTED
+        self.work_request.save()
+
+        self.assertFalse(
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        )
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.state, WorkRequest.States.ABORTED)
+
+    def test_mark_completed(self):
+        """Test WorkRequest.mark_completed() changes state to completed."""
+        self.work_request.state = WorkRequest.States.RUNNING
+        self.work_request.save()
+
+        self.assertIsNone(self.work_request.completed_at)
+        self.assertEqual(self.work_request.result, WorkRequest.Results.NONE)
+
+        self.assertTrue(
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        )
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.state, WorkRequest.States.COMPLETED)
+        self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertLess(self.work_request.completed_at, timezone.now())
+
+    def test_mark_aborted(self):
+        """Test WorkRequest.mark_aborted() changes state to aborted."""
+        self.assertIsNone(self.work_request.completed_at)
+
+        self.assertTrue(self.work_request.mark_aborted())
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.state, WorkRequest.States.ABORTED)
+        self.assertLess(self.work_request.completed_at, timezone.now())
+
+    def test_assign_worker(self):
+        """Assign Worker to WorkRequest"""
+        worker = self.work_request.worker
+
+        self.work_request.worker = None
+        self.work_request.save()
+
+        self.work_request.refresh_from_db()
+
+        # Initial state (no worker)
+        self.assertIsNone(self.work_request.worker)
+        self.assertEqual(self.work_request.state, WorkRequest.States.PENDING)
+
+        # Assign the worker to the WorkRequest
+        self.work_request.assign_worker(worker)
+
+        self.work_request.refresh_from_db()
+
+        # Assert final state
+        self.assertEqual(self.work_request.worker, worker)
+        self.assertEqual(self.work_request.state, WorkRequest.States.PENDING)

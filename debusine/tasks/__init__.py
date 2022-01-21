@@ -22,6 +22,7 @@ method.
 """
 
 import logging
+from typing import Type
 
 import jsonschema
 
@@ -44,13 +45,28 @@ class Task:
     :py:meth:`can_run_on` that is executed on the scheduler).
     """
 
-    #: Must be overriden by child classes to document the current version of the
-    #: task's code. A task will only be scheduled on a worker if its task
+    #: Must be overridden by child classes to document the current version of
+    #: the task's code. A task will only be scheduled on a worker if its task
     #: version is the same as the one running on the scheduler.
     TASK_VERSION = None
-    #: Can be overriden to enable jsonschema validation of the ``task_data``
+    #: Can be overridden to enable jsonschema validation of the ``task_data``
     #: parameter passed to :py:meth:`configure`.
     TASK_DATA_SCHEMA = {}
+
+    _sub_tasks = {}
+
+    def __init_subclass__(cls, **kwargs):
+        """Register the subclass into Task._sub_tasks
+
+        Used by Task.class_from_name() to return the class given the name
+        """
+        super().__init_subclass__(**kwargs)
+
+        sub_task_name_lowercase = cls.__name__.lower()
+
+        assert sub_task_name_lowercase not in cls._sub_tasks
+
+        cls._sub_tasks[sub_task_name_lowercase] = cls
 
     def __init__(self):
         """Initialise the task"""
@@ -171,6 +187,21 @@ class Task:
             incompatible with the worker.
         """
         raise NotImplementedError()
+
+    @staticmethod
+    def class_from_name(sub_task_class_name: str) -> Type["Task"]:
+        """Return class for :param sub_task_class_name (case-insensitive)
+
+        __init_subclass__() registers Task subclasses' into Task._sub_tasks.
+        """
+        sub_task_class_name_lowercase = sub_task_class_name.lower()
+
+        if sub_task_class_name_lowercase in Task._sub_tasks:
+            return Task._sub_tasks[sub_task_class_name_lowercase]
+
+        raise ValueError(
+            f"'{sub_task_class_name_lowercase}' is not a registered task_name"
+        )
 
 
 def is_valid_task_name(task_name):

@@ -1,4 +1,4 @@
-# Copyright 2019, 2021 The Debusine Developers
+# Copyright 2019, 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,7 +8,8 @@
 # contained in the LICENSE file.
 
 """Data models for the db application."""
-
+import copy
+import logging
 import os.path
 import secrets
 import uuid
@@ -20,9 +21,12 @@ from django.core.validators import (
     MinValueValidator,
 )
 from django.db import models
-from django.db.models import JSONField
+from django.db.models import Count, JSONField, Q
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.translation import gettext_lazy as _
+
+logger = logging.getLogger(__name__)
 
 
 def random_uuid():
@@ -173,7 +177,35 @@ class WorkerManager(models.Manager):
 
     def connected(self):
         """Return connected workers."""
-        return Worker.objects.filter(connected_at__isnull=False)
+        return Worker.objects.filter(connected_at__isnull=False).order_by(
+            'connected_at'
+        )
+
+    def waiting_for_work_request(self):
+        """
+        Return workers that can be assigned a new work request.
+
+        The workers without any associated pending or running work request
+        don't have anything to run right now and are thus waiting for a work
+        request.
+        """
+        running_work_request_count = Count(
+            'assigned_work_requests',
+            filter=Q(
+                assigned_work_requests__state__in=[
+                    WorkRequest.States.RUNNING,
+                    WorkRequest.States.PENDING,
+                ]
+            ),
+        )
+        workers = (
+            Worker.objects.filter(connected_at__isnull=False)
+            .order_by('connected_at')
+            .annotate(count_running=running_work_request_count)
+            .filter(count_running=0)
+        )
+
+        return workers
 
     def create_with_fqdn(self, fqdn, token):
         """Return a new Worker with its name based on @p fqdn with @p token."""
@@ -182,6 +214,13 @@ class WorkerManager(models.Manager):
         return Worker.objects.create(
             name=name, token=token, registered_at=timezone.now()
         )
+
+    def get_worker_by_token_key_or_none(self, token_key):
+        """Return a Worker identified by its associated secret token."""
+        try:
+            return Worker.objects.get(token__key=token_key)
+        except Worker.DoesNotExist:
+            return None
 
 
 class Worker(models.Model):
@@ -193,7 +232,11 @@ class Worker(models.Model):
     )
     registered_at = models.DateTimeField()
     connected_at = models.DateTimeField(blank=True, null=True)
-    token = models.OneToOneField(Token, on_delete=models.PROTECT)
+    # This is the token used by the Worker to authenticate
+    # Users have their own tokens - this is specific to a single worker.
+    token = models.OneToOneField(
+        Token, on_delete=models.PROTECT, related_name="worker"
+    )
     static_metadata = JSONField(default=dict, blank=True)
     dynamic_metadata = JSONField(default=dict, blank=True)
 
@@ -226,6 +269,17 @@ class Worker(models.Model):
         """Return True if the Worker is connected."""
         return self.connected_at is not None
 
+    def metadata(self) -> dict:
+        """Return all metadata with static_metadata and dynamic_metadata merged.
+
+        If the same key is in static_metadata and dynamic_metadata:
+        static_metadata takes priority.
+        """
+        return {
+            **copy.deepcopy(self.dynamic_metadata),
+            **copy.deepcopy(self.static_metadata),
+        }
+
     def __str__(self):
         """Return the name of the Worker."""
         return self.name
@@ -233,15 +287,216 @@ class Worker(models.Model):
     objects = WorkerManager()
 
 
-class WorkRequest(models.Model):
-    """Database model of a request to execute a task."""
+class WorkRequestManager(models.Manager):
+    """Manager for WorkRequest model."""
 
+    def pending(self, exclude_assigned=False, worker=None):
+        """
+        Return a QuerySet of tasks in WorkRequest.States.PENDING state
+
+        QuerySet is ordered by created_at
+
+        Filter out the assigned pending ones if exclude_assigned=True,
+        and include only the WorkRequest for worker.
+
+        PENDING is the default state of a task on creation.
+        """
+        if exclude_assigned and worker is not None:
+            raise ValueError("Cannot exclude_assigned and filter by worker")
+
+        qs = WorkRequest.objects.filter(state=WorkRequest.States.PENDING)
+
+        if exclude_assigned:
+            qs = qs.exclude(worker__isnull=False)
+
+        if worker is not None:
+            qs = qs.filter(worker=worker)
+
+        qs = qs.order_by('created_at')
+
+        return qs
+
+    def running(self, worker=None):
+        """Return a QuerySet of tasks in running state"""
+        qs = WorkRequest.objects.filter(state=WorkRequest.States.RUNNING)
+
+        if worker is not None:
+            qs = qs.filter(worker=worker)
+
+        return qs
+
+    def completed(self):
+        """Return a QuerySet of tasks in completed state"""
+        return WorkRequest.objects.filter(state=WorkRequest.States.COMPLETED)
+
+    def aborted(self):
+        """Return a QuerySet of tasks in aborted state"""
+        return WorkRequest.objects.filter(state=WorkRequest.States.ABORTED)
+
+
+class WorkRequest(models.Model):
+    """Database model of a request to execute a task.
+
+    Time-consuming operations offloaded to Workers and using
+    Artifacts (and associated Files) as input and output.
+
+    Submission API needs to check if the request is valid using
+    ontological rules - e.g. whether the specified distribution for
+    a build task exists.
+
+    Avoid exposing the state of tasks to the admin interface to avoid
+    runaway changes whilst the scheduler process is running.
+
+    The WorkRequest uses the non-Django tasks module to do the checks on
+    whether a task can run on a particular worker.
+
+    WorkRequest State Machine
+    =========================
+
+    New WorkRequest database entries default to ``WorkRequest.States.PENDING``.
+
+    Once the WorkRequest is assigned to a worker and is running starts running
+    the State is changed to ``WorkRequest.States.RUNNING``.
+
+    If the WorkRequest is aborted, the Scheduled.Task state is
+    ``WorkRequest.States.ABORTED``.
+
+    If the task finish on the Worker the WorkRequest state will be
+    ``WorkRequest.States.COMPLETED`` and a WorkRequest.Result is then set,
+    ``WorkRequest.Results.PASSED`` or ``WorkRequest.Results.FAILED``.
+
+    .. graphviz::
+
+       digraph {
+          States_PENDING -> States_RUNNING -> States_COMPLETED;
+          States_PENDING -> States_ABORTED;
+          States_PENDING -> States_RUNNING -> States_ABORTED;
+       }
+
+    ``WorkRequest.started_at`` is set when the WorkRequest moves from
+    ``WorkRequest.States.PENDING`` to ``WorkRequest.States.RUNNING``.
+    ``WorkRequest.completed_at`` is set when the Task moves from
+    ``WorkRequest.States.RUNNING`` to ``WorkRequest.States.COMPLETED``.
+    """
+
+    objects = WorkRequestManager()
+
+    class States(models.TextChoices):
+        PENDING = "Pending", _("Pending")
+        RUNNING = "Running", _("Running")
+        COMPLETED = "Completed", _("Completed")
+        ABORTED = "Aborted", _("Aborted")
+
+    class Results(models.TextChoices):
+        NONE = "", ""
+        SUCCESS = "Success", _("Success")
+        FAILURE = "Failure", _("Failure")
+        ERROR = "Error", _("Error")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(blank=True, null=True)
+    completed_at = models.DateTimeField(blank=True, null=True)
+    state = models.CharField(
+        max_length=9,
+        choices=States.choices,
+        default=States.PENDING,
+        editable=False,
+    )
+    result = models.CharField(
+        max_length=7,
+        choices=Results.choices,
+        default=Results.NONE,
+        editable=False,
+    )
+    # any one work request can only be on one worker
+    # even if the worker can handle multiple work request.
+    worker = models.ForeignKey(
+        Worker,
+        null=True,
+        on_delete=models.CASCADE,
+        related_name="assigned_work_requests",
+    )
     task_name = models.CharField(
-        max_length=100,
-        verbose_name='Name of the task to execute',
+        max_length=100, verbose_name='Name of the task to execute'
     )
     task_data = JSONField(default=dict, blank=True)
 
     def __str__(self):
         """Return the name of the WorkRequest."""
         return self.task_name
+
+    def mark_running(self):
+        """Worker has begun executing the task"""
+        if self.state != self.States.PENDING:
+            logger.debug(
+                "Cannot mark as running - current state %s", self.state.label
+            )
+            return False
+
+        if self.worker is None:
+            logger.debug(
+                "Cannot mark WorkRequest %s as running: it does not have "
+                "an assigned worker",
+                self.pk,
+            )
+            return False
+
+        work_request_running_for_worker = WorkRequest.objects.running(
+            worker=self.worker
+        ).first()
+
+        # There is a possible race condition here.  This check (and other
+        # checks in this class) currently help to avoid development mistakes
+        # not database full integrity
+        if work_request_running_for_worker is not None:
+            logger.debug(
+                "Cannot mark WorkRequest %s as running - the assigned worker "
+                "%s is running another WorkRequest %s",
+                self.pk,
+                self.worker,
+                work_request_running_for_worker,
+            )
+            return False
+
+        self.started_at = timezone.now()
+        self.state = self.States.RUNNING
+        self.save()
+        logger.debug("Marked WorkRequest %s as running", self.pk)
+        return True
+
+    def mark_completed(self, result):
+        """Worker has finished executing the task"""
+        if self.state != self.States.RUNNING:
+            logger.debug(
+                "Cannot mark WorkRequest %s as completed: current state is %s",
+                self.pk,
+                self.state.label,
+            )
+            return False
+        self.result = result
+        self.completed_at = timezone.now()
+        self.state = self.States.COMPLETED
+        self.save()
+        logger.debug("Marked WorkRequest %s as completed", self.pk)
+        return True
+
+    def mark_aborted(self):
+        """
+        Worker has aborted the task after request from UI
+
+        Task will typically be in CREATED or RUNNING states.
+        """
+        self.completed_at = timezone.now()
+        self.state = self.States.ABORTED
+        self.save()
+        logger.debug(
+            "Marked WorkRequest %s as aborted (from state %s)",
+            self.pk,
+            self.state.label,
+        )
+        return True
+
+    def assign_worker(self, worker):
+        """Assign worker and save it"""
+        self.worker = worker
+        self.save()
