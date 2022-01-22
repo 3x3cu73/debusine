@@ -9,13 +9,11 @@
 
 """Tests for scheduler."""
 
-import threading
-
-from django.db import transaction
 from django.test import TransactionTestCase
 from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.scheduler import schedule
 from debusine.tasks.sbuild import Sbuild
 
@@ -163,44 +161,30 @@ class TestScheduler(TransactionTestCase):
         """schedule() fails when it fails to lock the Worker"""
         self.create_work_request()
         worker = self.create_worker()
-        event_locked = threading.Event()
-        event_finish = threading.Event()
 
-        def lock_worker():
-            with transaction.atomic():
-                Worker.objects.select_for_update().get(id=worker.id)
-                event_locked.set()
-                event_finish.wait()
-
-        thread = threading.Thread(target=lock_worker)
-        thread.start()
-        event_locked.wait()
+        thread = RunInParallelTransaction(
+            lambda: Worker.objects.select_for_update().get(id=worker.id)
+        )
+        thread.start_transaction()
 
         try:
             self.assertIsNone(schedule())
         finally:
-            event_finish.set()
-            thread.join()
+            thread.stop_transaction()
 
     def test_schedule_when_work_request_is_locked(self):
         """schedule() fails when it fails to lock the WorkRequest"""
         work_request = self.create_work_request()
         self.create_worker()
-        event_locked = threading.Event()
-        event_finish = threading.Event()
 
-        def lock_work_request():
-            with transaction.atomic():
-                WorkRequest.objects.select_for_update().get(id=work_request.id)
-                event_locked.set()
-                event_finish.wait()
-
-        thread = threading.Thread(target=lock_work_request)
-        thread.start()
-        event_locked.wait()
+        thread = RunInParallelTransaction(
+            lambda: WorkRequest.objects.select_for_update().get(
+                id=work_request.id
+            )
+        )
+        thread.start_transaction()
 
         try:
             self.assertIsNone(schedule())
         finally:
-            event_finish.set()
-            thread.join()
+            thread.stop_transaction()
