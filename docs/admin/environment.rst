@@ -11,4 +11,5 @@ Django LTS release.
 To be able to run debusine, you will have to install many
 supplementary Python libraries. You can have a look at the various
 required dependencies in `setup.cfg
-<https://salsa.debian.org/freexian-team/debusine/-/blob/devel/setup.cfg`.
+<https://salsa.debian.org/freexian-team/debusine/-/blob/devel/setup.cfg>`_
+and install them with APT with ``bin/quick-setup.sh install_packages``.
