@@ -9,7 +9,7 @@
 
 """Schedule WorkRequests to Workers"""
 import logging
-from typing import Optional
+from typing import List, Optional
 
 import django.db
 from django.db import transaction
@@ -20,74 +20,74 @@ from debusine.tasks import Task, TaskConfigError
 logger = logging.getLogger(__name__)
 
 
-def schedule() -> Optional[WorkRequest]:
-    """Try to assign a WorkRequest to a Worker.
+@transaction.atomic()
+def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
+    """Schedule a new work request for the worker
 
-    It should be called when there are changes on WorkRequests or Workers such
-    as new Worker connect, Workers finish a WorkRequest, WorkRequest created,
-    etc, in fact any situation where there might be the opportunity that a
-    Worker can start working on a WorkRequest.
-
-    Return the scheduled WorkRequest or None if no change has been made.
+    :param Worker worker: the worker that needs a new work request to be
+      assigned.
+    :return: The assigned work request. None if no suitable work request could
+      be found.
+    :rtype: WorkRequest
     """
-    available_workers = Worker.objects.waiting_for_work_request()
-    pending_work_requests = WorkRequest.objects.pending(exclude_assigned=True)
+    try:
+        Worker.objects.select_for_update(nowait=True).get(id=worker.id)
+    except django.db.DatabaseError:
+        logger.debug("[SCHEDULER] Failed to lock Worker %s", worker)
+        return
 
-    for pending_work_request in pending_work_requests:
-        for available_worker in available_workers:
-            task = Task.class_from_name(pending_work_request.task_name)()
+    worker_metadata = worker.metadata()
+    tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
+    tasks_denylist = worker_metadata.get("tasks_denylist", [])
 
+    qs = WorkRequest.objects.pending(exclude_assigned=True)
+    if tasks_allowlist is not None:
+        qs = qs.filter(task_name__in=tasks_allowlist)
+    elif tasks_denylist:
+        qs = qs.exclude(task_name__in=tasks_denylist)
+
+    for work_request in qs:
+        task = Task.class_from_name(work_request.task_name)()
+        try:
+            task.configure(work_request.task_data)
+        except TaskConfigError:
+            logger.warning(
+                "WorkRequest %s failed to configure, aborting it",
+                work_request.id,
+            )
+            work_request.mark_aborted()
+            continue
+
+        if task.can_run_on(worker_metadata):
             try:
-                task.configure(pending_work_request.task_data)
-            except TaskConfigError:
+                WorkRequest.objects.select_for_update(nowait=True).get(
+                    id=work_request.id
+                )
+            except django.db.DatabaseError:
                 logger.debug(
-                    "[SCHEDULER] TaskConfigError for work_request %s",
-                    pending_work_request.id,
+                    "[SCHEDULER] Failed to lock WorkRequest %s",
+                    work_request,
                 )
                 continue
 
-            if task.can_run_on(available_worker.metadata()):
-                with transaction.atomic():
-                    try:
-                        locked_available_worker = (
-                            Worker.objects.select_for_update(nowait=True).get(
-                                pk=available_worker.pk
-                            )
-                        )
-                    except django.db.DatabaseError:
-                        logger.debug(
-                            "[SCHEDULER] Failed to lock Worker %s",
-                            available_worker,
-                        )
-                        continue
+            work_request.assign_worker(worker)
+            return work_request
 
-                    try:
-                        locked_pending_work_request = (
-                            WorkRequest.objects.select_for_update(
-                                nowait=True
-                            ).get(pk=pending_work_request.pk)
-                        )
-                    except django.db.DatabaseError:
-                        logger.debug(
-                            "[SCHEDULER] Failed to lock WorkRequest %s",
-                            pending_work_request,
-                        )
-                        continue
 
-                    if (
-                        locked_pending_work_request.state
-                        != WorkRequest.States.PENDING
-                    ):  # pragma: no cover
-                        # The pending_work_request state changed since the
-                        # initial query WorkRequest.objects.pending()
-                        # In this case the scheduler() can skip it, it has
-                        # already assigned work
-                        continue
+def schedule() -> List[WorkRequest]:
+    """Try to assign work requests to free workers.
 
-                    locked_pending_work_request.assign_worker(
-                        locked_available_worker
-                    )
+    The function loops over workers that have no work request assigned
+    and tries to assign them new work requests.
 
-                    return pending_work_request
+    :return: the list of work requests that got assigned
+    """
+    available_workers = Worker.objects.waiting_for_work_request()
 
-    return None
+    result = []
+    for available_worker in available_workers:
+        work_request = schedule_for_worker(available_worker)
+        if work_request:
+            result.append(work_request)
+
+    return result

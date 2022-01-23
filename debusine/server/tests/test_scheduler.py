@@ -9,17 +9,19 @@
 
 """Tests for scheduler."""
 
-from django.test import TransactionTestCase
+from datetime import timedelta
+
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.tests.utils import RunInParallelTransaction
-from debusine.server.scheduler import schedule
+from debusine.server.scheduler import schedule, schedule_for_worker
 from debusine.tasks.sbuild import Sbuild
 
 
-class TestScheduler(TransactionTestCase):
-    """Test scheduler."""
+class HelperMixin:
+    """Additional methods to help test scheduler related functions"""
 
     SAMPLE_TASK_DATA = {
         "input": {
@@ -60,122 +62,211 @@ class TestScheduler(TransactionTestCase):
         return worker
 
     @classmethod
-    def create_work_request(cls):
+    def create_work_request(cls, assign_to: Worker = None):
         """Create and return a WorkRequest"""
         work_request = WorkRequest.objects.create(task_name='sbuild')
         work_request.task_data = cls.SAMPLE_TASK_DATA
         work_request.save()
 
+        if assign_to:
+            work_request.assign_worker(assign_to)
+
         return work_request
 
-    def test_worker_connected_assigned_a_work_request(self):
-        """schedule() returns the updates and returns a work_request"""
-        work_request_1 = self.create_work_request()
-        work_request_2 = self.create_work_request()
+    def set_tasks_allowlist(self, allowlist):
+        """Set tasks_allowlist in worker's static metadata"""
+        self.worker.static_metadata["tasks_allowlist"] = allowlist
+        self.worker.save()
 
-        # Verify initial work_requests state
-        self.assertIsNone(work_request_1.worker)
-        self.assertEqual(work_request_1.state, WorkRequest.States.PENDING)
+    def set_tasks_denylist(self, denylist):
+        """Set tasks_denylist in worker's static metadata"""
+        self.worker.static_metadata["tasks_denylist"] = denylist
+        self.worker.save()
 
-        self.assertIsNone(work_request_2.worker)
-        self.assertEqual(work_request_2.state, WorkRequest.States.PENDING)
 
-        # Create worker_1 and assigns to work_request_1
-        worker_1 = self.create_worker()
-        work_request_1.assign_worker(worker_1)
+class TestScheduler(TestCase, HelperMixin):
+    """Test schedule() function"""
 
-        # Create worker_2 (and is available to be assigned a work...)
-        worker_2 = self.create_worker()
+    def setUp(self) -> None:
+        """Initialize test case"""
+        super().setUp()
+        self.work_request_1 = self.create_work_request()
+        self.work_request_2 = self.create_work_request()
 
-        # schedule() returns work_request_2 (the modified one)
-        self.assertEqual(schedule(), work_request_2)
+    def test_no_work_request_available(self):
+        """schedule() returns nothing when no work request is available"""
+        self.create_worker()
+        WorkRequest.objects.all().delete()
 
-        work_request_2.refresh_from_db()
+        self.assertEqual(schedule(), [])
 
-        # Verify that work_request_2 has worker_2 assigned
-        self.assertEqual(work_request_2.worker, worker_2)
-
-        # WorkRequest.States changes from PENDING to RUNNING when
-        # the Worker retrieves it
-        self.assertEqual(work_request_2.state, WorkRequest.States.PENDING)
-
-    def test_worker_cannot_run_work_request(self):
-        """schedule() finds that no worker can execute the work request"""
-        self.create_work_request()
-
-        worker = self.create_worker()
-
-        # The work request is for unstable-amd64
-        worker.dynamic_metadata = {'sbuild:chroots': ['stable-amd64']}
-        worker.save()
-
-        self.assertIsNone(schedule())
-
-    def test_invalid_task_data(self):
-        """schedule() returns None. work_request.task_data is invalid"""
-        work_request = self.create_work_request()
-        work_request.task_data = {}  # invalid: it's missing required properties
-        work_request.save()
-
+    def test_worker_connected_without_a_work_request(self):
+        """schedule() goes over all workers"""
+        self.create_worker()
         self.create_worker()
 
-        self.assertIsNone(schedule())
+        result = schedule()
 
-    def test_worker_not_connected_not_assigned_a_work_request(self):
-        """schedule() returns None and the work_request has no worker"""
-        work_request = self.create_work_request()
+        self.assertEqual(
+            set(result), {self.work_request_1, self.work_request_2}
+        )
+
+    def test_worker_connected_with_a_work_request(self):
+        """schedule() skips a worker with assigned work requests"""
+        # Create worker_1 and assigns to work_request_1
+        worker_1 = self.create_worker()
+        self.work_request_1.assign_worker(worker_1)
+
+        # schedule() has no worker available
+        self.assertEqual(schedule(), [])
+
+    def test_worker_not_connected(self):
+        """schedule() skips the workers that are not connected"""
         worker = self.create_worker()
         worker.connected_at = None
         worker.save()
 
-        self.assertIsNone(schedule())
+        self.assertEqual(schedule(), [])
 
+
+class TestScheduleForWorker(TestCase, HelperMixin):
+    """Test schedule_for_worker()"""
+
+    def setUp(self):
+        """Initialize test case"""
+        super().setUp()
+        self.worker = self.create_worker()
+
+    def test_no_work_request(self):
+        """schedule_for_worker() returns None when nothing to do"""
+        self.assertIsNone(schedule_for_worker(self.worker))
+
+    def test_skips_assigned_work_requests(self):
+        """schedule_for_worker() doesn't pick assigned work requests"""
+        # Create a running work request
+        worker_2 = self.create_worker()
+        work_request_1 = self.create_work_request()
+        work_request_1.assign_worker(worker_2)
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertIsNone(result)
+
+    def test_skips_non_pending_work_requests(self):
+        """schedule_for_worker() skips non-pending work requests"""
+        # Create a completed work request
+        worker_2 = self.create_worker()
+        work_request_1 = self.create_work_request(assign_to=worker_2)
+        work_request_1.mark_running()
+        work_request_1.mark_completed(WorkRequest.Results.SUCCESS)
+        # Create a running work request
+        work_request_2 = self.create_work_request(assign_to=worker_2)
+        work_request_2.mark_running()
+        # Create an aborted work request
+        work_request_2 = self.create_work_request()
+        work_request_2.mark_aborted()
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertIsNone(result)
+
+    def test_skips_work_request_based_on_can_run_on(self):
+        """schedule_for_worker() calls task->can_run_on"""
+        self.create_work_request()
+        # The request is for unstable-amd64, so can_run_on will return False
+        self.worker.dynamic_metadata = {'sbuild:chroots': ['stable-amd64']}
+        self.worker.save()
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertIsNone(result)
+
+    def test_with_pending_unassigned_work_request(self):
+        """schedule_for_worker() picks up the pending work request"""
+        work_request = self.create_work_request()
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertIsInstance(result, WorkRequest)
+        self.assertEqual(result, work_request)
+        self.assertEqual(result.worker, self.worker)
+
+    def test_with_failing_configure_call(self):
+        """schedule_for_worker() skips invalid data and marks it as aborted"""
+        work_request = self.create_work_request()
+        work_request.task_data = {}  # invalid: it's missing required properties
+        work_request.save()
+
+        result = schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
-        self.assertIsNone(work_request.worker)
+        self.assertIsNone(result)
+        self.assertEqual(work_request.state, WorkRequest.States.ABORTED)
 
-    def test_worker_connected_not_assigned_if_already_assigned(self):
-        """schedule() returns None: work_request was already PENDING"""
-        work_request_01 = self.create_work_request()
+    def test_skips_tasks_in_deny_list(self):
+        """schedule_for_worker() doesn't schedule task in denylist"""
+        self.create_work_request()  # is sbuild task
+        self.set_tasks_denylist(["foobar", "sbuild", "baz"])
+
+        self.assertIsNone(schedule_for_worker(self.worker))
+
+    def test_skips_tasks_not_in_allow_list(self):
+        """schedule_for_worker() doesn't schedule task in denylist"""
+        self.create_work_request()  # is sbuild task
+        self.set_tasks_allowlist(["foobar", "baz"])
+
+        self.assertIsNone(schedule_for_worker(self.worker))
+
+    def test_allowlist_takes_precedence_over_denylist(self):
+        """A task that is in both allow/denylist is allowed"""
+        work_request = self.create_work_request()  # is sbuild task
+        self.set_tasks_allowlist(["sbuild"])
+        self.set_tasks_denylist(["sbuild"])
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertEqual(work_request, result)
+
+    def test_oldest_work_request_is_picked_first(self):
+        """schedule_for_worker() picks the oldest work request"""
+        now = timezone.now()
+        list_of_work_requests = []
+        for offset in (1, 0, 2):  # The second object created will be the oldest
+            work_request = self.create_work_request()
+            work_request.created_at = now + timedelta(seconds=offset)
+            work_request.save()
+            list_of_work_requests.append(work_request)
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertEqual(list_of_work_requests[1], result)
+
+
+class TestScheduleForWorkerWithTransaction(TransactionTestCase, HelperMixin):
+    """Test schedule_for_worker() with explicit transaction management"""
+
+    def setUp(self):
+        """Initialize test case"""
+        super().setUp()
+        self.worker = self.create_worker()
+
+    def test_when_worker_is_locked(self):
+        """schedule_for_worker() fails when it fails to lock the Worker"""
         self.create_work_request()
-
-        worker = self.create_worker()
-
-        work_request_01.worker = worker
-        work_request_01.state = WorkRequest.States.PENDING
-        work_request_01.save()
-
-        # There is a pending WorkRequest but no Worker is available
-        # (the only Worker has a task assigned)
-        self.assertIsNone(schedule())
-
-    def test_no_workers_no_tasks(self):
-        """schedule() returns None: no workers neither work requests"""
-        self.assertIsNone(schedule())
-
-    def test_no_workers_no_work_requests(self):
-        """schedule() return None if no workers or work requests exist"""
-        self.assertIsNone(schedule())
-
-    def test_schedule_when_worker_is_locked(self):
-        """schedule() fails when it fails to lock the Worker"""
-        self.create_work_request()
-        worker = self.create_worker()
 
         thread = RunInParallelTransaction(
-            lambda: Worker.objects.select_for_update().get(id=worker.id)
+            lambda: Worker.objects.select_for_update().get(id=self.worker.id)
         )
         thread.start_transaction()
 
         try:
-            self.assertIsNone(schedule())
+            self.assertIsNone(schedule_for_worker(self.worker))
         finally:
             thread.stop_transaction()
 
-    def test_schedule_when_work_request_is_locked(self):
-        """schedule() fails when it fails to lock the WorkRequest"""
+    def test_when_work_request_is_locked(self):
+        """schedule_for_worker() fails when it fails to lock the WorkRequest"""
         work_request = self.create_work_request()
-        self.create_worker()
 
         thread = RunInParallelTransaction(
             lambda: WorkRequest.objects.select_for_update().get(
@@ -185,6 +276,6 @@ class TestScheduler(TransactionTestCase):
         thread.start_transaction()
 
         try:
-            self.assertIsNone(schedule())
+            self.assertIsNone(schedule_for_worker(self.worker))
         finally:
             thread.stop_transaction()
