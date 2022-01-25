@@ -60,14 +60,19 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
 
         if task.can_run_on(worker_metadata):
             try:
-                WorkRequest.objects.select_for_update(nowait=True).get(
-                    id=work_request.id
-                )
+                work_request = WorkRequest.objects.select_for_update(
+                    nowait=True
+                ).get(id=work_request.id)
             except django.db.DatabaseError:
                 logger.debug(
                     "[SCHEDULER] Failed to lock WorkRequest %s",
                     work_request,
                 )
+                continue
+
+            if work_request.worker:  # pragma: nocover
+                # work_request did not have a worker assigned on the
+                # initial qs but has one now - nothing to do
                 continue
 
             work_request.assign_worker(worker)
