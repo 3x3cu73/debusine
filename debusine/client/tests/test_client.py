@@ -14,7 +14,7 @@ import unittest
 from debusine.client.__main__ import main
 
 
-class DebusineClientTestCase(unittest.TestCase):
+class DebusineClientTests(unittest.TestCase):
     """Unittests for the debusine command line interface"""
 
     def test_client_without_parameters(self):

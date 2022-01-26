@@ -19,7 +19,7 @@ from debusine.server.serializers import (
 )
 
 
-class WorkerRequestSerializerTest(TestCase):
+class WorkerRequestSerializerTests(TestCase):
     """Tests for WorkRequestSerializer"""
 
     def test_expected_fields(self):

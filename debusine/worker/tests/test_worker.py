@@ -30,7 +30,7 @@ from debusine.worker.tests.test_config import StringIOAutoRewind
 from debusine.worker.tests.utils import temp_configuration
 
 
-class TestWorker(AioHTTPTestCase):
+class WorkerTests(AioHTTPTestCase):
     """Test Worker class."""
 
     def setUp(self):

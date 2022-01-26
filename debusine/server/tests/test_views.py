@@ -85,7 +85,7 @@ class RegisterViewTests(TestCase):
         self.assertFalse(Worker.objects.filter(name='worker-lan').exists())
 
 
-class GetNextWorkRequestViewTest(TestCase):
+class GetNextWorkRequestViewTests(TestCase):
     """Tests for WorkRequestView"""
 
     def setUp(self):
@@ -222,7 +222,7 @@ class GetNextWorkRequestViewTest(TestCase):
         )
 
 
-class UpdateTaskAsCompleted(TestCase):
+class UpdateTaskAsCompletedTests(TestCase):
     """Tests for UpdateTaskAsCompleted class"""
 
     def setUp(self):

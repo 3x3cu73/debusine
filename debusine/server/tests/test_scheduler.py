@@ -84,7 +84,7 @@ class HelperMixin:
         self.worker.save()
 
 
-class TestScheduler(TestCase, HelperMixin):
+class SchedulerTests(TestCase, HelperMixin):
     """Test schedule() function"""
 
     def setUp(self) -> None:
@@ -129,7 +129,7 @@ class TestScheduler(TestCase, HelperMixin):
         self.assertEqual(schedule(), [])
 
 
-class TestScheduleForWorker(TestCase, HelperMixin):
+class ScheduleForWorkerTests(TestCase, HelperMixin):
     """Test schedule_for_worker()"""
 
     def setUp(self):
@@ -242,7 +242,7 @@ class TestScheduleForWorker(TestCase, HelperMixin):
         self.assertEqual(list_of_work_requests[1], result)
 
 
-class TestScheduleForWorkerWithTransaction(TransactionTestCase, HelperMixin):
+class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):
     """Test schedule_for_worker() with explicit transaction management"""
 
     def setUp(self):

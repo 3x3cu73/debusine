@@ -32,7 +32,7 @@ class StringIOAutoRewind(io.StringIO):
         return contents
 
 
-class TestConfigHandler(unittest.TestCase):
+class ConfigHandlerTests(unittest.TestCase):
     """Test of ConfigHandler class."""
 
     def setUp(self):

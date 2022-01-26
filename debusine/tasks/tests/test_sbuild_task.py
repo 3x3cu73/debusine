@@ -15,7 +15,7 @@ from debusine.tasks import TaskConfigError
 from debusine.tasks.sbuild import Sbuild
 
 
-class TestSbuildTask(TestCase):
+class SbuildTaskTests(TestCase):
     """Test the sbuild task"""
 
     sample_task_data = {

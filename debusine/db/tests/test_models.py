@@ -431,7 +431,7 @@ class WorkerTests(TestCase):
         self.assertEqual(self.worker.__str__(), 'computer-lan')
 
 
-class WorkRequestManagerTest(TestCase):
+class WorkRequestManagerTests(TestCase):
     """Tests for WorkRequestManager"""
 
     def test_pending(self):
@@ -549,7 +549,7 @@ class WorkRequestManagerTest(TestCase):
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
 
-class WorkRequestTest(TestCase):
+class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""
 
     def setUp(self):
