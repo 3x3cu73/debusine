@@ -20,7 +20,7 @@ from django.core.validators import (
     MinLengthValidator,
     MinValueValidator,
 )
-from django.db import models
+from django.db import models, IntegrityError, transaction
 from django.db.models import Count, JSONField, Q
 from django.utils import timezone
 from django.utils.text import slugify
@@ -207,13 +207,31 @@ class WorkerManager(models.Manager):
 
         return workers
 
-    def create_with_fqdn(self, fqdn, token):
-        """Return a new Worker with its name based on @p fqdn with @p token."""
-        name = Worker.generate_unique_name(fqdn)
+    @staticmethod
+    def _generate_unique_name(name, counter):
+        """Return name slugified adding "-counter" if counter != 1"""
+        new_name = slugify(name.replace('.', '-'))
 
-        return Worker.objects.create(
-            name=name, token=token, registered_at=timezone.now()
-        )
+        if counter != 1:
+            new_name += f'-{counter}'
+
+        return new_name
+
+    @classmethod
+    def create_with_fqdn(cls, fqdn, token):
+        """Return a new Worker with its name based on @p fqdn with @p token."""
+
+        counter = 1
+
+        while True:
+            name = cls._generate_unique_name(fqdn, counter)
+            try:
+                with transaction.atomic():
+                    return Worker.objects.create(
+                        name=name, token=token, registered_at=timezone.now()
+                    )
+            except IntegrityError:
+                counter += 1
 
     def get_worker_by_token_key_or_none(self, token_key):
         """Return a Worker identified by its associated secret token."""
@@ -239,21 +257,6 @@ class Worker(models.Model):
     )
     static_metadata = JSONField(default=dict, blank=True)
     dynamic_metadata = JSONField(default=dict, blank=True)
-
-    @staticmethod
-    def generate_unique_name(name):
-        """Return a name not used in the database.
-
-        If @p name was not used returns @p name. Else it appends -2, -3, etc.
-        """
-        name_candidate = name_original = slugify(name.replace('.', '-'))
-
-        i = 1
-        while Worker.objects.filter(name=name_candidate).exists():
-            i += 1
-            name_candidate = '{}-{}'.format(name_original, i)
-
-        return name_candidate
 
     def mark_disconnected(self):
         """Update and save relevant Worker fields after disconnecting."""

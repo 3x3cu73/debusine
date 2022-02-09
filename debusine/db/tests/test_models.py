@@ -18,7 +18,14 @@ from django.db import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.db.models import Artifact, File, Token, WorkRequest, Worker
+from debusine.db.models import (
+    Artifact,
+    File,
+    Token,
+    WorkRequest,
+    Worker,
+    WorkerManager,
+)
 
 
 class ArtifactTests(TestCase):
@@ -336,6 +343,18 @@ class WorkerManagerTests(TestCase):
         self.assertEqual(worker.name, 'connected-worker-2')
         self.assertEqual(worker.token, token)
         self.assertIsNotNone(worker.pk)
+
+    def test_slugify_with_suffix_counter_1(self):
+        """WorkerManager._generate_unique_name does not append '-1'"""
+        self.assertEqual(
+            WorkerManager._generate_unique_name('worker.lan', 1), 'worker-lan'
+        )
+
+    def test_slugify_with_suffix_counter_3(self):
+        """WorkerManager._generate_unique_name appends '-3'"""
+        self.assertEqual(
+            WorkerManager._generate_unique_name('worker.lan', 3), 'worker-lan-3'
+        )
 
     def test_get_worker_by_token_or_none_return_none(self):
         """WorkerManager.get_worker_by_token_or_none() return None"""
