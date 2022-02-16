@@ -8,12 +8,16 @@
 # contained in the LICENSE file.
 
 """Tests for consumers."""
+import asyncio
+from unittest import mock
+from unittest.mock import PropertyMock
+
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 
 from django.test import TransactionTestCase
 
-from debusine.db.models import Token, Worker
+from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
 
@@ -22,14 +26,19 @@ class WorkerConsumerTests(TransactionTestCase):
     """Tests for the WorkerConsumer class."""
 
     @database_sync_to_async
-    def create_worker(self):
+    def create_worker(self, dynamic_metadata=None):
         """Return a new Worker"""
-        return Worker.objects.create_with_fqdn(
+        worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
         )
 
+        if dynamic_metadata is not None:
+            worker.set_dynamic_metadata({"cpu_cores": 4})
+
+        return worker
+
     async def connect(self, *, token_key):
-        """Return WebsocketCommunitor to ws/1.0/worker/connect/"""
+        """Return WebsocketCommunicator to ws/1.0/worker/connect/"""
         headers = [(b'User-Agent', b'A user agent')]
 
         if token_key:
@@ -48,13 +57,43 @@ class WorkerConsumerTests(TransactionTestCase):
 
     async def test_connect_valid_token(self):
         """Connect succeeds and nothing is received."""
-        worker = await self.create_worker()
+        worker = await self.create_worker(dynamic_metadata={"cpu_cores": 4})
 
         communicator = await self.connect(token_key=worker.token.key)
 
         self.assertTrue(await communicator.receive_nothing())
 
         await communicator.disconnect()
+
+    def patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast(self):
+        """Patch WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS to be fast"""
+        patcher = mock.patch(
+            'debusine.server.consumers.'
+            'WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS',
+            new_callable=PropertyMock,
+            side_effect=[0, 3600],
+        )
+
+        sleep_until_dynamic_metadata_request_mock = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        return sleep_until_dynamic_metadata_request_mock
+
+    async def test_request_dynamic_metadata_after_connect(self):
+        """Debusine sends request_dynamic_metadata_updated after connect"""
+        worker = await self.create_worker()
+
+        self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
+
+        communicator = await self.connect(token_key=worker.token.key)
+
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                'type': 'websocket.send',
+                'text': 'request_dynamic_metadata',
+            },
+        )
 
     async def test_connect_invalid_token(self):
         """
@@ -84,9 +123,7 @@ class WorkerConsumerTests(TransactionTestCase):
 
         Token without a worker.
         """
-        token = await database_sync_to_async(
-            Token.objects.create, thread_sensitive=True
-        )()
+        token = await database_sync_to_async(Token.objects.create)()
 
         communicator = await self.connect(token_key=token.key)
 
@@ -123,26 +160,80 @@ class WorkerConsumerTests(TransactionTestCase):
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
 
-    async def test_disconnect(self):
-        """Disconnect marks the Worker as disconnected."""
-        worker = await self.create_worker()
-
+    async def connect_to_new_worker(self):
+        """Return a communicator connected to a new worker"""
+        worker = await self.create_worker(dynamic_metadata={"cpu_cores": 4})
         communicator = await self.connect(token_key=worker.token.key)
 
         self.assertTrue(await communicator.receive_nothing())
 
-        await database_sync_to_async(
-            worker.refresh_from_db, thread_sensitive=True
-        )()
+        await database_sync_to_async(worker.refresh_from_db)()
         self.assertTrue(worker.connected())
+
+        return communicator, worker
+
+    async def test_disconnect(self):
+        """Disconnect marks the Worker as disconnected."""
+        communicator, worker = await self.connect_to_new_worker()
 
         await communicator.disconnect()
 
-        await database_sync_to_async(
-            worker.refresh_from_db, thread_sensitive=True
-        )()
+        await database_sync_to_async(worker.refresh_from_db)()
 
         self.assertFalse(worker.connected())
+
+    def assertTaskExists(self, task_name):  # pragma: no cover
+        """Fail if task_name is not in asyncio.all_tasks()"""
+        for task in asyncio.all_tasks():
+            if task.get_name() == task_name:
+                return
+
+        self.fail(f"Asynchronous task '{task_name}' does not exist")
+
+    def assertTaskNotExists(self, task_name):  # pragma: no cover
+        """Fail if task_name is in asyncio.all_tasks()"""
+        for task in asyncio.all_tasks():
+            if task.get_name() == task_name:
+                self.fail(f"Asynchronous task '{task_name}' does exist")
+
+    async def test_disconnect_cancel_request_dynamic_metadata(self):
+        """Disconnect cancels the dynamic metadata refresher"""
+        self.assertTaskNotExists('dynamic_metadata_refresher')
+
+        communicator, worker = await self.connect_to_new_worker()
+
+        self.assertTaskExists('dynamic_metadata_refresher')
+
+        await communicator.disconnect()
+
+        self.assertTaskNotExists('dynamic_metadata_refresher')
+
+    async def test_disconnect_leaves_work_request_as_running(self):
+        """Worker disconnect does not interrupt the associated WorkRequest"""
+        communicator, worker = await self.connect_to_new_worker()
+
+        work_request: WorkRequest = await database_sync_to_async(
+            lambda: WorkRequest.objects.create(task_name="sbuild")
+        )()
+
+        await database_sync_to_async(
+            lambda: work_request.assign_worker(worker)
+        )()
+        await database_sync_to_async(work_request.mark_running)()
+
+        self.assertEqual(work_request.state, work_request.States.RUNNING)
+
+        await communicator.disconnect()
+
+        await database_sync_to_async(worker.refresh_from_db)()
+
+        await database_sync_to_async(work_request.refresh_from_db)()
+
+        self.assertFalse(worker.connected())
+
+        # Currently, in debusine the work_request is left as running. The Worker
+        # is expected to re-connect and pick it up
+        self.assertEqual(work_request.state, work_request.States.RUNNING)
 
     def test_get_header_value_key_found(self):
         """WorkerConsumer._get_header_value return the key (str)."""
@@ -162,7 +253,12 @@ class WorkerConsumerTests(TransactionTestCase):
 
         self.assertIsNone(worker._get_header_value('token'))
 
-    def test_disconnect_while_not_connected(self):
-        """WorkerConsumer.disconnect() works even if not connected"""
+    async def test_disconnect_while_not_connected(self):
+        """
+        WorkerConsumer.disconnect returns without exceptions
+
+        Check that WorkerConsumer.disconnect() does not raise exceptions
+        when called with a worker that has not connected.
+        """
         worker = WorkerConsumer()
-        worker.disconnect(0)
+        await worker.disconnect(0)

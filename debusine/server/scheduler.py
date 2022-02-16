@@ -70,7 +70,7 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
                 )
                 continue
 
-            if work_request.worker:  # pragma: nocover
+            if work_request.worker:  # pragma: no cover
                 # work_request did not have a worker assigned on the
                 # initial qs but has one now - nothing to do
                 continue

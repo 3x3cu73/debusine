@@ -15,6 +15,7 @@ from debusine.server.views import (
     GetNextWorkRequestView,
     RegisterView,
     UpdateWorkRequestAsCompletedView,
+    UpdateWorkerDynamicMetadata,
 )
 
 app_name = 'server'
@@ -31,4 +32,9 @@ urlpatterns = [
         name='work-request-completed',
     ),
     path('1.0/worker/register/', RegisterView.as_view(), name='register'),
+    path(
+        '1.0/worker/dynamic-metadata/',
+        UpdateWorkerDynamicMetadata.as_view(),
+        name='worker-dynamic-metadata',
+    ),
 ]

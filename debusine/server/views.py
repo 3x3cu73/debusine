@@ -25,7 +25,7 @@ from debusine.server.serializers import (
 logger = logging.getLogger(__name__)
 
 
-class IsTokenAuthenticated(BasePermission):
+class IsWorkerAuthenticated(BasePermission):
     """Allows access only to requests that passed a Token"""
 
     def has_permission(self, request, view):
@@ -39,7 +39,16 @@ class IsTokenAuthenticated(BasePermission):
         if token_key is None:
             return False
 
-        return bool(Token.objects.get_token_or_none(token_key=token_key))
+        token = Token.objects.get_token_or_none(token_key=token_key)
+
+        if token is None:
+            return False
+
+        if not hasattr(token, 'worker'):
+            # The Token doesn't have a worker associated
+            return False
+
+        return True
 
 
 class RegisterView(views.APIView):
@@ -69,7 +78,7 @@ class RegisterView(views.APIView):
 class GetNextWorkRequestView(views.APIView):
     """View used by workers to request a task"""
 
-    permission_classes = [IsTokenAuthenticated]
+    permission_classes = [IsWorkerAuthenticated]
 
     def get(self, request):
         """Return the task to build"""
@@ -94,7 +103,7 @@ class GetNextWorkRequestView(views.APIView):
 class UpdateWorkRequestAsCompletedView(views.APIView):
     """View used by the workers to mark a task as completed"""
 
-    permission_classes = [IsTokenAuthenticated]
+    permission_classes = [IsWorkerAuthenticated]
 
     def put(self, request, work_request: int):
         """Mark a task as completed"""
@@ -122,3 +131,18 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
             status_code = status.HTTP_401_UNAUTHORIZED
 
         return Response(content, status=status_code)
+
+
+class UpdateWorkerDynamicMetadata(views.APIView):
+    """View used by the workers to post dynamic metadata"""
+
+    permission_classes = [IsWorkerAuthenticated]
+
+    def put(self, request):
+        """Update Worker dynamic metadata"""
+        token_key = request.headers['token']
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        worker.set_dynamic_metadata(request.data)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)

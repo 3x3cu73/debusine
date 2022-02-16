@@ -121,7 +121,7 @@ class TokenManager(models.Manager):
     def get_token_or_none(self, token_key):
         """Return the token with @p token_key or None."""
         try:
-            return self.get(key=token_key)
+            return self.select_related('worker').get(key=token_key)
         except Token.DoesNotExist:
             return None
 
@@ -258,6 +258,8 @@ class Worker(models.Model):
     static_metadata = JSONField(default=dict, blank=True)
     dynamic_metadata = JSONField(default=dict, blank=True)
 
+    dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
+
     def mark_disconnected(self):
         """Update and save relevant Worker fields after disconnecting."""
         self.connected_at = None
@@ -282,6 +284,11 @@ class Worker(models.Model):
             **copy.deepcopy(self.dynamic_metadata),
             **copy.deepcopy(self.static_metadata),
         }
+
+    def set_dynamic_metadata(self, metadata: dict):
+        self.dynamic_metadata = metadata
+        self.dynamic_metadata_updated_at = timezone.now()
+        self.save()
 
     def __str__(self):
         """Return the name of the Worker."""

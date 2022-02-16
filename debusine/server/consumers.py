@@ -8,40 +8,44 @@
 # contained in the LICENSE file.
 
 """Consumers for the server application."""
-
+import asyncio
 import json
 import logging
 from typing import Optional
 
-from asgiref.sync import async_to_sync
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncWebsocketConsumer
 
-from channels.generic.websocket import WebsocketConsumer
-
-from debusine.db.models import Token
+from debusine.db.models import Token, Worker
 
 logger = logging.getLogger(__name__)
 
 
-class WorkerConsumer(WebsocketConsumer):
+class WorkerConsumer(AsyncWebsocketConsumer):
     """Implement server-side of a Worker.
 
     After the client worker connects to the server: WorkerConsumer
     requests information, send tasks, etc.
     """
 
+    # Call self._send_dynamic_metadata_request() every
+    # REQUEST_DYNAMIC_METADATA_SECONDS
+    REQUEST_DYNAMIC_METADATA_SECONDS = 3600
+
     def __init__(self, *args, **kwargs):
         """Initialise WorkerConsumer member variables."""
         super().__init__(*args, **kwargs)
-        self._worker = None
+        self._worker: Optional[Worker] = None
+        self._request_dynamic_metadata_task = None
 
-    def connect(self):
+    async def connect(self):
         """Worker client is connecting."""
-        self.accept()
+        await self.accept()
 
         token_key = self._get_header_value('token')
 
         if token_key is None:
-            self.send(
+            await self.send(
                 text_data=json.dumps(
                     {
                         'type': 'connection_rejected',
@@ -53,10 +57,12 @@ class WorkerConsumer(WebsocketConsumer):
             logger.info('Client rejected. Did not receive token key')
             return
 
-        token = Token.objects.get_token_or_none(token_key)
+        token = await database_sync_to_async(Token.objects.get_token_or_none)(
+            token_key
+        )
 
         if token is None:
-            self.send(
+            await self.send(
                 text_data=json.dumps(
                     {
                         'type': 'connection_rejected',
@@ -71,7 +77,7 @@ class WorkerConsumer(WebsocketConsumer):
         self._worker = getattr(token, 'worker', None)
 
         if self._worker is None:
-            self.send(
+            await self.send(
                 text_data=json.dumps(
                     {
                         'type': 'connection_rejected',
@@ -88,20 +94,43 @@ class WorkerConsumer(WebsocketConsumer):
             )
             return
 
-        self._worker.mark_connected()
-        async_to_sync(self.channel_layer.group_add)(
+        await database_sync_to_async(self._worker.mark_connected)()
+        await self.channel_layer.group_add(
             self._worker.token.key, self.channel_name
         )
+        self._request_dynamic_metadata_task = asyncio.create_task(
+            self._dynamic_metadata_refresher(),
+            name='dynamic_metadata_refresher',
+        )
+
         logger.info('Client connected. Token key: %s', token_key)
 
-    def disconnect(self, close_code):
+    async def _dynamic_metadata_refresher(self):
+        while True:
+            await asyncio.sleep(self.REQUEST_DYNAMIC_METADATA_SECONDS)
+            await self._send_dynamic_metadata_request()
+
+    async def _send_dynamic_metadata_request(self):
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "websocket.send",
+                    "text": "request_dynamic_metadata",
+                }
+            )
+        )
+
+    async def disconnect(self, close_code):
         """Worker client disconnects."""
+        if self._request_dynamic_metadata_task:
+            self._request_dynamic_metadata_task.cancel()
+
         if self._worker:
-            async_to_sync(self.channel_layer.group_discard)(
+            await self.channel_layer.group_discard(
                 self._worker.token.key, self.channel_name
             )
 
-            self._worker.mark_disconnected()
+            await database_sync_to_async(self._worker.mark_disconnected)()
 
     def _get_header_value(self, header_field_name: str) -> Optional[str]:
         """

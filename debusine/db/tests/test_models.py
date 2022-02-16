@@ -383,7 +383,7 @@ class WorkerTests(TestCase):
             "computer.lan", Token.objects.create()
         )
         cls.worker.static_metadata = {"os": "debian"}
-        cls.worker.dynamic_metadata = {"cpu_cores": "4"}
+        cls.worker.set_dynamic_metadata({"cpu_cores": "4"})
         cls.worker.save()
 
     def test_mark_connected(self):
@@ -443,6 +443,22 @@ class WorkerTests(TestCase):
 
         self.assertEqual(
             self.worker.dynamic_metadata['schroots'], ['buster', 'bullseye']
+        )
+
+    def test_set_dynamic_metadata(self):
+        """Worker.set_dynamic_metadata sets the dynamic metadata"""
+        self.worker.dynamic_metadata = {}
+        self.worker.dynamic_metadata_updated_at = None
+        self.worker.save()
+
+        dynamic_metadata = {"cpu_cores": 4, "ram": "16"}
+        self.worker.set_dynamic_metadata(dynamic_metadata)
+
+        self.worker.refresh_from_db()
+
+        self.assertEqual(self.worker.dynamic_metadata, dynamic_metadata)
+        self.assertLessEqual(
+            self.worker.dynamic_metadata_updated_at, timezone.now()
         )
 
     def test_str(self):

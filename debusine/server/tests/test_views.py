@@ -11,6 +11,7 @@
 import json
 import secrets
 
+from django.http import HttpRequest
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -21,6 +22,12 @@ import pytz
 from rest_framework import status
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.server.views import (
+    GetNextWorkRequestView,
+    IsWorkerAuthenticated,
+    UpdateWorkRequestAsCompletedView,
+    UpdateWorkerDynamicMetadata,
+)
 
 
 class RegisterViewTests(TestCase):
@@ -92,6 +99,13 @@ class GetNextWorkRequestViewTests(TestCase):
         """Set up common data"""
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", Token.objects.create()
+        )
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view"""
+        self.assertIn(
+            IsWorkerAuthenticated,
+            GetNextWorkRequestView.permission_classes,
         )
 
     def create_work_request(self, state, created_at):
@@ -222,8 +236,8 @@ class GetNextWorkRequestViewTests(TestCase):
         )
 
 
-class UpdateTaskAsCompletedTests(TestCase):
-    """Tests for UpdateTaskAsCompleted class"""
+class UpdateWorkRequestAsCompletedTests(TestCase):
+    """Tests for UpdateWorkRequestAsCompleted class"""
 
     def setUp(self):
         """Set up common data"""
@@ -238,6 +252,13 @@ class UpdateTaskAsCompletedTests(TestCase):
             task_name='sbuild',
             task_data=task_data,
             state=WorkRequest.States.PENDING,
+        )
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view"""
+        self.assertIn(
+            IsWorkerAuthenticated,
+            UpdateWorkRequestAsCompletedView.permission_classes,
         )
 
     def put_api_work_requested_completed(self, result):
@@ -330,4 +351,90 @@ class UpdateTaskAsCompletedTests(TestCase):
         self.assertEqual(
             response.json(),
             {'detail': 'Authentication credentials were not provided.'},
+        )
+
+
+class UpdateWorkerDynamicMetadataTests(TestCase):
+    """Tests for DynamicMetadata"""
+
+    def setUp(self):
+        """Set up common objects"""
+        self.worker_01 = Worker.objects.create_with_fqdn(
+            'worker-01-lan', Token.objects.create()
+        )
+        self.worker_02 = Worker.objects.create_with_fqdn(
+            'worker-02-lan', Token.objects.create()
+        )
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view"""
+        self.assertIn(
+            IsWorkerAuthenticated,
+            UpdateWorkerDynamicMetadata.permission_classes,
+        )
+
+    def test_update_metadata_success(self):
+        """Worker's dynamic_metadata is updated"""
+        self.assertEqual(self.worker_01.dynamic_metadata, {})
+        self.assertEqual(self.worker_02.dynamic_metadata, {})
+
+        metadata = {"cpu_cores": 4, "ram": 16}
+        response = self.client.put(
+            reverse('api:worker-dynamic-metadata'),
+            data=json.dumps(metadata),
+            HTTP_TOKEN=self.worker_01.token.key,
+            CONTENT_TYPE="application/json",
+        )
+
+        self.worker_01.refresh_from_db()
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertEqual(self.worker_01.dynamic_metadata, metadata)
+        self.assertLessEqual(
+            self.worker_01.dynamic_metadata_updated_at, timezone.now()
+        )
+
+        self.assertEqual(self.worker_02.dynamic_metadata, {})
+        self.assertIsNone(self.worker_02.dynamic_metadata_updated_at)
+
+
+class IsWorkerAuthenticatedTest(TestCase):
+    """Tests for IsWorkerAuthenticated"""
+
+    def setUp(self):
+        """Set up common objects"""
+        self.is_worker_authenticated = IsWorkerAuthenticated()
+        self.request = HttpRequest()
+
+    def test_request_with_valid_token_worker_yes_permission(self):
+        """IsWorkerAuthenticated.has_permission() return True: valid token"""
+        token = Token.objects.create()
+        Worker.objects.create_with_fqdn('worker.lan', token)
+
+        self.request.META['HTTP_TOKEN'] = token.key
+
+        self.assertTrue(
+            self.is_worker_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_without_token_no_permission(self):
+        """IsWorkerAuthenticated.has_permission() return False: no token"""
+        self.assertFalse(
+            self.is_worker_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_with_non_existing_token_no_permission(self):
+        """IsWorkerAuthenticated.has_permission() return False: invalid token"""
+        self.request.META['HTTP_TOKEN'] = 'a-token-that-does-not-exist'
+        self.assertFalse(
+            self.is_worker_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_with_token_no_associated_worker_no_permission(self):
+        """IsWorkerAuthenticated.has_permission() return False: no worker"""
+        token = Token.objects.create()
+        self.request.META['HTTP_TOKEN'] = token.key
+        self.assertFalse(
+            self.is_worker_authenticated.has_permission(self.request, None)
         )
