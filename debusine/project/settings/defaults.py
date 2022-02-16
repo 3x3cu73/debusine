@@ -199,6 +199,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'debusine.db',
     'debusine.server',
+    'debusine.web',
 ]
 
 # This will need to be tightened up later.
