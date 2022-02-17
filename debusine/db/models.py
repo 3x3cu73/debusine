@@ -20,7 +20,7 @@ from django.core.validators import (
     MinLengthValidator,
     MinValueValidator,
 )
-from django.db import models, IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Count, JSONField, Q
 from django.utils import timezone
 from django.utils.text import slugify
@@ -220,7 +220,6 @@ class WorkerManager(models.Manager):
     @classmethod
     def create_with_fqdn(cls, fqdn, token):
         """Return a new Worker with its name based on @p fqdn with @p token."""
-
         counter = 1
 
         while True:
@@ -286,6 +285,7 @@ class Worker(models.Model):
         }
 
     def set_dynamic_metadata(self, metadata: dict):
+        """Save metadata and update dynamic_metadata_updated_at"""
         self.dynamic_metadata = metadata
         self.dynamic_metadata_updated_at = timezone.now()
         self.save()
