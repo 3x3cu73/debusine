@@ -20,6 +20,7 @@ black:
 flake8:
   script:
     - pip3 install --upgrade flake8  # Ensure we have the latest version
+    - pip3 install flake8-import-order flake8-builtins flake8-logging-format flake8-rst-docstrings flake8-docstrings
     - python3 -m flake8 debusine/
   except:
     - schedules
