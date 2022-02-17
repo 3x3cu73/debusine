@@ -32,8 +32,8 @@ class WebSocketURLTests(TestCase):
         URLRouter(websocket_urlpatterns)
 
 
-class WorkerConsumerTests(TransactionTestCase):
-    """Tests for the WorkerConsumer class."""
+class WorkerConsumerMixin:
+    """Methods used by different WorkerConsumer tests classes"""
 
     @database_sync_to_async
     def create_worker(self, dynamic_metadata=None):
@@ -65,15 +65,31 @@ class WorkerConsumerTests(TransactionTestCase):
 
         return communicator
 
-    async def test_connect_valid_token(self):
-        """Connect succeeds and nothing is received."""
+    async def connect_to_new_worker(self):
+        """Return a communicator connected to a new worker"""
         worker = await self.create_worker(dynamic_metadata={"cpu_cores": 4})
-
         communicator = await self.connect(token_key=worker.token.key)
 
         self.assertTrue(await communicator.receive_nothing())
 
-        await communicator.disconnect()
+        await database_sync_to_async(worker.refresh_from_db)()
+        self.assertTrue(worker.connected())
+
+        return communicator, worker
+
+    def assertTaskExists(self, task_name):  # pragma: no cover
+        """Fail if task_name is not in asyncio.all_tasks()"""
+        for task in asyncio.all_tasks():
+            if task.get_name() == task_name:
+                return
+
+        self.fail(f"Asynchronous task '{task_name}' does not exist")
+
+    def assertTaskNotExists(self, task_name):  # pragma: no cover
+        """Fail if task_name is in asyncio.all_tasks()"""
+        for task in asyncio.all_tasks():
+            if task.get_name() == task_name:
+                self.fail(f"Asynchronous task '{task_name}' does exist")
 
     def patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast(self):
         """Patch WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS to be fast"""
@@ -89,43 +105,37 @@ class WorkerConsumerTests(TransactionTestCase):
 
         return sleep_until_dynamic_metadata_request_mock
 
-    async def test_request_dynamic_metadata_after_connect(self):
-        """Debusine sends request_dynamic_metadata_updated after connect"""
-        worker = await self.create_worker()
 
-        self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
+class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
+    """
+    Tests for WorkerConsumer class.
+
+    Some tests must be implemented in TransactionTestCase because of a bug
+    using the database from a TestCase in async.
+
+    See https://code.djangoproject.com/ticket/30448 and
+    https://github.com/django/channels/issues/1091#issuecomment-701361358
+    """
+
+    async def test_disconnect(self):
+        """Disconnect marks the Worker as disconnected."""
+        communicator, worker = await self.connect_to_new_worker()
+
+        await communicator.disconnect()
+
+        await database_sync_to_async(worker.refresh_from_db)()
+
+        self.assertFalse(worker.connected())
+
+    async def test_connect_valid_token(self):
+        """Connect succeeds and nothing is received."""
+        worker = await self.create_worker(dynamic_metadata={"cpu_cores": 4})
 
         communicator = await self.connect(token_key=worker.token.key)
 
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'websocket.send',
-                'text': 'request_dynamic_metadata',
-            },
-        )
+        self.assertTrue(await communicator.receive_nothing())
 
-    async def test_connect_invalid_token(self):
-        """
-        Connect succeeds and an error message is returned.
-
-        The token does not exist.
-        """
-        communicator = await self.connect(token_key='does-not-exist')
-
-        # Assert that the server returns that the token does not exist
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'connection_rejected',
-                'reason': 'Invalid token: "does-not-exist"',
-            },
-        )
-
-        # Assert that the communication is closed
-        self.assertEqual(
-            await communicator.receive_output(), {'type': 'websocket.close'}
-        )
+        await communicator.disconnect()
 
     async def test_connected_token_without_worker(self):
         """
@@ -151,60 +161,6 @@ class WorkerConsumerTests(TransactionTestCase):
         self.assertEqual(
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
-
-    async def test_connect_without_token(self):
-        """Connect succeeds and an error message is returned."""
-        communicator = await self.connect(token_key=None)
-
-        # Assert that the server returns that the token header is missing
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'connection_rejected',
-                'reason': 'Missing required header: "token"',
-            },
-        )
-
-        # Assert that the communication is closed
-        self.assertEqual(
-            await communicator.receive_output(), {'type': 'websocket.close'}
-        )
-
-    async def connect_to_new_worker(self):
-        """Return a communicator connected to a new worker"""
-        worker = await self.create_worker(dynamic_metadata={"cpu_cores": 4})
-        communicator = await self.connect(token_key=worker.token.key)
-
-        self.assertTrue(await communicator.receive_nothing())
-
-        await database_sync_to_async(worker.refresh_from_db)()
-        self.assertTrue(worker.connected())
-
-        return communicator, worker
-
-    async def test_disconnect(self):
-        """Disconnect marks the Worker as disconnected."""
-        communicator, worker = await self.connect_to_new_worker()
-
-        await communicator.disconnect()
-
-        await database_sync_to_async(worker.refresh_from_db)()
-
-        self.assertFalse(worker.connected())
-
-    def assertTaskExists(self, task_name):  # pragma: no cover
-        """Fail if task_name is not in asyncio.all_tasks()"""
-        for task in asyncio.all_tasks():
-            if task.get_name() == task_name:
-                return
-
-        self.fail(f"Asynchronous task '{task_name}' does not exist")
-
-    def assertTaskNotExists(self, task_name):  # pragma: no cover
-        """Fail if task_name is in asyncio.all_tasks()"""
-        for task in asyncio.all_tasks():
-            if task.get_name() == task_name:
-                self.fail(f"Asynchronous task '{task_name}' does exist")
 
     async def test_disconnect_cancel_request_dynamic_metadata(self):
         """Disconnect cancels the dynamic metadata refresher"""
@@ -244,6 +200,66 @@ class WorkerConsumerTests(TransactionTestCase):
         # Currently, in debusine the work_request is left as running. The Worker
         # is expected to re-connect and pick it up
         self.assertEqual(work_request.state, work_request.States.RUNNING)
+
+    async def test_request_dynamic_metadata_after_connect(self):
+        """Debusine sends request_dynamic_metadata_updated after connect"""
+        worker = await self.create_worker()
+
+        self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
+
+        communicator = await self.connect(token_key=worker.token.key)
+
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                'type': 'websocket.send',
+                'text': 'request_dynamic_metadata',
+            },
+        )
+
+
+class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
+    """Tests for the WorkerConsumer class."""
+
+    async def test_connect_invalid_token(self):
+        """
+        Connect succeeds and an error message is returned.
+
+        The token does not exist.
+        """
+        communicator = await self.connect(token_key='does-not-exist')
+
+        # Assert that the server returns that the token does not exist
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                'type': 'connection_rejected',
+                'reason': 'Invalid token: "does-not-exist"',
+            },
+        )
+
+        # Assert that the communication is closed
+        self.assertEqual(
+            await communicator.receive_output(), {'type': 'websocket.close'}
+        )
+
+    async def test_connect_without_token(self):
+        """Connect succeeds and an error message is returned."""
+        communicator = await self.connect(token_key=None)
+
+        # Assert that the server returns that the token header is missing
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                'type': 'connection_rejected',
+                'reason': 'Missing required header: "token"',
+            },
+        )
+
+        # Assert that the communication is closed
+        self.assertEqual(
+            await communicator.receive_output(), {'type': 'websocket.close'}
+        )
 
     def test_get_header_value_key_found(self):
         """WorkerConsumer._get_header_value return the key (str)."""
