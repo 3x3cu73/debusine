@@ -1,5 +1,6 @@
 usr/lib/python3*/dist-packages/debusine/__init__.py
 usr/lib/python3*/dist-packages/debusine/client/
 usr/lib/python3*/dist-packages/debusine/tasks/
+usr/lib/python3*/dist-packages/debusine/test/
 usr/lib/python3*/dist-packages/debusine/worker/
 usr/lib/python3*/dist-packages/debusine-*.dist-info/

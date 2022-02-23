@@ -53,6 +53,9 @@ import aiohttp
 from aiohttp import WSMessage, WSMsgType
 from aiohttp.web_exceptions import HTTPCreated
 
+from debusine.tasks import Task
+
+from . import system_information
 from .config import ConfigHandler
 
 
@@ -90,17 +93,13 @@ class Worker:
 
     async def main(self):
         """Run the worker"""
-        self._ensure_load_config()
-        self._ensure_has_session()
-
         await self.connect()
         await self.close()
 
     async def close(self):
         """Close the AioHTTP session"""
-        self._ensure_has_session()
-
-        await self._aiohttp_client_session.close()
+        if self._aiohttp_client_session is not None:
+            await self._aiohttp_client_session.close()
 
     def _get_config_general_debusine_url(self):
         """
@@ -134,8 +133,40 @@ class Worker:
             file=self._stderr,
         )
 
-    def _post(self, *args, **kwargs):
-        return self._aiohttp_client_session.post(*args, **kwargs)
+    def _make_http_request(self, method, path, *args, **kwargs):
+        """
+        Make an HTTP request to the debusine server
+
+        Include the token if available in self._token
+        """
+        self._ensure_has_session()
+
+        method_to_func = {
+            'PUT': self._aiohttp_client_session.put,
+            'POST': self._aiohttp_client_session.post,
+        }
+
+        if method not in method_to_func:
+            allowed_methods = ", ".join(method_to_func.keys())
+            raise ValueError(f'Method must be one of: {allowed_methods}')
+
+        if not path.startswith('/'):
+            raise ValueError('Path must be absolute')
+
+        headers = kwargs.pop('headers', {})
+
+        if self._token is not None:
+            headers['token'] = self._token
+
+        url = f'{self._debusine_http_url}{path}'
+
+        return method_to_func[method](url, *args, **kwargs, headers=headers)
+
+    def _post(self, path, *args, **kwargs):
+        return self._make_http_request('POST', path, *args, **kwargs)
+
+    def _put(self, path, *args, **kwargs):
+        return self._make_http_request('PUT', path, *args, **kwargs)
 
     async def _register(self):
         """
@@ -146,12 +177,12 @@ class Worker:
         """
         token = secrets.token_hex(32)
 
-        register_url = f'{self._debusine_http_url}/api/1.0/worker/register/'
+        register_path = '/api/1.0/worker/register/'
 
         data = {'token': token, 'fqdn': socket.getfqdn()}
 
         try:
-            response = await self._post(register_url, json=data)
+            response = await self._post(register_path, json=data)
         except aiohttp.client_exceptions.ClientResponseError as err:
             self._log_server_error(err.status, 'Not available')
             return False
@@ -196,7 +227,7 @@ class Worker:
                     ) as ws:
                         async for msg in ws:  # pragma: no branch
                             msg: WSMessage
-                            self._process_message(msg)
+                            await self._process_message(msg)
 
                         return True
                 except (
@@ -223,7 +254,7 @@ class Worker:
         self._stderr.write(message + '\n')
         raise SystemExit(exit_code)
 
-    def _process_message(self, msg):
+    async def _process_message(self, msg):
         """
         Process messages pushed by the debusine server to the client.
 
@@ -256,6 +287,8 @@ class Worker:
                 if msg_content['msg'] == 'connected':
                     self._connected = True
                     return True
+                elif msg_content['msg'] == 'request_dynamic_metadata':
+                    await self._send_dynamic_metadata()
                 else:
                     print(
                         'Worker._process_message: invalid msg_content received '
@@ -268,3 +301,30 @@ class Worker:
                 print(msg_content, file=self._stderr)
 
         return False
+
+    @staticmethod
+    def _system_metadata():
+        """Return system metadata such as CPU count or physical memory"""
+        cpu_count = system_information.cpu_count()
+        total_physical_memory = system_information.total_physical_memory()
+
+        data = {
+            'system:cpu_count': cpu_count,
+            'system:total_physical_memory': total_physical_memory,
+        }
+        return data
+
+    async def _send_dynamic_metadata(self):
+        dynamic_metadata_path = '/api/1.0/worker/dynamic-metadata/'
+
+        metadata = {}
+        metadata.update(self._system_metadata())
+        metadata.update(Task.analyze_worker_all_tasks())
+
+        response = await self._put(dynamic_metadata_path, json=metadata)
+
+        print(
+            f'Sent dynamic_metadata (response: {response.status}. '
+            f'Dynamic metadata: {metadata}',
+            file=self._stderr,
+        )

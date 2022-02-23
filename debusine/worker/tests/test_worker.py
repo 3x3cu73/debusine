@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,24 +13,25 @@ import shutil
 import socket
 from unittest import mock
 
-from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType, web
+from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_exceptions import ClientResponse
-from aiohttp.test_utils import AioHTTPTestCase, unittest_run_loop
+from aiohttp.test_utils import unittest_run_loop
 from aiohttp.web_exceptions import (
-    HTTPCreated,
     HTTPForbidden,
     HTTPInternalServerError,
 )
 
 from yarl import URL
 
-from debusine.worker import Worker
+from debusine.test import TestHelpersMixin
+from debusine.worker import Worker, system_information
 from debusine.worker.__main__ import main
+from debusine.worker.tests import server
 from debusine.worker.tests.test_config import StringIOAutoRewind
 from debusine.worker.tests.utils import temp_configuration
 
 
-class WorkerTests(AioHTTPTestCase):
+class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     """Test Worker class."""
 
     def setUp(self):
@@ -40,12 +41,7 @@ class WorkerTests(AioHTTPTestCase):
 
         self.stderr = StringIOAutoRewind()
 
-        self.server_return_error = None
-
-        self.server_last_data_received = None
-
         self.debusine_url = str(self.server.make_url(''))
-        self.registered_token = None
 
         self.config, self.config_temp_directory = temp_configuration(
             {'debusine_url': self.debusine_url}
@@ -55,7 +51,7 @@ class WorkerTests(AioHTTPTestCase):
         """Cleanup after test execution."""
         super().tearDown()
 
-        """Delete resources allocated by setUp."""
+        # Delete resources allocated by self.setUp()
         shutil.rmtree(self.config_temp_directory)
 
     async def tearDownAsync(self) -> None:
@@ -67,7 +63,7 @@ class WorkerTests(AioHTTPTestCase):
     def setup_valid_token(self):
         """Set a valid token in the test server and client configuration."""
         token = '6c931875627131b5135b7de3371c44'
-        self.registered_token = token
+        self.server_config.registered_token = token
         self.config.write_token(token)
 
     def setup_worker(self, config=None, connect=False):
@@ -95,35 +91,6 @@ class WorkerTests(AioHTTPTestCase):
     def assert_stderr_equal(self, text):
         """Assert that self.stderr.read_all() is equal to text."""
         self.assertEqual(self.stderr.read_all(), text)
-
-    async def get_application(self):
-        """Return the Web Application. Used by AioHTTPTestCase."""
-
-        async def debusine_register(request):
-            if self.server_return_error:
-                return web.Response(
-                    body='error', status=self.server_return_error.status_code
-                )
-
-            self.server_last_data_received = await request.json()
-
-            return web.Response(body='', status=HTTPCreated.status_code)
-
-        async def debusine_connect(request):
-            ws = web.WebSocketResponse()
-            await ws.prepare(request)
-
-            if request.headers.get('token') == self.registered_token:
-                await ws.send_json({'msg': 'connected'})
-                await ws.close()
-
-            return ws
-
-        debusine = web.Application()
-        debusine.router.add_post('/api/1.0/worker/register/', debusine_register)
-        debusine.router.add_get('/ws/1.0/worker/connect/', debusine_connect)
-
-        return debusine
 
     @staticmethod
     def async_run(coroutine):
@@ -180,12 +147,17 @@ class WorkerTests(AioHTTPTestCase):
 
         # Server side token matches the token saved in the configuration.
         self.assertEqual(
-            self.config.read_token(), self.server_last_data_received['token']
+            self.config.read_token(),
+            self.server_latest_request.json_content["token"],
         )
 
         # Received expected fqdn
         self.assertEqual(
-            socket.getfqdn(), self.server_last_data_received['fqdn']
+            socket.getfqdn(), self.server_latest_request.json_content['fqdn']
+        )
+
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/register/'
         )
 
     def test_registration_failure(self):
@@ -194,7 +166,7 @@ class WorkerTests(AioHTTPTestCase):
 
         The server returns 403, the client raises WorkerRegistrationError.
         """
-        self.server_return_error = HTTPForbidden
+        self.server_config.response_error = HTTPForbidden
 
         with self.assertRaisesRegex(SystemExit, '7'):
             self.setup_worker(connect=True)
@@ -268,7 +240,7 @@ class WorkerTests(AioHTTPTestCase):
 
     def test_connection_rejected(self):
         """Worker tries to connect, server returns 500."""
-        self.server_return_error = HTTPInternalServerError
+        self.server_config.response_error = HTTPInternalServerError
 
         with self.assertRaisesRegex(SystemExit, '7'):
             self.setup_worker(connect=True)
@@ -315,53 +287,108 @@ class WorkerTests(AioHTTPTestCase):
             self.stderr.read_all(), r'Trying to reconnect in \d+ seconds\n'
         )
 
-    def test_process_message_connected(self):
+    @unittest_run_loop
+    async def test_process_message_connected(self):
         """Worker._process_message marks Worker as connected."""
         self.setup_worker(self.config)
         self.assertFalse(self.worker._connected)
 
         msg = WSMessage(WSMsgType.TEXT, '{"msg": "connected"}', None)
 
-        message_processed = self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg)
 
         self.assertTrue(message_processed)
         self.assertTrue(self.worker._connected)
 
-    def test_process_message_invalid_msg(self):
+    @unittest_run_loop
+    async def test_process_message_dynamic_metadata_request(self):
+        """Worker receives a request to send the dynamic metadata and is sent"""
+        tasks_metadata = {
+            'sbuild:version': 1,
+            'sbuild:chroots': 'chroot:unstable-amd64-sbuild',
+        }
+
+        patcher = mock.patch('debusine.tasks.Task.analyze_worker_all_tasks')
+        mocked_function = patcher.start()
+        mocked_function.return_value = tasks_metadata
+        self.addCleanup(patcher.stop)
+
+        self.setup_valid_token()
+        self.server_config.server_request_dynamic_metadata = True
+
+        # No request to any URL...
+        self.assertIsNone(self.server_latest_request)
+
+        self.setup_worker()
+        await self.worker.connect()
+
+        self.assertTrue(self.worker._connected)
+
+        self.assertDictContainsSubset(
+            self.server_latest_request.json_content, Worker._system_metadata()
+        )
+
+        self.assertDictContainsSubset(
+            self.server_latest_request.json_content, tasks_metadata
+        )
+
+        self.assertTrue(self.server_latest_request.is_authenticated)
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
+        )
+
+    def test_system_metadata(self):
+        """Worker._system_metadata() return valid system metadata"""
+        total_physical_memory = system_information.total_physical_memory()
+        cpu_count = system_information.cpu_count()
+
+        self.assertEqual(
+            Worker._system_metadata(),
+            {
+                'system:cpu_count': cpu_count,
+                'system:total_physical_memory': total_physical_memory,
+            },
+        )
+
+    @unittest_run_loop
+    async def test_process_message_invalid_msg(self):
         """Worker._process_message returns False."""
         msg = WSMessage(WSMsgType.TEXT, '{"msg": "something"}', None)
 
         self.setup_worker()
 
-        message_processed = self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
-    def test_process_message_txt_without_msg_key(self):
+    @unittest_run_loop
+    async def test_process_message_txt_without_msg_key(self):
         """Worker._process_message returns False for."""
         msg = WSMessage(WSMsgType.TEXT, '{"foo": "bar"}', None)
         self.setup_worker()
 
-        message_processed = self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
-    def test_process_message_non_text_type(self):
+    @unittest_run_loop
+    async def test_process_message_non_text_type(self):
         """Worker._process_message returns False for non-text type."""
         msg = WSMessage(WSMsgType.PING, None, None)
         self.setup_worker()
 
-        message_processed = self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
-    def test_process_message_invalid_msg_type(self):
+    @unittest_run_loop
+    async def test_process_message_invalid_msg_type(self):
         """Worker._process_message return False for an invalid message type."""
         msg = 'Something not an instance of WMessage'
 
         self.setup_worker()
 
-        message_processed = self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
@@ -370,13 +397,14 @@ class WorkerTests(AioHTTPTestCase):
             "instance of <class 'aiohttp.http_websocket.WSMessage'>\n"
         )
 
-    def test_process_message_invalid_json(self):
+    @unittest_run_loop
+    async def test_process_message_invalid_json(self):
         """Worker._process_message return False if the JSON is invalid."""
         msg = WSMessage(WSMsgType.TEXT, '{[', None)
 
         self.setup_worker()
 
-        message_processed = self.worker._process_message(msg)
+        message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
@@ -428,3 +456,70 @@ class WorkerTests(AioHTTPTestCase):
         with mock.patch("debusine.worker.__main__.Worker.main") as mocked_main:
             main([])
             mocked_main.assert_awaited_once()
+
+    @unittest_run_loop
+    async def test_make_http_request_raise_path_must_be_absolute(self):
+        """Worker._make_http_request raise exception for relative paths"""
+        self.setup_worker()
+
+        with self.assertRaisesRegex(ValueError, 'Path must be absolute'):
+            self.worker._make_http_request('PUT', 'api/endpoint')
+
+    @unittest_run_loop
+    async def test_make_http_request_raise_invalid_method(self):
+        """Worker._make_http_request raise exception for unknown HTTP methods"""
+        self.setup_worker()
+
+        with self.assertRaisesRegex(
+            ValueError, 'Method must be one of: PUT, POST'
+        ):
+            self.worker._make_http_request('connect', '/api/endpoint')
+
+    async def setup_for_make_http_request(self):
+        """Set up self.worker to be able to make HTTP requests"""
+        self.setup_worker(self.config)
+
+        self.worker._ensure_load_config()
+
+    async def assert_http_request(self, method, include_token):
+        """
+        Assert that Worker._make_http_request sends the data and token
+
+        @method: HTTP method used for the test
+        @include_token: includes the token in the headers or not
+        """
+        data = {'key': 'data'}
+
+        if include_token:
+            self.setup_valid_token()
+
+        await self.setup_for_make_http_request()
+
+        await self.worker._make_http_request(
+            method, '/collect_request_information/', json=data
+        )
+
+        self.assertEqual(
+            'token' in self.server_latest_request.headers, include_token
+        )
+        self.assertEqual(self.server_latest_request.json_content, data)
+
+        # Avoid "ResourceWarning: Unclosed client session..." if a test
+        # after this one set a new self.worker (and this one might get
+        # destroyed without awaiting for it)
+        # (in other cases this is done in self.tearDownAsync() / Worker.main())
+        await self.worker.close()
+
+    @unittest_run_loop
+    async def test_make_http_requests_with_token(self):
+        """Worker._make_http_request makes the request with token"""
+        for method in ('PUT', 'POST'):
+            with self.subTest(method=method):
+                await self.assert_http_request(method, include_token=True)
+
+    @unittest_run_loop
+    async def test_make_http_request_without_token(self):
+        """Worker._make_http_request makes the request without token"""
+        for method in ('PUT', 'POST'):
+            with self.subTest(method=method):
+                await self.assert_http_request(method, include_token=False)

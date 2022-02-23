@@ -110,6 +110,25 @@ class Task:
             version_key_name: self.TASK_VERSION,
         }
 
+    @classmethod
+    def analyze_worker_all_tasks(cls):
+        """
+        Return dictionary with metadata for each task in Task._sub_tasks
+
+        Subclasses of Task get registered in Task._sub_tasks. Return
+        a dictionary with the metadata of each of the subtasks.
+
+        This method is executed in the worker when submitting the dynamic
+        metadata.
+        """
+        metadata = {}
+
+        for task_class in cls._sub_tasks.values():
+            task = task_class()
+            metadata.update(task.analyze_worker())
+
+        return metadata
+
     def can_run_on(self, worker_metadata: dict) -> bool:
         """
         Check if the specified worker can run the task.

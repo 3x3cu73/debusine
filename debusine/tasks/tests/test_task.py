@@ -9,6 +9,7 @@
 """Unit tests for the base Task class"""
 
 import unittest
+from unittest import mock
 
 from debusine.tasks import Task, TaskConfigError
 from debusine.tasks.sbuild import Sbuild
@@ -93,6 +94,24 @@ class BaseTaskTests(unittest.TestCase):
         """analyze_worker() reports a task version"""
         metadata = self.task2.analyze_worker()
         self.assertEqual(metadata["testtask2:version"], 1)
+
+    def test_analyze_worker_all_tasks(self):
+        """analyze_worker_all_tasks() reports results for each available task"""
+        patcher = mock.patch.object(
+            Task, '_sub_tasks', new={'task': TestTask, 'task2': TestTask2}
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        metadata = self.task.analyze_worker_all_tasks()
+
+        self.assertEqual(
+            metadata,
+            self.task2.analyze_worker() | self.task.analyze_worker(),
+        )
+
+        # Assert that metadata contains data
+        self.assertNotEqual(metadata, {})
 
     def test_execute(self):
         """Ensure execute raises NotImplementedError"""
