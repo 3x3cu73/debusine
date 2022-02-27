@@ -103,12 +103,12 @@ class Worker:
 
     def _get_config_general_debusine_url(self):
         """
-        Return self.config['General']['debusine_url'] or raise exception.
+        Return self.config['General']['debusine-url'] or raise exception.
 
         The exception raised is WorkerConfigurationError.
         """
         try:
-            url = self._config.get("General", "debusine_url")
+            url = self._config.get("General", "debusine-url")
         except configparser.NoSectionError:
             self._fail(
                 f'Missing required section "General" in the configuration file '
@@ -117,7 +117,7 @@ class Worker:
             )
         except configparser.NoOptionError:
             self._fail(
-                f'Missing required key "debusine_url" in General section '
+                f'Missing required key "debusine-url" in General section '
                 f'in the configuration file '
                 f'({self._config.active_configuration_file})',
                 exit_code=2,

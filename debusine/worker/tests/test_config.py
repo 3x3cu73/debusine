@@ -9,7 +9,6 @@
 
 """Test for the Config class."""
 import contextlib
-import io
 import os
 import tempfile
 import unittest
@@ -17,26 +16,15 @@ from configparser import ConfigParser
 from pathlib import Path
 from unittest import mock
 
+from debusine.test import StringIOAutoRewind
 from debusine.worker.config import ConfigHandler
 
 
-class StringIOAutoRewind(io.StringIO):
-    """Add functionality to io.StringIO to facilitate reading the output."""
-
-    def read_all(self, *args, **kwargs):
-        """Return all the contents."""
-        old_position = self.tell()
-        self.seek(0)
-        contents = super().read(*args, **kwargs)
-        self.seek(old_position)
-        return contents
-
-
 class ConfigHandlerTests(unittest.TestCase):
-    """Test of ConfigHandler class."""
+    """Tests for ConfigHandler class."""
 
     def setUp(self):
-        """Set up TestConfigHandler."""
+        """Set up ConfigHandlerTests."""
         self.stderr = StringIOAutoRewind()
 
     def test_get_key_succeeds(self):
@@ -44,11 +32,11 @@ class ConfigHandlerTests(unittest.TestCase):
         debusine_url = 'http://localhost'
 
         with self.configuration_temp_directory(
-            {'debusine_url': debusine_url}
+            {'debusine-url': debusine_url}
         ) as config_dir:
             config_handler = self.build_config_handler(directories=[config_dir])
 
-            read_debusine_url = config_handler['General']['debusine_url']
+            read_debusine_url = config_handler['General']['debusine-url']
 
             self.assertEqual(read_debusine_url, debusine_url)
 
@@ -76,8 +64,8 @@ class ConfigHandlerTests(unittest.TestCase):
         with self.configuration_temp_directory({}) as config_dir:
             config_handler = self.build_config_handler(directories=[config_dir])
 
-            with self.assertRaisesRegex(KeyError, 'debusine_url'):
-                config_handler['General']['debusine_url']
+            with self.assertRaisesRegex(KeyError, 'debusine-url'):
+                config_handler['General']['debusine-url']
 
             self.assertEqual(self.stderr.read_all(), '')
 
@@ -86,7 +74,9 @@ class ConfigHandlerTests(unittest.TestCase):
 
         The force_directory exists.
         """
-        with tempfile.TemporaryDirectory() as temp_directory:
+        with tempfile.TemporaryDirectory(
+            prefix='debusine-test_worker_config-'
+        ) as temp_directory:
             config = self.build_config_handler(directories=[temp_directory])
 
             selected_directory = config._choose_directory(

@@ -23,11 +23,10 @@ from aiohttp.web_exceptions import (
 
 from yarl import URL
 
-from debusine.test import TestHelpersMixin
+from debusine.test import StringIOAutoRewind, TestHelpersMixin
 from debusine.worker import Worker, system_information
 from debusine.worker.__main__ import main
 from debusine.worker.tests import server
-from debusine.worker.tests.test_config import StringIOAutoRewind
 from debusine.worker.tests.utils import temp_configuration
 
 
@@ -44,7 +43,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.debusine_url = str(self.server.make_url(''))
 
         self.config, self.config_temp_directory = temp_configuration(
-            {'debusine_url': self.debusine_url}
+            {'debusine-url': self.debusine_url}
         )
 
     def tearDown(self):
@@ -420,7 +419,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         shutil.rmtree(config_temp_directory)
 
         self.assert_stderr_equal(
-            f'Missing required key "debusine_url" in General '
+            f'Missing required key "debusine-url" in General '
             f'section in the configuration file '
             f'({config.active_configuration_file})\n'
         )

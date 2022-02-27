@@ -7,7 +7,7 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Common test-helper code"""
-
+import io
 from unittest.util import safe_repr
 
 
@@ -43,3 +43,15 @@ class TestHelpersMixin:
             )
 
             raise self.failureException(msg)
+
+
+class StringIOAutoRewind(io.StringIO):
+    """Add functionality to io.StringIO to facilitate reading the output."""
+
+    def read_all(self, *args, **kwargs):
+        """Return all the contents."""
+        old_position = self.tell()
+        self.seek(0)
+        contents = super().read(*args, **kwargs)
+        self.seek(old_position)
+        return contents
