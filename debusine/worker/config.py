@@ -83,7 +83,7 @@ class ConfigHandler(ConfigParser):
                 f'Permission too open for {file_path}. '
                 f'Make sure that the file is not accessible by '
                 f'group or others',
-                exit_code=2,
+                exit_code=3,
             )
 
     def write_token(self, token):
@@ -91,7 +91,7 @@ class ConfigHandler(ConfigParser):
         try:
             fd = os.open(self._token_file, os.O_WRONLY | os.O_CREAT, mode=0o600)
         except OSError as exc:
-            self._fail(f'Cannot open token file: {exc}', exit_code=1)
+            self._fail(f'Cannot open token file: {exc}', exit_code=3)
 
         os.write(fd, token.encode('utf-8'))
         os.close(fd)

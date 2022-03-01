@@ -200,7 +200,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
             config = self.build_config_handler(directories=[temp_directory])
 
-            with self.assertRaisesRegex(SystemExit, '2'):
+            with self.assertRaisesRegex(SystemExit, '3'):
                 config.read_token()
 
             self.assertEqual(
@@ -231,7 +231,7 @@ class ConfigHandlerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_directory:
             config = self.build_config_handler(directories=[temp_directory])
 
-        with self.assertRaisesRegex(SystemExit, '1'):
+        with self.assertRaisesRegex(SystemExit, '3'):
             # it fails because temp_directory has already been deleted
             config.write_token('some-random-token')
 
