@@ -31,9 +31,9 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 choices=[
                     ("", ""),
-                    ("Success", "Success"),
-                    ("Failure", "Failure"),
-                    ("Error", "Error"),
+                    ("success", "Success"),
+                    ("failure", "Failure"),
+                    ("error", "Error"),
                 ],
                 default="",
                 editable=False,
@@ -50,12 +50,12 @@ class Migration(migrations.Migration):
             name="state",
             field=models.CharField(
                 choices=[
-                    ("Pending", "Pending"),
-                    ("Running", "Running"),
-                    ("Completed", "Completed"),
-                    ("Aborted", "Aborted"),
+                    ("pending", "Pending"),
+                    ("running", "Running"),
+                    ("completed", "Completed"),
+                    ("aborted", "Aborted"),
                 ],
-                default="Pending",
+                default="pending",
                 editable=False,
                 max_length=9,
             ),
