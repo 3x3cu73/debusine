@@ -11,7 +11,7 @@
 import json
 import secrets
 
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -94,20 +94,43 @@ class RegisterViewTests(TestCase):
         self.assertFalse(Worker.objects.filter(name='worker-lan').exists())
 
 
-class GetNextWorkRequestViewTests(TestCase):
+class WorkRequestMixin:
+    """Helper methods for tests with WorkRequest as response"""
+
+    def check_response_for_work_request(
+        self, response: HttpResponse, work_request: WorkRequest
+    ):
+        """Ensure the json data corresponds to the supplied work request"""
+
+        def _timestamp(ts):
+            if ts is None:
+                return None
+            return ts.isoformat().replace("+00:00", "Z")
+
+        self.assertEqual(
+            response.json(),
+            {
+                'id': work_request.pk,
+                'task_name': work_request.task_name,
+                'created_at': _timestamp(work_request.created_at),
+                'started_at': _timestamp(work_request.started_at),
+                'completed_at': _timestamp(work_request.completed_at),
+                'duration': None,  # TODO: needs to be added on work_request
+                'worker': work_request.worker_id,
+                'task_data': work_request.task_data,
+                'state': work_request.state,
+                'result': work_request.result,
+            },
+        )
+
+
+class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
     """Tests for WorkRequestView"""
 
     def setUp(self):
         """Set up common data"""
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", Token.objects.create()
-        )
-
-    def test_check_permissions(self):
-        """Only authenticated requests are processed by the view"""
-        self.assertIn(
-            IsWorkerAuthenticated,
-            GetNextWorkRequestView.permission_classes,
         )
 
     def create_work_request(self, state, created_at):
@@ -126,6 +149,13 @@ class GetNextWorkRequestViewTests(TestCase):
         work_request.save()
 
         return work_request
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view"""
+        self.assertIn(
+            IsWorkerAuthenticated,
+            GetNextWorkRequestView.permission_classes,
+        )
 
     def test_get_running_work_request(self):
         """Assert worker can get a WorkRequest"""
@@ -149,26 +179,10 @@ class GetNextWorkRequestViewTests(TestCase):
 
         # Assert that we got the WorkRequest running
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            response.json(),
-            {
-                'id': work_request_running.pk,
-                'task_name': 'sbuild',
-                'created_at': '2022-01-05T11:14:22.242178Z',
-                'started_at': None,
-                'completed_at': None,
-                'duration': None,
-                'worker': work_request_running.worker_id,
-                'task_data': work_request_running.task_data,
-                'state': 'Running',
-                'result': '',
-            },
-        )
+        self.check_response_for_work_request(response, work_request_running)
 
     def test_get_older_pending(self):
         """View return the older pending work request"""
-        task_data = {'to_be_written': 'something', 'architecture': 'test'}
-
         # Create WorkRequest pending
         work_request_pending_01 = self.create_work_request(
             WorkRequest.States.PENDING,
@@ -185,21 +199,7 @@ class GetNextWorkRequestViewTests(TestCase):
             HTTP_TOKEN=self.worker.token.key,
         )
 
-        self.assertEqual(
-            response.json(),
-            {
-                'id': work_request_pending_01.pk,
-                'task_name': 'sbuild',
-                'started_at': None,
-                'created_at': '2022-01-05T10:13:20.204242Z',
-                'completed_at': None,
-                'duration': None,
-                'worker': work_request_pending_01.worker_id,
-                'task_data': task_data,
-                'state': 'Pending',
-                'result': '',
-            },
-        )
+        self.check_response_for_work_request(response, work_request_pending_01)
 
         # Update created_at to test the order returned by the view
         work_request_pending_02.created_at = datetime(
@@ -213,21 +213,7 @@ class GetNextWorkRequestViewTests(TestCase):
             HTTP_TOKEN=self.worker.token.key,
         )
 
-        self.assertEqual(
-            response.json(),
-            {
-                'id': work_request_pending_02.pk,
-                'task_name': 'sbuild',
-                'started_at': None,
-                'created_at': '2022-01-05T10:12:20.204242Z',
-                'completed_at': None,
-                'duration': None,
-                'worker': work_request_pending_02.worker_id,
-                'task_data': task_data,
-                'state': 'Pending',
-                'result': '',
-            },
-        )
+        self.check_response_for_work_request(response, work_request_pending_02)
 
     def test_get_no_work_request(self):
         """Assert debusine sends HTTP 204 when nothing assigned to the Worker"""
@@ -247,7 +233,7 @@ class GetNextWorkRequestViewTests(TestCase):
         )
 
 
-class WorkRequestViewTests(TestCase):
+class WorkRequestViewTests(TestCase, WorkRequestMixin):
     """Tests for WorkRequestView class"""
 
     def setUp(self):
@@ -312,21 +298,7 @@ class WorkRequestViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            response.json(),
-            {
-                'id': self.work_request_01.pk,
-                'completed_at': None,
-                'created_at': '2022-02-22T16:31:24.242244Z',
-                'duration': None,
-                'worker': self.worker_01.id,
-                'result': '',
-                'started_at': None,
-                'state': 'Pending',
-                'task_data': {'architecture': 'amd64'},
-                'task_name': 'sbuild',
-            },
-        )
+        self.check_response_for_work_request(response, self.work_request_01)
 
 
 class UpdateWorkRequestAsCompletedTests(TestCase):
