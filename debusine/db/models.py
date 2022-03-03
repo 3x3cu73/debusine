@@ -392,16 +392,16 @@ class WorkRequest(models.Model):
     objects = WorkRequestManager()
 
     class States(models.TextChoices):
-        PENDING = "Pending", _("Pending")
-        RUNNING = "Running", _("Running")
-        COMPLETED = "Completed", _("Completed")
-        ABORTED = "Aborted", _("Aborted")
+        PENDING = "pending", _("Pending")
+        RUNNING = "running", _("Running")
+        COMPLETED = "completed", _("Completed")
+        ABORTED = "aborted", _("Aborted")
 
     class Results(models.TextChoices):
         NONE = "", ""
-        SUCCESS = "Success", _("Success")
-        FAILURE = "Failure", _("Failure")
-        ERROR = "Error", _("Error")
+        SUCCESS = "success", _("Success")
+        FAILURE = "failure", _("Failure")
+        ERROR = "error", _("Error")
 
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(blank=True, null=True)

@@ -102,14 +102,14 @@ class WorkRequestCompletedSerializerTests(TestCase):
     """Test for WorkRequestCompletedSerializer class"""
 
     def test_accept_success(self):
-        """Serializer accept {"result": "Success" }"""
+        """Serializer accept {"result": "success" }"""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
-            data={'result': 'Success'}
+            data={'result': 'success'}
         )
         self.assertTrue(work_request_completed_serializer.is_valid())
         self.assertEqual(
             work_request_completed_serializer.validated_data['result'],
-            'Success',
+            'success',
         )
 
     def test_not_accept_unknown_result(self):
