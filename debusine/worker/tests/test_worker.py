@@ -9,6 +9,7 @@
 
 """Test for the Worker."""
 import asyncio
+import io
 import shutil
 import socket
 from unittest import mock
@@ -23,7 +24,7 @@ from aiohttp.web_exceptions import (
 
 from yarl import URL
 
-from debusine.test import StringIOAutoRewind, TestHelpersMixin
+from debusine.test import TestHelpersMixin
 from debusine.worker import Worker, system_information
 from debusine.worker.__main__ import main
 from debusine.worker.tests import server
@@ -38,7 +39,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         super().setUp()
         self.worker = None
 
-        self.stderr = StringIOAutoRewind()
+        self.stderr = io.StringIO()
 
         self.debusine_url = str(self.server.make_url(''))
 
@@ -89,7 +90,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def assert_stderr_equal(self, text):
         """Assert that self.stderr.read_all() is equal to text."""
-        self.assertEqual(self.stderr.read_all(), text)
+        self.assertEqual(self.stderr.getvalue(), text)
 
     @staticmethod
     def async_run(coroutine):
@@ -270,7 +271,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # Assert that it tried three times to connect
         # The first one Work._wait_before_reconnect wasn't called, then
         # twice before Work._wait_before_reconnect returns None twice
-        self.assertEqual(self.stderr.read_all().count('Error connecting:'), 3)
+        self.assertEqual(self.stderr.getvalue().count('Error connecting:'), 3)
 
         # It's called three times: twice return None and once raises
         # and exception because side_effect=[None, None]
@@ -283,7 +284,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.worker._wait_before_reconnect(sleep=lambda x: None)
 
         self.assertRegex(
-            self.stderr.read_all(), r'Trying to reconnect in \d+ seconds\n'
+            self.stderr.getvalue(), r'Trying to reconnect in \d+ seconds\n'
         )
 
     @unittest_run_loop

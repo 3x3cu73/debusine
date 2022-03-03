@@ -9,6 +9,7 @@
 
 """Test for the Config class."""
 import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -16,7 +17,6 @@ from configparser import ConfigParser
 from pathlib import Path
 from unittest import mock
 
-from debusine.test import StringIOAutoRewind
 from debusine.worker.config import ConfigHandler
 
 
@@ -25,7 +25,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
     def setUp(self):
         """Set up ConfigHandlerTests."""
-        self.stderr = StringIOAutoRewind()
+        self.stderr = io.StringIO()
 
     def test_get_key_succeeds(self):
         """ConfigHandler.get_key returns the value of a key."""
@@ -40,7 +40,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
             self.assertEqual(read_debusine_url, debusine_url)
 
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_get_key_missing_section(self):
         """ConfigHandler.get_key with a non-existing section aborts.
@@ -53,7 +53,7 @@ class ConfigHandlerTests(unittest.TestCase):
             with self.assertRaisesRegex(KeyError, 'A non existing section'):
                 config_handler['A non existing section']
 
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_get_key_missing_key(self):
         """
@@ -67,7 +67,7 @@ class ConfigHandlerTests(unittest.TestCase):
             with self.assertRaisesRegex(KeyError, 'debusine-url'):
                 config_handler['General']['debusine-url']
 
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_choose_from_force_directory_succeeds(self):
         """ConfigHandler._choose_directory returns the force directory.
@@ -85,7 +85,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
             self.assertEqual(temp_directory, selected_directory)
 
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_choose_from_force_directory_fails(self):
         """
@@ -102,7 +102,7 @@ class ConfigHandlerTests(unittest.TestCase):
         self.assertEqual(
             f"Configuration directory cannot "
             f"be found in: ['{directory}']\n",
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
         )
 
     def test_choose_from_default_directories_fails(self):
@@ -122,7 +122,7 @@ class ConfigHandlerTests(unittest.TestCase):
         self.assertEqual(
             f"Configuration directory cannot be found in: "
             f"['{directory}']\n",
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
         )
 
     def test_choose_from_default_directories_succeeds(self):
@@ -144,7 +144,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
             self.assertEqual(temp_directory, config._configuration_directory)
 
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_read_token_succeeds(self):
         """ConfigHandler.read_token() returns the token."""
@@ -159,7 +159,7 @@ class ConfigHandlerTests(unittest.TestCase):
             read_token = config.read_token()
 
             self.assertEqual(token, read_token)
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_read_token_strip_new_line(self):
         """
@@ -178,7 +178,7 @@ class ConfigHandlerTests(unittest.TestCase):
             read_token = config.read_token()
 
             self.assertEqual(read_token, token)
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_read_token_file_does_not_exist(self):
         """ConfigHandler.read_token returns None for non-existing file."""
@@ -187,7 +187,7 @@ class ConfigHandlerTests(unittest.TestCase):
             token = config.read_token()
             self.assertIsNone(token)
 
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_read_token_too_open_fails(self):
         """ConfigHandler.read_token aborts: too open permissions."""
@@ -207,7 +207,7 @@ class ConfigHandlerTests(unittest.TestCase):
                 f'Permission too open for {token_file.name}. '
                 f'Make sure that the file is not accessible '
                 f'by group or others\n',
-                self.stderr.read_all(),
+                self.stderr.getvalue(),
             )
 
     def test_write_token_succeeds(self):
@@ -224,7 +224,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
             config._file_permissions_are_restricted_or_fail(token_file)
 
-            self.assertEqual(self.stderr.read_all(), '')
+            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_write_token_failure(self):
         """ConfigHandler.write_token cannot write to the token file."""
@@ -239,7 +239,7 @@ class ConfigHandlerTests(unittest.TestCase):
         self.assertEqual(
             f"Cannot open token file: [Errno 2] "
             f"No such file or directory: '{token_file}'\n",
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
         )
 
     def build_config_handler(self, **kwargs):

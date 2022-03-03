@@ -8,13 +8,13 @@
 # contained in the LICENSE file.
 
 """Test for the Config class."""
+import io
 import tempfile
 import unittest
 from configparser import ConfigParser
 from pathlib import Path
 
 from debusine.client.config import ConfigHandler
-from debusine.test import StringIOAutoRewind
 
 
 class ConfigHandlerTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
     def setUp(self):
         """Set up ConfigHandlerTests."""
-        self.stderr = StringIOAutoRewind()
+        self.stderr = io.StringIO()
 
     @staticmethod
     def valid_configuration():
@@ -75,7 +75,7 @@ class ConfigHandlerTests(unittest.TestCase):
             config.default_server_name()
 
         self.assertEqual(
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
             f'[General] section and default-server key must exist in '
             f'{config._config_file_path} to use the default server. Add '
             f'them or specify the server in the command line.\n',
@@ -92,7 +92,7 @@ class ConfigHandlerTests(unittest.TestCase):
             config.default_server_name()
 
         self.assertEqual(
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
             f'default-server key must exist in [General] in '
             f'{config._config_file_path} . Add it or specify the server'
             f' in the command line.\n',
@@ -109,7 +109,7 @@ class ConfigHandlerTests(unittest.TestCase):
             config.default_server_configuration()
 
         self.assertEqual(
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
             '[server:does-not-exist] section not found in '
             f'{config._config_file_path} .\n',
         )
@@ -142,7 +142,7 @@ class ConfigHandlerTests(unittest.TestCase):
             config.server_configuration('does-not-exist')
 
         self.assertEqual(
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
             f'[server:does-not-exist] section not found '
             f'in {config._config_file_path} .\n',
         )
@@ -158,7 +158,7 @@ class ConfigHandlerTests(unittest.TestCase):
             config.server_configuration('incomplete-server')
 
         self.assertEqual(
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
             'Missing required keys in the section '
             '[server:incomplete-server]: token, url in '
             f'{config._config_file_path} .\n',
@@ -176,7 +176,7 @@ class ConfigHandlerTests(unittest.TestCase):
             config.server_configuration('debian')
 
         self.assertEqual(
-            self.stderr.read_all(),
+            self.stderr.getvalue(),
             'Invalid keys in the section '
             '[server:debian]: port, priority in '
             f'{config._config_file_path} .\n',
