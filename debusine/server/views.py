@@ -10,6 +10,7 @@
 """Views for the server application."""
 
 import logging
+from functools import lru_cache
 
 from rest_framework import status, views
 from rest_framework.permissions import BasePermission
@@ -25,26 +26,40 @@ from debusine.server.serializers import (
 logger = logging.getLogger(__name__)
 
 
-class IsWorkerAuthenticated(BasePermission):
-    """Allows access only to requests that passed a Token"""
+class IsTokenAuthenticated(BasePermission):
+    """Allows access only to requests with a valid Token"""
 
-    def has_permission(self, request, view):
-        """
-        Return True if the request is authenticated with a Token.
-
-        The Token must exist in the database and have a Worker.
-        """
+    @lru_cache(1)
+    def token(self, request):
+        """Return the token or None (if no token header or not found in DB)"""
         token_key = request.headers.get('token')
 
         if token_key is None:
-            return False
+            return None
 
         token = Token.objects.get_token_or_none(token_key=token_key)
 
-        if token is None:
+        return token
+
+    def has_permission(self, request, view):
+        """Return True if the request is authenticated with a Token"""
+        return self.token(request) is not None
+
+
+class IsWorkerAuthenticated(IsTokenAuthenticated):
+    """Allows access only to requests with a valid Token and with a Worker"""
+
+    def has_permission(self, request, view):
+        """
+        Return True if the request is an authenticated worker
+
+        The Token must exist in the database and have a Worker.
+        """
+        if super().has_permission(request, view) is False:
+            # No token authenticated: no Worker Authenticated
             return False
 
-        if not hasattr(token, 'worker'):
+        if not hasattr(self.token(request), 'worker'):
             # The Token doesn't have a worker associated
             return False
 
@@ -100,17 +115,39 @@ class GetNextWorkRequestView(views.APIView):
         return Response(content, status=status_code)
 
 
+class WorkRequestView(views.APIView):
+    """View used by the debusine client to get information of a WorkRequest"""
+
+    permission_classes = [IsTokenAuthenticated]
+
+    def get(self, request, work_request_id: int):
+        """Return status information for WorkRequest or unauthorized"""
+        token_key = request.headers['token']
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        work_request = WorkRequest.objects.get(pk=work_request_id)
+
+        if work_request.worker == worker:
+            content = WorkRequestSerializer(work_request).data
+            status_code = status.HTTP_200_OK
+        else:
+            content = {'detail': 'Worker did not create the WorkRequest'}
+            status_code = status.HTTP_401_UNAUTHORIZED
+
+        return Response(content, status=status_code)
+
+
 class UpdateWorkRequestAsCompletedView(views.APIView):
     """View used by the workers to mark a task as completed"""
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def put(self, request, work_request: int):
+    def put(self, request, work_request_id: int):
         """Mark a task as completed"""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
-        work_request = WorkRequest.objects.get(pk=work_request)
+        work_request = WorkRequest.objects.get(pk=work_request_id)
 
         if work_request.worker == worker:
             work_request_completed_serializer = WorkRequestCompletedSerializer(
@@ -133,7 +170,7 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
         return Response(content, status=status_code)
 
 
-class UpdateWorkerDynamicMetadata(views.APIView):
+class UpdateWorkerDynamicMetadataView(views.APIView):
     """View used by the workers to post dynamic metadata"""
 
     permission_classes = [IsWorkerAuthenticated]

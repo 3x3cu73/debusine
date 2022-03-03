@@ -184,5 +184,9 @@ class ConfigHandlerTests(unittest.TestCase):
 
     def test_config_file_cannot_be_opened(self):
         """ConfigHandler.__init__() cannot open the file: aborts"""
+        stderr = io.StringIO()
         with self.assertRaisesRegex(SystemExit, '2'):
-            ConfigHandler(config_file_path='/tmp/does_not_exist101001.ini')
+            ConfigHandler(
+                config_file_path='/tmp/does_not_exist101001.ini',
+                stderr=stderr,
+            )

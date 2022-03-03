@@ -9,9 +9,12 @@
 
 """Tests for serializers."""
 
+from datetime import datetime
 from unittest import TestCase
 
-from debusine.db.models import WorkRequest
+import pytz
+
+from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
@@ -19,27 +22,68 @@ from debusine.server.serializers import (
 )
 
 
-class WorkerRequestSerializerTests(TestCase):
+class WorkRequestSerializerTests(TestCase):
     """Tests for WorkRequestSerializer"""
 
+    def setUp(self):
+        """Initialize test"""
+        token = Token.objects.create()
+
+        worker = Worker.objects.create_with_fqdn('worker.lan', token)
+
+        self.work_request = WorkRequest(
+            started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, pytz.UTC),
+            completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, pytz.UTC),
+            state=WorkRequest.States.COMPLETED,
+            result=WorkRequest.Results.SUCCESS,
+            worker=worker,
+            task_name='sbuild',
+            task_data={'arch': 'x64'},
+        )
+
+        self.work_request_serializer = WorkRequestSerializer(self.work_request)
+
     def test_expected_fields(self):
-        """Assert expected fields are defined in the serializer"""
-        work_request = WorkRequest()
-
-        work_request_serializer = WorkRequestSerializer(work_request)
-        data = work_request_serializer.data
-
+        """Serializer returns the expected fields"""
         self.assertEqual(
-            set(data.keys()),
+            set(self.work_request_serializer.data.keys()),
             {
-                'pk',
-                'task_name',
-                'created_at',
-                'worker',
-                'task_data',
+                'id',
                 'state',
+                'worker',
+                'created_at',
+                'started_at',
+                'completed_at',
+                'duration',
+                'task_name',
+                'task_data',
                 'result',
             },
+        )
+
+    def test_get_duration(self):
+        """get_duration() returns the correct duration"""
+        duration = self.work_request.completed_at - self.work_request.started_at
+
+        self.assertEqual(
+            self.work_request_serializer.get_duration(self.work_request),
+            duration.seconds,
+        )
+
+    def test_get_duration_is_none_completed_at_is_none(self):
+        """get_duration() returns None because completed_at is None"""
+        self.work_request.completed_at = None
+
+        self.assertIsNone(
+            self.work_request_serializer.get_duration(self.work_request)
+        )
+
+    def test_get_duration_is_none_started_at_is_none(self):
+        """get_duration() returns None because started_at is None"""
+        self.work_request.started_at = None
+
+        self.assertIsNone(
+            self.work_request_serializer.get_duration(self.work_request)
         )
 
 

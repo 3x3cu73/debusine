@@ -24,9 +24,11 @@ from rest_framework import status
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.views import (
     GetNextWorkRequestView,
+    IsTokenAuthenticated,
     IsWorkerAuthenticated,
     UpdateWorkRequestAsCompletedView,
-    UpdateWorkerDynamicMetadata,
+    UpdateWorkerDynamicMetadataView,
+    WorkRequestView,
 )
 
 
@@ -150,9 +152,12 @@ class GetNextWorkRequestViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                'pk': work_request_running.pk,
+                'id': work_request_running.pk,
                 'task_name': 'sbuild',
                 'created_at': '2022-01-05T11:14:22.242178Z',
+                'started_at': None,
+                'completed_at': None,
+                'duration': None,
                 'worker': work_request_running.worker_id,
                 'task_data': work_request_running.task_data,
                 'state': 'Running',
@@ -183,9 +188,12 @@ class GetNextWorkRequestViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                'pk': work_request_pending_01.pk,
+                'id': work_request_pending_01.pk,
                 'task_name': 'sbuild',
+                'started_at': None,
                 'created_at': '2022-01-05T10:13:20.204242Z',
+                'completed_at': None,
+                'duration': None,
                 'worker': work_request_pending_01.worker_id,
                 'task_data': task_data,
                 'state': 'Pending',
@@ -208,9 +216,12 @@ class GetNextWorkRequestViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                'pk': work_request_pending_02.pk,
+                'id': work_request_pending_02.pk,
                 'task_name': 'sbuild',
+                'started_at': None,
                 'created_at': '2022-01-05T10:12:20.204242Z',
+                'completed_at': None,
+                'duration': None,
                 'worker': work_request_pending_02.worker_id,
                 'task_data': task_data,
                 'state': 'Pending',
@@ -233,6 +244,88 @@ class GetNextWorkRequestViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {'detail': 'Authentication credentials were not provided.'},
+        )
+
+
+class WorkRequestViewTests(TestCase):
+    """Tests for WorkRequestView class"""
+
+    def setUp(self):
+        """Set up common data"""
+        self.worker_01 = Worker.objects.create_with_fqdn(
+            "worker-01", Token.objects.create()
+        )
+
+        self.work_request_01 = WorkRequest.objects.create(
+            worker=self.worker_01,
+            task_name='sbuild',
+            task_data={'architecture': 'amd64'},
+            state=WorkRequest.States.PENDING,
+        )
+        self.work_request_01.created_at = datetime(
+            2022, 2, 22, 16, 31, 24, 242244, pytz.UTC
+        )
+        self.work_request_01.save()
+
+        self.worker_02 = Worker.objects.create_with_fqdn(
+            "worker-02", Token.objects.create()
+        )
+
+        self.work_request_02 = WorkRequest.objects.create(
+            worker=self.worker_02,
+            task_name='sbuild',
+            task_data={'architecture': 'amd64'},
+            state=WorkRequest.States.PENDING,
+        )
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view"""
+        self.assertIn(
+            IsTokenAuthenticated,
+            WorkRequestView.permission_classes,
+        )
+
+    def test_work_request_forbidden(self):
+        """Return HTTP 403 if the Worker did not create the WorkRequest"""
+        response = self.client.get(
+            reverse(
+                'api:work-request-detail',
+                kwargs={'work_request_id': self.work_request_01.id},
+            ),
+            HTTP_TOKEN=self.worker_02.token.key,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(
+            response.json(),
+            {'detail': 'Worker did not create the WorkRequest'},
+        )
+
+    def test_work_request_success(self):
+        """Return HTTP 200 and the correct information for the WorkRequest"""
+        response = self.client.get(
+            reverse(
+                'api:work-request-detail',
+                kwargs={'work_request_id': self.work_request_01.id},
+            ),
+            HTTP_TOKEN=self.worker_01.token.key,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {
+                'id': self.work_request_01.pk,
+                'completed_at': None,
+                'created_at': '2022-02-22T16:31:24.242244Z',
+                'duration': None,
+                'worker': self.worker_01.id,
+                'result': '',
+                'started_at': None,
+                'state': 'Pending',
+                'task_data': {'architecture': 'amd64'},
+                'task_name': 'sbuild',
+            },
         )
 
 
@@ -269,7 +362,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         response = self.client.put(
             reverse(
                 'api:work-request-completed',
-                kwargs={'work_request': self.work_request.id},
+                kwargs={'work_request_id': self.work_request.id},
             ),
             data=json.dumps({"result": result}),
             HTTP_TOKEN=self.worker.token.key,
@@ -298,7 +391,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         response = self.client.put(
             reverse(
                 'api:work-request-completed',
-                kwargs={'work_request': self.work_request.id},
+                kwargs={'work_request_id': self.work_request.id},
             ),
             data=json.dumps({"result": "something not recognised"}),
             HTTP_TOKEN=self.worker.token.key,
@@ -329,7 +422,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         response = self.client.put(
             reverse(
                 'api:work-request-completed',
-                kwargs={'work_request': another_work_request.id},
+                kwargs={'work_request_id': another_work_request.id},
             ),
             HTTP_TOKEN=self.worker.token.key,
         )
@@ -345,7 +438,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         response = self.client.get(
             reverse(
                 'api:work-request-completed',
-                kwargs={'work_request': self.work_request.id},
+                kwargs={'work_request_id': self.work_request.id},
             )
         )
         self.assertEqual(
@@ -370,7 +463,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         """Only authenticated requests are processed by the view"""
         self.assertIn(
             IsWorkerAuthenticated,
-            UpdateWorkerDynamicMetadata.permission_classes,
+            UpdateWorkerDynamicMetadataView.permission_classes,
         )
 
     def test_update_metadata_success(self):
@@ -437,4 +530,37 @@ class IsWorkerAuthenticatedTest(TestCase):
         self.request.META['HTTP_TOKEN'] = token.key
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
+        )
+
+
+class IsTokenAuthenticatedTest(TestCase):
+    """Tests for IsTokenAuthenticated"""
+
+    def setUp(self):
+        """Set up common objects"""
+        self.is_token_authenticated = IsTokenAuthenticated()
+        self.request = HttpRequest()
+
+    def test_request_with_valid_token_worker_yes_permission(self):
+        """IsTokenAuthenticated.has_permission() return True: valid token"""
+        token = Token.objects.create()
+        Worker.objects.create_with_fqdn('worker.lan', token)
+
+        self.request.META['HTTP_TOKEN'] = token.key
+
+        self.assertTrue(
+            self.is_token_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_without_token_no_permission(self):
+        """IsTokenAuthenticated.has_permission() return False: no token"""
+        self.assertFalse(
+            self.is_token_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_with_non_existing_token_no_permission(self):
+        """IsTokenAuthenticated.has_permission() return False: invalid token"""
+        self.request.META['HTTP_TOKEN'] = 'a-token-that-does-not-exist'
+        self.assertFalse(
+            self.is_token_authenticated.has_permission(self.request, None)
         )
