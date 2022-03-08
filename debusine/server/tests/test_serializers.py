@@ -61,31 +61,6 @@ class WorkRequestSerializerTests(TestCase):
             },
         )
 
-    def test_get_duration(self):
-        """get_duration() returns the correct duration"""
-        duration = self.work_request.completed_at - self.work_request.started_at
-
-        self.assertEqual(
-            self.work_request_serializer.get_duration(self.work_request),
-            duration.seconds,
-        )
-
-    def test_get_duration_is_none_completed_at_is_none(self):
-        """get_duration() returns None because completed_at is None"""
-        self.work_request.completed_at = None
-
-        self.assertIsNone(
-            self.work_request_serializer.get_duration(self.work_request)
-        )
-
-    def test_get_duration_is_none_started_at_is_none(self):
-        """get_duration() returns None because started_at is None"""
-        self.work_request.started_at = None
-
-        self.assertIsNone(
-            self.work_request_serializer.get_duration(self.work_request)
-        )
-
 
 class WorkerRegisterSerializerTests(TestCase):
     """Test for WorkerRegisterSerializer class."""

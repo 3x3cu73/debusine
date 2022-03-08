@@ -12,6 +12,7 @@
 import os
 import tempfile
 import uuid
+from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
@@ -704,3 +705,28 @@ class WorkRequestTests(TestCase):
         # Assert final state
         self.assertEqual(self.work_request.worker, worker)
         self.assertEqual(self.work_request.state, WorkRequest.States.PENDING)
+
+    def test_duration(self):
+        """duration() returns the correct duration"""
+        self.work_request.started_at = datetime(2022, 3, 7, 10, 51)
+        self.work_request.completed_at = datetime(2022, 3, 7, 10, 53)
+        duration = self.work_request.completed_at - self.work_request.started_at
+
+        self.assertEqual(
+            self.work_request.duration,
+            duration.seconds,
+        )
+
+    def test_duration_is_none_completed_at_is_none(self):
+        """duration() returns None because completed_at is None"""
+        self.work_request.started_at = datetime(2022, 3, 7, 10, 51)
+        self.work_request.completed_at = None
+
+        self.assertIsNone(self.work_request.duration)
+
+    def test_duration_is_none_started_at_is_none(self):
+        """duration() returns None because started_at is None"""
+        self.work_request.started_at = None
+        self.work_request.completed_at = datetime(2022, 3, 7, 10, 51)
+
+        self.assertIsNone(self.work_request.duration)

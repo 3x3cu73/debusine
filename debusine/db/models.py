@@ -510,3 +510,11 @@ class WorkRequest(models.Model):
         """Assign worker and save it"""
         self.worker = worker
         self.save()
+
+    @property
+    def duration(self):
+        """Return duration in seconds between started_at and completed_at"""
+        if self.started_at and self.completed_at:
+            return (self.completed_at - self.started_at).seconds
+        else:
+            return None

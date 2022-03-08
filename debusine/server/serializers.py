@@ -17,17 +17,6 @@ from debusine.db.models import WorkRequest
 class WorkRequestSerializer(serializers.ModelSerializer):
     """Serializer of a WorkRequest"""
 
-    duration = serializers.SerializerMethodField(
-        'get_duration', help_text='Seconds between started_at and completed_at'
-    )
-
-    def get_duration(self, obj):
-        """Return duration in seconds between started_at and completed_at"""
-        if obj.started_at and obj.completed_at:
-            return (obj.completed_at - obj.started_at).seconds
-        else:
-            return None
-
     class Meta:
         model = WorkRequest
         fields = [
