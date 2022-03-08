@@ -7,21 +7,17 @@ before_script:
   - apt-get -y install python3-django/bullseye-backports
   - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
   # Extra test dependencies
-  - apt-get -y install xvfb python3-pip
+  - apt-get -y install xvfb
 
 black:
   script:
-    - black --line-length 80 --skip-string-normalization --check --diff debusine/
-  # Until we have reformatted everything
-  allow_failure: true
+    - tox -q -e black
   except:
     - schedules
 
 flake8:
   script:
-    - pip3 install --upgrade flake8  # Ensure we have the latest version
-    - pip3 install flake8-import-order flake8-builtins flake8-logging-format flake8-rst-docstrings flake8-docstrings
-    - python3 -m flake8 debusine/
+    - tox -q -e flake8
   except:
     - schedules
 
@@ -33,6 +29,7 @@ unit-tests:
     - su - postgres -c "createuser -d root" || true
     - make coverage
     - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
+    - "(python3 -m coverage report | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
     - service postgresql stop || true
   coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
   artifacts:
