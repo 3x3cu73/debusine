@@ -20,20 +20,35 @@ from debusine.tasks import Task, TaskConfigError
 logger = logging.getLogger(__name__)
 
 
-@transaction.atomic()
-def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
-    """Schedule a new work request for the worker
+def _possible_to_schedule_for_worker(worker):
+    if (
+        WorkRequest.objects.running(worker=worker)
+        | WorkRequest.objects.pending(worker=worker)
+    ).exists():
+        # Worker has an already assigned work_request in pending or running:
+        # no scheduling needed
+        return False
 
-    :param Worker worker: the worker that needs a new work request to be
-      assigned.
-    :return: The assigned work request. None if no suitable work request could
-      be found.
-    :rtype: WorkRequest
-    """
     try:
         Worker.objects.select_for_update(nowait=True).get(id=worker.id)
     except django.db.DatabaseError:
         logger.debug("[SCHEDULER] Failed to lock Worker %s", worker)
+        return False
+
+    return True
+
+
+@transaction.atomic()
+def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
+    """Schedule a new work request for the worker
+
+    :param worker: the worker that needs a new work request to be
+      assigned.
+    :return: The assigned work request. None if no suitable work request could
+      be found.
+    :rtype: Optional[WorkRequest]
+    """
+    if not _possible_to_schedule_for_worker(worker):
         return
 
     worker_metadata = worker.metadata()

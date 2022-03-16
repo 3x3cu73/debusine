@@ -107,8 +107,10 @@ class GetNextWorkRequestView(views.APIView):
 
         if work_request:
             content = WorkRequestSerializer(work_request).data
+            work_request.mark_running()
             status_code = status.HTTP_200_OK
         else:
+            # There is no work request available for the worker
             content = None
             status_code = status.HTTP_204_NO_CONTENT
 

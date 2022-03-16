@@ -437,17 +437,21 @@ class WorkRequest(models.Model):
 
     def mark_running(self):
         """Worker has begun executing the task"""
-        if self.state != self.States.PENDING:
-            logger.debug(
-                "Cannot mark as running - current state %s", self.state.label
-            )
-            return False
-
         if self.worker is None:
             logger.debug(
                 "Cannot mark WorkRequest %s as running: it does not have "
                 "an assigned worker",
                 self.pk,
+            )
+            return False
+
+        if self.state == self.States.RUNNING:
+            # It was already running - nothing to do
+            return True
+
+        if self.state != self.States.PENDING:
+            logger.debug(
+                "Cannot mark as running - current state %s", self.state.label
             )
             return False
 

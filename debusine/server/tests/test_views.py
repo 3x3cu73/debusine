@@ -181,6 +181,27 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request(response, work_request_running)
 
+    def test_get_work_request_change_status(self):
+        """Get a WorkRequest change the status to running"""
+        work_request = self.create_work_request(
+            WorkRequest.States.PENDING,
+            datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
+        )
+
+        # Request
+        response = self.client.get(
+            reverse('api:get-next-work-request'),
+            HTTP_TOKEN=self.worker.token.key,
+        )
+
+        # Assert that we got the WorkRequest running
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request(response, work_request)
+
+        work_request.refresh_from_db()
+
+        self.assertEqual(work_request.state, WorkRequest.States.RUNNING)
+
     def test_get_older_pending(self):
         """View return the older pending work request"""
         # Create WorkRequest pending
@@ -191,7 +212,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
 
         work_request_pending_02 = self.create_work_request(
             WorkRequest.States.PENDING,
-            datetime(2022, 1, 5, 10, 14, 20, 204242, pytz.UTC),
+            datetime(2022, 1, 5, 10, 13, 22, 204242, pytz.UTC),
         )
         # Request
         response = self.client.get(
@@ -201,11 +222,18 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
 
         self.check_response_for_work_request(response, work_request_pending_01)
 
-        # Update created_at to test the order returned by the view
-        work_request_pending_02.created_at = datetime(
-            2022, 1, 5, 10, 12, 20, 204242, pytz.UTC
+        # work_request_pending_01 state changed. Let's move it back to
+        # pending. This is not an allowed transition but helps here to test
+        # that clients will receive the older pending
+        work_request_pending_01.state = WorkRequest.States.PENDING
+
+        # Change created_at to force a change in the order that debusine
+        # sends the WorkRequests to the client
+        work_request_pending_01.created_at = datetime(
+            2022, 1, 5, 10, 13, 24, 204242, pytz.UTC
         )
-        work_request_pending_02.save()
+
+        work_request_pending_01.save()
 
         # New request to check the new order
         response = self.client.get(

@@ -173,7 +173,10 @@ class Sbuild(Task):
         return cmd
 
     def execute(self):
-        """Call sbuild with the right options"""
+        """Call sbuild with the right options
+
+        :raises: TaskConfigError
+        """
         if not self._verify_distribution():
             raise TaskConfigError(
                 "No suitable schroot for %s-%s"

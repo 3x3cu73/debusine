@@ -626,6 +626,14 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.work_request.state, WorkRequest.States.RUNNING)
         self.assertLess(self.work_request.started_at, timezone.now())
 
+        # Marking as running again (a running WorkRequest) is a no-op
+        started_at = self.work_request.started_at
+        self.assertTrue(self.work_request.mark_running())
+
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.state, WorkRequest.States.RUNNING)
+        self.assertEqual(self.work_request.started_at, started_at)
+
     def test_mark_running_fails_worker_already_running(self):
         """WorkRequest.mark_running() return False: worker already running"""
         self.work_request.state = WorkRequest.States.PENDING

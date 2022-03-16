@@ -36,14 +36,19 @@ class WorkerConsumerMixin:
     """Methods used by different WorkerConsumer tests classes"""
 
     @database_sync_to_async
-    def create_worker(self, dynamic_metadata=None):
+    def create_worker(self):
         """Return a new Worker"""
         worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
         )
 
-        if dynamic_metadata is not None:
-            worker.set_dynamic_metadata({"cpu_cores": 4})
+        worker.set_dynamic_metadata(
+            {
+                "cpu_cores": 4,
+                "sbuild:version": 1,
+                "sbuild:chroots": "bullseye-amd64",
+            }
+        )
 
         return worker
 
@@ -67,7 +72,7 @@ class WorkerConsumerMixin:
 
     async def connect_to_new_worker(self):
         """Return a communicator connected to a new worker"""
-        worker = await self.create_worker(dynamic_metadata={"cpu_cores": 4})
+        worker = await self.create_worker()
         communicator = await self.connect(token_key=worker.token.key)
 
         self.assertTrue(await communicator.receive_nothing())
@@ -117,6 +122,23 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     https://github.com/django/channels/issues/1091#issuecomment-701361358
     """
 
+    SAMPLE_SBUILD_DATA = {
+        "input": {
+            "source_package_url": (
+                "http://deb.debian.org/pool/pillow_8.1.2+dfsg-0.3.dsc"
+            )
+        },
+        "distribution": "bullseye",
+        "host_architecture": "amd64",
+        "build_components": [
+            "any",
+            "all",
+        ],
+        "sbuild_options": [
+            "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
+        ],
+    }
+
     async def test_disconnect(self):
         """Disconnect marks the Worker as disconnected."""
         communicator, worker = await self.connect_to_new_worker()
@@ -129,7 +151,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
     async def test_connect_valid_token(self):
         """Connect succeeds and nothing is received."""
-        worker = await self.create_worker(dynamic_metadata={"cpu_cores": 4})
+        worker = await self.create_worker()
 
         communicator = await self.connect(token_key=worker.token.key)
 
@@ -216,6 +238,37 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
                 'text': 'request_dynamic_metadata',
             },
         )
+
+    async def test_work_request_is_scheduled_after_connection(self):
+        """
+        Debusine sends a message 'work_request_available'
+
+        The Worker should request the work request and start the execution
+        """
+        worker = await self.create_worker()
+
+        work_request: WorkRequest = await database_sync_to_async(
+            lambda: WorkRequest.objects.create(
+                task_name="sbuild", task_data=self.SAMPLE_SBUILD_DATA
+            )
+        )()
+
+        communicator = await self.connect(token_key=worker.token.key)
+
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                'type': 'websocket.send',
+                'text': 'work_request_available',
+            },
+        )
+
+        await database_sync_to_async(work_request.refresh_from_db)()
+
+        # WorkRequest status does not change yet (still in PENDING).
+        # It will change on the API request from
+        # the client (get-next-work-request)
+        self.assertEqual(work_request.state, WorkRequest.States.PENDING)
 
 
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):

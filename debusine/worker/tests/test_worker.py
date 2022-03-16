@@ -23,6 +23,8 @@ from aiohttp.web_exceptions import (
 
 from yarl import URL
 
+from debusine.tasks import TaskConfigError
+from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 from debusine.worker import Worker, system_information
 from debusine.worker.__main__ import main
@@ -308,7 +310,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         self.setup_valid_token()
-        self.server_config.server_request_dynamic_metadata = True
+        self.server_config.request_dynamic_metadata = True
 
         # No request to any URL...
         self.assertIsNone(self.server_latest_request)
@@ -318,17 +320,113 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(self.worker._connected)
 
-        self.assertDictContainsSubset(
-            self.server_latest_request.json_content, Worker._system_metadata()
-        )
+        # The server sends a 'request_dynamic_metadata' and the worker
+        # sends the Worker._system_metadata() and Task.analyze_worker_all_tasks
 
-        self.assertDictContainsSubset(
-            self.server_latest_request.json_content, tasks_metadata
+        self.assertEqual(
+            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
         )
 
         self.assertTrue(self.server_latest_request.is_authenticated)
+
+        # Worker sent Worker._system_metadata() and tasks_metadata
         self.assertEqual(
-            self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
+            self.server_latest_request.json_content,
+            {**Worker._system_metadata(), **tasks_metadata},
+        )
+
+    async def receive_task_submit_result(self, execute_result, json_result):
+        """Worker fetches the task and validates submitted JSON"""
+        patcher = mock.patch.object(Sbuild, 'execute')
+        mocked_execute = patcher.start()
+        mocked_execute.return_value = execute_result
+        self.addCleanup(patcher.stop)
+
+        self.setup_valid_token()
+        self.server_config.send_work_request_available = True
+
+        # No request to any URL...
+        self.assertIsNone(self.server_latest_request)
+
+        self.setup_worker()
+        await self.worker.connect()
+
+        self.assertTrue(self.worker._connected)
+
+        # The WorkRequest is executed...
+        self.assertEqual(mocked_execute.call_count, 1)
+
+        self.assertRegex(
+            self.server_latest_request.path,
+            r'^/api/1.0/work-request/(\d+)/completed/$',
+        )
+        self.assertEqual(self.server_latest_request.method, 'PUT')
+        self.assertEqual(
+            self.server_latest_request.json_content, {'result': json_result}
+        )
+
+    @unittest_run_loop
+    async def test_task_is_received_executed_submit_success(self):
+        """Receive a task, execute it and submit success completion"""
+        await self.receive_task_submit_result(True, 'success')
+
+    @unittest_run_loop
+    async def test_task_is_received_executed_submit_failure(self):
+        """Receive a task, executes it (failure) and submits failure"""
+        await self.receive_task_submit_result(False, 'failure')
+
+    @unittest_run_loop
+    async def test_print_no_work_request_available(self):
+        """Worker logs 'No work request available'"""
+        self.setup_valid_token()
+        self.server_config.send_work_request_available = True
+        self.server_config.get_next_for_worker_success = False
+
+        self.setup_worker()
+        await self.worker.connect()
+
+        self.assertEqual(self.stderr.getvalue(), 'No work request available\n')
+
+    async def assert_execute_work_request_send_and_log_error(self, error_msg):
+        """Assert error is sent to the server and logged"""
+        self.setup_valid_token()
+        self.server_config.send_work_request_available = True
+
+        self.setup_worker()
+        await self.worker.connect()
+
+        self.assertRegex(
+            self.server_latest_request.path,
+            r'/api/1.0/work-request/(\d+)/completed/',
+        )
+        self.assertEqual(self.server_latest_request.method, 'PUT')
+        self.assertEqual(
+            self.server_latest_request.json_content, {'result': 'error'}
+        )
+        self.assertEqual(self.stderr.getvalue(), error_msg)
+
+    @unittest_run_loop
+    async def test_task_configure_error_submit_error(self):
+        """Sbuild.configure fails, Worker submits error"""
+        patcher = mock.patch.object(Sbuild, 'configure')
+        mocked_configure = patcher.start()
+        mocked_configure.side_effect = TaskConfigError('Invalid schema')
+        self.addCleanup(patcher.stop)
+
+        await self.assert_execute_work_request_send_and_log_error(
+            'Task: sbuild Error configure: Invalid schema\n'
+        )
+
+    @unittest_run_loop
+    async def test_task_execution_error_submit_error(self):
+        """Sbuild.execute raises TaskConfigError, Worker submits error"""
+        patcher = mock.patch.object(Sbuild, 'execute')
+        mocked_execute = patcher.start()
+        mocked_execute.side_effect = TaskConfigError('No suitable schroot')
+        self.addCleanup(patcher.stop)
+
+        await self.assert_execute_work_request_send_and_log_error(
+            'Task: sbuild Error execute: No suitable schroot\n'
         )
 
     def test_system_metadata(self):
@@ -465,7 +563,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.setup_worker()
 
         with self.assertRaisesRegex(
-            ValueError, 'Method must be one of: PUT, POST'
+            ValueError, '^Method must be one of: PUT, POST, GET$'
         ):
             self.worker._make_http_request('connect', '/api/endpoint')
 
@@ -482,38 +580,60 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         @method: HTTP method used for the test
         @include_token: includes the token in the headers or not
         """
-        data = {'key': 'data'}
-
         if include_token:
             self.setup_valid_token()
 
         await self.setup_for_make_http_request()
 
-        await self.worker._make_http_request(
-            method, '/collect_request_information/', json=data
-        )
+        path = '/collect_request_information/'
 
+        if method != 'GET':
+            data = {'key': 'data'}
+        else:
+            data = None
+        await self.worker._make_http_request(method, path, json=data)
+
+        # Token was included
         self.assertEqual(
             'token' in self.server_latest_request.headers, include_token
         )
+
+        # HTTP method sent is the method received
+        self.assertEqual(method, self.server_latest_request.method)
+
+        # Data sent from the client is the data received in the server
         self.assertEqual(self.server_latest_request.json_content, data)
+
+        # Path that the request was made is the path that it was received
+        self.assertEqual(self.server_latest_request.path, path)
 
         # Avoid "ResourceWarning: Unclosed client session..." if a test
         # after this one set a new self.worker (and this one might get
-        # destroyed without awaiting for it)
+        # destroyed without waiting for it)
         # (in other cases this is done in self.tearDownAsync() / Worker.main())
         await self.worker.close()
 
     @unittest_run_loop
     async def test_make_http_requests_with_token(self):
         """Worker._make_http_request makes the request with token"""
-        for method in ('PUT', 'POST'):
+        for method in ('PUT', 'POST', 'GET'):
             with self.subTest(method=method):
                 await self.assert_http_request(method, include_token=True)
 
     @unittest_run_loop
     async def test_make_http_request_without_token(self):
         """Worker._make_http_request makes the request without token"""
-        for method in ('PUT', 'POST'):
+        for method in ('PUT', 'POST', 'GET'):
             with self.subTest(method=method):
                 await self.assert_http_request(method, include_token=False)
+
+    @unittest_run_loop
+    async def test_make_http_request_get_with_data_raises_value_error(self):
+        """_make_http_request raises ValueError if data passed in HTTP GET"""
+        await self.setup_for_make_http_request()
+        with self.assertRaisesRegex(
+            ValueError, '^data not allowed in GET requests$'
+        ):
+            self.worker._make_http_request(
+                'GET', path='/path/', data={'some_data': 'data'}
+            )

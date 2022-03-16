@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,10 +13,16 @@ import json
 import logging
 from typing import Optional
 
+from asgiref.sync import async_to_sync
+
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
+from django.db.models.signals import post_save
+
 from debusine.db.models import Token, Worker
+from debusine.server.scheduler import schedule_for_worker
+from debusine.tasks.sbuild import Sbuild  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -94,16 +100,51 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             )
             return
 
-        await database_sync_to_async(self._worker.mark_connected)()
         await self.channel_layer.group_add(
             self._worker.token.key, self.channel_name
         )
+
+        # When the Worker changes (for example it gets connected,
+        # the dynamic_metadata is changed, etc.) it tries to schedule
+        # a task for the worker
+        post_save.connect(self._schedule, sender=Worker)
+
+        await database_sync_to_async(self._worker.mark_connected)()
+
         self._request_dynamic_metadata_task = asyncio.create_task(
             self._dynamic_metadata_refresher(),
             name='dynamic_metadata_refresher',
         )
 
         logger.info('Client connected. Token key: %s', token_key)
+
+    def _schedule(
+        self,
+        signal,  # noqa: U100
+        sender,  # noqa: U100
+        instance,
+        created,  # noqa: U100
+        raw,  # noqa: U100
+        using,  # noqa: U100
+        update_fields,  # noqa: U100
+    ):
+        if instance != self._worker:
+            return
+
+        work_request = schedule_for_worker(self._worker)
+
+        if work_request:
+            self._send_work_request_available()
+
+    def _send_work_request_available(self):
+        async_to_sync(self.send)(
+            text_data=json.dumps(
+                {
+                    "type": "websocket.send",
+                    "text": "work_request_available",
+                }
+            )
+        )
 
     async def _dynamic_metadata_refresher(self):
         while True:

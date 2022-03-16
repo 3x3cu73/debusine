@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -51,9 +51,10 @@ import time
 
 import aiohttp
 from aiohttp import WSMessage, WSMsgType
-from aiohttp.web_exceptions import HTTPCreated
+from aiohttp.web_exceptions import HTTPCreated, HTTPOk
 
-from debusine.tasks import Task
+from debusine.tasks import Task, TaskConfigError
+from debusine.tasks import sbuild  # noqa: F401
 
 from . import system_information
 from .config import ConfigHandler
@@ -133,6 +134,9 @@ class Worker:
             file=self._stderr,
         )
 
+    def _log_error(self, *args):
+        print(*args, file=self._stderr)
+
     def _make_http_request(self, method, path, *args, **kwargs):
         """
         Make an HTTP request to the debusine server
@@ -144,11 +148,15 @@ class Worker:
         method_to_func = {
             'PUT': self._aiohttp_client_session.put,
             'POST': self._aiohttp_client_session.post,
+            'GET': self._aiohttp_client_session.get,
         }
 
         if method not in method_to_func:
             allowed_methods = ", ".join(method_to_func.keys())
             raise ValueError(f'Method must be one of: {allowed_methods}')
+
+        if method == 'GET' and 'data' in kwargs:
+            raise ValueError('data not allowed in GET requests')
 
         if not path.startswith('/'):
             raise ValueError('Path must be absolute')
@@ -161,6 +169,9 @@ class Worker:
         url = f'{self._debusine_http_url}{path}'
 
         return method_to_func[method](url, *args, **kwargs, headers=headers)
+
+    def _get(self, path, *args, **kwargs):
+        return self._make_http_request('GET', path, *args, **kwargs)
 
     def _post(self, path, *args, **kwargs):
         return self._make_http_request('POST', path, *args, **kwargs)
@@ -289,6 +300,15 @@ class Worker:
                     return True
                 elif msg_content['msg'] == 'request_dynamic_metadata':
                     await self._send_dynamic_metadata()
+                elif msg_content['msg'] == 'work_request_available':
+                    work_request = await self._request_work_request()
+                    if work_request:
+                        await self._execute_work_request_and_submit_result(
+                            work_request
+                        )
+                    else:
+                        print('No work request available', file=self._stderr)
+
                 else:
                     print(
                         'Worker._process_message: invalid msg_content received '
@@ -301,6 +321,19 @@ class Worker:
                 print(msg_content, file=self._stderr)
 
         return False
+
+    async def _request_work_request(self):
+        """Request a work request and returns it"""
+        work_request = await self._get(
+            '/api/1.0/work-request/get-next-for-worker/'
+        )
+
+        if work_request.status == HTTPOk.status_code:
+            # TODO: use ApiObject (and error control)
+            work_request = await work_request.json()
+            return work_request
+        else:
+            return None
 
     @staticmethod
     def _system_metadata():
@@ -328,3 +361,27 @@ class Worker:
             f'Dynamic metadata: {metadata}',
             file=self._stderr,
         )
+
+    async def _execute_work_request_and_submit_result(self, work_request):
+        update_work_request_as_completed_path = (
+            f'/api/1.0/work-request/{work_request["id"]}/completed/'
+        )
+
+        task = Task.class_from_name(work_request['task_name'])()
+        try:
+            task.configure(work_request['task_data'])
+        except TaskConfigError as error:
+            self._log_error('Task:', task.name, 'Error configure:', error)
+            body = {'result': 'error'}
+            await self._put(update_work_request_as_completed_path, json=body)
+            return
+
+        try:
+            success = task.execute()
+            result = 'success' if success else 'failure'
+        except TaskConfigError as error:
+            self._log_error('Task:', task.name, 'Error execute:', error)
+            result = 'error'
+
+        body = {'result': result}
+        await self._put(update_work_request_as_completed_path, json=body)

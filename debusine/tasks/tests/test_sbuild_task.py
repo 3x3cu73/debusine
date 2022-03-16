@@ -18,7 +18,7 @@ from debusine.tasks.sbuild import Sbuild
 class SbuildTaskTests(TestCase):
     """Test the sbuild task"""
 
-    sample_task_data = {
+    SAMPLE_TASK_DATA = {
         "input": {
             "source_package_url": (
                 "http://deb.debian.org/pool/pillow_8.1.2+dfsg-0.3.dsc"
@@ -66,7 +66,7 @@ class SbuildTaskTests(TestCase):
     ):
         """Run self.task.configure(task_data) with different inputs"""
         if task_data is None:
-            task_data = self.sample_task_data.copy()
+            task_data = self.SAMPLE_TASK_DATA.copy()
         if override:
             for key, value in override.items():
                 task_data[key] = value
@@ -84,7 +84,7 @@ class SbuildTaskTests(TestCase):
 
     def test_configure_fails_with_missing_source_package_url(self):
         """Configure fails with missing source_package_url"""
-        task_data = self.sample_task_data.copy()
+        task_data = self.SAMPLE_TASK_DATA.copy()
         task_data["input"] = task_data["input"].copy()
         del task_data["input"]["source_package_url"]
 
