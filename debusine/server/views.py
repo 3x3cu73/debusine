@@ -41,7 +41,7 @@ class IsTokenAuthenticated(BasePermission):
 
         return token
 
-    def has_permission(self, request, view):
+    def has_permission(self, request, view):  # noqa: U100
         """Return True if the request is authenticated with a Token"""
         return self.token(request) is not None
 

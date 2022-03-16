@@ -275,7 +275,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         """Worker._wait_before_reconnect prints to stderr"""
         self.setup_worker(connect=True)
 
-        self.worker._wait_before_reconnect(sleep=lambda x: None)
+        self.worker._wait_before_reconnect(sleep=lambda x: None)  # noqa: U100
 
         self.assertRegex(
             self.stderr.getvalue(), r'Trying to reconnect in \d+ seconds\n'

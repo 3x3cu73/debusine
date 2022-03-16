@@ -120,7 +120,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             )
         )
 
-    async def disconnect(self, close_code):
+    async def disconnect(self, close_code):  # noqa: U100
         """Worker client disconnects."""
         if self._request_dynamic_metadata_task:
             self._request_dynamic_metadata_task.cancel()
