@@ -7,26 +7,17 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Debusine worker launcher."""
+"""Debusine command line interface launcher."""
 
-import argparse
 import sys
 
-
-def main(argv):
-    """Run the debusine command line interface (main entry-point)"""
-    parser = argparse.ArgumentParser(
-        prog='debusine',
-        description='Command line interface to interact with a debusine '
-        'server.',
-    )
-
-    args = parser.parse_args(argv)  # noqa
+from debusine.client.cli import Cli
 
 
-def entry_point():  # pragma: no cover
+def entry_point():
     """Entry point for the packaging"""
-    main(sys.argv[1:])
+    main = Cli(sys.argv[1:])
+    main.execute()
 
 
 if __name__ == '__main__':

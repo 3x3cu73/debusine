@@ -46,7 +46,7 @@ class ConfigHandler(ConfigParser):
 
     def _fail(self, message, *, exit_code):
         self._stderr.write(message + '\n')
-        sys.exit(exit_code)
+        raise SystemExit(exit_code)
 
     def _choose_directory(self, directories):
         for possible_directory in directories:

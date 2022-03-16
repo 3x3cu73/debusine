@@ -7,7 +7,13 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Common test-helper code"""
+import os
+import shutil
+import tempfile
+from configparser import ConfigParser
 from unittest.util import safe_repr
+
+import responses
 
 
 class TestHelpersMixin:
@@ -17,6 +23,26 @@ class TestHelpersMixin:
     This mixin-class provides different assert statements that can be handy
     when writing unit tests.
     """
+
+    def create_temp_config_directory(self, config: dict):
+        """
+        Create a temp directory with a config.ini file inside.
+
+        The method also register the automatic removal of said directory.
+        """
+        temp_directory = tempfile.mkdtemp()
+        config_file_name = os.path.join(temp_directory, 'config.ini')
+        with open(config_file_name, 'w') as config_file:
+            config_writer = ConfigParser()
+
+            for section, values in config.items():
+                config_writer[section] = values
+
+            config_writer.write(config_file)
+
+        self.addCleanup(shutil.rmtree, temp_directory)
+
+        return temp_directory
 
     def assertDictContainsSubset(self, dictionary, subset, msg=None):
         """
@@ -42,3 +68,25 @@ class TestHelpersMixin:
             )
 
             raise self.failureException(msg)
+
+    def assert_token_key_included_in_all_requests(self, expected_token):
+        """Assert that the requests in responses.calls had the Token"""
+        for call in responses.calls:
+            headers = call.request.headers
+
+            if 'Token' not in headers:
+                raise self.failureException(
+                    'Token missing in the headers for '
+                    'the request %s' % (safe_repr(call.request.url))
+                )
+
+            if (actual_token := headers['Token']) != expected_token:
+                raise self.failureException(
+                    'Unexpected token. In the request: %s Actual: %s '
+                    'Expected: %s'
+                    % (
+                        safe_repr(call.request.url),
+                        safe_repr(actual_token),
+                        safe_repr(expected_token),
+                    )
+                )

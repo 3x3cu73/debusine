@@ -1,0 +1,32 @@
+# Copyright 2022 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Exceptions used by debusine.client"""
+
+
+class NotFoundError(Exception):
+    """
+    Raised if the server returns 404
+
+    The reason is probably that the queried item cannot be found. It could
+    also be that the client requested a non-existing URL. Check message for
+    more information.
+    """
+
+
+class UnexpectedResponseError(Exception):
+    """
+    Raised if the client received an unexpected response from the server
+
+    It could be a non-expected status code, the response is not JSON, etc.
+    """
+
+
+class ClientConnectionError(Exception):
+    """Raised when the server cannot be reached: timeout, unreachable, etc."""

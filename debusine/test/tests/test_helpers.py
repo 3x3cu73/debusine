@@ -8,14 +8,38 @@
 # contained in the LICENSE file.
 
 """Tests for debusine.tests.TestHelpersMixin"""
-
+import os
 import unittest
+from configparser import ConfigParser
+
+import requests
+
+import responses
 
 from debusine.test import TestHelpersMixin
 
 
 class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
     """Test assertDictContainsSubsetMixin"""
+
+    def test_create_temp_config_directory(self):
+        """create_directory_with_configuration write the configuration"""
+        config = {
+            'General': {'default-server': 'debian'},
+            'server:debian': {
+                'url': 'https://debusine.debian.org',
+                'token': 'token-for-debian',
+            },
+        }
+        directory = self.create_temp_config_directory(config)
+
+        actual_config = ConfigParser()
+        actual_config.read(os.path.join(directory, 'config.ini'))
+
+        expected_config = ConfigParser()
+        expected_config.read_dict(config)
+
+        self.assertEqual(actual_config, expected_config)
 
     def test_assert_dict_contains_subset_raises_exception(self):
         """Raise an exception (subset not in dictionary)"""
@@ -51,3 +75,62 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
         )
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assertDictContainsSubset({}, 'b')
+
+    @responses.activate
+    def test_assert_token_key_included_in_all_requests(self):
+        """Do not raise any exception (all requests had the token key)"""
+        responses.add(
+            responses.GET,
+            'https://example.net/something',
+        )
+
+        token_key = 'some-key'
+
+        requests.get(
+            'https://example.net/something',
+            headers={'Token': token_key},
+        )
+
+        self.assert_token_key_included_in_all_requests(token_key)
+
+    @responses.activate
+    def test_assert_token_key_included_in_all_requests_raise_missing(self):
+        """Raise exception because token not included in the request"""
+        responses.add(
+            responses.GET,
+            'https://example.net/something',
+        )
+
+        requests.get('https://example.net/something')
+
+        expected_message = (
+            "Token missing in the headers for the request "
+            "'https://example.net/something'"
+        )
+
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            self.assert_token_key_included_in_all_requests('some-token')
+
+    @responses.activate
+    def test_assert_token_key_included_in_all_requests_raise_mismatch(self):
+        """Raise exception because token mismatch included in the request"""
+        responses.add(
+            responses.GET,
+            'https://example.net/something',
+        )
+
+        token = 'token-for-server'
+
+        requests.get(
+            'https://example.net/something',
+            headers={'Token': 'some-invalid-token'},
+        )
+
+        expected_message = (
+            "Unexpected token. In the request: "
+            "'https://example.net/something' "
+            "Actual: 'some-invalid-token' Expected: 'token-for-server'"
+        )
+
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            self.assert_token_key_included_in_all_requests(token)

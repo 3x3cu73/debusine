@@ -10,7 +10,6 @@
 """Test for the Worker."""
 import asyncio
 import io
-import shutil
 import socket
 from unittest import mock
 
@@ -27,8 +26,8 @@ from yarl import URL
 from debusine.test import TestHelpersMixin
 from debusine.worker import Worker, system_information
 from debusine.worker.__main__ import main
+from debusine.worker.config import ConfigHandler
 from debusine.worker.tests import server
-from debusine.worker.tests.utils import temp_configuration
 
 
 class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
@@ -43,16 +42,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.debusine_url = str(self.server.make_url(''))
 
-        self.config, self.config_temp_directory = temp_configuration(
-            {'debusine-url': self.debusine_url}
+        self.config_temp_directory = self.create_temp_config_directory(
+            {'General': {'debusine-url': self.debusine_url}}
         )
 
-    def tearDown(self):
-        """Cleanup after test execution."""
-        super().tearDown()
-
-        # Delete resources allocated by self.setUp()
-        shutil.rmtree(self.config_temp_directory)
+        self.config = ConfigHandler(directories=[self.config_temp_directory])
 
     async def tearDownAsync(self) -> None:
         """Asynchronous cleanup"""
@@ -411,13 +405,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_invalid_configuration_missing_debusine_url(self):
         """Worker() raises an exception: debusine_url is not in [General]."""
-        config, config_temp_directory = temp_configuration({})
+        config_temp_directory = self.create_temp_config_directory(
+            {'General': {}}
+        )
+        config = ConfigHandler(directories=[config_temp_directory])
         self.setup_worker(config)
 
         with self.assertRaisesRegex(SystemExit, '2'):
             await self.worker.main()
-
-        shutil.rmtree(config_temp_directory)
 
         self.assert_stderr_equal(
             f'Missing required key "debusine-url" in General '
@@ -428,13 +423,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_invalid_configuration_missing_general_section(self):
         """Worker() raises an exception: [General] section is not available."""
-        config, config_temp_directory = temp_configuration({}, 'Connection')
+        config_temp_directory = self.create_temp_config_directory({})
+        config = ConfigHandler(directories=[config_temp_directory])
         self.setup_worker(config)
 
         with self.assertRaisesRegex(SystemExit, '2'):
             await self.worker.main()
-
-        shutil.rmtree(config_temp_directory)
 
         self.assert_stderr_equal(
             f'Missing required section "General" in the configuration file '

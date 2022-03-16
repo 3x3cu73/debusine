@@ -14,42 +14,61 @@ from pathlib import Path
 
 
 class ConfigHandler(ConfigParser):
-    """ConfigHandler for the configuration (.ini file) of the Client.
+    """ConfigHandler for the configuration (.ini file) of the Debusine client.
 
     If the configuration file is not valid it writes an error message
     to stderr and aborts (exit_code=2).
     """
 
-    default_file_path = Path.home() / Path('.config/debusine/client/config.ini')
+    DEFAULT_CONFIG_FILE_PATH = Path.home() / Path(
+        '.config/debusine/client/config.ini'
+    )
 
     def __init__(
         self,
         *,
-        config_file_path=default_file_path,
+        server_name=None,
+        config_file_path=DEFAULT_CONFIG_FILE_PATH,
         stdout=sys.stdout,
         stderr=sys.stderr,
     ):
         """
         Initialize variables and reads the configuration file.
 
-        Aborts if the configuration file cannot be read.
+        :param server_name: None for the default server from the configuration
+        :param config_file_path: location of the configuration file
         """
         super().__init__()
+
+        self._server_name = server_name
+        self._config_file_path = config_file_path
 
         self._stdout = stdout
         self._stderr = stderr
 
-        self._config_file_path = config_file_path
-
         if not self.read(self._config_file_path):
             self._fail(f'Cannot read {self._config_file_path} .')
 
-    def _fail(self, message):
-        """Write message to self._stderr and aborts with exit code 2"""
-        self._stderr.write(message + "\n")
-        sys.exit(2)
+    def server_configuration(self):
+        """
+        Return the server configuration
 
-    def default_server_name(self):
+        Uses the server specified in the __init__() or the default server
+        in the configuration file.
+        """
+        if self._server_name is None:
+            server_name = self._default_server_name()
+        else:
+            server_name = self._server_name
+
+        return self._server_configuration(server_name)
+
+    def _fail(self, message):
+        """Write message to self._stderr and aborts with exit code 3"""
+        self._stderr.write(message + "\n")
+        raise SystemExit(3)
+
+    def _default_server_name(self):
         """Return default server name or aborts"""
         if 'General' not in self:
             self._fail(
@@ -67,12 +86,7 @@ class ConfigHandler(ConfigParser):
 
         return self['General']['default-server']
 
-    def default_server_configuration(self):
-        """Return default server configuration or aborts"""
-        default_server_name = self.default_server_name()
-        return self.server_configuration(default_server_name)
-
-    def server_configuration(self, server_name):
+    def _server_configuration(self, server_name):
         """Return configuration for server_name or aborts"""
         section_name = f'server:{server_name}'
 
