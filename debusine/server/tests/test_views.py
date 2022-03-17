@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Tests for the views."""
-import json
 import secrets
 
 from django.http import HttpRequest, HttpResponse
@@ -364,9 +363,9 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 'api:work-request-completed',
                 kwargs={'work_request_id': self.work_request.id},
             ),
-            data=json.dumps({"result": result}),
+            data={"result": result},
             HTTP_TOKEN=self.worker.token.key,
-            CONTENT_TYPE="application/json",
+            content_type="application/json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -393,9 +392,9 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 'api:work-request-completed',
                 kwargs={'work_request_id': self.work_request.id},
             ),
-            data=json.dumps({"result": "something not recognised"}),
+            data={"result": "something not recognised"},
             HTTP_TOKEN=self.worker.token.key,
-            CONTENT_TYPE="application/json",
+            content_type="application/json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -474,9 +473,9 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         metadata = {"cpu_cores": 4, "ram": 16}
         response = self.client.put(
             reverse('api:worker-dynamic-metadata'),
-            data=json.dumps(metadata),
+            data=metadata,
             HTTP_TOKEN=self.worker_01.token.key,
-            CONTENT_TYPE="application/json",
+            content_type="application/json",
         )
 
         self.worker_01.refresh_from_db()
