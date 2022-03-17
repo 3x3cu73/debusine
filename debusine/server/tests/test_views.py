@@ -432,19 +432,6 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_authentication_credentials_not_provided(self):
-        """Assert Token is required to use the endpoint"""
-        response = self.client.get(
-            reverse(
-                'api:work-request-completed',
-                kwargs={'work_request_id': self.work_request.id},
-            )
-        )
-        self.assertEqual(
-            response.json(),
-            {'detail': 'Authentication credentials were not provided.'},
-        )
-
 
 class UpdateWorkerDynamicMetadataTests(TestCase):
     """Tests for DynamicMetadata"""
