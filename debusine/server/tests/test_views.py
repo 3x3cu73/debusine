@@ -253,11 +253,16 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
 
     def test_authentication_credentials_not_provided(self):
         """Assert Token is required to use the endpoint"""
+        # This is to double-check that IsWorkerAuthenticated (inclusion
+        # is verified in test_check_permissions) is returning what it should do.
+        # All the views with IsWorkerAuthenticated behave the same way
+        # IsWorkerAuthenticated is tested in IsWorkerAuthenticatedTests
         response = self.client.get(reverse('api:get-next-work-request'))
         self.assertEqual(
             response.json(),
             {'detail': 'Authentication credentials were not provided.'},
         )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class WorkRequestViewTests(TestCase, WorkRequestMixin):
@@ -478,7 +483,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         self.assertIsNone(self.worker_02.dynamic_metadata_updated_at)
 
 
-class IsWorkerAuthenticatedTest(TestCase):
+class IsWorkerAuthenticatedTests(TestCase):
     """Tests for IsWorkerAuthenticated"""
 
     def setUp(self):
@@ -519,7 +524,7 @@ class IsWorkerAuthenticatedTest(TestCase):
         )
 
 
-class IsTokenAuthenticatedTest(TestCase):
+class IsTokenAuthenticatedTests(TestCase):
     """Tests for IsTokenAuthenticated"""
 
     def setUp(self):
