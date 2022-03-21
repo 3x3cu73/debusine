@@ -143,7 +143,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         """Add CLI arguments for the edit_worker_metadata command."""
-        parser.add_argument('--set', help='Filename with the metadata in YAML')
+        parser.add_argument(
+            '--set', help='Filename with the metadata in YAML', metavar='PATH'
+        )
         parser.add_argument(
             'worker_name',
             help='Name of the worker of which the metadata will be edited',
