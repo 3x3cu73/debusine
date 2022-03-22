@@ -19,8 +19,10 @@ from django.utils.datetime_safe import datetime
 import pytz
 
 from rest_framework import status
+from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.views import (
     GetNextWorkRequestView,
     IsTokenAuthenticated,
@@ -172,7 +174,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
 
         # Request
         response = self.client.get(
-            reverse('api:get-next-work-request'),
+            reverse('api:work-request-get-next'),
             HTTP_TOKEN=self.worker.token.key,
         )
 
@@ -189,7 +191,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
 
         # Request
         response = self.client.get(
-            reverse('api:get-next-work-request'),
+            reverse('api:work-request-get-next'),
             HTTP_TOKEN=self.worker.token.key,
         )
 
@@ -215,7 +217,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
         )
         # Request
         response = self.client.get(
-            reverse('api:get-next-work-request'),
+            reverse('api:work-request-get-next'),
             HTTP_TOKEN=self.worker.token.key,
         )
 
@@ -236,7 +238,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
 
         # New request to check the new order
         response = self.client.get(
-            reverse('api:get-next-work-request'),
+            reverse('api:work-request-get-next'),
             HTTP_TOKEN=self.worker.token.key,
         )
 
@@ -245,7 +247,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
     def test_get_no_work_request(self):
         """Assert debusine sends HTTP 204 when nothing assigned to the Worker"""
         response = self.client.get(
-            reverse('api:get-next-work-request'),
+            reverse('api:work-request-get-next'),
             HTTP_TOKEN=self.worker.token.key,
         )
 
@@ -257,7 +259,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
         # is verified in test_check_permissions) is returning what it should do.
         # All the views with IsWorkerAuthenticated behave the same way
         # IsWorkerAuthenticated is tested in IsWorkerAuthenticatedTests
-        response = self.client.get(reverse('api:get-next-work-request'))
+        response = self.client.get(reverse('api:work-request-get-next'))
         self.assertEqual(
             response.json(),
             {'detail': 'Authentication credentials were not provided.'},
@@ -296,6 +298,19 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin):
             state=WorkRequest.States.PENDING,
         )
 
+        self.token = Token.objects.create()
+
+    def post_work_request_create(self, work_request_serialized) -> Response:
+        """Post work_request to the endpoint api:work-request-create"""
+        response = self.client.post(
+            reverse('api:work-request-create'),
+            data=work_request_serialized,
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+        )
+
+        return response
+
     def test_check_permissions(self):
         """Only authenticated requests are processed by the view"""
         self.assertIn(
@@ -303,7 +318,7 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin):
             WorkRequestView.permission_classes,
         )
 
-    def test_work_request_forbidden(self):
+    def test_get_work_request_forbidden(self):
         """Return HTTP 403 if the Worker did not create the WorkRequest"""
         response = self.client.get(
             reverse(
@@ -319,7 +334,7 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin):
             {'detail': 'Worker did not create the WorkRequest'},
         )
 
-    def test_work_request_success(self):
+    def test_get_work_request_success(self):
         """Return HTTP 200 and the correct information for the WorkRequest"""
         response = self.client.get(
             reverse(
@@ -331,6 +346,52 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request(response, self.work_request_01)
+
+    def test_post_success(self):
+        """Client POST a WorkRequest and it gets created"""
+        work_request_serialized = {
+            'task_name': 'sbuild',
+            'task_data': {'foo': 'bar'},
+        }
+        response = self.post_work_request_create(work_request_serialized)
+        work_request = WorkRequest.objects.latest('created_at')
+        self.assertEqual(
+            response.json(), WorkRequestSerializer(work_request).data
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_post_task_name_invalid(self):
+        """Client POST a WorkRequest its task_name is invalid"""
+        work_request_serialized = {
+            'task_name': 'bad-name',
+            'task_data': {'foo': 'bar'},
+        }
+        response = self.post_work_request_create(work_request_serialized)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.assertIn('detail', response.json())
+
+        # There might be other tasks loaded (besides sbuild):
+        self.assertRegex(
+            response.json()['detail'],
+            '^Task name "bad-name" not registered. '
+            'Available task names: .*sbuild.*$',
+        )
+
+    def test_post_work_request_too_many_fields(self):
+        """Post request with too many fields: returns HTTP 400 and error"""
+        work_request_serialized = {
+            'task_name': 'sbuild',
+            'task_data': {'foo': 'bar'},
+            'result': 'SUCCESS',
+        }
+        response = self.post_work_request_create(work_request_serialized)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json(), {'non_field_errors': ['Invalid fields: result']}
+        )
 
 
 class UpdateWorkRequestAsCompletedTests(TestCase):

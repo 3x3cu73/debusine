@@ -22,6 +22,7 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
+from debusine.tasks import Task
 
 logger = logging.getLogger(__name__)
 
@@ -129,14 +130,44 @@ class WorkRequestView(views.APIView):
 
         work_request = WorkRequest.objects.get(pk=work_request_id)
 
-        if work_request.worker == worker:
-            content = WorkRequestSerializer(work_request).data
-            status_code = status.HTTP_200_OK
-        else:
-            content = {'detail': 'Worker did not create the WorkRequest'}
-            status_code = status.HTTP_401_UNAUTHORIZED
+        if work_request.worker != worker:
+            return Response(
+                {'detail': 'Worker did not create the WorkRequest'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
-        return Response(content, status=status_code)
+        return Response(
+            WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
+        )
+
+    def post(self, request):
+        """Create a new work request"""
+        task_name = request.data['task_name']
+
+        work_request_deserialized = WorkRequestSerializer(
+            data=request.data, only_fields=['task_name', 'task_data']
+        )
+
+        if not work_request_deserialized.is_valid():
+            return Response(
+                work_request_deserialized.errors,
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not Task.is_valid_task_name(task_name):
+            valid_task_names = ', '.join(Task.task_names())
+            content = {
+                'detail': f'Task name "{task_name}" not registered. '
+                f'Available task names: {valid_task_names}'
+            }
+            return Response(content, status=status.HTTP_400_BAD_REQUEST)
+
+        task_data = request.data
+        w = WorkRequest.objects.create(task_name=task_name, task_data=task_data)
+
+        return Response(
+            WorkRequestSerializer(w).data, status=status.HTTP_200_OK
+        )
 
 
 class UpdateWorkRequestAsCompletedView(views.APIView):

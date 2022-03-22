@@ -30,3 +30,11 @@ class UnexpectedResponseError(Exception):
 
 class ClientConnectionError(Exception):
     """Raised when the server cannot be reached: timeout, unreachable, etc."""
+
+
+class DebusineError(Exception):
+    """
+    Raised when the debusine server returns HTTP 400 with a message
+
+    The message is in the JSON content in "detail"
+    """

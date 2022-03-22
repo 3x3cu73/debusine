@@ -14,6 +14,8 @@ from unittest import TestCase
 
 import pytz
 
+from rest_framework.exceptions import ErrorDetail
+
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
@@ -60,6 +62,46 @@ class WorkRequestSerializerTests(TestCase):
                 'result',
             },
         )
+
+    def assert_is_valid(
+        self, data, only_fields, is_valid_expected, errors=None
+    ):
+        """Validate data using only_fields and expects is_valid_expected"""
+        work_request_serializer = WorkRequestSerializer(
+            data=data, only_fields=only_fields
+        )
+        self.assertEqual(work_request_serializer.is_valid(), is_valid_expected)
+
+        if errors is not None:
+            self.assertEqual(work_request_serializer.errors, errors)
+
+    def test_validate_only_fields_invalid(self):
+        """Use only_fields with an extra field"""
+        data = {
+            'task_name': 'sbuild',
+            'task_data': {'foo': 'bar'},
+            'unwanted_field': 'for testing',
+            'unwanted_field2': 'for testing',
+        }
+        errors = {
+            'non_field_errors': [
+                ErrorDetail(
+                    string='Invalid fields: unwanted_field, unwanted_field2',
+                    code='invalid',
+                )
+            ]
+        }
+        self.assert_is_valid(data, ['task_name', 'task_data'], False, errors)
+
+    def test_validate_only_fields_valid(self):
+        """Use only_fields with an extra field in data"""
+        data = {'task_name': 'sbuild', 'task_data': {'foo': 'bar'}}
+        self.assert_is_valid(data, ['task_name', 'task_data'], True)
+
+    def test_validate_without_only_fields(self):
+        """is_valid() return True: not using only_fields"""
+        data = {'task_name': 'sbuild'}
+        self.assert_is_valid(data, None, True)
 
 
 class WorkerRegisterSerializerTests(TestCase):

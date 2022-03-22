@@ -22,7 +22,6 @@ from django.db.models.signals import post_save
 
 from debusine.db.models import Token, Worker
 from debusine.server.scheduler import schedule_for_worker
-from debusine.tasks.sbuild import Sbuild  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -118,16 +117,11 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
         logger.info('Client connected. Token key: %s', token_key)
 
-    def _schedule(
-        self,
-        signal,  # noqa: U100
-        sender,  # noqa: U100
-        instance,
-        created,  # noqa: U100
-        raw,  # noqa: U100
-        using,  # noqa: U100
-        update_fields,  # noqa: U100
-    ):
+    def _schedule(self, instance, **kwargs):
+        # The method parameter **kwargs must exist. If it does not exit
+        # Django raises ValidationError only when settings.DEBUG=True
+        # (note that Django tests are executed with DEBUG=False, this would
+        # be problematic when testing debusine with DEBUG=True)
         if instance != self._worker:
             return
 

@@ -14,6 +14,7 @@ Debusine: Interacts with debusine server
 
 Debusine fetches information, submit work requests and other operations.
 """
+from typing import Optional
 
 import requests
 
@@ -44,20 +45,55 @@ class Debusine:
         Fetch work_request_status for work_request_id
 
         :param work_request_id: id to fetch the status of
-        :raises exceptions.UnexpectedResponseError: the server didn't return
-          a valid JSON
-        :raises exceptions.WorkRequestNotFound: the server could not find the
-          work request
-        :raises exceptions.ClientConnectionError: the client could not connect
-          to the server
+        :raises many:   see _api_request method documentation
         """
         url = (
             f'{self.api_url}/{self.API_VERSION}/work-request/'
             f'{work_request_id}/detail/'
         )
 
+        return self._api_request('GET', url, WorkRequest)
+
+    def _api_request(self, method, url, expected_class, data=None):
+        """
+        Request to the server
+
+        :param method: HTTP method (GET, POST, ...)
+        :param url: URL to make the request to
+        :param expected_class: expected object class that the server
+          will return. Used to deserialize the response and return an object
+        :return: an object of the expected_class
+        :raises exceptions.UnexpectedResponseError: the server didn't return
+          a valid JSON
+        :raises exceptions.WorkRequestNotFound: the server could not find the
+          work request
+        :raises exceptions.ClientConnectionError: the client could not connect
+          to the server
+        :raises ValueError: invalid options passed
+        :raises DebusineError: the server returned HTTP 400. Contains the
+          detail message
+        """
+        method_to_func = {
+            'GET': requests.get,
+            'POST': requests.post,
+        }
+
+        if method not in method_to_func:
+            allowed_methods = ", ".join(method_to_func.keys())
+            raise ValueError(f'Method must be one of: {allowed_methods}')
+
+        if data is not None and method == 'GET':
+            raise ValueError('data argument not allowed with HTTP GET')
+
+        optional_kwargs = {}
+
+        if data is not None:
+            optional_kwargs = {'json': data}
+
         try:
-            response = requests.get(url, headers={'Token': self.api_token})
+            response = method_to_func[method](
+                url, headers={'Token': self.api_token}, **optional_kwargs
+            )
         except (requests.exceptions.RequestException, ConnectionError) as e:
             raise exceptions.ClientConnectionError(
                 f'Cannot connect to {url}'
@@ -65,16 +101,54 @@ class Debusine:
 
         if response.status_code == requests.codes.ok:
             try:
-                return WorkRequest(**response.json())
+                return expected_class(**response.json())
             except json.JSONDecodeError as e:
                 raise exceptions.UnexpectedResponseError(
                     f'Server did not return JSON ({url})'
                 ) from e
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')
-
+        elif error := self._debusine_error_detail(response):
+            raise exceptions.DebusineError(error)
         else:
             raise exceptions.UnexpectedResponseError(
                 f'Server returned unexpected status '
                 f'code: {response.status_code} ({url})'
             )
+
+    def work_request_create(self, work_request: WorkRequest):
+        """
+        Create a work request (via POST /work-request/)
+
+        :return: WorkRequest returned by the server
+        :raises: see _api_request method documentation
+        """
+        url = f'{self.api_url}/{self.API_VERSION}/work-request/'
+
+        return self._api_request(
+            'POST',
+            url,
+            WorkRequest,
+            data=work_request.asdict(only_fields=['task_name', 'task_data']),
+        )
+
+    @staticmethod
+    def _debusine_error_detail(response) -> Optional[str]:
+        """
+        Return the string with a debusine error detail or None
+
+        Only for the HTTP methods that might return JSON with detail
+        (400 and 401)
+        """
+        if (
+            response.status_code == requests.codes.bad_request
+            or response.status_code == requests.codes.unauthorized
+        ):
+            try:
+                content = response.json()
+            except json.JSONDecodeError:
+                return None
+
+            return content.get('detail', None)
+
+        return None

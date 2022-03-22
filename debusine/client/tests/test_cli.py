@@ -13,6 +13,7 @@ import io
 import os
 import unittest
 from unittest import mock
+from unittest.mock import MagicMock
 
 import yaml
 
@@ -20,7 +21,7 @@ from debusine.client import exceptions
 from debusine.client.cli import Cli
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
-from debusine.client.exceptions import NotFoundError
+from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import WorkRequest
 from debusine.test import TestHelpersMixin
 
@@ -42,8 +43,23 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
             'token': 'token-for-kali',
         }
 
-    def create_cli(self, argv):
-        """Return a Cli object using argv, self.stdout and self.stderr"""
+    def create_cli(self, argv, create_config=True):
+        """
+        Return a Cli object using argv, self.stdout and self.stderr
+
+        :param create_config: True for creating a config file and adding
+          --config config_file_path into Cli's argv
+        """
+        if create_config:
+            if '--config' in argv:  # pragma: no cover
+                raise ValueError(
+                    'Incompatible options: do not create_config and use '
+                    '--config in argv'
+                )
+            config = self.create_config_file()
+
+            argv = ['--config', config] + argv
+
         return Cli(argv, self.stdout, self.stderr)
 
     def create_config_file(self):
@@ -65,7 +81,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         At least one subcommands is required. argparse prints help
         and exit
         """
-        cli = self.create_cli([])
+        cli = self.create_cli([], create_config=False)
         stderr = io.StringIO()
 
         with contextlib.redirect_stderr(stderr):
@@ -79,7 +95,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         """Cli.execute() help include ConfigHandler.DEFAULT_CONFIG_FILE_PATH"""
         stdout = io.StringIO()
 
-        cli = self.create_cli(['--help'])
+        cli = self.create_cli(['--help'], create_config=False)
 
         with contextlib.redirect_stdout(stdout):
             with self.assertRaisesRegex(SystemExit, '0'):
@@ -92,9 +108,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def assert_client_object_use_specific_server(self, args, server_config):
         """Assert that Cli uses Debusine with the correct endpoint"""
-        config_file_path = self.create_config_file()
-
-        cli = self.create_cli(['--config', config_file_path] + args)
+        cli = self.create_cli(args)
 
         cli._parse_args()
 
@@ -128,20 +142,106 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         mocked_task_status.return_value = WorkRequest(**work_request_config)
         self.addCleanup(patcher.stop)
 
-        config_file_path = self.create_config_file()
-
-        cli = self.create_cli(
-            ['--config', config_file_path, 'work-request-status', '10']
-        )
+        cli = self.create_cli(['work-request-status', '10'])
 
         cli.execute()
 
         parsed_output = yaml.safe_load(self.stdout.getvalue())
         self.assertDictContainsSubset(parsed_output, work_request_config)
 
+    def patch_sys_stdin_read(self) -> MagicMock:
+        """Patch sys.stdin.read to return what a user might write / input"""
+        patcher_sys_stdin = mock.patch('sys.stdin.read')
+        mocked_sys_stdin = patcher_sys_stdin.start()
+        mocked_sys_stdin.return_value = (
+            'distribution: jessie\npackage: http://..../package_1.2-3.dsc\n'
+        )
+        self.addCleanup(patcher_sys_stdin.stop)
+
+        return mocked_sys_stdin
+
+    def patch_work_request_create(self) -> MagicMock:
+        """
+        Patch Debusine.work_request_create
+
+        Does not set return_value / side_effect
+        """
+        patcher_work_request_create = mock.patch.object(
+            Debusine, 'work_request_create'
+        )
+        mocked_work_request_create = patcher_work_request_create.start()
+
+        self.addCleanup(patcher_work_request_create.stop)
+        return mocked_work_request_create
+
+    def test_create_work_request_success(self):
+        """Cli parse the command line and stdin to create a WorkRequest"""
+        mocked_post_work_request = self.patch_work_request_create()
+        work_request_config = {
+            'id': 11,
+            'status': 'pending',
+            'task_name': 'sbuild',
+        }
+        mocked_post_work_request.return_value = WorkRequest(
+            **work_request_config
+        )
+
+        self.patch_sys_stdin_read()
+
+        cli = self.create_cli(['create-work-request', 'sbuild'])
+
+        cli.execute()
+
+        parsed_output = yaml.safe_load(self.stdout.getvalue())
+        expected_output = {
+            'result': 'success',
+            'message': 'Work request registered on https://debusine.debian.org '
+            'with id 11.',
+            'work_request_id': 11,
+        }
+        self.assertEqual(parsed_output, expected_output)
+        self.assertEqual(
+            mocked_post_work_request.mock_calls[0].args[0].task_data,
+            {
+                'distribution': 'jessie',
+                'package': 'http://..../package_1.2-3.dsc',
+            },
+        )
+
+    def test_create_work_request_invalid_task_name(self):
+        """Cli parse the CLI and stdin to create a WorkRequest bad task_name"""
+        mocked_work_request_create = self.patch_work_request_create()
+        mocked_work_request_create.side_effect = DebusineError(
+            'invalid task-name'
+        )
+
+        self.patch_sys_stdin_read()
+
+        cli = self.create_cli(['create-work-request', 'task-name'])
+
+        cli.execute()
+
+        parsed_output = yaml.safe_load(self.stdout.getvalue())
+        expected_output = {'result': 'failure', 'message': 'invalid task-name'}
+
+        self.assertEqual(parsed_output, expected_output)
+
+    def test_create_work_request_invalid_yaml(self):
+        """User inputs invalid YAML: Cli exits"""
+        mocked_sys_stdin = self.patch_sys_stdin_read()
+        mocked_sys_stdin.return_value = (
+            'test:\n  name: a-name\n    first-name: some first name'
+        )
+
+        cli = self.create_cli(['create-work-request', 'task-name'])
+        with self.assertRaisesRegex(SystemExit, '2'):
+            cli.execute()
+
+        self.assertRegex(self.stderr.getvalue(), '^Error parsing YAML:')
+
     def test_api_call_or_fail_not_found(self):
         """_api_call_or_fail print error message for not found"""
-        cli = self.create_cli([])
+        cli = self.create_cli([], create_config=False)
 
         def raiseNotFound():
             raise NotFoundError('Not found')
@@ -153,7 +253,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def test_api_call_or_fail_unexpected_error(self):
         """_api_call_or_fail print error message for not found"""
-        cli = self.create_cli([])
+        cli = self.create_cli([], create_config=False)
 
         def raiseUnexpectedResponseError():
             raise exceptions.UnexpectedResponseError('Not available')
@@ -172,7 +272,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
         ClientConnectionError was raised
         """
-        cli = self.create_cli([])
+        cli = self.create_cli([], create_config=False)
 
         def raiseClientConnectionError():
             raise exceptions.ClientConnectionError('Connection refused')
@@ -191,7 +291,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
         ClientConnectionError was raised
         """
-        cli = self.create_cli([])
+        cli = self.create_cli([], create_config=False)
 
         data = cli._api_call_or_fail(lambda: 'some data from the server')
 

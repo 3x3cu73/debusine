@@ -8,6 +8,7 @@
 #  contained in the LICENSE file.
 
 """Unit tests for the Debusine class."""
+import json
 import unittest
 
 import requests
@@ -26,68 +27,98 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
     def setUp(self) -> None:
         """Initialize tests"""
         self.api_url = "https://debusine.debian.org/api"
+        self.api_test_url = f"{self.api_url}/1.0/test-endpoint"
 
-    def responses_add_work_request(self, status=requests.codes.ok):
-        """Add a response (requests.get() will receive this response)"""
+        self.post_work_request_response = {
+            'id': 11,
+            'task_name': 'sbuild',
+            'status': 'pending',
+        }
+
+    def responses_add_test_endpoint(self, status):
+        """
+        Add a response (requests.get() will receive this response)
+
+        Used for testing the debusine API client low level methods
+        """
         responses.add(
             responses.GET,
-            f'{self.api_url}/1.0/work-request/10/detail/',
-            json={'id': 10, 'status': 'running'},
+            self.api_test_url,
+            json={'id': 12},
             status=status,
         )
 
     @responses.activate
     def test_work_request_status(self):
-        """Debusine.task_status returns the status of a task"""
-        self.responses_add_work_request()
+        """Debusine.work_request_status returns the status of a work request"""
+        responses.add(
+            responses.GET,
+            f'{self.api_url}/1.0/work-request/10/detail/',
+            json={'id': 10, 'status': 'running'},
+            status=requests.codes.ok,
+        )
 
-        for debusine_server_api_url in (
-            self.api_url,
-            self.api_url + '/',
-            self.api_url + '///',
-        ):
-            with self.subTest(debusine_api_url=debusine_server_api_url):
-                debusine = Debusine(debusine_server_api_url, 'token')
+        debusine = Debusine(self.api_url, 'token')
 
-                self.assertEqual(
-                    debusine.work_request_status(10),
-                    WorkRequest(id=10, status='running'),
-                )
-                self.assert_token_key_included_in_all_requests('token')
+        self.assertEqual(
+            debusine.work_request_status(10),
+            WorkRequest(id=10, status='running'),
+        )
+        self.assert_token_key_included_in_all_requests('token')
 
     @responses.activate
-    def test_work_request_status_not_found_raise_exception(self):
-        """Raise WorkRequestNotFound if the Task cannot be found"""
-        self.responses_add_work_request(status=requests.codes.not_found)
+    def test_work_request_create_success(self):
+        """Post a new work request"""
+        responses.add(
+            responses.POST,
+            f'{self.api_url}/1.0/work-request/',
+            json=self.post_work_request_response,
+            status=requests.codes.ok,
+        )
+        debusine = Debusine(self.api_url, 'token-for-debian')
+
+        work_request_to_post = WorkRequest(task_name='sbuild')
+        actual_work_request = debusine.work_request_create(work_request_to_post)
+        expected_work_request = WorkRequest(**self.post_work_request_response)
+
+        self.assertEqual(actual_work_request, expected_work_request)
+
+        self.assert_token_key_included_in_all_requests('token-for-debian')
+        self.assertEqual(
+            json.loads(responses.calls[0].request.body),
+            work_request_to_post.asdict(only_fields=['task_name', 'task_data']),
+        )
+
+    @responses.activate
+    def test_api_request_not_found_raise_exception(self):
+        """Raise WorkRequestNotFound if the request returns 404"""
+        self.responses_add_test_endpoint(status=requests.codes.not_found)
         debusine = Debusine(self.api_url, 'token-for-debian')
         with self.assertRaises(exceptions.NotFoundError):
-            debusine.work_request_status(10)
+            debusine._api_request('GET', self.api_test_url, requests.codes.ok)
 
         self.assert_token_key_included_in_all_requests('token-for-debian')
 
     @responses.activate
-    def test_work_request_status_returns_not_json_raise_exception(self):
+    def test_api_request_returns_not_json_raise_exception(self):
         """Raise UnexpectedResponseError if body is not a valid JSON"""
         responses.add(
             responses.GET,
-            f'{self.api_url}/1.0/work-request/10/detail/',
+            self.api_test_url,
             body='Something that is not JSON as client expects',
         )
         debusine = Debusine(self.api_url, 'token-for-debian')
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
-            r'^Server did not return JSON '
-            r'\(https://debusine.debian.org/api/1.0/work-request/10/detail/\)$',
+            r'^Server did not return JSON ' fr'\({self.api_test_url}\)$',
         ):
-            debusine.work_request_status(10)
+            debusine._api_request('GET', self.api_test_url, WorkRequest)
 
         self.assert_token_key_included_in_all_requests('token-for-debian')
 
     @responses.activate
-    def test_work_request_exception_raise_exception_2(self):
+    def test_api_request_raise_client_connection_error(self):
         """Raise ClientConnectionError for RequestException/ConnectionError"""
-        url = f'{self.api_url}/1.0/work-request/10/detail/'
-
         debusine = Debusine(self.api_url, 'token-for-debian')
 
         for exception in (
@@ -97,26 +128,173 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
             with self.subTest(exception=exception):
                 responses.add(
                     responses.GET,
-                    url,
+                    self.api_test_url,
                     body=exception(),
                 )
 
                 with self.assertRaisesRegex(
                     exceptions.ClientConnectionError,
-                    rf'^Cannot connect to {url}$',
+                    rf'^Cannot connect to {self.api_test_url}$',
                 ):
-                    debusine.work_request_status(10)
+                    debusine._api_request('GET', self.api_test_url, WorkRequest)
 
     @responses.activate
-    def test_work_request_unexpected_server_status_code(self):
+    def test_api_request_raise_unexpected_error(self):
         """Raise UnexpectedResponseError for unexpected status code"""
-        self.responses_add_work_request(status=requests.codes.teapot)
-        debusine = Debusine(self.api_url, 'token-for-debian')
+        self.responses_add_test_endpoint(status=requests.codes.teapot)
+        debusine = Debusine(self.api_test_url, 'token-for-debian')
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
             r'^Server returned unexpected status code: 418 '
-            r'\(.*/api/1.0/work-request/10/detail/\)$',
+            rf'\({self.api_test_url}\)$',
         ):
-            debusine.work_request_status(10)
+            debusine._api_request('GET', self.api_test_url, WorkRequest)
 
         self.assert_token_key_included_in_all_requests('token-for-debian')
+
+    @responses.activate
+    def test_api_request_raise_debusine_error(self):
+        """Raise DebusineError: server returned HTTP 400 and an error message"""
+        responses.add(
+            responses.GET,
+            self.api_test_url,
+            json={'detail': 'Invalid task_name'},
+            status=requests.codes.bad_request,
+        )
+        debusine = Debusine(self.api_test_url, 'token-for-debian')
+        with self.assertRaisesRegex(
+            exceptions.DebusineError, '^Invalid task_name$'
+        ):
+            debusine._api_request('GET', self.api_test_url, WorkRequest)
+
+    @responses.activate
+    def test_api_request_raise_unexpected_response_400_no_error_msg(self):
+        """Raise UnexpectedError: server returned HTTP 400 and no error msg"""
+        responses.add(
+            responses.GET,
+            self.api_test_url,
+            json={'foo': 'bar'},
+            status=requests.codes.bad_request,
+        )
+        debusine = Debusine(self.api_test_url, 'token-for-debian')
+        with self.assertRaisesRegex(
+            exceptions.UnexpectedResponseError,
+            '^Server returned unexpected status code: 400 '
+            fr'\({self.api_test_url}\)$',
+        ):
+            debusine._api_request('GET', self.api_test_url, WorkRequest)
+
+    @responses.activate
+    def test_api_request_raise_unexpected_response_400_no_json(self):
+        """Raise UnexpectedError: server returned HTTP 400 and no JSON"""
+        responses.add(
+            responses.GET,
+            self.api_test_url,
+            body='Not including JSON',
+            status=requests.codes.bad_request,
+        )
+        debusine = Debusine(self.api_test_url, 'token-for-debian')
+        with self.assertRaisesRegex(
+            exceptions.UnexpectedResponseError,
+            '^Server returned unexpected status code: 400 '
+            fr'\({self.api_test_url}\)$',
+        ):
+            debusine._api_request('GET', self.api_test_url, WorkRequest)
+
+    @responses.activate
+    def test_api_request_submit_data(self):
+        """Data is submitted to the server in a POST request"""
+        responses.add(
+            responses.POST,
+            self.api_test_url,
+            status=requests.codes.ok,
+            json={'id': 14},
+        )
+        debusine = Debusine(self.api_test_url, 'token-for-debian')
+
+        data = {'foo': 'bar'}
+
+        debusine._api_request('POST', self.api_test_url, WorkRequest, data=data)
+
+        self.assert_token_key_included_in_all_requests('token-for-debian')
+        self.assertEqual(json.loads(responses.calls[0].request.body), data)
+
+    @responses.activate
+    def test_debusine_error_details_combinations_everything(self):
+        """Test combinations of status and body for _debusine_error_details"""
+        json_with_error_message = {'detail': 'error message'}
+        json_without_error_message = {'foo': 'bar'}
+        no_json = 'There is no JSON'
+
+        all_tests = [
+            {
+                'status': requests.codes.teapot,
+                'body': json_with_error_message,
+                'expected': None,
+            },
+            {
+                'status': requests.codes.bad_request,
+                'body': json_with_error_message,
+                'expected': 'error message',
+            },
+            {
+                'status': requests.codes.bad_request,
+                'body': json_without_error_message,
+                'expected': None,
+            },
+            {
+                'status': requests.codes.bad_request,
+                'body': no_json,
+                'expected': None,
+            },
+            {
+                'status': requests.codes.unauthorized,
+                'body': json_with_error_message,
+                'expected': 'error message',
+            },
+            {
+                'status': requests.codes.unauthorized,
+                'body': json_without_error_message,
+                'expected': None,
+            },
+            {
+                'status': requests.codes.unauthorized,
+                'body': no_json,
+                'expected': None,
+            },
+        ]
+
+        for test in all_tests:
+            with self.subTest(test=test):
+                responses.reset()
+                kwargs = {'status': test['status']}
+
+                if isinstance(test['body'], dict):
+                    kwargs['json'] = test['body']
+                else:
+                    kwargs['body'] = test['body']
+
+                responses.add(responses.GET, self.api_test_url, **kwargs)
+                response = requests.get(self.api_test_url)
+
+                error = Debusine._debusine_error_detail(response)
+
+                self.assertEqual(error, test['expected'])
+
+    def test_api_request_get_with_body_raise_value_error(self):
+        """Raise ValueError if passing a body for the GET method"""
+        debusine = Debusine(self.api_test_url, 'token-for-debian')
+        with self.assertRaisesRegex(
+            ValueError, '^data argument not allowed with HTTP GET$'
+        ):
+            debusine._api_request(
+                'GET', self.api_test_url, WorkRequest, data={}
+            )
+
+    def test_api_request_only_valid_methods(self):
+        """Raise ValueError if the method is not recognized"""
+        debusine = Debusine(self.api_test_url, 'token-for-debian')
+        with self.assertRaisesRegex(
+            ValueError, '^Method must be one of: GET, POST$'
+        ):
+            debusine._api_request('BAD-METHOD', self.api_test_url, WorkRequest)

@@ -35,28 +35,38 @@ class ApiObject:
 
         super().__setattr__(name, value)
 
-    def asdict(self) -> dict:
-        """
-        Return the ApiObject serialized as dictionary
+    def asdict(self, *, only_fields=None) -> dict:
+        """Return dictionary with ApiObject data"""
+        d = dataclasses.asdict(self)
 
-        The key _id is renamed to id
-        """
-        as_dict = {}
+        if not isinstance(
+            only_fields,
+            (list, type(None)),
+        ):
+            raise ValueError(
+                'only_fields must be None (serializes all fields) or '
+                'a list of fields'
+            )
 
-        for key, value in dataclasses.asdict(self).items():
-            as_dict[key] = value
+        # Delete unwanted keys from the dictionary
+        # Uses "asdict" and then deletes to ensure deep copy
+        if isinstance(only_fields, list):
+            for key in list(d):
+                if key not in only_fields:
+                    del d[key]
 
-        return as_dict
+        return d
 
 
 @dataclass
 class WorkRequest(ApiObject):
     """Declare a WorkRequest"""
 
-    id: int
+    id: int = None
     created_at: datetime = None
     started_at: datetime = None
     completed_at: datetime = None
+    duration: int = None
     status: str = None
     result: str = None
     worker: int = None

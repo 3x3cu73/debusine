@@ -12,24 +12,18 @@ import io
 import os
 import re
 import tempfile
-from unittest import mock
 from unittest.mock import patch
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
 
-import yaml
-
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import Token, Worker
 from debusine.server.management.commands.edit_worker_metadata import (
     WorkerStaticMetadataEditor,
 )
 from debusine.server.management.commands.remove_tokens import (
     Command as RemoveTokensCommand,
-)
-from debusine.server.management.commands.schedule_task import (
-    Command as ScheduleTaskCommand,
 )
 
 
@@ -44,93 +38,6 @@ def _call_command(*args):
         exit_code = exc.code
 
     return stdout.getvalue(), stderr.getvalue(), exit_code
-
-
-class ScheduleTaskTests(TestCase):
-    """Unit tests for the schedule_task command."""
-
-    def setUp(self):
-        """Configure test object"""
-        self.patch_is_valid_task_name()
-
-    def patch_is_valid_task_name(self, result=True):
-        """Configure a mock for is_valid_task_name()"""
-        function_path = (
-            "debusine.server.management.commands.schedule_task."
-            "is_valid_task_name"
-        )
-        patcher = mock.patch(function_path)
-        mocked_function = patcher.start()
-        mocked_function.return_value = result
-        self.addCleanup(patcher.stop)
-
-    def call_command(self, *args, **kwargs):
-        """Execute the schedule_task command"""
-        cmd = ScheduleTaskCommand()
-        cmd.input_file = io.StringIO(kwargs.get("input_data", "{}"))
-        return _call_command(cmd, *args)
-
-    def test_command_without_required_parameter(self):
-        """Ensure we fail when we lack the task name"""
-        with self.assertRaises(CommandError):
-            self.call_command()
-
-    def test_command_without_any_input(self):
-        """The command should accept an empty input"""
-        self.call_command("sample-command", input_data='')
-
-    def test_command_stores_task_name(self):
-        """Ensure the command stores the task name"""
-        self.call_command('sample-command')
-
-        work_request = WorkRequest.objects.first()
-        self.assertEqual(work_request.task_name, 'sample-command')
-
-    def test_command_stores_task_data(self):
-        """Ensure the command stores the task data"""
-        self.call_command('sample-command', input_data="hello: world\n")
-
-        work_request = WorkRequest.objects.first()
-        self.assertEqual(work_request.task_data, {"hello": "world"})
-
-    def test_command_output_successful_case(self):
-        """Ensure the command prints YAML output documenting result"""
-        stdout, stderr, _ = self.call_command('sample-command')
-
-        data = yaml.safe_load(stdout)
-
-        self.assertEqual(data["result"], "success")
-        self.assertRegex(data["message"], '^Task registered on')
-        tasks = WorkRequest.objects.all()
-        self.assertEqual(tasks.count(), 1)
-        self.assertRegex(data["message"], f"with task_id {tasks.first().pk}.$")
-        self.assertEqual(data["task_id"], tasks.first().pk)
-
-    def test_command_fails_with_unknown_task(self):
-        """Should gracefully fail when given an unknown command"""
-        self.patch_is_valid_task_name(result=False)
-
-        stdout, _, exit_code = self.call_command("unknown-command")
-
-        data = yaml.safe_load(stdout)
-
-        self.assertEqual(exit_code, 2)
-        self.assertEqual(data["result"], "failure")
-        self.assertRegex(
-            data["message"], "^Task unknown-command is not known by "
-        )
-
-    def test_command_invalid_yaml(self):
-        """Test submitting task with bad input data"""
-        stdout, _, exit_code = self.call_command(
-            'sample-command', input_data="{["
-        )
-
-        data = yaml.safe_load(stdout)
-
-        self.assertEqual(exit_code, 3)
-        self.assertEqual(data["result"], "failure")
-        self.assertRegex(data["message"], "^Input data is not valid YAML")
 
 
 class TokenCommandTests(TestCase):

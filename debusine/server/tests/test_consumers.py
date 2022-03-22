@@ -9,6 +9,7 @@
 
 """Tests for consumers."""
 import asyncio
+import inspect
 from unittest import mock
 from unittest.mock import PropertyMock
 
@@ -267,7 +268,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         # WorkRequest status does not change yet (still in PENDING).
         # It will change on the API request from
-        # the client (get-next-work-request)
+        # the client (work-request-get-next)
         self.assertEqual(work_request.state, WorkRequest.States.PENDING)
 
 
@@ -341,3 +342,19 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         """
         worker = WorkerConsumer()
         await worker.disconnect(0)
+
+    def test_signal_receiver_has_kwargs(self):
+        """
+        WorkerConsumer._schedule has the `**kwargs` parameter
+
+        This is enforced by Django when settings.DEBUG=True. Tests are
+        executed with settings.DEBUG=False so the test re-implements Django
+        validation to make sure that `**kwargs` is a parameter in the method
+        """
+        parameters = inspect.signature(WorkerConsumer._schedule).parameters
+
+        has_variadic_keyword = any(  # pragma: no cover
+            p for p in parameters.values() if p.kind == p.VAR_KEYWORD
+        )
+
+        self.assertTrue(has_variadic_keyword)

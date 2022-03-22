@@ -54,7 +54,6 @@ from aiohttp import WSMessage, WSMsgType
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
 
 from debusine.tasks import Task, TaskConfigError
-from debusine.tasks import sbuild  # noqa: F401
 
 from . import system_information
 from .config import ConfigHandler

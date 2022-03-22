@@ -51,12 +51,29 @@ class ApiObjectTests(TestCase):
             WorkRequestForTest(id=4, bad_field='test')
 
     def test_asdict(self):
-        """asdict() returns the dictionary"""
+        """asdict() returns a dictionary with ApiObject data"""
         work_request = WorkRequestForTest(id=2, task_name='sbuild')
 
         self.assertEqual(
             work_request.asdict(), {'id': 2, 'task_name': 'sbuild'}
         )
+
+    def test_asdict_invalid_only_fields_raise_value_error(self):
+        """asdict() raise ValueError if the only_fields is unexpected type"""
+        work_request = WorkRequestForTest(id=2, task_name='sbuild')
+
+        with self.assertRaisesRegex(
+            ValueError,
+            r'^only_fields must be None \(serializes all fields\) or '
+            r'a list of fields$',
+        ):
+            work_request.asdict(only_fields='should-be-none-or-list')
+
+    def test_asdict_only_fields(self):
+        """asdict() with only_fields returns only the expected fields"""
+        work_request = WorkRequestForTest(id=2, task_name='sbuild')
+
+        self.assertEqual(work_request.asdict(only_fields=['id']), {'id': 2})
 
 
 class WorkRequestTests(TestCase):

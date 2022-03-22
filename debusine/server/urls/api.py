@@ -21,11 +21,17 @@ from debusine.server.views import (
 
 app_name = 'server'
 
+
 urlpatterns = [
     path(
         '1.0/work-request/get-next-for-worker/',
         GetNextWorkRequestView.as_view(),
-        name='get-next-work-request',
+        name='work-request-get-next',
+    ),
+    path(
+        '1.0/work-request/',
+        WorkRequestView.as_view(),
+        name='work-request-create',
     ),
     path(
         '1.0/work-request/<int:work_request_id>/',

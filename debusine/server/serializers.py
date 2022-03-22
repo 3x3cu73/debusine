@@ -17,6 +17,34 @@ from debusine.db.models import WorkRequest
 class WorkRequestSerializer(serializers.ModelSerializer):
     """Serializer of a WorkRequest"""
 
+    def __init__(self, *args, **kwargs):
+        """
+        Initialize object
+
+        :param kwargs['only_fields']: it not None: any field in .data that does
+          not will make validate() raise a ValidationError
+        """
+        self._only_fields = kwargs.pop('only_fields', None)
+        super().__init__(*args, **kwargs)
+
+    def validate(self, data):
+        """Add extra validation in the WorkRequest. Used by .is_valid()
+
+        -if only_fields was passed in the __init__: raise ValidationError
+          if the initial data had an unexpected field
+        """
+        if self._only_fields is not None:
+            fields_in_data = set(self.initial_data.keys())
+            wanted_fields = set(self._only_fields)
+
+            if unwanted_fields := (fields_in_data - wanted_fields):
+                unwanted_fields = ', '.join(sorted(unwanted_fields))
+                raise serializers.ValidationError(
+                    f'Invalid fields: {unwanted_fields}'
+                )
+
+        return data
+
     class Meta:
         model = WorkRequest
         fields = [

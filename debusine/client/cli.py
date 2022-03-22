@@ -13,10 +13,13 @@ import argparse
 import sys
 
 import yaml
+from yaml.scanner import ScannerError
 
 from debusine.client import exceptions
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
+from debusine.client.exceptions import DebusineError
+from debusine.client.models import WorkRequest
 
 
 class Cli:
@@ -61,6 +64,14 @@ class Cli:
             type=int,
             help='Work request id to show the status',
         )
+
+        create_work_request = subparsers.add_parser(
+            'create-work-request',
+            help='Create a work request and schedule the execution',
+        )
+        create_work_request.add_argument(
+            'task_name', type=str, help='Task name for the work request'
+        )
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self):
@@ -85,6 +96,9 @@ class Cli:
 
         if sub_command == 'work-request-status':
             self._print_work_request_status(debusine, self.args.work_request_id)
+        elif sub_command == 'create-work-request':
+            data = sys.stdin.read()
+            self._create_work_request(debusine, self.args.task_name, data)
         else:  # pragma: no cover
             pass  # Can never be reached
 
@@ -104,12 +118,39 @@ class Cli:
         )
         self._print_yaml(result.asdict())
 
+    def _create_work_request(self, debusine, task_name, task_data):
+        work_request = WorkRequest()
+
+        work_request.task_name = task_name
+
+        try:
+            work_request.task_data = yaml.safe_load(task_data)
+        except ScannerError as err:
+            self._fail(f'Error parsing YAML: {err}', exit_code=2)
+
+        try:
+            work_request_created = self._api_call_or_fail(
+                debusine.work_request_create, work_request
+            )
+        except DebusineError as err:
+            output = {'result': 'failure', 'message': str(err)}
+        else:
+            output = {
+                'result': 'success',
+                'message': f'Work request registered on {debusine.api_url} '
+                f'with id {work_request_created.id}.',
+                'work_request_id': work_request_created.id,
+            }
+        self._print_yaml(output)
+
     def _api_call_or_fail(self, method, *args, **kwargs):
         """Call method with args and kwargs
 
         :raises: exceptions.NotFoundError: server returned 404
         :raises: UnexpectedResponseError: e.g. invalid JSON
         :raises: ClientConnectionError: e.g. cannot connect to the server
+        :raises: DebusineError (via method call) when debusine server
+          reports an error
         """
         try:
             result = method(*args, **kwargs)
