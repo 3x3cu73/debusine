@@ -49,7 +49,7 @@ class Debusine:
         """
         url = (
             f'{self.api_url}/{self.API_VERSION}/work-request/'
-            f'{work_request_id}/detail/'
+            f'{work_request_id}/'
         )
 
         return self._api_request('GET', url, WorkRequest)

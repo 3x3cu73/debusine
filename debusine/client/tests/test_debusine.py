@@ -53,7 +53,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
         """Debusine.work_request_status returns the status of a work request"""
         responses.add(
             responses.GET,
-            f'{self.api_url}/1.0/work-request/10/detail/',
+            f'{self.api_url}/1.0/work-request/10/',
             json={'id': 10, 'status': 'running'},
             status=requests.codes.ok,
         )
