@@ -119,7 +119,7 @@ class TokenManager(models.Manager):
         return tokens
 
     def get_token_or_none(self, token_key):
-        """Return the token with @p token_key or None."""
+        """Return the token with token_key or None."""
         try:
             return self.select_related('worker').get(key=token_key)
         except Token.DoesNotExist:
@@ -248,6 +248,13 @@ class WorkerManager(models.Manager):
         """Return a Worker identified by its associated secret token."""
         try:
             return Worker.objects.get(token__key=token_key)
+        except Worker.DoesNotExist:
+            return None
+
+    def get_worker_or_none(self, worker_name):
+        """Return the worker with worker_name or None."""
+        try:
+            return self.get(name=worker_name)
         except Worker.DoesNotExist:
             return None
 

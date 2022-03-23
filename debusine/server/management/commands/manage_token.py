@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine-admin command to list workers."""
+"""debusine-admin command to manage tokens."""
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -27,7 +27,7 @@ class Command(BaseCommand):
             choices=['enable', 'disable'],
             help='Enable or disable the token',
         )
-        parser.add_argument('token', help='Token to modify')
+        parser.add_argument('token', help='Token key to modify')
 
     def handle(self, *args, **options):
         """Enable or disable the token"""
@@ -40,5 +40,7 @@ class Command(BaseCommand):
 
         if action == 'enable':
             token.enable()
-        elif action == 'disable':  # pragma: no cover
+        elif action == 'disable':
             token.disable()
+        else:  # pragma: no cover
+            pass  # never reached

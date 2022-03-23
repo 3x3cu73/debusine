@@ -35,7 +35,7 @@ def print_tokens(output_file, tokens):
 
 def print_workers(output_file, workers):
     """Print @p workers formatted as a table to @p stdout."""
-    headers = ['Name', 'Registered', 'Connected', 'Token']
+    headers = ['Name', 'Registered', 'Connected', 'Token', 'Enabled']
     table = []
 
     for worker in workers.order_by('registered_at'):
@@ -44,7 +44,9 @@ def print_workers(output_file, workers):
             worker.connected_at.isoformat() if worker.connected_at else '-'
         )
         token = worker.token
-        table.append([worker.name, registered_at, connected_at, token.key])
+        table.append(
+            [worker.name, registered_at, connected_at, token.key, token.enabled]
+        )
 
     output_file.write(tabulate(table, headers))
     output_file.write()

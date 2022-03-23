@@ -1,0 +1,46 @@
+# Copyright 2022 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debusine-admin command to manage workers."""
+
+from django.core.management.base import BaseCommand, CommandError
+
+from debusine.db.models import Worker
+
+
+class Command(BaseCommand):
+    """Command to manage workers. E.g. enable and disable them."""
+
+    help = 'Manage existing workers: enables or disables them'
+    requires_migrations_checks = True
+
+    def add_arguments(self, parser):
+        """Add CLI arguments for the manage_worker command."""
+        parser.add_argument(
+            'action',
+            choices=['enable', 'disable'],
+            help='Enable or disable the worker',
+        )
+        parser.add_argument('worker', help='Name of the worker to modify')
+
+    def handle(self, *args, **options):
+        """Enable or disable the worker"""
+        worker = Worker.objects.get_worker_or_none(options['worker'])
+
+        if worker is None:
+            raise CommandError('Worker not found', returncode=3)
+
+        action = options['action']
+
+        if action == 'enable':
+            worker.token.enable()
+        elif action == 'disable':
+            worker.token.disable()
+        else:  # pragma: no cover
+            pass  # Never reached

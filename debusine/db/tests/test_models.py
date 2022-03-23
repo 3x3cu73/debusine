@@ -394,6 +394,18 @@ class WorkerManagerTests(TestCase):
             Worker.objects.get_worker_by_token_key_or_none(token.key), worker
         )
 
+    def test_get_worker_or_none_return_worker(self):
+        """WorkerManager.get_worker_or_none() return the Worker"""
+        token = Token.objects.create()
+
+        worker = Worker.objects.create_with_fqdn('worker-a', token)
+
+        self.assertEqual(Worker.objects.get_worker_or_none('worker-a'), worker)
+
+    def test_get_worker_or_none_return_none(self):
+        """WorkerManager.get_worker_or_none() return None"""
+        self.assertIsNone(Worker.objects.get_worker_or_none('does-not-exist'))
+
 
 class WorkerTests(TestCase):
     """Tests for the Worker model."""
