@@ -36,7 +36,7 @@ class WorkRequestSerializerTests(TestCase):
         self.work_request = WorkRequest(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, pytz.UTC),
             completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, pytz.UTC),
-            state=WorkRequest.States.COMPLETED,
+            status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.SUCCESS,
             worker=worker,
             task_name='sbuild',
@@ -51,7 +51,7 @@ class WorkRequestSerializerTests(TestCase):
             set(self.work_request_serializer.data.keys()),
             {
                 'id',
-                'state',
+                'status',
                 'worker',
                 'created_at',
                 'started_at',

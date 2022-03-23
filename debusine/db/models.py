@@ -204,9 +204,9 @@ class WorkerManager(models.Manager):
         running_work_request_count = Count(
             'assigned_work_requests',
             filter=Q(
-                assigned_work_requests__state__in=[
-                    WorkRequest.States.RUNNING,
-                    WorkRequest.States.PENDING,
+                assigned_work_requests__status__in=[
+                    WorkRequest.Statuses.RUNNING,
+                    WorkRequest.Statuses.PENDING,
                 ]
             ),
         )
@@ -321,19 +321,19 @@ class WorkRequestManager(models.Manager):
 
     def pending(self, exclude_assigned=False, worker=None):
         """
-        Return a QuerySet of tasks in WorkRequest.States.PENDING state
+        Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status
 
         QuerySet is ordered by created_at
 
         Filter out the assigned pending ones if exclude_assigned=True,
         and include only the WorkRequest for worker.
 
-        PENDING is the default state of a task on creation.
+        PENDING is the default status of a task on creation.
         """
         if exclude_assigned and worker is not None:
             raise ValueError("Cannot exclude_assigned and filter by worker")
 
-        qs = WorkRequest.objects.filter(state=WorkRequest.States.PENDING)
+        qs = WorkRequest.objects.filter(status=WorkRequest.Statuses.PENDING)
 
         if exclude_assigned:
             qs = qs.exclude(worker__isnull=False)
@@ -346,8 +346,8 @@ class WorkRequestManager(models.Manager):
         return qs
 
     def running(self, worker=None):
-        """Return a QuerySet of tasks in running state"""
-        qs = WorkRequest.objects.filter(state=WorkRequest.States.RUNNING)
+        """Return a QuerySet of tasks in running status"""
+        qs = WorkRequest.objects.filter(status=WorkRequest.Statuses.RUNNING)
 
         if worker is not None:
             qs = qs.filter(worker=worker)
@@ -355,12 +355,12 @@ class WorkRequestManager(models.Manager):
         return qs
 
     def completed(self):
-        """Return a QuerySet of tasks in completed state"""
-        return WorkRequest.objects.filter(state=WorkRequest.States.COMPLETED)
+        """Return a QuerySet of tasks in completed status"""
+        return WorkRequest.objects.filter(status=WorkRequest.Statuses.COMPLETED)
 
     def aborted(self):
-        """Return a QuerySet of tasks in aborted state"""
-        return WorkRequest.objects.filter(state=WorkRequest.States.ABORTED)
+        """Return a QuerySet of tasks in aborted status"""
+        return WorkRequest.objects.filter(status=WorkRequest.Statuses.ABORTED)
 
 
 class WorkRequest(models.Model):
@@ -373,7 +373,7 @@ class WorkRequest(models.Model):
     ontological rules - e.g. whether the specified distribution for
     a build task exists.
 
-    Avoid exposing the state of tasks to the admin interface to avoid
+    Avoid exposing the status of tasks to the admin interface to avoid
     runaway changes whilst the scheduler process is running.
 
     The WorkRequest uses the non-Django tasks module to do the checks on
@@ -382,35 +382,36 @@ class WorkRequest(models.Model):
     WorkRequest State Machine
     =========================
 
-    New WorkRequest database entries default to ``WorkRequest.States.PENDING``.
+    New WorkRequest database entries default to
+    ``WorkRequest.Statuses.PENDING``.
 
     Once the WorkRequest is assigned to a worker and is running starts running
-    the State is changed to ``WorkRequest.States.RUNNING``.
+    the status is changed to ``WorkRequest.Statuses.RUNNING``.
 
-    If the WorkRequest is aborted, the Scheduled.Task state is
-    ``WorkRequest.States.ABORTED``.
+    If the WorkRequest is aborted, the Scheduled.Task status is
+    ``WorkRequest.Statuses.ABORTED``.
 
-    If the task finish on the Worker the WorkRequest state will be
-    ``WorkRequest.States.COMPLETED`` and a WorkRequest.Result is then set,
+    If the task finish on the Worker the WorkRequest status will be
+    ``WorkRequest.Statuses.COMPLETED`` and a WorkRequest.Result is then set,
     ``WorkRequest.Results.PASSED`` or ``WorkRequest.Results.FAILED``.
 
     .. graphviz::
 
        digraph {
-          States_PENDING -> States_RUNNING -> States_COMPLETED;
-          States_PENDING -> States_ABORTED;
-          States_PENDING -> States_RUNNING -> States_ABORTED;
+          Statuses_PENDING -> Statuses_RUNNING -> Statuses_COMPLETED;
+          Statuses_PENDING -> Statuses_ABORTED;
+          Statuses_PENDING -> Statuses_RUNNING -> Statuses_ABORTED;
        }
 
     ``WorkRequest.started_at`` is set when the WorkRequest moves from
-    ``WorkRequest.States.PENDING`` to ``WorkRequest.States.RUNNING``.
+    ``WorkRequest.Statuses.PENDING`` to ``WorkRequest.Statuses.RUNNING``.
     ``WorkRequest.completed_at`` is set when the Task moves from
-    ``WorkRequest.States.RUNNING`` to ``WorkRequest.States.COMPLETED``.
+    ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``.
     """
 
     objects = WorkRequestManager()
 
-    class States(models.TextChoices):
+    class Statuses(models.TextChoices):
         PENDING = "pending", _("Pending")
         RUNNING = "running", _("Running")
         COMPLETED = "completed", _("Completed")
@@ -425,10 +426,10 @@ class WorkRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
-    state = models.CharField(
+    status = models.CharField(
         max_length=9,
-        choices=States.choices,
-        default=States.PENDING,
+        choices=Statuses.choices,
+        default=Statuses.PENDING,
         editable=False,
     )
     result = models.CharField(
@@ -464,13 +465,13 @@ class WorkRequest(models.Model):
             )
             return False
 
-        if self.state == self.States.RUNNING:
+        if self.status == self.Statuses.RUNNING:
             # It was already running - nothing to do
             return True
 
-        if self.state != self.States.PENDING:
+        if self.status != self.Statuses.PENDING:
             logger.debug(
-                "Cannot mark as running - current state %s", self.state.label
+                "Cannot mark as running - current status %s", self.status.label
             )
             return False
 
@@ -492,23 +493,23 @@ class WorkRequest(models.Model):
             return False
 
         self.started_at = timezone.now()
-        self.state = self.States.RUNNING
+        self.status = self.Statuses.RUNNING
         self.save()
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
 
     def mark_completed(self, result):
         """Worker has finished executing the task"""
-        if self.state != self.States.RUNNING:
+        if self.status != self.Statuses.RUNNING:
             logger.debug(
-                "Cannot mark WorkRequest %s as completed: current state is %s",
+                "Cannot mark WorkRequest %s as completed: current status is %s",
                 self.pk,
-                self.state.label,
+                self.status.label,
             )
             return False
         self.result = result
         self.completed_at = timezone.now()
-        self.state = self.States.COMPLETED
+        self.status = self.Statuses.COMPLETED
         self.save()
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         return True
@@ -517,15 +518,15 @@ class WorkRequest(models.Model):
         """
         Worker has aborted the task after request from UI
 
-        Task will typically be in CREATED or RUNNING states.
+        Task will typically be in CREATED or RUNNING status.
         """
         self.completed_at = timezone.now()
-        self.state = self.States.ABORTED
+        self.status = self.Statuses.ABORTED
         self.save()
         logger.debug(
-            "Marked WorkRequest %s as aborted (from state %s)",
+            "Marked WorkRequest %s as aborted (from status %s)",
             self.pk,
-            self.state.label,
+            self.status.label,
         )
         return True
 

@@ -186,7 +186,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                     'duration': None,
                     'worker': 58,
                     'task_data': task_data,
-                    'state': 'running',
+                    'status': 'running',
                     'result': '',
                 }
 

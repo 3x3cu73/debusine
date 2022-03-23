@@ -329,7 +329,7 @@ class WorkerManagerTests(TestCase):
         self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
 
         # The task finished
-        work_request.state = WorkRequest.States.COMPLETED
+        work_request.status = WorkRequest.Statuses.COMPLETED
         work_request.save()
 
         # The worker is ready: the WorkRequest that had assigned finished
@@ -506,14 +506,14 @@ class WorkRequestManagerTests(TestCase):
     def test_pending(self):
         """WorkRequestManager.pending() returns pending WorkRequests"""
         work_request_1 = WorkRequest.objects.create(
-            state=WorkRequest.States.PENDING
+            status=WorkRequest.Statuses.PENDING
         )
 
         work_request_2 = WorkRequest.objects.create(
-            state=WorkRequest.States.PENDING
+            status=WorkRequest.Statuses.PENDING
         )
 
-        WorkRequest.objects.create(state=WorkRequest.States.ABORTED)
+        WorkRequest.objects.create(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerysetEqual(
             WorkRequest.objects.pending(), [work_request_1, work_request_2]
@@ -528,14 +528,14 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending_filter_by_worker(self):
         """WorkRequestManager.pending() returns WorkRequest for the worker"""
-        WorkRequest.objects.create(state=WorkRequest.States.PENDING)
+        WorkRequest.objects.create(status=WorkRequest.Statuses.PENDING)
 
         worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
         )
 
         work_request_2 = WorkRequest.objects.create(
-            state=WorkRequest.States.PENDING, worker=worker
+            status=WorkRequest.Statuses.PENDING, worker=worker
         )
 
         self.assertQuerysetEqual(
@@ -561,7 +561,7 @@ class WorkRequestManagerTests(TestCase):
         """
         # Pending, not assigned to a worker WorkRequest
         work_request = WorkRequest.objects.create(
-            state=WorkRequest.States.PENDING
+            status=WorkRequest.Statuses.PENDING
         )
 
         # Is returned as expected
@@ -591,18 +591,18 @@ class WorkRequestManagerTests(TestCase):
     def test_running(self):
         """WorkRequestManager.running() returns running WorkRequests"""
         work_request = WorkRequest.objects.create(
-            state=WorkRequest.States.RUNNING
+            status=WorkRequest.Statuses.RUNNING
         )
-        WorkRequest.objects.create(state=WorkRequest.States.ABORTED)
+        WorkRequest.objects.create(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerysetEqual(WorkRequest.objects.running(), [work_request])
 
     def test_completed(self):
         """WorkRequestManager.completed() returns completed WorkRequests"""
         work_request = WorkRequest.objects.create(
-            state=WorkRequest.States.COMPLETED
+            status=WorkRequest.Statuses.COMPLETED
         )
-        WorkRequest.objects.create(state=WorkRequest.States.RUNNING)
+        WorkRequest.objects.create(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerysetEqual(
             WorkRequest.objects.completed(), [work_request]
@@ -611,9 +611,9 @@ class WorkRequestManagerTests(TestCase):
     def test_aborted(self):
         """WorkRequestManager.aborted() returns aborted WorkRequests"""
         work_request = WorkRequest.objects.create(
-            state=WorkRequest.States.ABORTED
+            status=WorkRequest.Statuses.ABORTED
         )
-        WorkRequest.objects.create(state=WorkRequest.States.RUNNING)
+        WorkRequest.objects.create(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
@@ -630,7 +630,7 @@ class WorkRequestTests(TestCase):
         self.work_request = WorkRequest.objects.create(
             task_name='request-01',
             worker=worker,
-            state=WorkRequest.States.PENDING,
+            status=WorkRequest.Statuses.PENDING,
         )
 
     def test_str(self):
@@ -639,24 +639,24 @@ class WorkRequestTests(TestCase):
 
     def test_mark_running_from_aborted(self):
         """Test WorkRequest.mark_running() doesn't change (was aborted)"""
-        self.work_request.state = WorkRequest.States.ABORTED
+        self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
         self.assertFalse(self.work_request.mark_running())
 
         self.work_request.refresh_from_db()
-        self.assertEqual(self.work_request.state, WorkRequest.States.ABORTED)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
 
     def test_mark_running(self):
-        """Test WorkRequest.mark_running() change state to running."""
-        self.work_request.state = WorkRequest.States.PENDING
+        """Test WorkRequest.mark_running() change status to running."""
+        self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
         self.assertIsNone(self.work_request.started_at)
 
         self.assertTrue(self.work_request.mark_running())
 
         self.work_request.refresh_from_db()
-        self.assertEqual(self.work_request.state, WorkRequest.States.RUNNING)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
         self.assertLess(self.work_request.started_at, timezone.now())
 
         # Marking as running again (a running WorkRequest) is a no-op
@@ -664,23 +664,23 @@ class WorkRequestTests(TestCase):
         self.assertTrue(self.work_request.mark_running())
 
         self.work_request.refresh_from_db()
-        self.assertEqual(self.work_request.state, WorkRequest.States.RUNNING)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.work_request.started_at, started_at)
 
     def test_mark_running_fails_worker_already_running(self):
         """WorkRequest.mark_running() return False: worker already running"""
-        self.work_request.state = WorkRequest.States.PENDING
+        self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
 
         WorkRequest.objects.create(
-            state=WorkRequest.States.RUNNING, worker=self.work_request.worker
+            status=WorkRequest.Statuses.RUNNING, worker=self.work_request.worker
         )
 
         self.assertFalse(self.work_request.mark_running())
 
     def test_mark_running_fails_no_assigned_worker(self):
         """WorkRequest.mark_running() return False: no worker assigned"""
-        self.work_request.state = WorkRequest.States.PENDING
+        self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.worker = None
         self.work_request.save()
 
@@ -688,7 +688,7 @@ class WorkRequestTests(TestCase):
 
     def test_mark_completed_from_aborted(self):
         """Test WorkRequest.mark_completed() doesn't change (was aborted)."""
-        self.work_request.state = WorkRequest.States.ABORTED
+        self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
         self.assertFalse(
@@ -696,11 +696,11 @@ class WorkRequestTests(TestCase):
         )
 
         self.work_request.refresh_from_db()
-        self.assertEqual(self.work_request.state, WorkRequest.States.ABORTED)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
 
     def test_mark_completed(self):
-        """Test WorkRequest.mark_completed() changes state to completed."""
-        self.work_request.state = WorkRequest.States.RUNNING
+        """Test WorkRequest.mark_completed() changes status to completed."""
+        self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
 
         self.assertIsNone(self.work_request.completed_at)
@@ -711,18 +711,20 @@ class WorkRequestTests(TestCase):
         )
 
         self.work_request.refresh_from_db()
-        self.assertEqual(self.work_request.state, WorkRequest.States.COMPLETED)
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
         self.assertLess(self.work_request.completed_at, timezone.now())
 
     def test_mark_aborted(self):
-        """Test WorkRequest.mark_aborted() changes state to aborted."""
+        """Test WorkRequest.mark_aborted() changes status to aborted."""
         self.assertIsNone(self.work_request.completed_at)
 
         self.assertTrue(self.work_request.mark_aborted())
 
         self.work_request.refresh_from_db()
-        self.assertEqual(self.work_request.state, WorkRequest.States.ABORTED)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
         self.assertLess(self.work_request.completed_at, timezone.now())
 
     def test_assign_worker(self):
@@ -734,18 +736,18 @@ class WorkRequestTests(TestCase):
 
         self.work_request.refresh_from_db()
 
-        # Initial state (no worker)
+        # Initial status (no worker)
         self.assertIsNone(self.work_request.worker)
-        self.assertEqual(self.work_request.state, WorkRequest.States.PENDING)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
 
         # Assign the worker to the WorkRequest
         self.work_request.assign_worker(worker)
 
         self.work_request.refresh_from_db()
 
-        # Assert final state
+        # Assert final status
         self.assertEqual(self.work_request.worker, worker)
-        self.assertEqual(self.work_request.state, WorkRequest.States.PENDING)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
 
     def test_duration(self):
         """duration() returns the correct duration"""

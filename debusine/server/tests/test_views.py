@@ -120,7 +120,7 @@ class WorkRequestMixin:
                 'duration': None,  # TODO: needs to be added on work_request
                 'worker': work_request.worker_id,
                 'task_data': work_request.task_data,
-                'state': work_request.state,
+                'status': work_request.status,
                 'result': work_request.result,
             },
         )
@@ -135,7 +135,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
             "worker-test", self.create_token_enabled()
         )
 
-    def create_work_request(self, state, created_at):
+    def create_work_request(self, status, created_at):
         """Return a new work_request as specified by the parameters"""
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
@@ -143,7 +143,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
             worker=self.worker,
             task_name="sbuild",
             task_data=task_data,
-            state=state,
+            status=status,
         )
 
         work_request.created_at = created_at
@@ -163,13 +163,13 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         """Assert worker can get a WorkRequest"""
         # Create WorkRequest pending
         self.create_work_request(
-            WorkRequest.States.PENDING,
+            WorkRequest.Statuses.PENDING,
             datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
         )
 
         # Create WorkRequest running
         work_request_running = self.create_work_request(
-            WorkRequest.States.RUNNING,
+            WorkRequest.Statuses.RUNNING,
             datetime(2022, 1, 5, 11, 14, 22, 242178, pytz.UTC),
         )
 
@@ -186,7 +186,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
     def test_get_work_request_change_status(self):
         """Get a WorkRequest change the status to running"""
         work_request = self.create_work_request(
-            WorkRequest.States.PENDING,
+            WorkRequest.Statuses.PENDING,
             datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
         )
 
@@ -202,18 +202,18 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
 
         work_request.refresh_from_db()
 
-        self.assertEqual(work_request.state, WorkRequest.States.RUNNING)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
 
     def test_get_older_pending(self):
         """View return the older pending work request"""
         # Create WorkRequest pending
         work_request_pending_01 = self.create_work_request(
-            WorkRequest.States.PENDING,
+            WorkRequest.Statuses.PENDING,
             datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
         )
 
         work_request_pending_02 = self.create_work_request(
-            WorkRequest.States.PENDING,
+            WorkRequest.Statuses.PENDING,
             datetime(2022, 1, 5, 10, 13, 22, 204242, pytz.UTC),
         )
         # Request
@@ -224,10 +224,10 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
 
         self.check_response_for_work_request(response, work_request_pending_01)
 
-        # work_request_pending_01 state changed. Let's move it back to
+        # work_request_pending_01 status changed. Let's move it back to
         # pending. This is not an allowed transition but helps here to test
         # that clients will receive the older pending
-        work_request_pending_01.state = WorkRequest.States.PENDING
+        work_request_pending_01.status = WorkRequest.Statuses.PENDING
 
         # Change created_at to force a change in the order that debusine
         # sends the WorkRequests to the client
@@ -281,7 +281,7 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
             worker=self.worker_01,
             task_name='sbuild',
             task_data={'architecture': 'amd64'},
-            state=WorkRequest.States.PENDING,
+            status=WorkRequest.Statuses.PENDING,
         )
         self.work_request_01.created_at = datetime(
             2022, 2, 22, 16, 31, 24, 242244, pytz.UTC
@@ -296,7 +296,7 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
             worker=self.worker_02,
             task_name='sbuild',
             task_data={'architecture': 'amd64'},
-            state=WorkRequest.States.PENDING,
+            status=WorkRequest.Statuses.PENDING,
         )
 
         self.token = self.create_token_enabled()
@@ -410,7 +410,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
             worker=self.worker,
             task_name='sbuild',
             task_data=task_data,
-            state=WorkRequest.States.PENDING,
+            status=WorkRequest.Statuses.PENDING,
         )
 
     def test_check_permissions(self):
@@ -422,7 +422,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
 
     def put_api_work_requested_completed(self, result):
         """Assert Worker can update WorkRequest result to completed-success"""
-        self.work_request.state = WorkRequest.States.RUNNING
+        self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
 
         response = self.client.put(
@@ -438,7 +438,9 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         self.work_request.refresh_from_db()
-        self.assertEqual(self.work_request.state, WorkRequest.States.COMPLETED)
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
         self.assertEqual(self.work_request.result, result)
 
     def test_update_completed_result_is_success(self):
@@ -451,7 +453,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
 
     def test_update_failure_invalid_result(self):
         """Assert Worker get HTTP 400 and error for invalid result field"""
-        self.work_request.state = WorkRequest.States.RUNNING
+        self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
 
         response = self.client.put(
@@ -482,7 +484,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
             worker=another_worker,
             task_name='sbuild',
             task_data=task_data,
-            state=WorkRequest.States.PENDING,
+            status=WorkRequest.Statuses.PENDING,
         )
 
         response = self.client.put(

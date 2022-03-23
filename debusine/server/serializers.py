@@ -57,7 +57,7 @@ class WorkRequestSerializer(serializers.ModelSerializer):
             'worker',
             'task_name',
             'task_data',
-            'state',
+            'status',
             'result',
         ]
 

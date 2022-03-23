@@ -201,7 +201,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         work_request.refresh_from_db()
 
         self.assertIsNone(result)
-        self.assertEqual(work_request.state, WorkRequest.States.ABORTED)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.ABORTED)
 
     def test_skips_tasks_in_deny_list(self):
         """schedule_for_worker() doesn't schedule task in denylist"""
@@ -241,23 +241,27 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
 
         self.assertEqual(list_of_work_requests[1], result)
 
-    def assert_schedule_for_worker_return_none(self, state):
-        """Schedule_for_worker returns None if it has WorkRequest in state"""
+    def assert_schedule_for_worker_return_none(self, status):
+        """Schedule_for_worker returns None if it has WorkRequest in status"""
         work_request = self.create_work_request(assign_to=self.worker)
         self.create_work_request()
 
-        work_request.state = state
+        work_request.status = status
         work_request.save()
 
         self.assertIsNone(schedule_for_worker(self.worker))
 
     def test_schedule_for_worker_already_pending(self):
         """Do not assign a WorkRequest if the Worker has a pending"""
-        self.assert_schedule_for_worker_return_none(WorkRequest.States.PENDING)
+        self.assert_schedule_for_worker_return_none(
+            WorkRequest.Statuses.PENDING
+        )
 
     def test_schedule_for_worker_already_running(self):
         """Do not assign a WorkRequest if the Worker has a running"""
-        self.assert_schedule_for_worker_return_none(WorkRequest.States.RUNNING)
+        self.assert_schedule_for_worker_return_none(
+            WorkRequest.Statuses.RUNNING
+        )
 
 
 class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):

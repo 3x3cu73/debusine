@@ -233,7 +233,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         )()
         await database_sync_to_async(work_request.mark_running)()
 
-        self.assertEqual(work_request.state, work_request.States.RUNNING)
+        self.assertEqual(work_request.status, work_request.Statuses.RUNNING)
 
         await communicator.disconnect()
 
@@ -245,7 +245,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         # Currently, in debusine the work_request is left as running. The Worker
         # is expected to re-connect and pick it up
-        self.assertEqual(work_request.state, work_request.States.RUNNING)
+        self.assertEqual(work_request.status, work_request.Statuses.RUNNING)
 
     async def test_request_dynamic_metadata_after_connect(self):
         """Debusine sends request_dynamic_metadata_updated after connect"""
@@ -292,7 +292,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # WorkRequest status does not change yet (still in PENDING).
         # It will change on the API request from
         # the client (work-request-get-next)
-        self.assertEqual(work_request.state, WorkRequest.States.PENDING)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
 
 
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
