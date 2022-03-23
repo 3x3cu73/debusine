@@ -33,4 +33,5 @@ class Command(BaseCommand):
         token = Token.objects.create(
             owner=options['owner'], comment=options['comment']
         )
+        token.enable()
         self.stdout.write(token.key)

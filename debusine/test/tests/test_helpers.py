@@ -134,3 +134,8 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
 
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assert_token_key_included_in_all_requests(token)
+
+    def test_create_enabled_token(self):
+        """create_token_enabled() returns a token that is enabled"""
+        token = self.create_token_enabled()
+        self.assertTrue(token.enabled)

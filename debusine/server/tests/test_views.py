@@ -31,6 +31,7 @@ from debusine.server.views import (
     UpdateWorkerDynamicMetadataView,
     WorkRequestView,
 )
+from debusine.test import TestHelpersMixin
 
 
 class RegisterViewTests(TestCase):
@@ -125,13 +126,13 @@ class WorkRequestMixin:
         )
 
 
-class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
+class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
     """Tests for WorkRequestView"""
 
     def setUp(self):
         """Set up common data"""
         self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", Token.objects.create()
+            "worker-test", self.create_token_enabled()
         )
 
     def create_work_request(self, state, created_at):
@@ -267,13 +268,13 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
-class WorkRequestViewTests(TestCase, WorkRequestMixin):
+class WorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
     """Tests for WorkRequestView class"""
 
     def setUp(self):
         """Set up common data"""
         self.worker_01 = Worker.objects.create_with_fqdn(
-            "worker-01", Token.objects.create()
+            "worker-01", self.create_token_enabled()
         )
 
         self.work_request_01 = WorkRequest.objects.create(
@@ -288,7 +289,7 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin):
         self.work_request_01.save()
 
         self.worker_02 = Worker.objects.create_with_fqdn(
-            "worker-02", Token.objects.create()
+            "worker-02", self.create_token_enabled()
         )
 
         self.work_request_02 = WorkRequest.objects.create(
@@ -298,7 +299,7 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin):
             state=WorkRequest.States.PENDING,
         )
 
-        self.token = Token.objects.create()
+        self.token = self.create_token_enabled()
 
     def post_work_request_create(self, work_request_serialized) -> Response:
         """Post work_request to the endpoint api:work-request-create"""
@@ -394,13 +395,13 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin):
         )
 
 
-class UpdateWorkRequestAsCompletedTests(TestCase):
+class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
     """Tests for UpdateWorkRequestAsCompleted class"""
 
     def setUp(self):
         """Set up common data"""
         self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", Token.objects.create()
+            "worker-test", self.create_token_enabled()
         )
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
@@ -472,7 +473,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
     def test_unauthorized(self):
         """Assert worker cannot modify a task of another worker"""
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", Token.objects.create()
+            "another-worker-test", self.create_token_enabled()
         )
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
@@ -499,16 +500,16 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
 
-class UpdateWorkerDynamicMetadataTests(TestCase):
+class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):
     """Tests for DynamicMetadata"""
 
     def setUp(self):
         """Set up common objects"""
         self.worker_01 = Worker.objects.create_with_fqdn(
-            'worker-01-lan', Token.objects.create()
+            'worker-01-lan', self.create_token_enabled()
         )
         self.worker_02 = Worker.objects.create_with_fqdn(
-            'worker-02-lan', Token.objects.create()
+            'worker-02-lan', self.create_token_enabled()
         )
 
     def test_check_permissions(self):
@@ -544,7 +545,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         self.assertIsNone(self.worker_02.dynamic_metadata_updated_at)
 
 
-class IsWorkerAuthenticatedTests(TestCase):
+class IsWorkerAuthenticatedTests(TestCase, TestHelpersMixin):
     """Tests for IsWorkerAuthenticated"""
 
     def setUp(self):
@@ -554,7 +555,7 @@ class IsWorkerAuthenticatedTests(TestCase):
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsWorkerAuthenticated.has_permission() return True: valid token"""
-        token = Token.objects.create()
+        token = self.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
         self.request.META['HTTP_TOKEN'] = token.key
@@ -578,14 +579,14 @@ class IsWorkerAuthenticatedTests(TestCase):
 
     def test_request_with_token_no_associated_worker_no_permission(self):
         """IsWorkerAuthenticated.has_permission() return False: no worker"""
-        token = Token.objects.create()
+        token = self.create_token_enabled()
         self.request.META['HTTP_TOKEN'] = token.key
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
 
 
-class IsTokenAuthenticatedTests(TestCase):
+class IsTokenAuthenticatedTests(TestCase, TestHelpersMixin):
     """Tests for IsTokenAuthenticated"""
 
     def setUp(self):
@@ -595,7 +596,7 @@ class IsTokenAuthenticatedTests(TestCase):
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsTokenAuthenticated.has_permission() return True: valid token"""
-        token = Token.objects.create()
+        token = self.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
         self.request.META['HTTP_TOKEN'] = token.key
@@ -613,6 +614,14 @@ class IsTokenAuthenticatedTests(TestCase):
     def test_request_with_non_existing_token_no_permission(self):
         """IsTokenAuthenticated.has_permission() return False: invalid token"""
         self.request.META['HTTP_TOKEN'] = 'a-token-that-does-not-exist'
+        self.assertFalse(
+            self.is_token_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_with_disabled_token_no_permission(self):
+        """IsTokenAuthenticated.has_permission() return False: disabled token"""
+        token = Token.objects.create()
+        self.request.META['HTTP_TOKEN'] = token.key
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )

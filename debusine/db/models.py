@@ -154,11 +154,23 @@ class Token(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    enabled = models.BooleanField(default=False)
+
     def save(self, *args, **kwargs):
         """Save the token. If key is empty it generates a key."""
         if not self.key:
             self.key = self._generate_key()
         super().save(*args, **kwargs)
+
+    def enable(self):
+        """Enable the token and save it"""
+        self.enabled = True
+        self.save()
+
+    def disable(self):
+        """Disable the token and save it"""
+        self.enabled = False
+        self.save()
 
     def __str__(self):
         """Return the key of the Token."""

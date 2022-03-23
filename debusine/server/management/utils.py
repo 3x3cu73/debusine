@@ -23,6 +23,7 @@ def print_tokens(output_file, tokens):
                 token.key,
                 token.owner,
                 token.created_at.isoformat(),
+                token.enabled,
                 token.comment,
             ]
         )

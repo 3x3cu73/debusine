@@ -16,7 +16,7 @@ from unittest.util import safe_repr
 import responses
 
 
-class TestHelpersMixin:
+class BaseTestHelpersMixin:
     """
     Collection of methods to help write unit tests.
 
@@ -90,3 +90,25 @@ class TestHelpersMixin:
                         safe_repr(expected_token),
                     )
                 )
+
+
+if "DJANGO_SETTINGS_MODULE" in os.environ:
+    from debusine.test.django import DatabaseHelpersMixin
+
+    class TestHelpersMixin(BaseTestHelpersMixin, DatabaseHelpersMixin):
+        """
+        Collection of methods to help write unit tests.
+
+        This mixin-class provides different methods that can be handy
+        when writing unit tests.
+        """
+
+else:
+
+    class TestHelpersMixin(BaseTestHelpersMixin):
+        """
+        Collection of methods to help write unit tests.
+
+        This mixin-class provides different methods that can be handy
+        when writing unit tests.
+        """

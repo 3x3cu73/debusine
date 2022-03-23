@@ -47,56 +47,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         """Worker client is connecting."""
         await self.accept()
 
-        token_key = self._get_header_value('token')
-
-        if token_key is None:
-            await self.send(
-                text_data=json.dumps(
-                    {
-                        'type': 'connection_rejected',
-                        'reason': 'Missing required header: "token"',
-                    }
-                ),
-                close=True,
-            )
-            logger.info('Client rejected. Did not receive token key')
-            return
-
-        token = await database_sync_to_async(Token.objects.get_token_or_none)(
-            token_key
-        )
-
-        if token is None:
-            await self.send(
-                text_data=json.dumps(
-                    {
-                        'type': 'connection_rejected',
-                        'reason': f'Invalid token: "{token_key}"',
-                    }
-                ),
-                close=True,
-            )
-            logger.info('Client rejected. Received token key: %s', token_key)
-            return
-
-        self._worker = getattr(token, 'worker', None)
-
-        if self._worker is None:
-            await self.send(
-                text_data=json.dumps(
-                    {
-                        'type': 'connection_rejected',
-                        'reason': f'Token without associated worker. '
-                        f'Token: "{token_key}"',
-                    }
-                ),
-                close=True,
-            )
-            logger.info(
-                'Client rejected. No associated worker to the token. '
-                'Received token key: %s',
-                token_key,
-            )
+        if not await self._has_permission_connect():
             return
 
         await self.channel_layer.group_add(
@@ -115,7 +66,47 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             name='dynamic_metadata_refresher',
         )
 
+    async def _has_permission_connect(self):
+        token_key = self._get_header_value('token')
+        if token_key is None:
+            await self._reject_connection('Missing required header: "token"')
+            return False
+
+        token = await database_sync_to_async(Token.objects.get_token_or_none)(
+            token_key
+        )
+        if token is None:
+            await self._reject_connection(f'Token not found: "{token_key}"')
+            return False
+
+        if not token.enabled:
+            await self._reject_connection(
+                f'Token is not enabled. Token: "{token_key}"'
+            )
+            return False
+
+        self._worker = getattr(token, 'worker', None)
+
+        if self._worker is None:
+            await self._reject_connection(
+                f'Token without associated worker. Token: "{token_key}"'
+            )
+            return False
+
         logger.info('Client connected. Token key: %s', token_key)
+        return True
+
+    async def _reject_connection(self, reason):
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'type': 'connection_rejected',
+                    'reason': reason,
+                }
+            ),
+            close=True,
+        )
+        logger.info('Client rejected. %s', reason)
 
     def _schedule(self, instance, **kwargs):
         # The method parameter **kwargs must exist. If it does not exit

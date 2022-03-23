@@ -18,11 +18,13 @@ from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 
 from django.test import TestCase, TransactionTestCase
+from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
 from debusine.server.routing import websocket_urlpatterns
+from debusine.test import DatabaseHelpersMixin
 
 
 class WebSocketURLTests(TestCase):
@@ -33,15 +35,15 @@ class WebSocketURLTests(TestCase):
         URLRouter(websocket_urlpatterns)
 
 
-class WorkerConsumerMixin:
+class WorkerConsumerMixin(DatabaseHelpersMixin):
     """Methods used by different WorkerConsumer tests classes"""
 
     @database_sync_to_async
     def create_worker(self):
         """Return a new Worker"""
-        worker = Worker.objects.create_with_fqdn(
-            "computer.lan", Token.objects.create()
-        )
+        token = self.create_token_enabled()
+
+        worker = Worker.objects.create_with_fqdn("computer.lan", token)
 
         worker.set_dynamic_metadata(
             {
@@ -111,6 +113,22 @@ class WorkerConsumerMixin:
 
         return sleep_until_dynamic_metadata_request_mock
 
+    async def assert_client_rejected(self, token_key, reason):
+        """Assert that the client is rejected with a reason"""
+        communicator = await self.connect(token_key=token_key)
+
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                'type': 'connection_rejected',
+                'reason': reason,
+            },
+        )
+
+        self.assertEqual(
+            await communicator.receive_output(), {'type': 'websocket.close'}
+        )
+
 
 class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     """
@@ -164,25 +182,30 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """
         Connect succeeds and an error message is returned.
 
-        Token without a worker.
+        Reason of disconnection: token did not have a worker associated.
         """
         token = await database_sync_to_async(Token.objects.create)()
 
-        communicator = await self.connect(token_key=token.key)
+        await database_sync_to_async(token.enable)()
 
         # Assert that the server returns that the token does not exist
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'connection_rejected',
-                'reason': 'Token without associated worker. '
-                f'Token: "{token.key}"',
-            },
+        await self.assert_client_rejected(
+            token.key,
+            f'Token without associated worker. Token: "{token.key}"',
         )
 
-        # Assert that the communication is closed
-        self.assertEqual(
-            await communicator.receive_output(), {'type': 'websocket.close'}
+    async def test_connected_token_not_enabled(self):
+        """Connect succeeds and an error message is returned
+
+        Reason of disconnection: token was not enabled.
+        """
+        token = await database_sync_to_async(Token.objects.create)()
+        await database_sync_to_async(Worker.objects.create)(
+            registered_at=timezone.now(), token=token
+        )
+
+        await self.assert_client_rejected(
+            token.key, f'Token is not enabled. Token: "{token.key}"'
         )
 
     async def test_disconnect_cancel_request_dynamic_metadata(self):
@@ -279,40 +302,19 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         """
         Connect succeeds and an error message is returned.
 
-        The token does not exist.
+        Reason of disconnection: The token does not exist in the database
         """
-        communicator = await self.connect(token_key='does-not-exist')
-
-        # Assert that the server returns that the token does not exist
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'connection_rejected',
-                'reason': 'Invalid token: "does-not-exist"',
-            },
-        )
-
-        # Assert that the communication is closed
-        self.assertEqual(
-            await communicator.receive_output(), {'type': 'websocket.close'}
+        await self.assert_client_rejected(
+            'does-not-exist', 'Token not found: "does-not-exist"'
         )
 
     async def test_connect_without_token(self):
-        """Connect succeeds and an error message is returned."""
-        communicator = await self.connect(token_key=None)
+        """Connect succeeds and an error message is returned
 
-        # Assert that the server returns that the token header is missing
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'connection_rejected',
-                'reason': 'Missing required header: "token"',
-            },
-        )
-
-        # Assert that the communication is closed
-        self.assertEqual(
-            await communicator.receive_output(), {'type': 'websocket.close'}
+        Reason of disconnection: missing 'token' header
+        """
+        await self.assert_client_rejected(
+            None, 'Missing required header: "token"'
         )
 
     def test_get_header_value_key_found(self):

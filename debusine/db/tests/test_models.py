@@ -212,6 +212,27 @@ class TokenTests(TestCase):
         """get_token_or_none cannot find a token and returns None."""
         self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
 
+    def test_enable(self):
+        """enable() enables the token"""
+        token = Token.objects.create()
+
+        # Assert the default is disabled tokens
+        self.assertFalse(token.enabled)
+
+        token.enable()
+        token.refresh_from_db()
+
+        self.assertTrue(token.enabled)
+
+    def test_disable(self):
+        """disable() disables the token"""
+        token = Token.objects.create(enabled=True)
+
+        token.disable()
+        token.refresh_from_db()
+
+        self.assertFalse(token.enabled)
+
 
 class TokenManagerTests(TestCase):
     """Unit tests for the ``TokenManager`` class."""

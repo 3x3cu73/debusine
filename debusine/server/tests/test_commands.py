@@ -40,16 +40,34 @@ def _call_command(*args):
     return stdout.getvalue(), stderr.getvalue(), exit_code
 
 
-class TokenCommandTests(TestCase):
-    """Unit tests of the Token related commands."""
+class ListTokensCommandTests(TestCase):
+    """Tests for the list_tokens command."""
 
-    def test_create_token(self):
-        """create_token creates a new token and prints the key on stdout."""
-        stdout, stderr, _ = _call_command('create_token', 'james')
+    def test_list_tokens_no_filtering(self):
+        """list_tokens print the token key."""
+        token = Token.objects.create(owner='John', comment='Test comment')
 
-        token = Token.objects.first()
+        stdout, stderr, _ = _call_command('list_tokens')
 
-        self.assertEqual(stdout, f'{token.key}\n')
+        self.assertIn(token.key, stdout)
+        self.assertIn(token.owner, stdout)
+        self.assertIn(token.created_at.isoformat(), stdout)
+        self.assertIn(str(token.enabled), stdout)
+        self.assertIn(token.comment, stdout)
+
+    def test_list_tokens_filtered_by_owner(self):
+        """list_tokens print the correct filtered owners."""
+        token_john = Token.objects.create(owner='John')
+        token_bev = Token.objects.create(owner='Bev')
+
+        stdout, stderr, _ = _call_command('list_tokens', '--owner', 'John')
+
+        self.assertIn(token_john.key, stdout)
+        self.assertNotIn(token_bev.key, stdout)
+
+
+class RemoveTokensCommandTests(TestCase):
+    """Tests for the remove_tokens command."""
 
     def test_remove_tokens(self):
         """remove_tokens deletes the token and prints the deleted key."""
@@ -109,23 +127,18 @@ class TokenCommandTests(TestCase):
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
 
-    def test_list_tokens_no_filtering(self):
-        """list_tokens print the token key."""
-        token = Token.objects.create()
 
-        stdout, stderr, _ = _call_command('list_tokens')
+class CreateTokenCommandTest(TestCase):
+    """Tests for the create_token command."""
 
-        self.assertIn(token.key, stdout)
+    def test_create_token(self):
+        """create_token creates a new token and prints the key on stdout."""
+        stdout, stderr, _ = _call_command('create_token', 'james')
 
-    def test_list_tokens_filtered_by_owner(self):
-        """list_tokens print the correct filtered owners."""
-        token_john = Token.objects.create(owner='John')
-        token_bev = Token.objects.create(owner='Bev')
+        token = Token.objects.first()
 
-        stdout, stderr, _ = _call_command('list_tokens', '--owner', 'John')
-
-        self.assertIn(token_john.key, stdout)
-        self.assertNotIn(token_bev.key, stdout)
+        self.assertEqual(stdout, f'{token.key}\n')
+        self.assertTrue(token.enabled)
 
 
 class ListWorkersCommandTests(TestCase):
@@ -470,3 +483,36 @@ class EditWorkerMetadataTests(TestCase):
             'debusine: metadata set for worker-01-lan',
             stdout,
         )
+
+
+class ManageTokenTests(TestCase):
+    """Test for manage_token command."""
+
+    def setUp(self):
+        """Create a default Token and Worker."""
+        self.token = Token.objects.create()
+
+    def test_enable_token(self):
+        """'manage_token enable <token>' enables the token"""
+        self.assertFalse(self.token.enabled)
+
+        _call_command('manage_token', 'enable', self.token.key)
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.enabled)
+
+    def test_disable_token(self):
+        """'manage_token disable <token>' disables the token"""
+        self.token.enable()
+
+        self.assertTrue(self.token.enabled)
+
+        _call_command('manage_token', 'disable', self.token.key)
+        self.token.refresh_from_db()
+        self.assertFalse(self.token.enabled)
+
+    def test_enable_token_not_found(self):
+        """Token not found raises CommandError"""
+        with self.assertRaises(CommandError) as cm:
+            _call_command('manage_token', 'enable', 'token-key-does-not-exist')
+
+        self.assertEqual(cm.exception.args[0], 'Token not found')
