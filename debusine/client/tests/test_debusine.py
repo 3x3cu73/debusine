@@ -86,7 +86,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
         self.assert_token_key_included_in_all_requests('token-for-debian')
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
-            work_request_to_post.asdict(only_fields=['task_name', 'task_data']),
+            work_request_to_post.dict(include={'task_name', 'task_data'}),
         )
 
     @responses.activate

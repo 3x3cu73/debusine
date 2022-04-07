@@ -101,7 +101,7 @@ class Debusine:
 
         if response.status_code == requests.codes.ok:
             try:
-                return expected_class(**response.json())
+                return expected_class.parse_obj(response.json())
             except json.JSONDecodeError as e:
                 raise exceptions.UnexpectedResponseError(
                     f'Server did not return JSON ({url})'
@@ -129,7 +129,7 @@ class Debusine:
             'POST',
             url,
             WorkRequest,
-            data=work_request.asdict(only_fields=['task_name', 'task_data']),
+            data=work_request.dict(include={'task_name', 'task_data'}),
         )
 
     @staticmethod

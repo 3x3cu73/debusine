@@ -8,58 +8,12 @@
 # contained in the LICENSE file.
 
 """Models used by debusine client"""
-import dataclasses
-from dataclasses import dataclass
 from datetime import datetime
 
-
-class ValidationError(Exception):
-    """Raised when the object is not valid"""
+from pydantic import BaseModel
 
 
-@dataclass
-class ApiObject:
-    """Represents an object received/sent to the server"""
-
-    def __setattr__(self, name, value):
-        """Set the attribute with the name and value
-
-        :param name: field name
-        :param value: value to be set
-        :raises ValidationError: if the name is not defined in the object
-        """
-        if name not in self.__annotations__:
-            raise ValidationError(
-                f'"{name}" not defined in ' f'{type(self).__name__}'
-            )
-
-        super().__setattr__(name, value)
-
-    def asdict(self, *, only_fields=None) -> dict:
-        """Return dictionary with ApiObject data"""
-        d = dataclasses.asdict(self)
-
-        if not isinstance(
-            only_fields,
-            (list, type(None)),
-        ):
-            raise ValueError(
-                'only_fields must be None (serializes all fields) or '
-                'a list of fields'
-            )
-
-        # Delete unwanted keys from the dictionary
-        # Uses "asdict" and then deletes to ensure deep copy
-        if isinstance(only_fields, list):
-            for key in list(d):
-                if key not in only_fields:
-                    del d[key]
-
-        return d
-
-
-@dataclass
-class WorkRequest(ApiObject):
+class WorkRequest(BaseModel):
     """Declare a WorkRequest"""
 
     id: int = None

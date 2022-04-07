@@ -116,7 +116,7 @@ class Cli:
         result = self._api_call_or_fail(
             debusine.work_request_status, work_request_id
         )
-        self._print_yaml(result.asdict())
+        self._print_yaml(result.dict())
 
     def _create_work_request(self, debusine, task_name, task_data):
         work_request = WorkRequest()
