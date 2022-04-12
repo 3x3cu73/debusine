@@ -144,8 +144,6 @@ class WorkRequestView(views.APIView):
 
     def post(self, request):
         """Create a new work request"""
-        task_name = request.data['task_name']
-
         work_request_deserialized = WorkRequestSerializer(
             data=request.data, only_fields=['task_name', 'task_data']
         )
@@ -156,6 +154,8 @@ class WorkRequestView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        task_name = request.data['task_name']
+
         if not Task.is_valid_task_name(task_name):
             valid_task_names = ', '.join(Task.task_names())
             content = {
@@ -164,7 +164,7 @@ class WorkRequestView(views.APIView):
             }
             return Response(content, status=status.HTTP_400_BAD_REQUEST)
 
-        task_data = request.data
+        task_data = request.data['task_data']
         w = WorkRequest.objects.create(task_name=task_name, task_data=task_data)
 
         return Response(

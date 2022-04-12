@@ -268,7 +268,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
-class WorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
+class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
     """Tests for WorkRequestView class"""
 
     def setUp(self):
@@ -356,9 +356,15 @@ class WorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         }
         response = self.post_work_request_create(work_request_serialized)
         work_request = WorkRequest.objects.latest('created_at')
+
+        # Response contains the serialized WorkRequest
         self.assertEqual(
             response.json(), WorkRequestSerializer(work_request).data
         )
+
+        # Response contains fields that were posted
+        self.assertDictContainsSubset(response.json(), work_request_serialized)
+
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_post_task_name_invalid(self):
