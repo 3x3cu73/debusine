@@ -109,7 +109,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         logger.info('Client rejected. %s', reason)
 
     def _schedule(self, instance, **kwargs):
-        # The method parameter **kwargs must exist. If it does not exit
+        # The method parameter **kwargs must exist. If it does not exist
         # Django raises ValidationError only when settings.DEBUG=True
         # (note that Django tests are executed with DEBUG=False, this would
         # be problematic when testing debusine with DEBUG=True)
