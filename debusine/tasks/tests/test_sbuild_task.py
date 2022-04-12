@@ -265,3 +265,11 @@ class SbuildTaskTests(TestCase):
         result = self.task.can_run_on(worker_metadata)
 
         self.assertEqual(False, result)
+
+    def test_can_run_missing_distribution(self):
+        """can_run_on returns False if sbuild:chroots is not in the metadata"""
+        self.configure_task()
+
+        result = self.task.can_run_on({"sbuild:version": 1})
+
+        self.assertFalse(result)

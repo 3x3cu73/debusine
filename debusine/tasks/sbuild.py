@@ -94,7 +94,7 @@ class Sbuild(Task):
             return False
 
         chroot_key = self.prefix_with_task_name("chroots")
-        if self.chroot_name not in worker_metadata[chroot_key]:
+        if self.chroot_name not in worker_metadata.get(chroot_key, ''):
             return False
 
         return True
