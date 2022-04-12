@@ -205,19 +205,18 @@ class SbuildTaskTests(TestCase):
         self.mock_cmdline(["true"])
 
         self.configure_task()
-        result = self.task.execute()
+
+        self.assertTrue(self.task.execute())
 
         self.cmdline_mock.assert_called()
-        self.assertEqual(result, True)
 
     def test_execute_returns_false(self):
         """The execute method returns False when cmd returns 1"""
         self.mock_cmdline(["false"])
 
         self.configure_task()
-        result = self.task.execute()
 
-        self.assertEqual(result, False)
+        self.assertFalse(self.task.execute())
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method"""
@@ -242,9 +241,7 @@ class SbuildTaskTests(TestCase):
         worker_metadata = self.worker_metadata()
         self.configure_task()
 
-        result = self.task.can_run_on(worker_metadata)
-
-        self.assertEqual(True, result)
+        self.assertTrue(self.task.can_run_on(worker_metadata))
 
     def test_can_run_mismatched_task_version(self):
         """Ensure can_run_on returns False for mismatched versions"""
@@ -252,9 +249,7 @@ class SbuildTaskTests(TestCase):
         worker_metadata["sbuild:version"] += 1
         self.configure_task()
 
-        result = self.task.can_run_on(worker_metadata)
-
-        self.assertEqual(False, result)
+        self.assertFalse(self.task.can_run_on(worker_metadata))
 
     def test_can_run_chroot_not_available(self):
         """Ensure can_run_on returns False when needed chroot is not there"""
@@ -262,14 +257,10 @@ class SbuildTaskTests(TestCase):
         worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
         self.configure_task()
 
-        result = self.task.can_run_on(worker_metadata)
-
-        self.assertEqual(False, result)
+        self.assertFalse(self.task.can_run_on(worker_metadata))
 
     def test_can_run_missing_distribution(self):
         """can_run_on returns False if sbuild:chroots is not in the metadata"""
         self.configure_task()
 
-        result = self.task.can_run_on({"sbuild:version": 1})
-
-        self.assertFalse(result)
+        self.assertFalse(self.task.can_run_on({"sbuild:version": 1}))
