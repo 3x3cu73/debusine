@@ -17,6 +17,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.server.scheduler import schedule
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
@@ -166,6 +167,10 @@ class WorkRequestView(views.APIView):
 
         task_data = request.data['task_data']
         w = WorkRequest.objects.create(task_name=task_name, task_data=task_data)
+
+        schedule()
+
+        w.refresh_from_db()
 
         return Response(
             WorkRequestSerializer(w).data, status=status.HTTP_200_OK

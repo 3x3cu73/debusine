@@ -20,7 +20,7 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 
 from django.db.models.signals import post_save
 
-from debusine.db.models import Token, Worker
+from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.scheduler import schedule_for_worker
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,8 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         # When the Worker changes (for example it gets connected,
         # the dynamic_metadata is changed, etc.) it tries to schedule
         # a task for the worker
-        post_save.connect(self._schedule, sender=Worker)
+        post_save.connect(self._worker_changed, sender=Worker)
+        post_save.connect(self._work_request_changed, sender=WorkRequest)
 
         await database_sync_to_async(self._worker.mark_connected)()
 
@@ -108,7 +109,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         )
         logger.info('Client rejected. %s', reason)
 
-    def _schedule(self, instance, **kwargs):
+    def _worker_changed(self, instance, **kwargs):
         # The method parameter **kwargs must exist. If it does not exist
         # Django raises ValidationError only when settings.DEBUG=True
         # (note that Django tests are executed with DEBUG=False, this would
@@ -119,6 +120,13 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         work_request = schedule_for_worker(self._worker)
 
         if work_request:
+            self._send_work_request_available()
+
+    def _work_request_changed(self, instance: WorkRequest, **kwargs):
+        if (
+            instance.worker == self._worker
+            and instance.status == WorkRequest.Statuses.PENDING
+        ):
             self._send_work_request_available()
 
     def _send_work_request_available(self):

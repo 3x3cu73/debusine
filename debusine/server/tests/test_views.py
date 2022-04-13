@@ -9,6 +9,7 @@
 
 """Tests for the views."""
 import secrets
+from unittest import mock
 
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
@@ -350,6 +351,20 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
 
     def test_post_success(self):
         """Client POST a WorkRequest and it gets created"""
+
+        def mark_running():
+            work_request = WorkRequest.objects.latest('created_at')
+            work_request.assign_worker(self.worker_01)
+            work_request.mark_running()
+
+        patcher = mock.patch('debusine.server.views.schedule')
+        schedule_mock = patcher.start()
+        # Patching and using schedule_mock.side_effect to avoid the
+        # complexity in this test of using a real worker to let the real
+        # schedule() to assign the WorkRequest to the worker
+        schedule_mock.side_effect = mark_running
+        self.addCleanup(patcher.stop)
+
         work_request_serialized = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
@@ -364,6 +379,13 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
 
         # Response contains fields that were posted
         self.assertDictContainsSubset(response.json(), work_request_serialized)
+
+        # WorkRequest has the worker assigned because the mocked schedule()
+        # was called (it is assigned and it's running)
+        self.assertEqual(response.json()['worker'], self.worker_01.id)
+        self.assertEqual(
+            response.json()['status'], WorkRequest.Statuses.RUNNING
+        )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
