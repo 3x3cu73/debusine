@@ -82,6 +82,8 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         worker = await self.acreate_worker()
         communicator = await self.connect(token_key=worker.token.key)
 
+        # Assert that only a request for dynamic metadata is sent
+        await self.assertRequestDynamicMetadata(communicator)
         self.assertTrue(await communicator.receive_nothing())
 
         await database_sync_to_async(worker.refresh_from_db)()
@@ -102,6 +104,16 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         for task in asyncio.all_tasks():
             if task.get_name() == task_name:
                 self.fail(f"Asynchronous task '{task_name}' does exist")
+
+    async def assertRequestDynamicMetadata(self, communicator):
+        """Assert the next communicator msg is a request for dynamic metadata"""
+        self.assertTrue(
+            await communicator.receive_json_from(),
+            {
+                "type": "websocket.send",
+                "text": "request_dynamic_metadata",
+            },
+        )
 
     def patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast(self):
         """Patch WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS to be fast"""
@@ -173,11 +185,13 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         self.assertFalse(worker.connected())
 
     async def test_connect_valid_token(self):
-        """Connect succeeds and nothing is received."""
+        """Connect succeeds and a request for dynamic metadata is received"""
         worker = await self.acreate_worker()
 
         communicator = await self.connect(token_key=worker.token.key)
 
+        # Assert that only a request for dynamic metadata is sent
+        await self.assertRequestDynamicMetadata(communicator)
         self.assertTrue(await communicator.receive_nothing())
 
         await communicator.disconnect()
@@ -259,13 +273,19 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         communicator = await self.connect(token_key=worker.token.key)
 
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'websocket.send',
-                'text': 'request_dynamic_metadata',
-            },
-        )
+        # debusine sends a request for dynamic metadata because the worker
+        # just connected
+        self.assertRequestDynamicMetadata(communicator)
+
+        # sends another one because in this test the method
+        # self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
+        # was called and there is no waiting time
+        self.assertRequestDynamicMetadata(communicator)
+
+        # Nothing else is received for now (the next request for dynamic
+        # metadata would happen in 3600 seconds, as per
+        # self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
+        self.assertTrue(communicator.receive_nothing())
 
     async def test_send_work_request_available_after_worker_connection(self):
         """
@@ -315,7 +335,9 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         communicator = await self.connect(token_key=worker.token.key)
 
-        # Nothing received: there isn't any pending WorkRequest
+        # There isn't any pending WorkRequest so only a request for
+        # dynamic metadata is sent
+        await self.assertRequestDynamicMetadata(communicator)
         self.assertTrue(await communicator.receive_nothing())
 
         # Create a work request. This would usually happen via

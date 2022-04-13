@@ -141,8 +141,8 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
     async def _dynamic_metadata_refresher(self):
         while True:
-            await asyncio.sleep(self.REQUEST_DYNAMIC_METADATA_SECONDS)
             await self._send_dynamic_metadata_request()
+            await asyncio.sleep(self.REQUEST_DYNAMIC_METADATA_SECONDS)
 
     async def _send_dynamic_metadata_request(self):
         await self.send(
