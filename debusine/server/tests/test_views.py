@@ -11,6 +11,7 @@
 import secrets
 from unittest import mock
 
+from django.db.models import Max
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
 from django.urls import reverse
@@ -349,6 +350,22 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request(response, self.work_request_01)
 
+    def test_get_work_request_not_found(self):
+        """Return HTTP 404 if the WorkRequest id does not exist"""
+        max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
+        response = self.client.get(
+            reverse(
+                'api:work-request-detail',
+                kwargs={'work_request_id': max_id + 1},
+            ),
+            HTTP_TOKEN=self.worker_01.token.key,
+        )
+
+        self.assertEqual(
+            response.json(), {'detail': 'Work request id not found'}
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
     def test_post_success(self):
         """Client POST a WorkRequest and it gets created"""
 
@@ -478,6 +495,26 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
     def test_update_completed_result_is_failure(self):
         """Assert Worker can update WorkRequest result to completed-error"""
         self.put_api_work_requested_completed(WorkRequest.Results.ERROR)
+
+    def test_update_work_request_id_not_found(self):
+        """Assert API returns HTTP 404 for a non-existing WorkRequest id"""
+        max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
+
+        response = self.client.put(
+            reverse(
+                'api:work-request-completed',
+                kwargs={'work_request_id': max_id + 1},
+            ),
+            data={"result": WorkRequest.Results.SUCCESS},
+            HTTP_TOKEN=self.worker.token.key,
+            content_type="application/json",
+        )
+
+        self.assertEqual(
+            response.json(), {'detail': 'Work request id not found'}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_update_failure_invalid_result(self):
         """Assert Worker get HTTP 400 and error for invalid result field"""

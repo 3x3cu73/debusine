@@ -131,7 +131,13 @@ class WorkRequestView(views.APIView):
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
-        work_request = WorkRequest.objects.get(pk=work_request_id)
+        try:
+            work_request = WorkRequest.objects.get(pk=work_request_id)
+        except WorkRequest.DoesNotExist:
+            return Response(
+                {'detail': 'Work request id not found'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         if work_request.worker != worker:
             return Response(
@@ -187,7 +193,13 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
-        work_request = WorkRequest.objects.get(pk=work_request_id)
+        try:
+            work_request = WorkRequest.objects.get(pk=work_request_id)
+        except WorkRequest.DoesNotExist:
+            return Response(
+                {'detail': 'Work request id not found'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         if work_request.worker == worker:
             work_request_completed_serializer = WorkRequestCompletedSerializer(
