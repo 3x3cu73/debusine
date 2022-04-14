@@ -126,23 +126,14 @@ class WorkRequestView(views.APIView):
 
     permission_classes = [IsTokenAuthenticated]
 
-    def get(self, request, work_request_id: int):
-        """Return status information for WorkRequest or unauthorized"""
-        token_key = request.headers['token']
-        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
-
+    def get(self, request, work_request_id: int):  # noqa: U100
+        """Return status information for WorkRequest or not found"""
         try:
             work_request = WorkRequest.objects.get(pk=work_request_id)
         except WorkRequest.DoesNotExist:
             return Response(
                 {'detail': 'Work request id not found'},
                 status=status.HTTP_404_NOT_FOUND,
-            )
-
-        if work_request.worker != worker:
-            return Response(
-                {'detail': 'Worker did not create the WorkRequest'},
-                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         return Response(

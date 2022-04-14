@@ -290,17 +290,7 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         )
         self.work_request_01.save()
 
-        self.worker_02 = Worker.objects.create_with_fqdn(
-            "worker-02", self.create_token_enabled()
-        )
-
-        self.work_request_02 = WorkRequest.objects.create(
-            worker=self.worker_02,
-            task_name='sbuild',
-            task_data={'architecture': 'amd64'},
-            status=WorkRequest.Statuses.PENDING,
-        )
-
+        # This token would be used by a debusine client using the API
         self.token = self.create_token_enabled()
 
     def post_work_request_create(self, work_request_serialized) -> Response:
@@ -319,22 +309,6 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         self.assertIn(
             IsTokenAuthenticated,
             WorkRequestView.permission_classes,
-        )
-
-    def test_get_work_request_forbidden(self):
-        """Return HTTP 403 if the Worker did not create the WorkRequest"""
-        response = self.client.get(
-            reverse(
-                'api:work-request-detail',
-                kwargs={'work_request_id': self.work_request_01.id},
-            ),
-            HTTP_TOKEN=self.worker_02.token.key,
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-        self.assertEqual(
-            response.json(),
-            {'detail': 'Worker did not create the WorkRequest'},
         )
 
     def test_get_work_request_success(self):
