@@ -30,6 +30,8 @@ unit-tests:
     - make coverage
     - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
     - "(python3 -m coverage report | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
+    - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
+
     - service postgresql stop || true
   coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
   artifacts:
