@@ -289,7 +289,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.setup_worker(self.config)
         self.assertFalse(self.worker._connected)
 
-        msg = WSMessage(WSMsgType.TEXT, '{"msg": "connected"}', None)
+        msg = WSMessage(WSMsgType.TEXT, '{"text": "connected"}', None)
 
         message_processed = await self.worker._process_message(msg)
 
@@ -445,7 +445,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_process_message_invalid_msg(self):
         """Worker._process_message returns False."""
-        msg = WSMessage(WSMsgType.TEXT, '{"msg": "something"}', None)
+        msg = WSMessage(WSMsgType.TEXT, '{"text": "something"}', None)
 
         self.setup_worker()
 

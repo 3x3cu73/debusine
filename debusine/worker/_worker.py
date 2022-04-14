@@ -293,13 +293,13 @@ class Worker:
                 )
                 return False
 
-            if 'msg' in msg_content:
-                if msg_content['msg'] == 'connected':
+            if (text := msg_content.get('text')) is not None:
+                if text == 'connected':
                     self._connected = True
                     return True
-                elif msg_content['msg'] == 'request_dynamic_metadata':
+                elif text == 'request_dynamic_metadata':
                     await self._send_dynamic_metadata()
-                elif msg_content['msg'] == 'work_request_available':
+                elif text == 'work_request_available':
                     work_request = await self._request_work_request()
                     if work_request:
                         await self._execute_work_request_and_submit_result(
@@ -314,7 +314,7 @@ class Worker:
                         'from the server:',
                         file=self._stderr,
                     )
-                    print(msg_content['msg'], file=self._stderr)
+                    print(msg_content['text'], file=self._stderr)
             else:
                 print('Could not connect. Server sent:', file=self._stderr)
                 print(msg_content, file=self._stderr)
