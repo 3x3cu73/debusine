@@ -275,17 +275,17 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         # debusine sends a request for dynamic metadata because the worker
         # just connected
-        self.assertRequestDynamicMetadata(communicator)
+        await self.assertRequestDynamicMetadata(communicator)
 
         # sends another one because in this test the method
         # self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
         # was called and there is no waiting time
-        self.assertRequestDynamicMetadata(communicator)
+        await self.assertRequestDynamicMetadata(communicator)
 
         # Nothing else is received for now (the next request for dynamic
         # metadata would happen in 3600 seconds, as per
         # self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
-        self.assertTrue(communicator.receive_nothing())
+        self.assertTrue(await communicator.receive_nothing())
 
     async def test_send_work_request_available_after_worker_connection(self):
         """
