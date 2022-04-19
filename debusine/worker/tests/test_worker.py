@@ -99,7 +99,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         worker = Worker()
 
         self.assertIsNone(worker._config)
-        self.assertEqual(False, worker._connected)
 
     def test_set_config_handler(self):
         """worker.set_config_handler() sets the ConfigHandler"""
@@ -141,6 +140,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # Worker connects: it will create a token, send and save
         self.setup_worker(connect=True)
 
+        # A token has been retrieved
+        self.assertIsNotNone(self.config.read_token())
+
         # Server side token matches the token saved in the configuration.
         self.assertEqual(
             self.config.read_token(),
@@ -176,9 +178,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         """Worker client connects successfully"""
         self.setup_valid_token()
 
+        # Check that no exception is raised
         self.setup_worker(connect=True)
 
-        self.assertTrue(self.worker._connected)
+        self.assertEqual(
+            self.server_latest_request.path, '/ws/1.0/worker/connect/'
+        )
+        self.assertTrue(self.server_latest_request.is_authenticated)
 
     def test_connection_failure(self):
         """Worker client cannot connect: invalid token"""
@@ -188,13 +194,17 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker(connect=True)
 
-        self.assertFalse(self.worker._connected)
+        self.assertEqual(
+            self.server_latest_request.path, '/ws/1.0/worker/connect/'
+        )
+        self.assertFalse(self.server_latest_request.is_authenticated)
 
     @unittest_run_loop
     async def test_connection_reset_error(self):
         """Worker client handles ConnectionResetError exception"""
         self.setup_valid_token()
         self.setup_worker()
+
         self.patch_worker("_process_message", side_effect=ConnectionResetError)
         mock_wait_before_reconnect = self.patch_worker(
             "_wait_before_reconnect",
@@ -284,19 +294,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
 
     @unittest_run_loop
-    async def test_process_message_connected(self):
-        """Worker._process_message marks Worker as connected."""
-        self.setup_worker(self.config)
-        self.assertFalse(self.worker._connected)
-
-        msg = WSMessage(WSMsgType.TEXT, '{"text": "connected"}', None)
-
-        message_processed = await self.worker._process_message(msg)
-
-        self.assertTrue(message_processed)
-        self.assertTrue(self.worker._connected)
-
-    @unittest_run_loop
     async def test_process_message_dynamic_metadata_request(self):
         """Worker receives a request to send the dynamic metadata and is sent"""
         tasks_metadata = {
@@ -317,8 +314,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         await self.worker.connect()
-
-        self.assertTrue(self.worker._connected)
 
         # The server sends a 'request_dynamic_metadata' and the worker
         # sends the Worker._system_metadata() and Task.analyze_worker_all_tasks
@@ -350,8 +345,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         await self.worker.connect()
-
-        self.assertTrue(self.worker._connected)
 
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)

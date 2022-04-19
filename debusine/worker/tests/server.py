@@ -134,22 +134,15 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             ws = web.WebSocketResponse()
             await ws.prepare(request)
 
-            if (
-                request.headers.get('token')
-                == self.server_config.registered_token
-            ):
-                await ws.send_json({'text': 'connected'})
+            await collect_request_information(request)
 
+            body = {}
             if self.server_config.request_dynamic_metadata:
-                await ws.send_json({'text': 'request_dynamic_metadata'})
-            if self.server_config.send_work_request_available:
-                await ws.send_json(
-                    {
-                        'text': 'work_request_available',
-                    }
-                )
+                body = {'text': 'request_dynamic_metadata'}
+            elif self.server_config.send_work_request_available:
+                body = {'text': 'work_request_available'}
 
-            await ws.close()
+            await ws.send_json(body)
 
             return ws
 

@@ -68,7 +68,6 @@ class Worker:
         self._configuration_loaded = False
         self._stdout = stdout
         self._stderr = stderr
-        self._connected = False
         self._aiohttp_client_session = None
 
     def set_config_handler(self, config: ConfigHandler):
@@ -294,10 +293,7 @@ class Worker:
                 return False
 
             if (text := msg_content.get('text')) is not None:
-                if text == 'connected':
-                    self._connected = True
-                    return True
-                elif text == 'request_dynamic_metadata':
+                if text == 'request_dynamic_metadata':
                     await self._send_dynamic_metadata()
                 elif text == 'work_request_available':
                     work_request = await self._request_work_request()
