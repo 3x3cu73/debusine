@@ -104,7 +104,7 @@ class Cli:
 
     def _print_yaml(self, dictionary):
         """Print dictionary to stdout as yaml"""
-        output = yaml.safe_dump(dictionary)
+        output = yaml.safe_dump(dictionary, sort_keys=False)
         self._stdout.write(output)
 
     def _fail(self, message, *, exit_code):

@@ -146,8 +146,22 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
         cli.execute()
 
-        parsed_output = yaml.safe_load(self.stdout.getvalue())
-        self.assertDictContainsSubset(parsed_output, work_request_config)
+        expected = yaml.safe_dump(
+            {
+                'id': work_request_config['id'],
+                'created_at': None,
+                'started_at': None,
+                'completed_at': None,
+                'duration': None,
+                'status': work_request_config['status'],
+                'result': None,
+                'worker': None,
+                'task_name': work_request_config['task_name'],
+                'task_data': work_request_config['task_data'],
+            },
+            sort_keys=False,
+        )
+        self.assertEqual(self.stdout.getvalue(), expected)
 
     def patch_sys_stdin_read(self) -> MagicMock:
         """Patch sys.stdin.read to return what a user might write / input"""
@@ -192,14 +206,16 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
         cli.execute()
 
-        parsed_output = yaml.safe_load(self.stdout.getvalue())
-        expected_output = {
-            'result': 'success',
-            'message': 'Work request registered on https://debusine.debian.org '
-            'with id 11.',
-            'work_request_id': 11,
-        }
-        self.assertEqual(parsed_output, expected_output)
+        expected = yaml.safe_dump(
+            {
+                'result': 'success',
+                'message': 'Work request registered on '
+                'https://debusine.debian.org with id 11.',
+                'work_request_id': 11,
+            },
+            sort_keys=False,
+        )
+        self.assertEqual(self.stdout.getvalue(), expected)
         self.assertEqual(
             mocked_post_work_request.mock_calls[0].args[0].task_data,
             {
@@ -221,10 +237,11 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
         cli.execute()
 
-        parsed_output = yaml.safe_load(self.stdout.getvalue())
-        expected_output = {'result': 'failure', 'message': 'invalid task-name'}
-
-        self.assertEqual(parsed_output, expected_output)
+        expected = yaml.safe_dump(
+            {'result': 'failure', 'message': 'invalid task-name'},
+            sort_keys=False,
+        )
+        self.assertEqual(self.stdout.getvalue(), expected)
 
     def test_create_work_request_invalid_yaml(self):
         """User inputs invalid YAML: Cli exits"""
