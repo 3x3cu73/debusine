@@ -10,7 +10,7 @@
 """Config reader for the debusine workers."""
 import os
 import sys
-from configparser import ConfigParser
+from configparser import ConfigParser, NoOptionError, NoSectionError
 from pathlib import Path
 
 
@@ -30,6 +30,9 @@ class ConfigHandler(ConfigParser):
 
         self._stdout = stdout
         self._stderr = stderr
+
+        self._token = None
+        self._debusine_url = None
 
         if directories is None:
             directories = self.default_directories
@@ -58,18 +61,61 @@ class ConfigHandler(ConfigParser):
             exit_code=3,
         )
 
-    def read_token(self):
-        """Read the token from the file. Check the permissions are correct.
-
-        Aborts if the permissions are too open.
+    @property
+    def token(self):
         """
+        Return cached token or read it from the file
+
+        When accessing the file checks that the permissions are correct. Raise
+        SystemExit if the permissions are too open.
+        """
+        if self._token is not None:
+            return self._token
+
         self._file_permissions_are_restricted_or_fail(self._token_file)
 
         try:
             with open(self._token_file) as f:
-                return f.read().rstrip('\n')
+                self._token = f.read().rstrip('\n')
         except FileNotFoundError:
-            return None
+            pass
+
+        return self._token
+
+    @property
+    def debusine_url(self):
+        """Return the value of debusine-url key in [General]. Caches it."""
+        if self._debusine_url is not None:
+            return self._debusine_url
+
+        self._debusine_url = self.get_section_key('General', 'debusine-url')
+
+        return self._debusine_url
+
+    def get_section_key(self, section, key):
+        """
+        Return value for the key in section
+
+        :param section: name of the section
+        :param key: key
+        """
+        try:
+            value = self.get(section, key)
+        except NoSectionError:
+            self._fail(
+                f'Missing required section "{section}" in the configuration '
+                f'file ({self.active_configuration_file})',
+                exit_code=2,
+            )
+        except NoOptionError:
+            self._fail(
+                f'Missing required key "debusine-url" in General section '
+                f'in the configuration file '
+                f'({self.active_configuration_file})',
+                exit_code=2,
+            )
+
+        return value
 
     def _file_permissions_are_restricted_or_fail(self, file_path):
         try:
@@ -87,7 +133,7 @@ class ConfigHandler(ConfigParser):
             )
 
     def write_token(self, token):
-        """Write @p token into the token file."""
+        """Write token into the token file."""
         try:
             fd = os.open(self._token_file, os.O_WRONLY | os.O_CREAT, mode=0o600)
         except OSError as exc:
@@ -95,3 +141,5 @@ class ConfigHandler(ConfigParser):
 
         os.write(fd, token.encode('utf-8'))
         os.close(fd)
+
+        self._token = token

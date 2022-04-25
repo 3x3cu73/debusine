@@ -117,7 +117,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.worker._ensure_load_config()
         self.worker._ensure_load_config()  # second time triggers no-op code
 
-        self.assertIsNotNone(self.worker._debusine_http_url)
+        self.assertIsNotNone(self.worker._config.debusine_url)
 
     @unittest_run_loop
     async def test_ensure_has_session(self):
@@ -136,13 +136,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         configuration.
         """
         # No token in the configuration
-        self.assertIsNone(self.config.read_token())
+        self.assertIsNone(self.config.token)
 
         # Worker connects: it will create a token, send and save
         self.setup_worker(connect=True)
 
         # A token has been retrieved
-        self.assertIsNotNone(self.config.read_token())
+        self.assertIsNotNone(self.config.token)
 
         registration_request = self.server_requests[-2]
         connect_request = self.server_requests[-1]
@@ -153,7 +153,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # Server side received expected registration data
         self.assertEqual(
             registration_request.json_content,
-            {'token': self.config.read_token(), 'fqdn': socket.getfqdn()},
+            {'token': self.config.token, 'fqdn': socket.getfqdn()},
         )
 
     def test_registration_failure(self):
@@ -510,11 +510,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         config_temp_directory = self.create_temp_config_directory(
             {'General': {}}
         )
-        config = ConfigHandler(directories=[config_temp_directory])
-        self.setup_worker(config)
+        config = ConfigHandler(
+            directories=[config_temp_directory], stderr=self.stderr
+        )
 
         with self.assertRaisesRegex(SystemExit, '2'):
-            await self.worker.main()
+            self.setup_worker(config)
 
         self.assert_stderr_equal(
             f'Missing required key "debusine-url" in General '
@@ -526,11 +527,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_invalid_configuration_missing_general_section(self):
         """Worker() raises an exception: [General] section is not available."""
         config_temp_directory = self.create_temp_config_directory({})
-        config = ConfigHandler(directories=[config_temp_directory])
-        self.setup_worker(config)
+        config = ConfigHandler(
+            directories=[config_temp_directory], stderr=self.stderr
+        )
 
         with self.assertRaisesRegex(SystemExit, '2'):
-            await self.worker.main()
+            self.setup_worker(config)
 
         self.assert_stderr_equal(
             f'Missing required section "General" in the configuration file '

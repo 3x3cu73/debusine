@@ -27,20 +27,13 @@ class ConfigHandlerTests(unittest.TestCase):
         """Set up ConfigHandlerTests."""
         self.stderr = io.StringIO()
 
-    def test_get_key_succeeds(self):
-        """ConfigHandler.get_key returns the value of a key."""
-        debusine_url = 'http://localhost'
-
-        with self.configuration_temp_directory(
-            {'debusine-url': debusine_url}
-        ) as config_dir:
-            config_handler = self.build_config_handler(directories=[config_dir])
-
-            read_debusine_url = config_handler['General']['debusine-url']
-
-            self.assertEqual(read_debusine_url, debusine_url)
-
-            self.assertEqual(self.stderr.getvalue(), '')
+    @staticmethod
+    @contextlib.contextmanager
+    def _temporary_directory():
+        with tempfile.TemporaryDirectory(
+            prefix='debusine-Worker-ConfigHandlerTests-'
+        ) as temp_directory:
+            yield temp_directory
 
     def test_get_key_missing_section(self):
         """ConfigHandler.get_key with a non-existing section aborts.
@@ -146,24 +139,28 @@ class ConfigHandlerTests(unittest.TestCase):
 
             self.assertEqual(self.stderr.getvalue(), '')
 
-    def test_read_token_succeeds(self):
-        """ConfigHandler.read_token() returns the token."""
-        with tempfile.TemporaryDirectory() as temp_directory:
-            token = 'a84b92e3c3379733bf0d2b25700c4c'
+    @classmethod
+    @contextlib.contextmanager
+    def _temporary_directory_with_token_file(cls, token):
+        with cls._temporary_directory() as temp_directory:
             with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
                 token_file.write(token)
 
-                Path(token_file.name).chmod(0o600)
+            Path(token_file.name).chmod(0o600)
+            yield temp_directory
 
+    def test_token_succeeds(self):
+        """ConfigHandler.token returns the token."""
+        token = 'a84b92e3c3379733bf0d2b25700c4c'
+
+        with self._temporary_directory_with_token_file(token) as temp_directory:
             config = self.build_config_handler(directories=[temp_directory])
-            read_token = config.read_token()
 
-            self.assertEqual(token, read_token)
-            self.assertEqual(self.stderr.getvalue(), '')
+            self.assertEqual(config.token, token)
 
-    def test_read_token_strip_new_line(self):
+    def test_token_strip_new_line(self):
         """
-        ConfigHandler.read_token() returns the token without a new line
+        ConfigHandler.token returns the token without a new line
 
         If the token file had a newline after the token: it's stripped.
         """
@@ -174,23 +171,22 @@ class ConfigHandlerTests(unittest.TestCase):
 
                 Path(token_file.name).chmod(0o600)
 
-            config = self.build_config_handler(directories=[temp_directory])
-            read_token = config.read_token()
+                config = self.build_config_handler(directories=[temp_directory])
 
-            self.assertEqual(read_token, token)
+            self.assertEqual(config.token, token)
             self.assertEqual(self.stderr.getvalue(), '')
 
-    def test_read_token_file_does_not_exist(self):
-        """ConfigHandler.read_token returns None for non-existing file."""
+    def test_token_file_does_not_exist(self):
+        """ConfigHandler.token returns None for non-existing file."""
         with tempfile.TemporaryDirectory() as temp_directory:
             config = self.build_config_handler(directories=temp_directory)
-            token = config.read_token()
-            self.assertIsNone(token)
+            # config.token access the token file
+            self.assertIsNone(config.token)
 
             self.assertEqual(self.stderr.getvalue(), '')
 
-    def test_read_token_too_open_fails(self):
-        """ConfigHandler.read_token aborts: too open permissions."""
+    def test_token_too_open_fails(self):
+        """ConfigHandler.token aborts: too open permissions."""
         with tempfile.TemporaryDirectory() as temp_directory:
             token = 'a84b92e3c3379733bf0d2b25700c4c'
             with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
@@ -201,7 +197,7 @@ class ConfigHandlerTests(unittest.TestCase):
             config = self.build_config_handler(directories=[temp_directory])
 
             with self.assertRaisesRegex(SystemExit, '3'):
-                config.read_token()
+                config.token
 
             self.assertEqual(
                 f'Permission too open for {token_file.name}. '
@@ -209,6 +205,35 @@ class ConfigHandlerTests(unittest.TestCase):
                 f'by group or others\n',
                 self.stderr.getvalue(),
             )
+
+    def test_token_is_cached(self):
+        """ConfigHandler.token caches the result"""
+        token = 'a84b92e3c3379733bf0d2b25700c4c'
+
+        with self._temporary_directory_with_token_file(token) as temp_directory:
+            config = self.build_config_handler(directories=[temp_directory])
+            self.assertEqual(config.token, token)
+
+            with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
+                token_file.write('new-token\n')
+                Path(token_file.name).chmod(0o600)
+
+            # config.token return the first token because it is cached
+            # (and it was not written via ConfigHandler.write_token which
+            # clears the cache)
+            self.assertEqual(config.token, token)
+
+    def test_write_token_clean_cache(self):
+        """ConfigHandler.write_token clears ConfigHandler.token cache"""
+        token = 'a84b92e3c3379733bf0d2b25700c4c'
+
+        with self._temporary_directory_with_token_file(token) as temp_directory:
+            config = self.build_config_handler(directories=[temp_directory])
+            self.assertEqual(config.token, token)
+
+            config.write_token('new-token')
+            # New token is returned
+            self.assertEqual(config.token, 'new-token')
 
     def test_write_token_succeeds(self):
         """ConfigHandler.write_token writes the token."""

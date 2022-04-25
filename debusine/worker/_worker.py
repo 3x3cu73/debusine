@@ -41,13 +41,13 @@ Objects documentation
 ---------------------
 
 """
-import configparser
 import json
 import random
 import secrets
 import socket
 import sys
 import time
+from typing import Optional
 
 import aiohttp
 from aiohttp import WSMessage, WSMsgType
@@ -64,7 +64,7 @@ class Worker:
 
     def __init__(self, *, stdout=sys.stdout, stderr=sys.stderr):
         """Initialize Worker, load config."""
-        self._config = None
+        self._config: Optional[ConfigHandler] = None
         self._configuration_loaded = False
         self._stdout = stdout
         self._stderr = stderr
@@ -74,15 +74,21 @@ class Worker:
         """Override the default ConfigHandler"""
         self._config = config
 
+        self._ensure_load_config()
+
     def _ensure_load_config(self):
         if self._configuration_loaded:
             return
 
         if self._config is None:  # pragma: no cover
-            self._config = ConfigHandler()
+            self._config = ConfigHandler(
+                stdout=self._stdout, stderr=self._stderr
+            )
 
-        self._debusine_http_url = self._get_config_general_debusine_url()
-        self._token = self._config.read_token()
+        # Check that debusine_url and token can be returned without
+        # errors
+        self._config.debusine_url
+        self._config.token
 
         self._configuration_loaded = True
 
@@ -100,30 +106,6 @@ class Worker:
         if self._aiohttp_client_session is not None:
             await self._aiohttp_client_session.close()
 
-    def _get_config_general_debusine_url(self):
-        """
-        Return self.config['General']['debusine-url'] or raise exception.
-
-        The exception raised is WorkerConfigurationError.
-        """
-        try:
-            url = self._config.get("General", "debusine-url")
-        except configparser.NoSectionError:
-            self._fail(
-                f'Missing required section "General" in the configuration file '
-                f'({self._config.active_configuration_file})',
-                exit_code=2,
-            )
-        except configparser.NoOptionError:
-            self._fail(
-                f'Missing required key "debusine-url" in General section '
-                f'in the configuration file '
-                f'({self._config.active_configuration_file})',
-                exit_code=2,
-            )
-
-        return url
-
     def _log_server_error(self, status_code, body):
         print(
             f'Could not register. Server HTTP status code: {status_code}\n'
@@ -139,7 +121,7 @@ class Worker:
         """
         Make an HTTP request to the debusine server
 
-        Include the token if available in self._token
+        Include the token if available in self._config.token
         """
         self._ensure_has_session()
 
@@ -161,10 +143,10 @@ class Worker:
 
         headers = kwargs.pop('headers', {})
 
-        if self._token is not None:
-            headers['token'] = self._token
+        if self._config.token is not None:
+            headers['token'] = self._config.token
 
-        url = f'{self._debusine_http_url}{path}'
+        url = f'{self._config.debusine_url}{path}'
 
         return method_to_func[method](url, *args, **kwargs, headers=headers)
 
@@ -203,7 +185,6 @@ class Worker:
 
         if status == HTTPCreated.status_code:
             self._config.write_token(token)
-            self._token = token
             return True
         else:
             self._log_server_error(status, body)
@@ -217,17 +198,17 @@ class Worker:
         self._ensure_load_config()
         self._ensure_has_session()
 
-        if not self._token:
+        if not self._config.token:
             result = await self._register()
             if result is False:
                 self._fail('Exiting...', exit_code=7)
 
-        debusine_ws_url = self._debusine_http_url.replace('http', 'ws', 1)
+        debusine_ws_url = self._config.debusine_url.replace('http', 'ws', 1)
         worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
 
         async def _do_wait_for_messages():
             """Connect to the server and waits for commands."""
-            headers = {'token': self._token}
+            headers = {'token': self._config.token}
 
             while True:
                 try:
