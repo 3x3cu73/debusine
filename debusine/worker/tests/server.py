@@ -14,7 +14,6 @@ from typing import List, Optional
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
 from aiohttp.web_exceptions import (
-    HTTPClientError,
     HTTPCreated,
     HTTPNoContent,
 )
@@ -27,12 +26,23 @@ class ServerConfig:
     """Settings that define server's behaviour when receiving requests"""
 
     registered_token: Optional[str] = None
-    response_error: Optional[HTTPClientError] = None
-    request_dynamic_metadata: bool = False
-    send_work_request_available: bool = False
+
+    # HTTP status code returned by /api/1.0/worker/register/ endpoint
+    register_response_status_code: int = HTTPCreated.status_code
+
+    # The response body when a websocket connection is established
+    # If None the server does not send anything
+    # (/ws/1.0/worker/connect/)
+    connect_response_body: Optional[dict] = None
 
     # True: send a WorkRequest to the worker. False: HTTP 204 empty content
+    # (GET /api/1.0/work-request/get-next-for-worker/)
     get_next_for_worker_success: bool = True
+
+    RESPONSES = {
+        'request_dynamic_metadata': {'text': 'request_dynamic_metadata'},
+        'work_request_available': {'text': 'work_request_available'},
+    }
 
 
 @dataclass
@@ -127,13 +137,13 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         async def register(request):
             await self._update_latest_request_information(request)
 
-            if self.server_config.response_error is not None:
-                return web.Response(
-                    body='error',
-                    status=self.server_config.response_error.status_code,
-                )
+            status = self.server_config.register_response_status_code
 
-            return web.Response(body='', status=HTTPCreated.status_code)
+            body = ''
+            if status != HTTPCreated.status_code:
+                body = 'error'
+
+            return web.Response(body=body, status=status)
 
         async def dynamic_metadata_received(request):
             await self._update_latest_request_information(request)
@@ -146,13 +156,8 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             await collect_request_information(request)
 
-            body = {}
-            if self.server_config.request_dynamic_metadata:
-                body = {'text': 'request_dynamic_metadata'}
-            elif self.server_config.send_work_request_available:
-                body = {'text': 'work_request_available'}
-
-            await ws.send_json(body)
+            if (body := self.server_config.connect_response_body) is not None:
+                await ws.send_json(body)
 
             return ws
 

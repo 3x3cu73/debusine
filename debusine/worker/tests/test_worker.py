@@ -30,6 +30,7 @@ from debusine.worker import Worker, system_information
 from debusine.worker.__main__ import main
 from debusine.worker.config import ConfigHandler
 from debusine.worker.tests import server
+from debusine.worker.tests.server import ServerConfig
 
 
 class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
@@ -161,7 +162,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         The server returns 403, the client raises WorkerRegistrationError.
         """
-        self.server_config.response_error = HTTPForbidden
+        self.server_config.register_response_status_code = (
+            HTTPForbidden.status_code
+        )
 
         with self.assertRaisesRegex(SystemExit, '7'):
             self.setup_worker(connect=True)
@@ -207,6 +210,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             side_effect=[None],
         )
 
+        self.server_config.connect_response_body = {}
+
         with self.assertRaises(RuntimeError):
             await self.worker.connect()
 
@@ -242,7 +247,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def test_connection_rejected(self):
         """Worker tries to connect, server returns 500."""
-        self.server_config.response_error = HTTPInternalServerError
+        self.server_config.register_response_status_code = (
+            HTTPInternalServerError.status_code
+        )
 
         with self.assertRaisesRegex(SystemExit, '7'):
             self.setup_worker(connect=True)
@@ -303,7 +310,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         self.setup_valid_token()
-        self.server_config.request_dynamic_metadata = True
+        self.server_config.connect_response_body = ServerConfig.RESPONSES[
+            'request_dynamic_metadata'
+        ]
 
         # No request to any URL...
         self.assertIsNone(self.server_latest_request)
@@ -334,7 +343,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         self.setup_valid_token()
-        self.server_config.send_work_request_available = True
+        self.server_config.connect_response_body = ServerConfig.RESPONSES[
+            'work_request_available'
+        ]
 
         # No request to any URL...
         self.assertIsNone(self.server_latest_request)
@@ -368,7 +379,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_print_no_work_request_available(self):
         """Worker logs 'No work request available'"""
         self.setup_valid_token()
-        self.server_config.send_work_request_available = True
+        self.server_config.connect_response_body = ServerConfig.RESPONSES[
+            'work_request_available'
+        ]
         self.server_config.get_next_for_worker_success = False
 
         self.setup_worker()
@@ -379,7 +392,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def assert_execute_work_request_send_and_log_error(self, error_msg):
         """Assert error is sent to the server and logged"""
         self.setup_valid_token()
-        self.server_config.send_work_request_available = True
+        self.server_config.connect_response_body = ServerConfig.RESPONSES[
+            'work_request_available'
+        ]
 
         self.setup_worker()
         await self.worker.connect()
