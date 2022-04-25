@@ -143,10 +143,11 @@ class ConfigHandlerTests(unittest.TestCase):
     @contextlib.contextmanager
     def _temporary_directory_with_token_file(cls, token):
         with cls._temporary_directory() as temp_directory:
-            with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
-                token_file.write(token)
+            token_path = os.path.join(temp_directory, 'token')
+            fd = os.open(token_path, os.O_WRONLY | os.O_CREAT, mode=0o600)
+            os.write(fd, token.encode('utf-8'))
+            os.close(fd)
 
-            Path(token_file.name).chmod(0o600)
             yield temp_directory
 
     def test_token_succeeds(self):
@@ -243,8 +244,9 @@ class ConfigHandlerTests(unittest.TestCase):
         """
         old_token = 'a84b92e3c3379733bf0d2b25700c4c'
 
-        with self._temporary_directory_with_token_file(old_token) as \
-                temp_directory:
+        with self._temporary_directory_with_token_file(
+            old_token
+        ) as temp_directory:
             config = self.build_config_handler(directories=[temp_directory])
 
             new_token = 'new-token'
