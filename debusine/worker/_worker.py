@@ -80,11 +80,6 @@ class Worker:
         if self._configuration_loaded:
             return
 
-        if self._config is None:  # pragma: no cover
-            self._config = ConfigHandler(
-                stdout=self._stdout, stderr=self._stderr
-            )
-
         # Check that debusine_url and token can be returned without
         # errors
         self._config.debusine_url
