@@ -143,19 +143,16 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # A token has been retrieved
         self.assertIsNotNone(self.config.read_token())
 
-        # Server side token matches the token saved in the configuration.
-        self.assertEqual(
-            self.config.read_token(),
-            self.server_latest_request.json_content["token"],
-        )
+        registration_request = self.server_requests[-2]
+        connect_request = self.server_requests[-1]
 
-        # Received expected fqdn
-        self.assertEqual(
-            socket.getfqdn(), self.server_latest_request.json_content['fqdn']
-        )
+        self.assertEqual(registration_request.path, '/api/1.0/worker/register/')
+        self.assertEqual(connect_request.path, '/ws/1.0/worker/connect/')
 
+        # Server side received expected registration data
         self.assertEqual(
-            self.server_latest_request.path, '/api/1.0/worker/register/'
+            registration_request.json_content,
+            {'token': self.config.read_token(), 'fqdn': socket.getfqdn()},
         )
 
     def test_registration_failure(self):
@@ -178,7 +175,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         """Worker client connects successfully"""
         self.setup_valid_token()
 
-        # Check that no exception is raised
         self.setup_worker(connect=True)
 
         self.assertEqual(

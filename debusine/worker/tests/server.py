@@ -9,7 +9,7 @@
 
 """Test utility classes to help to test the Worker"""
 from dataclasses import dataclass
-from typing import Optional
+from typing import List, Optional
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
@@ -85,25 +85,35 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         # errors, responses, requests, etc.
         self.server_config = ServerConfig()
 
-        # server_latest_request stores the latest request to help tests
-        # investigate what was requested
-        self.server_latest_request: Optional[RequestStorage] = None
+        # server_latest_requests stores the requests. Tests use it
+        # to assert that request were done correctly
+        self.server_requests: List[RequestStorage] = []
+
+    @property
+    def server_latest_request(self) -> Optional[RequestStorage]:
+        """Return the latest request done to the server or None"""
+        if self.server_requests:
+            return self.server_requests[-1]
+        else:
+            return None
 
     async def _update_latest_request_information(self, request):
         """Save request information to self.server_latest_request"""
-        self.server_latest_request = RequestStorage()
-        self.server_latest_request.method = request.method
-        self.server_latest_request.path = request.path
+        request_storage = RequestStorage()
+        request_storage.method = request.method
+        request_storage.path = request.path
 
         if request.method in ('PUT', 'POST'):
-            self.server_latest_request.json_content = await request.json()
+            request_storage.json_content = await request.json()
 
-        self.server_latest_request.is_authenticated = (
+        request_storage.is_authenticated = (
             'token' in request.headers
             and request.headers['token'] == self.server_config.registered_token
         )
 
-        self.server_latest_request.headers = request.headers
+        request_storage.headers = request.headers
+
+        self.server_requests.append(request_storage)
 
     async def get_application(self):
         """
