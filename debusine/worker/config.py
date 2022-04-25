@@ -135,7 +135,11 @@ class ConfigHandler(ConfigParser):
     def write_token(self, token):
         """Write token into the token file."""
         try:
-            fd = os.open(self._token_file, os.O_WRONLY | os.O_CREAT, mode=0o600)
+            fd = os.open(
+                self._token_file,
+                os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+                mode=0o600,
+            )
         except OSError as exc:
             self._fail(f'Cannot open token file: {exc}', exit_code=3)
 

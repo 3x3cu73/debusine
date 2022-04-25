@@ -236,16 +236,33 @@ class ConfigHandlerTests(unittest.TestCase):
             self.assertEqual(config.token, 'new-token')
 
     def test_write_token_succeeds(self):
-        """ConfigHandler.write_token writes the token."""
-        with tempfile.TemporaryDirectory() as temp_directory:
-            token = 'a84b92e3c3379733bf0d2b25700c4c'
+        """
+        ConfigHandler.write_token writes the token.
+
+        Asserts that it overwrites the existing token.
+        """
+        old_token = 'a84b92e3c3379733bf0d2b25700c4c'
+
+        with self._temporary_directory_with_token_file(old_token) as \
+                temp_directory:
             config = self.build_config_handler(directories=[temp_directory])
-            config.write_token(token)
+
+            new_token = 'new-token'
+
+            # In order to assert that Config.write_token truncates the file
+            # the new_token needs to be shorter than the old_token
+            self.assertLess(len(new_token), len(old_token))
+
+            # write_token must overwrite the existing token
+            config.write_token(new_token)
 
             token_file = os.path.join(temp_directory, 'token')
 
             with open(token_file) as file:
-                self.assertEqual(file.read(), token)
+                # Token has been written
+                self.assertEqual(file.read(), new_token)
+
+            self.assertEqual(config.token, new_token)
 
             config._file_permissions_are_restricted_or_fail(token_file)
 
