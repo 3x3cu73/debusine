@@ -12,6 +12,7 @@ import asyncio
 import io
 import socket
 from unittest import mock
+from unittest.mock import MagicMock
 
 from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_exceptions import ClientResponse
@@ -104,20 +105,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     def test_set_config_handler(self):
         """worker.set_config_handler() sets the ConfigHandler"""
         worker = Worker()
-        new_config = mock.sentinel
+        new_config = MagicMock()
 
         worker.set_config_handler(new_config)
 
         self.assertIs(worker._config, new_config)
 
-    def test_ensure_load_config(self):
-        """_ensure_load_config loads configuration and is no-op afterwards"""
-        self.setup_worker()
-
-        self.worker._ensure_load_config()
-        self.worker._ensure_load_config()  # second time triggers no-op code
-
-        self.assertIsNotNone(self.worker._config.debusine_url)
+        new_config.validate_config_or_fail.assert_called_once()
 
     @unittest_run_loop
     async def test_ensure_has_session(self):
@@ -576,8 +570,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def setup_for_make_http_request(self):
         """Set up self.worker to be able to make HTTP requests"""
         self.setup_worker(self.config)
-
-        self.worker._ensure_load_config()
 
     async def assert_http_request(self, method, include_token):
         """

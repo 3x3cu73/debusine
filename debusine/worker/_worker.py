@@ -65,7 +65,6 @@ class Worker:
     def __init__(self, *, stdout=sys.stdout, stderr=sys.stderr):
         """Initialize Worker, load config."""
         self._config: Optional[ConfigHandler] = None
-        self._configuration_loaded = False
         self._stdout = stdout
         self._stderr = stderr
         self._aiohttp_client_session = None
@@ -74,18 +73,7 @@ class Worker:
         """Override the default ConfigHandler"""
         self._config = config
 
-        self._ensure_load_config()
-
-    def _ensure_load_config(self):
-        if self._configuration_loaded:
-            return
-
-        # Check that debusine_url and token can be returned without
-        # errors
-        self._config.debusine_url
-        self._config.token
-
-        self._configuration_loaded = True
+        self._config.validate_config_or_fail()
 
     def _ensure_has_session(self):
         if self._aiohttp_client_session is None:
@@ -190,7 +178,6 @@ class Worker:
 
         Uses the URL for debusine server from the configuration file.
         """
-        self._ensure_load_config()
         self._ensure_has_session()
 
         if not self._config.token:

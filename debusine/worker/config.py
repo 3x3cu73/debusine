@@ -147,3 +147,12 @@ class ConfigHandler(ConfigParser):
         os.close(fd)
 
         self._token = token
+
+    def validate_config_or_fail(self):
+        """
+        Validate the configuration (required elements are exist)
+
+        If a missing required element is missing it fails (logs and SystemExit
+        """
+        self.debusine_url
+        self.token
