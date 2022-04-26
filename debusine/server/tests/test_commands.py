@@ -242,7 +242,7 @@ class EditWorkerMetadataTests(TestCase):
             f"Use the command 'list_workers' to list the "
             f"existing workers\n",
         )
-        self.assertEqual(exit_code, 2)
+        self.assertEqual(exit_code, 3)
 
     def test_set_worker_metadata_file_not_found(self):
         """Error message stderr if the YAML file is not found."""
@@ -293,7 +293,7 @@ class EditWorkerMetadataTests(TestCase):
         self.assertRegex(
             stderr, 'Invalid YAML: mapping values are not allowed here.*'
         )
-        self.assertEqual(exit_code, 4)
+        self.assertEqual(exit_code, 3)
 
     def test_edit_interactive_worker_valid_yaml(self):
         """Editor changes the contents of Worker's YAML metadata."""
@@ -342,7 +342,7 @@ class EditWorkerMetadataTests(TestCase):
             self.assertEqual(
                 stderr, 'Worker metadata must be a dictionary or empty\n'
             )
-            self.assertEqual(exit_code, 4)
+            self.assertEqual(exit_code, 3)
 
     def test_edit_interactive_worker_invalid_yaml(self):
         """

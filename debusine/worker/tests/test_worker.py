@@ -160,7 +160,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             HTTPForbidden.status_code
         )
 
-        with self.assertRaisesRegex(SystemExit, '7'):
+        with self.assertRaisesSystemExit(3):
             self.setup_worker(connect=True)
 
         self.assert_stderr_equal(
@@ -230,7 +230,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
                 RequestInfo(URL('https://test.com'), '', {}), ClientResponse
             ),
         )
-        with self.assertRaisesRegex(SystemExit, '7'):
+        with self.assertRaisesSystemExit(3):
             await self.worker.connect()
 
         self.assert_stderr_equal(
@@ -245,7 +245,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             HTTPInternalServerError.status_code
         )
 
-        with self.assertRaisesRegex(SystemExit, '7'):
+        with self.assertRaisesSystemExit(3):
             self.setup_worker(connect=True)
 
         self.assert_stderr_equal(
@@ -508,7 +508,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             directories=[config_temp_directory], stderr=self.stderr
         )
 
-        with self.assertRaisesRegex(SystemExit, '2'):
+        with self.assertRaisesSystemExit(3):
             self.setup_worker(config)
 
         self.assert_stderr_equal(
@@ -525,7 +525,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             directories=[config_temp_directory], stderr=self.stderr
         )
 
-        with self.assertRaisesRegex(SystemExit, '2'):
+        with self.assertRaisesSystemExit(3):
             self.setup_worker(config)
 
         self.assert_stderr_equal(

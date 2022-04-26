@@ -162,7 +162,7 @@ class Command(BaseCommand):
                 f"Error: worker '{worker_name}' is not registered\n"
                 f"Use the command 'list_workers' to list the existing workers"
             )
-            raise SystemExit(2)
+            raise SystemExit(3)
 
         worker_editor = WorkerStaticMetadataEditor(
             worker, options['set'], self.stdout, self.stderr
@@ -170,4 +170,4 @@ class Command(BaseCommand):
         if worker_editor.edit():
             raise SystemExit(0)
         else:
-            raise SystemExit(4)
+            raise SystemExit(3)

@@ -47,19 +47,16 @@ class ConfigHandler(ConfigParser):
 
         self._token_file = os.path.join(self._configuration_directory, 'token')
 
-    def _fail(self, message, *, exit_code):
+    def _fail(self, message):
         self._stderr.write(message + '\n')
-        raise SystemExit(exit_code)
+        raise SystemExit(3)
 
     def _choose_directory(self, directories):
         for possible_directory in directories:
             if os.path.isdir(possible_directory):
                 return possible_directory
 
-        self._fail(
-            f'Configuration directory cannot be found in: {directories}',
-            exit_code=3,
-        )
+        self._fail(f'Configuration directory cannot be found in: {directories}')
 
     @property
     def token(self):
@@ -104,15 +101,13 @@ class ConfigHandler(ConfigParser):
         except NoSectionError:
             self._fail(
                 f'Missing required section "{section}" in the configuration '
-                f'file ({self.active_configuration_file})',
-                exit_code=2,
+                f'file ({self.active_configuration_file})'
             )
         except NoOptionError:
             self._fail(
                 f'Missing required key "debusine-url" in General section '
                 f'in the configuration file '
-                f'({self.active_configuration_file})',
-                exit_code=2,
+                f'({self.active_configuration_file})'
             )
 
         return value
@@ -128,8 +123,7 @@ class ConfigHandler(ConfigParser):
             self._fail(
                 f'Permission too open for {file_path}. '
                 f'Make sure that the file is not accessible by '
-                f'group or others',
-                exit_code=3,
+                f'group or others'
             )
 
     def write_token(self, token):
@@ -141,7 +135,7 @@ class ConfigHandler(ConfigParser):
                 mode=0o600,
             )
         except OSError as exc:
-            self._fail(f'Cannot open token file: {exc}', exit_code=3)
+            self._fail(f'Cannot open token file: {exc}')
 
         os.write(fd, token.encode('utf-8'))
         os.close(fd)

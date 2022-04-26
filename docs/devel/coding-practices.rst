@@ -333,3 +333,27 @@ adding suffixes to the variable.
 
 This helps (IDEs, mypy) to give hints to the programmer and it keeps
 the variable names shorter, avoiding the type repetition.
+
+
+Early exit
+**********
+
+To exit early:
+
+.. code-block:: python3
+
+  # Use:
+  raise SystemExit(3)
+
+  # Instead of:
+  sys.exit(3)
+  exit(3)
+
+It says explicitly what it does and there is no need to import the `sys` module.
+
+If any utility in Debusine must exit early:
+ * Use **exit code 3**. Exit code 1 is used by the Python interpreter for
+   unhandled exceptions and exit code 2 by the argparse module for invalid
+   command syntax.
+ * Make sure to **log or print** (depending on the circumstances) why an early
+   exit has happened so the user or admin can fix the situation.

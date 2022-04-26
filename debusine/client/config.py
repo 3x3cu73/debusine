@@ -17,7 +17,7 @@ class ConfigHandler(ConfigParser):
     """ConfigHandler for the configuration (.ini file) of the Debusine client.
 
     If the configuration file is not valid it writes an error message
-    to stderr and aborts (exit_code=2).
+    to stderr and aborts.
     """
 
     DEFAULT_CONFIG_FILE_PATH = Path.home() / Path(

@@ -7,6 +7,7 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Common test-helper code"""
+import contextlib
 import os
 import shutil
 import tempfile
@@ -90,6 +91,16 @@ class BaseTestHelpersMixin:
                         safe_repr(expected_token),
                     )
                 )
+
+    @contextlib.contextmanager
+    def assertRaisesSystemExit(self, exit_code):
+        """Assert that raises SystemExit with the specific exit_code"""
+        with self.assertRaisesRegex(
+            SystemExit,
+            rf'^{exit_code}$',
+            msg=f'Did not raise SystemExit with exit_code=^{exit_code}$',
+        ):
+            yield
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

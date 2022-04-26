@@ -18,10 +18,11 @@ from pathlib import Path
 from unittest import mock
 from unittest.mock import PropertyMock
 
+from debusine.test import TestHelpersMixin
 from debusine.worker.config import ConfigHandler
 
 
-class ConfigHandlerTests(unittest.TestCase):
+class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
     """Tests for ConfigHandler class."""
 
     def setUp(self):
@@ -88,7 +89,7 @@ class ConfigHandlerTests(unittest.TestCase):
         config = self.build_config_handler(directories=['/'])
         directory = '/this/directory/does/not/exist/024024024'
 
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             config._choose_directory(directories=[directory])
 
         self.assertEqual(
@@ -108,7 +109,7 @@ class ConfigHandlerTests(unittest.TestCase):
         with mock.patch.object(
             ConfigHandler, 'default_directories', new=[directory]
         ):
-            with self.assertRaisesRegex(SystemExit, '3'):
+            with self.assertRaisesSystemExit(3):
                 self.build_config_handler()
 
         self.assertEqual(
@@ -196,7 +197,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
             config = self.build_config_handler(directories=[temp_directory])
 
-            with self.assertRaisesRegex(SystemExit, '3'):
+            with self.assertRaisesSystemExit(3):
                 config.token
 
             self.assertEqual(
@@ -274,7 +275,7 @@ class ConfigHandlerTests(unittest.TestCase):
         with self._temporary_directory() as temp_directory:
             config = self.build_config_handler(directories=[temp_directory])
 
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             # it fails because temp_directory has already been deleted
             config.write_token('some-random-token')
 

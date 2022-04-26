@@ -183,7 +183,7 @@ class Worker:
         if not self._config.token:
             result = await self._register()
             if result is False:
-                self._fail('Exiting...', exit_code=7)
+                self._fail('Exiting...')
 
         debusine_ws_url = self._config.debusine_url.replace('http', 'ws', 1)
         worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
@@ -222,9 +222,9 @@ class Worker:
         print(f'Trying to reconnect in {wait_time} seconds', file=self._stderr)
         sleep(wait_time)
 
-    def _fail(self, message, *, exit_code):
+    def _fail(self, message):
         self._stderr.write(message + '\n')
-        raise SystemExit(exit_code)
+        raise SystemExit(3)
 
     async def _process_message(self, msg):
         """

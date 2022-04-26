@@ -107,9 +107,9 @@ class Cli:
         output = yaml.safe_dump(dictionary, sort_keys=False)
         self._stdout.write(output)
 
-    def _fail(self, message, *, exit_code):
+    def _fail(self, message):
         print(message, file=self._stderr)
-        raise SystemExit(exit_code)
+        raise SystemExit(3)
 
     def _print_work_request_status(self, debusine, work_request_id):
         """Print the task status for work_request_id"""
@@ -126,7 +126,7 @@ class Cli:
         try:
             work_request.task_data = yaml.safe_load(task_data)
         except ScannerError as err:
-            self._fail(f'Error parsing YAML: {err}', exit_code=2)
+            self._fail(f'Error parsing YAML: {err}')
 
         try:
             work_request_created = self._api_call_or_fail(
@@ -149,18 +149,16 @@ class Cli:
         :raises: exceptions.NotFoundError: server returned 404
         :raises: UnexpectedResponseError: e.g. invalid JSON
         :raises: ClientConnectionError: e.g. cannot connect to the server
-        :raises: DebusineError (via method call) when debusine server
+        :raises: DebusineError (via method() call) when debusine server
           reports an error
         """
         try:
             result = method(*args, **kwargs)
         except exceptions.NotFoundError as e:
-            self._fail(e, exit_code=4)
+            self._fail(e)
         except exceptions.UnexpectedResponseError as e:
-            self._fail(e, exit_code=5)
+            self._fail(e)
         except exceptions.ClientConnectionError as client_error:
-            self._fail(
-                f'Error connecting to debusine: {client_error}', exit_code=6
-            )
+            self._fail(f'Error connecting to debusine: {client_error}')
 
         return result

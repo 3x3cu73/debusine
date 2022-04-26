@@ -15,9 +15,10 @@ from configparser import ConfigParser
 from pathlib import Path
 
 from debusine.client.config import ConfigHandler
+from debusine.test import TestHelpersMixin
 
 
-class ConfigHandlerTests(unittest.TestCase):
+class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
     """Tests for ConfigHandler class."""
 
     def setUp(self):
@@ -73,7 +74,7 @@ class ConfigHandlerTests(unittest.TestCase):
         """ConfigHandler._default_server_name() cannot read [General]"""
         config = self.build_config_handler(ConfigParser())
 
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             config._default_server_name()
 
         self.assertEqual(
@@ -90,7 +91,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
         config = self.build_config_handler(config_parser)
 
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             config._default_server_name()
 
         self.assertEqual(
@@ -141,7 +142,7 @@ class ConfigHandlerTests(unittest.TestCase):
         """ConfigHandler._server_configuration('does-not-exist') aborts"""
         config = self.build_config_handler(self.valid_configuration())
 
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             config._server_configuration('does-not-exist')
 
         self.assertEqual(
@@ -157,7 +158,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
         config = self.build_config_handler(config_parser)
 
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             config._server_configuration('incomplete-server')
 
         self.assertEqual(
@@ -175,7 +176,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
         config = self.build_config_handler(config_parser)
 
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             config._server_configuration('debian')
 
         self.assertEqual(
@@ -187,7 +188,7 @@ class ConfigHandlerTests(unittest.TestCase):
 
     def test_config_file_cannot_be_opened(self):
         """ConfigHandler.__init__() cannot open the file: aborts"""
-        with self.assertRaisesRegex(SystemExit, '3'):
+        with self.assertRaisesSystemExit(3):
             ConfigHandler(
                 config_file_path='/tmp/does_not_exist101001.ini',
                 stderr=self.stderr,

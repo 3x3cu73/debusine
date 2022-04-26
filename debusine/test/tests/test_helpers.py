@@ -76,6 +76,31 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assertDictContainsSubset({}, 'b')
 
+    def test_assert_raises_system_exit_no_system_exit(self):
+        """Raise self.failureException because missing SystemExit"""
+        expected_message = (
+            r'SystemExit not raised : Did not raise '
+            r'SystemExit with exit_code=\^3\$'
+        )
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            with self.assertRaisesSystemExit(3):
+                pass
+
+    def test_assert_raises_system_exit_unexpected_exit_code(self):
+        """Raise self.failureException because wrong exit_code in SystemExit"""
+        expected_message = (
+            r'\^3\$" does not match "7" : Did not raise '
+            r'SystemExit with exit_code=\^3\$'
+        )
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            with self.assertRaisesSystemExit(3):
+                raise SystemExit(7)
+
+    def test_assert_raises_system_exit_success(self):
+        """Do not raise self.failureException: expected SystemExit is raised"""
+        with self.assertRaisesSystemExit(3):
+            raise SystemExit(3)
+
     @responses.activate
     def test_assert_token_key_included_in_all_requests(self):
         """Do not raise any exception (all requests had the token key)"""

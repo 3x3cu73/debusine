@@ -85,8 +85,8 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         stderr = io.StringIO()
 
         with contextlib.redirect_stderr(stderr):
-            with self.assertRaisesRegex(SystemExit, '2'):
-                # Argparse prints help and exits with exit_code=2
+            with self.assertRaisesSystemExit(2):
+                # Argparse prints help and exits with exit_code=3
                 cli.execute()
 
         self.assertTrue(len(stderr.getvalue()) > 80)
@@ -98,8 +98,8 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         cli = self.create_cli(['--help'], create_config=False)
 
         with contextlib.redirect_stdout(stdout):
-            with self.assertRaisesRegex(SystemExit, '0'):
-                # Argparse prints help and exits with exit_code=2
+            with self.assertRaisesSystemExit(0):
+                # Argparse prints help and exits with exit_code=0
                 cli.execute()
 
         self.assertIn(
@@ -251,7 +251,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         )
 
         cli = self.create_cli(['create-work-request', 'task-name'])
-        with self.assertRaisesRegex(SystemExit, '2'):
+        with self.assertRaisesSystemExit(3):
             cli.execute()
 
         self.assertRegex(self.stderr.getvalue(), '^Error parsing YAML:')
@@ -263,7 +263,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         def raiseNotFound():
             raise NotFoundError('Not found')
 
-        with self.assertRaisesRegex(SystemExit, '4'):
+        with self.assertRaisesSystemExit(3):
             cli._api_call_or_fail(raiseNotFound)
 
         self.assertEqual(self.stderr.getvalue(), 'Not found\n')
@@ -275,7 +275,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         def raiseUnexpectedResponseError():
             raise exceptions.UnexpectedResponseError('Not available')
 
-        with self.assertRaisesRegex(SystemExit, '5'):
+        with self.assertRaisesSystemExit(3):
             cli._api_call_or_fail(raiseUnexpectedResponseError)
 
         self.assertEqual(
@@ -294,7 +294,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         def raiseClientConnectionError():
             raise exceptions.ClientConnectionError('Connection refused')
 
-        with self.assertRaisesRegex(SystemExit, '6'):
+        with self.assertRaisesSystemExit(3):
             cli._api_call_or_fail(raiseClientConnectionError)
 
         self.assertEqual(
