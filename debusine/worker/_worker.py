@@ -62,12 +62,17 @@ from .config import ConfigHandler
 class Worker:
     """Worker class: waits for commands from the debusine server."""
 
-    def __init__(self, *, stdout=sys.stdout, stderr=sys.stderr):
+    def __init__(self, *, stdout=sys.stdout, stderr=sys.stderr, config=None):
         """Initialize Worker, load config."""
         self._config: Optional[ConfigHandler] = None
         self._stdout = stdout
         self._stderr = stderr
         self._aiohttp_client_session = None
+
+        if config is None:
+            config = ConfigHandler(stdout=self._stdout, stderr=self._stderr)
+
+        self.set_config_handler(config)
 
     def set_config_handler(self, config: ConfigHandler):
         """Override the default ConfigHandler"""

@@ -25,7 +25,12 @@ class ConfigHandler(ConfigParser):
     def __init__(
         self, *, directories=None, stdout=sys.stdout, stderr=sys.stderr
     ):
-        """Initialize variables and reads the configuration file."""
+        """
+        Initialize variables and reads the configuration file.
+
+        :param directories: if None the default directories are used
+          (/etc/debusine/worker and ~/.config/debusine/worker)
+        """
         super().__init__()
 
         self._stdout = stdout

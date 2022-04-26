@@ -69,10 +69,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         if config is None:
             config = self.config
 
-        # Create the object in asynchronous code to avoid warning when
-        # we create the internal ClientSession
-        self.worker = Worker(stderr=self.stderr)
-        self.worker.set_config_handler(config)
+        self.worker = Worker(stderr=self.stderr, config=config)
 
         if connect:
             self.async_run(self.worker.connect())
@@ -98,13 +95,36 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def test_worker_init(self):
         """Init without any keyword"""
-        worker = Worker()
+        config_handler_patcher = mock.patch(
+            'debusine.worker._worker.ConfigHandler'
+        )
+        config_handler_mocked = config_handler_patcher.start()
+        self.addCleanup(config_handler_patcher.stop)
 
-        self.assertIsNone(worker._config)
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        worker = Worker(stdout=stdout, stderr=stderr)
+
+        # It Worker() created a ConfigHandler default object and set it
+        # to Worker._config
+        self.assertIsNotNone(worker._config)
+
+        # Worker propagated the stdout and stderr into the ConfigHandler
+        config_handler_mocked.assert_called_once_with(
+            stdout=stdout, stderr=stderr
+        )
+
+        # Worker called ConfigHandler.validate_config_or_fail
+        worker._config.validate_config_or_fail.assert_called()
 
     def test_set_config_handler(self):
         """worker.set_config_handler() sets the ConfigHandler"""
-        worker = Worker()
+        old_config = MagicMock()
+        worker = Worker(config=old_config)
+
+        self.assertIs(worker._config, old_config)
+
         new_config = MagicMock()
 
         worker.set_config_handler(new_config)
@@ -545,9 +565,16 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def test_main_entry_point(self):
         """Ensure worker's main entry point calls Worker().main()"""
+        config_handler_patcher = mock.patch(
+            'debusine.worker._worker.ConfigHandler'
+        )
+        config_handler_mocked = config_handler_patcher.start()
+        self.addCleanup(config_handler_patcher.stop)
+
         with mock.patch("debusine.worker.__main__.Worker.main") as mocked_main:
             main([])
             mocked_main.assert_awaited_once()
+            config_handler_mocked.assert_called()
 
     @unittest_run_loop
     async def test_make_http_request_raise_path_must_be_absolute(self):
