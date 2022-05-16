@@ -18,8 +18,8 @@ class ConfigHandler(ConfigParser):
     """Handle debusine worker configuration file (.ini format) and token."""
 
     default_directories = [
-        '/etc/debusine/worker',
         str(Path.home() / '.config/debusine/worker'),
+        '/etc/debusine/worker',
     ]
 
     def __init__(

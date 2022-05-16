@@ -315,6 +315,12 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
             mocked_token.assert_called_once_with()
             debusine_url.assert_called_once_with()
 
+    def test_etc_config_lower_priority(self):
+        """/etc/debusine/worker is the last directory to use for config"""
+        self.assertEqual(
+            ConfigHandler.default_directories[-1], '/etc/debusine/worker'
+        )
+
     def build_config_handler(self, **kwargs):
         """Return a new ConfigHandler with kwargs and stderr=self.stderr"""
         return ConfigHandler(**kwargs, stderr=self.stderr)
