@@ -367,6 +367,28 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # the client (work-request-get-next)
         self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
 
+    async def test_connect_redis_not_available(self):
+        """
+        Connect succeeds and an error message is returned.
+
+        For example the Redis server was not available at the time of
+        connection.
+        """
+        patcher = mock.patch(
+            'debusine.server.consumers.WorkerConsumer._channel_layer_group_add',
+            side_effect=OSError,
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        token = await database_sync_to_async(self.create_token_enabled)()
+        await database_sync_to_async(Worker.objects.create)(
+            registered_at=timezone.now(), token=token
+        )
+
+        await self.assert_client_rejected(token.key, 'Service unavailable')
+        mocked.assert_called()
+
 
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
     """Tests for the WorkerConsumer class."""

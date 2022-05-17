@@ -43,6 +43,9 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         self._worker: Optional[Worker] = None
         self._request_dynamic_metadata_task = None
 
+    async def _channel_layer_group_add(self, token_key, channel_name):
+        await self.channel_layer.group_add(token_key, channel_name)
+
     async def connect(self):
         """Worker client is connecting."""
         await self.accept()
@@ -50,9 +53,16 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         if not await self._has_permission_connect():
             return
 
-        await self.channel_layer.group_add(
-            self._worker.token.key, self.channel_name
-        )
+        try:
+            await self._channel_layer_group_add(
+                self._worker.token.key, self.channel_name
+            )
+        except Exception as exc:
+            logger.error(  # noqa: G200
+                'Error adding worker to group (Redis): %s', exc
+            )
+            await self._reject_connection('Service unavailable')
+            return False
 
         # When the Worker changes (for example it gets connected,
         # the dynamic_metadata is changed, etc.) it tries to schedule
