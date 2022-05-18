@@ -11,7 +11,6 @@ __all__ = [
     'ALLOWED_HOSTS',
     'ADMINS',
     'CACHES',
-    'CHANNEL_LAYERS',
     'DATABASES',
     'DEBUG',
     'EMAIL_BACKEND',
@@ -45,10 +44,3 @@ MIDDLEWARE = defaults.MIDDLEWARE.copy()
 # MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
 
 INTERNAL_IPS = ['127.0.0.1']
-
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [("127.0.0.1", 6379)]},
-    }
-}
