@@ -43,9 +43,16 @@ class ConfigHandler(ConfigParser):
             self._configuration_directory, 'config.ini'
         )
 
-        self.read(self.active_configuration_file)
+        self._read_file_or_fail(self.active_configuration_file)
 
         self._token_file = os.path.join(self._configuration_directory, 'token')
+
+    def _read_file_or_fail(self, config_filename: str):
+        """Read config_filename or fails."""
+        files_read = self.read(config_filename)
+
+        if len(files_read) != 1:
+            self._fail(f'Cannot read {config_filename}')
 
     @staticmethod
     def _fail(message):
@@ -60,12 +67,13 @@ class ConfigHandler(ConfigParser):
         logging.fatal(message)
         raise SystemExit(3)
 
-    def _choose_directory(self, directories):
+    @classmethod
+    def _choose_directory(cls, directories):
         for possible_directory in directories:
             if os.path.isdir(possible_directory):
                 return possible_directory
 
-        self._fail(f'Configuration directory cannot be found in: {directories}')
+        cls._fail(f'Configuration directory cannot be found in: {directories}')
 
     @property
     def token(self):
@@ -74,8 +82,8 @@ class ConfigHandler(ConfigParser):
 
         When accessing the file checks that the permissions are correct.
 
-        :raises SystemExit: (via self._get_section_key) if the permissions
-          are too open
+        :raises SystemExit: if the permissions are too open or the file is not
+          accessible
         """
         if self._token is not None:
             return self._token
@@ -87,6 +95,8 @@ class ConfigHandler(ConfigParser):
                 self._token = f.read().rstrip('\n')
         except FileNotFoundError:
             pass
+        except OSError as exc:
+            self._fail(f'Cannot read {self._token_file}: {exc}')
 
         return self._token
 
@@ -179,6 +189,7 @@ class ConfigHandler(ConfigParser):
     def validate_config_or_fail(self):
         """Validate the current configuration."""
         # The properties self.debusine_url and self.token can call
-        # self._fail if the values do not exist
+        # self._fail if some section or key does not exist, or if the token
+        # file exist but is not accessible (permissions), etc.
         self.debusine_url
         self.token
