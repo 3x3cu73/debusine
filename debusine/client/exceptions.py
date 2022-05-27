@@ -32,6 +32,10 @@ class ClientConnectionError(Exception):
     """Raised when the server cannot be reached: timeout, unreachable, etc."""
 
 
+class TokenDisabledError(Exception):
+    """Raised if the server disconnects the worker: the token is disabled."""
+
+
 class DebusineError(Exception):
     """
     Raised when the debusine server returns HTTP 400 with a message

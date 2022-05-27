@@ -129,17 +129,21 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
 
         return sleep_until_dynamic_metadata_request_mock
 
-    async def assert_client_rejected(self, token_key, reason):
+    async def assert_client_rejected(
+        self, token_key, reason, *, reason_code=None
+    ):
         """Assert that the client is rejected with a reason"""
         communicator = await self.connect(token_key=token_key)
 
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'connection_rejected',
-                'reason': reason,
-            },
-        )
+        msg = {
+            'type': 'connection_rejected',
+            'reason': reason,
+        }
+
+        if reason_code is not None:
+            msg['reason_code'] = reason_code
+
+        self.assertEqual(await communicator.receive_json_from(), msg)
 
         self.assertEqual(
             await communicator.receive_output(), {'type': 'websocket.close'}
@@ -223,7 +227,9 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         )
 
         await self.assert_client_rejected(
-            token.key, f'Token is not enabled. Token: "{token.key}"'
+            token.key,
+            f'Token is not enabled. Token: "{token.key}"',
+            reason_code='TOKEN_DISABLED',
         )
 
     async def test_disconnect_cancel_request_dynamic_metadata(self):

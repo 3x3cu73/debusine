@@ -23,6 +23,7 @@ from aiohttp.web_exceptions import (
 
 from yarl import URL
 
+from debusine.client.exceptions import TokenDisabledError
 from debusine.tasks import TaskConfigError
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -299,6 +300,32 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # and exception because side_effect=[None, None]
         self.assertEqual(mock_method.call_count, 3)
 
+    @unittest_run_loop
+    async def test_connection_error_token_disabled_try_again(self):
+        """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
+        self.setup_valid_token()
+        self.server_config.connect_response_body = ServerConfig.RESPONSES[
+            'token_disabled_error'
+        ]
+
+        # No request to any URL...
+        self.assertIsNone(self.server_latest_request)
+
+        self.setup_worker()
+        mocked_method = self.patch_worker(
+            "_wait_before_reconnect",
+            side_effect=[None, None],
+        )
+
+        with self.assertRaises(RuntimeError):
+            # RuntimeError due to the implementation of the mocked
+            # returning None twice
+            await self.worker.connect()
+
+        # It's called three times: twice _wait_before_reconnected returned None,
+        # and once raises StopIteration
+        self.assertEqual(mocked_method.call_count, 3)
+
     def test_wait_before_reconnect(self):
         """Worker._wait_before_reconnect logs into DEBUG level"""
         self.setup_worker(connect=True)
@@ -475,13 +502,46 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     @unittest_run_loop
     async def test_process_message_txt_without_msg_key(self):
-        """Worker._process_message returns False for."""
+        """Worker._process_message returns False (no msg text)."""
         msg = WSMessage(WSMsgType.TEXT, '{"foo": "bar"}', None)
         self.setup_worker()
 
-        message_processed = await self.worker._process_message(msg)
+        log_message = "Could not connect. Reason: 'unknown'"
+
+        with self.assertLogsContains(log_message):
+            message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
+
+    @unittest_run_loop
+    async def test_process_message_reason_is_logged(self):
+        """Worker._process_message logs reason of worker's not connection."""
+        msg = WSMessage(
+            WSMsgType.TEXT,
+            '{"reason": "Disabled token",' '"reason_code": "TOKEN_DISABLED"}',
+            None,
+        )
+        self.setup_worker()
+
+        with self.assertRaises(TokenDisabledError):
+            await self.worker._process_message(msg)
+
+    @unittest_run_loop
+    async def test_process_message_unknown_reason_code_is_logged_ignored(self):
+        """Worker logs and returns False for msg with an unknown reason_code."""
+        msg = WSMessage(
+            WSMsgType.TEXT,
+            '{"reason": "Disabled token",'
+            '"reason_code": "SOMETHING_NOT_IMPLEMENTED"}',
+            None,
+        )
+
+        self.setup_worker()
+
+        with self.assertLogsContains('SOMETHING_NOT_IMPLEMENTED'):
+            processed = await self.worker._process_message(msg)
+
+        self.assertFalse(processed)
 
     @unittest_run_loop
     async def test_process_message_non_text_type(self):

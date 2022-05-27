@@ -92,7 +92,8 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
         if not token.enabled:
             await self._reject_connection(
-                f'Token is not enabled. Token: "{token_key}"'
+                f'Token is not enabled. Token: "{token_key}"',
+                reason_code='TOKEN_DISABLED',
             )
             return False
 
@@ -107,17 +108,18 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         logger.info('Client connected. Token key: %s', token_key)
         return True
 
-    async def _reject_connection(self, reason):
-        await self.send(
-            text_data=json.dumps(
-                {
-                    'type': 'connection_rejected',
-                    'reason': reason,
-                }
-            ),
-            close=True,
-        )
-        logger.info('Client rejected. %s', reason)
+    async def _reject_connection(self, reason, reason_code=None):
+        msg = {
+            'type': 'connection_rejected',
+            'reason': reason,
+        }
+
+        if reason_code is not None:
+            msg['reason_code'] = reason_code
+
+        await self.send(text_data=json.dumps(msg), close=True)
+
+        logger.info('Worker rejected. %s', reason)
 
     def _worker_changed(self, instance, **kwargs):
         # The method parameter **kwargs must exist. If it does not exist
@@ -165,7 +167,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         )
 
     async def disconnect(self, close_code):  # noqa: U100
-        """Worker client disconnects."""
+        """Worker disconnects."""
         if self._request_dynamic_metadata_task:
             self._request_dynamic_metadata_task.cancel()
 

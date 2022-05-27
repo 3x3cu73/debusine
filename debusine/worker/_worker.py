@@ -56,6 +56,7 @@ from debusine.tasks import Task, TaskConfigError
 
 from . import system_information
 from .config import ConfigHandler
+from ..client.exceptions import TokenDisabledError
 
 
 class Worker:
@@ -236,6 +237,15 @@ class Worker:
                             await self._process_message(msg)
 
                         return True
+                except TokenDisabledError:
+                    # The server disconnect the worker because the token
+                    # is disabled. Debusine's server admin should enable
+                    # the token.
+                    logging.info(
+                        'The token is disabled. '
+                        'Debusine admin should enable it. Will try again.'
+                    )
+                    self._wait_before_reconnect()
                 except (
                     aiohttp.client_exceptions.ClientConnectorError,
                     aiohttp.client_exceptions.WSServerHandshakeError,
@@ -285,6 +295,7 @@ class Worker:
         if msg.type == WSMsgType.TEXT:
             try:
                 msg_content = json.loads(msg.data)
+                logging.debug("Received from the server: '%s'", msg_content)
             except json.JSONDecodeError as e:
                 logging.info(  # noqa: G200
                     'Worker._process_message: JSONDecodeError on a message '
@@ -312,8 +323,16 @@ class Worker:
                         'from the server: %s',
                         msg_content['text'],
                     )
+            elif (reason_code := msg_content.get('reason_code')) is not None:
+                if reason_code == 'TOKEN_DISABLED':
+                    raise TokenDisabledError
+                else:
+                    logging.error(
+                        'Unknown reason code (ignoring it): "%s"', reason_code
+                    )
             else:
-                logging.debug('Could not connect. Server sent: %s', msg_content)
+                reason = msg_content.get('reason', 'unknown')
+                logging.info("Could not connect. Reason: '%s'", reason)
 
         return False
 

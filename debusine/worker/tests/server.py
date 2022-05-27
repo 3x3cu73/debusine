@@ -42,6 +42,10 @@ class ServerConfig:
     RESPONSES = {
         'request_dynamic_metadata': {'text': 'request_dynamic_metadata'},
         'work_request_available': {'text': 'work_request_available'},
+        'token_disabled_error': {
+            'reason': 'The token is disabled',
+            'reason_code': 'TOKEN_DISABLED',
+        },
     }
 
 
