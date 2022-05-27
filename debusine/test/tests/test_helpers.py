@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for debusine.tests.TestHelpersMixin"""
+import logging
 import os
 import unittest
 from configparser import ConfigParser
@@ -164,3 +165,61 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
         """create_token_enabled() returns a token that is enabled"""
         token = self.create_token_enabled()
         self.assertTrue(token.enabled)
+
+    def test_assertLogsContains_log_found(self):
+        """assertLogsContains() does not raise self.failureException"""
+        with self.assertLogsContains('required-log'):
+            logging.warning('required-log')
+
+    def test_assertLogsContains_log_expected_count_wrong(self):
+        """assertLogsContains() raise self.failureException (wrong count)"""
+        expected_message = (
+            '^Expected: "required-log"\n'
+            'Actual: "WARNING:root:required-log"\n'
+            'Expected msg found 1 times, expected 2 times$'
+        )
+
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            with self.assertLogsContains('required-log', expected_count=2):
+                logging.warning('required-log')
+
+    def test_assertLogsContains_log_expected_not_found(self):
+        """assertLogsContains() raise self.failureException (wrong count)"""
+        expected_message = (
+            '^Expected: "required-log"\n'
+            'Actual: "WARNING:root:some-log"\n'
+            'Expected msg found 0 times, expected 1 times$'
+        )
+
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            with self.assertLogsContains('required-log'):
+                logging.warning('some-log')
+
+    def test_assertLogsContains_log_expected_not_found_wrong_level(self):
+        """assertLogsContains() raise self.failureException (wrong level)"""
+        expected_message = (
+            'no logs of level WARNING or higher triggered on root'
+        )
+
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            with self.assertLogsContains('required-log', level=logging.WARNING):
+                logging.debug('some-log')
+
+    def test_assertLogsContains_log_not_found_in_raise_exception(self):
+        """
+        assertLogsContains() raise self.failureException
+
+        It handles raised exceptions in the context code.
+        """
+        expected_message = (
+            '^Expected: "The wanted message"\n'
+            'Actual: "WARNING:root:Unrelated message"\n'
+            'Expected msg found 0 times, expected 1 times$'
+        )
+
+        with self.assertRaisesRegex(self.failureException, expected_message):
+            with self.assertRaisesRegex(
+                SystemExit, '3'
+            ), self.assertLogsContains('The wanted message'):
+                logging.warning('Unrelated message')
+                raise SystemExit(3)

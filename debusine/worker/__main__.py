@@ -27,9 +27,27 @@ def main(argv):
         f'the files config.ini and token in the '
         f'directories {config_paths})',
     )
+    parser.add_argument(
+        '--log-file',
+        type=str,
+        help='Log to this file. Overrides log-file (in '
+        '[General] section) from config.ini. If not specified'
+        'logs to stderr',
+    )
+    parser.add_argument(
+        '--log-level',
+        help='Minimum log level. Overrides log-level (in '
+        '[General] section) from config.ini',
+        choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
+        default='INFO',
+    )
 
-    args = parser.parse_args(argv)  # noqa
-    worker = Worker()
+    args = parser.parse_args(argv)
+
+    log_file_name = args.log_file
+
+    worker = Worker(log_file=log_file_name, log_level=args.log_level)
+
     asyncio.run(worker.main())
 
 

@@ -7,12 +7,11 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Test for the Worker."""
+"""Tests for the Worker."""
 import asyncio
-import io
+import logging
 import socket
 from unittest import mock
-from unittest.mock import MagicMock
 
 from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_exceptions import ClientResponse
@@ -42,8 +41,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         super().setUp()
         self.worker = None
 
-        self.stderr = io.StringIO()
-
         self.debusine_url = str(self.server.make_url(''))
 
         self.config_temp_directory = self.create_temp_config_directory(
@@ -51,6 +48,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
 
         self.config = ConfigHandler(directories=[self.config_temp_directory])
+        self.config['General']['log-file'] = '/dev/null'
 
     async def tearDownAsync(self) -> None:
         """Asynchronous cleanup"""
@@ -64,12 +62,20 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.server_config.registered_token = token
         self.config.write_token(token)
 
-    def setup_worker(self, config=None, connect=False):
+    def setup_worker(
+        self, config=None, connect=False, log_file=None, log_level=None
+    ):
         """Set a new worker to self.worker (with config or self.config)."""
         if config is None:
             config = self.config
 
-        self.worker = Worker(stderr=self.stderr, config=config)
+        # Create the object in asynchronous code to avoid warning when
+        # we create the internal ClientSession
+        self.worker = Worker(
+            log_file=log_file,
+            log_level=log_level,
+            config=config,
+        )
 
         if connect:
             self.async_run(self.worker.connect())
@@ -83,55 +89,40 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def assert_stderr_equal(self, text):
-        """Assert that self.stderr.read_all() is equal to text."""
-        self.assertEqual(self.stderr.getvalue(), text)
-
     @staticmethod
     def async_run(coroutine):
         """Run coroutine in an event loop"""
         loop = asyncio.get_event_loop()
         loop.run_until_complete(coroutine)
 
+    def patch_config_handler(self):
+        """
+        Patch ConfigHandler class.
+
+        :return: the MagicMock
+        """
+        patch = mock.patch("debusine.worker._worker.ConfigHandler")
+        config_handler_mocked = patch.start()
+        self.addCleanup(patch.stop)
+
+        return config_handler_mocked
+
     def test_worker_init(self):
         """Init without any keyword"""
-        config_handler_patcher = mock.patch(
-            'debusine.worker._worker.ConfigHandler'
-        )
-        config_handler_mocked = config_handler_patcher.start()
-        self.addCleanup(config_handler_patcher.stop)
+        mocked_config_handler = self.patch_config_handler()
 
-        stdout = io.StringIO()
-        stderr = io.StringIO()
+        worker = Worker(log_file='/dev/null', log_level=logging.WARNING)
 
-        worker = Worker(stdout=stdout, stderr=stderr)
-
-        # It Worker() created a ConfigHandler default object and set it
+        # Worker() created a ConfigHandler default object and set it
         # to Worker._config
         self.assertIsNotNone(worker._config)
+        mocked_config_handler.assert_called()
 
-        # Worker propagated the stdout and stderr into the ConfigHandler
-        config_handler_mocked.assert_called_once_with(
-            stdout=stdout, stderr=stderr
-        )
-
-        # Worker called ConfigHandler.validate_config_or_fail
-        worker._config.validate_config_or_fail.assert_called()
-
-    def test_set_config_handler(self):
+    def test_worker_init_use_config_handler(self):
         """worker.set_config_handler() sets the ConfigHandler"""
-        old_config = MagicMock()
-        worker = Worker(config=old_config)
+        self.setup_worker(log_file='/dev/null', log_level=logging.WARNING)
 
-        self.assertIs(worker._config, old_config)
-
-        new_config = MagicMock()
-
-        worker.set_config_handler(new_config)
-
-        self.assertIs(worker._config, new_config)
-
-        new_config.validate_config_or_fail.assert_called_once()
+        self.assertIs(self.worker._config, self.config)
 
     @unittest_run_loop
     async def test_ensure_has_session(self):
@@ -180,20 +171,21 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             HTTPForbidden.status_code
         )
 
-        with self.assertRaisesSystemExit(3):
-            self.setup_worker(connect=True)
-
-        self.assert_stderr_equal(
-            'Could not register. Server HTTP status code: 403\n'
-            'Body:\nerror\nExiting...\n'
+        log_message = (
+            'Could not register. Server HTTP status code: 403 Body: error'
         )
+
+        self.setup_worker()
+        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
+            3
+        ):
+            self.async_run(self.worker.connect())
 
     def test_connection_success(self):
         """Worker client connects successfully"""
         self.setup_valid_token()
 
         self.setup_worker(connect=True)
-
         self.assertEqual(
             self.server_latest_request.path, '/ws/1.0/worker/connect/'
         )
@@ -226,15 +218,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.server_config.connect_response_body = {}
 
-        with self.assertRaises(RuntimeError):
-            await self.worker.connect()
+        log_message = 'ConnectionResetError, will reconnect'
 
         # It tried twice to connect: once before the call to
         # Worker._wait_before_reconnect and once when it has been executed
-        self.assert_stderr_equal(
-            'ConnectionResetError, will reconnect\n'
-            'ConnectionResetError, will reconnect\n'
-        )
+        with self.assertLogsContains(
+            log_message, expected_count=2, level=logging.DEBUG
+        ), self.assertRaises(RuntimeError):
+            await self.worker.connect()
 
         # It's called twice: first it returns None and the second time raises
         # and exception because side_effect=[None]
@@ -250,13 +241,15 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
                 RequestInfo(URL('https://test.com'), '', {}), ClientResponse
             ),
         )
-        with self.assertRaisesSystemExit(3):
+        log_message = (
+            'Could not register. Server HTTP status code: 0 '
+            'Body: Not available'
+        )
+        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
+            3
+        ):
             await self.worker.connect()
 
-        self.assert_stderr_equal(
-            'Could not register. Server HTTP status code: 0\n'
-            'Body:\nNot available\nExiting...\n'
-        )
         self.assertTrue(mock_post.called)
 
     def test_connection_rejected(self):
@@ -265,13 +258,16 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             HTTPInternalServerError.status_code
         )
 
-        with self.assertRaisesSystemExit(3):
-            self.setup_worker(connect=True)
-
-        self.assert_stderr_equal(
-            'Could not register. Server HTTP status code: 500\n'
-            'Body:\nerror\nExiting...\n'
+        log_message = (
+            'Could not register. Server HTTP status code: 500 ' 'Body: error'
         )
+
+        self.setup_worker()
+
+        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
+            3
+        ):
+            self.async_run(self.worker.connect())
 
     @unittest_run_loop
     async def test_connection_error_connection_refused(self):
@@ -288,27 +284,30 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             side_effect=[None, None],
         )
 
-        with self.assertRaises(RuntimeError):
-            await self.worker.connect()
+        log_message = 'Error connecting to'
 
         # Assert that it tried three times to connect
         # The first one Work._wait_before_reconnect wasn't called, then
         # twice before Work._wait_before_reconnect returns None twice
-        self.assertEqual(self.stderr.getvalue().count('Error connecting:'), 3)
+
+        with self.assertLogsContains(
+            log_message, expected_count=3
+        ), self.assertRaises(RuntimeError):
+            await self.worker.connect()
 
         # It's called three times: twice return None and once raises
         # and exception because side_effect=[None, None]
         self.assertEqual(mock_method.call_count, 3)
 
     def test_wait_before_reconnect(self):
-        """Worker._wait_before_reconnect prints to stderr"""
+        """Worker._wait_before_reconnect logs into DEBUG level"""
         self.setup_worker(connect=True)
 
-        self.worker._wait_before_reconnect(sleep=lambda x: None)  # noqa: U100
-
-        self.assertRegex(
-            self.stderr.getvalue(), r'Trying to reconnect in \d+ seconds\n'
-        )
+        log_message = 'Trying to reconnect in'
+        with self.assertLogsContains(log_message, level=logging.DEBUG):
+            self.worker._wait_before_reconnect(
+                sleep=lambda x: None  # noqa: U100
+            )
 
     @unittest_run_loop
     async def test_process_message_dynamic_metadata_request(self):
@@ -399,9 +398,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.server_config.get_next_for_worker_success = False
 
         self.setup_worker()
-        await self.worker.connect()
 
-        self.assertEqual(self.stderr.getvalue(), 'No work request available\n')
+        log_message = 'No work request available'
+
+        with self.assertLogsContains(log_message, level=logging.DEBUG):
+            await self.worker.connect()
 
     async def assert_execute_work_request_send_and_log_error(self, error_msg):
         """Assert error is sent to the server and logged"""
@@ -411,7 +412,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ]
 
         self.setup_worker()
-        await self.worker.connect()
+
+        with self.assertLogsContains(error_msg):
+            await self.worker.connect()
 
         self.assertRegex(
             self.server_latest_request.path,
@@ -421,7 +424,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertEqual(
             self.server_latest_request.json_content, {'result': 'error'}
         )
-        self.assertEqual(self.stderr.getvalue(), error_msg)
 
     @unittest_run_loop
     async def test_task_configure_error_submit_error(self):
@@ -498,14 +500,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
 
-        message_processed = await self.worker._process_message(msg)
+        log_message = (
+            "Worker._process_message: unexpected type: <class 'str'> is not an "
+            "instance of <class 'aiohttp.http_websocket.WSMessage'>"
+        )
+        with self.assertLogsContains(log_message, level=logging.DEBUG):
+            message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
-
-        self.assert_stderr_equal(
-            "Worker._process_message: unexpected type: <class 'str'> is not an "
-            "instance of <class 'aiohttp.http_websocket.WSMessage'>\n"
-        )
 
     @unittest_run_loop
     async def test_process_message_invalid_json(self):
@@ -518,40 +520,57 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
+    def patch_config_handler_fail(self, config_handler):
+        """
+        Patch ConfigHandler._fail and returns mock
+
+        side_effect is aligned with the behaviour of _fail
+        """
+        patched = mock.patch.object(config_handler, '_fail')
+        fail_mocked = patched.start()
+        fail_mocked.side_effect = SystemExit(3)
+        self.addCleanup(patched.stop)
+
+        return fail_mocked
+
     @unittest_run_loop
     async def test_invalid_configuration_missing_debusine_url(self):
         """Worker() raises an exception: debusine_url is not in [General]."""
         config_temp_directory = self.create_temp_config_directory(
             {'General': {}}
         )
-        config = ConfigHandler(
-            directories=[config_temp_directory], stderr=self.stderr
+        config = ConfigHandler(directories=[config_temp_directory])
+
+        log_message = (
+            f'Missing required key "debusine-url" in General '
+            f'section in the configuration file '
+            f'({config.active_configuration_file})'
         )
+
+        fail_mocked = self.patch_config_handler_fail(config)
 
         with self.assertRaisesSystemExit(3):
             self.setup_worker(config)
 
-        self.assert_stderr_equal(
-            f'Missing required key "debusine-url" in General '
-            f'section in the configuration file '
-            f'({config.active_configuration_file})\n'
-        )
+        fail_mocked.assert_called_with(log_message)
 
     @unittest_run_loop
     async def test_invalid_configuration_missing_general_section(self):
         """Worker() raises an exception: [General] section is not available."""
         config_temp_directory = self.create_temp_config_directory({})
-        config = ConfigHandler(
-            directories=[config_temp_directory], stderr=self.stderr
+        config = ConfigHandler(directories=[config_temp_directory])
+
+        log_message = (
+            f'Missing required section "General" in the configuration file '
+            f'({config.active_configuration_file})'
         )
+
+        fail_mocked = self.patch_config_handler_fail(config)
 
         with self.assertRaisesSystemExit(3):
             self.setup_worker(config)
 
-        self.assert_stderr_equal(
-            f'Missing required section "General" in the configuration file '
-            f'({config.active_configuration_file})\n'
-        )
+        fail_mocked.assert_called_with(log_message)
 
     @unittest_run_loop
     async def test_main_calls_connect(self):
@@ -565,16 +584,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def test_main_entry_point(self):
         """Ensure worker's main entry point calls Worker().main()"""
-        config_handler_patcher = mock.patch(
-            'debusine.worker._worker.ConfigHandler'
-        )
-        config_handler_mocked = config_handler_patcher.start()
-        self.addCleanup(config_handler_patcher.stop)
+        config_handler_mocked = self.patch_config_handler()
 
         with mock.patch("debusine.worker.__main__.Worker.main") as mocked_main:
-            main([])
-            mocked_main.assert_awaited_once()
-            config_handler_mocked.assert_called()
+            main(['--log-file', '/dev/null'])
+
+        mocked_main.assert_awaited_once()
+        config_handler_mocked.assert_called()
 
     @unittest_run_loop
     async def test_make_http_request_raise_path_must_be_absolute(self):
@@ -662,3 +678,99 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             self.worker._make_http_request(
                 'GET', path='/path/', data={'some_data': 'data'}
             )
+
+    def assert_logging_setup(
+        self, argv_setup: dict, config_setup: dict, expected: dict
+    ):
+        """
+        Assert logging setup for argv_setup and config_setup.
+
+        :param argv_setup: parameters that a user might have passed using
+          the CLI
+        :param config_setup: parameters that might be set in the config.ini
+        :param expected: given the argv_setup and config_setup: what is the
+          expected configuration
+        """
+        del self.config['General']['log-file']
+        if config_setup['log-file'] is not None:
+            self.config['General']['log-file'] = config_setup['log-file']
+        if config_setup['log-level'] is not None:
+            self.config['General']['log-level'] = logging.getLevelName(
+                config_setup['log-level']
+            )
+
+        # Normalizes log_level: always using the str representation and not
+        # the int
+        if argv_setup['log_level'] is not None:
+            argv_setup['log_level'] = logging.getLevelName(
+                argv_setup['log_level']
+            )
+        if expected['level'] is not None:
+            expected['level'] = logging.getLevelName(expected['level'])
+
+        # Patches basicConfig
+        patcher = mock.patch('debusine.worker._worker.logging.basicConfig')
+        mocked_logging = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        self.setup_worker(**argv_setup)
+
+        self.assertTrue(mocked_logging.called)
+        called_args = mocked_logging.call_args[1]
+        self.assertEqual(called_args['filename'], expected['filename'])
+        self.assertEqual(called_args['level'], expected['level'])
+
+    def test_setup_logging_no_logging_configuration(self):
+        """Logging system: no explicit setup"""
+        argv_setup = {'log_file': None, 'log_level': None}
+        config_setup = {'log-file': None, 'log-level': None}
+        expected = {'filename': None, 'level': None}
+        self.assert_logging_setup(argv_setup, config_setup, expected)
+
+    def test_setup_logging_from_constuctor(self):
+        """Logging system: use settings from the Worker constructor"""
+        log_file = '/var/log/debusine.log'
+        argv_setup = {'log_file': log_file, 'log_level': logging.DEBUG}
+        config_setup = {'log-file': None, 'log-level': None}
+        expected = {'filename': log_file, 'level': logging.DEBUG}
+
+        self.assert_logging_setup(argv_setup, config_setup, expected)
+
+    def test_setup_logging_from_config(self):
+        """Logging system: use settings from the configuration file"""
+        log_file = '/var/log/debusine.log'
+        argv_setup = {'log_file': None, 'log_level': None}
+        config_setup = {'log-file': log_file, 'log-level': logging.DEBUG}
+        expected = {'filename': log_file, 'level': logging.DEBUG}
+        self.assert_logging_setup(argv_setup, config_setup, expected)
+
+    def test_setup_logging_worker_constructor_overwrites_config(self):
+        """Logging system: use settings from the Worker constructor"""
+        log_file = '/var/log/debusine.log'
+        argv_setup = {'log_file': log_file, 'log_level': logging.DEBUG}
+        config_setup = {'log-file': 'unused', 'log-level': logging.ERROR}
+        expected = {'filename': log_file, 'level': logging.DEBUG}
+
+        self.assert_logging_setup(argv_setup, config_setup, expected)
+
+    def test_setup_logging_cannot_open_log_file(self):
+        """Worker raises SystemExit if the log-file cannot be opened."""
+        patched = mock.patch('debusine.worker.Worker._fail')
+
+        fail_mocked = patched.start()
+        fail_mocked.side_effect = SystemExit(3)
+        self.addCleanup(patched.stop)
+
+        with self.assertRaisesRegex(SystemExit, '^3$'):
+            self.setup_worker(log_file='/')
+
+        fail_mocked.assert_called()
+
+    def test_main_entry_point_argvs(self):
+        """Worker main entry point calls run_worker() with the right params."""
+        with self.assertRaises(ValueError):
+            with mock.patch("debusine.worker.__main__.Worker") as mocked_worker:
+                main(['--log-file', '/dev/null'])
+                mocked_worker.assert_called_with(
+                    log_path=None, log_minimum_level='INFO'
+                )

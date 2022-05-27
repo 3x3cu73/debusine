@@ -102,6 +102,41 @@ class BaseTestHelpersMixin:
         ):
             yield
 
+    @contextlib.contextmanager
+    def assertLogsContains(
+        self, message, expected_count=1, **assert_logs_kwargs
+    ):
+        """
+        Raise failureException if message is not in the logs.
+
+        :param message: message to find in the logs
+        :param expected_count: expected times that the message
+          must be in the logs
+        :param assert_logs_kwargs: arguments for self.assertLogs()
+        """
+
+        def failure_exception_if_needed(logs, message, expected_count):
+            all_logs = '\n'.join(logs.output)
+
+            actual_times = all_logs.count(message)
+
+            if actual_times != expected_count:
+                raise self.failureException(
+                    'Expected: "%s"\n'
+                    'Actual: "%s"\n'
+                    'Expected msg found %s times, expected %s times'
+                    % (message, all_logs, actual_times, expected_count)
+                )
+
+        with self.assertLogs(**assert_logs_kwargs) as logs:
+            try:
+                yield
+            except BaseException as exc:
+                failure_exception_if_needed(logs, message, expected_count)
+                raise exc
+
+        failure_exception_if_needed(logs, message, expected_count)
+
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:
     from debusine.test.django import DatabaseHelpersMixin

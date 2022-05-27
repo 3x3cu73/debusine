@@ -8,8 +8,8 @@
 # contained in the LICENSE file.
 
 """Config reader for the debusine workers."""
+import logging
 import os
-import sys
 from configparser import ConfigParser, NoOptionError, NoSectionError
 from pathlib import Path
 
@@ -22,9 +22,7 @@ class ConfigHandler(ConfigParser):
         '/etc/debusine/worker',
     ]
 
-    def __init__(
-        self, *, directories=None, stdout=sys.stdout, stderr=sys.stderr
-    ):
+    def __init__(self, *, directories=None):
         """
         Initialize variables and reads the configuration file.
 
@@ -32,9 +30,6 @@ class ConfigHandler(ConfigParser):
           (/etc/debusine/worker and ~/.config/debusine/worker)
         """
         super().__init__()
-
-        self._stdout = stdout
-        self._stderr = stderr
 
         self._token = None
         self._debusine_url = None
@@ -52,8 +47,17 @@ class ConfigHandler(ConfigParser):
 
         self._token_file = os.path.join(self._configuration_directory, 'token')
 
-    def _fail(self, message):
-        self._stderr.write(message + '\n')
+    @staticmethod
+    def _fail(message):
+        """
+        Print message and fail (exits) the execution of the Worker.
+
+        Use only for non-recoverable errors.
+
+        :param message: message to be logged in fatal
+        :raises SystemExit(3): to finish the execution of the worker
+        """
+        logging.fatal(message)
         raise SystemExit(3)
 
     def _choose_directory(self, directories):
@@ -68,8 +72,10 @@ class ConfigHandler(ConfigParser):
         """
         Return cached token or read it from the file
 
-        When accessing the file checks that the permissions are correct. Raise
-        SystemExit if the permissions are too open.
+        When accessing the file checks that the permissions are correct.
+
+        :raises SystemExit: (via self._get_section_key) if the permissions
+          are too open
         """
         if self._token is not None:
             return self._token
@@ -86,29 +92,52 @@ class ConfigHandler(ConfigParser):
 
     @property
     def debusine_url(self):
-        """Return the value of debusine-url key in [General]. Caches it."""
+        """
+        Return the value of debusine-url key in [General]. Caches it.
+
+        :raises SystemExit: (via self._get_section_key) if
+          [General] debusine-url is not in the configuration file
+        """
         if self._debusine_url is not None:
             return self._debusine_url
 
-        self._debusine_url = self.get_section_key('General', 'debusine-url')
+        self._debusine_url = self._get_section_key('General', 'debusine-url')
 
         return self._debusine_url
 
-    def get_section_key(self, section, key):
+    @property
+    def log_file(self):
+        """Return the log-file to use or None"""
+        return self._get_section_key('General', 'log-file', required=False)
+
+    @property
+    def log_level(self):
+        """Return the log-level or None"""
+        return self._get_section_key('General', 'log-level', required=False)
+
+    def _get_section_key(self, section, key, *, required=True):
         """
         Return value for the key in section
 
         :param section: name of the section
-        :param key: key
+        :param key: key to retrieve
+        :param required: if it is True, if section or key does not exist
+          it logs an error and exits
+        :raises SystemExit: via self._fail() if a required section or key
+          is not found in the configuration file
         """
         try:
             value = self.get(section, key)
         except NoSectionError:
+            if required is False:
+                return None
             self._fail(
                 f'Missing required section "{section}" in the configuration '
                 f'file ({self.active_configuration_file})'
             )
         except NoOptionError:
+            if required is False:
+                return None
             self._fail(
                 f'Missing required key "debusine-url" in General section '
                 f'in the configuration file '
@@ -148,10 +177,8 @@ class ConfigHandler(ConfigParser):
         self._token = token
 
     def validate_config_or_fail(self):
-        """
-        Validate the configuration (required elements are exist)
-
-        If a missing required element is missing it fails (logs and SystemExit
-        """
+        """Validate the current configuration."""
+        # The properties self.debusine_url and self.token can call
+        # self._fail if the values do not exist
         self.debusine_url
         self.token

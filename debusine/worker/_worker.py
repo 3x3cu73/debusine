@@ -42,12 +42,11 @@ Objects documentation
 
 """
 import json
+import logging
 import random
 import secrets
 import socket
-import sys
 import time
-from typing import Optional
 
 import aiohttp
 from aiohttp import WSMessage, WSMsgType
@@ -62,23 +61,56 @@ from .config import ConfigHandler
 class Worker:
     """Worker class: waits for commands from the debusine server."""
 
-    def __init__(self, *, stdout=sys.stdout, stderr=sys.stderr, config=None):
-        """Initialize Worker, load config."""
-        self._config: Optional[ConfigHandler] = None
-        self._stdout = stdout
-        self._stderr = stderr
-        self._aiohttp_client_session = None
+    def __init__(
+        self,
+        *,
+        log_file: str = None,
+        log_level=None,
+        config=None,
+    ):
+        """
+        Initialize Worker.
 
+        :param log_file: log file to where the logs are saved
+        :param log_level: minimum level of the logs being saved
+        :param config: ConfigHandler to use (or creates a default one)
+        """
+        self._original_log_file = log_file
+        self._original_log_level = log_level
+
+        self._config: ConfigHandler
         if config is None:
-            config = ConfigHandler(stdout=self._stdout, stderr=self._stderr)
+            self._config = ConfigHandler()
+        else:
+            self._config = config
 
-        self.set_config_handler(config)
-
-    def set_config_handler(self, config: ConfigHandler):
-        """Override the default ConfigHandler"""
-        self._config = config
+        self._setup_logging()
 
         self._config.validate_config_or_fail()
+
+        self._aiohttp_client_session = None
+
+    def _setup_logging(self):
+        """
+        Set logging configuration.
+
+        Use the parameters passed to Worker.__init__() and self._config
+        configuration.
+
+        If the log file cannot be opened it aborts.
+        """
+        log_file = self._original_log_file or self._config.log_file
+        log_level = self._original_log_level or self._config.log_level
+
+        try:
+            logging.basicConfig(
+                format='%(asctime)s %(message)s',
+                filename=log_file,
+                level=log_level,
+                force=True,
+            )
+        except OSError as exc:
+            self._fail(f'Cannot open {log_file}: {exc}')
 
     def _ensure_has_session(self):
         if self._aiohttp_client_session is None:
@@ -94,16 +126,13 @@ class Worker:
         if self._aiohttp_client_session is not None:
             await self._aiohttp_client_session.close()
 
-    def _log_server_error(self, status_code, body):
-        print(
-            f'Could not register. Server HTTP status code: {status_code}\n'
-            f'Body:\n'
-            f'{body}',
-            file=self._stderr,
+    @staticmethod
+    def _log_server_error(status_code, body):
+        logging.error(
+            'Could not register. Server HTTP status code' ': %s Body: %s\n',
+            status_code,
+            body,
         )
-
-    def _log_error(self, *args):
-        print(*args, file=self._stderr)
 
     def _make_http_request(self, method, path, *args, **kwargs):
         """
@@ -211,24 +240,30 @@ class Worker:
                     aiohttp.client_exceptions.ClientConnectorError,
                     aiohttp.client_exceptions.WSServerHandshakeError,
                 ) as e:
-                    print('Error connecting:', e, file=self._stderr)
+                    logging.info(  # noqa: G200
+                        'Error connecting to %s (%s)',
+                        self._config.debusine_url,
+                        e,
+                    )
                     self._wait_before_reconnect()
                 except ConnectionResetError:
-                    print(
-                        'ConnectionResetError, will reconnect',
-                        file=self._stderr,
-                    )
+                    # This happens regularly if the server sends a "ping"
+                    # and the Worker does not respond with pong in less than
+                    # X secs (for example, the Worker is building a package)
+                    # Daphne sends the pings by default
+                    logging.debug('ConnectionResetError, will reconnect')
                     self._wait_before_reconnect()
 
         await _do_wait_for_messages()
 
     def _wait_before_reconnect(self, sleep=time.sleep):
-        wait_time = random.randint(1, 6)
-        print(f'Trying to reconnect in {wait_time} seconds', file=self._stderr)
-        sleep(wait_time)
+        seconds = random.randint(1, 6)
+        logging.debug('Trying to reconnect in %d seconds', seconds)
+        sleep(seconds)
 
-    def _fail(self, message):
-        self._stderr.write(message + '\n')
+    @staticmethod
+    def _fail(message):
+        logging.fatal(message)
         raise SystemExit(3)
 
     async def _process_message(self, msg):
@@ -239,12 +274,11 @@ class Worker:
          and it logs the reason.
         """
         if not isinstance(msg, aiohttp.http_websocket.WSMessage):
-            print(
-                'Worker._process_message: unexpected type:',
+            logging.debug(
+                'Worker._process_message: unexpected type: %s '
+                'is not an instance of %s',
                 type(msg),
-                'is not an instance of',
                 aiohttp.http_websocket.WSMessage,
-                file=self._stderr,
             )
             return False
 
@@ -252,11 +286,11 @@ class Worker:
             try:
                 msg_content = json.loads(msg.data)
             except json.JSONDecodeError as e:
-                print(
+                logging.info(  # noqa: G200
                     'Worker._process_message: JSONDecodeError on a message '
                     'received from the server: Received: "%s" Error: "%s"',
-                    (msg.data, e),
-                    file=self._stderr,
+                    msg.data,
+                    e,
                 )
                 return False
 
@@ -270,18 +304,16 @@ class Worker:
                             work_request
                         )
                     else:
-                        print('No work request available', file=self._stderr)
+                        logging.debug('No work request available')
 
                 else:
-                    print(
+                    logging.debug(
                         'Worker._process_message: invalid msg_content received '
-                        'from the server:',
-                        file=self._stderr,
+                        'from the server: %s',
+                        msg_content['text'],
                     )
-                    print(msg_content['text'], file=self._stderr)
             else:
-                print('Could not connect. Server sent:', file=self._stderr)
-                print(msg_content, file=self._stderr)
+                logging.debug('Could not connect. Server sent: %s', msg_content)
 
         return False
 
@@ -319,10 +351,10 @@ class Worker:
 
         response = await self._put(dynamic_metadata_path, json=metadata)
 
-        print(
-            f'Sent dynamic_metadata (response: {response.status}. '
-            f'Dynamic metadata: {metadata}',
-            file=self._stderr,
+        logging.debug(
+            'Sent dynamic_metadata (response: %d) ' 'Dynamic metadata: %s',
+            response.status,
+            metadata,
         )
 
     async def _execute_work_request_and_submit_result(self, work_request):
@@ -333,8 +365,10 @@ class Worker:
         task = Task.class_from_name(work_request['task_name'])()
         try:
             task.configure(work_request['task_data'])
-        except TaskConfigError as error:
-            self._log_error('Task:', task.name, 'Error configure:', error)
+        except TaskConfigError as e:
+            logging.error(  # noqa: G200
+                'Task: %s Error configure: %s', task.name, e
+            )
             body = {'result': 'error'}
             await self._put(update_work_request_as_completed_path, json=body)
             return
@@ -342,8 +376,10 @@ class Worker:
         try:
             success = task.execute()
             result = 'success' if success else 'failure'
-        except TaskConfigError as error:
-            self._log_error('Task:', task.name, 'Error execute:', error)
+        except TaskConfigError as e:
+            logging.error(  # noqa: G200
+                'Task: %s Error execute: %s', task.name, e
+            )
             result = 'error'
 
         body = {'result': result}

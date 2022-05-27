@@ -9,7 +9,6 @@
 
 """Test for the Config class."""
 import contextlib
-import io
 import os
 import tempfile
 import unittest
@@ -25,10 +24,6 @@ from debusine.worker.config import ConfigHandler
 class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
     """Tests for ConfigHandler class."""
 
-    def setUp(self):
-        """Set up ConfigHandlerTests."""
-        self.stderr = io.StringIO()
-
     @staticmethod
     @contextlib.contextmanager
     def _temporary_directory():
@@ -37,40 +32,70 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         ) as temp_directory:
             yield temp_directory
 
-    def test_get_key_missing_section(self):
-        """ConfigHandler.get_key with a non-existing section aborts.
+    def test_get_section_key_missing_section(self):
+        """
+        ConfigHandler._get_section_key with a non-existing section aborts.
 
-        ConfigHandler writes a message to stderr and raises SystemExit.
+        ConfigHandler writes a message to the logs and raises SystemExit.
         """
         with self.configuration_temp_directory({}) as config_dir:
-            config_handler = self.build_config_handler(directories=[config_dir])
+            config_handler = ConfigHandler(directories=[config_dir])
 
-            with self.assertRaisesRegex(KeyError, 'A non existing section'):
-                config_handler['A non existing section']
+            log_message = (
+                'Missing required section "non-existing-section" in '
+                f'the configuration file ({config_dir}/config.ini)'
+            )
 
-            self.assertEqual(self.stderr.getvalue(), '')
+            with self.assertLogsContains(
+                log_message
+            ), self.assertRaisesSystemExit(3):
+                config_handler._get_section_key('non-existing-section', 'key')
 
-    def test_get_key_missing_key(self):
+    def test_get_section_key_missing_key(self):
         """
-        ConfigHandler.get_key with a non-existing key aborts.
+        ConfigHandler._get_section_key with a non-existing key aborts.
 
-        ConfigHandler writes a message to stderr and raises SystemExit.
+        ConfigHandler writes a message to the logs and raises SystemExit.
         """
         with self.configuration_temp_directory({}) as config_dir:
-            config_handler = self.build_config_handler(directories=[config_dir])
+            config_handler = ConfigHandler(directories=[config_dir])
 
-            with self.assertRaisesRegex(KeyError, 'debusine-url'):
-                config_handler['General']['debusine-url']
+            log_message = (
+                'Missing required key "debusine-url" in General section in '
+                f'the configuration file ({config_dir}/config.ini)'
+            )
 
-            self.assertEqual(self.stderr.getvalue(), '')
+            with self.assertLogsContains(
+                log_message
+            ), self.assertRaisesSystemExit(3):
+                config_handler._get_section_key('General', 'non-existing-key')
+
+    def test_get_section_key_section_missing_not_required(self):
+        """ConfigHandler._get_section_key, non-existing section return None."""
+        with self.configuration_temp_directory({}) as config_dir:
+            config_handler = ConfigHandler(directories=[config_dir])
+
+            value = config_handler._get_section_key(
+                'non-existing-section', 'key', required=False
+            )
+
+            self.assertIsNone(value)
+
+    def test_get_section_key_key_missing_not_required(self):
+        """ConfigHandler._get_section_key, non-existing key return None."""
+        with self.configuration_temp_directory({}) as config_dir:
+            config_handler = ConfigHandler(directories=[config_dir])
+
+            value = config_handler._get_section_key(
+                'default', 'non-existing-key', required=False
+            )
+
+            self.assertIsNone(value)
 
     def test_choose_from_force_directory_succeeds(self):
-        """ConfigHandler._choose_directory returns the force directory.
-
-        The force_directory exists.
-        """
+        """ConfigHandler._choose_directory returns the passed directory."""
         with self._temporary_directory() as temp_directory:
-            config = self.build_config_handler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory])
 
             selected_directory = config._choose_directory(
                 directories=[temp_directory]
@@ -78,25 +103,22 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
 
             self.assertEqual(temp_directory, selected_directory)
 
-            self.assertEqual(self.stderr.getvalue(), '')
-
     def test_choose_from_force_directory_fails(self):
         """
         ConfigHandler._choose_directory aborts.
 
         The force_directory does not exist.
         """
-        config = self.build_config_handler(directories=['/'])
+        config = ConfigHandler(directories=['/'])
         directory = '/this/directory/does/not/exist/024024024'
-
-        with self.assertRaisesSystemExit(3):
-            config._choose_directory(directories=[directory])
-
-        self.assertEqual(
-            f"Configuration directory cannot "
-            f"be found in: ['{directory}']\n",
-            self.stderr.getvalue(),
+        log_message = (
+            f"Configuration directory cannot be found in: ['{directory}']"
         )
+
+        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
+            3
+        ):
+            config._choose_directory(directories=[directory])
 
     def test_choose_from_default_directories_fails(self):
         """
@@ -105,18 +127,17 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         Default directories do not exist.
         """
         directory = '/this/directory/no/exist'
+        log_message = (
+            f"Configuration directory cannot be found in: ['{directory}']"
+        )
 
         with mock.patch.object(
             ConfigHandler, 'default_directories', new=[directory]
         ):
-            with self.assertRaisesSystemExit(3):
-                self.build_config_handler()
-
-        self.assertEqual(
-            f"Configuration directory cannot be found in: "
-            f"['{directory}']\n",
-            self.stderr.getvalue(),
-        )
+            with self.assertLogsContains(
+                log_message
+            ), self.assertRaisesSystemExit(3):
+                ConfigHandler()
 
     def test_choose_from_default_directories_succeeds(self):
         """
@@ -133,11 +154,9 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
             with mock.patch.object(
                 ConfigHandler, 'default_directories', new=default_directories
             ):
-                config = self.build_config_handler()
+                config = ConfigHandler()
 
             self.assertEqual(temp_directory, config._configuration_directory)
-
-            self.assertEqual(self.stderr.getvalue(), '')
 
     @classmethod
     @contextlib.contextmanager
@@ -155,7 +174,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         token = 'a84b92e3c3379733bf0d2b25700c4c'
 
         with self._temporary_directory_with_token_file(token) as temp_directory:
-            config = self.build_config_handler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory])
 
             self.assertEqual(config.token, token)
 
@@ -172,19 +191,16 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
 
                 Path(token_file.name).chmod(0o600)
 
-                config = self.build_config_handler(directories=[temp_directory])
+                config = ConfigHandler(directories=[temp_directory])
 
             self.assertEqual(config.token, token)
-            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_token_file_does_not_exist(self):
         """ConfigHandler.token returns None for non-existing file."""
         with self._temporary_directory() as temp_directory:
-            config = self.build_config_handler(directories=temp_directory)
+            config = ConfigHandler(directories=temp_directory)
             # config.token access the token file
             self.assertIsNone(config.token)
-
-            self.assertEqual(self.stderr.getvalue(), '')
 
     def test_token_too_open_fails(self):
         """ConfigHandler.token aborts: too open permissions."""
@@ -195,24 +211,25 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
 
                 Path(token_file.name).chmod(0o640)
 
-            config = self.build_config_handler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory])
 
-            with self.assertRaisesSystemExit(3):
-                config.token
-
-            self.assertEqual(
+            log_message = (
                 f'Permission too open for {token_file.name}. '
-                f'Make sure that the file is not accessible '
-                f'by group or others\n',
-                self.stderr.getvalue(),
+                'Make sure that the file is not accessible '
+                'by group or others'
             )
+
+            with self.assertLogsContains(
+                log_message
+            ), self.assertRaisesSystemExit(3):
+                config.token
 
     def test_token_is_cached(self):
         """ConfigHandler.token caches the result"""
         token = 'a84b92e3c3379733bf0d2b25700c4c'
 
         with self._temporary_directory_with_token_file(token) as temp_directory:
-            config = self.build_config_handler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory])
             self.assertEqual(config.token, token)
 
             with open(os.path.join(temp_directory, 'token'), 'w') as token_file:
@@ -229,7 +246,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         token = 'a84b92e3c3379733bf0d2b25700c4c'
 
         with self._temporary_directory_with_token_file(token) as temp_directory:
-            config = self.build_config_handler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory])
             self.assertEqual(config.token, token)
 
             config.write_token('new-token')
@@ -247,7 +264,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         with self._temporary_directory_with_token_file(
             old_token
         ) as temp_directory:
-            config = self.build_config_handler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory])
 
             new_token = 'new-token'
 
@@ -268,23 +285,22 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
 
             config._file_permissions_are_restricted_or_fail(token_file)
 
-            self.assertEqual(self.stderr.getvalue(), '')
-
     def test_write_token_failure(self):
         """ConfigHandler.write_token cannot write to the token file."""
         with self._temporary_directory() as temp_directory:
-            config = self.build_config_handler(directories=[temp_directory])
-
-        with self.assertRaisesSystemExit(3):
-            # it fails because temp_directory has already been deleted
-            config.write_token('some-random-token')
+            config = ConfigHandler(directories=[temp_directory])
 
         token_file = os.path.join(temp_directory, 'token')
-        self.assertEqual(
+
+        log_message = (
             f"Cannot open token file: [Errno 2] "
-            f"No such file or directory: '{token_file}'\n",
-            self.stderr.getvalue(),
+            f"No such file or directory: '{token_file}'"
         )
+        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
+            3
+        ):
+            # it fails because temp_directory has already been deleted
+            config.write_token('some-random-token')
 
     def _mock_config_handle_property(self, property_to_mock):
         """Return a PropertyMock attached to ConfigHandler class"""
@@ -305,7 +321,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
          repetition
         """
         with self._temporary_directory() as temp_directory:
-            config = self.build_config_handler(directories=[temp_directory])
+            config = ConfigHandler(directories=[temp_directory])
 
             mocked_token = self._mock_config_handle_property('token')
             debusine_url = self._mock_config_handle_property('debusine_url')
@@ -320,10 +336,6 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         self.assertEqual(
             ConfigHandler.default_directories[-1], '/etc/debusine/worker'
         )
-
-    def build_config_handler(self, **kwargs):
-        """Return a new ConfigHandler with kwargs and stderr=self.stderr"""
-        return ConfigHandler(**kwargs, stderr=self.stderr)
 
     @staticmethod
     def create_configuration(directory, configuration_str='[General]\n'):
