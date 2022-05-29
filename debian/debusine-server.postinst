@@ -1,0 +1,41 @@
+#!/bin/sh
+
+set -e
+
+case "$1" in
+    configure)
+    	user="debusine-server"
+	group="$user"
+
+    	# Create the home directory
+    	home="/var/lib/debusine/server"
+        adduser --quiet \
+		--system \
+		--group \
+		--gecos "Debusine Server System user" \
+		--home "$home" \
+		"$user"
+
+	# Create directories
+	directories="/var/log/debusine/server /var/cache/debusine/server"
+
+	mkdir -p $directories
+	chown "$user:$group" $directories
+
+	# Create the secret key
+	secret_key_file="/var/lib/debusine/server/key"
+
+	if [ ! -f "$secret_key_file" ]; then
+		python3 -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())' > "$secret_key_file"
+		chown "$user:$group" "$secret_key_file"
+		chmod 640 "$secret_key_file"
+	fi
+
+	# Collect the static files
+	runuser -u "$user" -- debusine-admin collectstatic -v 0 --noinput
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

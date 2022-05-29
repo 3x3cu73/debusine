@@ -1,0 +1,1 @@
+debusine-server: package-supports-alternative-init-but-no-init.d-script lib/systemd/system/debusine-server.service

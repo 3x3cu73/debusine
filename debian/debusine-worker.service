@@ -1,0 +1,18 @@
+[Unit]
+Description=Debusine Worker
+Documentation=https://freexian-team.pages.debian.net/debusine/
+After=network.target
+ConditionPathExists=/etc/debusine/worker/config.ini
+
+[Install]
+WantedBy=multi-user.target
+
+[Service]
+User=debusine-worker
+Group=debusine-worker
+WorkingDirectory=/var/lib/debusine/worker/
+PrivateTmp=true
+ExecStart=/usr/bin/debusine-worker
+ExecStop=/bin/kill -s TERM $MAINPID
+Restart=always
+RestartSec=5

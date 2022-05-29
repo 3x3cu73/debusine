@@ -1,37 +1,69 @@
+---
+include:
+  - https://salsa.debian.org/carlespina/pipeline/-/raw/setup-scripts/salsa-ci.yml
+  - https://salsa.debian.org/carlespina/pipeline/-/raw/setup-scripts/pipeline-jobs.yml
+
+# Extend the stages defined by salsa-ci
+stages:
+  - upstream-tests  # Added to run upstream tests first
+  - provisioning
+  - build
+  - publish
+  - test
+  - deploy  # Added to deploy the pages
+
+variables:
+  RELEASE: 'bullseye-backports'
+  SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
+
+  # Configure autopkgtest and piuparts to pick django from backports
+  SALSA_CI_SETUP_SCRIPT: 'ci/pin-django-from-backports.sh'
+  SALSA_CI_PIUPARTS_PRE_INSTALL: 'ci/pin-django-from-backports.sh'
+
+## Traditional upstream tests on top of salsa-ci
 image: 'debian:bullseye-backports'
 
-before_script:
+.before-test: &before-test
   - export LANG=C.UTF-8
   - apt-get update
   # Runtime dependencies
   - apt-get -y install python3-django/bullseye-backports
   - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
-  # Extra test dependencies
-  - apt-get -y install xvfb
 
-black:
+code-linting:
+  stage: upstream-tests
+  dependencies: []
   script:
-    - tox -q -e black
+    - *before-test
+    - tox -q -e black -e flake8
   except:
     - schedules
 
-flake8:
+migrations:
+  stage: upstream-tests
+  dependencies: []
   script:
-    - tox -q -e flake8
-  except:
-    - schedules
-
+    - *before-test
+    - service postgresql start || true
+    - su - postgres -c "createuser -d root" || true
+    - su - postgres -c "createdb debusine"
+    - python3 manage.py migrate
+    - python3 manage.py makemigrations --check --dry-run
 
 unit-tests:
+  stage: upstream-tests
+  dependencies: []
   script:
+    - *before-test
     - service postgresql start || true
     - service redis-server start
     - su - postgres -c "createuser -d root" || true
     - make coverage
     - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
-    - "(python3 -m coverage report | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
-    - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
-
+    - "(python3 -m coverage report | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 10
+0%' >&2 ; exit 1)"
+    - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg ha
+s errors' >&2 ; exit 1)"
     - service postgresql stop || true
   coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
   artifacts:
@@ -42,24 +74,6 @@ unit-tests:
     expire_in: 24h
   except:
     - schedules
-
-migrations:
-  script:
-    - service postgresql start || true
-    - su - postgres -c "createuser -d root" || true
-    - su - postgres -c "createdb debusine"
-    - python3 manage.py migrate
-    - python3 manage.py makemigrations --check --dry-run
-
-#functional-tests:
-#  # We have to run the tests as user nobody as chromium will not run as root
-#  script:
-#    - chown nobody data  # Grant write rights to user nobody
-#    - runuser -u nobody xvfb-run python3 ./manage.py test functional_tests
-#  after_script:
-#    - chown root data
-#  except:
-#    - schedules
 
 pages:
   stage: deploy
@@ -81,16 +95,3 @@ pages:
       - $CI_PROJECT_PATH == "freexian-team/debusine" || $CI_PROJECT_PATH == "rhertzog/debusine"
   except:
     - schedules
-
-#sample-database:
-#  only:
-#    - schedules
-#  script:
-#    - cp distro_tracker/project/settings/local.py.sample-debian-dev distro_tracker/project/settings/local.py
-#    - python3 manage.py migrate
-#    - python3 manage.py loaddata distro_tracker/core/fixtures/sample-database-repositories.xml
-#    - python3 manage.py tracker_update_repositories
-#  artifacts:
-#    paths:
-#      - data/distro-tracker.sqlite
-#    expire_in: 1 weeks

@@ -5,23 +5,44 @@ Maintainer: Raphaël Hertzog <raphael@freexian.com>
 Build-Depends:
  debhelper-compat (= 13),
  dh-python,
+ pybuild-plugin-pyproject,
  dh-sequence-sphinxdoc,
  python3,
  python3-coverage,
  python3-setuptools,
+ python3-sphinx,
+ python3-django (>= 2:3.2),
+ python3-django-channels,
+ python3-djangorestframework,
+ python3-psycopg2,
+ python3-sphinx-rtd-theme,
+ postgresql,
+ redis-server,
+ python3-jsonschema,
+ python3-responses,
+ python3-yaml,
+ python3-tabulate,
+ python3-channels-redis,
+ python3-pydantic,
+ python3-aiohttp,
+ python3-psutil,
+ libjs-jquery-throttle-debounce,
+ libjs-jquery-isonscreen,
+ libjs-jquery-tablesorter,
+ python3-doc,
+ graphviz,
 Standards-Version: 4.6.0
 Homepage: https://salsa.debian.org/freexian-team/debusine
 Vcs-Browser: https://salsa.debian.org/freexian-team/debusine
 Vcs-Git: https://salsa.debian.org/freexian-team/debusine.git
-Testsuite: autopkgtest-pkg-python
 Rules-Requires-Root: no
 
 Package: python3-debusine
 Architecture: all
 Section: python
 Depends:
- ${misc:Depends},
  ${python3:Depends},
+ ${misc:Depends},
 Description: Main Python library for debusine
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
@@ -32,9 +53,10 @@ Package: python3-debusine-server
 Architecture: all
 Section: python
 Depends:
- python3-debusine (= ${source:Version}),
- ${misc:Depends},
  ${python3:Depends},
+ python3-debusine (= ${source:Version}),
+ python3-django (>= 2:3.2),
+ ${misc:Depends},
 Description: Server part of the Python library for debusine
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
@@ -44,9 +66,11 @@ Description: Server part of the Python library for debusine
 Package: debusine-server
 Architecture: all
 Depends:
- python3-debusine-server (= ${source:Version}),
- ${misc:Depends},
  ${python3:Depends},
+ python3-debusine-server (= ${source:Version}),
+ daphne,
+ adduser,
+ ${misc:Depends},
 Description: Services to run a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
@@ -56,9 +80,9 @@ Description: Services to run a debusine server
 Package: debusine-client
 Architecture: all
 Depends:
+ ${python3:Depends},
  python3-debusine (= ${source:Version}),
  ${misc:Depends},
- ${python3:Depends},
 Description: Command line client to interact with a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
@@ -69,9 +93,10 @@ Description: Command line client to interact with a debusine server
 Package: debusine-worker
 Architecture: all
 Depends:
- python3-debusine (= ${source:Version}),
- ${misc:Depends},
  ${python3:Depends},
+ python3-debusine (= ${source:Version}),
+ adduser,
+ ${misc:Depends},
 Description: Standalone daemon handling work requests for a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
@@ -81,6 +106,7 @@ Description: Standalone daemon handling work requests for a debusine server
 
 Package: debusine-doc
 Architecture: all
+Built-Using: ${sphinxdoc:Built-Using},
 Section: doc
 Depends:
  ${misc:Depends},

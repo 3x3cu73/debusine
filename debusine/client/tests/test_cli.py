@@ -102,8 +102,13 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
                 # Argparse prints help and exits with exit_code=0
                 cli.execute()
 
+        # argparse might add \n and spaces (for indentation) in the
+        # output to align the text. In this case
+        # ConfigHandler.DEFAULT_CONFIG_FILE_PATH could not be found
+        output = stdout.getvalue().replace('\n', '').replace(' ', '')
+
         self.assertIn(
-            str(ConfigHandler.DEFAULT_CONFIG_FILE_PATH), stdout.getvalue()
+            str(ConfigHandler.DEFAULT_CONFIG_FILE_PATH).replace(' ', ''), output
         )
 
     def assert_client_object_use_specific_server(self, args, server_config):

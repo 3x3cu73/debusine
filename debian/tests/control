@@ -1,0 +1,15 @@
+Tests: unit-tests-tasks
+Depends: python3-debusine
+Restrictions: allow-stderr
+
+Tests: unit-tests-client
+Depends: debusine-client
+Restrictions: allow-stderr
+
+Tests: unit-tests-worker
+Depends: debusine-worker
+Restrictions: allow-stderr
+
+Tests: unit-tests-server
+Depends: debusine-server, postgresql, redis-server
+Restrictions: allow-stderr, needs-root

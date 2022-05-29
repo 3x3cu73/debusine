@@ -5,8 +5,40 @@
 
 override_dh_auto_build:
 	dh_auto_build
-	PYTHONPATH=. python3 -m sphinx -N -bhtml docs/ build/html # HTML generator
-	# PYTHONPATH=. python3 -m sphinx -N -bman docs/ build/man # Manpage generator
+	# LANG settings to work around a bug in Python: https://github.com/python/cpython/issues/93251
+	# The ticket talks about:
+	# -socket.getfqdn(): this happens in Debusine's code in ./debusine/project/settings/defaults.py
+	# -locale.setlocale(locale.LC_ALL, ''): this happens in sphinx code
+	# -LANG=ru_RU.CP1251: one of the locales used by reprotest
+	# -hostname is not resolvable: reprotest sets the hostname to reprotest-capture-hostname
+	#  but reprotest-capture-hostname is not resolvable (not via /etc/hosts or any other method)
+	sed -i -e "s|https://docs.python.org/|/usr/share/doc/python3-doc/html|" docs/conf.py
+	LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx -N -bhtml docs/ build/html # HTML generator
+	sed -i -e "s|/usr/share/doc/python3-doc/html|https://docs.python.org/|" docs/conf.py
+	# LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx -N -bman docs/ build/man # Manpage generator
 
 override_dh_auto_test:
-	dh_auto_test -- --system=custom --test-args="make coverage"
+	# XXX: Disable tests as they require postgresql and redis to run
+	# and to be configured. One day we might run those in a temporary
+	# space.
+	# dh_auto_test -- --system=custom --test-args="make coverage"
+
+override_dh_auto_install:
+	dh_auto_install
+	
+	# Copy python3-debusine-server settings from the distributed ones into
+	# /etc/debusine/server . Create a link from selected.py to production.py
+	CONFIG_SRC_DIR=`echo debian/tmp/usr/lib/python3*/dist-packages/debusine/project/settings`; \
+	CONFIG_DEST_PACKAGED_DIR=/etc/debusine/server; \
+	CONFIG_DEST_DIR=debian/tmp/$$CONFIG_DEST_PACKAGED_DIR; \
+	mkdir -p "$$CONFIG_DEST_DIR"; \
+	rm "$$CONFIG_SRC_DIR/selected.py"; \
+	mv "$$CONFIG_SRC_DIR/"* "$$CONFIG_DEST_DIR"; \
+	rmdir "$$CONFIG_SRC_DIR"; \
+	ln -s "$$CONFIG_DEST_PACKAGED_DIR" "$$CONFIG_SRC_DIR"; \
+	ln -s --relative "$$CONFIG_DEST_DIR/production.py" "$$CONFIG_DEST_DIR/selected.py"
+
+override_dh_python3:
+	dh_python3 --package=python3-debusine-server --requires=debusine.egg-info/requires.txt --depends-section=server
+	dh_python3 --package=python3-debusine --requires=debusine.egg-info/requires.txt
+	dh_python3 -N python3-debusine -N python3-debusine-server

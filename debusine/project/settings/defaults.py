@@ -137,7 +137,7 @@ STATICFILES_FINDERS = [
 
 # Make this unique, and don't share it with anybody.
 try:
-    with open('/var/lib/debusine/key', 'r') as f:
+    with open('/var/lib/debusine/server/key', 'r') as f:
         SECRET_KEY = f.read().strip()
 except IOError:
     SECRET_KEY = 'i77$9ld7x1%h1&_xpdjwy7i-jjaox@-ybtpe#g&8gw@yl4-1%&'
@@ -299,7 +299,7 @@ LOGGING = {
             'backupCount': 52,
         },
         'debug.log': {
-            'level': 'WARNING',
+            'level': 'DEBUG',
             'class': 'logging.handlers.TimedRotatingFileHandler',
             'filename': 'debug.log',
             'encoding': 'utf-8',
@@ -326,7 +326,11 @@ LOGGING = {
             'propagate': False,
         },
         'py.warnings': {'handlers': ['console']},
-        'debusine': {'handlers': ['errors.log', 'console'], 'level': 'DEBUG'},
+        'debusine': {
+            'handlers': ['debug.log', 'errors.log', 'console'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
         'debusine.mail': {
             'handlers': ['mail.log', 'mail_admins'],
             'level': 'DEBUG',
@@ -365,7 +369,7 @@ DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
 # logic. They provide default values to settings which have not yet been
 # set (neither above nor in local.py).
 _COMPUTE_DEFAULT_SETTINGS = (
-    ('ALLOWED_HOSTS', lambda t: [t['DEBUSINE_FQDN']]),
+    ('ALLOWED_HOSTS', lambda t: [t['DEBUSINE_FQDN'], 'localhost']),
     ('ADMINS', lambda t: (('Debusine Admins', t['DEBUSINE_CONTACT_EMAIL']),)),
     ('SERVER_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
     ('DEFAULT_FROM_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),

@@ -11,6 +11,6 @@ __all__ = [
     'DEBUSINE_LOG_DIRECTORY',
 ]
 
-DEBUSINE_DATA_PATH = '/var/lib/debusine'
-DEBUSINE_CACHE_DIRECTORY = '/var/cache/debusine'
-DEBUSINE_LOG_DIRECTORY = '/var/log/debusine'
+DEBUSINE_DATA_PATH = '/var/lib/debusine/server'
+DEBUSINE_CACHE_DIRECTORY = '/var/cache/debusine/server'
+DEBUSINE_LOG_DIRECTORY = '/var/log/debusine/server'

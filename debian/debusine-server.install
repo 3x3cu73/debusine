@@ -1,1 +1,2 @@
 usr/bin/debusine-admin
+examples/nginx/snippets/debusine.conf etc/nginx/snippets/

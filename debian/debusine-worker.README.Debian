@@ -1,0 +1,24 @@
+Notes concerning the debusine-server Debian package
+--------------------------------------------------
+
+Initial setup
+-------------
+
+The package does quite some work for you but you still have to do
+some things:
+
+1/ by default, the package is configured to connect to a debusine server
+   available in http://localhost . You can change this configuration
+   in the file /etc/debusine/worker/config.ini
+
+2/ TODO: document how to setup sbuild-schroot? Or verify that they are
+   available
+
+3/ TODO: write where the logs can be found (currently journactl -f would 
+   show them) or how to change the logging
+
+What the package does for you
+-----------------------------
+
+* Create the "debusine-worker" user
+* Install a systemd service (named debusine-worker)

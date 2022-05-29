@@ -1,0 +1,31 @@
+#!/bin/sh
+
+set -e
+
+case "$1" in
+	configure)
+		user="debusine-worker"
+		group="$user"
+
+		# Create debusine-worker user
+		home="/var/lib/debusine/worker"
+		adduser --quiet \
+			--system \
+			--group \
+			--gecos "Debusine Worker System user" \
+			--home "$home" \
+			"$user"
+    
+		# Create directories
+		directories="/etc/debusine/worker"
+
+		mkdir -p $directories
+
+		# Change directory permissions
+		chown "$user:$group" $directories
+	;;
+esac
+
+#DEBHELPER#
+
+exit 0

@@ -1,2 +1,1 @@
-* Setup ASGI server and systemd services in debusine-server
 * Add systemd service files in debusine-worker

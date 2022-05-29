@@ -64,7 +64,13 @@ class Task:
 
         sub_task_name_lowercase = cls.__name__.lower()
 
-        assert sub_task_name_lowercase not in cls._sub_tasks
+        # The same sub-task could register twice
+        # (but assert that is the *same* class, not a different
+        # subtask with a name with a different capitalisation)
+        assert (
+            sub_task_name_lowercase not in cls._sub_tasks
+            or cls._sub_tasks[sub_task_name_lowercase] == cls
+        )
 
         cls._sub_tasks[sub_task_name_lowercase] = cls
 

@@ -1,0 +1,83 @@
+Notes concerning the debusine-server Debian package
+--------------------------------------------------
+
+Initial setup
+-------------
+
+The package does quite some work for you but you still have some things
+to take care of:
+
+1/ By default, the package is configured to use a PostgreSQL database
+   using the default local unix socket and the authentication is done at
+   the user level. The package creates a "debusine-server" Unix account,
+   you must create a "debusine" database that can be managed by the
+   "debusine-server" user. You can do this with:
+
+   $ sudo apt install postgresql redis # if you need to install Postgresql/redis
+   $ sudo -u postgres createuser debusine-server
+   $ sudo -u postgres createdb --owner debusine-server debusine
+
+   If the default database configuration doesn't suit you:
+   edit /etc/debusine/server/db_postgresql.py .
+
+2/ The Debusine Server has many configuration options, you should review
+   its documentation and /etc/debusine/server/* and update
+   /etc/debusine/server/local.py according to your wishes.
+
+3/ Initialize the database:
+
+   $ sudo -u debusine-server debusine-admin migrate
+
+4/ Configure a webserver (see below for details on how to use
+   Nginx + daphne).
+
+5/ Issue commands to the server such as:
+   
+   $ sudo -u debusine-server debusine-admin list_tokens
+
+   Or see the list of commands:
+
+   $ sudo -u debusine-server debusine-admin help
+
+Configuration with Nginx + daphne
+---------------------------------
+
+The package provides a debusine-server.service unit for systemd
+that will run daphne with the Debusine application on
+/var/lib/debusine/server/daphne.sock . There's also a ready to use
+nginx virtual host pointing to this gunicorn setup.
+
+1/ Change server_name from localhost to the correct one
+
+   $ sudo vim /etc/nginx/sites-available/debusine-server
+
+2/ Enable Nginx configuration for Debusine server
+   $ sudo ln -sf /etc/nginx/sites-available/debusine-server \
+                 /etc/nginx/sites-enabled
+   
+   If you are setting up a new server you might need / want
+   to delete the link /etc/nginx/sites-available/default
+
+3/ Restart nginx:
+
+   $ sudo systemctl restart nginx
+
+4/ You might need (if hostname does not match the HTTP VirtualHost)
+   to enable the host in debusine:
+
+   $ echo 'ALLOWED_HOSTS = ["your_virtual_host"]' | sudo tee -a /etc/debusine/server/selected.py
+   (for testing you could use ALLOWED_HOSTS = ["*"] but do not use in production)
+
+   $ sudo systemctl restart debusine-server
+
+What the package does for you
+-----------------------------
+
+* Create the "debusine-server" user
+* Collect static files in /var/lib/debusine/server/static/
+  (to do it yourself: sudo -u debusine-server debusine-admin collectstatic)
+* Provide ready to customize configuration files for Nginx/daphne
+  (in /etc/nginx/sites-available/debusine-server)
+* Install a systemd service (debusine-server) that uses Daphne to make debusine-server
+  available
+* Create the directories /var/log/debusine/server, /var/lib/debusine-server
