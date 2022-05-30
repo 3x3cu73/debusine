@@ -80,6 +80,7 @@ pages:
   dependencies:  # To retrieve .coverage artifact
     - unit-tests
   script:
+    - *before-test
     - make -C docs html
     - mv docs/_build/html/ public/
     - python3 -m coverage html -d public/coverage
