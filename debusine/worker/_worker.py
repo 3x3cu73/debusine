@@ -403,3 +403,8 @@ class Worker:
 
         body = {'result': result}
         await self._put(update_work_request_as_completed_path, json=body)
+
+    @staticmethod
+    def log_forced_exit(signum):
+        """Log a forced exit"""
+        return logging.info('Terminated with signal %s', signum)

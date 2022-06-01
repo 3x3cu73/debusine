@@ -28,7 +28,6 @@ from debusine.tasks import TaskConfigError
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 from debusine.worker import Worker, system_information
-from debusine.worker.__main__ import main
 from debusine.worker.config import ConfigHandler
 from debusine.worker.tests import server
 from debusine.worker.tests.server import ServerConfig
@@ -642,16 +641,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         mock_connect.assert_awaited()
 
-    def test_main_entry_point(self):
-        """Ensure worker's main entry point calls Worker().main()"""
-        config_handler_mocked = self.patch_config_handler()
-
-        with mock.patch("debusine.worker.__main__.Worker.main") as mocked_main:
-            main(['--log-file', '/dev/null'])
-
-        mocked_main.assert_awaited_once()
-        config_handler_mocked.assert_called()
-
     @unittest_run_loop
     async def test_make_http_request_raise_path_must_be_absolute(self):
         """Worker._make_http_request raise exception for relative paths"""
@@ -826,11 +815,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called()
 
-    def test_main_entry_point_argvs(self):
-        """Worker main entry point calls run_worker() with the right params."""
-        with self.assertRaises(ValueError):
-            with mock.patch("debusine.worker.__main__.Worker") as mocked_worker:
-                main(['--log-file', '/dev/null'])
-                mocked_worker.assert_called_with(
-                    log_path=None, log_minimum_level='INFO'
-                )
+    def test_log_forced_exit(self):
+        """log_forced_exit logs the event"""
+        self.setup_worker()
+
+        with self.assertLogsContains(
+            'Terminated with signal 2', level=logging.INFO
+        ):
+            self.worker.log_forced_exit(2)
