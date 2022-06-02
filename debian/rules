@@ -13,9 +13,9 @@ override_dh_auto_build:
 	# -hostname is not resolvable: reprotest sets the hostname to reprotest-capture-hostname
 	#  but reprotest-capture-hostname is not resolvable (not via /etc/hosts or any other method)
 	sed -i -e "s|https://docs.python.org/|/usr/share/doc/python3-doc/html|" docs/conf.py
-	LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx -N -bhtml docs/ build/html # HTML generator
+	LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx --no-color -bhtml docs/ build/html # HTML generator
 	sed -i -e "s|/usr/share/doc/python3-doc/html|https://docs.python.org/|" docs/conf.py
-	# LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx -N -bman docs/ build/man # Manpage generator
+	# LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx --no-color -bman docs/ build/man # Manpage generator
 
 override_dh_auto_test:
 	# XXX: Disable tests as they require postgresql and redis to run
@@ -41,4 +41,4 @@ override_dh_auto_install:
 override_dh_python3:
 	dh_python3 --package=python3-debusine-server --requires=debusine.egg-info/requires.txt --depends-section=server
 	dh_python3 --package=python3-debusine --requires=debusine.egg-info/requires.txt
-	dh_python3 -N python3-debusine -N python3-debusine-server
+	dh_python3 --no-package=python3-debusine --no-package=python3-debusine-server

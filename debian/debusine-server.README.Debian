@@ -47,16 +47,24 @@ that will run daphne with the Debusine application on
 /var/lib/debusine/server/daphne.sock . There's also a ready to use
 nginx virtual host pointing to this gunicorn setup.
 
-1/ Change server_name from localhost to the correct one
+1/ Install (or create) Nginx configuration. debusine-server package
+   provides an example:
 
-   $ sudo vim /etc/nginx/sites-available/debusine-server
+   $ sudo apt install nginx
+   $ sudo cp /usr/share/doc/debusine-server/examples/nginx-vhost.conf /etc/nginx/sites-available/debusine.example.net
+
+   Remember to change the variable "server_name":
+
+   $ sudo vim /etc/nginx/sites-available/debusine.example.net
 
 2/ Enable Nginx configuration for Debusine server
-   $ sudo ln -sf /etc/nginx/sites-available/debusine-server \
+   $ sudo ln -sf /etc/nginx/sites-available/debusine.example.net \
                  /etc/nginx/sites-enabled
    
    If you are setting up a new server you might need / want
-   to delete the link /etc/nginx/sites-available/default
+   to delete the default Nginx server configuration:
+
+   $ sudo rm /etc/nginx/sites-enabled/default
 
 3/ Restart nginx:
 
