@@ -306,6 +306,11 @@ LOGGING = {
         },
     },
     'loggers': {
+        'root': {
+            'handlers': ['errors.log'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
         'django.request': {
             'handlers': ['errors.log', 'mail_admins'],
             'level': 'ERROR',
