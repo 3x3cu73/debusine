@@ -317,7 +317,7 @@ LOGGING = {
             'propagate': False,
         },
         'django.security.DisallowedHost': {
-            'handlers': ['null'],
+            'handlers': ['errors.log'],
             'level': 'ERROR',
             'propagate': False,
         },
