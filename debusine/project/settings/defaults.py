@@ -275,7 +275,6 @@ LOGGING = {
             'encoding': 'utf-8',
             'formatter': 'standard',
             'when': 'W0',
-            'delay': True,
             'backupCount': 52,
         },
         'tasks.log': {
@@ -285,7 +284,6 @@ LOGGING = {
             'encoding': 'utf-8',
             'formatter': 'standard',
             'when': 'W0',
-            'delay': True,
             'backupCount': 52,
         },
         'errors.log': {
@@ -295,7 +293,6 @@ LOGGING = {
             'encoding': 'utf-8',
             'formatter': 'verbose',
             'when': 'W0',
-            'delay': True,
             'backupCount': 52,
         },
         'debug.log': {
@@ -305,7 +302,6 @@ LOGGING = {
             'encoding': 'utf-8',
             'formatter': 'verbose',
             'when': 'W0',
-            'delay': True,
             'backupCount': 52,
         },
     },
