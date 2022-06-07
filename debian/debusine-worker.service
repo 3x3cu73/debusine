@@ -13,6 +13,5 @@ Group=debusine-worker
 WorkingDirectory=/var/lib/debusine/worker/
 PrivateTmp=true
 ExecStart=/usr/bin/debusine-worker
-ExecStop=/bin/kill -s TERM $MAINPID
 Restart=always
 RestartSec=5

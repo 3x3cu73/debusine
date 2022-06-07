@@ -14,8 +14,6 @@ Restart=always
 RestartSec=5
 
 ExecStart=/usr/bin/daphne --unix-socket=/var/lib/debusine/server/daphne.sock debusine.project.asgi:application
-ExecReload=/bin/kill -s HUP $MAINPID
-ExecStop=/bin/kill -s TERM $MAINPID
 
 WorkingDirectory=/var/lib/debusine/server/
 PrivateTmp=true
