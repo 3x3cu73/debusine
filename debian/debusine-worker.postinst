@@ -17,7 +17,7 @@ case "$1" in
 			"$user"
     
 		# Create directories
-		directories="/etc/debusine/worker"
+		directories="/etc/debusine/worker /var/log/debusine/worker"
 
 		mkdir -p $directories
 

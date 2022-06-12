@@ -27,6 +27,7 @@ def main(argv):
         f'connects to the server. The configuration is searched in '
         f'the files config.ini and token in the '
         f'directories {config_paths})',
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         '--log-file',
@@ -38,7 +39,7 @@ def main(argv):
     parser.add_argument(
         '--log-level',
         help='Minimum log level. Overrides log-level (in '
-        '[General] section) from config.ini',
+        '[General] section) from config.ini.',
         choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
         default='INFO',
     )
