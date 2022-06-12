@@ -9,16 +9,16 @@
 
 """debusine-admin command to manage tokens."""
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from debusine.db.models import Token
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
-class Command(BaseCommand):
+class Command(DebusineBaseCommand):
     """Command to manage tokens. E.g. enable and disable them."""
 
     help = 'Manage existing tokens: enables or disables them'
-    requires_migrations_checks = True
 
     def add_arguments(self, parser):
         """Add CLI arguments for the manage_token command."""

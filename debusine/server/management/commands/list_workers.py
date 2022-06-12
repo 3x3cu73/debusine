@@ -9,16 +9,13 @@
 
 """debusine-admin command to list workers."""
 
-from django.core.management.base import BaseCommand
-
 from debusine.db.models import Worker
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_workers
 
 
-class Command(BaseCommand):
+class Command(DebusineBaseCommand):
     """Command to list the workers."""
-
-    requires_migrations_checks = True
 
     def handle(self, *args, **options):
         """List the tokens."""

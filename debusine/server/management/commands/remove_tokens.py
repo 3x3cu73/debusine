@@ -11,16 +11,16 @@
 
 import sys
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from debusine.db.models import Token
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_tokens
 
 
-class Command(BaseCommand):
+class Command(DebusineBaseCommand):
     """Command to aggregate other sub-commands from different applications."""
 
-    requires_migrations_checks = True
     input_file = sys.stdin
 
     def add_arguments(self, parser):
@@ -48,7 +48,7 @@ class Command(BaseCommand):
                 self.stdout.write(error_message)
                 return
             else:
-                raise CommandError(error_message, returncode=1)
+                raise CommandError(error_message, returncode=3)
 
         print_tokens(self.stdout, tokens)
         self.stdout.write()

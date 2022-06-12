@@ -9,15 +9,12 @@
 
 """debusine-admin command to create tokens."""
 
-from django.core.management.base import BaseCommand
-
 from debusine.db.models import Token
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
-class Command(BaseCommand):
+class Command(DebusineBaseCommand):
     """Command to aggregate other sub-commands from different applications."""
-
-    requires_migrations_checks = True
 
     def add_arguments(self, parser):
         """Add CLI arguments for the create-token command."""

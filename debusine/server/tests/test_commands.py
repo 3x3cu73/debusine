@@ -92,7 +92,7 @@ class RemoveTokensCommandTests(TestCase):
         self.assertEqual(
             cm.exception.args[0], 'There are no tokens to be removed'
         )
-        self.assertEqual(cm.exception.returncode, 1)
+        self.assertEqual(cm.exception.returncode, 3)
 
     def test_remove_tokens_no_tokens_force(self):
         """remove_tokens returns exit code 0 and prints error message."""

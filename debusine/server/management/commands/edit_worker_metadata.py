@@ -14,11 +14,10 @@ import subprocess
 import tempfile
 from typing import Optional
 
-from django.core.management.base import BaseCommand
-
 import yaml
 
 from debusine.db.models import Worker
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
 class WorkerStaticMetadataEditor:
@@ -136,10 +135,8 @@ class WorkerStaticMetadataEditor:
         subprocess.run(['sensible-editor', file_path])  # pragma: no cover
 
 
-class Command(BaseCommand):
+class Command(DebusineBaseCommand):
     """Command to edit the metadata of a Worker."""
-
-    requires_migrations_checks = True
 
     def add_arguments(self, parser):
         """Add CLI arguments for the edit_worker_metadata command."""
