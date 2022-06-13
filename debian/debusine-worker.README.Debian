@@ -7,9 +7,11 @@ Initial setup
 The package does quite some work for you but you still have to do
 some things:
 
-1/ by default, the package is configured to connect to a debusine server
-   available in http://localhost . You can change this configuration
-   in the file /etc/debusine/worker/config.ini
+1/ create the file /etc/debusine/worker/config.ini . You can use
+   /usr/share/doc/debusine-worker/examples/config.ini as an example:
+   $ sudo cp /usr/share/doc/debusine-worker/examples/config.ini \ 
+       /etc/debusine/worker/
+   $ sudo editor /etc/debusine/worker/config.ini
 
 2/ Add the user debusine-worker to the group sbuild:
    $ sudo adduser debusine-worker sbuild
@@ -17,12 +19,14 @@ some things:
 3/ Create the sbuild chroot that you wish to use, for example:
    $ sudo sbuild-createchroot stable /srv/chroot/stable
 
-4/ TODO: write where the logs can be found (currently journactl -f would 
-   show them) or how to change the logging
+4/ Restart debusine-worker with the new configuration and user added 
+   to the sbuild group:
+   $ sudo systemctl restart debusine-worker
+
+You can see the logs in /var/log/debusine/worker/
 
 What the package does for you
 -----------------------------
 
 * Create the "debusine-worker" user
 * Install a systemd service (named debusine-worker)
-* Copy example configuration into /etc/debusine/worker/config.ini
