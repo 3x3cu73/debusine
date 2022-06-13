@@ -16,6 +16,7 @@ https://freexian-team.pages.debian.net/debusine/devel/ontology.html#task-package
 """
 
 import subprocess
+import sys
 
 from debusine.tasks import Task, TaskConfigError
 
@@ -184,6 +185,9 @@ class Sbuild(Task):
             )
 
         cmd = self._cmdline()
+        print('--------------', file=sys.stderr)
+        print('Executing %s', cmd, file=sys.stderr)
+        print('--------------', file=sys.stderr)
         self.logger.info("Executing %s", " ".join(cmd))
         try:
             subprocess.check_call(cmd)

@@ -96,7 +96,7 @@ class Debusine:
             )
         except (requests.exceptions.RequestException, ConnectionError) as e:
             raise exceptions.ClientConnectionError(
-                f'Cannot connect to {url}'
+                f'Cannot connect to {url}. Error: {str(e)}'
             ) from e
 
         if response.status_code == requests.codes.ok:

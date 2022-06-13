@@ -11,10 +11,13 @@ some things:
    available in http://localhost . You can change this configuration
    in the file /etc/debusine/worker/config.ini
 
-2/ TODO: document how to setup sbuild-schroot? Or verify that they are
-   available
+2/ Add the user debusine-worker to the group sbuild:
+   $ sudo adduser debusine-worker sbuild
 
-3/ TODO: write where the logs can be found (currently journactl -f would 
+3/ Create the sbuild chroot that you wish to use, for example:
+   $ sudo sbuild-createchroot stable /srv/chroot/stable
+
+4/ TODO: write where the logs can be found (currently journactl -f would 
    show them) or how to change the logging
 
 What the package does for you
@@ -22,3 +25,4 @@ What the package does for you
 
 * Create the "debusine-worker" user
 * Install a systemd service (named debusine-worker)
+* Copy example configuration into /etc/debusine/worker/config.ini

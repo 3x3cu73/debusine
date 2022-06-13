@@ -67,8 +67,10 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
             task.configure(work_request.task_data)
         except TaskConfigError:
             logger.warning(
-                "WorkRequest %s failed to configure, aborting it",
+                "WorkRequest %s failed to configure, aborting it."
+                "Task data: %s",
                 work_request.id,
+                work_request.task_data,
             )
             work_request.mark_aborted()
             continue

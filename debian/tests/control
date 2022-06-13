@@ -13,3 +13,11 @@ Restrictions: allow-stderr
 Tests: unit-tests-server
 Depends: debusine-server, postgresql, redis-server
 Restrictions: allow-stderr, needs-root
+
+Tests: integration-tests-task-sbuild
+Depends: debusine-client, debusine-server, debusine-worker, postgresql, redis-server, schroot, debootstrap, sbuild, sudo, nginx
+Restrictions: allow-stderr, needs-root, isolation-container
+
+Tests: integration-tests-generic
+Depends: debusine-client, debusine-server, debusine-worker, postgresql, redis-server, sudo, nginx
+Restrictions: allow-stderr, needs-root

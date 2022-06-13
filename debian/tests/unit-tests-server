@@ -5,9 +5,9 @@ set -e
 service postgresql start
 service redis-server start
 
-su - postgres -c "createuser -d root"
+su - postgres -c "createuser -d root" || true
 
-cd $AUTOPKGTEST_TMP
+cd "$AUTOPKGTEST_TMP"
 
 export DJANGO_SETTINGS_MODULE=debusine.project.settings
 django-admin test -v 2 debusine.db debusine.server debusine.web debusine.test

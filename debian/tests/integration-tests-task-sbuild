@@ -1,0 +1,16 @@
+#!/bin/sh
+
+set -e
+
+# set up schroot
+adduser debusine-worker sbuild
+sbuild-createchroot stable /srv/chroot/stable
+
+debian/tests/utils/integration-tests-setup-debusine-server.sh
+worker_token=$(debian/tests/utils/integration-tests-setup-debusine-worker.sh)
+
+sudo -u debusine-server debusine-admin manage_token enable "$worker_token"
+
+debian/tests/utils/integration-tests-setup-debusine-client.sh
+
+debian/tests/integration-tests-task-sbuild.py -v

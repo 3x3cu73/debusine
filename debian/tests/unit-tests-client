@@ -2,5 +2,5 @@
 
 set -e
 
-cd $AUTOPKGTEST_TMP
+cd "$AUTOPKGTEST_TMP"
 python3 -m unittest discover -v debusine.client

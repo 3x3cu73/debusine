@@ -105,7 +105,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             )
             return False
 
-        logger.info('Client connected. Token key: %s', token_key)
+        logger.info('Worker connected. Token key: %s', token_key)
         return True
 
     async def _reject_connection(self, reason, reason_code=None):

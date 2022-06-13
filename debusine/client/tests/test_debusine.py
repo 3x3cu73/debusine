@@ -134,7 +134,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
                 with self.assertRaisesRegex(
                     exceptions.ClientConnectionError,
-                    rf'^Cannot connect to {self.api_test_url}$',
+                    rf'^Cannot connect to {self.api_test_url}. Error: $',
                 ):
                     debusine._api_request('GET', self.api_test_url, WorkRequest)
 

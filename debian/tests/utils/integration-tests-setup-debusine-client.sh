@@ -1,0 +1,21 @@
+#!/bin/sh
+
+set -e
+
+# Create ~/.config/debusine/client/config.ini to connect to debusine-server
+# available in localhost
+# Create a new token and writes the config.ini
+
+debusine_client_config_directory=~/.config/debusine/client
+mkdir --parents "$debusine_client_config_directory"
+
+token_client=$(sudo -u debusine-server debusine-admin create_token client-01)
+
+cat << EOF > "$debusine_client_config_directory/config.ini"
+[General]
+default-server = integration-test
+
+[server:integration-test]
+url = http://localhost/api
+token = $token_client
+EOF
