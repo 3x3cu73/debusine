@@ -16,8 +16,6 @@ from django.db.utils import OperationalError
 class DebusineBaseCommand(BaseCommand):
     """Extend Django Base Command with functionality used by Debusine"""
 
-    requires_migrations_checks = True
-
     def execute(self, *args, **options):
         """
         Catch OperationalError and print a friendly message.
