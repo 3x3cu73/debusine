@@ -23,8 +23,5 @@ ln -sf /etc/nginx/sites-available/debusine.example.net \
 
 rm -f /etc/nginx/sites-enabled/default
 
-# Set up ALLOWED_HOSTS
-echo 'ALLOWED_HOSTS = ["*"]' >> /etc/debusine/server/selected.py
-
 systemctl restart debusine-server
 systemctl restart nginx
