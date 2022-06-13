@@ -9,5 +9,11 @@ su - postgres -c "createuser -d root" || true
 
 cd "$AUTOPKGTEST_TMP"
 
+cat << EOF >> /etc/debusine/server/test.py
+
+# Use paths from the package (e.g. logs into /var/log/debusine/server)
+from .pkg_paths import *  # noqa
+EOF
+
 export DJANGO_SETTINGS_MODULE=debusine.project.settings
 django-admin test -v 2 debusine.db debusine.server debusine.web debusine.test
