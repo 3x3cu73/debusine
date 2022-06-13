@@ -316,7 +316,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             side_effect=[None, None],
         )
 
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(RuntimeError), self.assertLogsContains(
+            self.config.token, expected_count=3
+        ):
             # RuntimeError due to the implementation of the mocked
             # returning None twice
             await self.worker.connect()

@@ -242,8 +242,9 @@ class Worker:
                     # is disabled. Debusine's server admin should enable
                     # the token.
                     logging.info(
-                        'The token is disabled. '
-                        'Debusine admin should enable it. Will try again.'
+                        'The token (%s) is disabled. '
+                        'Debusine admin should enable it. Will try again.',
+                        self._config.token,
                     )
                     self._wait_before_reconnect()
                 except (
