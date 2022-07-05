@@ -342,11 +342,6 @@ LOGGING = {
             'level': 'DEBUG',
             'propagate': True,
         },
-        'debusine.db.models': {
-            'handlers': ['debug.log'],
-            'level': 'DEBUG',
-            'propagate': True,
-        },
     },
 }
 
