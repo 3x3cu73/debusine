@@ -16,9 +16,10 @@ Debusine fetches information, submit work requests and other operations.
 """
 from typing import Optional
 
+from pydantic import ValidationError
+
 import requests
 
-# Use requests.exceptions.JSONDecodeError in requests >= 2.27.0
 from requests.compat import json  # noqa: I202
 
 from debusine.client import exceptions
@@ -101,10 +102,10 @@ class Debusine:
 
         if response.status_code == requests.codes.ok:
             try:
-                return expected_class.parse_obj(response.json())
-            except json.JSONDecodeError as e:
+                return expected_class.parse_raw(response.content)
+            except ValidationError as e:
                 raise exceptions.UnexpectedResponseError(
-                    f'Server did not return JSON ({url})'
+                    f'Server did not return valid object ({url})'
                 ) from e
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')

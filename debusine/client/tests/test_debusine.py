@@ -110,7 +110,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
         debusine = Debusine(self.api_url, 'token-for-debian')
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
-            r'^Server did not return JSON ' fr'\({self.api_test_url}\)$',
+            fr'^Server did not return valid object \({self.api_test_url}\)$',
         ):
             debusine._api_request('GET', self.api_test_url, WorkRequest)
 

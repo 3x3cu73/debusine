@@ -423,7 +423,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.server_config.connect_response_body = ServerConfig.RESPONSES[
             'work_request_available'
         ]
-        self.server_config.get_next_for_worker_success = False
+        self.server_config.get_next_for_worker = (
+            ServerConfig.GetNextForWorkerResponse.NO_WORK_REQUEST_PENDING
+        )
 
         self.setup_worker()
 
@@ -431,6 +433,37 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             await self.worker.connect()
+
+    async def assert_invalid_get_next_for_worker_logging(
+        self, get_next_for_worker
+    ):
+        """Assert log_message is logged for get_next_for_worker response."""
+        self.setup_valid_token()
+        self.server_config.connect_response_body = ServerConfig.RESPONSES[
+            'work_request_available'
+        ]
+        self.server_config.get_next_for_worker = get_next_for_worker
+
+        self.setup_worker()
+
+        with self.assertLogsContains(
+            "Invalid WorkRequest received from", level=logging.WARNING
+        ):
+            await self.worker.connect()
+
+    @unittest_run_loop
+    async def test_request_work_request_invalid_work_request_response(self):
+        """Worker logs 'Invalid content of...'."""
+        await self.assert_invalid_get_next_for_worker_logging(
+            ServerConfig.GetNextForWorkerResponse.INVALID_WORK_REQUEST
+        )
+
+    @unittest_run_loop
+    async def test_request_work_request_invalid_json_response(self):
+        """Worker logs 'Invalid JSON response...'."""
+        await self.assert_invalid_get_next_for_worker_logging(
+            ServerConfig.GetNextForWorkerResponse.INVALID_JSON
+        )
 
     async def assert_execute_work_request_send_and_log_error(self, error_msg):
         """Assert error is sent to the server and logged"""

@@ -9,6 +9,7 @@
 
 """Test utility classes to help to test the Worker"""
 from dataclasses import dataclass
+from enum import Enum, auto
 from typing import List, Optional
 
 from aiohttp import web
@@ -35,9 +36,16 @@ class ServerConfig:
     # (/ws/1.0/worker/connect/)
     connect_response_body: Optional[dict] = None
 
-    # True: send a WorkRequest to the worker. False: HTTP 204 empty content
-    # (GET /api/1.0/work-request/get-next-for-worker/)
-    get_next_for_worker_success: bool = True
+    class GetNextForWorkerResponse(Enum):
+        # Next response for GET /api/1.0/work-request/get-next-for-worker/
+        VALID_WORK_REQUEST = auto()  # well formatted WorkRequest
+        NO_WORK_REQUEST_PENDING = auto()  # HTTP 204 empty content
+        INVALID_WORK_REQUEST = auto()  # missing mandatory fields
+        INVALID_JSON = auto()  # server did not return valid JSON
+
+    get_next_for_worker: GetNextForWorkerResponse = (
+        GetNextForWorkerResponse.VALID_WORK_REQUEST
+    )
 
     RESPONSES = {
         'request_dynamic_metadata': {'text': 'request_dynamic_metadata'},
@@ -165,46 +173,61 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             return ws
 
+        def _create_valid_work_request():
+            task_data = {
+                "input": {
+                    "source_package_url": (
+                        "http://deb.debian.org/pool/"
+                        "pillow_8.1.2+dfsg-0.3.dsc"
+                    )
+                },
+                "distribution": "bullseye",
+                "host_architecture": "amd64",
+                "build_components": [
+                    "any",
+                    "all",
+                ],
+                "sbuild_options": [
+                    "--post-build-commands=/usr/local/bin/"
+                    "post-process %SBUILD_CHANGES",
+                ],
+            }
+
+            next_work_request = {
+                'id': 52,
+                'task_name': 'sbuild',
+                'created_at': '2022-01-05T11:14:22.242178Z',
+                'started_at': None,
+                'completed_at': None,
+                'duration': None,
+                'worker': 58,
+                'task_data': task_data,
+                'status': 'running',
+                'result': '',
+            }
+
+            return web.json_response(next_work_request)
+
         async def get_next_for_worker(request):
             """Return next_work_request"""
             await self._update_latest_request_information(request)
 
-            if self.server_config.get_next_for_worker_success:
-                task_data = {
-                    "input": {
-                        "source_package_url": (
-                            "http://deb.debian.org/pool/"
-                            "pillow_8.1.2+dfsg-0.3.dsc"
-                        )
-                    },
-                    "distribution": "bullseye",
-                    "host_architecture": "amd64",
-                    "build_components": [
-                        "any",
-                        "all",
-                    ],
-                    "sbuild_options": [
-                        "--post-build-commands=/usr/local/bin/"
-                        "post-process %SBUILD_CHANGES",
-                    ],
-                }
+            res = ServerConfig.GetNextForWorkerResponse
 
-                next_work_request = {
-                    'id': 52,
-                    'task_name': 'sbuild',
-                    'created_at': '2022-01-05T11:14:22.242178Z',
-                    'started_at': None,
-                    'completed_at': None,
-                    'duration': None,
-                    'worker': 58,
-                    'task_data': task_data,
-                    'status': 'running',
-                    'result': '',
-                }
+            responses = {
+                res.VALID_WORK_REQUEST: lambda: _create_valid_work_request(),
+                res.NO_WORK_REQUEST_PENDING: lambda: web.json_response(
+                    status=HTTPNoContent.status_code
+                ),
+                res.INVALID_WORK_REQUEST: lambda: web.json_response(
+                    {'id': 'id should be an int'}
+                ),
+                res.INVALID_JSON: lambda: web.Response(
+                    body='something that is not JSON'
+                ),
+            }
 
-                return web.json_response(next_work_request)
-            else:
-                return web.json_response(status=HTTPNoContent.status_code)
+            return responses[self.server_config.get_next_for_worker]()
 
         async def work_request_completed(request):
             """Receive the success/failure of the execution of a WorkRequest"""

@@ -52,6 +52,9 @@ import aiohttp
 from aiohttp import WSMessage, WSMsgType
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
 
+from pydantic import ValidationError
+
+from debusine.client.models import WorkRequest
 from debusine.tasks import Task, TaskConfigError
 
 from . import system_information
@@ -344,9 +347,19 @@ class Worker:
         )
 
         if work_request.status == HTTPOk.status_code:
-            # TODO: use ApiObject (and error control)
-            work_request = await work_request.json()
-            return work_request
+            try:
+                work_request_obj = WorkRequest.parse_raw(
+                    await work_request.text()
+                )
+            except ValidationError as e:
+                logging.warning(  # noqa: G200
+                    'Invalid WorkRequest received from'
+                    ' /get-next-for-worker/: %s',
+                    e,
+                )
+                return None
+
+            return work_request_obj
         else:
             return None
 
@@ -377,14 +390,16 @@ class Worker:
             metadata,
         )
 
-    async def _execute_work_request_and_submit_result(self, work_request):
+    async def _execute_work_request_and_submit_result(
+        self, work_request: WorkRequest
+    ):
         update_work_request_as_completed_path = (
-            f'/api/1.0/work-request/{work_request["id"]}/completed/'
+            f'/api/1.0/work-request/{work_request.id}/completed/'
         )
 
-        task = Task.class_from_name(work_request['task_name'])()
+        task = Task.class_from_name(work_request.task_name)()
         try:
-            task.configure(work_request['task_data'])
+            task.configure(work_request.task_data)
         except TaskConfigError as e:
             logging.error(  # noqa: G200
                 'Task: %s Error configure: %s', task.name, e
