@@ -213,7 +213,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # Assert that the server returns that the token does not exist
         await self.assert_client_rejected(
             token.key,
-            f'Token without associated worker. Token: "{token.key}"',
+            f'Token without associated worker (token: "{token.key}")',
         )
 
     async def test_connected_token_not_enabled(self):
@@ -228,7 +228,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await self.assert_client_rejected(
             token.key,
-            f'Token is not enabled. Token: "{token.key}"',
+            f'Token is not enabled (token: "{token.key}")',
             reason_code='TOKEN_DISABLED',
         )
 
@@ -267,8 +267,20 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         self.assertFalse(worker.connected())
 
-        # Currently, in debusine the work_request is left as running. The Worker
-        # is expected to re-connect and pick it up
+        # Assert that work_request is left as running. The Worker
+        # is expected to re-connect and pick it up or to update the
+        # status to COMPLETED (via the API).
+        #
+        # During the execution of a task, debusine-server will send
+        # pings to the debusine-worker (via daphne defaults). debusine-worker
+        # will not be able to respond until the task has finished.
+        # This causes debusine server to disconnect the worker during
+        # the execution of the task.
+        #
+        # If the status of the work_request changed from RUNNING to
+        # PENDING (for example) when debusine-worker tries to update
+        # the status to COMPLETED, debusine-server would reject it because
+        # a work-request cannot transition from PENDING to COMPLETED.
         self.assertEqual(work_request.status, work_request.Statuses.RUNNING)
 
     async def test_request_dynamic_metadata_after_connect(self):

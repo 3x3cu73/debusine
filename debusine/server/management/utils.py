@@ -7,13 +7,13 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Utility methods used by management."""
+"""Utility methods used in management module."""
 
 from tabulate import tabulate
 
 
 def print_tokens(output_file, tokens):
-    """Print @p tokens to @p stdout. If @p verbose prints the total number."""
+    """Print tokens (table formatted) to output_file."""
     headers = ['Token', 'Owner', 'Created', 'Enabled', 'Comment']
     table = []
 
@@ -34,7 +34,7 @@ def print_tokens(output_file, tokens):
 
 
 def print_workers(output_file, workers):
-    """Print @p workers formatted as a table to @p stdout."""
+    """Print workers (table formatted) to output_file."""
     headers = ['Name', 'Registered', 'Connected', 'Token', 'Enabled']
     table = []
 

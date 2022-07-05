@@ -231,7 +231,7 @@ class WorkerManager(models.Manager):
 
     @classmethod
     def create_with_fqdn(cls, fqdn, token):
-        """Return a new Worker with its name based on @p fqdn with @p token."""
+        """Return a new Worker with its name based on fqdn, with token."""
         counter = 1
 
         while True:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #

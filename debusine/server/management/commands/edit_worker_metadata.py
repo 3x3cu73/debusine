@@ -24,10 +24,14 @@ class WorkerStaticMetadataEditor:
     """Edit Worker static metadata."""
 
     def __init__(self, worker, yaml_file, stdout, stderr):
-        """Initialize fields of WorkerStaticMetadataEditor.
+        """
+        Initialize fields of WorkerStaticMetadataEditor.
 
-        If @param yaml_file is not None: WorkerStaticMetadataEditor.edit()
-        will read it and set it to @param worker.static_metadata.
+        :param worker: worker that is going to be edited
+        :param yaml_file: edit() method will read the metadata from it.
+          If it is None it will load the metadata from the database.
+        :param stdout: stdout file.
+        :param stderr: stderr file.
         """
         self._worker = worker
         self._yaml_file = yaml_file
@@ -37,7 +41,7 @@ class WorkerStaticMetadataEditor:
     def edit(self):
         """Edit the Worker's static_metadata."""
         if self._yaml_file:
-            metadata = self._read_yaml_file(self._yaml_file, self._stderr)
+            metadata = self._read_yaml_file(self._yaml_file)
         else:
             metadata = self._edit_worker_metadata(
                 self._worker.static_metadata, self._stdout, self._stderr
@@ -53,26 +57,28 @@ class WorkerStaticMetadataEditor:
         else:
             return False
 
-    def _read_yaml_file(self, yaml_path, stderr) -> Optional[dict]:
-        """Read @p yaml_path and returns it as dictionary (or None if invalid).
+    def _read_yaml_file(self, yaml_path) -> Optional[dict]:
+        """
+        Read yaml_path and returns it as dictionary (or None if invalid).
 
-        If @p yaml_path is parsed as an empty object it returns {}.
+        :param yaml_path: parses it. Be aware:
+          * If it's an empty object returns {}.
 
-        If @p yaml_path does not contain a dictionary structure: writes a
-        message to stderr and returns None
+          * If it does not contain a dictionary structure: writes a msesage to
+            self.stderr and returns None.
 
-        If @p yaml_path cannot be opened writes a message to @p stderr and
-        raises SystemExit(3).
+          * If it cannot be opened writes a message to self.stderr and
+            it raises SystemExit(3).
         """
         try:
             with open(yaml_path) as yaml_file:
                 try:
                     contents = yaml.safe_load(yaml_file)
                 except (yaml.YAMLError, yaml.scanner.ScannerError) as e:
-                    stderr.write(f'Invalid YAML: {e}')
+                    self._stderr.write(f'Invalid YAML: {e}')
                     return None
         except OSError as e:
-            stderr.write(
+            self._stderr.write(
                 f"Error: cannot open worker configuration file "
                 f"'{yaml_path}': {e}\n"
             )
@@ -82,7 +88,7 @@ class WorkerStaticMetadataEditor:
             # Empty YAML is normalised to an empty dictionary
             contents = {}
         elif not isinstance(contents, dict):
-            stderr.write('Worker metadata must be a dictionary or empty')
+            self._stderr.write('Worker metadata must be a dictionary or empty')
             return None
 
         return contents
@@ -111,7 +117,7 @@ class WorkerStaticMetadataEditor:
         while True:
             self._open_editor(edit_metadata.name)
 
-            metadata = self._read_yaml_file(edit_metadata.name, stderr)
+            metadata = self._read_yaml_file(edit_metadata.name)
 
             if metadata is not None:
                 os.unlink(edit_metadata.name)

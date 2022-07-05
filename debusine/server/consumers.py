@@ -64,6 +64,8 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             await self._reject_connection('Service unavailable')
             return False
 
+        logger.info("Worker connected: %s", self._worker.name)
+
         # When the Worker changes (for example it gets connected,
         # the dynamic_metadata is changed, etc.) it tries to schedule
         # a task for the worker
@@ -92,7 +94,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
         if not token.enabled:
             await self._reject_connection(
-                f'Token is not enabled. Token: "{token_key}"',
+                f'Token is not enabled (token: "{token_key}")',
                 reason_code='TOKEN_DISABLED',
             )
             return False
@@ -101,11 +103,15 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
         if self._worker is None:
             await self._reject_connection(
-                f'Token without associated worker. Token: "{token_key}"'
+                f'Token without associated worker (token: "{token_key}")'
             )
             return False
 
-        logger.info('Worker connected. Token key: %s', token_key)
+        logger.debug(
+            'Worker can connect (name: %s, token: %s)',
+            self._worker.name,
+            token_key,
+        )
         return True
 
     async def _reject_connection(self, reason, reason_code=None):
@@ -174,7 +180,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         )
 
     async def disconnect(self, close_code):  # noqa: U100
-        """Worker disconnects."""
+        """Worker has disconnected. Cancel tasks, mark as disconnect, etc."""
         if self._request_dynamic_metadata_task:
             self._request_dynamic_metadata_task.cancel()
 
@@ -184,14 +190,19 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             )
 
             await database_sync_to_async(self._worker.mark_disconnected)()
+            logger.info(
+                "Worker disconnected: %s (code: %s)",
+                self._worker.name,
+                close_code,
+            )
 
     def _get_header_value(self, header_field_name: str) -> Optional[str]:
         """
-        Return the value of the header @p key from self.scope['headers'].
+        Return the value of header_field_name from self.scope['headers'].
 
-        The value is encoded in str.
-
-        Return None if @p key is not found in self.scope['headers']
+        :param header_field_name: case-insensitive, utf-8 encoded.
+        :return: None if header_field_name is not found in
+          self.scope['headers'] or the header's content.
         """
         encoded_header_field_name = header_field_name.lower().encode('utf-8')
 

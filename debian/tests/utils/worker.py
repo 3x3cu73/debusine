@@ -53,7 +53,8 @@ class Worker:
 
     @classmethod
     def wait_for_token_file(cls):
-        """Wait for the /etc/debusine/worker/token file to appear.
+        """
+        Wait for the /etc/debusine/worker/token file to appear.
 
         :return: True if the file appeared, False if it timed out (15 seconds)
         """

@@ -439,9 +439,11 @@ class EditWorkerMetadataTests(TestCase):
         )
 
         def _verify_and_edit(file_path):
-            """Write YAML into @param file_path.
+            """
+            Write test YAML into file_path.
 
-            First time called writes invalid YAML, the second time correct YAML.
+            The first that it is called it writes invalid YAML,
+            the second time writes correct YAML.
             """
             execution_count = (
                 getattr(_verify_and_edit, '_execution_count', 0) + 1

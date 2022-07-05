@@ -364,25 +364,27 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
                 ConfigHandler(directories=[temp_directory])
 
     @staticmethod
-    def create_configuration(directory, configuration_str='[General]\n'):
+    def create_configuration(directory, configuration: str = '[General]\n'):
         """
-        Create a file named config.ini in @p directory
+        Create a file named config.ini in directory with configuration_str.
 
-        If @p configuration is None writes an empty section,
-        else @p configuration.
+        :param directory: directory to write the config.ini into. The directory
+          must exist beforehand.
+        :param configuration: contents of config.ini.
         """
         with open(os.path.join(directory, 'config.ini'), 'w') as config_file:
-            config_file.write(configuration_str)
+            config_file.write(configuration)
 
     @classmethod
     @contextlib.contextmanager
-    def configuration_temp_directory(cls, configuration):
+    def configuration_temp_directory(cls, configuration: dict):
         """
         Create a context to create a configuration file in a new directory.
 
-        Creates a section named 'General' and writes @p configuration
-        (expects a dictionary) in 'General'. Yields the name of the
-        temporary directory.
+        Yield the temporary directory name.
+
+        :param configuration: configuration to write inside the section
+          'General'.
         """
         with cls._temporary_config_directory() as temp_directory:
             config_file_name = os.path.join(temp_directory, 'config.ini')
