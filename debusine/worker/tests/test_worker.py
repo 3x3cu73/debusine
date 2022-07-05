@@ -212,7 +212,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.patch_worker("_process_message", side_effect=ConnectionResetError)
         mock_wait_before_reconnect = self.patch_worker(
-            "_wait_before_reconnect",
+            "_tenacity_sleep",
             side_effect=[None],
         )
 
@@ -224,7 +224,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # Worker._wait_before_reconnect and once when it has been executed
         with self.assertLogsContains(
             log_message, expected_count=2, level=logging.DEBUG
-        ), self.assertRaises(RuntimeError):
+        ), self.assertRaises(StopAsyncIteration):
             await self.worker.connect()
 
         # It's called twice: first it returns None and the second time raises
@@ -279,9 +279,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         await self.server.close()
 
         self.setup_worker()
-        mock_method = self.patch_worker(
-            "_wait_before_reconnect",
-            side_effect=[None, None],
+        mocked_sleep = self.patch_worker(
+            "_tenacity_sleep", side_effect=[None, None]
         )
 
         log_message = 'Error connecting to'
@@ -292,12 +291,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         with self.assertLogsContains(
             log_message, expected_count=3
-        ), self.assertRaises(RuntimeError):
+        ), self.assertRaises(StopAsyncIteration):
+            # StopAsyncIteration because mocked_sleep side_effects
             await self.worker.connect()
 
         # It's called three times: twice return None and once raises
-        # and exception because side_effect=[None, None]
-        self.assertEqual(mock_method.call_count, 3)
+        # and exception because mocked_sleep.side_effect=[None, None]
+        self.assertEqual(mocked_sleep.call_count, 3)
 
     @unittest_run_loop
     async def test_connection_error_token_disabled_try_again(self):
@@ -312,11 +312,10 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         mocked_method = self.patch_worker(
-            "_wait_before_reconnect",
-            side_effect=[None, None],
+            '_tenacity_sleep', side_effect=[None, None]
         )
 
-        with self.assertRaises(RuntimeError), self.assertLogsContains(
+        with self.assertRaises(StopAsyncIteration), self.assertLogsContains(
             self.config.token, expected_count=3
         ):
             # RuntimeError due to the implementation of the mocked
@@ -326,16 +325,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # It's called three times: twice _wait_before_reconnected returned None,
         # and once raises StopIteration
         self.assertEqual(mocked_method.call_count, 3)
-
-    def test_wait_before_reconnect(self):
-        """Worker._wait_before_reconnect logs into DEBUG level"""
-        self.setup_worker(connect=True)
-
-        log_message = 'Trying to reconnect in'
-        with self.assertLogsContains(log_message, level=logging.DEBUG):
-            self.worker._wait_before_reconnect(
-                sleep=lambda x: None  # noqa: U100
-            )
 
     @unittest_run_loop
     async def test_process_message_dynamic_metadata_request(self):
@@ -858,3 +847,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             'Terminated with signal 2', level=logging.INFO
         ):
             self.worker.log_forced_exit(2)
+
+    @unittest_run_loop
+    async def test_sleep(self):
+        """Worker._sleep calls asyncio.sleep."""
+        patched = mock.patch('asyncio.sleep')
+        mocked = patched.start()
+        self.addCleanup(patched.stop)
+
+        await Worker._tenacity_sleep(1.5)
+
+        mocked.assert_called_with(1.5)

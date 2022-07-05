@@ -41,18 +41,19 @@ Objects documentation
 ---------------------
 
 """
+import asyncio
 import json
 import logging
-import random
 import secrets
 import socket
-import time
 
 import aiohttp
 from aiohttp import WSMessage, WSMsgType
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
 
 from pydantic import ValidationError
+
+import tenacity
 
 from debusine.client.models import WorkRequest
 from debusine.tasks import Task, TaskConfigError
@@ -211,6 +212,10 @@ class Worker:
             self._log_server_error(status, body)
             return False
 
+    @staticmethod
+    async def _tenacity_sleep(delay):
+        await asyncio.sleep(delay)
+
     async def connect(self):
         """Connect (registering if needed) to the debusine server.
 
@@ -226,54 +231,62 @@ class Worker:
         debusine_ws_url = self._config.debusine_url.replace('http', 'ws', 1)
         worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
 
+        @tenacity.retry(
+            sleep=self._tenacity_sleep,
+            wait=tenacity.wait_random(min=1, max=6),
+            before=self._log_trying_to_reconnect,
+        )
         async def _do_wait_for_messages():
             """Connect to the server and waits for commands."""
             headers = {'token': self._config.token}
 
-            while True:
-                try:
-                    async with self._aiohttp_client_session.ws_connect(
-                        worker_connect_ws_url, headers=headers
-                    ) as ws:
-                        async for msg in ws:  # pragma: no branch
-                            msg: WSMessage
-                            await self._process_message(msg)
+            try:
+                async with self._aiohttp_client_session.ws_connect(
+                    worker_connect_ws_url, headers=headers
+                ) as ws:
+                    logging.info("Connected to %s", self._config.debusine_url)
+                    async for msg in ws:  # pragma: no branch
+                        msg: WSMessage
+                        await self._process_message(msg)
 
-                        return True
-                except TokenDisabledError:
-                    # The server disconnect the worker because the token
-                    # is disabled. Debusine's server admin should enable
-                    # the token.
-                    logging.info(
-                        'The token (%s) is disabled. '
-                        'Debusine admin should enable it. Will try again.',
-                        self._config.token,
-                    )
-                    self._wait_before_reconnect()
-                except (
-                    aiohttp.client_exceptions.ClientConnectorError,
-                    aiohttp.client_exceptions.WSServerHandshakeError,
-                ) as e:
-                    logging.info(  # noqa: G200
-                        'Error connecting to %s (%s)',
-                        self._config.debusine_url,
-                        e,
-                    )
-                    self._wait_before_reconnect()
-                except ConnectionResetError:
-                    # This happens regularly if the server sends a "ping"
-                    # and the Worker does not respond with pong in less than
-                    # X secs (for example, the Worker is building a package)
-                    # Daphne sends the pings by default
-                    logging.debug('ConnectionResetError, will reconnect')
-                    self._wait_before_reconnect()
+                    return True
+            except TokenDisabledError:
+                # The server disconnect the worker because the token
+                # is disabled. Debusine's server admin should enable
+                # the token.
+                logging.info(
+                    'The token (%s) is disabled. '
+                    'Debusine admin (%s) should enable it. Will try again',
+                    self._config.token,
+                    self._config.debusine_url,
+                )
+                raise
+            except (
+                aiohttp.client_exceptions.ClientConnectorError,
+                aiohttp.client_exceptions.WSServerHandshakeError,
+            ) as e:
+                logging.info(  # noqa: G200
+                    'Error connecting to %s (%s)',
+                    self._config.debusine_url,
+                    e,
+                )
+                raise
+            except ConnectionResetError:
+                # This happens regularly if the server sends a "ping"
+                # and the Worker does not respond with pong in less than
+                # X secs (for example, the Worker is building a package)
+                # Daphne sends the pings by default
+                logging.debug('ConnectionResetError, will reconnect')
+                raise
 
         await _do_wait_for_messages()
 
-    def _wait_before_reconnect(self, sleep=time.sleep):
-        seconds = random.randint(1, 6)
-        logging.debug('Trying to reconnect in %d seconds', seconds)
-        sleep(seconds)
+    @staticmethod
+    def _log_trying_to_reconnect(retry_state):
+        if retry_state.attempt_number > 1:
+            logging.debug(
+                'Trying to reconnect, attempt %d', retry_state.attempt_number
+            )
 
     @staticmethod
     def _fail(message):
