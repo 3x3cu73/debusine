@@ -138,6 +138,8 @@ class WorkerStaticMetadataEditor:
 class Command(DebusineBaseCommand):
     """Command to edit the metadata of a Worker."""
 
+    help = "Edit worker's metadata"
+
     def add_arguments(self, parser):
         """Add CLI arguments for the edit_worker_metadata command."""
         parser.add_argument(

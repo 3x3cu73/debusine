@@ -17,6 +17,8 @@ from debusine.server.management.utils import print_workers
 class Command(DebusineBaseCommand):
     """Command to list the workers."""
 
+    help = "List all the workers"
+
     def handle(self, *args, **options):
         """List the tokens."""
         workers = Worker.objects.all()

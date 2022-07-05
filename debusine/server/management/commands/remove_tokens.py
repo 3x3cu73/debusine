@@ -21,6 +21,11 @@ from debusine.server.management.utils import print_tokens
 class Command(DebusineBaseCommand):
     """Command to aggregate other sub-commands from different applications."""
 
+    help = (
+        "Delete existing tokens. By default it requests confirmation "
+        "before deletion"
+    )
+
     input_file = sys.stdin
 
     def add_arguments(self, parser):

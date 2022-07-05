@@ -17,7 +17,7 @@ Introduction to Test Driven Development
 
 We expect you to follow this methodology when developing new code so
 if you are not familiar with it, have a look at `Test-Driven Web
-Development with Python <http://www.obeythetestinggoat.com/>`_.
+Development with Python <https://www.obeythetestinggoat.com/>`_.
 
 The suggested workflow looks like this:
 
@@ -31,7 +31,9 @@ The suggested workflow looks like this:
   3. Write a failing unit test for the new code that you want to write.
 
   4. Write the minimal code to make your unit test pass. You will
-     typically run this very often::
+     typically run this very often:
+
+     .. code-block:: console
 
         $ ./manage.py test path-to-the-testing-folder
 
@@ -46,7 +48,9 @@ The suggested workflow looks like this:
      passes, continue.
 
   8. Commit. The functional tests are committed at this point to ensure
-     that they are committed in a working state::
+     that they are committed in a working state:
+
+     .. code-block:: console
 
         $ git add .
         $ git commit
@@ -119,13 +123,13 @@ Coding style
 ------------
 
   1. In regard to coding style, we observe `PEP8
-     <http://legacy.python.org/dev/peps/pep-0008/>`_ with a few exceptions.
+     <https://peps.python.org/pep-0008/>`_ with a few exceptions.
      And we format the code with `black <https://github.com/psf/black>`_
      by running ``make black`` (we use a different line length and don't
      impose the single type of quote for strings).
 
   2. Functions are documented using docstrings with `Sphinx markup
-     <http://sphinx-doc.org/en/master/>`_.
+     <https://www.sphinx-doc.org/en/master/>`_.
 
   3. Imports are sorted in multiple groups separated by one empty line:
      first a group for ``__future__`` imports, then a single group for all
@@ -179,8 +183,6 @@ pseudo-fields at the end of the description:
  * for a Debian bug, use ``Closes: #XXXXXX`` (this is implemented by a
    `webhook <https://salsa.debian.org/salsa/webhook>`_)
 
-.. _good-code:
-
 Good code, good design
 ----------------------
 
@@ -216,7 +218,7 @@ the code which accesses it.
 
 Read more in `Push actions to the model layer <https://spookylukey.github.io/django-views-the-right-way/thin-views.html#example-push-actions-to-the-model-layer>`_.
 
-.. _push_filtering_model_layer:
+.. _push-filtering-model-layer:
 
 Push filtering to the model layer
 *********************************
@@ -242,7 +244,7 @@ Push Model.objects.create() to the model layer
 **********************************************
 
 Similar to
-:ref:`Push filtering to the model layer <push_filtering_model_layer>`:
+:ref:`Push filtering to the model layer <push-filtering-model-layer>`:
 avoid using ``Model.objects.create()`` (or ``.get_or_create()``) and add a method
 in the ModelManager describing the operation, such as:
 

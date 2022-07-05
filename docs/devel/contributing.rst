@@ -13,7 +13,7 @@ We don't have an official mailing list (yet). But you can reach us
 using IRC on the #debusine channel at irc.debian.org.
 
 You can also `file issues
-<https://salsa.debian.org/freexian-team/debusine/issues>`_ in GitLab's
+<https://salsa.debian.org/freexian-team/debusine/-/issues>`_ in GitLab's
 interface. There are two templates to help you file bug reports and feature
 requests.
 
@@ -41,9 +41,8 @@ section).
 How to contribute
 -----------------
 
-.. note:: See `runtime environment <../admin/environment>`_ to choose and
-   prepare your development environment. You need Django 3.2 from
-   bullseye-backports.
+.. note:: See :ref:`runtime environment <runtime-environment>` to understand
+   the runtime environment.
 
 Ready to contribute? Here's how to set up debusine for local
 development:
@@ -54,7 +53,7 @@ development:
 
      Follow all the steps to confirm your email, fill your profile,
      `setup your SSH keys
-     <https://salsa.debian.org/help/ssh/README.md>`_.
+     <https://salsa.debian.org/help/user/ssh.md>`_.
 
      You might want to have a look at `Salsa's
      documentation <https://wiki.debian.org/Salsa/Doc>`_ and `GitLab's
@@ -67,19 +66,25 @@ development:
   #. Visit the `project's page <https://salsa.debian.org/freexian-team/debusine>`_
      and fork debusine in your own account. See `GitLab's
      help on how to fork a project
-     <https://salsa.debian.org/help/user/project/repository/forking_workflow.md#creating-a-fork>`_.
+     <https://salsa.debian.org/help/user/project/repository/forking_workflow.md#user-content-creating-a-fork>`_.
 
-  #. Clone debusine locally::
+  #. Clone debusine locally:
+
+     .. code-block:: console
 
        $ git clone git@salsa.debian.org:your-account/debusine.git
 
      Note that ``your-account`` should be replaced by your Salsa's username.
      If you want to clone the project without creating any account then
-     use this command::
+     use this command:
+
+     .. code-block:: console
 
        $ git clone https://salsa.debian.org/freexian-team/debusine.git
 
-  #. For a quick startup, run this command::
+  #. For a quick startup, run this command:
+
+     .. code-block:: console
 
        $ bin/quick-setup.sh
 
@@ -90,7 +95,9 @@ development:
      so that it can connect to the newly created databases without any
      other authentication.
 
-  #. Start a local test server::
+  #. Start a local test server:
+
+     .. code-block:: console
 
        $ ./manage.py runserver
        [...]
@@ -99,21 +106,27 @@ development:
 
      Visit the URL returned to have access to the test website.
 
-  #. Create a local Django superuser on your test instance::
+  #. Create a local Django superuser on your test instance:
+
+     .. code-block:: console
 
         $ ./manage.py createsuperuser
 
   #. Login as that user using the link in the top right of the initial REST
      framework site.
 
-  #. Switch to a new branch::
+  #. Switch to a new branch:
+
+     .. code-block:: console
 
        $ git checkout -b name-of-your-bugfix-or-feature
 
   #. Develop your new feature, ideally following the rules of :ref:`Test-Driven Development <tdd>`.
 
   #. When you're done, check that all tests are succeeding in all
-     supported platforms::
+     supported platforms:
+
+     .. code-block:: console
 
        $ tox
 
@@ -126,7 +139,9 @@ development:
         implemented``, then it means that you are lacking /dev/shm
         with proper permissions.
 
-  #. Push your branch to your repository::
+  #. Push your branch to your repository:
+
+     .. code-block:: console
 
        $ git push -u origin name-of-your-bugfix-or-feature
 
@@ -135,7 +150,7 @@ development:
      You can do this easily by visiting the debusine project fork hosted in
      your own account (either through the “Branches” page, or through the
      “Merge requests” page). See `GitLab's help on merge requests
-     <https://salsa.debian.org/help/user/project/merge_requests/creating_merge_requests.md#new-merge-request-from-a-fork>`_
+     <https://salsa.debian.org/help/user/project/merge_requests/creating_merge_requests.md>`_
      if needed.
 
      Make sure to address any issue identified by the continuous
@@ -149,7 +164,9 @@ Write access to the git repository
 `Project members
 <https://salsa.debian.org/freexian-team/debusine/-/project_members>`_ have
 write access to the main git repository. They can thus clone the
-repository with this URL::
+repository with this URL:
+
+.. code-block:: console
 
    $ git clone git@salsa.debian.org:freexian-team/debusine.git
 
@@ -159,9 +176,7 @@ use a fork and request review anyway when they prefer.
 Django Debug Toolbar
 --------------------
 
-https://django-debug-toolbar.readthedocs.io/en/latest/
-
-Django Debug Toolbar can be used but only on development branches.
+`Django Debug Toolbar <https://django-debug-toolbar.readthedocs.io/en/latest/>`_ can be used but only on development branches.
 There are commented out lines in
-`debusine/project/settings/development.py` and
-`debusine/project/urls.py` which can be used to add the support.
+``debusine/project/settings/development.py`` and
+``debusine/project/urls.py`` which can be used to add the support.

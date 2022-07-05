@@ -1,32 +1,5 @@
-Notes concerning the debusine-server Debian package
---------------------------------------------------
+Documentation is available:
 
-Initial setup
--------------
-
-The package does quite some work for you but you still have to do
-some things:
-
-1/ create the file /etc/debusine/worker/config.ini . You can use
-   /usr/share/doc/debusine-worker/examples/config.ini as an example:
-   $ sudo cp /usr/share/doc/debusine-worker/examples/config.ini \ 
-       /etc/debusine/worker/
-   $ sudo editor /etc/debusine/worker/config.ini
-
-2/ Add the user debusine-worker to the group sbuild:
-   $ sudo adduser debusine-worker sbuild
-
-3/ Create the sbuild chroot that you wish to use, for example:
-   $ sudo sbuild-createchroot stable /srv/chroot/stable
-
-4/ Restart debusine-worker with the new configuration and user added 
-   to the sbuild group:
-   $ sudo systemctl restart debusine-worker
-
-You can see the logs in /var/log/debusine/worker/
-
-What the package does for you
------------------------------
-
-* Create the "debusine-worker" user
-* Install a systemd service (named debusine-worker)
+ * off-line in the package "debusine-doc": in /usr/share/doc/debusine-doc/html/admin/debusine-worker.html
+ 
+ * on-line in https://freexian-team.pages.debian.net/debusine/admin/debusine-worker.html

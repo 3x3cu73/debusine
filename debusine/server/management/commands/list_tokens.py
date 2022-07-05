@@ -17,6 +17,8 @@ from debusine.server.management.utils import print_tokens
 class Command(DebusineBaseCommand):
     """Command to aggregate other sub-commands from different applications."""
 
+    help = "List tokens. See the options to filter which tokens will be listed"
+
     def add_arguments(self, parser):
         """Add CLI arguments for the list-tokens command."""
         parser.add_argument('--token', help='List only this token')

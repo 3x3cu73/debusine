@@ -18,7 +18,7 @@ from debusine.server.management.debusine_base_command import DebusineBaseCommand
 class Command(DebusineBaseCommand):
     """Command to manage tokens. E.g. enable and disable them."""
 
-    help = 'Manage existing tokens: enables or disables them'
+    help = 'Enables and disables tokens'
 
     def add_arguments(self, parser):
         """Add CLI arguments for the manage_token command."""

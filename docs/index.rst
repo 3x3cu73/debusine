@@ -12,6 +12,14 @@ of a Debian-based distribution. It brings together:
    :caption: Documentation for Administrators:
 
    admin/environment
+   admin/debusine-server
+   admin/debusine-worker
+   admin/first-steps
+
+.. toctree::
+   :caption: Documentation for Users:
+
+   user/debusine-client
 
 .. toctree::
    :caption: Documentation for Developers:
