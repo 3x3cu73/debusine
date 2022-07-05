@@ -488,16 +488,57 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
         return mocked_send_work_request_available
 
+    def assert_worker_changed_worker_send_work_request_available(self, status):
+        """Assert that the server calls _send_work_request_available."""
+        worker = self.create_worker()
+        WorkRequest.objects.create(worker=worker, status=status)
+
+        worker_consumer = WorkerConsumer()
+
+        worker_consumer._worker = worker
+
+        mocked_send_work_request = self.patch_send_work_request_available(
+            worker_consumer
+        )
+
+        worker_consumer._worker_changed(worker)
+
+        self.assertEqual(mocked_send_work_request.call_count, 1)
+
+    def test_worker_changed_worker_had_work_request_pending(self):
+        """
+        Test _worker_changed sends a work request available.
+
+        The recently connected WorkRequest had a WorkRequest already pending.
+
+        debusine-server sends a "work_request_available" message.
+        """
+        self.assert_worker_changed_worker_send_work_request_available(
+            WorkRequest.Statuses.PENDING
+        )
+
+    def test_worker_changed_worker_had_work_request_running(self):
+        """
+        Test _worker_changed sends a work request available.
+
+        The recently connected WorkRequest had a WorkRequest already running.
+
+        debusine-server sends a "work_request_available" message.
+        """
+        self.assert_worker_changed_worker_send_work_request_available(
+            WorkRequest.Statuses.RUNNING
+        )
+
     def test_worker_changed_send_work_request(self):
         """
-        Test _worker_changed sends or not work request available
+        Test _worker_changed sends or not that a work request is available.
 
         WorkerConsumer._work_request_changed should call
         _send_work_request_available() only for specific Worker (the
         one connected WorkerConsumer).
 
-        This is tested via a mock to test only the related code and
-        have a simpler test.
+        This is tested via mocking the schedule_for_worker to test only the
+        related code and have a simpler test.
         """
         worker_1 = self.create_worker()
         worker_2 = self.create_worker()

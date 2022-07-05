@@ -129,6 +129,13 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         if instance != self._worker:
             return
 
+        if (
+            WorkRequest.objects.pending(worker=self._worker)
+            | WorkRequest.objects.running(worker=self._worker)
+        ).exists():
+            self._send_work_request_available()
+            return
+
         work_request = schedule_for_worker(self._worker)
 
         if work_request:

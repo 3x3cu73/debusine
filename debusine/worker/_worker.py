@@ -280,6 +280,13 @@ class Worker:
         logging.fatal(message)
         raise SystemExit(3)
 
+    async def _request_and_execute_work_request(self):
+        work_request = await self._request_work_request()
+        if work_request:
+            await self._execute_work_request_and_submit_result(work_request)
+        else:
+            logging.debug('No work request available')
+
     async def _process_message(self, msg):
         """
         Process messages pushed by the debusine server to the client.
@@ -313,14 +320,7 @@ class Worker:
                 if text == 'request_dynamic_metadata':
                     await self._send_dynamic_metadata()
                 elif text == 'work_request_available':
-                    work_request = await self._request_work_request()
-                    if work_request:
-                        await self._execute_work_request_and_submit_result(
-                            work_request
-                        )
-                    else:
-                        logging.debug('No work request available')
-
+                    await self._request_and_execute_work_request()
                 else:
                     logging.debug(
                         'Worker._process_message: invalid msg_content received '
