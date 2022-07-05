@@ -52,7 +52,7 @@ def main(argv):
 
     def handler(signum, frame):  # noqa: U100
         worker.log_forced_exit(signum)
-        raise SystemExit(3)
+        raise SystemExit(0)
 
     signal.signal(signal.SIGINT, handler)
     signal.signal(signal.SIGTERM, handler)

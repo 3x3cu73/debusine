@@ -68,7 +68,7 @@ class MainTests(TestHelpersMixin, TestCase):
         log_forced_exit = patch.start()
         self.addCleanup(patch.stop)
 
-        with self.assertRaisesSystemExit(3):
+        with self.assertRaisesSystemExit(0):
             main(self.DEFAULT_ARGV)
             os.kill(os.getpid(), sig)
 
