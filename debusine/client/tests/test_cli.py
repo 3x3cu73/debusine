@@ -262,7 +262,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         self.assertRegex(self.stderr.getvalue(), '^Error parsing YAML:')
 
     def test_api_call_or_fail_not_found(self):
-        """_api_call_or_fail print error message for not found"""
+        """_api_call_or_fail print error message for not found ane exit"""
         cli = self.create_cli([], create_config=False)
 
         def raiseNotFound():
@@ -274,7 +274,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         self.assertEqual(self.stderr.getvalue(), 'Not found\n')
 
     def test_api_call_or_fail_unexpected_error(self):
-        """_api_call_or_fail print error message for not found"""
+        """_api_call_or_fail print error message for not found ane exit"""
         cli = self.create_cli([], create_config=False)
 
         def raiseUnexpectedResponseError():
@@ -288,9 +288,28 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
             'Not available\n',
         )
 
+    def test_api_call_or_fail_client_forbidden_error(self):
+        """
+        _api_call_or_fail print error message and exit
+
+        ClientForbiddenError was raised
+        """
+        cli = self.create_cli([], create_config=False)
+
+        def raiseClientForbiddenError():
+            raise exceptions.ClientForbiddenError('Invalid token')
+
+        with self.assertRaisesSystemExit(3):
+            cli._api_call_or_fail(raiseClientForbiddenError)
+
+        self.assertEqual(
+            self.stderr.getvalue(),
+            'Server rejected connection: Invalid token\n',
+        )
+
     def test_api_call_or_fail_client_connection_error(self):
         """
-        _api_call_or_fail print error message
+        _api_call_or_fail print error message and exit
 
         ClientConnectionError was raised
         """

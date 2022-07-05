@@ -35,8 +35,8 @@ class Debusine:
         """
         Initialize client
 
-        :param debusine_server_api_url: URL for the debusine server
-        :param token: optional token to be used for the calls
+        :param api_url: URL for the debusine server
+        :param api_token: optional token to be used for the calls
         """
         self.api_url = api_url.rstrip('/')
         self.api_token = api_token
@@ -71,6 +71,7 @@ class Debusine:
         :raises exceptions.ClientConnectionError: the client could not connect
           to the server
         :raises ValueError: invalid options passed
+        :raises exceptions.ClientForbiddenError: the server returned HTTP 403
         :raises DebusineError: the server returned HTTP 400. Contains the
           detail message
         """
@@ -109,6 +110,10 @@ class Debusine:
                 ) from e
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')
+        elif response.status_code == requests.codes.forbidden:
+            raise exceptions.ClientForbiddenError(
+                f"HTTP 403. Token ({self.api_token}) is invalid or disabled"
+            )
         elif error := self._debusine_error_detail(response):
             raise exceptions.DebusineError(error)
         else:

@@ -153,6 +153,23 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
         self.assert_token_key_included_in_all_requests('token-for-debian')
 
     @responses.activate
+    def test_api_request_raise_token_disabled_error(self):
+        """Raise TokenDisabledError: server returned HTTP 403"""
+        responses.add(
+            responses.GET,
+            self.api_test_url,
+            status=requests.codes.forbidden,
+        )
+
+        token = 'b3ecf243c43'
+        debusine = Debusine(self.api_test_url, token)
+        with self.assertRaisesRegex(
+            exceptions.ClientForbiddenError,
+            rf'^HTTP 403. Token \({token}\) is invalid or disabled$',
+        ):
+            debusine._api_request('GET', self.api_test_url, WorkRequest)
+
+    @responses.activate
     def test_api_request_raise_debusine_error(self):
         """Raise DebusineError: server returned HTTP 400 and an error message"""
         responses.add(

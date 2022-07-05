@@ -66,7 +66,8 @@ class Cli:
 
         create_work_request = subparsers.add_parser(
             'create-work-request',
-            help='Create a work request and schedule the execution',
+            help='Create a work request and schedule the execution. '
+            'Work request is read from stdin in YAML format',
         )
         create_work_request.add_argument(
             'task_name', type=str, help='Task name for the work request'
@@ -157,6 +158,8 @@ class Cli:
             self._fail(e)
         except exceptions.UnexpectedResponseError as e:
             self._fail(e)
+        except exceptions.ClientForbiddenError as server_error:
+            self._fail(f'Server rejected connection: {server_error}')
         except exceptions.ClientConnectionError as client_error:
             self._fail(f'Error connecting to debusine: {client_error}')
 

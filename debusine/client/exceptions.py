@@ -28,6 +28,10 @@ class UnexpectedResponseError(Exception):
     """
 
 
+class ClientForbiddenError(Exception):
+    """Raise if the server return 403 to a client"""
+
+
 class ClientConnectionError(Exception):
     """Raised when the server cannot be reached: timeout, unreachable, etc."""
 
