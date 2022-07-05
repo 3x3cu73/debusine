@@ -471,7 +471,7 @@ class WorkRequest(models.Model):
 
         if self.status != self.Statuses.PENDING:
             logger.debug(
-                "Cannot mark as running - current status %s", self.status.label
+                "Cannot mark as running - current status %s", self.status
             )
             return False
 
@@ -504,7 +504,7 @@ class WorkRequest(models.Model):
             logger.debug(
                 "Cannot mark WorkRequest %s as completed: current status is %s",
                 self.pk,
-                self.status.label,
+                self.status,
             )
             return False
         self.result = result
@@ -526,7 +526,7 @@ class WorkRequest(models.Model):
         logger.debug(
             "Marked WorkRequest %s as aborted (from status %s)",
             self.pk,
-            self.status.label,
+            self.status,
         )
         return True
 

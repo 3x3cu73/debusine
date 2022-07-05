@@ -691,6 +691,8 @@ class WorkRequestTests(TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
+        self.work_request.refresh_from_db()
+
         self.assertFalse(
             self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
         )
