@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command of tokens application."""
+import datetime
 import io
 import os
 import re
@@ -18,7 +19,8 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.db.models import Token, Worker
+from debusine.db.models import Token, WorkRequest, Worker
+from debusine.server.management import utils
 from debusine.server.management.commands.edit_worker_metadata import (
     WorkerStaticMetadataEditor,
 )
@@ -183,8 +185,60 @@ class ListWorkersCommandTests(TestCase):
 
         # Connected column has a "-"
         self.assertIn(registered_at + '  -', stdout)
+
         self.assertIn(token.key, stdout)
         self.assertIn('Number of workers: 1', stdout)
+
+
+class ListWorkRequestsCommandTests(TestCase):
+    """Test for listing work requests."""
+
+    def setUp(self):
+        """Create a Work Request and a Worker."""
+        self.work_request = WorkRequest.objects.create()
+
+        self.worker = Worker.objects.create_with_fqdn(
+            "debusine-worker", Token.objects.create()
+        )
+
+    def test_list_work_requests_not_assigned(self):
+        """Test a non-assigned work request output."""
+        stdout, stderr, _ = _call_command("list_work_requests")
+
+        self.assertIn(self.work_request.status, stdout)
+
+        self.assertIn(
+            utils.datetime_to_isoformat(self.work_request.created_at), stdout
+        )
+
+    def test_list_work_requests_assigned_finished(self):
+        """Test an assigned work request output."""
+        worker = Worker.objects.create_with_fqdn(
+            "neptune", Token.objects.create()
+        )
+        self.work_request.worker = worker
+        self.work_request.created_at = timezone.now()
+        one_sec = datetime.timedelta(seconds=1)
+        self.work_request.started_at = self.work_request.created_at + one_sec
+        self.work_request.completed_at = self.work_request.started_at + one_sec
+        self.work_request.result = WorkRequest.Results.SUCCESS
+        self.work_request.save()
+
+        stdout, stderr, _ = _call_command("list_work_requests")
+
+        self.assertIn("neptune", stdout)
+        self.assertIn(
+            utils.datetime_to_isoformat(self.work_request.created_at), stdout
+        )
+        self.assertIn(
+            utils.datetime_to_isoformat(self.work_request.started_at), stdout
+        )
+        self.assertIn(
+            utils.datetime_to_isoformat(self.work_request.completed_at), stdout
+        )
+        self.assertIn(self.work_request.result, stdout)
+
+        self.assertIn('Number of work requests: 1', stdout)
 
 
 class EditWorkerMetadataTests(TestCase):

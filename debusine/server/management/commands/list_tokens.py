@@ -15,12 +15,12 @@ from debusine.server.management.utils import print_tokens
 
 
 class Command(DebusineBaseCommand):
-    """Command to aggregate other sub-commands from different applications."""
+    """Command to list tokens."""
 
     help = "List tokens. See the options to filter which tokens will be listed"
 
     def add_arguments(self, parser):
-        """Add CLI arguments for the list-tokens command."""
+        """Add CLI arguments for the list_tokens command."""
         parser.add_argument('--token', help='List only this token')
         parser.add_argument('--owner', help='List tokens owner by {owner}')
 

@@ -30,7 +30,7 @@ def print_tokens(output_file, tokens):
 
     output_file.write(tabulate(table, headers))
     output_file.write()
-    output_file.write(f'Number of tokens: {len(tokens)}')
+    output_file.write(f'Number of tokens: {len(table)}')
 
 
 def print_workers(output_file, workers):
@@ -39,15 +39,66 @@ def print_workers(output_file, workers):
     table = []
 
     for worker in workers.order_by('registered_at'):
-        registered_at = worker.registered_at.isoformat()
-        connected_at = (
-            worker.connected_at.isoformat() if worker.connected_at else '-'
-        )
         token = worker.token
         table.append(
-            [worker.name, registered_at, connected_at, token.key, token.enabled]
+            [
+                worker.name,
+                datetime_to_isoformat(worker.registered_at),
+                datetime_to_isoformat(worker.connected_at),
+                token.key,
+                token.enabled,
+            ]
         )
 
     output_file.write(tabulate(table, headers))
     output_file.write()
-    output_file.write(f'Number of workers: {len(workers)}')
+    output_file.write(f'Number of workers: {len(table)}')
+
+
+def print_work_requests(output_file, work_requests):
+    """Print work_requests formatted as a table to output_file."""
+    headers = [
+        "id",
+        "worker",
+        "created_at",
+        "started_at",
+        "completed_at",
+        "status",
+        "result",
+    ]
+    table = []
+
+    for work_request in work_requests.order_by("created_at"):
+        worker_name = work_request.worker.name if work_request.worker else "-"
+
+        table.append(
+            [
+                work_request.id,
+                worker_name,
+                datetime_to_isoformat(work_request.created_at),
+                datetime_to_isoformat(work_request.started_at),
+                datetime_to_isoformat(work_request.completed_at),
+                work_request.status,
+                value_or_dash(work_request.result),
+            ]
+        )
+
+    output_file.write(tabulate(table, headers))
+    output_file.write()
+    output_file.write(f'Number of work requests: {len(table)}')
+
+
+def datetime_to_isoformat(date_time) -> str:
+    """Return date_time.isoformat() or - if it was None."""
+    if date_time is None:
+        return "-"
+
+    return date_time.isoformat()
+
+
+def value_or_dash(value):
+    """Return the value if it is not None or -."""
+    if value is None:
+        return "-"
+
+    return value
