@@ -10,7 +10,7 @@
 """DebusineBaseCommand extends BaseCommand with extra functionality."""
 
 from django.core.management import BaseCommand
-from django.db.utils import OperationalError
+from django.db.utils import DatabaseError
 
 
 class DebusineBaseCommand(BaseCommand):
@@ -25,6 +25,6 @@ class DebusineBaseCommand(BaseCommand):
         """
         try:
             super().execute(*args, **options)
-        except OperationalError as e:
+        except DatabaseError as e:
             self.stderr.write(f"Error connecting to the database: {e}")
             raise SystemExit(3)

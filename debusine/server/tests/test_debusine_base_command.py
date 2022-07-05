@@ -11,7 +11,7 @@
 from io import StringIO
 from unittest import mock
 
-from django.db.utils import OperationalError
+from django.db.utils import DatabaseError
 from django.test import TestCase
 
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
@@ -29,7 +29,7 @@ class DebusineBaseCommandTests(TestHelpersMixin, TestCase):
         """Test that OperationalError raised in execute is dealt with."""
         patch = mock.patch(
             "django.core.management.BaseCommand.execute",
-            side_effect=OperationalError,
+            side_effect=DatabaseError,
         )
         patch.start()
         self.addCleanup(patch.stop)
