@@ -154,6 +154,8 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
         if instance.status == WorkRequest.Statuses.PENDING:
             self._send_work_request_available()
+        elif instance.status == WorkRequest.Statuses.COMPLETED:
+            schedule_for_worker(self._worker)
 
     def _send_work_request_available(self):
         async_to_sync(self.send)(

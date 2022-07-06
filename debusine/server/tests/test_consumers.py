@@ -38,6 +38,23 @@ class WebSocketURLTests(TestCase):
 class WorkerConsumerMixin(DatabaseHelpersMixin):
     """Methods used by different WorkerConsumer tests classes"""
 
+    SAMPLE_SBUILD_DATA = {
+        "input": {
+            "source_package_url": (
+                "http://deb.debian.org/pool/pillow_8.1.2+dfsg-0.3.dsc"
+            )
+        },
+        "distribution": "bullseye",
+        "host_architecture": "amd64",
+        "build_components": [
+            "any",
+            "all",
+        ],
+        "sbuild_options": [
+            "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
+        ],
+    }
+
     @database_sync_to_async
     def acreate_worker(self):
         """Async version to return a new Worker"""
@@ -160,23 +177,6 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     See https://code.djangoproject.com/ticket/30448 and
     https://github.com/django/channels/issues/1091#issuecomment-701361358
     """
-
-    SAMPLE_SBUILD_DATA = {
-        "input": {
-            "source_package_url": (
-                "http://deb.debian.org/pool/pillow_8.1.2+dfsg-0.3.dsc"
-            )
-        },
-        "distribution": "bullseye",
-        "host_architecture": "amd64",
-        "build_components": [
-            "any",
-            "all",
-        ],
-        "sbuild_options": [
-            "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
-        ],
-    }
 
     async def test_disconnect(self):
         """Disconnect marks the Worker as disconnected."""
@@ -653,3 +653,30 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
                 self.assertEqual(
                     mocked_send_work_request.call_count, param['called']
                 )
+
+    def test_work_request_changed_schedule_new_work_request_sends(self):
+        """
+        Test _work_request_changed schedules a task and sends availability.
+
+        Upon completion of a WorkRequest: WorkerConsumer._work_request_changed
+        should try to schedule a new one for the worker.
+        """
+        worker = self.create_worker()
+
+        worker_consumer = WorkerConsumer()
+
+        worker_consumer._worker = worker
+
+        work_request_1 = WorkRequest.objects.create(
+            worker=worker, status=WorkRequest.Statuses.COMPLETED
+        )
+        work_request_2 = WorkRequest.objects.create(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="sbuild",
+            task_data=self.SAMPLE_SBUILD_DATA,
+        )
+
+        worker_consumer._work_request_changed(work_request_1)
+
+        work_request_2.refresh_from_db()
+        self.assertEqual(work_request_2.worker, worker)
