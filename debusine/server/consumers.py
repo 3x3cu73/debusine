@@ -148,10 +148,11 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             self._send_work_request_available()
 
     def _work_request_changed(self, instance: WorkRequest, **kwargs):
-        if (
-            instance.worker == self._worker
-            and instance.status == WorkRequest.Statuses.PENDING
-        ):
+        if instance.worker != self._worker:
+            # Not relevant for this consumer
+            return
+
+        if instance.status == WorkRequest.Statuses.PENDING:
             self._send_work_request_available()
 
     def _send_work_request_available(self):
