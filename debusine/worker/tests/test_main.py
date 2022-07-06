@@ -41,6 +41,7 @@ class MainTests(TestHelpersMixin, TestCase):
             'debusine.worker._worker.ConfigHandler'
         )
         self.config_handler_mocked = config_handler_patcher.start()
+        self.config_handler_mocked().log_level = None
         self.addCleanup(config_handler_patcher.stop)
 
     def patch_worker_main(self):
@@ -98,7 +99,7 @@ class MainTests(TestHelpersMixin, TestCase):
 
         main(['--log-file', '/dev/null'])
 
-        worker_mocked.assert_called_with(log_file='/dev/null', log_level='INFO')
+        worker_mocked.assert_called_with(log_file='/dev/null', log_level=None)
 
     def test_main_entry_point_no_log_file(self):
         """Worker main entry point calls run_worker() with the right params."""
@@ -106,4 +107,4 @@ class MainTests(TestHelpersMixin, TestCase):
 
         main([])
 
-        worker_mocked.assert_called_with(log_file=None, log_level='INFO')
+        worker_mocked.assert_called_with(log_file=None, log_level=None)

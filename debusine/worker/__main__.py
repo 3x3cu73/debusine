@@ -11,6 +11,7 @@
 
 import argparse
 import asyncio
+import logging
 import signal
 import sys
 
@@ -27,21 +28,19 @@ def main(argv):
         f'connects to the server. The configuration is searched in '
         f'the files config.ini and token in the '
         f'directories {config_paths})',
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         '--log-file',
         type=str,
-        help='Log to this file. Overrides log-file (in '
-        '[General] section) from config.ini. If not specified'
-        'logs to stderr',
+        help='Log to this file. Overrides log-file (in [General] section) '
+        'from config.ini. If not specified anywhere logs to stderr.',
     )
     parser.add_argument(
         '--log-level',
-        help='Minimum log level. Overrides log-level (in '
-        '[General] section) from config.ini.',
+        help='Minimum log level. Overrides log-level (in [General] section) '
+        'from config.ini. If not specified anywhere logs '
+        f'{logging.getLevelName(Worker.DEFAULT_LOG_LEVEL)} and above.',
         choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
-        default='INFO',
     )
 
     args = parser.parse_args(argv)

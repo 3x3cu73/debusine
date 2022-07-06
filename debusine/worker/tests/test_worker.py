@@ -861,8 +861,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             argv_setup['log_level'] = logging.getLevelName(
                 argv_setup['log_level']
             )
-        if expected['level'] is not None:
-            expected['level'] = logging.getLevelName(expected['level'])
+        expected['level'] = logging.getLevelName(expected['level'])
 
         # Patches basicConfig
         patcher = mock.patch('debusine.worker._worker.logging.basicConfig')
@@ -877,10 +876,10 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertEqual(called_args['level'], expected['level'])
 
     def test_setup_logging_no_logging_configuration(self):
-        """Logging system: no explicit setup"""
+        """Logging system: no explicit setup: use Worker.DEFAULT_LOG_LEVEL"""
         argv_setup = {'log_file': None, 'log_level': None}
         config_setup = {'log-file': None, 'log-level': None}
-        expected = {'filename': None, 'level': None}
+        expected = {'filename': None, 'level': Worker.DEFAULT_LOG_LEVEL}
         self.assert_logging_setup(argv_setup, config_setup, expected)
 
     def test_setup_logging_from_constuctor(self):

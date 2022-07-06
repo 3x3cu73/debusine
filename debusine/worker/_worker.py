@@ -68,6 +68,8 @@ from ..client.exceptions import TokenDisabledError
 class Worker:
     """Worker class: waits for commands from the debusine server."""
 
+    DEFAULT_LOG_LEVEL = logging.INFO
+
     def __init__(
         self,
         *,
@@ -78,8 +80,10 @@ class Worker:
         """
         Initialize Worker.
 
-        :param log_file: log file to where the logs are saved
-        :param log_level: minimum level of the logs being saved
+        :param log_file: log file to where the logs are saved. If None uses
+          settings from config.ini or default's Python (stderr).
+        :param log_level: minimum level of the logs being saved. If None uses
+          settings from config.ini or DEFAULT_LOG_LEVEL.
         :param config: ConfigHandler to use (or creates a default one)
         """
         self._original_log_file = log_file
@@ -117,7 +121,11 @@ class Worker:
         If the log file cannot be opened it aborts.
         """
         log_file = self._original_log_file or self._config.log_file
-        log_level = self._original_log_level or self._config.log_level
+        log_level = (
+            self._original_log_level
+            or self._config.log_level
+            or logging.getLevelName(self.DEFAULT_LOG_LEVEL)
+        )
 
         try:
             logging.basicConfig(
