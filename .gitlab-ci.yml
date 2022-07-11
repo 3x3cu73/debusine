@@ -16,9 +16,7 @@ variables:
   RELEASE: 'bullseye-backports'
   SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
   SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh'
-
-piuparts:
-  allow_failure: true  # Pending fix for https://salsa.debian.org/salsa-ci-team/pipeline/-/issues/58
+  SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: 'ci/pin-django-from-backports.sh'
 
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bullseye-backports'
