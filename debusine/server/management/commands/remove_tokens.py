@@ -36,7 +36,7 @@ class Command(DebusineBaseCommand):
         parser.add_argument(
             '--force',
             action='store_true',
-            help='Does not fail if trying to delete ' 'nonexistent tokens',
+            help='Does not fail if trying to delete nonexistent tokens',
         )
         parser.add_argument('--token', help='Deletes only this token')
         parser.add_argument('--owner', help='Deletes tokens owner by {owner}')

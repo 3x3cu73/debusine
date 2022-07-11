@@ -259,7 +259,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
 
         log_message = (
-            'Could not register. Server HTTP status code: 500 ' 'Body: error'
+            'Could not register. Server HTTP status code: 500 Body: error'
         )
 
         self.setup_worker()
@@ -541,7 +541,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         """Worker._process_message logs reason of worker's not connection."""
         msg = WSMessage(
             WSMsgType.TEXT,
-            '{"reason": "Disabled token",' '"reason_code": "TOKEN_DISABLED"}',
+            '{"reason": "Disabled token", "reason_code": "TOKEN_DISABLED"}',
             None,
         )
         self.setup_worker()

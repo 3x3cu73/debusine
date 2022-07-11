@@ -5,7 +5,7 @@ When running in development mode, selected.py should point to this file.
 """
 
 from . import defaults
-from .db_postgresql import DATABASES  # noqa
+from .db_postgresql import DATABASES
 
 __all__ = [
     'ALLOWED_HOSTS',

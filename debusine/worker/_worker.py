@@ -134,7 +134,7 @@ class Worker:
     @staticmethod
     def _log_server_error(status_code, body):
         logging.error(
-            'Could not register. Server HTTP status code' ': %s Body: %s\n',
+            'Could not register. Server HTTP status code: %s Body: %s\n',
             status_code,
             body,
         )
@@ -398,7 +398,7 @@ class Worker:
         response = await self._put(dynamic_metadata_path, json=metadata)
 
         logging.debug(
-            'Sent dynamic_metadata (response: %d) ' 'Dynamic metadata: %s',
+            'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
             response.status,
             metadata,
         )

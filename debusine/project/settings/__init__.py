@@ -20,14 +20,15 @@ is special cased and doesn't use any of those, instead it uses
 """
 
 import sys
-from .defaults import *  # noqa
+
+from .defaults import *  # noqa: F403
 
 if sys.argv[1:2] == ['test']:
-    from .test import *  # noqa
+    from .test import *  # noqa: F403
 else:
     try:
-        from .local import *  # noqa
+        from .local import *  # noqa: F403
     except ImportError:
-        from .selected import *  # noqa
+        from .selected import *  # noqa: F403
 
-compute_default_settings(globals())  # noqa
+compute_default_settings(globals())  # noqa: F403, F405
