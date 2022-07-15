@@ -1,3 +1,5 @@
+# PYTHONDEVMODE to enable PYTHONASYNCDEBUG=1 and other flags
+PYTHON_ENVIRONMENT := PYTHONASYNCDEBUG=1 PYTHONDEBUG=1
 
 # Quick sanity check to run before each commmit
 check:
@@ -10,10 +12,10 @@ black:
 
 coverage:
 	python3 -m coverage erase
-	python3 -m coverage run -p ./manage.py test debusine.db debusine.server debusine.web debusine.project debusine.test
-	python3 -m coverage run -p -m unittest discover debusine.client
-	python3 -m coverage run -p -m unittest discover debusine.tasks
-	python3 -m coverage run -p -m unittest discover debusine.worker
+	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p ./manage.py test debusine.db debusine.server debusine.web debusine.project debusine.test
+	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p -m unittest discover debusine.client
+	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p -m unittest discover debusine.tasks
+	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p -m unittest discover debusine.worker
 	python3 -m coverage combine
 	python3 -m coverage html
 
