@@ -10,7 +10,9 @@
 """Tests for the Worker."""
 import asyncio
 import logging
+import re
 import socket
+import time
 from unittest import mock
 
 from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType
@@ -69,8 +71,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         if config is None:
             config = self.config
 
-        # Create the object in asynchronous code to avoid warning when
-        # we create the internal ClientSession
         self.worker = Worker(
             log_file=log_file,
             log_level=log_level,
@@ -216,7 +216,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             side_effect=[None],
         )
 
-        self.server_config.connect_response_body = {}
+        self.server_config.connect_response_bodies = [{}]
 
         log_message = 'ConnectionResetError, will reconnect'
 
@@ -303,8 +303,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_connection_error_token_disabled_try_again(self):
         """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
         self.setup_valid_token()
-        self.server_config.connect_response_body = ServerConfig.RESPONSES[
-            'token_disabled_error'
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['token_disabled_error']
         ]
 
         # No request to any URL...
@@ -340,8 +340,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         self.setup_valid_token()
-        self.server_config.connect_response_body = ServerConfig.RESPONSES[
-            'request_dynamic_metadata'
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['request_dynamic_metadata']
         ]
 
         # No request to any URL...
@@ -365,6 +365,37 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             {**Worker._system_metadata(), **tasks_metadata},
         )
 
+    def assert_request_done_times(self, method, path, times):
+        """Assert that request method regexp_path has been done times."""
+        count = 0
+        for request in self.server_requests:
+            if request.method == method and request.path == path:
+                count += 1
+
+        self.assertEqual(count, times)
+
+    async def assert_request_in_latest(self, method, regexp_path):
+        """
+        Assert that a request with method and regexp path is done.
+
+        Timeout in 1 second.
+        """
+        self.new_request_event = asyncio.Event()
+        while True:
+            self.new_request_event.clear()
+            try:
+                await asyncio.wait_for(self.new_request_event.wait(), timeout=1)
+            except TimeoutError:  # pragma: no cover
+                self.fail(
+                    "Did not receive expected request in 1s (%s Regexp: %s)",
+                    method,
+                    regexp_path,
+                )
+            if self.server_latest_request.method == method and re.match(
+                regexp_path, self.server_latest_request.path
+            ):
+                return
+
     async def receive_task_submit_result(self, execute_result, json_result):
         """Worker fetches the task and validates submitted JSON"""
         patcher = mock.patch.object(Sbuild, 'execute')
@@ -373,8 +404,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         self.setup_valid_token()
-        self.server_config.connect_response_body = ServerConfig.RESPONSES[
-            'work_request_available'
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['work_request_available']
         ]
 
         # No request to any URL...
@@ -386,14 +417,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
 
-        self.assertRegex(
-            self.server_latest_request.path,
-            r'^/api/1.0/work-request/(\d+)/completed/$',
+        await self.assert_request_in_latest(
+            "PUT", r'^/api/1.0/work-request/(\d+)/completed/$'
         )
-        self.assertEqual(self.server_latest_request.method, 'PUT')
+
         self.assertEqual(
             self.server_latest_request.json_content, {'result': json_result}
         )
+        self.assertIsNone(self.worker._task_exec_future)
 
     @unittest_run_loop
     async def test_task_is_received_executed_submit_success(self):
@@ -409,8 +440,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_print_no_work_request_available(self):
         """Worker logs 'No work request available'"""
         self.setup_valid_token()
-        self.server_config.connect_response_body = ServerConfig.RESPONSES[
-            'work_request_available'
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['work_request_available']
         ]
         self.server_config.get_next_for_worker = (
             ServerConfig.GetNextForWorkerResponse.NO_WORK_REQUEST_PENDING
@@ -423,13 +454,66 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             await self.worker.connect()
 
+    @unittest_run_loop
+    async def test_log_work_request_ignored_already_running(self):
+        """Worker receive two Work Request available, fetches only one."""
+
+        def wait():
+            # time.sleep(1) is called but not awaited (the thread
+            # is cancelled before).
+            time.sleep(1)
+            raise self.failureException(
+                "Thread was not cancelled"
+            )  # pragma: no cover
+
+        patcher = mock.patch.object(Sbuild, "execute")
+        mocked_execute = patcher.start()
+        mocked_execute.side_effect = wait
+        self.addCleanup(patcher.stop)
+
+        self.setup_valid_token()
+
+        work_request_available = ServerConfig.RESPONSES[
+            "work_request_available"
+        ]
+
+        self.server_config.connect_response_bodies = [
+            work_request_available,
+            work_request_available,
+        ]
+
+        self.setup_worker()
+
+        log_message = (
+            "Work request available but ignored: currently running a Task"
+        )
+
+        # Log that a Work Request is available (coming from the server)
+        # but the Worker ignores it because the worker is already executing
+        # a task
+        with self.assertLogsContains(log_message):
+            await self.worker.connect()
+
+        # Sbuild.execute() is called only once
+        self.assertEqual(mocked_execute.call_count, 1)
+
+        # The server sent twice "work_request_available" and the worker
+        # called get-next-for-worker/ once only: because a Task is already
+        # being executed
+        self.assert_request_done_times(
+            "GET", "/api/1.0/work-request/get-next-for-worker/", times=1
+        )
+
+        # Cancel the execution of sleep(1) job
+        self.worker._task_exec_future.cancel()
+
     async def assert_invalid_get_next_for_worker_logging(
         self, get_next_for_worker
     ):
         """Assert log_message is logged for get_next_for_worker response."""
         self.setup_valid_token()
-        self.server_config.connect_response_body = ServerConfig.RESPONSES[
-            'work_request_available'
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['work_request_available']
         ]
         self.server_config.get_next_for_worker = get_next_for_worker
 
@@ -457,20 +541,20 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def assert_execute_work_request_send_and_log_error(self, error_msg):
         """Assert error is sent to the server and logged"""
         self.setup_valid_token()
-        self.server_config.connect_response_body = ServerConfig.RESPONSES[
-            'work_request_available'
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['work_request_available']
         ]
 
         self.setup_worker()
 
         with self.assertLogsContains(error_msg):
-            await self.worker.connect()
+            await asyncio.gather(
+                self.worker.connect(),
+                self.assert_request_in_latest(
+                    "PUT", r"/api/1.0/work-request/(\d+)/completed/"
+                ),
+            )
 
-        self.assertRegex(
-            self.server_latest_request.path,
-            r'/api/1.0/work-request/(\d+)/completed/',
-        )
-        self.assertEqual(self.server_latest_request.method, 'PUT')
         self.assertEqual(
             self.server_latest_request.json_content, {'result': 'error'}
         )
@@ -484,7 +568,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         await self.assert_execute_work_request_send_and_log_error(
-            'Task: sbuild Error configure: Invalid schema\n'
+            'Task: sbuild Error configure: Invalid schema'
         )
 
     @unittest_run_loop
@@ -496,7 +580,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         await self.assert_execute_work_request_send_and_log_error(
-            'Task: sbuild Error execute: No suitable schroot\n'
+            'Task: sbuild Error execute: No suitable schroot'
         )
 
     def test_system_metadata(self):
@@ -858,3 +942,26 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         await Worker._tenacity_sleep(1.5)
 
         mocked.assert_called_with(1.5)
+
+    def test_send_task_result_no_loop_running(self):
+        """
+        Assert that "Could not send Task.execute() is logged.
+
+        This might happen when debusine is shutting down and a Task is
+        finished executing.
+        """
+        self.setup_worker()
+        self.worker._task_name = "Sbuild"
+
+        self.worker._main_event_loop = mock.Mock()
+        self.worker._main_event_loop.configure_mock(
+            **{"is_running.return_value": False}
+        )
+
+        task_exec_future = mock.Mock()
+        task_exec_future.configure_mock(**{"exception.return_value": None})
+
+        with self.assertLogsContains(
+            'Could not send Task.execute() result', level=logging.INFO
+        ):
+            self.worker._send_task_result("http://some_url", task_exec_future)

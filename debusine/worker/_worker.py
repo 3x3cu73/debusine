@@ -42,10 +42,12 @@ Objects documentation
 
 """
 import asyncio
+import functools
 import json
 import logging
 import secrets
 import socket
+from concurrent.futures import ThreadPoolExecutor
 
 import aiohttp
 from aiohttp import WSMessage, WSMsgType
@@ -94,6 +96,16 @@ class Worker:
         self._config.validate_config_or_fail()
 
         self._aiohttp_client_session = None
+
+        # ThreadPool for Task.execute (e.g. Sbuild.exec)
+        self._task_executor = ThreadPoolExecutor()
+
+        # Task.execute (e.g. Sbuild.exec) future is stored here (avoids
+        # garbage collection deletion)
+        self._task_exec_future = None
+
+        # Used by ThreadPoolExecutor to submit tasks to the main event loop
+        self._main_event_loop = None
 
     def _setup_logging(self):
         """
@@ -221,6 +233,8 @@ class Worker:
 
         Uses the URL for debusine server from the configuration file.
         """
+        self._main_event_loop = asyncio.get_event_loop()
+
         self._ensure_has_session()
 
         if not self._config.token:
@@ -333,7 +347,13 @@ class Worker:
                 if text == 'request_dynamic_metadata':
                     await self._send_dynamic_metadata()
                 elif text == 'work_request_available':
-                    await self._request_and_execute_work_request()
+                    if self._task_exec_future:
+                        logging.info(
+                            "Work request available but ignored: "
+                            "currently running a Task"
+                        )
+                    else:
+                        await self._request_and_execute_work_request()
                 else:
                     logging.debug(
                         'Worker._process_message: invalid msg_content received '
@@ -406,7 +426,7 @@ class Worker:
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequest
     ):
-        update_work_request_as_completed_path = (
+        update_work_completed_path = (
             f'/api/1.0/work-request/{work_request.id}/completed/'
         )
 
@@ -418,20 +438,49 @@ class Worker:
                 'Task: %s Error configure: %s', task.name, e
             )
             body = {'result': 'error'}
-            await self._put(update_work_request_as_completed_path, json=body)
+            await self._put(update_work_completed_path, json=body)
             return
 
-        try:
-            success = task.execute()
-            result = 'success' if success else 'failure'
-        except TaskConfigError as e:
+        self._task_name = task.name
+        self._task_exec_future = self._task_executor.submit(task.execute)
+
+        self._task_exec_future.add_done_callback(
+            functools.partial(
+                self._send_task_result, update_work_completed_path
+            )
+        )
+        self._task_exec_future.add_done_callback(
+            self._set_task_exec_future_to_none
+        )
+
+    def _set_task_exec_future_to_none(self, task_exec_future):  # noqa: U100
+        self._task_exec_future = None
+
+    def _send_task_result(self, url, task_exec_future):
+        if task_exec_future.exception():
             logging.error(  # noqa: G200
-                'Task: %s Error execute: %s', task.name, e
+                'Task: %s Error execute: %s',
+                self._task_name,
+                task_exec_future.exception(),
             )
             result = 'error'
+        else:
+            result = 'success' if task_exec_future.result() else 'failure'
 
         body = {'result': result}
-        await self._put(update_work_request_as_completed_path, json=body)
+
+        if self._main_event_loop.is_running() is False:
+            logging.info(
+                "Could not send Task.execute() result for %s. Event loop is "
+                "not running",
+                url,
+            )
+            return
+
+        asyncio.run_coroutine_threadsafe(
+            self._put(url, json=body),
+            self._main_event_loop,
+        )
 
     @staticmethod
     def log_forced_exit(signum):

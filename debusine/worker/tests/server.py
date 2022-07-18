@@ -8,7 +8,8 @@
 # contained in the LICENSE file.
 
 """Test utility classes to help to test the Worker"""
-from dataclasses import dataclass
+import asyncio
+from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import List, Optional
 
@@ -34,7 +35,7 @@ class ServerConfig:
     # The response body when a websocket connection is established
     # If None the server does not send anything
     # (/ws/1.0/worker/connect/)
-    connect_response_body: Optional[dict] = None
+    connect_response_bodies: [list] = field(default_factory=list)
 
     class GetNextForWorkerResponse(Enum):
         # Next response for GET /api/1.0/work-request/get-next-for-worker/
@@ -111,6 +112,11 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         # to assert that request were done correctly
         self.server_requests: List[RequestStorage] = []
 
+        # If set when receiving a new work request the server will
+        # call self.new_request_event.set() . Can be used to wait,
+        # in tests, for requests to arrive and verify them.
+        self.new_request_event: Optional[asyncio.Event] = None
+
     @property
     def server_latest_request(self) -> Optional[RequestStorage]:
         """Return the latest request done to the server or None"""
@@ -136,6 +142,9 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         request_storage.headers = request.headers
 
         self.server_requests.append(request_storage)
+
+        if self.new_request_event:
+            self.new_request_event.set()
 
     async def get_application(self):
         """
@@ -168,7 +177,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             await collect_request_information(request)
 
-            if (body := self.server_config.connect_response_body) is not None:
+            for body in self.server_config.connect_response_bodies:
                 await ws.send_json(body)
 
             return ws
