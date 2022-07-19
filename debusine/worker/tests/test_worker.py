@@ -385,11 +385,10 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             self.new_request_event.clear()
             try:
                 await asyncio.wait_for(self.new_request_event.wait(), timeout=1)
-            except TimeoutError:  # pragma: no cover
+            except asyncio.TimeoutError:  # pragma: no cover
                 self.fail(
-                    "Did not receive expected request in 1s (%s Regexp: %s)",
-                    method,
-                    regexp_path,
+                    "Did not receive expected request in 1s (%s Regexp: %s)"
+                    % (method, regexp_path)
                 )
             if self.server_latest_request.method == method and re.match(
                 regexp_path, self.server_latest_request.path
