@@ -10,7 +10,7 @@ black:
 
 coverage:
 	python3 -m coverage erase
-	python3 -m coverage run -p ./manage.py test debusine.db debusine.server debusine.web debusine.test
+	python3 -m coverage run -p ./manage.py test debusine.db debusine.server debusine.web debusine.project debusine.test
 	python3 -m coverage run -p -m unittest discover debusine.client
 	python3 -m coverage run -p -m unittest discover debusine.tasks
 	python3 -m coverage run -p -m unittest discover debusine.worker

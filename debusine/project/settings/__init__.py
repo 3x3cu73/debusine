@@ -31,4 +31,4 @@ else:
     except ImportError:
         from .selected import *  # noqa: F403
 
-compute_default_settings(globals())  # noqa: F403, F405
+compute_default_settings(globals())  # noqa: F405

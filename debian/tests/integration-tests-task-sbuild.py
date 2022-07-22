@@ -153,7 +153,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         # For example:
         # adduser debusine-worker sbuild
         # sbuild-createchroot stable /srv/chroot/stable)
-        output = common.run(['schroot', '--list'])
+        output = common.run(['schroot', '--list']).stdout
 
         expected_line = f'chroot:{distribution}-{architecture}-sbuild'
 

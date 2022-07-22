@@ -5,7 +5,7 @@ set -e
 service postgresql start
 service redis-server start
 
-su - postgres -c "createuser -d root" || true
+runuser -u postgres -- createuser --createdb debusine-server
 
 cd "$AUTOPKGTEST_TMP"
 
@@ -16,4 +16,4 @@ from .pkg_paths import *  # noqa
 EOF
 
 export DJANGO_SETTINGS_MODULE=debusine.project.settings
-django-admin test -v 2 debusine.db debusine.server debusine.web debusine.test
+runuser -u debusine-server -- django-admin test -v 2 debusine.db debusine.server debusine.web debusine.test debusine.project

@@ -13,6 +13,8 @@ Group=debusine-server
 Restart=always
 RestartSec=5
 
+
+ExecStartPre=/usr/bin/debusine-admin check
 ExecStart=/usr/bin/daphne --unix-socket=/var/lib/debusine/server/daphne.sock debusine.project.asgi:application
 
 WorkingDirectory=/var/lib/debusine/server/

@@ -8,8 +8,8 @@ set -e
 # It assumes that postgres is already running
 
 # Setup postgresql database and user
-sudo -u postgres createuser debusine-server
-sudo -u postgres createdb --owner debusine-server debusine
+sudo -u postgres createuser debusine-server || true
+sudo -u postgres createdb --owner debusine-server debusine || true
 
 # Execute migration
 sudo -u debusine-server debusine-admin migrate

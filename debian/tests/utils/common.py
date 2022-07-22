@@ -21,15 +21,15 @@ class Configuration:
     DEBUSINE_SERVER_USER = 'debusine-server'
 
 
-def run_as(user, cmd, *, stdin=None) -> str:
+def run_as(user, cmd, *, stdin=None):
     """Run cmd as user using sudo"""
     cmd = ['sudo', '-u', user] + cmd
 
     return run(cmd, stdin=stdin)
 
 
-def run(cmd, *, stdin=None) -> str:
-    """Run cmd, assert returncode==0 (if assert_if_fail) and returns stdout"""
+def run(cmd, *, stdin=None):
+    """Run cmd with stdin, return subprocess.CompletedProcess."""
     kwargs = {}
     if stdin is not None:
         kwargs['input'] = stdin
@@ -44,11 +44,11 @@ def run(cmd, *, stdin=None) -> str:
         **kwargs,
     )
 
-    return result.stdout
+    return result
 
 
 def run_background(cmd):
-    """Run cmd, returns subprocess.Popen result"""
+    """Run cmd, assert returncode==0, return subprocess.Popen."""
     logger.debug('Exec (background): %s', cmd)
 
     result = subprocess.Popen(cmd)

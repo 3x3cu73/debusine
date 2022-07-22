@@ -26,10 +26,10 @@ class Client:
         """
         Execute a debusine client command
 
-        :return: dictionary with the output of the command
+        :return: dictionary with the YAML-parsed standard output of the command
         """
         cmd = ['debusine'] + [command] + list(map(str, args))
-        result = common.run(cmd, stdin=stdin)
+        result = common.run(cmd, stdin=stdin).stdout
 
         output = yaml.safe_load(result)
 

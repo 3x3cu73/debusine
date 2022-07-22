@@ -36,13 +36,20 @@ class DebusineServer:
             response = requests.get(f'{Configuration.BASE_URL}/admin/')
             return response.status_code < 400
 
-        return Waiter.wait_for_success(5, is_ready)
+        return Waiter.wait_for_success(15, is_ready)
 
     @staticmethod
-    def execute_command(command, *args):
+    def restart():
+        """Restart (via systemctl) debusine-server."""
+        return common.run(["systemctl", "restart", "debusine-server"])
+
+    @staticmethod
+    def execute_command(
+        command, *args, user=Configuration.DEBUSINE_SERVER_USER
+    ):
         """Execute a debusine server management command"""
-        cmd = ['debusine-admin'] + [command] + [*args]
-        result = common.run_as(Configuration.DEBUSINE_SERVER_USER, cmd)
+        cmd = ["debusine-admin"] + [command] + [*args]
+        result = common.run_as(user, cmd)
 
         return result
 
@@ -68,7 +75,7 @@ class DebusineServer:
         Connected is a date and time with a timezone or "-"
         """
         if list_workers is None:
-            list_workers = cls.execute_command('list_workers')
+            list_workers = cls.execute_command('list_workers').stdout
 
         regexp = ''
         if connected:

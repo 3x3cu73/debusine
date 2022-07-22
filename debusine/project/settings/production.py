@@ -9,3 +9,7 @@ from .db_postgresql import DATABASES  # noqa: F401
 
 # Use paths from the package
 from .pkg_paths import *  # noqa: F401, F403, I202
+from ..utils import read_secret_key
+
+# Read the SECRET_KEY from the file
+SECRET_KEY = read_secret_key("/var/lib/debusine/server/key")

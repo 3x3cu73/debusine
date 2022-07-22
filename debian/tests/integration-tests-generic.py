@@ -16,9 +16,11 @@ Does not test any sbuild related code.
 
 import argparse
 import logging
+import shutil
 import sys
 import textwrap
 import unittest
+from pathlib import Path
 
 from utils.client import Client
 from utils.common import Configuration
@@ -80,6 +82,18 @@ class IntegrationGenericTests(unittest.TestCase):
             DebusineServer.wait_for_worker_connected(Worker.read_token())
         )
 
+    def test_secret_key_file_not_readable_fails(self):
+        """Key file cannot be read: the server does not start."""
+        key_file = "/var/lib/debusine/server/key"
+        tmp_key_file = "/var/lib/debusine/server/key.tmp"
+
+        shutil.move(key_file, tmp_key_file)
+        self.addCleanup(shutil.move, tmp_key_file, key_file)
+        self.addCleanup(DebusineServer.restart)
+
+        # Cannot start because key file cannot be read
+        self.assertEqual(DebusineServer.restart().returncode, 1)
+
     def test_worker_is_not_connected(self):
         """The worker is not connected: the token is not enabled yet."""
         self._worker.set_up()
@@ -126,6 +140,27 @@ class IntegrationGenericTests(unittest.TestCase):
         self.assert_create_work_request(
             task_data=task_data, expected_status='completed'
         )
+
+    def test_debusine_admin_print_permission_error_message(self):
+        """debusine-admin is invoked with wrong user: print error message."""
+        # This test is to catch invalid permission
+        # (in the logs files for example). Since the test for the secret_key
+        # happens before we change the secret_key permissions so it fails
+        # later.
+        secret_key = "/var/lib/debusine/server/key"
+        self.addCleanup(shutil.chown, secret_key, Path(secret_key).owner())
+        temp_user = "postgres"
+        shutil.chown(secret_key, temp_user)
+
+        result = DebusineServer.execute_command("list_tokens", user=temp_user)
+
+        self.assertEqual(
+            "Permission error: Unable to configure handler 'debug.log'. "
+            "Check that the user running debusine-admin has access to the"
+            " file \"/var/log/debusine/server/debug.log\".\n",
+            result.stderr,
+        )
+        self.assertEqual(result.returncode, 3)
 
     def assert_create_work_request(self, *, task_data, expected_status):
         """

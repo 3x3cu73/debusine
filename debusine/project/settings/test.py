@@ -12,5 +12,10 @@ MIDDLEWARE = defaults.MIDDLEWARE
 
 TEST_NON_SERIALIZED_APPS = ['django.contrib.contenttypes']
 
+# Some checks need to know if we are running tests or not
+# Test run with DEBUG=False but it is allowed, for example, to use
+# the default SECRET_KEY during tests
+TEST_MODE = True
+
 # When running the test suite, enable all apps so that we have all the models
 INSTALLED_APPS.extend([])

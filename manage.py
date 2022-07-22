@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2019 The Debusine Developers
+# Copyright 2019, 2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,6 +12,7 @@
 """Django's command-line utility for administrative tasks."""
 import os
 import sys
+from django.core.exceptions import ImproperlyConfigured
 
 
 def main():
@@ -24,7 +25,22 @@ def main():
             "available on your PYTHONPATH environment variable? Did you "
             "forget to activate a virtual environment?"
         ) from exc
-    execute_from_command_line(sys.argv)
+    try:
+        execute_from_command_line(sys.argv)
+    except ImproperlyConfigured as exc:
+        print("Improperly configured error:", exc, file=sys.stderr)
+        sys.exit(3)
+    except ValueError as exc:
+        if isinstance(exc.__cause__, PermissionError):
+            filename = exc.__cause__.filename or "Unknown"
+            print(
+                f"Permission error: {exc}. Check that the user running "
+                f'debusine-admin has access to the file "{filename}".',
+                file=sys.stderr,
+            )
+            sys.exit(3)
+        else:
+            raise
 
 
 if __name__ == '__main__':

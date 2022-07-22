@@ -135,12 +135,8 @@ STATICFILES_FINDERS = [
     # 'django.contrib.staticfiles.finders.DefaultStorageFinder',
 ]
 
-# Make this unique, and don't share it with anybody.
-try:
-    with open('/var/lib/debusine/server/key', 'r') as f:
-        SECRET_KEY = f.read().strip()
-except IOError:
-    SECRET_KEY = 'i77$9ld7x1%h1&_xpdjwy7i-jjaox@-ybtpe#g&8gw@yl4-1%&'
+# Overriden in production.py by content of /var/lib/debusine/server/key
+SECRET_KEY = "default:i77$9ld7x1%h1&_xpdjwy7i-jjaox@-ybtpe#g&8gw@yl4-1%&"
 
 # Templating rules
 TEMPLATES = [
