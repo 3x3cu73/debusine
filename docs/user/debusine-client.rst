@@ -57,7 +57,7 @@ To submit a work request:
 
      .. code-block:: console
 
-       $ cat > work-request-hello.debusine << END
+      $ cat > work-request-hello.debusine << END
       build_components:
       - any
       - all
@@ -65,11 +65,24 @@ To submit a work request:
       host_architecture: amd64
       input:
         source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
-      # sbuild_options:
-      # - --post-build-commands=/bin/cp %SBUILD_CHANGES "{changes_path}"
       END
 
-     As seen (commented in the YAML) it is possible to add options to the sbuild command.
+     It is possible to add sbuild options. For example, to add
+     ``post-build-commands`` include the ``sbuild_options`` section:
+
+     .. code-block:: console
+
+      $ cat > work-request-hello.debusine << END
+      build_components:
+      - any
+      - all
+      distribution: stable
+      host_architecture: amd64
+      input:
+        source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
+      sbuild_options:
+      - --post-build-commands=/bin/cp %SBUILD_CHANGES "{changes_path}"
+      END
 
   #. Submit the work request of type sbuild:
 
