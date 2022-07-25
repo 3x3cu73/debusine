@@ -248,11 +248,29 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         )
         self.assertEqual(self.stdout.getvalue(), expected)
 
-    def test_create_work_request_invalid_yaml(self):
-        """User inputs invalid YAML: Cli exits"""
+    def test_create_work_request_yaml_scanner_error_failed(self):
+        """User inputs invalid YAML (ScannerError): Cli exits."""
         mocked_sys_stdin = self.patch_sys_stdin_read()
         mocked_sys_stdin.return_value = (
             'test:\n  name: a-name\n    first-name: some first name'
+        )
+
+        cli = self.create_cli(['create-work-request', 'task-name'])
+        with self.assertRaisesSystemExit(3):
+            cli.execute()
+
+        self.assertRegex(self.stderr.getvalue(), '^Error parsing YAML:')
+        self.assertRegex(
+            self.stderr.getvalue(),
+            'Work request not created. Fix the task data YAML.\n$',
+        )
+
+    def test_create_work_request_yaml_parse_error_failed(self):
+        """User inputs invalid YAML (ParseError): Cli exits."""
+        mocked_sys_stdin = self.patch_sys_stdin_read()
+        mocked_sys_stdin.return_value = (
+            """input:\n  source_package_url: https://example.com\n"""
+            """ sbuild_options:\n - --post=some_command\n"""
         )
 
         cli = self.create_cli(['create-work-request', 'task-name'])

@@ -13,7 +13,7 @@ import argparse
 import sys
 
 import yaml
-from yaml.scanner import ScannerError
+from yaml import YAMLError
 
 from debusine.client import exceptions
 from debusine.client.config import ConfigHandler
@@ -127,7 +127,7 @@ class Cli:
 
         try:
             work_request.task_data = yaml.safe_load(task_data)
-        except ScannerError as err:
+        except YAMLError as err:
             self._fail(
                 f"Error parsing YAML: {err}",
                 summary="Work request not created. Fix the task data YAML.",
