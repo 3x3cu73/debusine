@@ -260,6 +260,10 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
             cli.execute()
 
         self.assertRegex(self.stderr.getvalue(), '^Error parsing YAML:')
+        self.assertRegex(
+            self.stderr.getvalue(),
+            'Work request not created. Fix the task data YAML.\n$',
+        )
 
     def test_api_call_or_fail_not_found(self):
         """_api_call_or_fail print error message for not found ane exit"""

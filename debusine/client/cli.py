@@ -107,8 +107,10 @@ class Cli:
         output = yaml.safe_dump(dictionary, sort_keys=False)
         self._stdout.write(output)
 
-    def _fail(self, message):
-        print(message, file=self._stderr)
+    def _fail(self, error, *, summary=None):
+        print(error, file=self._stderr)
+        if summary is not None:
+            print(summary, file=self._stderr)
         raise SystemExit(3)
 
     def _print_work_request_status(self, debusine, work_request_id):
@@ -126,8 +128,10 @@ class Cli:
         try:
             work_request.task_data = yaml.safe_load(task_data)
         except ScannerError as err:
-            self._fail(f'Error parsing YAML: {err}')
-
+            self._fail(
+                f"Error parsing YAML: {err}",
+                summary="Work request not created. Fix the task data YAML.",
+            )
         try:
             work_request_created = self._api_call_or_fail(
                 debusine.work_request_create, work_request
