@@ -172,17 +172,30 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
     @responses.activate
     def test_api_request_raise_debusine_error(self):
         """Raise DebusineError: server returned HTTP 400 and an error message"""
+        detail = "Invalid task_name"
+        errors = {"field": "invalid value"}
+
         responses.add(
             responses.GET,
             self.api_test_url,
-            json={'detail': 'Invalid task_name'},
+            json={
+                "title": "Cannot update task",
+                "detail": detail,
+                "errors": errors,
+            },
+            content_type="application/problem+json",
             status=requests.codes.bad_request,
         )
         debusine = Debusine(self.api_test_url, 'token-for-debian')
-        with self.assertRaisesRegex(
-            exceptions.DebusineError, '^Invalid task_name$'
-        ):
+        with self.assertRaises(exceptions.DebusineError) as debusine_error:
             debusine._api_request('GET', self.api_test_url, WorkRequest)
+
+        exception = debusine_error.exception
+
+        self.assertEqual(
+            exception.problem,
+            {"title": "Cannot update task", "detail": detail, "errors": errors},
+        )
 
     @responses.activate
     def test_api_request_raise_unexpected_response_400_no_error_msg(self):
@@ -239,52 +252,44 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
     @responses.activate
     def test_debusine_error_details_combinations_everything(self):
         """Test combinations of status and body for _debusine_error_details"""
-        json_with_error_message = {'detail': 'error message'}
-        json_without_error_message = {'foo': 'bar'}
+        json_with_error_message = {'title': 'error message'}
         no_json = 'There is no JSON'
+
+        content_type_problem = 'application/problem+json'
+        content_type_not_problem = 'application/json'
 
         all_tests = [
             {
-                'status': requests.codes.teapot,
+                'body': json_with_error_message,
+                'expected': json_with_error_message,
+                'content_type': content_type_problem,
+            },
+            {
                 'body': json_with_error_message,
                 'expected': None,
+                'content_type': content_type_not_problem,
             },
             {
-                'status': requests.codes.bad_request,
-                'body': json_with_error_message,
-                'expected': 'error message',
-            },
-            {
-                'status': requests.codes.bad_request,
-                'body': json_without_error_message,
-                'expected': None,
-            },
-            {
-                'status': requests.codes.bad_request,
                 'body': no_json,
                 'expected': None,
+                'content_type': content_type_problem,
             },
             {
-                'status': requests.codes.unauthorized,
                 'body': json_with_error_message,
-                'expected': 'error message',
-            },
-            {
-                'status': requests.codes.unauthorized,
-                'body': json_without_error_message,
                 'expected': None,
+                'content_type': content_type_not_problem,
             },
             {
-                'status': requests.codes.unauthorized,
                 'body': no_json,
                 'expected': None,
+                'content_type': content_type_problem,
             },
         ]
 
         for test in all_tests:
             with self.subTest(test=test):
                 responses.reset()
-                kwargs = {'status': test['status']}
+                kwargs = {'content_type': test['content_type']}
 
                 if isinstance(test['body'], dict):
                     kwargs['json'] = test['body']
@@ -294,7 +299,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
                 responses.add(responses.GET, self.api_test_url, **kwargs)
                 response = requests.get(self.api_test_url)
 
-                error = Debusine._debusine_error_detail(response)
+                error = Debusine._debusine_problem(response)
 
                 self.assertEqual(error, test['expected'])
 

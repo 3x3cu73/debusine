@@ -137,7 +137,7 @@ class Cli:
                 debusine.work_request_create, work_request
             )
         except DebusineError as err:
-            output = {'result': 'failure', 'message': str(err)}
+            output = {"result": "failure", "error": err.asdict()}
         else:
             output = {
                 'result': 'success',

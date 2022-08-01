@@ -36,7 +36,7 @@ from debusine.server.views import (
 from debusine.test import TestHelpersMixin
 
 
-class RegisterViewTests(TestCase):
+class RegisterViewTests(TestHelpersMixin, TestCase):
     """Tests for the RegisterView class."""
 
     def test_create_token_and_worker(self):
@@ -94,7 +94,9 @@ class RegisterViewTests(TestCase):
 
         response = self.client.post(reverse('api:register'), data)
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertResponseProblem(response, "Cannot deserialize worker")
+        self.assertIsInstance(response.data["validation_errors"], dict)
+
         self.assertFalse(Worker.objects.filter(name='worker-lan').exists())
 
 
@@ -388,15 +390,10 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         }
         response = self.post_work_request_create(work_request_serialized)
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-
-        self.assertIn('detail', response.json())
-
-        # There might be other tasks loaded (besides sbuild):
-        self.assertRegex(
-            response.json()['detail'],
-            '^Task name "bad-name" not registered. '
-            'Available task names: .*sbuild.*$',
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: not registered task name",
+            '^Task name: "bad-name". Registered task names: .*sbuild.*$',
         )
 
     def test_post_work_request_too_many_fields(self):
@@ -408,10 +405,8 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         }
         response = self.post_work_request_create(work_request_serialized)
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(
-            response.json(), {'non_field_errors': ['Invalid fields: result']}
-        )
+        self.assertResponseProblem(response, "Cannot deserialize work request")
+        self.assertIsInstance(response.json()["validation_errors"], dict)
 
 
 class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
@@ -484,11 +479,11 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
             content_type="application/json",
         )
 
-        self.assertEqual(
-            response.json(), {'detail': 'Work request id not found'}
+        self.assertResponseProblem(
+            response,
+            "Work request not found",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_update_failure_invalid_result(self):
         """Assert Worker get HTTP 400 and error for invalid result field"""
@@ -505,11 +500,10 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
             content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(
-            response.json(),
-            {'result': ['"something not recognised" is not a valid choice.']},
+        self.assertResponseProblem(
+            response, "Cannot change work request as completed"
         )
+        self.assertIsInstance(response.data["validation_errors"], dict)
 
     def test_unauthorized(self):
         """Assert worker cannot modify a task of another worker"""
@@ -534,11 +528,11 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
             HTTP_TOKEN=self.worker.token.key,
         )
 
-        self.assertEqual(
-            response.json(),
-            {'detail': 'Invalid worker to update the WorkRequest.'},
+        self.assertResponseProblem(
+            response,
+            "Invalid worker to update the work request",
+            status_code=status.HTTP_401_UNAUTHORIZED,
         )
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
 
 class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):

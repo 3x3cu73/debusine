@@ -46,3 +46,11 @@ class DebusineError(Exception):
 
     The message is in the JSON content in "detail"
     """
+
+    def __init__(self, problem: dict):
+        """Initialize the exception."""
+        self.problem = problem
+
+    def asdict(self):
+        """Return the DebusineError as dictionary."""
+        return self.problem

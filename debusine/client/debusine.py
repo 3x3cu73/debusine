@@ -114,7 +114,7 @@ class Debusine:
             raise exceptions.ClientForbiddenError(
                 f"HTTP 403. Token ({self.api_token}) is invalid or disabled"
             )
-        elif error := self._debusine_error_detail(response):
+        elif error := self._debusine_problem(response):
             raise exceptions.DebusineError(error)
         else:
             raise exceptions.UnexpectedResponseError(
@@ -139,22 +139,14 @@ class Debusine:
         )
 
     @staticmethod
-    def _debusine_error_detail(response) -> Optional[str]:
-        """
-        Return the string with a debusine error detail or None
-
-        Only for the HTTP methods that might return JSON with detail
-        (400 and 401)
-        """
-        if (
-            response.status_code == requests.codes.bad_request
-            or response.status_code == requests.codes.unauthorized
-        ):
+    def _debusine_problem(response) -> Optional[dict]:
+        """If response is an application/problem+json returns the body JSON."""
+        if response.headers["content-type"] == "application/problem+json":
             try:
                 content = response.json()
             except json.JSONDecodeError:
                 return None
 
-            return content.get('detail', None)
+            return content
 
         return None

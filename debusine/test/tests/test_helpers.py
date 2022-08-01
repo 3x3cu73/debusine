@@ -17,6 +17,9 @@ import requests
 
 import responses
 
+from rest_framework import status
+from rest_framework.response import Response
+
 from debusine.test import TestHelpersMixin
 
 
@@ -223,3 +226,75 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
             ), self.assertLogsContains('The wanted message'):
                 logging.warning('Unrelated message')
                 raise SystemExit(3)
+
+    def test_assertResponseProblem_valid(self):
+        """assertResponseProblem() does not raise any exception."""
+        problem = {
+            "title": "Invalid task name",
+            "detail": "Task name sbuild unrecognised",
+        }
+        response = Response(
+            problem,
+            status=status.HTTP_400_BAD_REQUEST,
+            content_type="application/problem+json",
+        )
+
+        self.assertResponseProblem(
+            response, problem["title"], "Task name .* unrecognised"
+        )
+
+    def test_assertResponseProblem_assertions(self):
+        """Exercise all the checks done by assertResponseProblem()."""
+        data = {"title": "The title", "detail": "The detail"}
+        status_400 = status.HTTP_400_BAD_REQUEST
+        status_content = {
+            "status": status_400,
+            "content_type": "application/problem+json",
+        }
+
+        params = [
+            {
+                "response": Response({}, status.HTTP_200_OK),
+                "assert_params": ["title", "detail"],
+                "expected_regex": "response status 200 != 400",
+            },
+            {
+                "response": Response(status=status_400, content_type="html"),
+                "assert_params": ["title", "detail"],
+                "expected_regex": r"application/problem\+json",
+            },
+            {
+                "response": Response({"detail": "detail"}, **status_content),
+                "assert_params": ["Something", "The detail"],
+                "expected_regex": '"title" not found in response',
+            },
+            {
+                "response": Response(data, **status_content),
+                "assert_params": ["Another title", "A detail"],
+                "expected_regex": "title",
+            },
+            {
+                "response": Response(data, **status_content),
+                "assert_params": [data["title"]],
+                "expected_regex": '"detail" is in the response',
+            },
+            {
+                "response": Response({"title": "title"}, **status_content),
+                "assert_params": ["title", "detail"],
+                "expected_regex": '"detail" not found in response',
+            },
+            {
+                "response": Response(data, **status_content),
+                "assert_params": [data["title"], "two"],
+                "expected_regex": "Detail regexp",
+            },
+        ]
+
+        for param in params:
+            with self.subTest():
+                with self.assertRaisesRegex(
+                    self.failureException, param["expected_regex"]
+                ):
+                    self.assertResponseProblem(
+                        param["response"], *param["assert_params"]
+                    )

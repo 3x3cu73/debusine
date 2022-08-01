@@ -14,6 +14,8 @@ import tempfile
 from configparser import ConfigParser
 from unittest.util import safe_repr
 
+import requests
+
 import responses
 
 
@@ -136,6 +138,61 @@ class BaseTestHelpersMixin:
                 raise exc
 
         failure_exception_if_needed(logs, message, expected_count)
+
+    def assertResponseProblem(
+        self,
+        response,
+        title,
+        detail_pattern=None,
+        status_code=requests.codes.bad_request,
+    ):
+        """
+        Assert that response is a valid application/problem+json.
+
+        Assert that the content_type is application/problem+json and the
+        title exist and matches title.
+
+        :param status_code: assert response.status_code == status_code
+        :param title: exact match with response.data["title"]
+        :param detail_pattern: if not None: assertRegex with
+           response.data["detail"]. If None checks that response.data does not
+           contain "detail".
+        """
+        self.assertEqual(
+            response.status_code,
+            status_code,
+            f"response status {response.status_code} != {status_code}",
+        )
+        self.assertEqual(
+            response.content_type,
+            "application/problem+json",
+            f'content_type {response.content_type} != '
+            f'"application/problem+json"',
+        )
+
+        self.assertIn("title", response.data, '"title" not found in response')
+
+        response_title = response.data["title"]
+        self.assertEqual(
+            response_title, title, f'title "{response_title}" != "{title}"'
+        )
+
+        if detail_pattern is not None:
+            self.assertIn(
+                "detail", response.data, '"detail" not found in response'
+            )
+
+            response_detail = response.data["detail"]
+            self.assertRegex(
+                response_detail,
+                detail_pattern,
+                f'Detail regexp "{detail_pattern}" did not '
+                f'match "{response_detail}"',
+            )
+        else:
+            self.assertNotIn(
+                "detail", response.data, '"detail" is in the response'
+            )
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

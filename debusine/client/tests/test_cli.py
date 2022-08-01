@@ -233,7 +233,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         """Cli parse the CLI and stdin to create a WorkRequest bad task_name"""
         mocked_work_request_create = self.patch_work_request_create()
         mocked_work_request_create.side_effect = DebusineError(
-            'invalid task-name'
+            {"title": "invalid task-name"}
         )
 
         self.patch_sys_stdin_read()
@@ -243,7 +243,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         cli.execute()
 
         expected = yaml.safe_dump(
-            {'result': 'failure', 'message': 'invalid task-name'},
+            {"result": "failure", "error": {"title": "invalid task-name"}},
             sort_keys=False,
         )
         self.assertEqual(self.stdout.getvalue(), expected)

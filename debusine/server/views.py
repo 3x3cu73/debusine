@@ -28,6 +28,41 @@ from debusine.tasks import Task
 logger = logging.getLogger(__name__)
 
 
+class ProblemResponse(Response):
+    """
+    Holds a title and other optional fields to return problems to the client.
+
+    Follows RFC7807 (https://www.rfc-editor.org/rfc/rfc7807#section-6.1)
+    """
+
+    def __init__(
+        self,
+        title,
+        detail=None,
+        validation_errors=None,
+        status_code=status.HTTP_400_BAD_REQUEST,
+    ):
+        """
+        Initialize object.
+
+        :param title: included in the response data.
+        :param detail: if not None, included in the response data.
+        :param validation_errors: if not None, included in the response data.
+        :param status_code: HTTP status code for the response.
+        """
+        data = {"title": title}
+
+        if detail is not None:
+            data["detail"] = detail
+
+        if validation_errors is not None:
+            data["validation_errors"] = validation_errors
+
+        super().__init__(
+            data, status_code, content_type="application/problem+json"
+        )
+
+
 class IsTokenAuthenticated(BasePermission):
     """Allows access only to requests with a valid Token"""
 
@@ -78,8 +113,9 @@ class RegisterView(views.APIView):
         worker_register = WorkerRegisterSerializer(data=request.data)
 
         if not worker_register.is_valid():
-            return Response(
-                worker_register.errors, status=status.HTTP_400_BAD_REQUEST
+            return ProblemResponse(
+                "Cannot deserialize worker",
+                validation_errors=worker_register.errors,
             )
 
         token_key = worker_register.validated_data['token']
@@ -142,25 +178,41 @@ class WorkRequestView(views.APIView):
 
     def post(self, request):
         """Create a new work request"""
+        token_key = request.headers["token"]
+
         work_request_deserialized = WorkRequestSerializer(
             data=request.data, only_fields=['task_name', 'task_data']
         )
 
         if not work_request_deserialized.is_valid():
-            return Response(
-                work_request_deserialized.errors,
-                status=status.HTTP_400_BAD_REQUEST,
+            errors = work_request_deserialized.errors
+
+            logger.debug(
+                "Error creating work request (token key: %s). "
+                "Could not be deserialized: %s",
+                token_key,
+                errors,
+            )
+
+            return ProblemResponse(
+                "Cannot deserialize work request", validation_errors=errors
             )
 
         task_name = request.data['task_name']
 
         if not Task.is_valid_task_name(task_name):
             valid_task_names = ', '.join(Task.task_names())
-            content = {
-                'detail': f'Task name "{task_name}" not registered. '
-                f'Available task names: {valid_task_names}'
-            }
-            return Response(content, status=status.HTTP_400_BAD_REQUEST)
+            logger.debug(
+                "Error creating work request (token key: %s). "
+                "Non-registered task name: %s",
+                token_key,
+                task_name,
+            )
+            return ProblemResponse(
+                "Cannot create work request: not registered task name",
+                detail=f'Task name: "{task_name}". '
+                f"Registered task names: {valid_task_names}",
+            )
 
         task_data = request.data['task_data']
         w = WorkRequest.objects.create(task_name=task_name, task_data=task_data)
@@ -180,16 +232,16 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
     permission_classes = [IsWorkerAuthenticated]
 
     def put(self, request, work_request_id: int):
-        """Mark a task as completed"""
+        """Mark a work request as completed"""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
         try:
             work_request = WorkRequest.objects.get(pk=work_request_id)
         except WorkRequest.DoesNotExist:
-            return Response(
-                {'detail': 'Work request id not found'},
-                status=status.HTTP_404_NOT_FOUND,
+            return ProblemResponse(
+                "Work request not found",
+                status_code=status.HTTP_404_NOT_FOUND,
             )
 
         if work_request.worker == worker:
@@ -204,11 +256,15 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
                 content = None
                 status_code = status.HTTP_200_OK
             else:
-                content = work_request_completed_serializer.errors
-                status_code = status.HTTP_400_BAD_REQUEST
+                return ProblemResponse(
+                    "Cannot change work request as completed",
+                    validation_errors=work_request_completed_serializer.errors,
+                )
         else:
-            content = {'detail': 'Invalid worker to update the WorkRequest.'}
-            status_code = status.HTTP_401_UNAUTHORIZED
+            return ProblemResponse(
+                "Invalid worker to update the work request",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
 
         return Response(content, status=status_code)
 
