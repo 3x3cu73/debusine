@@ -29,7 +29,7 @@ class Noop(Task):
     }
 
     def __init__(self):
-        """Initialize the noop task"""
+        """Initialize the noop task."""
         super().__init__()
 
     def execute(self):

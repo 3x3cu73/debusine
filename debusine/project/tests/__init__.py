@@ -7,4 +7,4 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Settings module unit tests for debusine"""
+"""Settings module unit tests for debusine."""

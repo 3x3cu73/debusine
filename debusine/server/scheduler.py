@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Schedule WorkRequests to Workers"""
+"""Schedule WorkRequests to Workers."""
 import logging
 from typing import List, Optional
 
@@ -40,13 +40,14 @@ def _possible_to_schedule_for_worker(worker):
 
 @transaction.atomic()
 def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
-    """Schedule a new work request for the worker
+    """
+    Schedule a new work request for the worker.
 
     :param worker: the worker that needs a new work request to be
       assigned.
     :return: The assigned work request. None if no suitable work request could
       be found.
-    :rtype: Optional[WorkRequest]
+    :rtype: Optional[WorkRequest].
     """
     if not _possible_to_schedule_for_worker(worker):
         return
@@ -97,12 +98,13 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
 
 
 def schedule() -> List[WorkRequest]:
-    """Try to assign work requests to free workers.
+    """
+    Try to assign work requests to free workers.
 
     The function loops over workers that have no work request assigned
     and tries to assign them new work requests.
 
-    :return: the list of work requests that got assigned
+    :return: the list of work requests that got assigned.
     """
     available_workers = Worker.objects.waiting_for_work_request()
 

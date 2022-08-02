@@ -30,7 +30,7 @@ class Command(DebusineBaseCommand):
         parser.add_argument('token', help='Token key to modify')
 
     def handle(self, *args, **options):
-        """Enable or disable the token"""
+        """Enable or disable the token."""
         token = Token.objects.get_token_or_none(options['token'])
 
         if token is None:

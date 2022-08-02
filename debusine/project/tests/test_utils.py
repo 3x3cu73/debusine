@@ -6,7 +6,7 @@
 #  distribution. No part of Debusine, including this file, may be copied,
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
-"""Unit tests for functions in debusine.utils"""
+"""Unit tests for functions in debusine.utils."""
 import os
 import tempfile
 from pathlib import Path
@@ -18,7 +18,7 @@ from debusine.project import utils
 
 
 class UtilsTests(TestCase):
-    """Tests for functions in defaults.py"""
+    """Tests for functions in defaults.py."""
 
     SECRET_KEY = "this-is-a-secret-key"
 

@@ -6,25 +6,25 @@
 #  distribution. No part of Debusine, including this file, may be copied,
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
-"""Unit tests for the noop task"""
+"""Unit tests for the noop task."""
 from unittest import TestCase
 
 from debusine.tasks.noop import Noop
 
 
 class NoopTaskTests(TestCase):
-    """Test the noop task"""
+    """Test the noop task."""
 
     def setUp(self):
-        """Initialize test"""
+        """Initialize test."""
         self._noop = Noop()
 
     def test_execute_true(self):
-        """Assert execute() return True (result is True)"""
+        """Assert execute() return True (result is True)."""
         self._noop.configure({'result': True})
         self.assertTrue(self._noop.execute())
 
     def test_execute_false(self):
-        """Assert execute() return False (result is False)"""
+        """Assert execute() return False (result is False)."""
         self._noop.configure({'result': False})
         self.assertFalse(self._noop.execute())

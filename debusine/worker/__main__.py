@@ -19,7 +19,7 @@ from debusine.worker.config import ConfigHandler
 
 
 def main(argv):
-    """Run the debusine-worker command (main entry-point)"""
+    """Run the debusine-worker command (main entry-point)."""
     config_paths = ', '.join(ConfigHandler.default_directories)
     parser = argparse.ArgumentParser(
         prog='debusine-worker',
@@ -52,7 +52,7 @@ def main(argv):
 
 
 def entry_point():  # pragma: no cover
-    """Entry point for the packaging"""
+    """Entry point for the packaging."""
     main(sys.argv[1:])
 
 

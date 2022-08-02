@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""URLs for the server application - API"""
+"""URLs for the server application - API."""
 
 from django.urls import path
 

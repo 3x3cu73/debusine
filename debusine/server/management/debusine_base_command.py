@@ -15,10 +15,10 @@ from django.db.utils import DatabaseError
 
 
 class DebusineBaseCommand(BaseCommand):
-    """Extend Django Base Command with functionality used by Debusine"""
+    """Extend Django Base Command with functionality used by Debusine."""
 
     def __init__(self, *args, **kwargs):
-        """Initialize object"""
+        """Initialize object."""
         signal.signal(signal.SIGINT, self.exit_handler)
         signal.signal(signal.SIGTERM, self.exit_handler)
 

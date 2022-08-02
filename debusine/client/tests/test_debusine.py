@@ -22,10 +22,10 @@ from debusine.test import TestHelpersMixin
 
 
 class DebusineTests(TestHelpersMixin, unittest.TestCase):
-    """Tests for the Debusine class"""
+    """Tests for the Debusine class."""
 
     def setUp(self) -> None:
-        """Initialize tests"""
+        """Initialize tests."""
         self.api_url = "https://debusine.debian.org/api"
         self.api_test_url = f"{self.api_url}/1.0/test-endpoint"
 
@@ -37,9 +37,9 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     def responses_add_test_endpoint(self, status):
         """
-        Add a response (requests.get() will receive this response)
+        Add a response (requests.get() will receive this response).
 
-        Used for testing the debusine API client low level methods
+        Used for testing the debusine API client low level methods.
         """
         responses.add(
             responses.GET,
@@ -50,7 +50,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_work_request_status(self):
-        """Debusine.work_request_status returns the status of a work request"""
+        """Debusine.work_request_status returns the status of a work request."""
         responses.add(
             responses.GET,
             f'{self.api_url}/1.0/work-request/10/',
@@ -68,7 +68,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_work_request_create_success(self):
-        """Post a new work request"""
+        """Post a new work request."""
         responses.add(
             responses.POST,
             f'{self.api_url}/1.0/work-request/',
@@ -91,7 +91,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_not_found_raise_exception(self):
-        """Raise WorkRequestNotFound if the request returns 404"""
+        """Raise WorkRequestNotFound if the request returns 404."""
         self.responses_add_test_endpoint(status=requests.codes.not_found)
         debusine = Debusine(self.api_url, 'token-for-debian')
         with self.assertRaises(exceptions.NotFoundError):
@@ -101,7 +101,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_returns_not_json_raise_exception(self):
-        """Raise UnexpectedResponseError if body is not a valid JSON"""
+        """Raise UnexpectedResponseError if body is not a valid JSON."""
         responses.add(
             responses.GET,
             self.api_test_url,
@@ -118,7 +118,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_raise_client_connection_error(self):
-        """Raise ClientConnectionError for RequestException/ConnectionError"""
+        """Raise ClientConnectionError for RequestException/ConnectionError."""
         debusine = Debusine(self.api_url, 'token-for-debian')
 
         for exception in (
@@ -140,7 +140,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_raise_unexpected_error(self):
-        """Raise UnexpectedResponseError for unexpected status code"""
+        """Raise UnexpectedResponseError for unexpected status code."""
         self.responses_add_test_endpoint(status=requests.codes.teapot)
         debusine = Debusine(self.api_test_url, 'token-for-debian')
         with self.assertRaisesRegex(
@@ -154,7 +154,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_raise_token_disabled_error(self):
-        """Raise TokenDisabledError: server returned HTTP 403"""
+        """Raise TokenDisabledError: server returned HTTP 403."""
         responses.add(
             responses.GET,
             self.api_test_url,
@@ -171,7 +171,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_raise_debusine_error(self):
-        """Raise DebusineError: server returned HTTP 400 and an error message"""
+        """Raise DebusineError: server returned HTTP 400 and error message."""
         detail = "Invalid task_name"
         errors = {"field": "invalid value"}
 
@@ -199,7 +199,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_raise_unexpected_response_400_no_error_msg(self):
-        """Raise UnexpectedError: server returned HTTP 400 and no error msg"""
+        """Raise UnexpectedError: server returned HTTP 400 and no error msg."""
         responses.add(
             responses.GET,
             self.api_test_url,
@@ -216,7 +216,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_raise_unexpected_response_400_no_json(self):
-        """Raise UnexpectedError: server returned HTTP 400 and no JSON"""
+        """Raise UnexpectedError: server returned HTTP 400 and no JSON."""
         responses.add(
             responses.GET,
             self.api_test_url,
@@ -233,7 +233,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_api_request_submit_data(self):
-        """Data is submitted to the server in a POST request"""
+        """Data is submitted to the server in a POST request."""
         responses.add(
             responses.POST,
             self.api_test_url,
@@ -251,7 +251,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_debusine_error_details_combinations_everything(self):
-        """Test combinations of status and body for _debusine_error_details"""
+        """Test combinations of status and body for _debusine_error_details."""
         json_with_error_message = {'title': 'error message'}
         no_json = 'There is no JSON'
 
@@ -304,7 +304,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
                 self.assertEqual(error, test['expected'])
 
     def test_api_request_get_with_body_raise_value_error(self):
-        """Raise ValueError if passing a body for the GET method"""
+        """Raise ValueError if passing a body for the GET method."""
         debusine = Debusine(self.api_test_url, 'token-for-debian')
         with self.assertRaisesRegex(
             ValueError, '^data argument not allowed with HTTP GET$'
@@ -314,7 +314,7 @@ class DebusineTests(TestHelpersMixin, unittest.TestCase):
             )
 
     def test_api_request_only_valid_methods(self):
-        """Raise ValueError if the method is not recognized"""
+        """Raise ValueError if the method is not recognized."""
         debusine = Debusine(self.api_test_url, 'token-for-debian')
         with self.assertRaisesRegex(
             ValueError, '^Method must be one of: GET, POST$'

@@ -25,10 +25,10 @@ from debusine.server.serializers import (
 
 
 class WorkRequestSerializerTests(TestCase):
-    """Tests for WorkRequestSerializer"""
+    """Tests for WorkRequestSerializer."""
 
     def setUp(self):
-        """Initialize test"""
+        """Initialize test."""
         token = Token.objects.create()
 
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
@@ -46,7 +46,7 @@ class WorkRequestSerializerTests(TestCase):
         self.work_request_serializer = WorkRequestSerializer(self.work_request)
 
     def test_expected_fields(self):
-        """Serializer returns the expected fields"""
+        """Serializer returns the expected fields."""
         self.assertEqual(
             set(self.work_request_serializer.data.keys()),
             {
@@ -66,7 +66,7 @@ class WorkRequestSerializerTests(TestCase):
     def assert_is_valid(
         self, data, only_fields, is_valid_expected, errors=None
     ):
-        """Validate data using only_fields and expects is_valid_expected"""
+        """Validate data using only_fields and expects is_valid_expected."""
         work_request_serializer = WorkRequestSerializer(
             data=data, only_fields=only_fields
         )
@@ -76,7 +76,7 @@ class WorkRequestSerializerTests(TestCase):
             self.assertEqual(work_request_serializer.errors, errors)
 
     def test_validate_only_fields_invalid(self):
-        """Use only_fields with an extra field"""
+        """Use only_fields with an extra field."""
         data = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
@@ -94,12 +94,12 @@ class WorkRequestSerializerTests(TestCase):
         self.assert_is_valid(data, ['task_name', 'task_data'], False, errors)
 
     def test_validate_only_fields_valid(self):
-        """Use only_fields with an extra field in data"""
+        """Use only_fields with an extra field in data."""
         data = {'task_name': 'sbuild', 'task_data': {'foo': 'bar'}}
         self.assert_is_valid(data, ['task_name', 'task_data'], True)
 
     def test_validate_without_only_fields(self):
-        """is_valid() return True: not using only_fields"""
+        """is_valid() return True: not using only_fields."""
         data = {'task_name': 'sbuild'}
         self.assert_is_valid(data, None, True)
 
@@ -116,10 +116,10 @@ class WorkerRegisterSerializerTests(TestCase):
 
 
 class WorkRequestCompletedSerializerTests(TestCase):
-    """Test for WorkRequestCompletedSerializer class"""
+    """Test for WorkRequestCompletedSerializer class."""
 
     def test_accept_success(self):
-        """Serializer accept {"result": "success" }"""
+        """Serializer accept {"result": "success" }."""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={'result': 'success'}
         )
@@ -130,7 +130,7 @@ class WorkRequestCompletedSerializerTests(TestCase):
         )
 
     def test_not_accept_unknown_result(self):
-        """Serializer does not accept unrecognised result"""
+        """Serializer does not accept unrecognised result."""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={'result': 'something'}
         )

@@ -86,7 +86,7 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
         self.assertTrue(Worker.objects.filter(name='worker-lan-2').exists())
 
     def test_invalid_data(self):
-        """Request is refused if we have bad data"""
+        """Request is refused if we have bad data."""
         data = {
             'token': secrets.token_hex(128),  # Too long
             'fqdn': 'worker.lan',
@@ -101,12 +101,12 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
 
 
 class WorkRequestMixin:
-    """Helper methods for tests with WorkRequest as response"""
+    """Helper methods for tests with WorkRequest as response."""
 
     def check_response_for_work_request(
         self, response: HttpResponse, work_request: WorkRequest
     ):
-        """Ensure the json data corresponds to the supplied work request"""
+        """Ensure the json data corresponds to the supplied work request."""
 
         def _timestamp(ts):
             if ts is None:
@@ -131,16 +131,16 @@ class WorkRequestMixin:
 
 
 class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
-    """Tests for WorkRequestView"""
+    """Tests for WorkRequestView."""
 
     def setUp(self):
-        """Set up common data"""
+        """Set up common data."""
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", self.create_token_enabled()
         )
 
     def create_work_request(self, status, created_at):
-        """Return a new work_request as specified by the parameters"""
+        """Return a new work_request as specified by the parameters."""
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
         work_request = WorkRequest.objects.create(
@@ -157,14 +157,14 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         return work_request
 
     def test_check_permissions(self):
-        """Only authenticated requests are processed by the view"""
+        """Only authenticated requests are processed by the view."""
         self.assertIn(
             IsWorkerAuthenticated,
             GetNextWorkRequestView.permission_classes,
         )
 
     def test_get_running_work_request(self):
-        """Assert worker can get a WorkRequest"""
+        """Assert worker can get a WorkRequest."""
         # Create WorkRequest pending
         self.create_work_request(
             WorkRequest.Statuses.PENDING,
@@ -188,7 +188,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         self.check_response_for_work_request(response, work_request_running)
 
     def test_get_work_request_change_status(self):
-        """Get a WorkRequest change the status to running"""
+        """Get a WorkRequest change the status to running."""
         work_request = self.create_work_request(
             WorkRequest.Statuses.PENDING,
             datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
@@ -209,7 +209,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
 
     def test_get_older_pending(self):
-        """View return the older pending work request"""
+        """View return the older pending work request."""
         # Create WorkRequest pending
         work_request_pending_01 = self.create_work_request(
             WorkRequest.Statuses.PENDING,
@@ -250,7 +250,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         self.check_response_for_work_request(response, work_request_pending_02)
 
     def test_get_no_work_request(self):
-        """Assert debusine sends HTTP 204 when nothing assigned to the Worker"""
+        """Assert debusine sends HTTP 204 when nothing assigned to Worker."""
         response = self.client.get(
             reverse('api:work-request-get-next'),
             HTTP_TOKEN=self.worker.token.key,
@@ -259,7 +259,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
 
     def test_authentication_credentials_not_provided(self):
-        """Assert Token is required to use the endpoint"""
+        """Assert Token is required to use the endpoint."""
         # This is to double-check that IsWorkerAuthenticated (inclusion
         # is verified in test_check_permissions) is returning what it should do.
         # All the views with IsWorkerAuthenticated behave the same way
@@ -273,10 +273,10 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
 
 
 class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
-    """Tests for WorkRequestView class"""
+    """Tests for WorkRequestView class."""
 
     def setUp(self):
-        """Set up common data"""
+        """Set up common data."""
         self.worker_01 = Worker.objects.create_with_fqdn(
             "worker-01", self.create_token_enabled()
         )
@@ -296,7 +296,7 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         self.token = self.create_token_enabled()
 
     def post_work_request_create(self, work_request_serialized) -> Response:
-        """Post work_request to the endpoint api:work-request-create"""
+        """Post work_request to the endpoint api:work-request-create."""
         response = self.client.post(
             reverse('api:work-request-create'),
             data=work_request_serialized,
@@ -307,14 +307,14 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         return response
 
     def test_check_permissions(self):
-        """Only authenticated requests are processed by the view"""
+        """Only authenticated requests are processed by the view."""
         self.assertIn(
             IsTokenAuthenticated,
             WorkRequestView.permission_classes,
         )
 
     def test_get_work_request_success(self):
-        """Return HTTP 200 and the correct information for the WorkRequest"""
+        """Return HTTP 200 and the correct information for the WorkRequest."""
         response = self.client.get(
             reverse(
                 'api:work-request-detail',
@@ -327,7 +327,7 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         self.check_response_for_work_request(response, self.work_request_01)
 
     def test_get_work_request_not_found(self):
-        """Return HTTP 404 if the WorkRequest id does not exist"""
+        """Return HTTP 404 if the WorkRequest id does not exist."""
         max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
         response = self.client.get(
             reverse(
@@ -343,7 +343,7 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_post_success(self):
-        """Client POST a WorkRequest and it gets created"""
+        """Client POST a WorkRequest and it gets created."""
 
         def mark_running():
             work_request = WorkRequest.objects.latest('created_at')
@@ -383,7 +383,7 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_post_task_name_invalid(self):
-        """Client POST a WorkRequest its task_name is invalid"""
+        """Client POST a WorkRequest its task_name is invalid."""
         work_request_serialized = {
             'task_name': 'bad-name',
             'task_data': {'foo': 'bar'},
@@ -397,7 +397,7 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         )
 
     def test_post_work_request_too_many_fields(self):
-        """Post request with too many fields: returns HTTP 400 and error"""
+        """Post request with too many fields: returns HTTP 400 and error."""
         work_request_serialized = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
@@ -410,10 +410,10 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
 
 
 class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
-    """Tests for UpdateWorkRequestAsCompleted class"""
+    """Tests for UpdateWorkRequestAsCompleted class."""
 
     def setUp(self):
-        """Set up common data"""
+        """Set up common data."""
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", self.create_token_enabled()
         )
@@ -428,14 +428,14 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
         )
 
     def test_check_permissions(self):
-        """Only authenticated requests are processed by the view"""
+        """Only authenticated requests are processed by the view."""
         self.assertIn(
             IsWorkerAuthenticated,
             UpdateWorkRequestAsCompletedView.permission_classes,
         )
 
     def put_api_work_requested_completed(self, result):
-        """Assert Worker can update WorkRequest result to completed-success"""
+        """Assert Worker can update WorkRequest result to completed-success."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
 
@@ -458,15 +458,15 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
         self.assertEqual(self.work_request.result, result)
 
     def test_update_completed_result_is_success(self):
-        """Assert Worker can update WorkRequest result to completed-success"""
+        """Assert Worker can update WorkRequest result to completed-success."""
         self.put_api_work_requested_completed(WorkRequest.Results.SUCCESS)
 
     def test_update_completed_result_is_failure(self):
-        """Assert Worker can update WorkRequest result to completed-error"""
+        """Assert Worker can update WorkRequest result to completed-error."""
         self.put_api_work_requested_completed(WorkRequest.Results.ERROR)
 
     def test_update_work_request_id_not_found(self):
-        """Assert API returns HTTP 404 for a non-existing WorkRequest id"""
+        """Assert API returns HTTP 404 for a non-existing WorkRequest id."""
         max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
 
         response = self.client.put(
@@ -486,7 +486,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
         )
 
     def test_update_failure_invalid_result(self):
-        """Assert Worker get HTTP 400 and error for invalid result field"""
+        """Assert Worker get HTTP 400 and error for invalid result field."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
 
@@ -506,7 +506,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
         self.assertIsInstance(response.data["validation_errors"], dict)
 
     def test_unauthorized(self):
-        """Assert worker cannot modify a task of another worker"""
+        """Assert worker cannot modify a task of another worker."""
         another_worker = Worker.objects.create_with_fqdn(
             "another-worker-test", self.create_token_enabled()
         )
@@ -536,10 +536,10 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
 
 
 class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):
-    """Tests for DynamicMetadata"""
+    """Tests for DynamicMetadata."""
 
     def setUp(self):
-        """Set up common objects"""
+        """Set up common objects."""
         self.worker_01 = Worker.objects.create_with_fqdn(
             'worker-01-lan', self.create_token_enabled()
         )
@@ -548,14 +548,14 @@ class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):
         )
 
     def test_check_permissions(self):
-        """Only authenticated requests are processed by the view"""
+        """Only authenticated requests are processed by the view."""
         self.assertIn(
             IsWorkerAuthenticated,
             UpdateWorkerDynamicMetadataView.permission_classes,
         )
 
     def test_update_metadata_success(self):
-        """Worker's dynamic_metadata is updated"""
+        """Worker's dynamic_metadata is updated."""
         self.assertEqual(self.worker_01.dynamic_metadata, {})
         self.assertEqual(self.worker_02.dynamic_metadata, {})
 
@@ -581,15 +581,15 @@ class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):
 
 
 class IsWorkerAuthenticatedTests(TestCase, TestHelpersMixin):
-    """Tests for IsWorkerAuthenticated"""
+    """Tests for IsWorkerAuthenticated."""
 
     def setUp(self):
-        """Set up common objects"""
+        """Set up common objects."""
         self.is_worker_authenticated = IsWorkerAuthenticated()
         self.request = HttpRequest()
 
     def test_request_with_valid_token_worker_yes_permission(self):
-        """IsWorkerAuthenticated.has_permission() return True: valid token"""
+        """IsWorkerAuthenticated.has_permission() return True: valid token."""
         token = self.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
@@ -600,20 +600,24 @@ class IsWorkerAuthenticatedTests(TestCase, TestHelpersMixin):
         )
 
     def test_request_without_token_no_permission(self):
-        """IsWorkerAuthenticated.has_permission() return False: no token"""
+        """IsWorkerAuthenticated.has_permission() return False: no token."""
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
 
     def test_request_with_non_existing_token_no_permission(self):
-        """IsWorkerAuthenticated.has_permission() return False: invalid token"""
+        """
+        IsWorkerAuthenticated.has_permission() return False.
+
+        The token is invalid.
+        """
         self.request.META['HTTP_TOKEN'] = 'a-token-that-does-not-exist'
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
 
     def test_request_with_token_no_associated_worker_no_permission(self):
-        """IsWorkerAuthenticated.has_permission() return False: no worker"""
+        """IsWorkerAuthenticated.has_permission() return False: no worker."""
         token = self.create_token_enabled()
         self.request.META['HTTP_TOKEN'] = token.key
         self.assertFalse(
@@ -622,15 +626,15 @@ class IsWorkerAuthenticatedTests(TestCase, TestHelpersMixin):
 
 
 class IsTokenAuthenticatedTests(TestCase, TestHelpersMixin):
-    """Tests for IsTokenAuthenticated"""
+    """Tests for IsTokenAuthenticated."""
 
     def setUp(self):
-        """Set up common objects"""
+        """Set up common objects."""
         self.is_token_authenticated = IsTokenAuthenticated()
         self.request = HttpRequest()
 
     def test_request_with_valid_token_worker_yes_permission(self):
-        """IsTokenAuthenticated.has_permission() return True: valid token"""
+        """IsTokenAuthenticated.has_permission() return True: valid token."""
         token = self.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
@@ -641,20 +645,24 @@ class IsTokenAuthenticatedTests(TestCase, TestHelpersMixin):
         )
 
     def test_request_without_token_no_permission(self):
-        """IsTokenAuthenticated.has_permission() return False: no token"""
+        """IsTokenAuthenticated.has_permission() return False: no token."""
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )
 
     def test_request_with_non_existing_token_no_permission(self):
-        """IsTokenAuthenticated.has_permission() return False: invalid token"""
+        """IsTokenAuthenticated.has_permission() return False: invalid token."""
         self.request.META['HTTP_TOKEN'] = 'a-token-that-does-not-exist'
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )
 
     def test_request_with_disabled_token_no_permission(self):
-        """IsTokenAuthenticated.has_permission() return False: disabled token"""
+        """
+        IsTokenAuthenticated.has_permission() return False.
+
+        The token is disabled.
+        """
         token = Token.objects.create()
         self.request.META['HTTP_TOKEN'] = token.key
         self.assertFalse(

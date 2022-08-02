@@ -6,7 +6,7 @@
 #  distribution. No part of Debusine, including this file, may be copied,
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
-"""Common test-helper code involving django usage"""
+"""Common test-helper code involving django usage."""
 from debusine.db.models import Token
 
 
@@ -19,7 +19,7 @@ class DatabaseHelpersMixin:
     """
 
     def create_token_enabled(self):
-        """Return an enabled Token"""
+        """Return an enabled Token."""
         token = Token.objects.create()
         token.enable()
         return token

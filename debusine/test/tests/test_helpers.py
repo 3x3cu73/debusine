@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for debusine.tests.TestHelpersMixin"""
+"""Tests for debusine.tests.TestHelpersMixin."""
 import logging
 import os
 import unittest
@@ -24,10 +24,10 @@ from debusine.test import TestHelpersMixin
 
 
 class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
-    """Test assertDictContainsSubsetMixin"""
+    """Test assertDictContainsSubsetMixin."""
 
     def test_create_temp_config_directory(self):
-        """create_directory_with_configuration write the configuration"""
+        """create_directory_with_configuration write the configuration."""
         config = {
             'General': {'default-server': 'debian'},
             'server:debian': {
@@ -46,24 +46,24 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
         self.assertEqual(actual_config, expected_config)
 
     def test_assert_dict_contains_subset_raises_exception(self):
-        """Raise an exception (subset not in dictionary)"""
+        """Raise an exception (subset not in dictionary)."""
         expected_message = "{'b': 1} does not contain the subset {'a': 1}"
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assertDictContainsSubset({'b': 1}, {'a': 1})
 
     def test_assert_dict_use_error_msg(self):
-        """Raise exception using a specific error message"""
+        """Raise exception using a specific error message."""
         expected_message = 'Missing values'
 
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assertDictContainsSubset({}, {'a': 1}, expected_message)
 
     def test_assert_dict_contains_subset_does_not_raise_exception(self):
-        """Do not raise any exception (subset in dictionary)"""
+        """Do not raise any exception (subset in dictionary)."""
         self.assertDictContainsSubset({'a': 1, 'b': 2}, {'a': 1})
 
     def test_assert_dict_contains_subset_arg1_not_a_dictionary(self):
-        """Raise exception because of wrong type argument 1"""
+        """Raise exception because of wrong type argument 1."""
         expected_message = (
             "'a' is not an instance of <class 'dict'> : "
             "First argument is not a dictionary"
@@ -72,7 +72,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
             self.assertDictContainsSubset('a', {})
 
     def test_assert_dict_contains_subset_arg2_not_a_dictionary(self):
-        """Raise exception because of wrong type argument 2"""
+        """Raise exception because of wrong type argument 2."""
         expected_message = (
             "'b' is not an instance of <class 'dict'> : "
             "Second argument is not a dictionary"
@@ -81,7 +81,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
             self.assertDictContainsSubset({}, 'b')
 
     def test_assert_raises_system_exit_no_system_exit(self):
-        """Raise self.failureException because missing SystemExit"""
+        """Raise self.failureException because missing SystemExit."""
         expected_message = (
             r'SystemExit not raised : Did not raise '
             r'SystemExit with exit_code=\^3\$'
@@ -91,7 +91,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
                 pass
 
     def test_assert_raises_system_exit_unexpected_exit_code(self):
-        """Raise self.failureException because wrong exit_code in SystemExit"""
+        """Raise self.failureException because wrong exit_code in SystemExit."""
         expected_message = (
             r'\^3\$" does not match "7" : Did not raise '
             r'SystemExit with exit_code=\^3\$'
@@ -101,13 +101,13 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
                 raise SystemExit(7)
 
     def test_assert_raises_system_exit_success(self):
-        """Do not raise self.failureException: expected SystemExit is raised"""
+        """Do not raise self.failureException: expected SystemExit is raised."""
         with self.assertRaisesSystemExit(3):
             raise SystemExit(3)
 
     @responses.activate
     def test_assert_token_key_included_in_all_requests(self):
-        """Do not raise any exception (all requests had the token key)"""
+        """Do not raise any exception (all requests had the token key)."""
         responses.add(
             responses.GET,
             'https://example.net/something',
@@ -124,7 +124,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_assert_token_key_included_in_all_requests_raise_missing(self):
-        """Raise exception because token not included in the request"""
+        """Raise exception because token not included in the request."""
         responses.add(
             responses.GET,
             'https://example.net/something',
@@ -142,7 +142,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
 
     @responses.activate
     def test_assert_token_key_included_in_all_requests_raise_mismatch(self):
-        """Raise exception because token mismatch included in the request"""
+        """Raise exception because token mismatch included in the request."""
         responses.add(
             responses.GET,
             'https://example.net/something',
@@ -165,17 +165,17 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
             self.assert_token_key_included_in_all_requests(token)
 
     def test_create_enabled_token(self):
-        """create_token_enabled() returns a token that is enabled"""
+        """create_token_enabled() returns a token that is enabled."""
         token = self.create_token_enabled()
         self.assertTrue(token.enabled)
 
     def test_assertLogsContains_log_found(self):
-        """assertLogsContains() does not raise self.failureException"""
+        """assertLogsContains() does not raise self.failureException."""
         with self.assertLogsContains('required-log'):
             logging.warning('required-log')
 
     def test_assertLogsContains_log_expected_count_wrong(self):
-        """assertLogsContains() raise self.failureException (wrong count)"""
+        """assertLogsContains() raise self.failureException (wrong count)."""
         expected_message = (
             '^Expected: "required-log"\n'
             'Actual: "WARNING:root:required-log"\n'
@@ -187,7 +187,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
                 logging.warning('required-log')
 
     def test_assertLogsContains_log_expected_not_found(self):
-        """assertLogsContains() raise self.failureException (wrong count)"""
+        """assertLogsContains() raise self.failureException (wrong count)."""
         expected_message = (
             '^Expected: "required-log"\n'
             'Actual: "WARNING:root:some-log"\n'
@@ -199,7 +199,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
                 logging.warning('some-log')
 
     def test_assertLogsContains_log_expected_not_found_wrong_level(self):
-        """assertLogsContains() raise self.failureException (wrong level)"""
+        """assertLogsContains() raise self.failureException (wrong level)."""
         expected_message = (
             'no logs of level WARNING or higher triggered on root'
         )
@@ -210,7 +210,7 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
 
     def test_assertLogsContains_log_not_found_in_raise_exception(self):
         """
-        assertLogsContains() raise self.failureException
+        assertLogsContains() raise self.failureException.
 
         It handles raised exceptions in the context code.
         """

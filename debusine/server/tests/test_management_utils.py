@@ -27,7 +27,7 @@ class UtilsTests(TestCase):
         self.assertEqual(utils.value_or_dash(None), "-")
 
     def test_isoformat_datetime(self):
-        """Assert isoformat(dt) returns a formatted datetime"""
+        """Assert isoformat(dt) returns a formatted datetime."""
         dt = datetime.datetime(2022, 7, 4, 12, 2, 43)
         self.assertEqual(utils.datetime_to_isoformat(dt), "2022-07-04T12:02:43")
 

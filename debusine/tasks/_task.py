@@ -27,12 +27,12 @@ import jsonschema
 
 
 class TaskConfigError(Exception):
-    """Halt the task due to invalid configuration"""
+    """Halt the task due to invalid configuration."""
 
 
 class Task:
     """
-    Base class for tasks
+    Base class for tasks.
 
     A Task object serves two purpose: encapsulating the logic of what
     needs to be done to execute the task (cf :py:meth:`configure`
@@ -55,9 +55,10 @@ class Task:
     _sub_tasks = {}
 
     def __init_subclass__(cls, **kwargs):
-        """Register the subclass into Task._sub_tasks
+        """
+        Register the subclass into Task._sub_tasks.
 
-        Used by Task.class_from_name() to return the class given the name
+        Used by Task.class_from_name() to return the class given the name.
         """
         super().__init_subclass__(**kwargs)
 
@@ -74,7 +75,7 @@ class Task:
         cls._sub_tasks[sub_task_name_lowercase] = cls
 
     def __init__(self):
-        """Initialise the task"""
+        """Initialise the task."""
         #: Validated task data submitted through :py:meth:`configure`.
         self.data = None
         #: The name of the task. It is computed by :py:meth:`__init__` by
@@ -89,7 +90,8 @@ class Task:
         return f"{self.name}:{text}"
 
     def analyze_worker(self) -> dict:
-        """Return dynamic metadata about the current worker.
+        """
+        Return dynamic metadata about the current worker.
 
         This method is called on the worker to collect information about the
         worker. The information is stored as a set of key-value pairs in a
@@ -107,8 +109,8 @@ class Task:
         you should use key names obtained with
         ``self.prefix_with_task_name(...)``.
 
-        :return: a dictionary describing the worker
-        :rtype: dict
+        :return: a dictionary describing the worker.
+        :rtype: dict.
         """
         version_key_name = self.prefix_with_task_name("version")
         return {
@@ -118,7 +120,7 @@ class Task:
     @classmethod
     def analyze_worker_all_tasks(cls):
         """
-        Return dictionary with metadata for each task in Task._sub_tasks
+        Return dictionary with metadata for each task in Task._sub_tasks.
 
         Subclasses of Task get registered in Task._sub_tasks. Return
         a dictionary with the metadata of each of the subtasks.
@@ -159,8 +161,8 @@ class Task:
         :param dict worker_metadata: The metadata collected from the worker by
             running :py:meth:`analyze_worker` on all the tasks on the worker
             under consideration.
-        :return: the boolean result of the check
-        :rtype: bool
+        :return: the boolean result of the check.
+        :rtype: bool.
         """
         version_key_name = self.prefix_with_task_name("version")
 
@@ -170,7 +172,8 @@ class Task:
         return True
 
     def configure(self, task_data):
-        """Configure the task with the supplied ``task_data``.
+        """
+        Configure the task with the supplied ``task_data``.
 
         The supplied data is first validated against the JSON
         schema defined in the TASK_DATA_SCHEMA class attribute.
@@ -205,8 +208,8 @@ class Task:
         the parameters of the task let you anticipate that it has no chance of
         completing successfully.
 
-        :return: True to indicate success, False for a failure
-        :rtype: bool
+        :return: True to indicate success, False for a failure.
+        :rtype: bool.
         :raises TaskConfigError: if the parameters of the work request are
             incompatible with the worker.
         """
@@ -214,7 +217,8 @@ class Task:
 
     @staticmethod
     def class_from_name(sub_task_class_name: str) -> Type["Task"]:
-        """Return class for :param sub_task_class_name (case-insensitive)
+        """
+        Return class for :param sub_task_class_name (case-insensitive).
 
         __init_subclass__() registers Task subclasses' into Task._sub_tasks.
         """
@@ -229,10 +233,10 @@ class Task:
 
     @staticmethod
     def is_valid_task_name(task_name) -> bool:
-        """Return True if task_name is registered (its class is imported)"""
+        """Return True if task_name is registered (its class is imported)."""
         return task_name.lower() in Task._sub_tasks
 
     @staticmethod
     def task_names() -> List[str]:
-        """Return list of sub-task names"""
+        """Return list of sub-task names."""
         return sorted(Task._sub_tasks)

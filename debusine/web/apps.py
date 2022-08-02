@@ -7,12 +7,12 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Django Application Configuration for the artifacts application"""
+"""Django Application Configuration for the artifacts application."""
 
 from django.apps import AppConfig
 
 
 class WebConfig(AppConfig):
-    """Django's AppConfig for the web application"""
+    """Django's AppConfig for the web application."""
 
     name = 'debusine.web'

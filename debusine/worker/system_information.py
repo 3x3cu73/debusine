@@ -7,16 +7,16 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Functions to get system information"""
+"""Functions to get system information."""
 
 import psutil
 
 
 def total_physical_memory():
-    """Return bytes of RAM memory in system"""
+    """Return bytes of RAM memory in system."""
     return psutil.virtual_memory().total
 
 
 def cpu_count():
-    """Return number of CPUs in the system"""
+    """Return number of CPUs in the system."""
     return psutil.cpu_count()

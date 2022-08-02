@@ -6,7 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Debusine server controller"""
+"""Debusine server controller."""
 
 import logging
 import re
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 class DebusineServer:
-    """Interacts with the debusine-server: execute debusine-admin commands"""
+    """Interacts with the debusine-server: execute debusine-admin commands."""
 
     @staticmethod
     def wait_for_server_ready():
@@ -47,7 +47,7 @@ class DebusineServer:
     def execute_command(
         command, *args, user=Configuration.DEBUSINE_SERVER_USER
     ):
-        """Execute a debusine server management command"""
+        """Execute a debusine server management command."""
         cmd = ["debusine-admin"] + [command] + [*args]
         result = common.run_as(user, cmd)
 
@@ -56,7 +56,7 @@ class DebusineServer:
     @classmethod
     def verify_worker(cls, token, connected, enabled, list_workers=None):
         """
-        Return True if list_workers has token with the specified state
+        Return True if list_workers has token with the specified state.
 
         :param token: token that is being verified
         :param connected: True if it is expected that the worker is connected
@@ -94,7 +94,7 @@ class DebusineServer:
 
     @classmethod
     def wait_for_worker_connected(cls, token):
-        """Wait up to 15 seconds for the worker to be connected"""
+        """Wait up to 15 seconds for the worker to be connected."""
 
         def token_is_connected():
             return cls.verify_worker(token, connected=True, enabled=True)

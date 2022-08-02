@@ -15,10 +15,10 @@ from debusine.client.models import WorkRequest
 
 
 class WorkRequestTests(TestCase):
-    """Tests for WorkRequest"""
+    """Tests for WorkRequest."""
 
     def create_work_request(self):
-        """Return a new WorkRequest"""
+        """Return a new WorkRequest."""
         return WorkRequest(
             id=5,
             task_name='sbuild',
@@ -32,7 +32,7 @@ class WorkRequestTests(TestCase):
         )
 
     def test_work_request__str__(self):
-        """__str__() return WorkRequest: {_id}"""
+        """__str__() return WorkRequest: {_id}."""
         work_request = self.create_work_request()
 
         self.assertEqual(str(work_request), 'WorkRequest: 5')

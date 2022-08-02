@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """
-Debusine tasks
+Debusine tasks.
 
 Import this module using for example:
 from debusine.tasks import Task, TaskConfigError

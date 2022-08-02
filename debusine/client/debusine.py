@@ -10,7 +10,7 @@
 # contained in the LICENSE file.
 
 """
-Debusine: Interacts with debusine server
+Debusine: Interacts with debusine server.
 
 Debusine fetches information, submit work requests and other operations.
 """
@@ -27,26 +27,26 @@ from debusine.client.models import WorkRequest
 
 
 class Debusine:
-    """Class to interact with debusine server"""
+    """Class to interact with debusine server."""
 
     API_VERSION = '1.0'
 
     def __init__(self, api_url, api_token=None):
         """
-        Initialize client
+        Initialize client.
 
-        :param api_url: URL for the debusine server
-        :param api_token: optional token to be used for the calls
+        :param api_url: URL for the debusine server.
+        :param api_token: optional token to be used for the calls.
         """
         self.api_url = api_url.rstrip('/')
         self.api_token = api_token
 
     def work_request_status(self, work_request_id) -> WorkRequest:
         """
-        Fetch work_request_status for work_request_id
+        Fetch work_request_status for work_request_id.
 
-        :param work_request_id: id to fetch the status of
-        :raises many:   see _api_request method documentation
+        :param work_request_id: id to fetch the status of.
+        :raises many:   see _api_request method documentation.
         """
         url = (
             f'{self.api_url}/{self.API_VERSION}/work-request/'
@@ -57,23 +57,23 @@ class Debusine:
 
     def _api_request(self, method, url, expected_class, data=None):
         """
-        Request to the server
+        Request to the server.
 
-        :param method: HTTP method (GET, POST, ...)
-        :param url: URL to make the request to
-        :param expected_class: expected object class that the server
+        :param method: HTTP method (GET, POST, ...).
+        :param url: URL to make the request to.
+        :param expected_class: expected object class that the server.
           will return. Used to deserialize the response and return an object
-        :return: an object of the expected_class
+        :return: an object of the expected_class.
         :raises exceptions.UnexpectedResponseError: the server didn't return
-          a valid JSON
+          a valid JSON.
         :raises exceptions.WorkRequestNotFound: the server could not find the
-          work request
+          work request.
         :raises exceptions.ClientConnectionError: the client could not connect
-          to the server
-        :raises ValueError: invalid options passed
-        :raises exceptions.ClientForbiddenError: the server returned HTTP 403
+          to the server.
+        :raises ValueError: invalid options passed.
+        :raises exceptions.ClientForbiddenError: the server returned HTTP 403.
         :raises DebusineError: the server returned HTTP 400. Contains the
-          detail message
+          detail message.
         """
         method_to_func = {
             'GET': requests.get,
@@ -124,10 +124,10 @@ class Debusine:
 
     def work_request_create(self, work_request: WorkRequest):
         """
-        Create a work request (via POST /work-request/)
+        Create a work request (via POST /work-request/).
 
-        :return: WorkRequest returned by the server
-        :raises: see _api_request method documentation
+        :return: WorkRequest returned by the server.
+        :raises: see _api_request method documentation.
         """
         url = f'{self.api_url}/{self.API_VERSION}/work-request/'
 

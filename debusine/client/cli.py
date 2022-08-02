@@ -33,7 +33,7 @@ class Cli:
     """
 
     def __init__(self, argv, stdout=sys.stdout, stderr=sys.stderr):
-        """Initialize object"""
+        """Initialize object."""
         self._argv = argv
         self._stdout = stdout
         self._stderr = stderr
@@ -43,7 +43,7 @@ class Cli:
         raise SystemExit(0)
 
     def _parse_args(self):
-        """Parse argv and store results in self.args"""
+        """Parse argv and store results in self.args."""
         parser = argparse.ArgumentParser(
             prog='debusine',
             description='Interacts with a debusine server.',
@@ -86,7 +86,7 @@ class Cli:
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self):
-        """Return the debusine object matching the command line parameters"""
+        """Return the debusine object matching the command line parameters."""
         configuration = ConfigHandler(
             server_name=self.args.server,
             config_file_path=self.args.config_file,
@@ -99,7 +99,7 @@ class Cli:
         )
 
     def execute(self):
-        """Execute the command requested by the user"""
+        """Execute the command requested by the user."""
         signal.signal(signal.SIGINT, self._exit)
         signal.signal(signal.SIGTERM, self._exit)
 
@@ -117,7 +117,7 @@ class Cli:
             pass  # Can never be reached
 
     def _print_yaml(self, dictionary):
-        """Print dictionary to stdout as yaml"""
+        """Print dictionary to stdout as yaml."""
         output = yaml.safe_dump(dictionary, sort_keys=False)
         self._stdout.write(output)
 
@@ -128,7 +128,7 @@ class Cli:
         raise SystemExit(3)
 
     def _print_work_request_status(self, debusine, work_request_id):
-        """Print the task status for work_request_id"""
+        """Print the task status for work_request_id."""
         result = self._api_call_or_fail(
             debusine.work_request_status, work_request_id
         )
@@ -162,13 +162,14 @@ class Cli:
         self._print_yaml(output)
 
     def _api_call_or_fail(self, method, *args, **kwargs):
-        """Call method with args and kwargs
+        """
+        Call method with args and kwargs.
 
-        :raises: exceptions.NotFoundError: server returned 404
-        :raises: UnexpectedResponseError: e.g. invalid JSON
-        :raises: ClientConnectionError: e.g. cannot connect to the server
+        :raises: exceptions.NotFoundError: server returned 404.
+        :raises: UnexpectedResponseError: e.g. invalid JSON.
+        :raises: ClientConnectionError: e.g. cannot connect to the server.
         :raises: DebusineError (via method() call) when debusine server
-          reports an error
+          reports an error.
         """
         try:
             result = method(*args, **kwargs)

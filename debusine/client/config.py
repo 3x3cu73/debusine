@@ -14,7 +14,8 @@ from pathlib import Path
 
 
 class ConfigHandler(ConfigParser):
-    """ConfigHandler for the configuration (.ini file) of the Debusine client.
+    """
+    ConfigHandler for the configuration (.ini file) of the Debusine client.
 
     If the configuration file is not valid it writes an error message
     to stderr and aborts.
@@ -51,7 +52,7 @@ class ConfigHandler(ConfigParser):
 
     def server_configuration(self):
         """
-        Return the server configuration
+        Return the server configuration.
 
         Uses the server specified in the __init__() or the default server
         in the configuration file.
@@ -64,12 +65,12 @@ class ConfigHandler(ConfigParser):
         return self._server_configuration(server_name)
 
     def _fail(self, message):
-        """Write message to self._stderr and aborts with exit code 3"""
+        """Write message to self._stderr and aborts with exit code 3."""
         self._stderr.write(message + "\n")
         raise SystemExit(3)
 
     def _default_server_name(self):
-        """Return default server name or aborts"""
+        """Return default server name or aborts."""
         if 'General' not in self:
             self._fail(
                 f'[General] section and default-server key must exist '
@@ -87,7 +88,7 @@ class ConfigHandler(ConfigParser):
         return self['General']['default-server']
 
     def _server_configuration(self, server_name):
-        """Return configuration for server_name or aborts"""
+        """Return configuration for server_name or aborts."""
         section_name = f'server:{server_name}'
 
         if section_name not in self:
@@ -104,7 +105,7 @@ class ConfigHandler(ConfigParser):
     def _ensure_server_configuration(
         self, server_configuration, server_section_name
     ):
-        """Check the keys for server_section_name. Aborts if there are errors"""
+        """Check keys for server_section_name. Aborts if there are errors."""
         keys = ('url', 'token')
 
         missing_keys = keys - server_configuration.keys()

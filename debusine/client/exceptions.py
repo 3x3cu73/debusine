@@ -7,12 +7,12 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Exceptions used by debusine.client"""
+"""Exceptions used by debusine.client."""
 
 
 class NotFoundError(Exception):
     """
-    Raised if the server returns 404
+    Raised if the server returns 404.
 
     The reason is probably that the queried item cannot be found. It could
     also be that the client requested a non-existing URL. Check message for
@@ -22,14 +22,14 @@ class NotFoundError(Exception):
 
 class UnexpectedResponseError(Exception):
     """
-    Raised if the client received an unexpected response from the server
+    Raised if the client received an unexpected response from the server.
 
     It could be a non-expected status code, the response is not JSON, etc.
     """
 
 
 class ClientForbiddenError(Exception):
-    """Raise if the server return 403 to a client"""
+    """Raise if the server return 403 to a client."""
 
 
 class ClientConnectionError(Exception):
@@ -42,9 +42,9 @@ class TokenDisabledError(Exception):
 
 class DebusineError(Exception):
     """
-    Raised when the debusine server returns HTTP 400 with a message
+    Raised when the debusine server returns HTTP 400 with a message.
 
-    The message is in the JSON content in "detail"
+    The message is in the JSON content in "detail".
     """
 
     def __init__(self, problem: dict):

@@ -78,12 +78,12 @@ class ConfigHandler(ConfigParser):
     @property
     def token(self):
         """
-        Return cached token or read it from the file
+        Return cached token or read it from the file.
 
         When accessing the file checks that the permissions are correct.
 
         :raises SystemExit: if the permissions are too open or the file is not
-          accessible
+          accessible.
         """
         if self._token is not None:
             return self._token
@@ -117,24 +117,24 @@ class ConfigHandler(ConfigParser):
 
     @property
     def log_file(self):
-        """Return the log-file to use or None"""
+        """Return the log-file to use or None."""
         return self._get_section_key('General', 'log-file', required=False)
 
     @property
     def log_level(self):
-        """Return the log-level or None"""
+        """Return the log-level or None."""
         return self._get_section_key('General', 'log-level', required=False)
 
     def _get_section_key(self, section, key, *, required=True):
         """
-        Return value for the key in section
+        Return value for the key in section.
 
-        :param section: name of the section
-        :param key: key to retrieve
+        :param section: name of the section.
+        :param key: key to retrieve.
         :param required: if it is True, if section or key does not exist
-          it logs an error and exits
+          it logs an error and exits.
         :raises SystemExit: via self._fail() if a required section or key
-          is not found in the configuration file
+          is not found in the configuration file.
         """
         try:
             value = self.get(section, key)

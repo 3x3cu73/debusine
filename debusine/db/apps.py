@@ -7,12 +7,12 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Django Application Configuration for the db application"""
+"""Django Application Configuration for the db application."""
 
 from django.apps import AppConfig
 
 
 class DbConfig(AppConfig):
-    """Django's AppConfig for the db application"""
+    """Django's AppConfig for the db application."""
 
     name = 'debusine.db'

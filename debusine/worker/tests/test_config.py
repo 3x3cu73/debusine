@@ -180,7 +180,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
 
     def test_token_strip_new_line(self):
         """
-        ConfigHandler.token returns the token without a new line
+        ConfigHandler.token returns the token without a new line.
 
         If the token file had a newline after the token: it's stripped.
         """
@@ -239,7 +239,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
                 config.token
 
     def test_token_is_cached(self):
-        """ConfigHandler.token caches the result"""
+        """ConfigHandler.token caches the result."""
         token = 'a84b92e3c3379733bf0d2b25700c4c'
 
         with self._temporary_directory_with_token_file(token) as temp_directory:
@@ -256,7 +256,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
             self.assertEqual(config.token, token)
 
     def test_write_token_clean_cache(self):
-        """ConfigHandler.write_token clears ConfigHandler.token cache"""
+        """ConfigHandler.write_token clears ConfigHandler.token cache."""
         token = 'a84b92e3c3379733bf0d2b25700c4c'
 
         with self._temporary_directory_with_token_file(token) as temp_directory:
@@ -317,7 +317,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
             config.write_token('some-random-token')
 
     def _mock_config_handle_property(self, property_to_mock):
-        """Return a PropertyMock attached to ConfigHandler class"""
+        """Return a PropertyMock attached to ConfigHandler class."""
         # Attach mock to the property as described in https://docs.python.org/3/library/unittest.mock.html#unittest.mock.PropertyMock  # noqa: E501
         old_property = getattr(ConfigHandler, property_to_mock)
         mocked_property = PropertyMock()
@@ -328,11 +328,11 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
 
     def test_validate_config_or_fail(self):
         """
-        validate_config_or_fail() access Config.debusine_url and .token
+        validate_config_or_fail() access Config.debusine_url and .token.
 
         There are separate tests for the behaviour accessing the properties
-         (to call Config._fail). Not re-implemented in this test to avoid
-         repetition
+        (to call Config._fail). Not re-implemented in this test to avoid
+        repetition.
         """
         with self._temporary_config_directory() as temp_directory:
             config = ConfigHandler(directories=[temp_directory])
@@ -346,13 +346,13 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
             debusine_url.assert_called_once_with()
 
     def test_etc_config_lower_priority(self):
-        """/etc/debusine/worker is the last directory to use for config"""
+        """/etc/debusine/worker is the last directory to use for config."""
         self.assertEqual(
             ConfigHandler.default_directories[-1], '/etc/debusine/worker'
         )
 
     def test_config_ini_cannot_be_read(self):
-        """File config.ini in configuration directory cannot be read: fails"""
+        """File config.ini in configuration directory cannot be read: fails."""
         with self._temporary_config_directory() as temp_directory:
             config_ini = Path(temp_directory) / 'config.ini'
             os.unlink(config_ini)

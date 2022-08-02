@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine websocket URLs Configuration"""
+"""debusine websocket URLs Configuration."""
 
 import os
 

@@ -20,7 +20,7 @@ from debusine.tasks import Task, TaskConfigError
 
 
 class Sbuild(Task):
-    """Task implementing a Debian package build with sbuild"""
+    """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {
@@ -53,14 +53,14 @@ class Sbuild(Task):
     }
 
     def __init__(self):
-        """Initialize the sbuild task"""
+        """Initialize the sbuild task."""
         super().__init__()
         self.chroots = None
         self.builder = "sbuild"
 
     @property
     def chroot_name(self) -> str:
-        """Build name of required chroot"""
+        """Build name of required chroot."""
         return "%s-%s" % (
             self.data["distribution"],
             self.data["host_architecture"],
@@ -75,7 +75,7 @@ class Sbuild(Task):
         )
 
     def analyze_worker(self):
-        """Report metadata for this task on this worker"""
+        """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
         self._update_chroots_list()
@@ -125,7 +125,7 @@ class Sbuild(Task):
                 self.chroots.append(line[7:-7])
 
     def _verify_distribution(self):
-        """Verify a suitable schroot exists"""
+        """Verify a suitable schroot exists."""
         self._update_chroots_list()
 
         if not self.chroots:
@@ -139,7 +139,7 @@ class Sbuild(Task):
         return False
 
     def configure(self, task_data):
-        """Handle sbuild-specific configuration"""
+        """Handle sbuild-specific configuration."""
         super().configure(task_data)
 
         # Handle default values
@@ -147,7 +147,7 @@ class Sbuild(Task):
         self.data.setdefault("sbuild_options", [])
 
     def _cmdline(self):
-        """Build the sbuild command line (idempotent)"""
+        """Build the sbuild command line (idempotent)."""
         cmd = [
             self.builder,
             "--no-clean",
@@ -172,9 +172,10 @@ class Sbuild(Task):
         return cmd
 
     def execute(self):
-        """Call sbuild with the right options
+        """
+        Call sbuild with the right options.
 
-        :raises: TaskConfigError
+        :raises: TaskConfigError.
         """
         if not self._verify_distribution():
             raise TaskConfigError(

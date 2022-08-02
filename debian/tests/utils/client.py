@@ -6,7 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Debusine client controller"""
+"""Debusine client controller."""
 
 import logging
 
@@ -19,12 +19,12 @@ logger = logging.getLogger(__name__)
 
 
 class Client:
-    """Manage debusine Client"""
+    """Manage debusine Client."""
 
     @staticmethod
     def execute_command(command, *args, stdin=None):
         """
-        Execute a debusine client command
+        Execute a debusine client command.
 
         :return: dictionary with the YAML-parsed standard output of the command
         """
@@ -37,7 +37,7 @@ class Client:
 
     @classmethod
     def wait_for_work_request(cls, work_request_id, field, expected):
-        """Wait for a work request to have expected in field"""
+        """Wait for a work request to have expected in field."""
 
         def finished():
             result = cls.execute_command('work-request-status', work_request_id)

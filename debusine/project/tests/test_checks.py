@@ -20,7 +20,7 @@ from debusine.project import checks
 
 
 class ChecksTests(TestCase):
-    """Tests for functions in checks.py"""
+    """Tests for functions in checks.py."""
 
     def create_temporary_directory(self):
         """Create and return a temporary directory. Schedules deletion."""

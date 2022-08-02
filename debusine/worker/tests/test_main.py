@@ -17,7 +17,7 @@ from debusine.worker.__main__ import main
 
 
 class MainTests(TestHelpersMixin, TestCase):
-    """Tests for __main__ (Worker's CLI launcher)"""
+    """Tests for __main__ (Worker's CLI launcher)."""
 
     DEFAULT_ARGV = ['--log-file', '/dev/null']
 
@@ -44,7 +44,7 @@ class MainTests(TestHelpersMixin, TestCase):
         self.addCleanup(config_handler_patcher.stop)
 
     def patch_worker_main(self):
-        """Patch and return mock for Worker.main()"""
+        """Patch and return mock for Worker.main()."""
         patch = mock.patch("debusine.worker.__main__.Worker.main")
         main_mocked = patch.start()
         self.addCleanup(patch.stop)
@@ -52,7 +52,7 @@ class MainTests(TestHelpersMixin, TestCase):
         return main_mocked
 
     def test_main_entry_point(self):
-        """Worker's main entry point calls Worker().main()"""
+        """Worker's main entry point calls Worker().main()."""
         mocked_main = self.patch_worker_main()
 
         main(self.DEFAULT_ARGV)
@@ -61,7 +61,7 @@ class MainTests(TestHelpersMixin, TestCase):
         self.config_handler_mocked.assert_called()
 
     def patch_worker(self):
-        """Patch Worker class and returns its mock"""
+        """Patch Worker class and returns its mock."""
         patch = mock.patch("debusine.worker.__main__.Worker")
         worker_mocked = patch.start()
         self.addCleanup(patch.stop)

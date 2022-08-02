@@ -143,7 +143,7 @@ class Worker:
             self._aiohttp_client_session = aiohttp.ClientSession()
 
     async def main(self):
-        """Run the worker"""
+        """Run the worker."""
         signal.signal(signal.SIGINT, self._signal_int_term_handler)
         signal.signal(signal.SIGTERM, self._signal_int_term_handler)
 
@@ -155,7 +155,7 @@ class Worker:
         raise SystemExit(0)
 
     async def close(self):
-        """Close the AioHTTP session"""
+        """Close the AioHTTP session."""
         if self._aiohttp_client_session is not None:
             await self._aiohttp_client_session.close()
 
@@ -169,9 +169,9 @@ class Worker:
 
     def _make_http_request(self, method, path, *args, **kwargs):
         """
-        Make an HTTP request to the debusine server
+        Make an HTTP request to the debusine server.
 
-        Include the token if available in self._config.token
+        Include the token if available in self._config.token.
         """
         self._ensure_has_session()
 
@@ -245,7 +245,8 @@ class Worker:
         await asyncio.sleep(delay)
 
     async def connect(self):
-        """Connect (registering if needed) to the debusine server.
+        """
+        Connect (registering if needed) to the debusine server.
 
         Uses the URL for debusine server from the configuration file.
         """
@@ -390,7 +391,7 @@ class Worker:
         return False
 
     async def _request_work_request(self):
-        """Request a work request and returns it"""
+        """Request a work request and returns it."""
         work_request = await self._get(
             '/api/1.0/work-request/get-next-for-worker/'
         )
@@ -414,7 +415,7 @@ class Worker:
 
     @staticmethod
     def _system_metadata():
-        """Return system metadata such as CPU count or physical memory"""
+        """Return system metadata such as CPU count or physical memory."""
         cpu_count = system_information.cpu_count()
         total_physical_memory = system_information.total_physical_memory()
 
@@ -500,5 +501,5 @@ class Worker:
 
     @staticmethod
     def log_forced_exit(signum):
-        """Log a forced exit"""
+        """Log a forced exit."""
         return logging.info('Terminated with signal %s', signum)

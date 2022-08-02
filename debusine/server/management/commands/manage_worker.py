@@ -30,7 +30,7 @@ class Command(DebusineBaseCommand):
         parser.add_argument('worker', help='Name of the worker to modify')
 
     def handle(self, *args, **options):
-        """Enable or disable the worker"""
+        """Enable or disable the worker."""
         worker = Worker.objects.get_worker_or_none(options['worker'])
 
         if worker is None:

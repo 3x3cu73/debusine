@@ -213,7 +213,7 @@ class TokenTests(TestCase):
         self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
 
     def test_enable(self):
-        """enable() enables the token"""
+        """enable() enables the token."""
         token = Token.objects.create()
 
         # Assert the default is disabled tokens
@@ -225,7 +225,7 @@ class TokenTests(TestCase):
         self.assertTrue(token.enabled)
 
     def test_disable(self):
-        """disable() disables the token"""
+        """disable() disables the token."""
         token = Token.objects.create(enabled=True)
 
         token.disable()
@@ -303,7 +303,7 @@ class WorkerManagerTests(TestCase):
 
         self.assertQuerysetEqual(Worker.objects.connected(), [worker_connected])
 
-    def test_waiting_for_waiting_for_work_request(self):
+    def test_waiting_for_work_request(self):
         """Test WorkerManager.waiting_for_work_request() return a Worker."""
         worker = Worker.objects.create_with_fqdn(
             'worker-a', Token.objects.create(enabled=True)
@@ -363,7 +363,8 @@ class WorkerManagerTests(TestCase):
         self.assertIsNotNone(worker.pk)
 
     def test_create_with_fqdn_duplicate_fqdn(self):
-        """WorkerManager.create_with_fqdn() return a worker.
+        """
+        WorkerManager.create_with_fqdn() return a worker.
 
         The name ends with -2 because 'connected-worker' is already used.
         """
@@ -381,25 +382,25 @@ class WorkerManagerTests(TestCase):
         self.assertIsNotNone(worker.pk)
 
     def test_slugify_with_suffix_counter_1(self):
-        """WorkerManager._generate_unique_name does not append '-1'"""
+        """WorkerManager._generate_unique_name does not append '-1'."""
         self.assertEqual(
             WorkerManager._generate_unique_name('worker.lan', 1), 'worker-lan'
         )
 
     def test_slugify_with_suffix_counter_3(self):
-        """WorkerManager._generate_unique_name appends '-3'"""
+        """WorkerManager._generate_unique_name appends '-3'."""
         self.assertEqual(
             WorkerManager._generate_unique_name('worker.lan', 3), 'worker-lan-3'
         )
 
     def test_get_worker_by_token_or_none_return_none(self):
-        """WorkerManager.get_worker_by_token_or_none() return None"""
+        """WorkerManager.get_worker_by_token_or_none() return None."""
         self.assertIsNone(
             Worker.objects.get_worker_by_token_key_or_none('non-existing-key')
         )
 
     def test_get_worker_by_token_or_none_return_worker(self):
-        """WorkerManager.get_worker_by_token_or_none() return the Worker"""
+        """WorkerManager.get_worker_by_token_or_none() return the Worker."""
         token = Token.objects.create()
 
         worker = Worker.objects.create_with_fqdn('worker-a', token)
@@ -409,7 +410,7 @@ class WorkerManagerTests(TestCase):
         )
 
     def test_get_worker_or_none_return_worker(self):
-        """WorkerManager.get_worker_or_none() return the Worker"""
+        """WorkerManager.get_worker_or_none() return the Worker."""
         token = Token.objects.create()
 
         worker = Worker.objects.create_with_fqdn('worker-a', token)
@@ -417,7 +418,7 @@ class WorkerManagerTests(TestCase):
         self.assertEqual(Worker.objects.get_worker_or_none('worker-a'), worker)
 
     def test_get_worker_or_none_return_none(self):
-        """WorkerManager.get_worker_or_none() return None"""
+        """WorkerManager.get_worker_or_none() return None."""
         self.assertIsNone(Worker.objects.get_worker_or_none('does-not-exist'))
 
 
@@ -463,7 +464,7 @@ class WorkerTests(TestCase):
         self.assertTrue(self.worker.connected())
 
     def test_metadata_no_conflict(self):
-        """Test metadata method: return all the metadata"""
+        """Test metadata method: return all the metadata."""
         self.assertEqual(
             self.worker.metadata(), {'cpu_cores': '4', 'os': 'debian'}
         )
@@ -485,7 +486,7 @@ class WorkerTests(TestCase):
         )
 
     def test_metadata_is_deep_copy(self):
-        """Test metadata does a deep copy"""
+        """Test metadata does a deep copy."""
         self.worker.dynamic_metadata['schroots'] = ['buster', 'bullseye']
         self.worker.metadata()['schroots'].append('bookworm')
 
@@ -494,7 +495,7 @@ class WorkerTests(TestCase):
         )
 
     def test_set_dynamic_metadata(self):
-        """Worker.set_dynamic_metadata sets the dynamic metadata"""
+        """Worker.set_dynamic_metadata sets the dynamic metadata."""
         self.worker.dynamic_metadata = {}
         self.worker.dynamic_metadata_updated_at = None
         self.worker.save()
@@ -515,10 +516,10 @@ class WorkerTests(TestCase):
 
 
 class WorkRequestManagerTests(TestCase):
-    """Tests for WorkRequestManager"""
+    """Tests for WorkRequestManager."""
 
     def test_pending(self):
-        """WorkRequestManager.pending() returns pending WorkRequests"""
+        """WorkRequestManager.pending() returns pending WorkRequests."""
         work_request_1 = WorkRequest.objects.create(
             status=WorkRequest.Statuses.PENDING
         )
@@ -541,7 +542,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
     def test_pending_filter_by_worker(self):
-        """WorkRequestManager.pending() returns WorkRequest for the worker"""
+        """WorkRequestManager.pending() returns WorkRequest for the worker."""
         WorkRequest.objects.create(status=WorkRequest.Statuses.PENDING)
 
         worker = Worker.objects.create_with_fqdn(
@@ -557,7 +558,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
     def test_raise_value_error_exclude_assigned_and_worker(self):
-        """WorkRequestManager.pending() raises ValueError"""
+        """WorkRequestManager.pending() raises ValueError."""
         worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
         )
@@ -569,9 +570,9 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending_exclude_assigned(self):
         """
-        Test WorkRequestManager.pending(exclude_assigned=True)
+        Test WorkRequestManager.pending(exclude_assigned=True).
 
-        It excludes work requests that are assigned to a worker
+        It excludes work requests that are assigned to a worker.
         """
         # Pending, not assigned to a worker WorkRequest
         work_request = WorkRequest.objects.create(
@@ -603,7 +604,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
     def test_running(self):
-        """WorkRequestManager.running() returns running WorkRequests"""
+        """WorkRequestManager.running() returns running WorkRequests."""
         work_request = WorkRequest.objects.create(
             status=WorkRequest.Statuses.RUNNING
         )
@@ -612,7 +613,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertQuerysetEqual(WorkRequest.objects.running(), [work_request])
 
     def test_completed(self):
-        """WorkRequestManager.completed() returns completed WorkRequests"""
+        """WorkRequestManager.completed() returns completed WorkRequests."""
         work_request = WorkRequest.objects.create(
             status=WorkRequest.Statuses.COMPLETED
         )
@@ -623,7 +624,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
     def test_aborted(self):
-        """WorkRequestManager.aborted() returns aborted WorkRequests"""
+        """WorkRequestManager.aborted() returns aborted WorkRequests."""
         work_request = WorkRequest.objects.create(
             status=WorkRequest.Statuses.ABORTED
         )
@@ -652,7 +653,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.work_request.__str__(), 'request-01')
 
     def test_mark_running_from_aborted(self):
-        """Test WorkRequest.mark_running() doesn't change (was aborted)"""
+        """Test WorkRequest.mark_running() doesn't change (was aborted)."""
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
@@ -682,7 +683,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.work_request.started_at, started_at)
 
     def test_mark_running_fails_worker_already_running(self):
-        """WorkRequest.mark_running() return False: worker already running"""
+        """WorkRequest.mark_running() return False: worker already running."""
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
 
@@ -693,7 +694,7 @@ class WorkRequestTests(TestCase):
         self.assertFalse(self.work_request.mark_running())
 
     def test_mark_running_fails_no_assigned_worker(self):
-        """WorkRequest.mark_running() return False: no worker assigned"""
+        """WorkRequest.mark_running() return False: no worker assigned."""
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.worker = None
         self.work_request.save()
@@ -744,7 +745,7 @@ class WorkRequestTests(TestCase):
         self.assertLess(self.work_request.completed_at, timezone.now())
 
     def test_assign_worker(self):
-        """Assign Worker to WorkRequest"""
+        """Assign Worker to WorkRequest."""
         worker = self.work_request.worker
 
         self.work_request.worker = None
@@ -766,7 +767,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
 
     def test_duration(self):
-        """duration() returns the correct duration"""
+        """duration() returns the correct duration."""
         self.work_request.started_at = datetime(2022, 3, 7, 10, 51)
         self.work_request.completed_at = datetime(2022, 3, 7, 10, 53)
         duration = self.work_request.completed_at - self.work_request.started_at
@@ -777,14 +778,14 @@ class WorkRequestTests(TestCase):
         )
 
     def test_duration_is_none_completed_at_is_none(self):
-        """duration() returns None because completed_at is None"""
+        """duration() returns None because completed_at is None."""
         self.work_request.started_at = datetime(2022, 3, 7, 10, 51)
         self.work_request.completed_at = None
 
         self.assertIsNone(self.work_request.duration)
 
     def test_duration_is_none_started_at_is_none(self):
-        """duration() returns None because started_at is None"""
+        """duration() returns None because started_at is None."""
         self.work_request.started_at = None
         self.work_request.completed_at = datetime(2022, 3, 7, 10, 51)
 

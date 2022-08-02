@@ -6,7 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Debusine worker controller"""
+"""Debusine worker controller."""
 
 import logging
 import shutil
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 class Worker:
-    """Worker management"""
+    """Worker management."""
 
     CONFIG_DIRECTORY = Path('/etc/debusine/worker')
     TOKEN_FILE = CONFIG_DIRECTORY / 'token'

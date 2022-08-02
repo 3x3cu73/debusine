@@ -28,10 +28,10 @@ from debusine.test import TestHelpersMixin
 
 
 class CliTests(TestHelpersMixin, unittest.TestCase):
-    """Tests for the debusine command line interface"""
+    """Tests for the debusine command line interface."""
 
     def setUp(self):
-        """Configure test object"""
+        """Configure test object."""
         self.stdout = io.StringIO()
         self.stderr = io.StringIO()
 
@@ -55,10 +55,10 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def create_cli(self, argv, create_config=True):
         """
-        Return a Cli object using argv, self.stdout and self.stderr
+        Return a Cli object using argv, self.stdout and self.stderr.
 
         :param create_config: True for creating a config file and adding
-          --config config_file_path into Cli's argv
+          --config config_file_path into Cli's argv.
         """
         if create_config:
             if '--config' in argv:  # pragma: no cover
@@ -73,7 +73,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         return Cli(argv, self.stdout, self.stderr)
 
     def create_config_file(self):
-        """Write a config file and returns the path"""
+        """Write a config file and returns the path."""
         config_directory = self.create_temp_config_directory(
             {
                 'General': {'default-server': 'debian'},
@@ -86,10 +86,10 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def test_client_without_parameters(self):
         """
-        Executing the client without any parameter returns an error
+        Executing the client without any parameter returns an error.
 
         At least one subcommands is required. argparse prints help
-        and exit
+        and exit.
         """
         cli = self.create_cli([], create_config=False)
         stderr = io.StringIO()
@@ -102,7 +102,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         self.assertTrue(len(stderr.getvalue()) > 80)
 
     def test_client_help_include_default_setting(self):
-        """Cli.execute() help include ConfigHandler.DEFAULT_CONFIG_FILE_PATH"""
+        """Cli.execute() help include ConfigHandler.DEFAULT_CONFIG_FILE_PATH."""
         stdout = io.StringIO()
 
         cli = self.create_cli(['--help'], create_config=False)
@@ -122,7 +122,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def assert_client_object_use_specific_server(self, args, server_config):
-        """Assert that Cli uses Debusine with the correct endpoint"""
+        """Assert that Cli uses Debusine with the correct endpoint."""
         cli = self.create_cli(args)
 
         cli._parse_args()
@@ -133,19 +133,19 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         self.assertEqual(debusine.api_token, server_config['token'])
 
     def test_use_default_server(self):
-        """Ensure debusine object uses the default server"""
+        """Ensure debusine object uses the default server."""
         self.assert_client_object_use_specific_server(
             ['work-request-status', '10'], self.debian_server
         )
 
     def test_use_explicit_server(self):
-        """Ensure debusine object uses the Kali server when requested"""
+        """Ensure debusine object uses the Kali server when requested."""
         self.assert_client_object_use_specific_server(
             ['--server', 'kali', 'work-request-status', '10'], self.kali_server
         )
 
     def test_work_request_status_success(self):
-        """Cli use Debusine to fetch a WorkRequest and prints it to stdout"""
+        """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
         patcher = mock.patch.object(Debusine, 'work_request_status')
         mocked_task_status = patcher.start()
         work_request_config = {
@@ -179,7 +179,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         self.assertEqual(self.stdout.getvalue(), expected)
 
     def patch_sys_stdin_read(self) -> MagicMock:
-        """Patch sys.stdin.read to return what a user might write / input"""
+        """Patch sys.stdin.read to return what a user might write / input."""
         patcher_sys_stdin = mock.patch('sys.stdin.read')
         mocked_sys_stdin = patcher_sys_stdin.start()
         mocked_sys_stdin.return_value = (
@@ -191,9 +191,9 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def patch_work_request_create(self) -> MagicMock:
         """
-        Patch Debusine.work_request_create
+        Patch Debusine.work_request_create.
 
-        Does not set return_value / side_effect
+        Does not set return_value / side_effect.
         """
         patcher_work_request_create = mock.patch.object(
             Debusine, 'work_request_create'
@@ -204,7 +204,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         return mocked_work_request_create
 
     def test_create_work_request_success(self):
-        """Cli parse the command line and stdin to create a WorkRequest"""
+        """Cli parse the command line and stdin to create a WorkRequest."""
         mocked_post_work_request = self.patch_work_request_create()
         work_request_config = {
             'id': 11,
@@ -240,7 +240,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_create_work_request_invalid_task_name(self):
-        """Cli parse the CLI and stdin to create a WorkRequest bad task_name"""
+        """Cli parse the CLI and stdin to create a WorkRequest bad task_name."""
         mocked_work_request_create = self.patch_work_request_create()
         mocked_work_request_create.side_effect = DebusineError(
             {"title": "invalid task-name"}
@@ -291,7 +291,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
                 )
 
     def test_api_call_or_fail_not_found(self):
-        """_api_call_or_fail print error message for not found ane exit"""
+        """_api_call_or_fail print error message for not found ane exit."""
         cli = self.create_cli([], create_config=False)
 
         def raiseNotFound():
@@ -303,7 +303,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         self.assertEqual(self.stderr.getvalue(), 'Not found\n')
 
     def test_api_call_or_fail_unexpected_error(self):
-        """_api_call_or_fail print error message for not found ane exit"""
+        """_api_call_or_fail print error message for not found ane exit."""
         cli = self.create_cli([], create_config=False)
 
         def raiseUnexpectedResponseError():
@@ -319,9 +319,9 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def test_api_call_or_fail_client_forbidden_error(self):
         """
-        _api_call_or_fail print error message and exit
+        _api_call_or_fail print error message and exit.
 
-        ClientForbiddenError was raised
+        ClientForbiddenError was raised.
         """
         cli = self.create_cli([], create_config=False)
 
@@ -338,9 +338,9 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def test_api_call_or_fail_client_connection_error(self):
         """
-        _api_call_or_fail print error message and exit
+        _api_call_or_fail print error message and exit.
 
-        ClientConnectionError was raised
+        ClientConnectionError was raised.
         """
         cli = self.create_cli([], create_config=False)
 
@@ -357,9 +357,9 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
     def test_api_call_or_fail_success(self):
         """
-        _api_call_or_fail print error message
+        _api_call_or_fail print error message.
 
-        ClientConnectionError was raised
+        ClientConnectionError was raised.
         """
         cli = self.create_cli([], create_config=False)
 
@@ -390,6 +390,6 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         self.assertEqual(signal.getsignal(signal.SIGTERM), cli._exit)
 
     def test_exit_raise_system_exit_0(self):
-        """Cli._exit raise SystemExit(0)"""
+        """Cli._exit raise SystemExit(0)."""
         with self.assertRaisesSystemExit(0):
             Cli._exit(None, None)

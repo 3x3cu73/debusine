@@ -64,11 +64,11 @@ class ProblemResponse(Response):
 
 
 class IsTokenAuthenticated(BasePermission):
-    """Allows access only to requests with a valid Token"""
+    """Allows access only to requests with a valid Token."""
 
     @lru_cache(1)
     def token(self, request):
-        """Return the token or None (if no token header or not found in DB)"""
+        """Return the token or None (if no token header or not found in DB)."""
         token_key = request.headers.get('token')
 
         if token_key is None:
@@ -79,18 +79,18 @@ class IsTokenAuthenticated(BasePermission):
         return token
 
     def has_permission(self, request, view):  # noqa: U100
-        """Return True if the request is authenticated with a Token"""
+        """Return True if the request is authenticated with a Token."""
         token = self.token(request)
 
         return token is not None and token.enabled
 
 
 class IsWorkerAuthenticated(IsTokenAuthenticated):
-    """Allows access only to requests with a valid Token and with a Worker"""
+    """Allows access only to requests with a valid Token and with a Worker."""
 
     def has_permission(self, request, view):
         """
-        Return True if the request is an authenticated worker
+        Return True if the request is an authenticated worker.
 
         The Token must exist in the database and have a Worker.
         """
@@ -106,10 +106,10 @@ class IsWorkerAuthenticated(IsTokenAuthenticated):
 
 
 class RegisterView(views.APIView):
-    """View used by workers to register to debusine"""
+    """View used by workers to register to debusine."""
 
     def post(self, request):
-        """Worker registers (sends token and fqdn)"""
+        """Worker registers (sends token and fqdn)."""
         worker_register = WorkerRegisterSerializer(data=request.data)
 
         if not worker_register.is_valid():
@@ -131,12 +131,12 @@ class RegisterView(views.APIView):
 
 
 class GetNextWorkRequestView(views.APIView):
-    """View used by workers to request a task"""
+    """View used by workers to request a task."""
 
     permission_classes = [IsWorkerAuthenticated]
 
     def get(self, request):
-        """Return the task to build"""
+        """Return the task to build."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
@@ -158,12 +158,12 @@ class GetNextWorkRequestView(views.APIView):
 
 
 class WorkRequestView(views.APIView):
-    """View used by the debusine client to get information of a WorkRequest"""
+    """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [IsTokenAuthenticated]
 
     def get(self, request, work_request_id: int):  # noqa: U100
-        """Return status information for WorkRequest or not found"""
+        """Return status information for WorkRequest or not found."""
         try:
             work_request = WorkRequest.objects.get(pk=work_request_id)
         except WorkRequest.DoesNotExist:
@@ -177,7 +177,7 @@ class WorkRequestView(views.APIView):
         )
 
     def post(self, request):
-        """Create a new work request"""
+        """Create a new work request."""
         token_key = request.headers["token"]
 
         work_request_deserialized = WorkRequestSerializer(
@@ -227,12 +227,12 @@ class WorkRequestView(views.APIView):
 
 
 class UpdateWorkRequestAsCompletedView(views.APIView):
-    """View used by the workers to mark a task as completed"""
+    """View used by the workers to mark a task as completed."""
 
     permission_classes = [IsWorkerAuthenticated]
 
     def put(self, request, work_request_id: int):
-        """Mark a work request as completed"""
+        """Mark a work request as completed."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
@@ -270,12 +270,12 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
 
 
 class UpdateWorkerDynamicMetadataView(views.APIView):
-    """View used by the workers to post dynamic metadata"""
+    """View used by the workers to post dynamic metadata."""
 
     permission_classes = [IsWorkerAuthenticated]
 
     def put(self, request):
-        """Update Worker dynamic metadata"""
+        """Update Worker dynamic metadata."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 

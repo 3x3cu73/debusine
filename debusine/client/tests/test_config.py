@@ -27,7 +27,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
 
     @staticmethod
     def valid_configuration():
-        """Return a valid configuration"""
+        """Return a valid configuration."""
         configuration = ConfigParser()
         configuration['General'] = {'default-server': 'debian'}
         configuration['server:debian'] = {
@@ -42,7 +42,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         return configuration
 
     def write_configuration(self, configuration):
-        """Return filename with the configuration"""
+        """Return filename with the configuration."""
         temp_file = tempfile.NamedTemporaryFile(
             delete=False,
             prefix='debusine-test_client_config-',
@@ -56,7 +56,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         return temp_file.name
 
     def build_config_handler(self, config_parser, **config_kwargs):
-        """Return ConfigHandler for config_parser"""
+        """Return ConfigHandler for config_parser."""
         temporary_config = self.write_configuration(config_parser)
 
         return ConfigHandler(
@@ -66,12 +66,12 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_default_server_name(self):
-        """ConfigHandler._default_server_name() returns expected name"""
+        """ConfigHandler._default_server_name() returns expected name."""
         config = self.build_config_handler(self.valid_configuration())
         self.assertEqual(config._default_server_name(), 'debian')
 
     def test_default_server_name_missing_general(self):
-        """ConfigHandler._default_server_name() cannot read [General]"""
+        """ConfigHandler._default_server_name() cannot read [General]."""
         config = self.build_config_handler(ConfigParser())
 
         with self.assertRaisesSystemExit(3):
@@ -85,7 +85,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_default_server_name_missing_key(self):
-        """ConfigHandler._default_server_name() default-server key missing"""
+        """ConfigHandler._default_server_name() default-server key missing."""
         config_parser = ConfigParser()
         config_parser.add_section('General')
 
@@ -102,7 +102,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_server_kali(self):
-        """ConfigHandler._server_configuration('kali') returns the config"""
+        """ConfigHandler._server_configuration('kali') returns the config."""
         config = self.build_config_handler(self.valid_configuration())
 
         self.assertEqual(
@@ -111,7 +111,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_server_configuration_default(self):
-        """ConfigHandler.server_configuration() uses the default server"""
+        """ConfigHandler.server_configuration() uses the default server."""
         config = self.build_config_handler(
             self.valid_configuration(), server_name=None
         )
@@ -125,7 +125,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_server_configuration_kali(self):
-        """ConfigHandler.server_configuration() return Kali"""
+        """ConfigHandler.server_configuration() return Kali."""
         config = self.build_config_handler(
             self.valid_configuration(), server_name='kali'
         )
@@ -139,7 +139,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_server_non_existing_error(self):
-        """ConfigHandler._server_configuration('does-not-exist') aborts"""
+        """ConfigHandler._server_configuration('does-not-exist') aborts."""
         config = self.build_config_handler(self.valid_configuration())
 
         with self.assertRaisesSystemExit(3):
@@ -152,7 +152,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_server_incomplete_configuration_error(self):
-        """ConfigHandler._server_configuration('incomplete-server') aborts"""
+        """ConfigHandler._server_configuration('incomplete-server') aborts."""
         config_parser = ConfigParser()
         config_parser.add_section('server:incomplete-server')
 
@@ -169,7 +169,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_server_extra_configuration_error(self):
-        """ConfigHandler._server_configuration('too-many-keys') aborts"""
+        """ConfigHandler._server_configuration('too-many-keys') aborts."""
         config_parser = self.valid_configuration()
         config_parser['server:debian']['port'] = '80'
         config_parser['server:debian']['priority'] = 'high'
@@ -187,7 +187,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         )
 
     def test_config_file_cannot_be_opened(self):
-        """ConfigHandler.__init__() cannot open the file: aborts"""
+        """ConfigHandler.__init__() cannot open the file: aborts."""
         with self.assertRaisesSystemExit(3):
             ConfigHandler(
                 config_file_path='/tmp/does_not_exist101001.ini',

@@ -28,15 +28,15 @@ from debusine.test import DatabaseHelpersMixin
 
 
 class WebSocketURLTests(TestCase):
-    """Tests for websocket_urlpatterns"""
+    """Tests for websocket_urlpatterns."""
 
     def test_websocket_urlpatterns(self):
-        """Ensure websocket_urlpatterns provides a valid URLRouter config"""
+        """Ensure websocket_urlpatterns provides a valid URLRouter config."""
         URLRouter(websocket_urlpatterns)
 
 
 class WorkerConsumerMixin(DatabaseHelpersMixin):
-    """Methods used by different WorkerConsumer tests classes"""
+    """Methods used by different WorkerConsumer tests classes."""
 
     SAMPLE_SBUILD_DATA = {
         "input": {
@@ -57,11 +57,11 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
 
     @database_sync_to_async
     def acreate_worker(self):
-        """Async version to return a new Worker"""
+        """Async version to return a new Worker."""
         return self.create_worker()
 
     def create_worker(self):
-        """Return a new Worker"""
+        """Return a new Worker."""
         token = self.create_token_enabled()
 
         worker = Worker.objects.create_with_fqdn("computer.lan", token)
@@ -77,7 +77,7 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         return worker
 
     async def connect(self, *, token_key):
-        """Return WebsocketCommunicator to ws/1.0/worker/connect/"""
+        """Return WebsocketCommunicator to ws/1.0/worker/connect/."""
         headers = [(b'User-Agent', b'A user agent')]
 
         if token_key:
@@ -95,7 +95,7 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         return communicator
 
     async def connect_to_new_worker(self):
-        """Return a communicator connected to a new worker"""
+        """Return a communicator connected to a new worker."""
         worker = await self.acreate_worker()
         communicator = await self.connect(token_key=worker.token.key)
 
@@ -109,7 +109,7 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         return communicator, worker
 
     def assertTaskExists(self, task_name):  # pragma: no cover
-        """Fail if task_name is not in asyncio.all_tasks()"""
+        """Fail if task_name is not in asyncio.all_tasks()."""
         for task in asyncio.all_tasks():
             if task.get_name() == task_name:
                 return
@@ -117,13 +117,13 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         self.fail(f"Asynchronous task '{task_name}' does not exist")
 
     def assertTaskNotExists(self, task_name):  # pragma: no cover
-        """Fail if task_name is in asyncio.all_tasks()"""
+        """Fail if task_name is in asyncio.all_tasks()."""
         for task in asyncio.all_tasks():
             if task.get_name() == task_name:
                 self.fail(f"Asynchronous task '{task_name}' does exist")
 
     async def assertRequestDynamicMetadata(self, communicator):
-        """Assert the next communicator msg is a request for dynamic metadata"""
+        """Assert the next communicator msg is request for dynamic metadata."""
         self.assertTrue(
             await communicator.receive_json_from(),
             {
@@ -133,7 +133,7 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         )
 
     def patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast(self):
-        """Patch WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS to be fast"""
+        """Patch WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS to be fast."""
         patcher = mock.patch(
             'debusine.server.consumers.'
             'WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS',
@@ -149,7 +149,7 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
     async def assert_client_rejected(
         self, token_key, reason, *, reason_code=None
     ):
-        """Assert that the client is rejected with a reason"""
+        """Assert that the client is rejected with a reason."""
         communicator = await self.connect(token_key=token_key)
 
         msg = {
@@ -189,7 +189,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         self.assertFalse(worker.connected())
 
     async def test_connect_valid_token(self):
-        """Connect succeeds and a request for dynamic metadata is received"""
+        """Connect succeeds and a request for dynamic metadata is received."""
         worker = await self.acreate_worker()
 
         communicator = await self.connect(token_key=worker.token.key)
@@ -217,7 +217,8 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         )
 
     async def test_connected_token_not_enabled(self):
-        """Connect succeeds and an error message is returned
+        """
+        Connect succeeds and an error message is returned.
 
         Reason of disconnection: token was not enabled.
         """
@@ -233,7 +234,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         )
 
     async def test_disconnect_cancel_request_dynamic_metadata(self):
-        """Disconnect cancels the dynamic metadata refresher"""
+        """Disconnect cancels the dynamic metadata refresher."""
         self.assertTaskNotExists('dynamic_metadata_refresher')
 
         communicator, worker = await self.connect_to_new_worker()
@@ -245,7 +246,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         self.assertTaskNotExists('dynamic_metadata_refresher')
 
     async def test_disconnect_leaves_work_request_as_running(self):
-        """Worker disconnect does not interrupt the associated WorkRequest"""
+        """Worker disconnect does not interrupt the associated WorkRequest."""
         communicator, worker = await self.connect_to_new_worker()
 
         work_request: WorkRequest = await database_sync_to_async(
@@ -284,7 +285,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         self.assertEqual(work_request.status, work_request.Statuses.RUNNING)
 
     async def test_request_dynamic_metadata_after_connect(self):
-        """Debusine sends request_dynamic_metadata_updated after connect"""
+        """Debusine sends request_dynamic_metadata_updated after connect."""
         worker = await self.acreate_worker()
 
         self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
@@ -307,7 +308,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
     async def test_send_work_request_available_after_worker_connection(self):
         """
-        Debusine sends a message 'work_request_available'
+        Debusine sends a message 'work_request_available'.
 
         There is a pending WorkRequest and the Worker connects to Debusine.
 
@@ -342,7 +343,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
     async def test_send_work_request_available_after_work_request_change(self):
         """
-        Debusine sends a message 'work_request_available'
+        Debusine sends a message 'work_request_available'.
 
         A Worker is connected and a WorkRequest is assigned to this worker.
 
@@ -422,9 +423,10 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         )
 
     async def test_connect_without_token(self):
-        """Connect succeeds and an error message is returned
+        """
+        Connect succeeds and an error message is returned.
 
-        Reason of disconnection: missing 'token' header
+        Reason of disconnection: missing 'token' header.
         """
         await self.assert_client_rejected(
             None, 'Missing required header: "token"'
@@ -450,7 +452,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
     async def test_disconnect_while_not_connected(self):
         """
-        WorkerConsumer.disconnect returns without exceptions
+        WorkerConsumer.disconnect returns without exceptions.
 
         Check that WorkerConsumer.disconnect() does not raise exceptions
         when called with a worker that has not connected.
@@ -459,7 +461,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         await worker.disconnect(0)
 
     def assert_method_has_kwargs(self, method):
-        """Assert method has kwargs: suitable for being a signal"""
+        """Assert method has kwargs: suitable for being a signal."""
         parameters = inspect.signature(method).parameters
 
         has_variadic_keyword = any(  # pragma: no cover
@@ -470,12 +472,12 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
     def test_signal_receiver_has_kwargs(self):
         """
-        Assert signals have a `**kwargs` parameter
+        Assert signals have a `**kwargs` parameter.
 
         This is enforced by Django when settings.DEBUG=True. Tests are
         executed with settings.DEBUG=False so the test re-implements Django
         validation to make sure that `**kwargs` is a parameter in the method
-        (otherwise is detected only in production)
+        (otherwise is detected only in production).
         """
         for method in [
             WorkerConsumer._work_request_changed,
@@ -486,7 +488,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
     def patch_send_work_request_available(self, worker_consumer):
         """
-        Patch WorkerConsumer._send_work_request_available
+        Patch WorkerConsumer._send_work_request_available.
 
         The tests that this method support could be tested with a
         communicator. Doing it with a mock so the test executes faster
@@ -595,7 +597,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
     def test_work_request_changed_send_work_request(self):
         """
-        Test _work_request_changed sends or not work request available
+        Test _work_request_changed sends or not work request available.
 
         WorkerConsumer._work_request_changed should call
         _send_work_request_available() only for WorkRequests for the

@@ -1,5 +1,5 @@
 """
-This file has appropriate settings for running in production.
+The settings in this file are tailored overrides for running in production.
 
 When running in production, selected.py should point to this file.
 """

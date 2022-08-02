@@ -56,7 +56,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
     TASK_NAME = 'sbuild'
 
     def setUp(self):
-        """Initialize test"""
+        """Initialize test."""
         self._sbuild_changes_file_name = None
 
         # If debusine-server or nginx was launched just before the

@@ -21,7 +21,7 @@ from debusine.tasks.sbuild import Sbuild
 
 
 class HelperMixin:
-    """Additional methods to help test scheduler related functions"""
+    """Additional methods to help test scheduler related functions."""
 
     SAMPLE_TASK_DATA = {
         "input": {
@@ -42,7 +42,7 @@ class HelperMixin:
 
     @classmethod
     def create_worker(cls, *, enabled):
-        """Create and return a Worker"""
+        """Create and return a Worker."""
         token = Token.objects.create(enabled=enabled)
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
 
@@ -62,7 +62,7 @@ class HelperMixin:
 
     @classmethod
     def create_work_request(cls, assign_to: Worker = None):
-        """Create and return a WorkRequest"""
+        """Create and return a WorkRequest."""
         work_request = WorkRequest.objects.create(task_name='sbuild')
         work_request.task_data = cls.SAMPLE_TASK_DATA
         work_request.save()
@@ -73,34 +73,34 @@ class HelperMixin:
         return work_request
 
     def set_tasks_allowlist(self, allowlist):
-        """Set tasks_allowlist in worker's static metadata"""
+        """Set tasks_allowlist in worker's static metadata."""
         self.worker.static_metadata["tasks_allowlist"] = allowlist
         self.worker.save()
 
     def set_tasks_denylist(self, denylist):
-        """Set tasks_denylist in worker's static metadata"""
+        """Set tasks_denylist in worker's static metadata."""
         self.worker.static_metadata["tasks_denylist"] = denylist
         self.worker.save()
 
 
 class SchedulerTests(TestCase, HelperMixin):
-    """Test schedule() function"""
+    """Test schedule() function."""
 
     def setUp(self) -> None:
-        """Initialize test case"""
+        """Initialize test case."""
         super().setUp()
         self.work_request_1 = self.create_work_request()
         self.work_request_2 = self.create_work_request()
 
     def test_no_work_request_available(self):
-        """schedule() returns nothing when no work request is available"""
+        """schedule() returns nothing when no work request is available."""
         self.create_worker(enabled=True)
         WorkRequest.objects.all().delete()
 
         self.assertEqual(schedule(), [])
 
     def test_worker_connected_without_a_work_request(self):
-        """schedule() goes over all workers"""
+        """schedule() goes over all workers."""
         self.create_worker(enabled=True)
         self.create_worker(enabled=True)
 
@@ -111,7 +111,7 @@ class SchedulerTests(TestCase, HelperMixin):
         )
 
     def test_worker_connected_with_a_work_request(self):
-        """schedule() skips a worker with assigned work requests"""
+        """schedule() skips a worker with assigned work requests."""
         # Create worker_1 and assigns to work_request_1
         worker_1 = self.create_worker(enabled=True)
         self.work_request_1.assign_worker(worker_1)
@@ -120,7 +120,7 @@ class SchedulerTests(TestCase, HelperMixin):
         self.assertEqual(schedule(), [])
 
     def test_worker_not_connected(self):
-        """schedule() skips the workers that are not connected"""
+        """schedule() skips the workers that are not connected."""
         worker = self.create_worker(enabled=True)
         worker.connected_at = None
         worker.save()
@@ -136,19 +136,19 @@ class SchedulerTests(TestCase, HelperMixin):
 
 
 class ScheduleForWorkerTests(TestCase, HelperMixin):
-    """Test schedule_for_worker()"""
+    """Test schedule_for_worker()."""
 
     def setUp(self):
-        """Initialize test case"""
+        """Initialize test case."""
         super().setUp()
         self.worker = self.create_worker(enabled=True)
 
     def test_no_work_request(self):
-        """schedule_for_worker() returns None when nothing to do"""
+        """schedule_for_worker() returns None when nothing to do."""
         self.assertIsNone(schedule_for_worker(self.worker))
 
     def test_skips_assigned_work_requests(self):
-        """schedule_for_worker() doesn't pick assigned work requests"""
+        """schedule_for_worker() doesn't pick assigned work requests."""
         # Create a running work request
         worker_2 = self.create_worker(enabled=True)
         work_request_1 = self.create_work_request()
@@ -159,7 +159,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertIsNone(result)
 
     def test_skips_non_pending_work_requests(self):
-        """schedule_for_worker() skips non-pending work requests"""
+        """schedule_for_worker() skips non-pending work requests."""
         # Create a completed work request
         worker_2 = self.create_worker(enabled=True)
         work_request_1 = self.create_work_request(assign_to=worker_2)
@@ -177,7 +177,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertIsNone(result)
 
     def test_skips_work_request_based_on_can_run_on(self):
-        """schedule_for_worker() calls task->can_run_on"""
+        """schedule_for_worker() calls task->can_run_on."""
         self.create_work_request()
         # The request is for unstable-amd64, so can_run_on will return False
         self.worker.dynamic_metadata = {'sbuild:chroots': ['stable-amd64']}
@@ -188,7 +188,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertIsNone(result)
 
     def test_with_pending_unassigned_work_request(self):
-        """schedule_for_worker() picks up the pending work request"""
+        """schedule_for_worker() picks up the pending work request."""
         work_request = self.create_work_request()
 
         result = schedule_for_worker(self.worker)
@@ -198,7 +198,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertEqual(result.worker, self.worker)
 
     def test_with_failing_configure_call(self):
-        """schedule_for_worker() skips invalid data and marks it as aborted"""
+        """schedule_for_worker() skips invalid data and marks it as aborted."""
         work_request = self.create_work_request()
         work_request.task_data = {}  # invalid: it's missing required properties
         work_request.save()
@@ -210,21 +210,21 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertEqual(work_request.status, WorkRequest.Statuses.ABORTED)
 
     def test_skips_tasks_in_deny_list(self):
-        """schedule_for_worker() doesn't schedule task in denylist"""
+        """schedule_for_worker() doesn't schedule task in denylist."""
         self.create_work_request()  # is sbuild task
         self.set_tasks_denylist(["foobar", "sbuild", "baz"])
 
         self.assertIsNone(schedule_for_worker(self.worker))
 
     def test_skips_tasks_not_in_allow_list(self):
-        """schedule_for_worker() doesn't schedule task in denylist"""
+        """schedule_for_worker() doesn't schedule task in denylist."""
         self.create_work_request()  # is sbuild task
         self.set_tasks_allowlist(["foobar", "baz"])
 
         self.assertIsNone(schedule_for_worker(self.worker))
 
     def test_allowlist_takes_precedence_over_denylist(self):
-        """A task that is in both allow/denylist is allowed"""
+        """A task that is in both allow/denylist is allowed."""
         work_request = self.create_work_request()  # is sbuild task
         self.set_tasks_allowlist(["sbuild"])
         self.set_tasks_denylist(["sbuild"])
@@ -234,7 +234,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertEqual(work_request, result)
 
     def test_oldest_work_request_is_picked_first(self):
-        """schedule_for_worker() picks the oldest work request"""
+        """schedule_for_worker() picks the oldest work request."""
         now = timezone.now()
         list_of_work_requests = []
         for offset in (1, 0, 2):  # The second object created will be the oldest
@@ -248,7 +248,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertEqual(list_of_work_requests[1], result)
 
     def assert_schedule_for_worker_return_none(self, status):
-        """Schedule_for_worker returns None if it has WorkRequest in status"""
+        """Schedule_for_worker returns None if it has WorkRequest in status."""
         work_request = self.create_work_request(assign_to=self.worker)
         self.create_work_request()
 
@@ -258,28 +258,28 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertIsNone(schedule_for_worker(self.worker))
 
     def test_schedule_for_worker_already_pending(self):
-        """Do not assign a WorkRequest if the Worker has a pending"""
+        """Do not assign a WorkRequest if the Worker has a pending."""
         self.assert_schedule_for_worker_return_none(
             WorkRequest.Statuses.PENDING
         )
 
     def test_schedule_for_worker_already_running(self):
-        """Do not assign a WorkRequest if the Worker has a running"""
+        """Do not assign a WorkRequest if the Worker has a running."""
         self.assert_schedule_for_worker_return_none(
             WorkRequest.Statuses.RUNNING
         )
 
 
 class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):
-    """Test schedule_for_worker() with explicit transaction management"""
+    """Test schedule_for_worker() with explicit transaction management."""
 
     def setUp(self):
-        """Initialize test case"""
+        """Initialize test case."""
         super().setUp()
         self.worker = self.create_worker(enabled=True)
 
     def test_when_worker_is_locked(self):
-        """schedule_for_worker() fails when it fails to lock the Worker"""
+        """schedule_for_worker() fails when it fails to lock the Worker."""
         self.create_work_request()
 
         thread = RunInParallelTransaction(
@@ -293,7 +293,7 @@ class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):
             thread.stop_transaction()
 
     def test_when_work_request_is_locked(self):
-        """schedule_for_worker() fails when it fails to lock the WorkRequest"""
+        """schedule_for_worker() fails when it fails to lock the WorkRequest."""
         work_request = self.create_work_request()
 
         thread = RunInParallelTransaction(

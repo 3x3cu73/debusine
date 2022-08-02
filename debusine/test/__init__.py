@@ -6,7 +6,7 @@
 #  distribution. No part of Debusine, including this file, may be copied,
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
-"""Common test-helper code"""
+"""Common test-helper code."""
 import contextlib
 import os
 import shutil
@@ -49,7 +49,7 @@ class BaseTestHelpersMixin:
 
     def assertDictContainsSubset(self, dictionary, subset, msg=None):
         """
-        Implement a replacement of deprecated TestCase.assertDictContainsSubset
+        Implement a replacement of deprecated TestCase.assertDictContainsSubset.
 
         Assert that the keys and values of subset is in dictionary.
 
@@ -73,7 +73,7 @@ class BaseTestHelpersMixin:
             raise self.failureException(msg)
 
     def assert_token_key_included_in_all_requests(self, expected_token):
-        """Assert that the requests in responses.calls had the Token"""
+        """Assert that the requests in responses.calls had the Token."""
         for call in responses.calls:
             headers = call.request.headers
 
@@ -96,7 +96,7 @@ class BaseTestHelpersMixin:
 
     @contextlib.contextmanager
     def assertRaisesSystemExit(self, exit_code):
-        """Assert that raises SystemExit with the specific exit_code"""
+        """Assert that raises SystemExit with the specific exit_code."""
         with self.assertRaisesRegex(
             SystemExit,
             rf'^{exit_code}$',

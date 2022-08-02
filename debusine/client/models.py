@@ -7,14 +7,14 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Models used by debusine client"""
+"""Models used by debusine client."""
 from datetime import datetime
 
 from pydantic import BaseModel
 
 
 class WorkRequest(BaseModel):
-    """Declare a WorkRequest"""
+    """Declare a WorkRequest."""
 
     id: int = None
     created_at: datetime = None
@@ -28,5 +28,5 @@ class WorkRequest(BaseModel):
     task_data: dict = None
 
     def __str__(self):
-        """Return representation of the object"""
+        """Return representation of the object."""
         return f'WorkRequest: {self.id}'

@@ -19,7 +19,7 @@ class ConfigHandlerTests(unittest.TestCase):
     """Tests for ConfigHandler class."""
 
     def test_main_entry_point(self):
-        """Ensure client's main entry point calls Cli().parse()"""
+        """Ensure client's main entry point calls Cli().parse()."""
         with mock.patch("debusine.client.cli.Cli.execute") as mocked_main:
             entry_point()
 

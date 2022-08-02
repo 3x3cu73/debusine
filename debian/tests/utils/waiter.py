@@ -6,7 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Waiter utility: waits until success/failure and fails after timeout"""
+"""Waiter utility: waits until success/failure and fails after timeout."""
 
 import time
 from datetime import datetime, timedelta
@@ -14,12 +14,12 @@ from functools import partialmethod
 
 
 class Waiter:
-    """Waits for a function to return True or fails"""
+    """Waits for a function to return True or fails."""
 
     @staticmethod
     def _wait_for(expected, timeout, func):
         """
-        Execute func until returns expected or prints error_message
+        Execute func until it returns expected, or fails on timeout.
 
         :param timeout: maximum number of seconds to wait
         :param func: function that gets executed

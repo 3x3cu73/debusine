@@ -163,12 +163,12 @@ class Token(models.Model):
         super().save(*args, **kwargs)
 
     def enable(self):
-        """Enable the token and save it"""
+        """Enable the token and save it."""
         self.enabled = True
         self.save()
 
     def disable(self):
-        """Disable the token and save it"""
+        """Disable the token and save it."""
         self.enabled = False
         self.save()
 
@@ -224,7 +224,7 @@ class WorkerManager(models.Manager):
 
     @staticmethod
     def _generate_unique_name(name, counter):
-        """Return name slugified adding "-counter" if counter != 1"""
+        """Return name slugified adding "-counter" if counter != 1."""
         new_name = slugify(name.replace('.', '-'))
 
         if counter != 1:
@@ -296,7 +296,8 @@ class Worker(models.Model):
         return self.connected_at is not None
 
     def metadata(self) -> dict:
-        """Return all metadata with static_metadata and dynamic_metadata merged.
+        """
+        Return all metadata with static_metadata and dynamic_metadata merged.
 
         If the same key is in static_metadata and dynamic_metadata:
         static_metadata takes priority.
@@ -307,7 +308,7 @@ class Worker(models.Model):
         }
 
     def set_dynamic_metadata(self, metadata: dict):
-        """Save metadata and update dynamic_metadata_updated_at"""
+        """Save metadata and update dynamic_metadata_updated_at."""
         self.dynamic_metadata = metadata
         self.dynamic_metadata_updated_at = timezone.now()
         self.save()
@@ -324,9 +325,9 @@ class WorkRequestManager(models.Manager):
 
     def pending(self, exclude_assigned=False, worker=None):
         """
-        Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status
+        Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status.
 
-        QuerySet is ordered by created_at
+        QuerySet is ordered by created_at.
 
         Filter out the assigned pending ones if exclude_assigned=True,
         and include only the WorkRequest for worker.
@@ -349,7 +350,7 @@ class WorkRequestManager(models.Manager):
         return qs
 
     def running(self, worker=None):
-        """Return a QuerySet of tasks in running status"""
+        """Return a QuerySet of tasks in running status."""
         qs = WorkRequest.objects.filter(status=WorkRequest.Statuses.RUNNING)
 
         if worker is not None:
@@ -358,16 +359,17 @@ class WorkRequestManager(models.Manager):
         return qs
 
     def completed(self):
-        """Return a QuerySet of tasks in completed status"""
+        """Return a QuerySet of tasks in completed status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.COMPLETED)
 
     def aborted(self):
-        """Return a QuerySet of tasks in aborted status"""
+        """Return a QuerySet of tasks in aborted status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.ABORTED)
 
 
 class WorkRequest(models.Model):
-    """Database model of a request to execute a task.
+    """
+    Database model of a request to execute a task.
 
     Time-consuming operations offloaded to Workers and using
     Artifacts (and associated Files) as input and output.
@@ -459,7 +461,7 @@ class WorkRequest(models.Model):
         return self.task_name
 
     def mark_running(self):
-        """Worker has begun executing the task"""
+        """Worker has begun executing the task."""
         if self.worker is None:
             logger.debug(
                 "Cannot mark WorkRequest %s as running: it does not have "
@@ -502,7 +504,7 @@ class WorkRequest(models.Model):
         return True
 
     def mark_completed(self, result):
-        """Worker has finished executing the task"""
+        """Worker has finished executing the task."""
         if self.status != self.Statuses.RUNNING:
             logger.debug(
                 "Cannot mark WorkRequest %s as completed: current status is %s",
@@ -519,7 +521,7 @@ class WorkRequest(models.Model):
 
     def mark_aborted(self):
         """
-        Worker has aborted the task after request from UI
+        Worker has aborted the task after request from UI.
 
         Task will typically be in CREATED or RUNNING status.
         """
@@ -534,13 +536,13 @@ class WorkRequest(models.Model):
         return True
 
     def assign_worker(self, worker):
-        """Assign worker and save it"""
+        """Assign worker and save it."""
         self.worker = worker
         self.save()
 
     @property
     def duration(self):
-        """Return duration in seconds between started_at and completed_at"""
+        """Return duration in seconds between started_at and completed_at."""
         if self.started_at and self.completed_at:
             return (self.completed_at - self.started_at).seconds
         else:

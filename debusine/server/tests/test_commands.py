@@ -168,7 +168,7 @@ class ListWorkersCommandTests(TestCase):
 
     def test_list_workers_not_connected(self):
         """
-        List worker command prints worker information
+        List worker command prints worker information.
 
         The worker is not connected.
         """
@@ -545,11 +545,11 @@ class ManageTokenTests(TestCase):
     """Tests for manage_token command."""
 
     def setUp(self):
-        """Create a default Token"""
+        """Create a default Token."""
         self.token = Token.objects.create()
 
     def test_enable_token(self):
-        """'manage_token enable <token>' enables the token"""
+        """'manage_token enable <token>' enables the token."""
         self.assertFalse(self.token.enabled)
 
         _call_command('manage_token', 'enable', self.token.key)
@@ -557,7 +557,7 @@ class ManageTokenTests(TestCase):
         self.assertTrue(self.token.enabled)
 
     def test_disable_token(self):
-        """'manage_token disable <token>' disables the token"""
+        """'manage_token disable <token>' disables the token."""
         self.token.enable()
 
         self.assertTrue(self.token.enabled)
@@ -567,7 +567,7 @@ class ManageTokenTests(TestCase):
         self.assertFalse(self.token.enabled)
 
     def test_enable_token_not_found(self):
-        """Token not found raises CommandError"""
+        """Token not found raises CommandError."""
         with self.assertRaises(CommandError) as cm:
             _call_command('manage_token', 'enable', 'token-key-does-not-exist')
 
@@ -578,14 +578,14 @@ class ManageWorkerTests(TestCase):
     """Tests for manage_worker command."""
 
     def setUp(self):
-        """Set up a default token and worker"""
+        """Set up a default token and worker."""
         token = Token.objects.create()
         self.worker = Worker.objects.create(
             name='worker-a', token=token, registered_at=timezone.now()
         )
 
     def test_enable_worker(self):
-        """'manage_worker enable <worker> enables the worker"""
+        """'manage_worker enable <worker> enables the worker."""
         self.assertFalse(self.worker.token.enabled)
 
         _call_command('manage_worker', 'enable', self.worker.name)
@@ -594,7 +594,7 @@ class ManageWorkerTests(TestCase):
         self.assertTrue(self.worker.token.enabled)
 
     def test_disable_worker(self):
-        """'manage_worker disable <worker> disables the worker"""
+        """'manage_worker disable <worker> disables the worker."""
         self.worker.token.enable()
         self.worker.token.refresh_from_db()
         self.assertTrue(self.worker.token.enabled)
@@ -605,7 +605,7 @@ class ManageWorkerTests(TestCase):
         self.assertFalse(self.worker.token.enabled)
 
     def test_enable_worker_not_found(self):
-        """Worker not found raises CommandError"""
+        """Worker not found raises CommandError."""
         with self.assertRaises(CommandError) as cm:
             _call_command('manage_worker', 'enable', 'worker-does-not-exist')
 

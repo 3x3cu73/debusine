@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine Web URL Configuration"""
+"""debusine Web URL Configuration."""
 from django.urls import path
 
 from debusine.web.views import Homepage

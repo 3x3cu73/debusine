@@ -27,7 +27,8 @@ logger = logging.getLogger(__name__)
 
 
 class WorkerConsumer(AsyncWebsocketConsumer):
-    """Implement server-side of a Worker.
+    """
+    Implement server-side of a Worker.
 
     After the client worker connects to the server: WorkerConsumer
     requests information, send tasks, etc.

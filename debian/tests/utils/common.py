@@ -6,7 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Common utility methods"""
+"""Common utility methods."""
 
 import logging
 import subprocess
@@ -15,14 +15,14 @@ logger = logging.getLogger(__name__)
 
 
 class Configuration:
-    """Configuration setup for the integration tests"""
+    """Configuration setup for the integration tests."""
 
     BASE_URL = 'http://localhost'
     DEBUSINE_SERVER_USER = 'debusine-server'
 
 
 def run_as(user, cmd, *, stdin=None):
-    """Run cmd as user using sudo"""
+    """Run cmd as user using sudo."""
     cmd = ['sudo', '-u', user] + cmd
 
     return run(cmd, stdin=stdin)

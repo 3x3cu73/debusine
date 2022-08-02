@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """
-Debusine settings
+Debusine settings.
 
 The settings are created dynamically by first importing defaults
 values from :py:mod:`debusine.project.settings.defaults` and then

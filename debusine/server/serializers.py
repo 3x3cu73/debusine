@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Mapping database models to REST Api support"""
+"""Mapping database models to REST Api support."""
 
 from rest_framework import serializers
 
@@ -15,23 +15,24 @@ from debusine.db.models import WorkRequest
 
 
 class WorkRequestSerializer(serializers.ModelSerializer):
-    """Serializer of a WorkRequest"""
+    """Serializer of a WorkRequest."""
 
     def __init__(self, *args, **kwargs):
         """
-        Initialize object
+        Initialize object.
 
         :param kwargs['only_fields']: it not None: any field in .data that does
-          not will make validate() raise a ValidationError
+          not will make validate() raise a ValidationError.
         """
         self._only_fields = kwargs.pop('only_fields', None)
         super().__init__(*args, **kwargs)
 
     def validate(self, data):
-        """Add extra validation in the WorkRequest. Used by .is_valid()
+        """
+        Add extra validation in the WorkRequest. Used by .is_valid().
 
         -if only_fields was passed in the __init__: raise ValidationError
-          if the initial data had an unexpected field
+          if the initial data had an unexpected field.
         """
         if self._only_fields is not None:
             fields_in_data = set(self.initial_data.keys())
@@ -63,14 +64,14 @@ class WorkRequestSerializer(serializers.ModelSerializer):
 
 
 class WorkerRegisterSerializer(serializers.Serializer):
-    """Serializer for the data when a worker is registering"""
+    """Serializer for the data when a worker is registering."""
 
     token = serializers.CharField(max_length=64)
     fqdn = serializers.CharField(max_length=400)
 
 
 class WorkRequestCompletedSerializer(serializers.ModelSerializer):
-    """Serializer for the data when a work request is completed"""
+    """Serializer for the data when a work request is completed."""
 
     result = serializers.ChoiceField(choices=WorkRequest.Results)
 
