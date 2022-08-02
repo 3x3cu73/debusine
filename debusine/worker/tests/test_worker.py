@@ -11,6 +11,7 @@
 import asyncio
 import logging
 import re
+import signal
 import socket
 import time
 from unittest import mock
@@ -51,6 +52,17 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.config = ConfigHandler(directories=[self.config_temp_directory])
         self.config['General']['log-file'] = '/dev/null'
+
+        self.default_sigint_handler = signal.getsignal(signal.SIGINT)
+        self.default_sigterm_handler = signal.getsignal(signal.SIGTERM)
+
+    def tearDown(self):
+        """Cleanup after executing a test."""
+        # Restore signal handlers. Cli.execute() changes them
+        signal.signal(signal.SIGINT, self.default_sigint_handler)
+        signal.signal(signal.SIGTERM, self.default_sigterm_handler)
+
+        super().tearDown()
 
     async def tearDownAsync(self) -> None:
         """Asynchronous cleanup"""
@@ -963,3 +975,35 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             'Could not send Task.execute() result', level=logging.INFO
         ):
             self.worker._send_task_result("http://some_url", task_exec_future)
+
+    def test_signal_int_term_handler(self):
+        """Test signal handler logs "Terminated..." and raises SystemExit(0)."""
+        self.setup_worker()
+
+        with self.assertRaisesSystemExit(0), self.assertLogsContains(
+            "Terminated with signal"
+        ):
+            self.worker._signal_int_term_handler(None, None)
+
+    @unittest_run_loop
+    async def test_setup_signal_int_term_handler(self):
+        """Test that SIGINT/SIGTERM setup is done in Worker.main()."""
+        self.setup_worker()
+
+        self.assertEqual(
+            signal.getsignal(signal.SIGINT), self.default_sigint_handler
+        )
+        self.assertEqual(
+            signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
+        )
+
+        await self.worker.main()
+
+        self.assertEqual(
+            signal.getsignal(signal.SIGINT),
+            self.worker._signal_int_term_handler,
+        )
+        self.assertEqual(
+            signal.getsignal(signal.SIGTERM),
+            self.worker._signal_int_term_handler,
+        )

@@ -10,6 +10,7 @@
 """Debusine command line interface."""
 
 import argparse
+import signal
 import sys
 
 import yaml
@@ -23,13 +24,23 @@ from debusine.client.models import WorkRequest
 
 
 class Cli:
-    """Entry point for the command line debusine client (use Cli.parse())"""
+    """
+    Entry point for the command line debusine client.
+
+    Usage:
+        main = Cli(sys.argv[1:]) # [1:] to exclude the script name
+        main.execute()
+    """
 
     def __init__(self, argv, stdout=sys.stdout, stderr=sys.stderr):
         """Initialize object"""
         self._argv = argv
         self._stdout = stdout
         self._stderr = stderr
+
+    @staticmethod
+    def _exit(signum, frame):  # noqa: U100
+        raise SystemExit(0)
 
     def _parse_args(self):
         """Parse argv and store results in self.args"""
@@ -89,6 +100,9 @@ class Cli:
 
     def execute(self):
         """Execute the command requested by the user"""
+        signal.signal(signal.SIGINT, self._exit)
+        signal.signal(signal.SIGTERM, self._exit)
+
         self._parse_args()
         debusine = self._build_debusine_object()
 

@@ -11,6 +11,7 @@
 import contextlib
 import io
 import os
+import signal
 import unittest
 from unittest import mock
 from unittest.mock import MagicMock
@@ -43,6 +44,15 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
             'token': 'token-for-kali',
         }
 
+        self.default_sigint_handler = signal.getsignal(signal.SIGINT)
+        self.default_sigterm_handler = signal.getsignal(signal.SIGTERM)
+
+    def tearDown(self):
+        """Cleanup after executing a test."""
+        # Restore signal handlers. Cli.execute() changes them
+        signal.signal(signal.SIGINT, self.default_sigint_handler)
+        signal.signal(signal.SIGTERM, self.default_sigterm_handler)
+
     def create_cli(self, argv, create_config=True):
         """
         Return a Cli object using argv, self.stdout and self.stderr
@@ -53,8 +63,8 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         if create_config:
             if '--config' in argv:  # pragma: no cover
                 raise ValueError(
-                    'Incompatible options: do not create_config and use '
-                    '--config in argv'
+                    'Incompatible options: create_config cannot be True if '
+                    '--config is in argv'
                 )
             config = self.create_config_file()
 
@@ -356,3 +366,30 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         data = cli._api_call_or_fail(lambda: 'some data from the server')
 
         self.assertEqual(data, 'some data from the server')
+
+    def test_signal_handlers_set_on_exec(self):
+        """Test that the signal handlers are set on exec()."""
+        cli = self.create_cli(["work-request-status", "1"])
+
+        # Cli.__init__() is not changing the signal handlers for SIG{INT,TERM}
+        self.assertEqual(
+            signal.getsignal(signal.SIGINT), self.default_sigint_handler
+        )
+        self.assertEqual(
+            signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
+        )
+
+        patcher = mock.patch.object(cli, "_print_work_request_status")
+        mocked_print = patcher.start()
+        self.addCleanup(mocked_print)
+
+        cli.execute()
+
+        # cli.execute() changed the signal handlers for SIG{INT,TERM}
+        self.assertEqual(signal.getsignal(signal.SIGINT), cli._exit)
+        self.assertEqual(signal.getsignal(signal.SIGTERM), cli._exit)
+
+    def test_exit_raise_system_exit_0(self):
+        """Cli._exit raise SystemExit(0)"""
+        with self.assertRaisesSystemExit(0):
+            Cli._exit(None, None)

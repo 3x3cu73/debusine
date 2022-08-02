@@ -12,7 +12,6 @@
 import argparse
 import asyncio
 import logging
-import signal
 import sys
 
 from debusine.worker import Worker
@@ -48,13 +47,6 @@ def main(argv):
     log_file_name = args.log_file
 
     worker = Worker(log_file=log_file_name, log_level=args.log_level)
-
-    def handler(signum, frame):  # noqa: U100
-        worker.log_forced_exit(signum)
-        raise SystemExit(0)
-
-    signal.signal(signal.SIGINT, handler)
-    signal.signal(signal.SIGTERM, handler)
 
     asyncio.run(worker.main())
 

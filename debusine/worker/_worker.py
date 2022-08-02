@@ -46,6 +46,7 @@ import functools
 import json
 import logging
 import secrets
+import signal
 import socket
 from concurrent.futures import ThreadPoolExecutor
 
@@ -143,8 +144,15 @@ class Worker:
 
     async def main(self):
         """Run the worker"""
+        signal.signal(signal.SIGINT, self._signal_int_term_handler)
+        signal.signal(signal.SIGTERM, self._signal_int_term_handler)
+
         await self.connect()
         await self.close()
+
+    def _signal_int_term_handler(self, signum, frame):  # noqa: U100
+        self.log_forced_exit(signum)
+        raise SystemExit(0)
 
     async def close(self):
         """Close the AioHTTP session"""

@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Tests for the __main__ (Worker's CLI launcher)."""
-import os
 import signal
 from unittest import TestCase, mock
 from unittest.mock import AsyncMock
@@ -60,28 +59,6 @@ class MainTests(TestHelpersMixin, TestCase):
 
         mocked_main.assert_awaited_once()
         self.config_handler_mocked.assert_called()
-
-    def assert_main_signal_handling(self, sig):
-        """Call main and assert that Worker.log_forced_exit is called"""
-        self.patch_worker_main()
-
-        patch = mock.patch("debusine.worker.Worker.log_forced_exit")
-        log_forced_exit = patch.start()
-        self.addCleanup(patch.stop)
-
-        with self.assertRaisesSystemExit(0):
-            main(self.DEFAULT_ARGV)
-            os.kill(os.getpid(), sig)
-
-        log_forced_exit.assert_called()
-
-    def test_main_handle_sigint(self):
-        """SIGINT is received: it gets logged and exits"""
-        self.assert_main_signal_handling(signal.SIGINT)
-
-    def test_main_handle_sigterm(self):
-        """SIGTERM is received: it gets logged and exits"""
-        self.assert_main_signal_handling(signal.SIGTERM)
 
     def patch_worker(self):
         """Patch Worker class and returns its mock"""
