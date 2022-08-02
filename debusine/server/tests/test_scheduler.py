@@ -41,9 +41,9 @@ class HelperMixin:
     }
 
     @classmethod
-    def create_worker(cls):
+    def create_worker(cls, *, enabled):
         """Create and return a Worker"""
-        token = Token.objects.create()
+        token = Token.objects.create(enabled=enabled)
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
 
         sbuild_chroots = "%s-%s" % (
@@ -56,8 +56,7 @@ class HelperMixin:
             'sbuild:chroots': [sbuild_chroots],
         }
 
-        worker.connected_at = timezone.now()
-        worker.save()
+        worker.mark_connected()
 
         return worker
 
@@ -95,15 +94,15 @@ class SchedulerTests(TestCase, HelperMixin):
 
     def test_no_work_request_available(self):
         """schedule() returns nothing when no work request is available"""
-        self.create_worker()
+        self.create_worker(enabled=True)
         WorkRequest.objects.all().delete()
 
         self.assertEqual(schedule(), [])
 
     def test_worker_connected_without_a_work_request(self):
         """schedule() goes over all workers"""
-        self.create_worker()
-        self.create_worker()
+        self.create_worker(enabled=True)
+        self.create_worker(enabled=True)
 
         result = schedule()
 
@@ -114,7 +113,7 @@ class SchedulerTests(TestCase, HelperMixin):
     def test_worker_connected_with_a_work_request(self):
         """schedule() skips a worker with assigned work requests"""
         # Create worker_1 and assigns to work_request_1
-        worker_1 = self.create_worker()
+        worker_1 = self.create_worker(enabled=True)
         self.work_request_1.assign_worker(worker_1)
 
         # schedule() has no worker available
@@ -122,9 +121,16 @@ class SchedulerTests(TestCase, HelperMixin):
 
     def test_worker_not_connected(self):
         """schedule() skips the workers that are not connected"""
-        worker = self.create_worker()
+        worker = self.create_worker(enabled=True)
         worker.connected_at = None
         worker.save()
+
+        self.assertEqual(schedule(), [])
+
+    def test_worker_not_enabled(self):
+        """schedule() skips workers that are not enabled."""
+        worker = self.create_worker(enabled=False)
+        worker.mark_connected()
 
         self.assertEqual(schedule(), [])
 
@@ -135,7 +141,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
     def setUp(self):
         """Initialize test case"""
         super().setUp()
-        self.worker = self.create_worker()
+        self.worker = self.create_worker(enabled=True)
 
     def test_no_work_request(self):
         """schedule_for_worker() returns None when nothing to do"""
@@ -144,7 +150,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
     def test_skips_assigned_work_requests(self):
         """schedule_for_worker() doesn't pick assigned work requests"""
         # Create a running work request
-        worker_2 = self.create_worker()
+        worker_2 = self.create_worker(enabled=True)
         work_request_1 = self.create_work_request()
         work_request_1.assign_worker(worker_2)
 
@@ -155,7 +161,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
     def test_skips_non_pending_work_requests(self):
         """schedule_for_worker() skips non-pending work requests"""
         # Create a completed work request
-        worker_2 = self.create_worker()
+        worker_2 = self.create_worker(enabled=True)
         work_request_1 = self.create_work_request(assign_to=worker_2)
         work_request_1.mark_running()
         work_request_1.mark_completed(WorkRequest.Results.SUCCESS)
@@ -270,7 +276,7 @@ class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):
     def setUp(self):
         """Initialize test case"""
         super().setUp()
-        self.worker = self.create_worker()
+        self.worker = self.create_worker(enabled=True)
 
     def test_when_worker_is_locked(self):
         """schedule_for_worker() fails when it fails to lock the Worker"""

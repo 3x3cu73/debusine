@@ -155,8 +155,7 @@ class ListWorkersCommandTests(TestCase):
         token = Token.objects.create()
 
         worker_1 = Worker.objects.create_with_fqdn('recent-ping', token)
-        worker_1.connected_at = timezone.now()
-        worker_1.save()
+        worker_1.mark_connected()
 
         stdout, stderr, _ = _call_command('list_workers')
 

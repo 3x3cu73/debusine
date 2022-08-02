@@ -200,6 +200,8 @@ class WorkerManager(models.Manager):
         The workers without any associated pending or running work request
         don't have anything to run right now and are thus waiting for a work
         request.
+
+        Worker's token must be enabled.
         """
         running_work_request_count = Count(
             'assigned_work_requests',
@@ -215,6 +217,7 @@ class WorkerManager(models.Manager):
             .order_by('connected_at')
             .annotate(count_running=running_work_request_count)
             .filter(count_running=0)
+            .filter(token__enabled=True)
         )
 
         return workers

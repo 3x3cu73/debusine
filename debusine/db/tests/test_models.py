@@ -293,8 +293,8 @@ class WorkerManagerTests(TestCase):
         worker_connected = Worker.objects.create_with_fqdn(
             'connected-worker', Token.objects.create()
         )
-        worker_connected.connected_at = timezone.now()
-        worker_connected.save()
+
+        worker_connected.mark_connected()
 
         Worker.objects.create_with_fqdn(
             'not-connected-worker',
@@ -303,19 +303,17 @@ class WorkerManagerTests(TestCase):
 
         self.assertQuerysetEqual(Worker.objects.connected(), [worker_connected])
 
-    def test_waiting_for_ready_workers(self):
-        """Test WorkerManager.ready_workers() return a Worker when is ready"""
+    def test_waiting_for_waiting_for_work_request(self):
+        """Test WorkerManager.waiting_for_work_request() return a Worker."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', Token.objects.create()
+            'worker-a', Token.objects.create(enabled=True)
         )
 
-        # WorkerManagement.ready_workers: returns nothing because
-        # worker is not connected
+        # WorkerManagement.waiting_for_work_request: returns no workers because
+        # the worker is not connected
         self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
 
-        # Connect the worker
-        worker.connected_at = timezone.now()
-        worker.save()
+        worker.mark_connected()
 
         # Now the Worker is ready to have a task assigned
         self.assertQuerysetEqual(
@@ -335,6 +333,22 @@ class WorkerManagerTests(TestCase):
         # The worker is ready: the WorkRequest that had assigned finished
         self.assertQuerysetEqual(
             Worker.objects.waiting_for_work_request(), [worker]
+        )
+
+    def test_waiting_for_work_request_no_return_disabled_workers(self):
+        """Test WorkerManager.waiting_for_work_request() no return disabled."""
+        worker_enabled = Worker.objects.create_with_fqdn(
+            "worker-enabled", Token.objects.create(enabled=True)
+        )
+        worker_enabled.mark_connected()
+
+        worker_disabled = Worker.objects.create_with_fqdn(
+            "worker-disabled", Token.objects.create(enabled=False)
+        )
+        worker_disabled.mark_connected()
+
+        self.assertQuerysetEqual(
+            Worker.objects.waiting_for_work_request(), [worker_enabled]
         )
 
     def test_create_with_fqdn_new_fqdn(self):
