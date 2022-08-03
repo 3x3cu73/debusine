@@ -17,15 +17,8 @@ from django.db.utils import DatabaseError
 class DebusineBaseCommand(BaseCommand):
     """Extend Django Base Command with functionality used by Debusine."""
 
-    def __init__(self, *args, **kwargs):
-        """Initialize object."""
-        signal.signal(signal.SIGINT, self.exit_handler)
-        signal.signal(signal.SIGTERM, self.exit_handler)
-
-        super().__init__(*args, **kwargs)
-
     @staticmethod
-    def exit_handler(signum, frame):  # noqa: U100
+    def _exit_handler(signum, frame):  # noqa: U100
         """
         Exit without printing Python's default stack trace.
 
@@ -44,6 +37,8 @@ class DebusineBaseCommand(BaseCommand):
         credentials, etc.
         """
         try:
+            signal.signal(signal.SIGINT, self._exit_handler)
+            signal.signal(signal.SIGTERM, self._exit_handler)
             super().execute(*args, **options)
         except DatabaseError as e:
             self.stderr.write(f"Error connecting to the database: {e}")
