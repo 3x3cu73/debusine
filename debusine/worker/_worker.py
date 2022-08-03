@@ -303,10 +303,6 @@ class Worker:
                 )
                 raise
             except ConnectionResetError:
-                # This happens regularly if the server sends a "ping"
-                # and the Worker does not respond with pong in less than
-                # X secs (for example, the Worker is building a package)
-                # Daphne sends the pings by default
                 logging.debug('ConnectionResetError, will reconnect')
                 raise
 
