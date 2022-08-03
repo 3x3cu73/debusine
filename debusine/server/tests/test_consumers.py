@@ -124,7 +124,7 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
 
     async def assertRequestDynamicMetadata(self, communicator):
         """Assert the next communicator msg is request for dynamic metadata."""
-        self.assertTrue(
+        self.assertEqual(
             await communicator.receive_json_from(),
             {
                 "type": "websocket.send",
