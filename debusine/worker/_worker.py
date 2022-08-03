@@ -273,7 +273,7 @@ class Worker:
 
             try:
                 async with self._aiohttp_client_session.ws_connect(
-                    worker_connect_ws_url, headers=headers
+                    worker_connect_ws_url, headers=headers, heartbeat=60
                 ) as ws:
                     logging.info("Connected to %s", self._config.debusine_url)
                     async for msg in ws:  # pragma: no branch
