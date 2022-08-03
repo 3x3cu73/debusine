@@ -191,8 +191,8 @@ class Task:
         """
         try:
             jsonschema.validate(task_data, self.TASK_DATA_SCHEMA)
-        except jsonschema.ValidationError as e:
-            raise TaskConfigError(e.message)
+        except jsonschema.ValidationError as exc:
+            raise TaskConfigError(exc.message)
 
         self.data = task_data
 

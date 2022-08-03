@@ -74,13 +74,13 @@ class WorkerStaticMetadataEditor:
             with open(yaml_path) as yaml_file:
                 try:
                     contents = yaml.safe_load(yaml_file)
-                except (yaml.YAMLError, yaml.scanner.ScannerError) as e:
-                    self._stderr.write(f'Invalid YAML: {e}')
+                except (yaml.YAMLError, yaml.scanner.ScannerError) as exc:
+                    self._stderr.write(f'Invalid YAML: {exc}')
                     return None
-        except OSError as e:
+        except OSError as exc:
             self._stderr.write(
                 f"Error: cannot open worker configuration file "
-                f"'{yaml_path}': {e}\n"
+                f"'{yaml_path}': {exc}\n"
             )
             raise SystemExit(3)
 

@@ -173,10 +173,10 @@ class Cli:
         """
         try:
             result = method(*args, **kwargs)
-        except exceptions.NotFoundError as e:
-            self._fail(e)
-        except exceptions.UnexpectedResponseError as e:
-            self._fail(e)
+        except exceptions.NotFoundError as exc:
+            self._fail(exc)
+        except exceptions.UnexpectedResponseError as exc:
+            self._fail(exc)
         except exceptions.ClientForbiddenError as server_error:
             self._fail(f'Server rejected connection: {server_error}')
         except exceptions.ClientConnectionError as client_error:

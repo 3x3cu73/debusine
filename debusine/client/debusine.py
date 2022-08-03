@@ -96,18 +96,18 @@ class Debusine:
             response = method_to_func[method](
                 url, headers={'Token': self.api_token}, **optional_kwargs
             )
-        except (requests.exceptions.RequestException, ConnectionError) as e:
+        except (requests.exceptions.RequestException, ConnectionError) as exc:
             raise exceptions.ClientConnectionError(
-                f'Cannot connect to {url}. Error: {str(e)}'
-            ) from e
+                f'Cannot connect to {url}. Error: {str(exc)}'
+            ) from exc
 
         if response.status_code == requests.codes.ok:
             try:
                 return expected_class.parse_raw(response.content)
-            except ValidationError as e:
+            except ValidationError as exc:
                 raise exceptions.UnexpectedResponseError(
                     f'Server did not return valid object ({url})'
-                ) from e
+                ) from exc
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')
         elif response.status_code == requests.codes.forbidden:

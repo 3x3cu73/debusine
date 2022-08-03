@@ -295,11 +295,11 @@ class Worker:
             except (
                 aiohttp.client_exceptions.ClientConnectorError,
                 aiohttp.client_exceptions.WSServerHandshakeError,
-            ) as e:
+            ) as exc:
                 logging.info(  # noqa: G200
                     'Error connecting to %s (%s)',
                     self._config.debusine_url,
-                    e,
+                    exc,
                 )
                 raise
             except ConnectionResetError:
@@ -351,12 +351,12 @@ class Worker:
             try:
                 msg_content = json.loads(msg.data)
                 logging.debug("Received from the server: '%s'", msg_content)
-            except json.JSONDecodeError as e:
+            except json.JSONDecodeError as exc:
                 logging.info(  # noqa: G200
                     'Worker._process_message: JSONDecodeError on a message '
                     'received from the server: Received: "%s" Error: "%s"',
                     msg.data,
-                    e,
+                    exc,
                 )
                 return False
 
@@ -401,11 +401,11 @@ class Worker:
                 work_request_obj = WorkRequest.parse_raw(
                     await work_request.text()
                 )
-            except ValidationError as e:
+            except ValidationError as exc:
                 logging.warning(  # noqa: G200
                     'Invalid WorkRequest received from'
                     ' /get-next-for-worker/: %s',
-                    e,
+                    exc,
                 )
                 return None
 
@@ -450,9 +450,9 @@ class Worker:
         task = Task.class_from_name(work_request.task_name)()
         try:
             task.configure(work_request.task_data)
-        except TaskConfigError as e:
+        except TaskConfigError as exc:
             logging.error(  # noqa: G200
-                'Task: %s Error configure: %s', task.name, e
+                'Task: %s Error configure: %s', task.name, exc
             )
             body = {'result': 'error'}
             await self._put(update_work_completed_path, json=body)
