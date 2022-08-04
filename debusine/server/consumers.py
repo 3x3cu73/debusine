@@ -13,12 +13,8 @@ import json
 import logging
 from typing import Optional
 
-from asgiref.sync import async_to_sync
-
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
-
-from django.db.models.signals import post_save
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.scheduler import schedule_for_worker
@@ -66,12 +62,6 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             return False
 
         logger.info("Worker connected: %s", self._worker.name)
-
-        # When the Worker changes (for example it gets connected,
-        # the dynamic_metadata is changed, etc.) it tries to schedule
-        # a task for the worker
-        post_save.connect(self._worker_changed, sender=Worker)
-        post_save.connect(self._work_request_changed, sender=WorkRequest)
 
         await database_sync_to_async(self._worker.mark_connected)()
 
@@ -128,38 +118,48 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
         logger.info('Worker rejected. %s', reason)
 
-    def _worker_changed(self, instance, **kwargs):
-        # The method parameter **kwargs must exist. If it does not exist
-        # Django raises ValidationError only when settings.DEBUG=True
-        # (note that Django tests are executed with DEBUG=False, this would
-        # be problematic when testing debusine with DEBUG=True)
-        if instance != self._worker:
+    async def worker_changed(self, event):  # noqa: U100
+        """Worker has changed: let's try to send or schedule a work request."""
+        work_requests_pending_or_running = WorkRequest.objects.pending(
+            worker=self._worker
+        ) | WorkRequest.objects.running(worker=self._worker)
+
+        if await database_sync_to_async(
+            work_requests_pending_or_running.exists
+        )():
+            await self._send_work_request_available()
             return
 
-        if (
-            WorkRequest.objects.pending(worker=self._worker)
-            | WorkRequest.objects.running(worker=self._worker)
-        ).exists():
-            self._send_work_request_available()
-            return
-
-        work_request = schedule_for_worker(self._worker)
+        work_request = await database_sync_to_async(schedule_for_worker)(
+            self._worker
+        )
 
         if work_request:
-            self._send_work_request_available()
+            await self._send_work_request_available()
 
-    def _work_request_changed(self, instance: WorkRequest, **kwargs):
-        if instance.worker != self._worker:
-            # Not relevant for this consumer
-            return
+    async def work_request_changed(self, event):
+        """
+        Work request associated to the current WorkerConsumer has changed.
 
-        if instance.status == WorkRequest.Statuses.PENDING:
-            self._send_work_request_available()
-        elif instance.status == WorkRequest.Statuses.COMPLETED:
-            schedule_for_worker(self._worker)
+        event["work_request_id"] contains the WorkRequest.id.
 
-    def _send_work_request_available(self):
-        async_to_sync(self.send)(
+        If the status is:
+         -PENDING: send a "work_request_available" message
+           to the worker.
+
+         -COMPLETED: try scheduling a new work_request for the Worker.
+        """
+        work_request = await database_sync_to_async(WorkRequest.objects.get)(
+            id=event["work_request_id"]
+        )
+
+        if work_request.status == WorkRequest.Statuses.PENDING:
+            await self._send_work_request_available()
+        elif work_request.status == WorkRequest.Statuses.COMPLETED:
+            await database_sync_to_async(schedule_for_worker)(self._worker)
+
+    async def _send_work_request_available(self):
+        await self.send(
             text_data=json.dumps(
                 {
                     "type": "websocket.send",

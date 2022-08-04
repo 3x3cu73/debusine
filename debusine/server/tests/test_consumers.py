@@ -9,7 +9,6 @@
 
 """Tests for consumers."""
 import asyncio
-import inspect
 from unittest import mock
 from unittest.mock import PropertyMock
 
@@ -330,6 +329,13 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             await communicator.receive_json_from(),
             {
                 'type': 'websocket.send',
+                'text': 'request_dynamic_metadata',
+            },
+        )
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                'type': 'websocket.send',
                 'text': 'work_request_available',
             },
         )
@@ -425,6 +431,198 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             },
         )
 
+    async def test_work_request_changed_schedule_new_work_request_sends(self):
+        """
+        Test _work_request_changed schedules a task and sends availability.
+
+        Upon completion of a WorkRequest: WorkerConsumer._work_request_changed
+        should try to schedule a new one for the worker.
+        """
+        worker = await database_sync_to_async(self.create_worker)()
+
+        worker_consumer = WorkerConsumer()
+
+        worker_consumer._worker = worker
+
+        work_request_1 = await database_sync_to_async(
+            WorkRequest.objects.create
+        )(worker=worker, status=WorkRequest.Statuses.COMPLETED)
+        work_request_2 = await database_sync_to_async(
+            WorkRequest.objects.create
+        )(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="sbuild",
+            task_data=self.SAMPLE_SBUILD_DATA,
+        )
+
+        await worker_consumer.work_request_changed(
+            {"work_request_id": work_request_1.id}
+        )
+
+        await database_sync_to_async(work_request_2.refresh_from_db)()
+        work_request_2_worker = await database_sync_to_async(
+            lambda: work_request_2.worker
+        )()
+
+        self.assertEqual(work_request_2_worker, worker)
+
+    async def assert_worker_changed_send_work_request_available(self, status):
+        """Assert that the server calls _send_work_request_available."""
+        worker = await self.acreate_worker()
+        await database_sync_to_async(WorkRequest.objects.create)(
+            worker=worker, status=status
+        )
+
+        worker_consumer = WorkerConsumer()
+
+        worker_consumer._worker = worker
+
+        mocked_send_work_request = self.patch_send_work_request_available(
+            worker_consumer
+        )
+
+        await worker_consumer.worker_changed(worker)
+
+        self.assertEqual(mocked_send_work_request.call_count, 1)
+
+    async def test_worker_changed_worker_had_work_request_pending(self):
+        """
+        Test _worker_changed sends a work request available.
+
+        The recently connected WorkRequest had a WorkRequest already pending.
+
+        debusine-server sends a "work_request_available" message.
+        """
+        await self.assert_worker_changed_send_work_request_available(
+            WorkRequest.Statuses.PENDING
+        )
+
+    def patch_send_work_request_available(self, worker_consumer):
+        """
+        Patch WorkerConsumer._send_work_request_available.
+
+        The tests that this method support could be tested with a
+        communicator. Doing it with a mock so the test executes faster
+        and to keep the code simpler.
+        """
+        patcher = mock.patch.object(
+            worker_consumer, '_send_work_request_available'
+        )
+        mocked_send_work_request_available = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        return mocked_send_work_request_available
+
+    async def test_worker_changed_worker_had_work_request_running(self):
+        """
+        Test _worker_changed sends a work request available.
+
+        The recently connected WorkRequest had a WorkRequest already running.
+
+        debusine-server sends a "work_request_available" message.
+        """
+        await self.assert_worker_changed_send_work_request_available(
+            WorkRequest.Statuses.RUNNING
+        )
+
+    async def test_worker_changed_send_work_request(self):
+        """
+        Test _worker_changed sends or not that a work request is available.
+
+        WorkerConsumer._work_request_changed should call
+        _send_work_request_available() only for specific Worker (the
+        one connected WorkerConsumer).
+
+        This is tested via mocking the schedule_for_worker to test only the
+        related code and have a simpler test.
+        """
+        worker_1 = await self.acreate_worker()
+
+        worker_consumer = WorkerConsumer()
+
+        worker_consumer._worker = worker_1
+
+        work_request = await database_sync_to_async(
+            WorkRequest.objects.create
+        )()
+
+        params = [
+            {'worker': worker_1, 'schedule_for_worker': [], 'called': 0},
+            {
+                'worker': worker_1,
+                'schedule_for_worker': [work_request],
+                'called': 1,
+            },
+        ]
+
+        for param in params:
+            with self.subTest(param=param):
+                mocked_send_work_request = (
+                    self.patch_send_work_request_available(worker_consumer)
+                )
+                patch = mock.patch(
+                    'debusine.server.consumers.schedule_for_worker'
+                )
+                mocked_schedule = patch.start()
+                mocked_schedule.return_value = param['schedule_for_worker']
+                self.addCleanup(patch.stop)
+
+                await worker_consumer.worker_changed(param['worker'])
+
+                self.assertEqual(
+                    mocked_send_work_request.call_count, param['called']
+                )
+
+    async def test_work_request_changed_send_work_request(self):
+        """
+        Test _work_request_changed sends or not work request available.
+
+        WorkerConsumer._work_request_changed should call
+        _send_work_request_available() only for WorkRequests for the
+        current worker and only if they are in pending status.
+
+        This is tested via a mock and calling the method straight away
+        instead of a full connection to test the specific code and
+        probably to avoid creating more WorkerConsumerTransactionTest).
+
+        It tests the fact that the method is called when is need to be called
+        and also that is not called when not needed.
+        """
+        worker = await self.acreate_worker()
+
+        worker_consumer = WorkerConsumer()
+
+        worker_consumer._worker = worker
+
+        params = [
+            {
+                'status': WorkRequest.Statuses.PENDING,
+                'called': 1,
+            },
+            {
+                'status': WorkRequest.Statuses.COMPLETED,
+                'called': 0,
+            },
+        ]
+
+        for param in params:
+            with self.subTest(param=param):
+                mocked_send_work_request = (
+                    self.patch_send_work_request_available(worker_consumer)
+                )
+
+                work_request = await database_sync_to_async(
+                    WorkRequest.objects.create
+                )(worker=worker, status=param['status'])
+
+                await worker_consumer.work_request_changed(
+                    {"work_request_id": work_request.id}
+                )
+
+                self.assertEqual(
+                    mocked_send_work_request.call_count, param['called']
+                )
+
 
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
     """Tests for the WorkerConsumer class."""
@@ -476,226 +674,3 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         """
         worker = WorkerConsumer()
         await worker.disconnect(0)
-
-    def assert_method_has_kwargs(self, method):
-        """Assert method has kwargs: suitable for being a signal."""
-        parameters = inspect.signature(method).parameters
-
-        has_variadic_keyword = any(  # pragma: no cover
-            p for p in parameters.values() if p.kind == p.VAR_KEYWORD
-        )
-
-        self.assertTrue(has_variadic_keyword)
-
-    def test_signal_receiver_has_kwargs(self):
-        """
-        Assert signals have a `**kwargs` parameter.
-
-        This is enforced by Django when settings.DEBUG=True. Tests are
-        executed with settings.DEBUG=False so the test re-implements Django
-        validation to make sure that `**kwargs` is a parameter in the method
-        (otherwise is detected only in production).
-        """
-        for method in [
-            WorkerConsumer._work_request_changed,
-            WorkerConsumer._worker_changed,
-        ]:
-            with self.subTest(f"{method.__qualname__} has **kwargs"):
-                self.assert_method_has_kwargs(method)
-
-    def patch_send_work_request_available(self, worker_consumer):
-        """
-        Patch WorkerConsumer._send_work_request_available.
-
-        The tests that this method support could be tested with a
-        communicator. Doing it with a mock so the test executes faster
-        and to keep the code simpler.
-        """
-        patcher = mock.patch.object(
-            worker_consumer, '_send_work_request_available'
-        )
-        mocked_send_work_request_available = patcher.start()
-        self.addCleanup(patcher.stop)
-
-        return mocked_send_work_request_available
-
-    def assert_worker_changed_worker_send_work_request_available(self, status):
-        """Assert that the server calls _send_work_request_available."""
-        worker = self.create_worker()
-        WorkRequest.objects.create(worker=worker, status=status)
-
-        worker_consumer = WorkerConsumer()
-
-        worker_consumer._worker = worker
-
-        mocked_send_work_request = self.patch_send_work_request_available(
-            worker_consumer
-        )
-
-        worker_consumer._worker_changed(worker)
-
-        self.assertEqual(mocked_send_work_request.call_count, 1)
-
-    def test_worker_changed_worker_had_work_request_pending(self):
-        """
-        Test _worker_changed sends a work request available.
-
-        The recently connected WorkRequest had a WorkRequest already pending.
-
-        debusine-server sends a "work_request_available" message.
-        """
-        self.assert_worker_changed_worker_send_work_request_available(
-            WorkRequest.Statuses.PENDING
-        )
-
-    def test_worker_changed_worker_had_work_request_running(self):
-        """
-        Test _worker_changed sends a work request available.
-
-        The recently connected WorkRequest had a WorkRequest already running.
-
-        debusine-server sends a "work_request_available" message.
-        """
-        self.assert_worker_changed_worker_send_work_request_available(
-            WorkRequest.Statuses.RUNNING
-        )
-
-    def test_worker_changed_send_work_request(self):
-        """
-        Test _worker_changed sends or not that a work request is available.
-
-        WorkerConsumer._work_request_changed should call
-        _send_work_request_available() only for specific Worker (the
-        one connected WorkerConsumer).
-
-        This is tested via mocking the schedule_for_worker to test only the
-        related code and have a simpler test.
-        """
-        worker_1 = self.create_worker()
-        worker_2 = self.create_worker()
-
-        worker_consumer = WorkerConsumer()
-
-        worker_consumer._worker = worker_1
-
-        work_request = WorkRequest.objects.create()
-
-        params = [
-            {'worker': worker_1, 'schedule_for_worker': [], 'called': 0},
-            {
-                'worker': worker_1,
-                'schedule_for_worker': [work_request],
-                'called': 1,
-            },
-            {
-                'worker': worker_2,
-                'schedule_for_worker': [work_request],
-                'called': 0,
-            },
-        ]
-
-        for param in params:
-            with self.subTest(param=param):
-                mocked_send_work_request = (
-                    self.patch_send_work_request_available(worker_consumer)
-                )
-                patch = mock.patch(
-                    'debusine.server.consumers.schedule_for_worker'
-                )
-                mocked_schedule = patch.start()
-                mocked_schedule.return_value = param['schedule_for_worker']
-                self.addCleanup(patch.stop)
-
-                worker_consumer._worker_changed(param['worker'])
-
-                self.assertEqual(
-                    mocked_send_work_request.call_count, param['called']
-                )
-
-    def test_work_request_changed_send_work_request(self):
-        """
-        Test _work_request_changed sends or not work request available.
-
-        WorkerConsumer._work_request_changed should call
-        _send_work_request_available() only for WorkRequests for the
-        current worker and only if they are in pending status.
-
-        This is tested via a mock and calling the method straight away
-        instead of a full connection to test the specific code and
-        probably to avoid creating more WorkerConsumerTransactionTest).
-
-        It tests the fact that the method is called when is need to be called
-        and also that is not called when not needed.
-        """
-        worker_1 = self.create_worker()
-        worker_2 = self.create_worker()
-
-        worker_consumer = WorkerConsumer()
-
-        worker_consumer._worker = worker_1
-
-        params = [
-            {
-                'worker': worker_1,
-                'status': WorkRequest.Statuses.PENDING,
-                'called': 1,
-            },
-            {
-                'worker': None,
-                'status': WorkRequest.Statuses.PENDING,
-                'called': 0,
-            },
-            {
-                'worker': worker_2,
-                'status': WorkRequest.Statuses.PENDING,
-                'called': 0,
-            },
-            {
-                'worker': worker_1,
-                'status': WorkRequest.Statuses.COMPLETED,
-                'called': 0,
-            },
-        ]
-
-        for param in params:
-            with self.subTest(param=param):
-                mocked_send_work_request = (
-                    self.patch_send_work_request_available(worker_consumer)
-                )
-
-                work_request = WorkRequest.objects.create(
-                    worker=param['worker'], status=param['status']
-                )
-
-                worker_consumer._work_request_changed(work_request)
-
-                self.assertEqual(
-                    mocked_send_work_request.call_count, param['called']
-                )
-
-    def test_work_request_changed_schedule_new_work_request_sends(self):
-        """
-        Test _work_request_changed schedules a task and sends availability.
-
-        Upon completion of a WorkRequest: WorkerConsumer._work_request_changed
-        should try to schedule a new one for the worker.
-        """
-        worker = self.create_worker()
-
-        worker_consumer = WorkerConsumer()
-
-        worker_consumer._worker = worker
-
-        work_request_1 = WorkRequest.objects.create(
-            worker=worker, status=WorkRequest.Statuses.COMPLETED
-        )
-        work_request_2 = WorkRequest.objects.create(
-            status=WorkRequest.Statuses.PENDING,
-            task_name="sbuild",
-            task_data=self.SAMPLE_SBUILD_DATA,
-        )
-
-        worker_consumer._work_request_changed(work_request_1)
-
-        work_request_2.refresh_from_db()
-        self.assertEqual(work_request_2.worker, worker)

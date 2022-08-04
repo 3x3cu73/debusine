@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright 2021-2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -16,3 +16,7 @@ class ServerConfig(AppConfig):
     """Django's AppConfig for the server application."""
 
     name = 'debusine.server'
+
+    def ready(self):
+        """Application is ready. Might be called multiple times."""
+        from . import signals  # noqa: F401

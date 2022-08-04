@@ -7,8 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for the artifacts application."""
-
+"""Unit tests for the models."""
 import os
 import tempfile
 import uuid
