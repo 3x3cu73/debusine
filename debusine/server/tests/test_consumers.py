@@ -408,6 +408,23 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         await self.assert_client_rejected(token.key, 'Service unavailable')
         mocked.assert_called()
 
+    async def test_worker_disabled(self):
+        """Worker is disabled and msg disconnection msg sent to the worker."""
+        communicator, worker = await self.connect_to_new_worker()
+
+        await communicator.send_input({"type": "worker.disabled"})
+
+        key = await database_sync_to_async(lambda: worker.token.key)()
+
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                "type": "connection_closed",
+                "reason": f'Token has been disabled (token: "{key}")',
+                "reason_code": "TOKEN_DISABLED",
+            },
+        )
+
 
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
     """Tests for the WorkerConsumer class."""

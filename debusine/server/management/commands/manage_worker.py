@@ -8,6 +8,9 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to manage workers."""
+from asgiref.sync import async_to_sync
+
+from channels.layers import get_channel_layer
 
 from django.core.management.base import CommandError
 
@@ -42,5 +45,8 @@ class Command(DebusineBaseCommand):
             worker.token.enable()
         elif action == 'disable':
             worker.token.disable()
+            async_to_sync(get_channel_layer().group_send)(
+                worker.token.key, {"type": "worker.disabled"}
+            )
         else:  # pragma: no cover
             pass  # Never reached

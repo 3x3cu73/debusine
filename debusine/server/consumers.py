@@ -215,3 +215,15 @@ class WorkerConsumer(AsyncWebsocketConsumer):
                 return value.decode('utf-8')
 
         return None
+
+    async def worker_disabled(self, event):  # noqa: U100
+        """Worker has been disabled. Send a connection_closed msg."""
+        logger.info("Worker %s disabled", self._worker.name)
+
+        msg = {
+            "type": "connection_closed",
+            "reason": 'Token has been disabled '
+            f'(token: "{self._worker.token.key}")',
+            "reason_code": "TOKEN_DISABLED",
+        }
+        await self.send(text_data=json.dumps(msg), close=True)

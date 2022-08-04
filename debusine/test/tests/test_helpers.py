@@ -171,8 +171,10 @@ class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
 
     def test_assertLogsContains_log_found(self):
         """assertLogsContains() does not raise self.failureException."""
-        with self.assertLogsContains('required-log'):
+        with self.assertLogsContains('required-log') as logs:
             logging.warning('required-log')
+
+        self.assertEqual(logs.output, ["WARNING:root:required-log"])
 
     def test_assertLogsContains_log_expected_count_wrong(self):
         """assertLogsContains() raise self.failureException (wrong count)."""

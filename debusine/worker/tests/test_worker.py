@@ -329,7 +329,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         with self.assertRaises(StopAsyncIteration), self.assertLogsContains(
             self.config.token, expected_count=3
-        ):
+        ) as logs:
             # RuntimeError due to the implementation of the mocked
             # returning None twice
             await self.worker.connect()
@@ -337,6 +337,15 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # It's called three times: twice _wait_before_reconnected returned None,
         # and once raises StopIteration
         self.assertEqual(mocked_method.call_count, 3)
+
+        # Assert that the logs contain "Reason: The token is disabled"
+        token_is_disabled_found = False
+        for log in logs.output:  # pragma: no cover
+            if "Reason: The token is disabled" in log:
+                token_is_disabled_found = True
+                break
+
+        self.assertTrue(token_is_disabled_found)
 
     @unittest_run_loop
     async def test_process_message_dynamic_metadata_request(self):
@@ -632,7 +641,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertFalse(message_processed)
 
     @unittest_run_loop
-    async def test_process_message_reason_is_logged(self):
+    async def test_process_message_raise_token_disabled_error_disabled(self):
         """Worker._process_message logs reason of worker's not connection."""
         msg = WSMessage(
             WSMsgType.TEXT,
@@ -641,8 +650,25 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
         self.setup_worker()
 
-        with self.assertRaises(TokenDisabledError):
+        with self.assertRaises(TokenDisabledError) as exc:
             await self.worker._process_message(msg)
+
+        self.assertEqual(str(exc.exception), "Disabled token")
+
+    @unittest_run_loop
+    async def test_process_message_raise_token_disabled_error_unknown(self):
+        """Worker._process_message logs reason of worker's, exc is 'Unknown'."""
+        msg = WSMessage(
+            WSMsgType.TEXT,
+            '{"reason_code": "TOKEN_DISABLED"}',
+            None,
+        )
+        self.setup_worker()
+
+        with self.assertRaises(TokenDisabledError) as exc:
+            await self.worker._process_message(msg)
+
+        self.assertEqual(str(exc.exception), "Unknown")
 
     @unittest_run_loop
     async def test_process_message_unknown_reason_code_is_logged_ignored(self):

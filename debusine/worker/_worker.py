@@ -281,15 +281,18 @@ class Worker:
                         await self._process_message(msg)
 
                     return True
-            except TokenDisabledError:
+            except TokenDisabledError as exc:
                 # The server disconnect the worker because the token
                 # is disabled. Debusine's server admin should enable
                 # the token.
                 logging.info(
                     'The token (%s) is disabled. '
-                    'Debusine admin (%s) should enable it. Will try again',
+                    'Debusine admin (%s) should enable it. '
+                    'Reason: %s. '
+                    'Will try again',
                     self._config.token,
                     self._config.debusine_url,
+                    exc,
                 )
                 raise
             except (
@@ -375,7 +378,8 @@ class Worker:
                     )
             elif (reason_code := msg_content.get('reason_code')) is not None:
                 if reason_code == 'TOKEN_DISABLED':
-                    raise TokenDisabledError
+                    reason = msg_content.get("reason", "Unknown")
+                    raise TokenDisabledError(reason)
                 else:
                     logging.error(
                         'Unknown reason code (ignoring it): "%s"', reason_code

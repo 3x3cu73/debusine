@@ -111,6 +111,9 @@ class BaseTestHelpersMixin:
         """
         Raise failureException if message is not in the logs.
 
+        Yields the same context manager as self.assertLogs(). This allows
+        further checks in the logs.
+
         :param message: message to find in the logs
         :param expected_count: expected times that the message
           must be in the logs
@@ -132,7 +135,7 @@ class BaseTestHelpersMixin:
 
         with self.assertLogs(**assert_logs_kwargs) as logs:
             try:
-                yield
+                yield logs
             except BaseException as exc:
                 failure_exception_if_needed(logs, message, expected_count)
                 raise exc
