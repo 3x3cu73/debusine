@@ -10,7 +10,8 @@
 """Tests for serializers."""
 
 from datetime import datetime
-from unittest import TestCase
+
+from django.test import TestCase
 
 import pytz
 

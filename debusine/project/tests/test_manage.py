@@ -9,9 +9,10 @@
 """Unit tests for manage.py."""
 import contextlib
 import io
-from unittest import TestCase, mock
+from unittest import mock
 
 from django.core.exceptions import ImproperlyConfigured
+from django.test import TestCase
 
 try:
     from manage import main

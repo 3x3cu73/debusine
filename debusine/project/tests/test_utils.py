@@ -10,9 +10,9 @@
 import os
 import tempfile
 from pathlib import Path
-from unittest import TestCase
 
 from django.core.exceptions import ImproperlyConfigured
+from django.test import TestCase
 
 from debusine.project import utils
 
