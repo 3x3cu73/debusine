@@ -8,14 +8,14 @@
 # contained in the LICENSE file.
 
 """Tests for the system_information."""
-import unittest
+from unittest import TestCase
 
 import psutil
 
 from debusine.worker import system_information
 
 
-class TestSystemInformation(unittest.TestCase):
+class TestSystemInformation(TestCase):
     """Test for system_information.py functions."""
 
     def test_total_physical_memory(self):

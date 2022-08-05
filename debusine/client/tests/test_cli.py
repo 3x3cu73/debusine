@@ -12,9 +12,7 @@ import contextlib
 import io
 import os
 import signal
-import unittest
-from unittest import mock
-from unittest.mock import MagicMock
+from unittest import TestCase, mock
 
 import yaml
 
@@ -27,7 +25,7 @@ from debusine.client.models import WorkRequest
 from debusine.test import TestHelpersMixin
 
 
-class CliTests(TestHelpersMixin, unittest.TestCase):
+class CliTests(TestHelpersMixin, TestCase):
     """Tests for the debusine command line interface."""
 
     def setUp(self):
@@ -178,7 +176,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
         )
         self.assertEqual(self.stdout.getvalue(), expected)
 
-    def patch_sys_stdin_read(self) -> MagicMock:
+    def patch_sys_stdin_read(self) -> mock.MagicMock:
         """Patch sys.stdin.read to return what a user might write / input."""
         patcher_sys_stdin = mock.patch('sys.stdin.read')
         mocked_sys_stdin = patcher_sys_stdin.start()
@@ -189,7 +187,7 @@ class CliTests(TestHelpersMixin, unittest.TestCase):
 
         return mocked_sys_stdin
 
-    def patch_work_request_create(self) -> MagicMock:
+    def patch_work_request_create(self) -> mock.MagicMock:
         """
         Patch Debusine.work_request_create.
 

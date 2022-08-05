@@ -9,7 +9,7 @@
 
 """Unit tests for the Debusine class."""
 import json
-import unittest
+from unittest import TestCase
 
 import requests
 
@@ -21,7 +21,7 @@ from debusine.client.models import WorkRequest
 from debusine.test import TestHelpersMixin
 
 
-class DebusineTests(TestHelpersMixin, unittest.TestCase):
+class DebusineTests(TestHelpersMixin, TestCase):
     """Tests for the Debusine class."""
 
     def setUp(self) -> None:

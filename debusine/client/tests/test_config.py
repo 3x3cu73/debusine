@@ -10,15 +10,15 @@
 """Test for the Config class."""
 import io
 import tempfile
-import unittest
 from configparser import ConfigParser
 from pathlib import Path
+from unittest import TestCase
 
 from debusine.client.config import ConfigHandler
 from debusine.test import TestHelpersMixin
 
 
-class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
+class ConfigHandlerTests(TestHelpersMixin, TestCase):
     """Tests for ConfigHandler class."""
 
     def setUp(self):

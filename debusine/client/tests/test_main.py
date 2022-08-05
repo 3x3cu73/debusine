@@ -9,13 +9,12 @@
 
 """Test for the main entry point of debusine."""
 
-import unittest
-from unittest import mock
+from unittest import TestCase, mock
 
 from debusine.client.__main__ import entry_point
 
 
-class ConfigHandlerTests(unittest.TestCase):
+class ConfigHandlerTests(TestCase):
     """Tests for ConfigHandler class."""
 
     def test_main_entry_point(self):

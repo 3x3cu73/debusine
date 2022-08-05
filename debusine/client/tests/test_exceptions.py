@@ -9,12 +9,12 @@
 
 """Unit tests for the Debusine exceptions."""
 
-import unittest
+from unittest import TestCase
 
 from debusine.client.exceptions import DebusineError
 
 
-class DebusineErrorTests(unittest.TestCase):
+class DebusineErrorTests(TestCase):
     """Tests for DebusineError exception."""
 
     def test_asdict(self):

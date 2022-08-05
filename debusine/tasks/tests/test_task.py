@@ -9,7 +9,7 @@
 """Unit tests for the base Task class."""
 
 import unittest
-from unittest import mock
+from unittest import TestCase, mock
 
 from debusine.tasks import Task, TaskConfigError
 from debusine.tasks.sbuild import Sbuild
@@ -38,7 +38,7 @@ class TestTask2(Task):
     }
 
 
-class BaseTaskTests(unittest.TestCase):
+class BaseTaskTests(TestCase):
     """Unit tests for Task class."""
 
     def setUp(self) -> None:

@@ -10,8 +10,8 @@
 """Tests for debusine.tests.TestHelpersMixin."""
 import logging
 import os
-import unittest
 from configparser import ConfigParser
+from unittest import TestCase
 
 import requests
 
@@ -23,7 +23,7 @@ from rest_framework.response import Response
 from debusine.test import TestHelpersMixin
 
 
-class TestHelpersMixinTests(TestHelpersMixin, unittest.TestCase):
+class TestHelpersMixinTests(TestHelpersMixin, TestCase):
     """Test assertDictContainsSubsetMixin."""
 
     def test_create_temp_config_directory(self):

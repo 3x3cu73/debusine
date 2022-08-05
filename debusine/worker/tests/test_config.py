@@ -11,17 +11,15 @@
 import contextlib
 import os
 import tempfile
-import unittest
 from configparser import ConfigParser
 from pathlib import Path
-from unittest import mock
-from unittest.mock import PropertyMock
+from unittest import TestCase, mock
 
 from debusine.test import TestHelpersMixin
 from debusine.worker.config import ConfigHandler
 
 
-class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
+class ConfigHandlerTests(TestHelpersMixin, TestCase):
     """Tests for ConfigHandler class."""
 
     @classmethod
@@ -320,7 +318,7 @@ class ConfigHandlerTests(TestHelpersMixin, unittest.TestCase):
         """Return a PropertyMock attached to ConfigHandler class."""
         # Attach mock to the property as described in https://docs.python.org/3/library/unittest.mock.html#unittest.mock.PropertyMock  # noqa: E501
         old_property = getattr(ConfigHandler, property_to_mock)
-        mocked_property = PropertyMock()
+        mocked_property = mock.PropertyMock()
         setattr(ConfigHandler, property_to_mock, mocked_property)
         self.addCleanup(setattr, ConfigHandler, property_to_mock, old_property)
 
