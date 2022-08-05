@@ -60,15 +60,17 @@ class NotifyWorkRequestChangedTests(TestCase):
         """Assert notify_work_request_changed has `**kwargs`."""
         self.assertTrue(_method_has_kwargs(notify_work_request_changed))
 
-    def test_notify_is_sent(self):
+    def test_message_is_sent(self):
         """Message is sent to the token key group channel."""
         token = Token.objects.create()
+
         worker = Worker.objects.create_with_fqdn(fqdn="debusine", token=token)
-        work_request = WorkRequest.objects.create(worker=worker)
 
         channel_layer, channel_name = _create_channel_and_group(token.key)
 
-        notify_work_request_changed(None, work_request)
+        # WorkRequest creation will trigger a "work_request.changed"
+        # notification.
+        work_request = WorkRequest.objects.create(worker=worker)
 
         self.assertEqual(
             async_to_sync(channel_layer.receive)(channel_name),
@@ -78,7 +80,7 @@ class NotifyWorkRequestChangedTests(TestCase):
             },
         )
 
-    def test_notify_is_not_sent(self):
+    def test_message_is_not_sent(self):
         """Message is sent to the token key group channel."""
         work_request = WorkRequest.objects.create()
 
@@ -86,6 +88,10 @@ class NotifyWorkRequestChangedTests(TestCase):
         # In this test we check that is not raising any exception
         # (for example, is not trying to access work_request.worker.token.key
         # which would fail)
+        # The test cannot listen+timeout a channel because WorkRequest
+        # does not have an associated Worker (this is the test). Because
+        # it does not have a Worker with an associated token.key there isn't
+        # a sensible channel to listen to
         notify_work_request_changed(None, work_request)
 
 
@@ -99,11 +105,11 @@ class NotifyWorkerChangedTests(TestCase):
     def test_message_is_sent(self):
         """Message is sent to the token key group channel."""
         token = Token.objects.create()
-        worker = Worker.objects.create_with_fqdn(fqdn="debusine", token=token)
 
         channel_layer, channel_name = _create_channel_and_group(token.key)
 
-        notify_worker_changed(None, worker)
+        # Worker creation will trigger a "worker.changed" notification
+        Worker.objects.create_with_fqdn(fqdn="debusine", token=token)
 
         self.assertEqual(
             async_to_sync(channel_layer.receive)(channel_name),
