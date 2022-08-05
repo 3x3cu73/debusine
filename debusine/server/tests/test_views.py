@@ -121,7 +121,7 @@ class WorkRequestMixin:
                 'created_at': _timestamp(work_request.created_at),
                 'started_at': _timestamp(work_request.started_at),
                 'completed_at': _timestamp(work_request.completed_at),
-                'duration': None,  # TODO: needs to be added on work_request
+                'duration': work_request.duration,
                 'worker': work_request.worker_id,
                 'task_data': work_request.task_data,
                 'status': work_request.status,
