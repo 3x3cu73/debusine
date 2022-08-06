@@ -61,15 +61,35 @@ The following operations are possible on artifacts:
 * start an atomic update process on an existing artifact
 * delete an artifact
 
-Rules
-=====
+Workspaces
+==========
 
-Rules are linking events related to artifacts ("new artifact", "artifact
-deleted", "artifact updated") with tasks to execute or workflows to
-initiate.
+A Workspace is a concept tying together a set of Artifacts and
+a set of Users.
 
-They are defined in a configuration file. This is the main way available
-to the user to control the behaviour of debusine.
+Workspaces have the following important properties:
+
+* public: a boolean which indicates whether the Artifacts are publicy
+  accessible or if they are restricted to the users belonging to the
+  workspace
+* default_expiration_delay: the minimal time (in seconds) that a new
+  artifact is kept in the workspace before being expired. This value is
+  only used when the Artifact is initially created. It can be manually
+  modified afterwards. If this value is None, then Artifacts are never
+  expired until they are manually removed.
+
+Workspaces are also the entities upon which access control rules
+are built. Each workspace has a a set of users that can have 3 different
+levels of access:
+
+* read-only access: can access all objects within the workspace but not
+  make any change
+* upload-only access: same as read-only but can create new artifacts and
+  can modify their own artifacts.
+* read-write access: can access all objects within the workspace and
+  modify them, even those created by others.
+* admin access: same as read-write and can also add/remove users to the
+  workspace, and change generic properties of the workspace itself
 
 Tasks
 =====
@@ -95,8 +115,34 @@ the required artifacts and to upload the generated artifacts.
 Workflows
 =========
 
-Workflows are advanced logic entirely driven by code. The code will
-usually trigger tasks and analyze the result of those tasks to decide
-on the next steps to execute.
+Workflows are advanced server-side logic entirely driven by code. They can
+trigger tasks, analyze their results, and use the API to create/modify
+artifacts. They often have associated web interface for users to inspect the
+results and/or to provide inputs in some of the steps.
 
-Workflows are triggered through configuration rules.
+Workflows can be started by users or external events, through the web
+interface or through the API.
+
+Workflows can only be started if they have been registered by an admin
+in a workspace. This process:
+
+* grants a unique name to the workflow so that it can be easily identified
+  and started by users
+* defines all the input parameters that will not change between runs of
+  the registered workflow
+
+The input parameters that are not set during registration are called
+run-time parameters and they have to be provided by the user that starts
+the workflow. Those parameers are stored in a WorkflowInstance model
+that will be used during the whole duration of the process controlled
+by the workflow.
+
+Workflow instances have the following properties:
+
+* status: running / aborted / completed
+* result: success / failure / error / neutral
+* parameters: dictionnary of run-time parameters
+
+Once completed, the remaining lifetime of the workflow instances is
+controlled by their expiration date and/or they can be tied to the
+existence of some associated artifact.
