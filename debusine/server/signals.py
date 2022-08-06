@@ -14,9 +14,9 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
 from django.db.models.signals import post_save
-from django.dispatch import receiver
+from django.dispatch import Signal, receiver
 
-from debusine.db.models import WorkRequest, Worker
+from debusine.db.models import Token, WorkRequest, Worker
 
 
 @receiver(
@@ -42,4 +42,22 @@ def notify_worker_changed(sender, instance: Worker, **kwargs):  # noqa: U100
     # method does not wait for it.
     async_to_sync(get_channel_layer().group_send)(
         instance.token.key, {"type": "worker.changed"}
+    )
+
+
+token_disabled = Signal()
+
+
+@receiver(token_disabled)
+def notify_worker_token_disabled(sender, token_id, **kwargs):  # noqa: U100
+    """Notify to the WorkerConsumer that a worker has been disabled."""
+    try:
+        # If token is not assigned to a worker it does nothing.
+        token = Token.objects.get(id=token_id)
+        Worker.objects.get(token=token)
+    except Worker.DoesNotExist:
+        return
+
+    async_to_sync(get_channel_layer().group_send)(
+        token.key, {"type": "worker.disabled"}
     )

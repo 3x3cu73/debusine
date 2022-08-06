@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for generic signals."""
-
+import asyncio
 import inspect
 
 from asgiref.sync import async_to_sync
@@ -21,6 +21,7 @@ from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.signals import (
     notify_work_request_changed,
     notify_worker_changed,
+    notify_worker_token_disabled,
 )
 
 
@@ -114,4 +115,39 @@ class NotifyWorkerChangedTests(TestCase):
         self.assertEqual(
             async_to_sync(channel_layer.receive)(channel_name),
             {"type": "worker.changed"},
+        )
+
+
+class NotifyWorkerTokenDisabledTests(TestCase):
+    """Tests for notify_worker_token_disabled."""
+
+    def test_signal_receiver_has_kwargs(self):
+        """Assert notify_worker_token_disabled has `**kwargs`."""
+        self.assertTrue(_method_has_kwargs(notify_worker_token_disabled))
+
+    def test_message_is_not_sent(self):
+        """Test Token with an associated worker: message is sent."""
+        token = Token.objects.create()
+
+        channel_layer, channel_name = _create_channel_and_group(token.key)
+
+        token.disable()
+
+        with self.assertRaises(asyncio.exceptions.TimeoutError):
+            async_to_sync(asyncio.wait_for)(
+                channel_layer.receive(channel_name), timeout=0.1
+            )
+
+    def test_message_is_sent(self):
+        """Test Token with an associated worker: message is sent."""
+        token = Token.objects.create()
+        Worker.objects.create_with_fqdn(fqdn="debusine", token=token)
+
+        channel_layer, channel_name = _create_channel_and_group(token.key)
+
+        token.disable()
+
+        self.assertEqual(
+            async_to_sync(channel_layer.receive)(channel_name),
+            {"type": "worker.disabled"},
         )

@@ -169,8 +169,12 @@ class Token(models.Model):
 
     def disable(self):
         """Disable the token and save it."""
+        from debusine.server.signals import token_disabled
+
         self.enabled = False
         self.save()
+
+        token_disabled.send(sender=self.__class__, token_id=self.id)
 
     def __str__(self):
         """Return the key of the Token."""

@@ -15,10 +15,6 @@ import re
 import tempfile
 from unittest.mock import patch
 
-from asgiref.sync import async_to_sync
-
-from channels.layers import get_channel_layer
-
 from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
@@ -603,22 +599,11 @@ class ManageWorkerTests(TestCase):
         self.worker.token.refresh_from_db()
         self.assertTrue(self.worker.token.enabled)
 
-        # Set up channel_layer
-        channel_layer = get_channel_layer()
-        channel_name = async_to_sync(channel_layer.new_channel)()
-        async_to_sync(channel_layer.group_add)(
-            self.worker.token.key, channel_name
-        )
-
         _call_command('manage_worker', 'disable', self.worker.name)
 
         # Worker is disabled
         self.worker.token.refresh_from_db()
         self.assertFalse(self.worker.token.enabled)
-
-        # "worker.disabled" has been sent over the channel_layer
-        received = async_to_sync(channel_layer.receive)(channel_name)
-        self.assertEqual(received, {"type": "worker.disabled"})
 
     def test_enable_worker_not_found(self):
         """Worker not found raises CommandError."""
