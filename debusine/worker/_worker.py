@@ -285,7 +285,7 @@ class Worker:
                 # The server disconnect the worker because the token
                 # is disabled. Debusine's server admin should enable
                 # the token.
-                logging.info(
+                logging.info(  # noqa: G200
                     'The token (%s) is disabled. '
                     'Debusine admin (%s) should enable it. '
                     'Reason: %s. '
