@@ -10,7 +10,7 @@
 
 import threading
 
-from django.db import transaction
+from django.db import connections, transaction
 
 
 class RunInParallelTransaction:
@@ -48,6 +48,11 @@ class RunInParallelTransaction:
                 self._to_run()
                 self._transaction_ready.set()
                 self._transaction_close.wait()
+
+                # Close the DB connection that was opened in this thread
+                # (otherwise the connection is left opened and the test
+                # runner might not be able to destroy the debusine-test DB)
+                connections.close_all()
 
         self._thread = threading.Thread(target=run_in_thread)
         self._thread.start()
