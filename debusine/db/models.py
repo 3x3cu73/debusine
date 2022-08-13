@@ -26,6 +26,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
+from debusine.server import notifications
+
 logger = logging.getLogger(__name__)
 
 
@@ -169,12 +171,10 @@ class Token(models.Model):
 
     def disable(self):
         """Disable the token and save it."""
-        from debusine.server.signals import token_disabled
-
         self.enabled = False
         self.save()
 
-        token_disabled.send(sender=self.__class__, token_id=self.id)
+        notifications.notify_worker_token_disabled(self)
 
     def __str__(self):
         """Return the key of the Token."""
@@ -362,6 +362,12 @@ class WorkRequestManager(models.Manager):
 
         return qs
 
+    def running_or_pending_exists(self, worker) -> bool:
+        """Return True if there are running or pending work requests."""
+        return (
+            self.running(worker=worker) | self.pending(worker=worker)
+        ).exists()
+
     def completed(self):
         """Return a QuerySet of tasks in completed status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.COMPLETED)
@@ -543,6 +549,7 @@ class WorkRequest(models.Model):
         """Assign worker and save it."""
         self.worker = worker
         self.save()
+        notifications.notify_work_request_assigned(self)
 
     @property
     def duration(self):

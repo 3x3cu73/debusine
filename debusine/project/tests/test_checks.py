@@ -214,3 +214,83 @@ class ChecksTests(TestCase):
                     checks.secret_key_not_default_in_debug_0(app_configs=None),
                     param["result"],
                 )
+
+    @override_settings()
+    def test_disable_automatic_scheduling_false_in_production(self):
+        """Automatic scheduling is not disabled in production."""
+        failing_result = [
+            Error(
+                "DISABLE_AUTOMATIC_SCHEDULING can only be enabled in TEST_MODE",
+                hint="Remove DISABLE_AUTOMATIC_SCHEDULING=True from "
+                "debusine-server settings",
+            )
+        ]
+
+        test_params = [
+            {
+                "TEST_MODE": True,
+                "DISABLE_AUTOMATIC_SCHEDULING": True,
+                "result": [],
+            },
+            {
+                "TEST_MODE": True,
+                "DISABLE_AUTOMATIC_SCHEDULING": False,
+                "result": [],
+            },
+            {
+                "TEST_MODE": True,
+                "DISABLE_AUTOMATIC_SCHEDULING": None,
+                "result": [],
+            },
+            {
+                "TEST_MODE": False,
+                "DISABLE_AUTOMATIC_SCHEDULING": True,
+                "result": failing_result,
+            },
+            {
+                "TEST_MODE": False,
+                "DISABLE_AUTOMATIC_SCHEDULING": False,
+                "result": [],
+            },
+            {
+                "TEST_MODE": False,
+                "DISABLE_AUTOMATIC_SCHEDULING": None,
+                "result": [],
+            },
+            {
+                "TEST_MODE": None,
+                "DISABLE_AUTOMATIC_SCHEDULING": True,
+                "result": failing_result,
+            },
+            {
+                "TEST_MODE": None,
+                "DISABLE_AUTOMATIC_SCHEDULING": False,
+                "result": [],
+            },
+            {
+                "TEST_MODE": None,
+                "DISABLE_AUTOMATIC_SCHEDULING": None,
+                "result": [],
+            },
+        ]
+
+        for param in test_params:
+            with self.subTest(params=param):
+                if (test_mode := param["TEST_MODE"]) is not None:
+                    settings.TEST_MODE = test_mode
+
+                if (
+                    disable_automatic_scheduling := param[
+                        "DISABLE_AUTOMATIC_SCHEDULING"
+                    ]
+                ) is not None:
+                    settings.DISABLE_AUTOMATIC_SCHEDULING = (
+                        disable_automatic_scheduling
+                    )
+
+                self.assertEqual(
+                    checks.disable_automatic_scheduling_false_in_production(
+                        app_configs=None
+                    ),
+                    param["result"],
+                )

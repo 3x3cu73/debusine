@@ -17,5 +17,12 @@ TEST_NON_SERIALIZED_APPS = ['django.contrib.contenttypes']
 # the default SECRET_KEY during tests
 TEST_MODE = True
 
+# In normal operation of Debusine, when a Worker / WorkRequest changes,
+# it will try to schedule the execution.
+# In order to be able to call the scheduler explicitly from the unit tests,
+# the automatic scheduling can be disabled. This is only for unit tests
+# that need to call the scheduler and verify the results.
+DISABLE_AUTOMATIC_SCHEDULING = False
+
 # When running the test suite, enable all apps so that we have all the models
 INSTALLED_APPS.extend([])

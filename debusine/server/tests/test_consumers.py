@@ -54,6 +54,16 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         ],
     }
 
+    REQUEST_DYNAMIC_METADATA_PAYLOAD = {
+        "type": "websocket.send",
+        "text": "request_dynamic_metadata",
+    }
+
+    WORK_REQUEST_AVAILABLE_PAYLOAD = {
+        "type": "websocket.send",
+        "text": "work_request_available",
+    }
+
     @database_sync_to_async
     def acreate_worker(self):
         """Async version to return a new Worker."""
@@ -125,10 +135,7 @@ class WorkerConsumerMixin(DatabaseHelpersMixin):
         """Assert the next communicator msg is request for dynamic metadata."""
         self.assertEqual(
             await communicator.receive_json_from(),
-            {
-                "type": "websocket.send",
-                "text": "request_dynamic_metadata",
-            },
+            self.REQUEST_DYNAMIC_METADATA_PAYLOAD,
         )
 
     def patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast(self):
@@ -187,17 +194,69 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         self.assertFalse(worker.connected())
 
+    async def assert_messages_send_on_connect(self, token_key, expected_msgs):
+        """
+        Connect authenticating with token_key and expects expected_msgs.
+
+        The order of the received and expected_msgs is not enforced. The
+        number of received and expected messages must match.
+        """
+        communicator = await self.connect(token_key=token_key)
+
+        received_messages = []
+
+        while True:
+            try:
+                received_messages.append(await communicator.receive_json_from())
+            except asyncio.exceptions.TimeoutError:
+                break
+
+        self.assertEqual(len(expected_msgs), len(received_messages))
+
+        for message in expected_msgs:
+            self.assertIn(message, received_messages)
+
+        await communicator.disconnect()
+
     async def test_connect_valid_token(self):
         """Connect succeeds and a request for dynamic metadata is received."""
         worker = await self.acreate_worker()
 
-        communicator = await self.connect(token_key=worker.token.key)
+        await self.assert_messages_send_on_connect(
+            worker.token.key, [self.REQUEST_DYNAMIC_METADATA_PAYLOAD]
+        )
 
-        # Assert that only a request for dynamic metadata is sent
-        await self.assertRequestDynamicMetadata(communicator)
-        self.assertTrue(await communicator.receive_nothing())
+    async def test_connected_send_work_request_available_running(self):
+        """Connect succeeds and consumer send expected two messages."""
+        worker = await self.acreate_worker()
 
-        await communicator.disconnect()
+        await database_sync_to_async(WorkRequest.objects.create)(
+            status=WorkRequest.Statuses.PENDING, worker=worker
+        )
+
+        await self.assert_messages_send_on_connect(
+            worker.token.key,
+            [
+                self.REQUEST_DYNAMIC_METADATA_PAYLOAD,
+                self.WORK_REQUEST_AVAILABLE_PAYLOAD,
+            ],
+        )
+
+    async def test_connected_send_work_request_available_pending(self):
+        """Connect succeeds and consumer send expected two messages."""
+        worker = await self.acreate_worker()
+
+        await database_sync_to_async(WorkRequest.objects.create)(
+            status=WorkRequest.Statuses.RUNNING, worker=worker
+        )
+
+        await self.assert_messages_send_on_connect(
+            worker.token.key,
+            [
+                self.REQUEST_DYNAMIC_METADATA_PAYLOAD,
+                self.WORK_REQUEST_AVAILABLE_PAYLOAD,
+            ],
+        )
 
     async def test_connected_token_without_worker(self):
         """
@@ -305,93 +364,6 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
         self.assertTrue(await communicator.receive_nothing())
 
-    async def test_send_work_request_available_after_worker_connection(self):
-        """
-        Debusine sends a message 'work_request_available'.
-
-        There is a pending WorkRequest and the Worker connects to Debusine.
-
-        The Worker changes the state (to connected) and
-        WorkerConsumer._worker_changed is called and sends
-        'work_request_available' to the Worker.
-        """
-        worker = await self.acreate_worker()
-
-        work_request: WorkRequest = await database_sync_to_async(
-            lambda: WorkRequest.objects.create(
-                task_name="sbuild", task_data=self.SAMPLE_SBUILD_DATA
-            )
-        )()
-
-        communicator = await self.connect(token_key=worker.token.key)
-
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'websocket.send',
-                'text': 'request_dynamic_metadata',
-            },
-        )
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'websocket.send',
-                'text': 'work_request_available',
-            },
-        )
-
-        await database_sync_to_async(work_request.refresh_from_db)()
-
-        # WorkRequest status does not change yet (still in PENDING).
-        # It will change on the API request from
-        # the client (work-request-get-next)
-        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
-
-    async def test_send_work_request_available_after_work_request_change(self):
-        """
-        Debusine sends a message 'work_request_available'.
-
-        A Worker is connected and a WorkRequest is assigned to this worker.
-
-        WorkerConsumer._work_request_changed is called and sends
-        'work_request_available' to the Worker.
-        """
-        worker = await self.acreate_worker()
-
-        communicator = await self.connect(token_key=worker.token.key)
-
-        # There isn't any pending WorkRequest so only a request for
-        # dynamic metadata is sent
-        await self.assertRequestDynamicMetadata(communicator)
-        self.assertTrue(await communicator.receive_nothing())
-
-        # Create a work request. This would usually happen via
-        # WorkRequestView.post() (which also calls schedule() so it gets
-        # assigned to the Worker)
-        work_request: WorkRequest = await database_sync_to_async(
-            lambda: WorkRequest.objects.create(
-                task_name="sbuild",
-                task_data=self.SAMPLE_SBUILD_DATA,
-                worker=worker,
-                status=WorkRequest.Statuses.PENDING,
-            )
-        )()
-
-        self.assertEqual(
-            await communicator.receive_json_from(),
-            {
-                'type': 'websocket.send',
-                'text': 'work_request_available',
-            },
-        )
-
-        await database_sync_to_async(work_request.refresh_from_db)()
-
-        # WorkRequest status does not change yet (still in PENDING).
-        # It will change on the API request from
-        # the client (work-request-get-next)
-        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
-
     async def test_connect_redis_not_available(self):
         """
         Connect succeeds and an error message is returned.
@@ -431,197 +403,20 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             },
         )
 
-    async def test_work_request_changed_schedule_new_work_request_sends(self):
-        """
-        Test _work_request_changed schedules a task and sends availability.
+    async def test_work_request_assigned(self):
+        """Assert it sends message to the worker."""
+        communicator, worker = await self.connect_to_new_worker()
 
-        Upon completion of a WorkRequest: WorkerConsumer._work_request_changed
-        should try to schedule a new one for the worker.
-        """
-        worker = await database_sync_to_async(self.create_worker)()
+        def assign_work_request(worker):
+            work_request = WorkRequest.objects.create(task_name="sbuild")
+            work_request.assign_worker(worker)
 
-        worker_consumer = WorkerConsumer()
+        await database_sync_to_async(assign_work_request)(worker)
 
-        worker_consumer._worker = worker
-
-        work_request_1 = await database_sync_to_async(
-            WorkRequest.objects.create
-        )(worker=worker, status=WorkRequest.Statuses.COMPLETED)
-        work_request_2 = await database_sync_to_async(
-            WorkRequest.objects.create
-        )(
-            status=WorkRequest.Statuses.PENDING,
-            task_name="sbuild",
-            task_data=self.SAMPLE_SBUILD_DATA,
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {"text": "work_request_available", "type": "websocket.send"},
         )
-
-        await worker_consumer.work_request_changed(
-            {"work_request_id": work_request_1.id}
-        )
-
-        await database_sync_to_async(work_request_2.refresh_from_db)()
-        work_request_2_worker = await database_sync_to_async(
-            lambda: work_request_2.worker
-        )()
-
-        self.assertEqual(work_request_2_worker, worker)
-
-    async def assert_worker_changed_send_work_request_available(self, status):
-        """Assert that the server calls _send_work_request_available."""
-        worker = await self.acreate_worker()
-        await database_sync_to_async(WorkRequest.objects.create)(
-            worker=worker, status=status
-        )
-
-        worker_consumer = WorkerConsumer()
-
-        worker_consumer._worker = worker
-
-        mocked_send_work_request = self.patch_send_work_request_available(
-            worker_consumer
-        )
-
-        await worker_consumer.worker_changed(worker)
-
-        self.assertEqual(mocked_send_work_request.call_count, 1)
-
-    async def test_worker_changed_worker_had_work_request_pending(self):
-        """
-        Test _worker_changed sends a work request available.
-
-        The recently connected WorkRequest had a WorkRequest already pending.
-
-        debusine-server sends a "work_request_available" message.
-        """
-        await self.assert_worker_changed_send_work_request_available(
-            WorkRequest.Statuses.PENDING
-        )
-
-    def patch_send_work_request_available(self, worker_consumer):
-        """
-        Patch WorkerConsumer._send_work_request_available.
-
-        The tests that this method support could be tested with a
-        communicator. Doing it with a mock so the test executes faster
-        and to keep the code simpler.
-        """
-        patcher = mock.patch.object(
-            worker_consumer, '_send_work_request_available'
-        )
-        mocked_send_work_request_available = patcher.start()
-        self.addCleanup(patcher.stop)
-
-        return mocked_send_work_request_available
-
-    async def test_worker_changed_worker_had_work_request_running(self):
-        """
-        Test _worker_changed sends a work request available.
-
-        The recently connected WorkRequest had a WorkRequest already running.
-
-        debusine-server sends a "work_request_available" message.
-        """
-        await self.assert_worker_changed_send_work_request_available(
-            WorkRequest.Statuses.RUNNING
-        )
-
-    async def test_worker_changed_send_work_request(self):
-        """
-        Test _worker_changed sends or not that a work request is available.
-
-        WorkerConsumer._work_request_changed should call
-        _send_work_request_available() only for specific Worker (the
-        one connected WorkerConsumer).
-
-        This is tested via mocking the schedule_for_worker to test only the
-        related code and have a simpler test.
-        """
-        worker_1 = await self.acreate_worker()
-
-        worker_consumer = WorkerConsumer()
-
-        worker_consumer._worker = worker_1
-
-        work_request = await database_sync_to_async(
-            WorkRequest.objects.create
-        )()
-
-        params = [
-            {'worker': worker_1, 'schedule_for_worker': [], 'called': 0},
-            {
-                'worker': worker_1,
-                'schedule_for_worker': [work_request],
-                'called': 1,
-            },
-        ]
-
-        for param in params:
-            with self.subTest(param=param):
-                mocked_send_work_request = (
-                    self.patch_send_work_request_available(worker_consumer)
-                )
-                patch = mock.patch(
-                    'debusine.server.consumers.schedule_for_worker'
-                )
-                mocked_schedule = patch.start()
-                mocked_schedule.return_value = param['schedule_for_worker']
-                self.addCleanup(patch.stop)
-
-                await worker_consumer.worker_changed(param['worker'])
-
-                self.assertEqual(
-                    mocked_send_work_request.call_count, param['called']
-                )
-
-    async def test_work_request_changed_send_work_request(self):
-        """
-        Test _work_request_changed sends or not work request available.
-
-        WorkerConsumer._work_request_changed should call
-        _send_work_request_available() only for WorkRequests for the
-        current worker and only if they are in pending status.
-
-        This is tested via a mock and calling the method straight away
-        instead of a full connection to test the specific code and
-        probably to avoid creating more WorkerConsumerTransactionTest).
-
-        It tests the fact that the method is called when is need to be called
-        and also that is not called when not needed.
-        """
-        worker = await self.acreate_worker()
-
-        worker_consumer = WorkerConsumer()
-
-        worker_consumer._worker = worker
-
-        params = [
-            {
-                'status': WorkRequest.Statuses.PENDING,
-                'called': 1,
-            },
-            {
-                'status': WorkRequest.Statuses.COMPLETED,
-                'called': 0,
-            },
-        ]
-
-        for param in params:
-            with self.subTest(param=param):
-                mocked_send_work_request = (
-                    self.patch_send_work_request_available(worker_consumer)
-                )
-
-                work_request = await database_sync_to_async(
-                    WorkRequest.objects.create
-                )(worker=worker, status=param['status'])
-
-                await worker_consumer.work_request_changed(
-                    {"work_request_id": work_request.id}
-                )
-
-                self.assertEqual(
-                    mocked_send_work_request.call_count, param['called']
-                )
 
 
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):

@@ -17,7 +17,6 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
 from debusine.db.models import Token, WorkRequest, Worker
-from debusine.server.scheduler import schedule_for_worker
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +69,13 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             name='dynamic_metadata_refresher',
         )
 
+        # If there are WorkRequests running or pending: send to the worker
+        # "work-request-available" message
+        if await database_sync_to_async(
+            WorkRequest.objects.running_or_pending_exists
+        )(self._worker):
+            await self._send_work_request_available()
+
     async def _has_permission_connect(self):
         token_key = self._get_header_value('token')
         if token_key is None:
@@ -117,46 +123,6 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         await self.send(text_data=json.dumps(msg), close=True)
 
         logger.info('Worker rejected. %s', reason)
-
-    async def worker_changed(self, event):  # noqa: U100
-        """Worker has changed: let's try to send or schedule a work request."""
-        work_requests_pending_or_running = WorkRequest.objects.pending(
-            worker=self._worker
-        ) | WorkRequest.objects.running(worker=self._worker)
-
-        if await database_sync_to_async(
-            work_requests_pending_or_running.exists
-        )():
-            await self._send_work_request_available()
-            return
-
-        work_request = await database_sync_to_async(schedule_for_worker)(
-            self._worker
-        )
-
-        if work_request:
-            await self._send_work_request_available()
-
-    async def work_request_changed(self, event):
-        """
-        Work request associated to the current WorkerConsumer has changed.
-
-        event["work_request_id"] contains the WorkRequest.id.
-
-        If the status is:
-         -PENDING: send a "work_request_available" message
-           to the worker.
-
-         -COMPLETED: try scheduling a new work_request for the Worker.
-        """
-        work_request = await database_sync_to_async(WorkRequest.objects.get)(
-            id=event["work_request_id"]
-        )
-
-        if work_request.status == WorkRequest.Statuses.PENDING:
-            await self._send_work_request_available()
-        elif work_request.status == WorkRequest.Statuses.COMPLETED:
-            await database_sync_to_async(schedule_for_worker)(self._worker)
 
     async def _send_work_request_available(self):
         await self.send(
@@ -227,3 +193,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             "reason_code": "TOKEN_DISABLED",
         }
         await self.send(text_data=json.dumps(msg), close=True)
+
+    async def work_request_assigned(self, event):  # noqa: U100
+        """Work Request has been assigned to the worker. Send channel msg."""
+        await self._send_work_request_available()

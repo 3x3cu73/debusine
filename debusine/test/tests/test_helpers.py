@@ -13,6 +13,8 @@ import os
 from configparser import ConfigParser
 from unittest import TestCase
 
+from asgiref.sync import async_to_sync
+
 import requests
 
 import responses
@@ -21,13 +23,77 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from debusine.test import TestHelpersMixin
+from debusine.test.django import ChannelsHelpersMixin
+
+
+class TestChannelsHelpersMixinTests(ChannelsHelpersMixin, TestCase):
+    """Tests for methods in ChannelsHelpersMixin."""
+
+    def setUp(self):
+        """Set up default channel to be used during the tests."""
+        self.channel_name = "generic-channel-for-testing"
+        self.channel = self.create_channel("generic-channel-for-testing")
+
+    def test_create_channel(self):
+        """Create channel return a dictionary with layer and name keys."""
+        channel = self.create_channel("channel-test")
+
+        self.assertEqual(channel.keys(), {"layer", "name"})
+
+    def test_assert_channel_received_raises_exception(self):
+        """assert_channel_received raise exception: nothing was received."""
+        with self.assertRaisesRegex(
+            self.failureException,
+            "^Expected '{'type': 'work_request'}' received nothing$",
+        ):
+            self.assert_channel_received(self.channel, {"type": "work_request"})
+
+    def test_assert_channel_received_raise_wrong_data(self):
+        """assert_channel_received raise exception: unexpected data received."""
+        message = {"type": "work_request.assigned"}
+        async_to_sync(self.channel["layer"].group_send)(
+            self.channel_name,
+            {"some other message": "values"},
+        )
+
+        with self.assertRaises(AssertionError):
+            self.assert_channel_received(self.channel, message)
+
+    def test_assert_channel_received_do_not_raise(self):
+        """assert_channel_received does not raise an exception."""
+        message = {"type": "work_request.assigned"}
+        async_to_sync(self.channel["layer"].group_send)(
+            self.channel_name,
+            message,
+        )
+
+        self.assert_channel_received(self.channel, message)
+
+    def test_assert_channel_nothing_received_do_not_raise(self):
+        """assert_channel_nothing_received does not raise an exception."""
+        self.assert_channel_nothing_received(self.channel)
+
+    def test_assert_channel_nothing_receive_raise(self):
+        """assert_channel_nothing_received raise exception: data is received."""
+        message = {"type": "work_request.assigned"}
+
+        async_to_sync(self.channel["layer"].group_send)(
+            self.channel_name,
+            message,
+        )
+
+        with self.assertRaisesRegex(
+            self.failureException,
+            "^Expected nothing. Received: '{'type': 'work_request.assigned'}'$",
+        ):
+            self.assert_channel_nothing_received(self.channel)
 
 
 class TestHelpersMixinTests(TestHelpersMixin, TestCase):
-    """Test assertDictContainsSubsetMixin."""
+    """Tests for methods in TestHelpersMixin."""
 
     def test_create_temp_config_directory(self):
-        """create_directory_with_configuration write the configuration."""
+        """create_temp_config_directory write the configuration."""
         config = {
             'General': {'default-server': 'debian'},
             'server:debian': {

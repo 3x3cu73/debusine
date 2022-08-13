@@ -16,7 +16,3 @@ class ServerConfig(AppConfig):
     """Django's AppConfig for the server application."""
 
     name = 'debusine.server'
-
-    def ready(self):
-        """Application is ready. Might be called multiple times."""
-        from . import signals  # noqa: F401

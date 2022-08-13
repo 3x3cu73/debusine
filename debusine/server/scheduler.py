@@ -12,7 +12,10 @@ import logging
 from typing import List, Optional
 
 import django.db
+from django.conf import settings
 from django.db import transaction
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.tasks import Task, TaskConfigError
@@ -21,10 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 def _possible_to_schedule_for_worker(worker):
-    if (
-        WorkRequest.objects.running(worker=worker)
-        | WorkRequest.objects.pending(worker=worker)
-    ).exists():
+    if WorkRequest.objects.running_or_pending_exists(worker):
         # Worker has an already assigned work_request in pending or running:
         # no scheduling needed
         return False
@@ -36,6 +36,12 @@ def _possible_to_schedule_for_worker(worker):
         return False
 
     return True
+
+
+@receiver(post_save, sender=Worker, dispatch_uid="ScheduleForWorker")
+def _worker_changed(sender, instance: Worker, **kwargs):  # noqa: U100
+    if not getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False):
+        schedule_for_worker(instance)
 
 
 @transaction.atomic()
@@ -95,6 +101,14 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
 
             work_request.assign_worker(worker)
             return work_request
+
+
+@receiver(post_save, sender=WorkRequest, dispatch_uid="ScheduleForWorkRequest")
+def _work_request_changed(
+    sender, instance: WorkRequest, **kwargs  # noqa: U100
+):
+    if not getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False):
+        schedule()
 
 
 def schedule() -> List[WorkRequest]:

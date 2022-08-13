@@ -78,3 +78,22 @@ def secret_key_not_default_in_debug_0(app_configs, **kwargs):  # noqa: U100
         ]
 
     return []
+
+
+@register()
+def disable_automatic_scheduling_false_in_production(
+    app_configs, **kwargs  # noqa: U100
+):
+    """Check DISABLE_AUTOMATIC_SCHEDULING is enabled only in TEST_MODE."""
+    if getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False) and not getattr(
+        settings, "TEST_MODE", False
+    ):
+        return [
+            Error(
+                "DISABLE_AUTOMATIC_SCHEDULING can only be enabled in TEST_MODE",
+                hint="Remove DISABLE_AUTOMATIC_SCHEDULING=True "
+                "from debusine-server settings",
+            )
+        ]
+
+    return []

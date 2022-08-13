@@ -8,15 +8,22 @@
 # contained in the LICENSE file.
 
 """Tests for scheduler."""
-
+import inspect
 from datetime import timedelta
 
-from django.test import TestCase, TransactionTestCase
+from channels.db import database_sync_to_async
+
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.tests.utils import RunInParallelTransaction
-from debusine.server.scheduler import schedule, schedule_for_worker
+from debusine.server.scheduler import (
+    _work_request_changed,
+    _worker_changed,
+    schedule,
+    schedule_for_worker,
+)
 from debusine.tasks.sbuild import Sbuild
 
 
@@ -99,6 +106,7 @@ class SchedulerTests(TestCase, HelperMixin):
 
         self.assertEqual(schedule(), [])
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_worker_connected_without_a_work_request(self):
         """schedule() goes over all workers."""
         self.create_worker(enabled=True)
@@ -187,6 +195,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
 
         self.assertIsNone(result)
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_with_pending_unassigned_work_request(self):
         """schedule_for_worker() picks up the pending work request."""
         work_request = self.create_work_request()
@@ -209,6 +218,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
         self.assertIsNone(result)
         self.assertEqual(work_request.status, WorkRequest.Statuses.ABORTED)
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_skips_tasks_in_deny_list(self):
         """schedule_for_worker() doesn't schedule task in denylist."""
         self.create_work_request()  # is sbuild task
@@ -223,6 +233,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
 
         self.assertIsNone(schedule_for_worker(self.worker))
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_allowlist_takes_precedence_over_denylist(self):
         """A task that is in both allow/denylist is allowed."""
         work_request = self.create_work_request()  # is sbuild task
@@ -233,6 +244,7 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
 
         self.assertEqual(work_request, result)
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_oldest_work_request_is_picked_first(self):
         """schedule_for_worker() picks the oldest work request."""
         now = timezone.now()
@@ -269,15 +281,109 @@ class ScheduleForWorkerTests(TestCase, HelperMixin):
             WorkRequest.Statuses.RUNNING
         )
 
+    def test_work_request_changed_has_kwargs(self):
+        """
+        Check method _work_request_changed has kwargs argument.
 
-class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):
-    """Test schedule_for_worker() with explicit transaction management."""
+        If it doesn't have the signal connection fails if DEBUG=0
+        """
+        _method_has_kwargs(_work_request_changed)
+
+    def test_worker_changed_has_kwargs(self):
+        """
+        Check method _worker_changed has kwargs argument.
+
+        If it doesn't have the signal connection fails if DEBUG=0
+        """
+        _method_has_kwargs(_worker_changed)
+
+
+class ScheduleForWorkerTransactionTests(TransactionTestCase, HelperMixin):
+    """Test schedule_for_worker()."""
 
     def setUp(self):
         """Initialize test case."""
         super().setUp()
         self.worker = self.create_worker(enabled=True)
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
+    async def test_schedule_from_work_request_changed(self):
+        """End to end: from WorkRequest.save(), notification to schedule()."""
+        work_request_1 = await database_sync_to_async(
+            self.create_work_request
+        )()
+
+        self.assertIsNone(work_request_1.worker)
+
+        # When work_request_1 got created the function
+        # _work_request_changed() was called (because it is connected
+        # to the signal post_save on the WorkRequest). It called then
+        # schedule() which assigned the work_request_1 to worker
+        await database_sync_to_async(work_request_1.refresh_from_db)()
+        work_request_1_worker = await database_sync_to_async(
+            lambda: work_request_1.worker
+        )()
+
+        self.assertEqual(work_request_1.worker, work_request_1_worker)
+
+        # Create another work request
+        work_request_2 = await database_sync_to_async(
+            self.create_work_request
+        )()
+        self.assertIsNone(work_request_2.worker)
+
+        await database_sync_to_async(work_request_2.refresh_from_db)()
+        work_request_2_worker = await database_sync_to_async(
+            lambda: work_request_2.worker
+        )()
+
+        # schedule() got called but there isn't any available worker
+        # (work_request_1 is assigned to self.worker and has not finished)
+        self.assertIsNone(work_request_2_worker)
+
+        # Mark work_request_1 as done transitioning to RUNNING, then
+        # mark_completed(). schedule() got called when work_request_1 had
+        # changed and then it assigned work_request_2 to self.worker
+        self.assertTrue(
+            await database_sync_to_async(work_request_1.mark_running)()
+        )
+        await database_sync_to_async(work_request_1.mark_completed)(
+            WorkRequest.Results.SUCCESS
+        )
+
+        await database_sync_to_async(work_request_2.refresh_from_db)()
+        work_request_2_worker = await database_sync_to_async(
+            lambda: work_request_2.worker
+        )()
+
+        # Assert that work_request_2 got assigned to self.worker
+        self.assertEqual(work_request_2_worker, self.worker)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
+    async def test_schedule_from_worker_changed(self):
+        """End to end: from Worker.save() to schedule_for_worker()."""
+        await database_sync_to_async(self.worker.mark_disconnected)()
+
+        work_request_1 = await database_sync_to_async(
+            self.create_work_request
+        )()
+
+        # The Worker is not connected: the work_request_1.worker is None
+        self.assertIsNone(work_request_1.worker)
+
+        # _worker_changed() will be executed via the post_save signal
+        # from Worker. It will call schedule_for_worker()
+        await database_sync_to_async(self.worker.mark_connected)()
+
+        await database_sync_to_async(work_request_1.refresh_from_db)()
+
+        work_request_1_worker = await database_sync_to_async(
+            lambda: work_request_1.worker
+        )()
+
+        self.assertEqual(work_request_1_worker, self.worker)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_worker_is_locked(self):
         """schedule_for_worker() fails when it fails to lock the Worker."""
         self.create_work_request()
@@ -292,6 +398,7 @@ class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):
         finally:
             thread.stop_transaction()
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_work_request_is_locked(self):
         """schedule_for_worker() fails when it fails to lock the WorkRequest."""
         work_request = self.create_work_request()
@@ -307,3 +414,19 @@ class ScheduleForWorkerWithTransactionTests(TransactionTestCase, HelperMixin):
             self.assertIsNone(schedule_for_worker(self.worker))
         finally:
             thread.stop_transaction()
+
+
+def _method_has_kwargs(method):
+    """
+    Assert method has kwargs: suitable for being a signal.
+
+    This is enforced by Django when settings.DEBUG=True. Tests are
+    executed with settings.DEBUG=False so the test re-implements Django
+    validation to make sure that `**kwargs` is a parameter in the method
+    (otherwise is detected only in production).
+    """
+    parameters = inspect.signature(method).parameters
+
+    return any(  # pragma: no cover
+        p for p in parameters.values() if p.kind == p.VAR_KEYWORD
+    )

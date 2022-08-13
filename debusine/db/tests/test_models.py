@@ -26,6 +26,7 @@ from debusine.db.models import (
     Worker,
     WorkerManager,
 )
+from debusine.test.django import ChannelsHelpersMixin
 
 
 class ArtifactTests(TestCase):
@@ -182,7 +183,7 @@ class FileTests(TestCase):
         self.assertEqual(file.__str__(), 'file-1')
 
 
-class TokenTests(TestCase):
+class TokenTests(TestCase, ChannelsHelpersMixin):
     """Unit tests of the ``Token`` model."""
 
     def test_save(self):
@@ -226,8 +227,13 @@ class TokenTests(TestCase):
     def test_disable(self):
         """disable() disables the token."""
         token = Token.objects.create(enabled=True)
+        Worker.objects.create(token=token, registered_at=timezone.now())
+
+        channel = self.create_channel(token.key)
 
         token.disable()
+
+        self.assert_channel_received(channel, {"type": "worker.disabled"})
         token.refresh_from_db()
 
         self.assertFalse(token.enabled)
@@ -542,7 +548,9 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending_filter_by_worker(self):
         """WorkRequestManager.pending() returns WorkRequest for the worker."""
-        WorkRequest.objects.create(status=WorkRequest.Statuses.PENDING)
+        WorkRequest.objects.create(
+            status=WorkRequest.Statuses.PENDING, task_name="sbuild"
+        )
 
         worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
@@ -575,7 +583,7 @@ class WorkRequestManagerTests(TestCase):
         """
         # Pending, not assigned to a worker WorkRequest
         work_request = WorkRequest.objects.create(
-            status=WorkRequest.Statuses.PENDING
+            status=WorkRequest.Statuses.PENDING, task_name="sbuild"
         )
 
         # Is returned as expected
@@ -611,6 +619,30 @@ class WorkRequestManagerTests(TestCase):
 
         self.assertQuerysetEqual(WorkRequest.objects.running(), [work_request])
 
+    def test_running_or_pending_exists(self):
+        """Generic test for WorkRequestManager.running_or_pending_exists()."""
+        worker = Worker.objects.create_with_fqdn(
+            "test", token=Token.objects.create()
+        )
+        self.assertFalse(WorkRequest.objects.running_or_pending_exists(worker))
+
+        work_request = WorkRequest.objects.create(worker=worker)
+
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(WorkRequest.objects.running_or_pending_exists(worker))
+
+        work_request.assign_worker(worker)
+
+        self.assertTrue(WorkRequest.objects.running_or_pending_exists(worker))
+
+        work_request.mark_running()
+
+        self.assertTrue(WorkRequest.objects.running_or_pending_exists(worker))
+
+        work_request.mark_aborted()
+
+        self.assertFalse(WorkRequest.objects.running_or_pending_exists(worker))
+
     def test_completed(self):
         """WorkRequestManager.completed() returns completed WorkRequests."""
         work_request = WorkRequest.objects.create(
@@ -632,7 +664,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
 
-class WorkRequestTests(TestCase):
+class WorkRequestTests(TestCase, ChannelsHelpersMixin):
     """Tests for the WorkRequest class."""
 
     def setUp(self):
@@ -756,8 +788,12 @@ class WorkRequestTests(TestCase):
         self.assertIsNone(self.work_request.worker)
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
 
+        channel = self.create_channel(worker.token.key)
+
         # Assign the worker to the WorkRequest
         self.work_request.assign_worker(worker)
+
+        self.assert_channel_received(channel, {"type": "work_request.assigned"})
 
         self.work_request.refresh_from_db()
 

@@ -198,6 +198,9 @@ class Worker:
 
         url = f'{self._config.debusine_url}{path}'
 
+        logging.debug(
+            "HTTP %s to the server: URL: %s %s %s", method, url, args, kwargs
+        )
         return method_to_func[method](url, *args, **kwargs, headers=headers)
 
     def _get(self, path, *args, **kwargs):

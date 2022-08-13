@@ -194,11 +194,7 @@ class ListWorkRequestsCommandTests(TestCase):
 
     def setUp(self):
         """Create a Work Request and a Worker."""
-        self.work_request = WorkRequest.objects.create()
-
-        self.worker = Worker.objects.create_with_fqdn(
-            "debusine-worker", Token.objects.create()
-        )
+        self.work_request = WorkRequest.objects.create(task_name="sbuild")
 
     def test_list_work_requests_not_assigned(self):
         """Test a non-assigned work request output."""
