@@ -11,10 +11,7 @@ combines:
 
 * an arbitrary set of files
 * arbitrary key-value data (stored as a JSON-encoded dictionary)
-* classification data:
-
-  * a type
-  * optionally, a slug, that is a unique string identifier
+* a type
 
 The type is just a string identifier used to recognize artifacts sharing
 the same structure. You can create and use types as you see fit but we
@@ -53,12 +50,10 @@ Artifacts can have additional properties:
 The following operations are possible on artifacts:
 
 * create a new artifact
+* upload content of one of its file
 * set key-value data
 * attach/remove a file
 * add/remove a relationship
-* publish the new artifact (trigger events that can be handled
-  by configuration rules)
-* start an atomic update process on an existing artifact
 * delete an artifact
 
 Workspaces
