@@ -10,15 +10,11 @@
 """Data models for the db application."""
 import copy
 import logging
-import os.path
 import secrets
-import uuid
 
-from django.core.exceptions import ValidationError
 from django.core.validators import (
     MaxLengthValidator,
     MinLengthValidator,
-    MinValueValidator,
 )
 from django.db import IntegrityError, models, transaction
 from django.db.models import Count, JSONField, Q
@@ -29,76 +25,6 @@ from django.utils.translation import gettext_lazy as _
 from debusine.server import notifications
 
 logger = logging.getLogger(__name__)
-
-
-def random_uuid():
-    """Generate a random UUID and return it as a string."""
-    return str(uuid.uuid4())
-
-
-class Artifact(models.Model):
-    """
-    Database model of an artifact.
-
-    An artifact is a set of files constituting the output of some process.
-    Different artifacts have been output by the same process should share a
-    common ``type``.
-
-    An artifact can be associated with arbitrary key-value data used to convey
-    some meta-information about the files or about the process that generated
-    those files.
-    """
-
-    kind = models.CharField(max_length=200, verbose_name='Type of the artifact')
-    name = models.SlugField(max_length=400, default=random_uuid)
-    data = models.JSONField(default=dict, blank=True)
-
-    def __str__(self):
-        """Return the name of the Artifact."""
-        return self.name
-
-
-class File(models.Model):
-    """
-    Database model of an artifact file.
-
-    A file is always associated to a single artifact.
-    """
-
-    class Meta:
-
-        unique_together = ('artifact', 'name')
-
-    artifact = models.ForeignKey(Artifact, on_delete=models.CASCADE)
-    name = models.CharField(max_length=400)
-    url = models.URLField(max_length=500, blank=True)
-    path = models.CharField(max_length=500, blank=True)
-    size = models.BigIntegerField(
-        null=True, blank=True, validators=[MinValueValidator(0)]
-    )
-
-    def clean(self):
-        """
-        Enforce that we reference a file somewhere.
-
-        Either remotely through the ``url`` field or locally with the ``path``
-        field.
-        """
-        if self.url == "" and self.path == "":
-            raise ValidationError(
-                'At least one of `url` and `path` must be set.'
-            )
-        super().clean()
-
-    def save(self, *args, **kwargs):
-        """Initialize the ``size`` field when possible."""
-        if self.size is None and self.path and os.path.exists(self.path):
-            self.size = os.path.getsize(self.path)
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        """Return the name of the File."""
-        return self.name
 
 
 class TokenManager(models.Manager):
