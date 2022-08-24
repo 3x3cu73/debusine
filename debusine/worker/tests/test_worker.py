@@ -9,6 +9,7 @@
 
 """Tests for the Worker."""
 import asyncio
+import functools
 import logging
 import re
 import signal
@@ -88,6 +89,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             log_level=log_level,
             config=config,
         )
+
+        try:
+            # If the caller of setup_worker created an event loop
+            # (e.g. using @unittest_run_loop) then let the worker use it.
+            asyncio.get_running_loop()
+            self.worker._set_main_event_loop()
+        except RuntimeError:
+            pass
 
         if connect:
             self.async_run(self.worker.connect())
@@ -776,15 +785,83 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called_with(log_message)
 
+    def assert_functools_partial_equal(self, partial1, partial2):
+        """Assert two functools.partials are semantically equal."""
+        # functools.partial does not implement __eq__
+        self.assertEqual(partial1.func, partial2.func)
+        self.assertEqual(partial1.args, partial2.args)
+        self.assertEqual(partial1.keywords, partial2.keywords)
+
     @unittest_run_loop
     async def test_main_calls_connect(self):
-        """Ensure worker.main() calls worker.connect()."""
+        """
+        Ensure worker.main() calls worker.connect() and set up signals.
+
+        Signal test: assert that loop.add_signal_handler is called with the
+        correct arguments for SIGTERM and SIGINT.
+        """
         self.setup_worker()
         mock_connect = self.patch_worker("connect")
 
+        patcher = mock.patch.object(
+            self.worker._main_event_loop, "add_signal_handler"
+        )
+        mocked_add_signal_handler = patcher.start()
+        self.addCleanup(patcher.stop)
+
         await self.worker.main()
 
+        sigint_call = mocked_add_signal_handler.mock_calls[0][1]
+        self.assertEqual(sigint_call[0], signal.SIGINT)
+        self.assert_functools_partial_equal(
+            sigint_call[1],
+            functools.partial(
+                self.worker._create_task_signal_int_term_handler, signal.SIGINT
+            ),
+        )
+
+        sigterm_call = mocked_add_signal_handler.mock_calls[1][1]
+        self.assertEqual(sigterm_call[0], signal.SIGTERM)
+        self.assert_functools_partial_equal(
+            sigterm_call[1],
+            functools.partial(
+                self.worker._create_task_signal_int_term_handler, signal.SIGTERM
+            ),
+        )
+
+        self.assertEqual(len(mocked_add_signal_handler.mock_calls), 2)
+
         mock_connect.assert_awaited()
+
+    @unittest_run_loop
+    async def test_create_task_signal_int_term_handler(self):
+        """
+        Test Task returned from Worker._create_task_signal_int_term_handler.
+
+        Assert that the task logs "Terminated with signal ...".
+        Other tests on the behaviour of Worker._signal_int_term_handler
+        is implemented in the method test_signal_int_term_handler.
+
+        Testing that Worker._create_task_signal_int_term_handler returns
+        a Task that will execute Worker._signal_int_term_handler might be
+        possible but only if accessing Task._coro private method.
+        """
+        self.setup_worker()
+
+        test_signals = [signal.SIGINT, signal.SIGTERM]
+
+        for test_signal in test_signals:
+            with self.subTest(test_signal=test_signal):
+                sig_handler = self.worker._create_task_signal_int_term_handler(
+                    test_signal
+                )
+
+                self.assertIsInstance(sig_handler, asyncio.Task)
+
+                with self.assertLogsContains(
+                    f"Terminated with signal {test_signal.name}"
+                ):
+                    await sig_handler
 
     @unittest_run_loop
     async def test_make_http_request_raise_path_must_be_absolute(self):
@@ -964,9 +1041,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.setup_worker()
 
         with self.assertLogsContains(
-            'Terminated with signal 2', level=logging.INFO
+            "Terminated with signal SIGINT", level=logging.INFO
         ):
-            self.worker.log_forced_exit(2)
+            self.worker.log_forced_exit(signal.SIGINT)
 
     @unittest_run_loop
     async def test_sleep(self):
@@ -981,7 +1058,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def test_send_task_result_no_loop_running(self):
         """
-        Assert that "Could not send Task.execute() is logged.
+        Assert that "Could not send Task.execute() result" is logged.
 
         This might happen when debusine is shutting down and a Task is
         finished executing.
@@ -1002,34 +1079,39 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ):
             self.worker._send_task_result("http://some_url", task_exec_future)
 
-    def test_signal_int_term_handler(self):
-        """Test signal handler logs "Terminated..." and raises SystemExit(0)."""
+    @unittest_run_loop
+    async def test_signal_int_term_handler(self):
+        """Test signal handler logs "Terminated..." and closes the session."""
         self.setup_worker()
 
-        with self.assertRaisesSystemExit(0), self.assertLogsContains(
-            "Terminated with signal"
-        ):
-            self.worker._signal_int_term_handler(None, None)
+        await self.worker.connect()
+
+        self.assertFalse(self.worker._aiohttp_client_session.closed)
+
+        with self.assertLogsContains("Terminated with signal SIGINT"):
+            await self.worker._signal_int_term_handler(signal.SIGINT)
+
+        self.assertTrue(self.worker._aiohttp_client_session.closed)
 
     @unittest_run_loop
     async def test_setup_signal_int_term_handler(self):
         """Test that SIGINT/SIGTERM setup is done in Worker.main()."""
         self.setup_worker()
 
-        self.assertEqual(
-            signal.getsignal(signal.SIGINT), self.default_sigint_handler
+        self.worker._set_main_event_loop()
+
+        self.assertFalse(
+            self.worker._main_event_loop.remove_signal_handler(signal.SIGINT)
         )
-        self.assertEqual(
-            signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
+        self.assertFalse(
+            self.worker._main_event_loop.remove_signal_handler(signal.SIGTERM)
         )
 
         await self.worker.main()
 
-        self.assertEqual(
-            signal.getsignal(signal.SIGINT),
-            self.worker._signal_int_term_handler,
+        self.assertTrue(
+            self.worker._main_event_loop.remove_signal_handler(signal.SIGINT)
         )
-        self.assertEqual(
-            signal.getsignal(signal.SIGTERM),
-            self.worker._signal_int_term_handler,
+        self.assertTrue(
+            self.worker._main_event_loop.remove_signal_handler(signal.SIGTERM)
         )

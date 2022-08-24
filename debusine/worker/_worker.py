@@ -142,17 +142,33 @@ class Worker:
         if self._aiohttp_client_session is None:
             self._aiohttp_client_session = aiohttp.ClientSession()
 
+    def _create_task_signal_int_term_handler(self, signum):
+        return asyncio.create_task(self._signal_int_term_handler(signum))
+
     async def main(self):
         """Run the worker."""
-        signal.signal(signal.SIGINT, self._signal_int_term_handler)
-        signal.signal(signal.SIGTERM, self._signal_int_term_handler)
+        self._set_main_event_loop()
+
+        for signum in [signal.SIGINT, signal.SIGTERM]:
+            self._main_event_loop.add_signal_handler(
+                signum,
+                functools.partial(
+                    self._create_task_signal_int_term_handler, signum
+                ),
+            )
 
         await self.connect()
+
+        logging.info("debusine-worker lost connection with debusine-server")
+
         await self.close()
 
-    def _signal_int_term_handler(self, signum, frame):  # noqa: U100
+    def _set_main_event_loop(self):
+        self._main_event_loop = asyncio.get_running_loop()
+
+    async def _signal_int_term_handler(self, signum):
         self.log_forced_exit(signum)
-        raise SystemExit(0)
+        await self.close()
 
     async def close(self):
         """Close the AioHTTP session."""
@@ -253,8 +269,6 @@ class Worker:
 
         Uses the URL for debusine server from the configuration file.
         """
-        self._main_event_loop = asyncio.get_event_loop()
-
         self._ensure_has_session()
 
         if not self._config.token:
@@ -505,4 +519,4 @@ class Worker:
     @staticmethod
     def log_forced_exit(signum):
         """Log a forced exit."""
-        return logging.info('Terminated with signal %s', signum)
+        return logging.info('Terminated with signal %s', signum.name)
