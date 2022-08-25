@@ -112,6 +112,9 @@ class Worker:
         # Used by ThreadPoolExecutor to submit tasks to the main event loop
         self._main_event_loop = None
 
+        # Running task
+        self._task_running = None
+
     def _setup_logging(self):
         """
         Set logging configuration.
@@ -167,6 +170,9 @@ class Worker:
         self._main_event_loop = asyncio.get_running_loop()
 
     async def _signal_int_term_handler(self, signum):
+        if self._task_running is not None:
+            self._task_running.abort()
+
         self.log_forced_exit(signum)
         await self.close()
 
@@ -464,19 +470,21 @@ class Worker:
             f'/api/1.0/work-request/{work_request.id}/completed/'
         )
 
-        task = Task.class_from_name(work_request.task_name)()
+        self._task_running = Task.class_from_name(work_request.task_name)()
         try:
-            task.configure(work_request.task_data)
+            self._task_running.configure(work_request.task_data)
         except TaskConfigError as exc:
             logging.error(  # noqa: G200
-                'Task: %s Error configure: %s', task.name, exc
+                'Task: %s Error configure: %s', self._task_running.name, exc
             )
             body = {'result': 'error'}
             await self._put(update_work_completed_path, json=body)
             return
 
-        self._task_name = task.name
-        self._task_exec_future = self._task_executor.submit(task.execute)
+        self._task_name = self._task_running.name
+        self._task_exec_future = self._task_executor.submit(
+            self._task_running.execute
+        )
 
         self._task_exec_future.add_done_callback(
             functools.partial(
@@ -484,14 +492,19 @@ class Worker:
             )
         )
         self._task_exec_future.add_done_callback(
-            self._set_task_exec_future_to_none
+            self._task_exec_future_finished
         )
 
-    def _set_task_exec_future_to_none(self, task_exec_future):  # noqa: U100
+    def _task_exec_future_finished(self, task_exec_future):  # noqa: U100
         self._task_exec_future = None
+        self._task_running = None
 
     def _send_task_result(self, url, task_exec_future):
-        if task_exec_future.exception():
+        if self._task_running.aborted:
+            logging.info("Task: %s has been aborted", self._task_name)
+            # No need to notify debusine-server
+            return
+        elif task_exec_future.exception():
             logging.error(  # noqa: G200
                 'Task: %s Error execute: %s',
                 self._task_name,

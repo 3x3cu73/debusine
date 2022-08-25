@@ -11,15 +11,15 @@
 Task to build Debian packages with sbuild.
 
 This task module implements the PackageBuild ontology for its task_data:
-https://freexian-team.pages.debian.net/debusine/devel/ontology.html#task-packagebuild
+https://freexian-team.pages.debian.net/debusine/design/ontology.html#task-packagebuild
 """
-
 import subprocess
 
 from debusine.tasks import Task, TaskConfigError
+from debusine.tasks._task_mixins import TaskRunCommandMixin
 
 
-class Sbuild(Task):
+class Sbuild(Task, TaskRunCommandMixin):
     """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1
@@ -185,8 +185,4 @@ class Sbuild(Task):
 
         cmd = self._cmdline()
         self.logger.info("Executing %s", " ".join(cmd))
-        try:
-            subprocess.check_call(cmd)
-            return True
-        except subprocess.CalledProcessError:
-            return False
+        return self.run_cmd(cmd)

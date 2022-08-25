@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for the build task support on the worker client."""
+"""Unit tests for the sbuild task support on the worker client."""
 import itertools
 from unittest import TestCase, mock
 
@@ -16,7 +16,7 @@ from debusine.tasks.sbuild import Sbuild
 
 
 class SbuildTaskTests(TestCase):
-    """Test the sbuild task."""
+    """Test the SbuildTask class."""
 
     SAMPLE_TASK_DATA = {
         "input": {

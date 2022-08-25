@@ -85,6 +85,10 @@ class Task:
         #: when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
 
+        # Task is aborted: the task does not need to be executed, and can be
+        # stopped if it is already running
+        self._aborted = False
+
     def prefix_with_task_name(self, text: str) -> str:
         """:return: the ``text`` prefixed with the task name and a colon."""
         return f"{self.name}:{text}"
@@ -214,6 +218,19 @@ class Task:
             incompatible with the worker.
         """
         raise NotImplementedError()
+
+    def abort(self):
+        """Task does not need to be executed. Once aborted cannot be changed."""
+        self._aborted = True
+
+    @property
+    def aborted(self) -> bool:
+        """
+        Return if the task is aborted.
+
+        Tasks cannot transition from aborted -> not-aborted.
+        """
+        return self._aborted
 
     @staticmethod
     def class_from_name(sub_task_class_name: str) -> Type["Task"]:

@@ -8,7 +8,6 @@
 #  contained in the LICENSE file.
 """Unit tests for the base Task class."""
 
-import unittest
 from unittest import TestCase, mock
 
 from debusine.tasks import Task, TaskConfigError
@@ -156,7 +155,3 @@ class BaseTaskTests(TestCase):
 
             class SomeSubclassName(Task):
                 pass
-
-
-if __name__ == '__main__':
-    unittest.main()

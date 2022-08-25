@@ -404,26 +404,45 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertEqual(count, times)
 
-    async def assert_request_in_latest(self, method, regexp_path):
+    async def assert_request_is_done(self, method, regexp_path):
         """
-        Assert that a request with method and regexp path is done.
+        Assert that a request with method and regexp_path is done.
 
-        Timeout in 1 second.
+        Timeouts in 1 second.
+        """
+        self.assertTrue(
+            await self.request_is_done(method, regexp_path, timeout=1)
+        )
+
+    async def assert_request_is_not_done(self, method, regexp_path):
+        """
+        Assert that a request with method and regexp_path is not done.
+
+        Waits 1 second before asserting it.
+        """
+        self.assertFalse(
+            await self.request_is_done(method, regexp_path, timeout=1)
+        )
+
+    async def request_is_done(self, method, regexp_path, *, timeout) -> bool:
+        """
+        Return True if the request to method and regexp is done.
+
+        Timeout: 1 second.
         """
         self.new_request_event = asyncio.Event()
         while True:
             self.new_request_event.clear()
             try:
-                await asyncio.wait_for(self.new_request_event.wait(), timeout=1)
-            except asyncio.TimeoutError:  # pragma: no cover
-                self.fail(
-                    "Did not receive expected request in 1s (%s Regexp: %s)"
-                    % (method, regexp_path)
+                await asyncio.wait_for(
+                    self.new_request_event.wait(), timeout=timeout
                 )
+            except asyncio.TimeoutError:
+                return False
             if self.server_latest_request.method == method and re.match(
                 regexp_path, self.server_latest_request.path
             ):
-                return
+                return True
 
     async def receive_task_submit_result(self, execute_result, json_result):
         """Worker fetches the task and validates submitted JSON."""
@@ -446,7 +465,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
 
-        await self.assert_request_in_latest(
+        await self.assert_request_is_done(
             "PUT", r'^/api/1.0/work-request/(\d+)/completed/$'
         )
 
@@ -579,7 +598,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(error_msg):
             await asyncio.gather(
                 self.worker.connect(),
-                self.assert_request_in_latest(
+                self.assert_request_is_done(
                     "PUT", r"/api/1.0/work-request/(\d+)/completed/"
                 ),
             )
@@ -794,12 +813,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     @unittest_run_loop
     async def test_main_calls_connect(self):
-        """
-        Ensure worker.main() calls worker.connect() and set up signals.
-
-        Signal test: assert that loop.add_signal_handler is called with the
-        correct arguments for SIGTERM and SIGINT.
-        """
+        """Ensure worker.main() calls worker.connect()."""
         self.setup_worker()
         mock_connect = self.patch_worker("connect")
 
@@ -1066,6 +1080,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.setup_worker()
         self.worker._task_name = "Sbuild"
 
+        self.worker._task_running = Sbuild()
+
         self.worker._main_event_loop = mock.Mock()
         self.worker._main_event_loop.configure_mock(
             **{"is_running.return_value": False}
@@ -1080,6 +1096,24 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             self.worker._send_task_result("http://some_url", task_exec_future)
 
     @unittest_run_loop
+    async def test_send_task_result_do_not_send_aborted_task(self):
+        """Assert that _send_task_result does not send the result (aborted)."""
+        self.setup_worker()
+        self.worker._task_name = "Sbuild"
+
+        self.worker._task_running = Sbuild()
+        self.worker._task_running.abort()
+
+        with self.assertLogsContains(
+            "Task: Sbuild has been aborted", level=logging.INFO
+        ):
+            self.worker._send_task_result("http://some_url", None)
+
+        await self.assert_request_is_not_done(
+            "PUT", r"^/api/1.0/work-request/(\d+)/completed/$"
+        )
+
+    @unittest_run_loop
     async def test_signal_int_term_handler(self):
         """Test signal handler logs "Terminated..." and closes the session."""
         self.setup_worker()
@@ -1092,6 +1126,19 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             await self.worker._signal_int_term_handler(signal.SIGINT)
 
         self.assertTrue(self.worker._aiohttp_client_session.closed)
+
+    @unittest_run_loop
+    async def test_signal_int_term_handler_cancels_task(self):
+        """Test signal handler aborts() the task."""
+        self.setup_worker()
+        self.worker._task_running = Sbuild()
+
+        self.assertFalse(self.worker._task_running.aborted)
+
+        with self.assertLogsContains("Terminated with signal SIGTERM"):
+            await self.worker._signal_int_term_handler(signal.SIGTERM)
+
+        self.assertTrue(self.worker._task_running.aborted)
 
     @unittest_run_loop
     async def test_setup_signal_int_term_handler(self):
