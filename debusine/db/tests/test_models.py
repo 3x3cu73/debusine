@@ -643,12 +643,12 @@ class WorkRequestTests(TestCase, ChannelsHelpersMixin):
     def test_duration(self):
         """duration() returns the correct duration."""
         self.work_request.started_at = datetime(2022, 3, 7, 10, 51)
-        self.work_request.completed_at = datetime(2022, 3, 7, 10, 53)
+        self.work_request.completed_at = datetime(2022, 3, 9, 12, 53)
         duration = self.work_request.completed_at - self.work_request.started_at
 
         self.assertEqual(
             self.work_request.duration,
-            duration.seconds,
+            duration.total_seconds(),
         )
 
     def test_duration_is_none_completed_at_is_none(self):

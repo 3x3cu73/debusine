@@ -481,6 +481,6 @@ class WorkRequest(models.Model):
     def duration(self):
         """Return duration in seconds between started_at and completed_at."""
         if self.started_at and self.completed_at:
-            return (self.completed_at - self.started_at).seconds
+            return (self.completed_at - self.started_at).total_seconds()
         else:
             return None
