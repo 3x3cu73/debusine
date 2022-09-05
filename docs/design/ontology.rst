@@ -178,7 +178,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
   * ``source_package_url`` (required): an URL pointing to a source package
     (.dsc file), it is used to retrieve the source package to build, it can
-    be a publicly acessible URL or a debusine artifact (that might be
+    be a publicly accessible URL or a debusine artifact (that might be
     private but accessible with a token).
   * ``checksums`` (optional): a dictionary of checksum data.
 
@@ -186,7 +186,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``distribution`` (required): name of the target distribution
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
-  Each repository is described by a dictionnary with the following
+  Each repository is described by a dictionary with the following
   possible keys:
 
   * ``sources_list``: a single-line for an APT's sources.list file
@@ -199,13 +199,13 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``build_architecture`` (optional, defaults to the host architecture):
   the architecture on which we want to build the package (implies
   cross-compilation if different from the host architecture). Can be
-  explicitly set to the undefined value (Python's ``Ǹone`` or javascript's
+  explicitly set to the undefined value (Python's ``None`` or javascript's
   ``null``) if we want to allow cross-compilation with any build architecture.
 * ``build_components`` (optional, defaults to ``any``): list that can contain
   the following 3 words (cf ``dpkg-buildpackage --build=any,all,source``):
 
   * ``any``: enables build of architecture-specific .deb
-  * ``all``: enables build of architecture-independant .deb
+  * ``all``: enables build of architecture-independent .deb
   * ``source``: enables build of the source package (.dsc)
 * ``build_profiles``: list of build profiles to enable during package build (cf
   ``dpkg-buildpackage --build-profiles``)

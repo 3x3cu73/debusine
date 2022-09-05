@@ -30,8 +30,10 @@ class Worker:
         Set up worker and waits for the token file.
 
         Steps:
+
         - stop a possible debusine-worker
-        - copy the debusine-worker's config.ini file to the appropiate directory
+        - copy the debusine-worker's config.ini file to the appropriate
+          directory
         - start debusine-worker
         - wait for the token file to appear
         """

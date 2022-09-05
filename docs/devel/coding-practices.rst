@@ -73,7 +73,7 @@ that we merge, and makes it easy to push fixup commits that are all
 squashed together prior to merge.
 
 If you are working on a large feature, we expect you to submit it
-progressively in multiple independant steps. If the separate merge of
+progressively in multiple independent steps. If the separate merge of
 those individual steps would break debusine, then ask us to create a
 staging branch for your new feature and target that separate branch in
 your merge requests.
@@ -90,7 +90,7 @@ Discussions in merge requests
 Discussions within Merge Requests should be limited to code reviews:
 pointing out mistakes and inconsistencies with the associated issue,
 suggesting improvements, etc. If there are architecture or design issues
-that need to be adressed, or if there are disagreements between the coder
+that need to be addressed, or if there are disagreements between the coder
 and the reviewer, then those discussions should be moved to a separate
 issue and be resolved there before getting back to the MR.
 

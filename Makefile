@@ -1,7 +1,7 @@
 # PYTHONDEVMODE to enable PYTHONASYNCDEBUG=1 and other flags
 PYTHON_ENVIRONMENT := PYTHONASYNCDEBUG=1 PYTHONDEBUG=1
 
-# Quick sanity check to run before each commmit
+# Quick sanity check to run before each commit
 check:
 	tox -e black -e flake8
 

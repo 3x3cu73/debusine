@@ -72,7 +72,7 @@ or restart the debusine-worker:
 
 The default configuration logs relevant information in
 ``/var/log/debusine/worker/worker.log``. The log file and log level can
-be changd in ``/etc/debusine/worker/config.ini``.
+be changed in ``/etc/debusine/worker/config.ini``.
 
 If ``debusine-worker`` outputs the log to the stdout/stderr the logs are
 available via:

@@ -14,7 +14,7 @@ from debusine.tasks import Task
 
 class Noop(Task):
     """
-    Task that returns a boolean (execute() depending on result field.
+    Task that returns a boolean (execute() depending on the result field).
 
     Used for integration testing.
     """

@@ -64,7 +64,7 @@ a set of Users.
 
 Workspaces have the following important properties:
 
-* public: a boolean which indicates whether the Artifacts are publicy
+* public: a boolean which indicates whether the Artifacts are publicly
   accessible or if they are restricted to the users belonging to the
   workspace
 * default_expiration_delay: the minimal time (in seconds) that a new
@@ -128,7 +128,7 @@ in a workspace. This process:
 
 The input parameters that are not set during registration are called
 run-time parameters and they have to be provided by the user that starts
-the workflow. Those parameers are stored in a WorkflowInstance model
+the workflow. Those parameters are stored in a WorkflowInstance model
 that will be used during the whole duration of the process controlled
 by the workflow.
 
@@ -136,7 +136,7 @@ Workflow instances have the following properties:
 
 * status: running / aborted / completed
 * result: success / failure / error / neutral
-* parameters: dictionnary of run-time parameters
+* parameters: dictionary of run-time parameters
 
 Once completed, the remaining lifetime of the workflow instances is
 controlled by their expiration date and/or they can be tied to the

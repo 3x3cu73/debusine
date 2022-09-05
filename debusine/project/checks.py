@@ -62,7 +62,7 @@ def secret_key_not_default_in_debug_0(app_configs, **kwargs):  # noqa: U100
     """Check SECRET_KEY is not the default if Debug=False (unless testing)."""
     if getattr(settings, "TEST_MODE", False):
         # In Django the tests run with settings.DEBUG = False by design.
-        # When testing Debusine we it is allowed to use the default SECRET_KEY
+        # When testing Debusine it is allowed to use the default SECRET_KEY
         return []
 
     if not settings.DEBUG and settings.SECRET_KEY.startswith("default:"):

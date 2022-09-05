@@ -590,7 +590,7 @@ class ManageWorkerTests(TestCase):
         self.assertTrue(self.worker.token.enabled)
 
     def test_disable_worker(self):
-        """'manage_worker disable <worker> disables the worker."""
+        """manage_worker disable <worker> disables the worker."""
         self.worker.token.enable()
         self.worker.token.refresh_from_db()
         self.assertTrue(self.worker.token.enabled)

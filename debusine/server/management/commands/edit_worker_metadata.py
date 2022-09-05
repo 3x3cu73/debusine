@@ -64,7 +64,7 @@ class WorkerStaticMetadataEditor:
         :param yaml_path: parses it. Be aware:
           * If it's an empty object returns {}.
 
-          * If it does not contain a dictionary structure: writes a msesage to
+          * If it does not contain a dictionary structure: writes a message to
             self.stderr and returns None.
 
           * If it cannot be opened writes a message to self.stderr and

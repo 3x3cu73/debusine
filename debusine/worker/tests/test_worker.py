@@ -1011,7 +1011,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         expected = {'filename': None, 'level': Worker.DEFAULT_LOG_LEVEL}
         self.assert_logging_setup(argv_setup, config_setup, expected)
 
-    def test_setup_logging_from_constuctor(self):
+    def test_setup_logging_from_constructor(self):
         """Logging system: use settings from the Worker constructor."""
         log_file = '/var/log/debusine.log'
         argv_setup = {'log_file': log_file, 'log_level': logging.DEBUG}

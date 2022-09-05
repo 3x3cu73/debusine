@@ -123,7 +123,7 @@ class BaseTaskTests(TestCase):
         metadata = self.task.analyze_worker()
         self.assertEqual(self.task.can_run_on(metadata), True)
 
-    def test_can_run_on_with_differents_version(self):
+    def test_can_run_on_with_different_versions(self):
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = self.task.analyze_worker()

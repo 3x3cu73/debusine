@@ -61,7 +61,7 @@ class DebusineServer:
         :param token: token that is being verified
         :param connected: True if it is expected that the worker is connected
         :param enabled: True if it is expected that the worker's token enabled
-        :param list_workers: output of the command 'liste-workers' or None.
+        :param list_workers: output of the command 'list-workers' or None.
           If None it executes list-workers
         :return: True if a token is connected and enabled as per connected
           and enabled parameters

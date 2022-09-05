@@ -38,7 +38,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
 
     def assert_main_system_exit_with_stderr(self, stderr_expected):
-        """Call main() assert system exit code is 3 and stder as expected."""
+        """Call main() assert system exit code is 3 and stderr as expected."""
         stderr = io.StringIO()
 
         with contextlib.redirect_stderr(stderr):
