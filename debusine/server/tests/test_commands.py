@@ -130,7 +130,7 @@ class RemoveTokensCommandTests(TestCase):
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
 
 
-class CreateTokenCommandTest(TestCase):
+class CreateTokenCommandTests(TestCase):
     """Tests for the create_token command."""
 
     def test_create_token(self):
