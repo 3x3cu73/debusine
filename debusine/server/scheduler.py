@@ -44,7 +44,7 @@ def _worker_changed(sender, instance: Worker, **kwargs):  # noqa: U100
         schedule_for_worker(instance)
 
 
-@transaction.atomic()
+@transaction.atomic
 def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
     """
     Schedule a new work request for the worker.
