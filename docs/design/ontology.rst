@@ -8,7 +8,7 @@ Ontology
 For Artifacts
 -------------
 
-The "type" categorization of artifacts does not enforce anything on the
+The categorization of artifacts does not enforce anything on the
 structure of the associated files and key-value data. However, there must
 be some consistency and rules to be able to a make a meaningful use of the
 system.
@@ -16,10 +16,12 @@ system.
 This document presents the various types that we use to manage a
 Debian-based distribution. For each type, we explain:
 
-* the expected structure of the "slug" (string identifier)
 * what associated files you can find
 * what key-value data you can expect
 * what relationships with other artifacts are likely to exist
+
+All the "types" listed on this page are in fact prefixed with "debian"
+when referenced in the Artifact's "category" field.
 
 Type ``source-package``
 =======================
@@ -28,7 +30,6 @@ This artifact represents a set of files that can be extracted in some
 way to provide a file hierarchy containing source code that can be built
 into ``binary-packages`` artifact(s).
 
-* Slug: *name* _ *version*
 * Data:
 
   * name: the name of the source package
@@ -54,7 +55,6 @@ If the build of a source-package produces binaries of more than one
 architecture, one ``binary-packages`` artifact is created for each
 architecture, listing only the binary packages for that architecture.
 
-* Slug: *srcpkg-name* _ *version* _ *architecture*
 * Data:
 
   * srcpkg-name: the name of the source package
@@ -66,7 +66,7 @@ architecture, listing only the binary packages for that architecture.
   * packages: the list of binary packages that are part of the build
     for this architecture.
 
-* Files:
+* Files: one or more ``.deb`` files
 * Relationships:
 
   * built-using: the corresponding ``source-package``
@@ -78,7 +78,6 @@ architecture, listing only the binary packages for that architecture.
 Type ``source-upload``
 ======================
 
-* Slug: random uuid
 * Data:
 
   * type: the type of the source upload
@@ -102,10 +101,9 @@ Type ``source-upload``
 Type ``binary-upload``
 ======================
 
-* Slug: random uuid
 * Data:
 
-  * type: the type of the source upload
+  * type: the type of the binary upload
 
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
@@ -122,33 +120,6 @@ Type ``binary-upload``
 * Relationships:
 
   * extends: one (or more) ``binary-packages``
-
-Type ``repository``
-===================
-
-Represents an APT repository.
-
-* Slug: *codename* or (*origin* : *codename* if we have to handle multiple vendors)
-* Data:
-
-  * base-url: the base url of a repository (eg "http://deb.debian.org/debian")
-  * codename: the codename of the repository (eg "sid")
-  * possibly, other data extracted from the ``InRelease`` file:
-
-    * components: list of components available
-    * architectures: list of architectures available
-    * origin: string identifier for the repository owner
-
-* Files:
-
-  * Multiple JSON encoded files making it easy to browse the content of
-    the repository. Exact format to be determined.
-
-* Relationships:
-
-  * extends: (optional) another ``repository`` (e.g. "experimental"
-    extends "unstable")
-  * includes: many ``binary-packages`` and ``source-package``
 
 ---------
 For Tasks
