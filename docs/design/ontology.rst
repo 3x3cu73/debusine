@@ -85,8 +85,6 @@ Type ``source-upload``
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
 
-  * repository: the target repository (corresponds to the ``Distribution`` field
-    from the usual ``.changes`` file)
   * changes-fields: a parsed version of the fields available in the
     ``.changes`` file
 
@@ -108,8 +106,6 @@ Type ``binary-upload``
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
 
-  * repository: the target repository (corresponds to the ``Distribution`` field
-    from the usual ``.changes`` file)
   * changes-fields: a parsed version of the fields available in the
     ``.changes`` file
 
@@ -120,6 +116,26 @@ Type ``binary-upload``
 * Relationships:
 
   * extends: one (or more) ``binary-packages``
+  * relates-to: one (or more) ``binary-packages``
+
+Type ``package-build-log``
+==========================
+
+* Data:
+
+  * source: name of the source package built
+  * version: version of the source package built
+  * filename: name of the log file
+  * maybe other information extracted out of the build log (build time,
+    disk space used, etc.)
+
+* Files:
+
+  * a single file ``.build`` file
+
+* Relationships:
+
+  * relates-to: one (or more) ``binary-packages`` built
 
 ---------
 For Tasks
