@@ -1,0 +1,83 @@
+# Copyright 2022 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Define interface of the file store."""
+import contextlib
+from abc import ABC, abstractmethod
+from pathlib import Path
+from typing import Optional
+
+from debusine.db.models import File, FileInStore
+
+
+class FileStoreInterface(ABC):
+    """Interface to operate files in a storage."""
+
+    def __init__(self):
+        """Initialize object."""
+        # self.store holds the FileStore in use
+        self.store = None
+
+    @abstractmethod
+    def get_url(self, fileobj: File) -> Optional[str]:
+        """Return a URL pointing to the content when possible or None."""
+        raise NotImplementedError()
+
+    @abstractmethod
+    def get_local_path(self, fileobj: File) -> Optional[Path]:
+        """Return the path to a local copy of the file when possible or None."""
+        raise NotImplementedError()
+
+    def remove_file(self, fileobj: File):
+        """
+        Remove the file from the FileStore.
+
+        This removes the copy of the file identified by ``fileobj`` from the
+        underlying storage and also the FileInStore entry indicating the
+        availability of said file in the FileStore.
+        """
+        try:
+            FileInStore.objects.get(store=self.store, file=fileobj).delete()
+        except FileInStore.DoesNotExist:
+            pass
+
+        self._remove_file(fileobj)
+
+    @abstractmethod
+    def _remove_file(self, fileobj: File):
+        """Remove the file pointed by fileobj from the underlying storage."""
+        raise NotImplementedError()
+
+    @abstractmethod
+    def add_file(
+        self, local_path: Path, fileobj: Optional[File] = None
+    ) -> File:
+        """
+        Copy local_path to underlying storage and register it in the FileStore.
+
+        The optional ``fileobj`` provides the File used to identify the content
+        available in local_path.
+        """
+        raise NotImplementedError()
+
+    @contextlib.contextmanager
+    def get_stream(self, fileobj: File):
+        """
+        Return a file-like object that can be read.
+
+        Try using the file from get_local_path(). Do not support RemoteFiles
+        yet.
+        """
+        if (local_path := self.get_local_path(fileobj)) is not None:
+            with open(local_path, "rb") as f:
+                yield f
+        else:
+            raise NotImplementedError(
+                "get_stream supports only files with a local path"
+            )

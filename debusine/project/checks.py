@@ -52,6 +52,8 @@ def optional_directories_check(app_configs, **kwargs):  # noqa: U100
             "MEDIA_ROOT",
             "DEBUSINE_CACHE_DIRECTORY",
             "DEBUSINE_TEMPLATE_DIRECTORY",
+            "DEBUSINE_UPLOAD_DIRECTORY",
+            "DEBUSINE_STORE_DIRECTORY",
         ],
         missing_ok=True,
     )

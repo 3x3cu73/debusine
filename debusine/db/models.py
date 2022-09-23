@@ -9,20 +9,30 @@
 
 """Data models for the db application."""
 import copy
+import hashlib
 import logging
+import os
 import secrets
+from pathlib import Path
 
 from django.core.validators import (
     MaxLengthValidator,
     MinLengthValidator,
 )
 from django.db import IntegrityError, models, transaction
-from django.db.models import Count, JSONField, Q
+from django.db.models import (
+    CheckConstraint,
+    Count,
+    JSONField,
+    Q,
+    UniqueConstraint,
+)
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 from debusine.server import notifications
+from debusine.server.file_store.utils import calculate_hash
 
 logger = logging.getLogger(__name__)
 
@@ -484,3 +494,120 @@ class WorkRequest(models.Model):
             return (self.completed_at - self.started_at).total_seconds()
         else:
             return None
+
+
+class File(models.Model):
+    """
+    Database model of a file.
+
+    Model different attributes of the file.
+
+    From outside the class use the property ``hash`` and do not use ``sha256``
+    field. This allows, if ever needed, to change the hash algorithm only
+    modifying this class without changing the users of this class.
+    """
+
+    _current_hash_algorithm = "sha256"
+
+    sha256 = models.BinaryField(
+        max_length=hashlib.new(_current_hash_algorithm).digest_size / 8,
+        help_text=f"{_current_hash_algorithm} of the file",
+    )
+    size = models.PositiveBigIntegerField(help_text="Size in bytes of the file")
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["sha256", "size"], name="Hash-size must be unique"
+            ),
+            CheckConstraint(
+                name="sha256 cannot be empty", check=~Q(sha256=b"")
+            ),
+        ]
+
+    def __str__(self):
+        """Return basic information of File."""
+        return (
+            f"id: {self.id} "
+            f"{self._current_hash_algorithm}: {self.hash_digest.hex()} "
+            f"size: {self.size}"
+        )
+
+    @classmethod
+    def from_local_path(cls, local_path) -> "File":
+        """Return a File with the fields."""
+        file, created = File.objects.get_or_create(
+            **{
+                File._current_hash_algorithm: cls.calculate_hash(local_path),
+                "size": os.stat(local_path).st_size,
+            }
+        )
+        return file
+
+    @property
+    def hash_digest(self) -> bytes:
+        """
+        Return the default hash digest of the File.
+
+        Use this property instead of the field to allow the algorithm
+        to be changed in the future.
+        """
+        return getattr(self, self._current_hash_algorithm)
+
+    @hash_digest.setter
+    def hash_digest(self, value) -> None:
+        setattr(self, self._current_hash_algorithm, value)
+
+    @classmethod
+    def calculate_hash(cls, file_path: Path) -> bytes:
+        """Return hash for the file."""
+        return calculate_hash(file_path, cls._current_hash_algorithm)
+
+
+class FileStoreBackendChoices(models.TextChoices):
+    """Enumerate all the Backend choices."""
+
+    LOCAL = "Local", _("Local")
+
+
+class FileStore(models.Model):
+    """
+    Database model of a FileStore.
+
+    FileStore has files attached to it.
+    """
+
+    # BackendChoices not defined in FileStore to make it accessible
+    # during the migrations. Historical models are used
+    # (https://docs.djangoproject.com/en/3.2/topics/migrations/#historical-models)
+    BackendChoices = FileStoreBackendChoices
+
+    name = models.CharField(max_length=255, unique=True)
+    backend = models.CharField(max_length=5, choices=BackendChoices.choices)
+    configuration = models.JSONField()
+    files = models.ManyToManyField(File, through="FileInStore")
+
+    def __str__(self):
+        """Return basic information of FileStore."""
+        return f"Name: {self.name} Backend: {self.backend}"
+
+
+class FileInStore(models.Model):
+    """
+    Database model used as "through" from FileStore.
+
+    Keeps the relationship between stores, files and attached data.
+    """
+
+    store = models.ForeignKey(FileStore, on_delete=models.PROTECT)
+    file = models.ForeignKey(File, on_delete=models.PROTECT)
+    data = models.JSONField()
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(fields=["store", "file"], name="Unique_StoreFile")
+        ]
+
+    def __str__(self):
+        """Return basic information of FileInStore."""
+        return f"Store: {self.store.name} File: {self.file.hash_digest.hex()}"

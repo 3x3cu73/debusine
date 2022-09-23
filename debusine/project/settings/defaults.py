@@ -76,6 +76,14 @@ py:data:`STATIC_ROOT`
     templates supplied by debusine. Defaults to the "templates"
     sub-directory of py:data:`DEBUSINE_DATA_PATH`.
 
+:py:data:`DEBUSINE_UPLOAD_DIRECTORY`
+    This directory temporarily holds files being uploaded to debusine.
+    Defaults to the "uploads" sub-directory of py:data:`DEBUSINE_DATA_PATH`.
+
+:py:data:`DEBUSINE_STORE_DIRECTORY`
+    This directory is used by the default LocalFileStore. Defaults to the
+    "store" sub-directory of py:data:`DEBUSINE_DATA_PATH`.
+
 More settings:
 
 """
@@ -377,6 +385,14 @@ _COMPUTE_DEFAULT_SETTINGS = (
     (
         'DEBUSINE_LOG_DIRECTORY',
         lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'logs'),
+    ),
+    (
+        'DEBUSINE_UPLOAD_DIRECTORY',
+        lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'uploads'),
+    ),
+    (
+        'DEBUSINE_STORE_DIRECTORY',
+        lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'store'),
     ),
 )
 

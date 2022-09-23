@@ -8,17 +8,26 @@
 # contained in the LICENSE file.
 
 """Unit tests for the models."""
+import binascii
+import hashlib
+import os
+import tempfile
 from datetime import datetime
 
+import django.db.utils
 from django.test import TestCase
 from django.utils import timezone
 
 from debusine.db.models import (
+    File,
+    FileInStore,
+    FileStore,
     Token,
     WorkRequest,
     Worker,
     WorkerManager,
 )
+from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.test.django import ChannelsHelpersMixin
 
 
@@ -503,6 +512,27 @@ class WorkRequestManagerTests(TestCase):
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
 
+class FileHelpersMixin:
+    """Helper methods for File model related tests."""
+
+    def create_file(self, contents: bytes = b"test"):
+        """
+        Create a File model and return the saved fileobj.
+
+        :param contents: used to compute hash digest and size
+        """
+        hashed = _calculate_hash_from_data(
+            File._current_hash_algorithm, contents
+        ).digest()
+
+        file = File.objects.create(hash_digest=hashed, size=len(contents))
+
+        self.assertEqual(file.hash_digest, hashed)
+        self.assertEqual(file.size, len(contents))
+
+        return file
+
+
 class WorkRequestTests(TestCase, ChannelsHelpersMixin):
     """Tests for the WorkRequest class."""
 
@@ -664,3 +694,169 @@ class WorkRequestTests(TestCase, ChannelsHelpersMixin):
         self.work_request.completed_at = datetime(2022, 3, 7, 10, 51)
 
         self.assertIsNone(self.work_request.duration)
+
+
+class FileManagerTests(FileHelpersMixin, TestCase):
+    """Unit tests for the ``FileManager`` class."""
+
+    def test_create(self):
+        """FileManager.create() supports the generic hash_digest field."""
+        file_hash = (
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        )
+        file = File.objects.create(
+            hash_digest=binascii.unhexlify(file_hash), size=5
+        )
+
+        self.assertEqual(file.hash_digest.hex(), file_hash)
+
+
+class FileTests(FileHelpersMixin, TestCase):
+    """Tests for the File class."""
+
+    def setUp(self):
+        """Set up File to be used in the tests."""
+        self.file_contents = b"test"
+        self.file_hash = _calculate_hash_from_data(
+            File._current_hash_algorithm, self.file_contents
+        ).digest()
+
+        self.file = self.create_file(self.file_contents)
+
+    def test_sha256(self):
+        """File.sha256 have the expected hash."""
+        self.assertEqual(self.file.sha256, self.file_hash)
+        self.assertEqual(self.file.sha256.hex(), self.file_hash.hex())
+
+    def test_hash_digest_getter(self):
+        """File.hash_digest return the expected hash digest."""
+        self.assertEqual(self.file.hash_digest, self.file_hash)
+        self.assertEqual(self.file.hash_digest.hex(), self.file_hash.hex())
+
+    def test_hash_digest_setter(self):
+        """File.hash_digest setter sets the hash digest."""
+        the_hash = (
+            '960fd32831fc6d6dbf5c4d141bff1a75d37bec521e52cb89e69780612a4ca04a'
+        )
+        self.file.hash_digest = binascii.unhexlify(the_hash)
+
+        self.file.save()
+        self.file.refresh_from_db()
+
+        self.assertEqual(self.file.hash_digest.hex(), the_hash)
+
+    def test_calculate_hash(self):
+        """calculate_hash returns the expected hash digest."""
+        local_file = tempfile.NamedTemporaryFile(
+            prefix="debusine-FileTest-calculate-hash", delete=False
+        )
+        file_contents = b"testing"
+        local_file.write(file_contents)
+        local_file.close()
+        expected_hash = _calculate_hash_from_data(
+            File._current_hash_algorithm, file_contents
+        ).digest()
+
+        self.addCleanup(os.unlink, local_file.name)
+
+        self.assertEqual(
+            self.file.calculate_hash(local_file.name),
+            expected_hash,
+        )
+
+    def test_str(self):
+        """__str__() return sha256 and size."""
+        self.assertEqual(
+            str(self.file),
+            f"id: {self.file.id} "
+            f"sha256: {self.file_hash.hex()} "
+            f"size: {len(self.file_contents)}",
+        )
+
+    def test_unique_constraint_hash_size(self):
+        """File with same hash_digest and size cannot be created."""
+        with self.assertRaises(django.db.utils.IntegrityError):
+            self.create_file()
+
+    def test_hash_can_be_duplicated(self):
+        """File with the same hash_digest and different size can be created."""
+        file_existing = File.objects.all().first()
+        file_new = File.objects.create(
+            hash_digest=file_existing.hash_digest, size=file_existing.size + 10
+        )
+        self.assertIsNotNone(file_new.id)
+
+    def test_constraint_sha256_not_empty(self):
+        """File.sha256 cannot be empty."""
+        with self.assertRaises(django.db.utils.IntegrityError):
+            File.objects.create(hash_digest=b"", size=5)
+
+
+class FileStoreTests(FileHelpersMixin, TestCase):
+    """Tests for the FileStore class."""
+
+    def setUp(self):
+        """Set up FileStore to be used in the tests."""
+        self.backend = FileStore.BackendChoices.LOCAL
+        self.file_store_name = "nas-01"
+
+        self.file_store = FileStore.objects.create(
+            name=self.file_store_name,
+            backend=self.backend,
+            configuration={},
+        )
+
+    def test_backend_choice(self):
+        """Assert FileStore.BackendChoices is correctly accessed."""
+        self.assertEqual(self.file_store.backend, self.backend)
+
+    def test_files_through(self):
+        """FileStore.files() return the expected file."""
+        # Create a new file
+        file = self.create_file()
+
+        # Add the file in the store
+        FileInStore.objects.create(file=file, store=self.file_store, data={})
+
+        # Assert that self.file_store through model return the expected file
+        self.assertEqual(self.file_store.files.first(), file)
+
+    def test_str(self):
+        """__str__() return the correct information."""
+        self.assertEqual(
+            str(self.file_store),
+            f"Name: {self.file_store_name} Backend: {self.backend}",
+        )
+
+
+class FileInStoreTests(TestCase):
+    """Tests for the FileInStore class."""
+
+    def setUp(self):
+        """Set up FileInStore to be used in the tests."""
+        self.file_store_name = "nas-01"
+        self.file_store = FileStore.objects.create(
+            name="nas-01",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration={},
+        )
+
+        file_contents = b"test"
+
+        self.file_hash = hashlib.new(File._current_hash_algorithm).digest()
+        self.file_length = len(file_contents)
+
+        self.file = File.objects.create(
+            hash_digest=self.file_hash, size=self.file_length
+        )
+        self.file_in_store = FileInStore(
+            store=self.file_store,
+            file=self.file,
+        )
+
+    def test_str(self):
+        """__str__() return the correct string."""
+        self.assertEqual(
+            str(self.file_in_store),
+            f"Store: {self.file_store_name} File: {self.file_hash.hex()}",
+        )

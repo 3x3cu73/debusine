@@ -261,6 +261,23 @@ Add the suffix _at for the fields of type `DateTime`:
 
    created_at = models.DateTimeField()
 
+Model method order
+******************
+
+Follow the `Code Review Doctor model method order <https://codereview.doctor/features/django/best-practice/model-method-order>`_:
+
+ #. Field choice tuples
+ #. Database fields
+ #. Custom manager attributes
+ #. class Meta
+ #. def __str__()
+ #. def save()
+ #. def delete
+ #. def get_absolute_url()
+ #. Any custom methods
+
+The Code Review Doctor method order is compatible with order in the `Django documentation <https://docs.djangoproject.com/en/dev/internals/contributing/writing-code/coding-style/#model-style>`_ making the choice tuples and delete order explicit.
+
 Tests
 ~~~~~
 

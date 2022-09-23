@@ -7,7 +7,7 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Classes and functions supporting database tests."""
-
+import hashlib
 import threading
 
 from django.db import connections, transaction
@@ -62,3 +62,9 @@ class RunInParallelTransaction:
         """Close the open transaction and let the thread exit."""
         self._transaction_close.set()
         self._thread.join()
+
+
+def _calculate_hash_from_data(hash_name, data):
+    hasher = hashlib.new(hash_name)
+    hasher.update(data)
+    return hasher
