@@ -10,7 +10,7 @@
 """Unit tests for the migrations."""
 from django.test import TestCase
 
-from debusine.db.models import FileStore
+from debusine.db.models import FileStore, Workspace, _defaultFileStore
 
 
 class MigrationTests(TestCase):
@@ -18,10 +18,15 @@ class MigrationTests(TestCase):
 
     def test_default_store_created(self):
         """Assert Default FileStore has been created."""
-        default_file_store = FileStore.objects.get(name="Default")
+        default_file_store = FileStore.default()
 
         self.assertEqual(
             default_file_store.backend, FileStore.BackendChoices.LOCAL
         )
 
         self.assertEqual(default_file_store.configuration, {})
+
+    def test_system_workspace_created(self):
+        """Assert System Workspace has been created."""
+        workspace = Workspace.objects.get(name="System")
+        self.assertEqual(workspace.default_file_store, _defaultFileStore())

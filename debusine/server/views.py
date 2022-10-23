@@ -8,17 +8,28 @@
 # contained in the LICENSE file.
 
 """Views for the server application."""
-
+import binascii
 import logging
 from functools import lru_cache
+
+from django.db import transaction
 
 from rest_framework import status, views
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import (
+    Artifact,
+    File,
+    FileInArtifact,
+    Token,
+    WorkRequest,
+    Worker,
+    Workspace,
+)
 from debusine.server.scheduler import schedule
 from debusine.server.serializers import (
+    ArtifactSerializer,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
@@ -282,3 +293,68 @@ class UpdateWorkerDynamicMetadataView(views.APIView):
         worker.set_dynamic_metadata(request.data)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ArtifactView(views.APIView):
+    """View used to create artifacts."""
+
+    permission_classes = [IsTokenAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        """Create a new artifact."""
+        artifact_deserialized = ArtifactSerializer(data=request.data)
+
+        if not artifact_deserialized.is_valid():
+            return ProblemResponse(
+                "Cannot deserialize artifact",
+                validation_errors=artifact_deserialized.errors,
+            )
+
+        workspace_name = artifact_deserialized["workspace"].value
+        try:
+            workspace = Workspace.objects.get(name=workspace_name)
+        except Workspace.DoesNotExist:
+            return ProblemResponse(
+                f'Workspace "{workspace_name}" cannot be found',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        artifact = Artifact.objects.create(
+            category=artifact_deserialized["category"],
+            workspace=workspace,
+            data=artifact_deserialized["data"].value,
+        )
+
+        files_to_upload = []
+
+        for path, file_deserialized in artifact_deserialized[
+            "files"
+        ].value.items():
+            file_size = file_deserialized["size"]
+            hash_digest = binascii.unhexlify(
+                file_deserialized["checksums"]["sha256"]
+            )
+
+            fileobj, created = File.get_or_create(
+                hash_digest=hash_digest,
+                size=file_size,
+            )
+
+            if created or not artifact.workspace.is_file_in_workspace(fileobj):
+                if file_size > 0:
+                    files_to_upload.append(path)
+                elif file_size == 0:
+                    # TODO: add the empty file to the file store
+                    # Done in the upload-file branch
+                    pass
+
+            FileInArtifact.objects.create(
+                artifact=artifact, file=fileobj, path=path
+            )
+
+        files_to_upload.sort()
+
+        response = {"id": artifact.id, "files_to_upload": files_to_upload}
+
+        return Response(response, status=status.HTTP_200_OK)

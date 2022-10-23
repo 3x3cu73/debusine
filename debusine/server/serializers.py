@@ -29,7 +29,7 @@ class WorkRequestSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         """
-        Add extra validation in the WorkRequest. Used by .is_valid().
+        Add extra validation in the WorkRequestSerializer. Used by .is_valid().
 
         -if only_fields was passed in the __init__: raise ValidationError
           if the initial data had an unexpected field.
@@ -78,3 +78,22 @@ class WorkRequestCompletedSerializer(serializers.ModelSerializer):
     class Meta:
         model = WorkRequest
         fields = ['result']
+
+
+class FileSerializer(serializers.Serializer):
+    """Serializer for the File class."""
+
+    size = serializers.IntegerField()
+    checksums = serializers.DictField(
+        child=serializers.CharField(max_length=255)
+    )
+    type = serializers.ChoiceField(choices=("file",))
+
+
+class ArtifactSerializer(serializers.Serializer):
+    """Serializer for the artifact data."""
+
+    category = serializers.CharField(max_length=255)
+    workspace = serializers.CharField(max_length=255)
+    files = serializers.DictField(child=FileSerializer())
+    data = serializers.DictField()

@@ -563,11 +563,25 @@ class File(models.Model):
         """Return hash for the file."""
         return calculate_hash(file_path, cls._current_hash_algorithm)
 
+    @classmethod
+    def get_or_create(cls, *, hash_digest, size):
+        """Call File.objects.get_or_create with the correct parameters."""
+        return cls.objects.get_or_create(
+            **{cls._current_hash_algorithm: hash_digest, "size": size}
+        )
 
-class FileStoreBackendChoices(models.TextChoices):
+
+class _FileStoreBackendChoices(models.TextChoices):
     """Enumerate all the Backend choices."""
 
     LOCAL = "Local", _("Local")
+
+
+_defaultFileStoreName = "Default"
+
+
+def _defaultFileStore():
+    return FileStore.objects.get(name=_defaultFileStoreName)
 
 
 class FileStore(models.Model):
@@ -580,16 +594,21 @@ class FileStore(models.Model):
     # BackendChoices not defined in FileStore to make it accessible
     # during the migrations. Historical models are used
     # (https://docs.djangoproject.com/en/3.2/topics/migrations/#historical-models)
-    BackendChoices = FileStoreBackendChoices
+    BackendChoices = _FileStoreBackendChoices
 
     name = models.CharField(max_length=255, unique=True)
     backend = models.CharField(max_length=5, choices=BackendChoices.choices)
-    configuration = models.JSONField()
+    configuration = models.JSONField(default=dict, blank=True)
     files = models.ManyToManyField(File, through="FileInStore")
+
+    @staticmethod
+    def default():
+        """Return the default FileStore."""
+        return _defaultFileStore()
 
     def __str__(self):
         """Return basic information of FileStore."""
-        return f"Name: {self.name} Backend: {self.backend}"
+        return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
 
 
 class FileInStore(models.Model):
@@ -601,7 +620,7 @@ class FileInStore(models.Model):
 
     store = models.ForeignKey(FileStore, on_delete=models.PROTECT)
     file = models.ForeignKey(File, on_delete=models.PROTECT)
-    data = models.JSONField()
+    data = models.JSONField(default=dict, blank=True)
 
     class Meta:
         constraints = [
@@ -610,4 +629,86 @@ class FileInStore(models.Model):
 
     def __str__(self):
         """Return basic information of FileInStore."""
-        return f"Store: {self.store.name} File: {self.file.hash_digest.hex()}"
+        return (
+            f"Id: {self.id} "
+            f"Store: {self.store.name} "
+            f"File: {self.file.hash_digest.hex()}"
+        )
+
+
+class WorkspaceManager(models.Manager):
+    """Manager for Workspace model."""
+
+    @classmethod
+    def create_with_name(cls, name):
+        """Return a new Workspace with name and the default FileStore."""
+        return Workspace.objects.create(
+            name=name, default_file_store=FileStore.default()
+        )
+
+
+class Workspace(models.Model):
+    """Workspace model."""
+
+    objects = WorkspaceManager()
+
+    name = models.CharField(max_length=255, unique=True)
+    default_file_store = models.ForeignKey(
+        FileStore, on_delete=models.PROTECT, related_name="default_workspaces"
+    )
+    other_file_stores = models.ManyToManyField(
+        FileStore, related_name="other_workspaces"
+    )
+
+    def is_file_in_workspace(self, fileobj: File) -> bool:
+        """Return True if fileobj is in any store available for Workspace."""
+        file_stores = [self.default_file_store, *self.other_file_stores.all()]
+
+        return FileInStore.objects.filter(
+            file=fileobj, store__in=file_stores
+        ).exists()
+
+    def __str__(self):
+        """Return basic information of Workspace."""
+        return f"Id: {self.id} Name: {self.name}"
+
+
+class Artifact(models.Model):
+    """Artifact model."""
+
+    category = models.CharField(max_length=255)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    files = models.ManyToManyField(File, through="FileInArtifact")
+    data = models.JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        """Return basic information of Artifact."""
+        return (
+            f"Id: {self.id} "
+            f"Category: {self.category} "
+            f"Workspace: {self.workspace.id}"
+        )
+
+
+class FileInArtifact(models.Model):
+    """File in artifact."""
+
+    artifact = models.ForeignKey(Artifact, on_delete=models.PROTECT)
+    path = models.CharField(max_length=500)
+    file = models.ForeignKey(
+        File, null=True, blank=True, on_delete=models.PROTECT
+    )
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["artifact", "path"], name="artifact_path_unique"
+            ),
+        ]
+
+    def __str__(self):
+        """Return basic information of FileInArtifact."""
+        return (
+            f"Id: {self.id} Artifact: {self.artifact.id} "
+            f"Path: {self.path} File: {self.file.id}"
+        )

@@ -12,6 +12,7 @@
 from django.urls import path
 
 from debusine.server.views import (
+    ArtifactView,
     GetNextWorkRequestView,
     RegisterView,
     UpdateWorkRequestAsCompletedView,
@@ -42,6 +43,11 @@ urlpatterns = [
         '1.0/work-request/<int:work_request_id>/completed/',
         UpdateWorkRequestAsCompletedView.as_view(),
         name='work-request-completed',
+    ),
+    path(
+        "1.0/artifact/",
+        ArtifactView.as_view(),
+        name="artifact-create",
     ),
     path('1.0/worker/register/', RegisterView.as_view(), name='register'),
     path(

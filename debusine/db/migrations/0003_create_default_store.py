@@ -2,15 +2,15 @@
 
 from django.db import migrations
 
-import debusine.db.models
+from debusine.db import models
 
 
 def create_default_store(apps, schema_editor):
     FileStore = apps.get_model("db", "FileStore")
 
     FileStore.objects.create(
-        name="Default",
-        backend=debusine.db.models.FileStoreBackendChoices.LOCAL,
+        name=models._defaultFileStoreName,
+        backend=models._FileStoreBackendChoices.LOCAL,
         configuration={},
     )
 

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the views."""
+import binascii
 import secrets
 from unittest import mock
 
@@ -23,7 +24,17 @@ import pytz
 from rest_framework import status
 from rest_framework.response import Response
 
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import (
+    Artifact,
+    File,
+    FileInArtifact,
+    FileInStore,
+    FileStore,
+    Token,
+    WorkRequest,
+    Worker,
+    Workspace,
+)
 from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.views import (
     GetNextWorkRequestView,
@@ -578,6 +589,188 @@ class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):
 
         self.assertEqual(self.worker_02.dynamic_metadata, {})
         self.assertIsNone(self.worker_02.dynamic_metadata_updated_at)
+
+
+class ArtifactTests(TestCase, TestHelpersMixin):
+    """Tests for Artifact."""
+
+    def setUp(self):
+        """Set up common objects."""
+        self.token = self.create_token_enabled()
+        self.default_workspace_name = "test"
+        Workspace.objects.create_with_name(name=self.default_workspace_name)
+
+    def create_file(self, hash_digest: bin, size: int) -> File:
+        """Create new file with hash_digest and size."""
+        fileobj = File()
+        fileobj.hash_digest = hash_digest
+        fileobj.size = size
+        fileobj.save()
+
+        store = FileStore.default()
+
+        FileInStore.objects.create(file=fileobj, store=store, data={})
+
+        return fileobj
+
+    def test_create_artifact(self):
+        """An artifact is created."""
+        # file_already_uploaded is in the File and Store tables. The file
+        # was already created and uploaded
+        file_already_uploaded = {
+            "path": "AUTHORS",
+            "hash_digest": "164a3bc86c0fe9a7aa15cfa9156e9be1"
+            "124aad69ea757a011be1f1a13502409f",
+            "size": 3827,
+        }
+        self.create_file(
+            binascii.unhexlify(file_already_uploaded["hash_digest"]),
+            file_already_uploaded["size"],
+        )
+
+        # file_exists_not_uploaded exists in the File table but is not in
+        # the Store. The client should upload it (we do not know if another
+        # client would upload it or not)
+        file_exists_not_uploaded = {
+            "path": "src/dd.c",
+            "hash_digest": "69752aa046d1b4f58c739239960d20ac"
+            "67de7d7ab2996849f17f2a3653faf7da",
+            "size": 78364,
+        }
+        File.get_or_create(
+            hash_digest=binascii.unhexlify(
+                file_exists_not_uploaded["hash_digest"]
+            ),
+            size=file_exists_not_uploaded["size"],
+        )
+
+        artifact_serialized = {
+            "workspace": self.default_workspace_name,
+            "category": "testing",
+            "files": {
+                file_already_uploaded["path"]: {
+                    "type": "file",
+                    "size": file_already_uploaded["size"],
+                    "checksums": {
+                        "sha256": file_already_uploaded["hash_digest"],
+                        "md5": "7d13cb5b2bee07003d2b69ccbd256e65",
+                    },
+                },
+                file_exists_not_uploaded["path"]: {
+                    "type": "file",
+                    "size": file_exists_not_uploaded["size"],
+                    "checksums": {
+                        "sha256": file_exists_not_uploaded["hash_digest"],
+                        "md5": "11e0fffdb84afaf177be2a7d56fbae31",
+                    },
+                },
+                "src/seq.c": {
+                    "type": "file",
+                    "size": 21750,
+                    "checksums": {
+                        "sha256": "acd6454390756911a464b426dcc49027055c"
+                        "ddf9258112dfd7a52ee96e231352",
+                        "md5": "e13c3d5d2489a7ef6b697379f74c2fd4",
+                    },
+                },
+                "src/.dirstamp": {
+                    "type": "file",
+                    "size": 0,
+                    "checksums": {
+                        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae4"
+                        "1e4649b934ca495991b7852b855",
+                        "md5": "d41d8cd98f00b204e9800998ecf8427e",
+                    },
+                },
+            },
+            "data": {"key1": "value1"},
+        }
+
+        self.assertEqual(Artifact.objects.all().count(), 0)
+
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=artifact_serialized,
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertEqual(Artifact.objects.all().count(), 1)
+
+        artifact = Artifact.objects.all().first()
+
+        self.assertEqual(response.json()["id"], artifact.id)
+
+        # "AUTHORS" file was already available in the debusine server, it does
+        #   not need to be uploaded again.
+        # "src/dd.c" file existed in the File table but not in FileInStorage.
+        #   It might be uploaded by another client or not: so debusine
+        #   server requests this client to upload it.
+        # "src/seq.c" is a 100% new file in debusine
+        self.assertEqual(
+            response.json()["files_to_upload"], ["src/dd.c", "src/seq.c"]
+        )
+
+        self.assertEqual(
+            artifact.files.all().count(), len(artifact_serialized["files"])
+        )
+
+        # Assert that files have the correct size and hash_digest
+        for path, file_data in artifact_serialized["files"].items():
+            file_in_artifact = FileInArtifact.objects.get(
+                artifact=artifact, path=path
+            )
+            self.assertEqual(file_in_artifact.file.size, file_data["size"])
+            self.assertEqual(
+                file_in_artifact.file.hash_digest.hex(),
+                file_data["checksums"]["sha256"],
+            )
+
+        self.assertEqual(artifact.data, artifact_serialized["data"])
+
+    def test_create_artifact_when_workspace_does_not_exist(self):
+        """No artifact is created: workspace not found."""
+        workspace_name = "does-not-exist"
+
+        artifact_serialized = {
+            "workspace": "does-not-exist",
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=artifact_serialized,
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            f'Workspace "{workspace_name}" cannot be found',
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_create_artifact_deserialize_error(self):
+        """Send invalid artifact (missing fields)."""
+        artifact_serialized = {}
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=artifact_serialized,
+            HTTP_TOKEN=self.token.key,
+        )
+
+        self.assertResponseProblem(response, "Cannot deserialize artifact")
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view."""
+        self.assertIn(
+            IsTokenAuthenticated,
+            WorkRequestView.permission_classes,
+        )
 
 
 class IsWorkerAuthenticatedTests(TestCase, TestHelpersMixin):

@@ -60,7 +60,8 @@ Workspaces
 ==========
 
 A Workspace is a concept tying together a set of Artifacts and
-a set of Users.
+a set of Users. Since Artifacts have to be stored somewhere, Workspaces
+also tie together the set of FileStore where files can be stored.
 
 Workspaces have the following important properties:
 
@@ -72,6 +73,8 @@ Workspaces have the following important properties:
   only used when the Artifact is initially created. It can be manually
   modified afterwards. If this value is None, then Artifacts are never
   expired until they are manually removed.
+* default_file_store: the default FileStore where newly uploaded files
+  are stored.
 
 Workspaces are also the entities upon which access control rules
 are built. Each workspace has a a set of users that can have 3 different

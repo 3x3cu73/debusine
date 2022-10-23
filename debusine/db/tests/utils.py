@@ -12,6 +12,8 @@ import threading
 
 from django.db import connections, transaction
 
+from debusine.db.models import File
+
 
 class RunInParallelTransaction:
     """
@@ -64,7 +66,7 @@ class RunInParallelTransaction:
         self._thread.join()
 
 
-def _calculate_hash_from_data(hash_name, data):
-    hasher = hashlib.new(hash_name)
+def _calculate_hash_from_data(data):
+    hasher = hashlib.new(File._current_hash_algorithm)
     hasher.update(data)
-    return hasher
+    return hasher.digest()

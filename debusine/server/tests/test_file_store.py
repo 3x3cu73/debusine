@@ -9,7 +9,7 @@ from unittest import mock
 from django.conf import settings
 from django.test import TestCase
 
-from debusine.db.models import File, FileInStore, FileStore
+from debusine.db.models import File, FileInStore, FileStore, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
 from debusine.server.file_store.local import LocalFileStore
@@ -201,13 +201,17 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Initialize file store to be tested."""
-        self.file_store = LocalFileStore(FileStore.objects.get(name="Default"))
+        self.default_file_store = FileStore.default()
+        self.file_store = LocalFileStore(self.default_file_store)
 
     def test_init_set_base_directory_default(self):
         """Test LocalFileStore use setting's directory for Default store."""
-        FileStore.objects.get(name="Default").delete()
+        Workspace.objects.all().delete()
+        self.default_file_store.delete()
 
-        file_store = FileStore.objects.create(name="Default", configuration={})
+        file_store = FileStore.objects.create(
+            name=self.default_file_store.name, configuration={}
+        )
         local_file_store = LocalFileStore(file_store)
 
         self.assertEqual(
@@ -253,7 +257,7 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
         )
         self.addCleanup(local_store_directory.cleanup)
 
-        local_store = FileStore.objects.get(name="Default")
+        local_store = FileStore.default()
         local_store.configuration["base_directory"] = local_store_directory.name
         local_store.save()
 
@@ -366,9 +370,7 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
         # Debusine, at a later point, might copy a file into the store.
         # Let's test that the file is overwritten correctly
         fileobj_temp = File()
-        fileobj_temp.hash = _calculate_hash_from_data(
-            File._current_hash_algorithm, contents
-        ).digest()
+        fileobj_temp.hash = _calculate_hash_from_data(contents)
         fileobj_temp.size = len(contents)
         fileobj_temp_path = self.file_store.get_local_path(fileobj_temp)
         fileobj_temp_path.parent.mkdir(parents=True, exist_ok=True)
@@ -388,12 +390,7 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
         self.assertEqual(file.size, len(contents))
 
         # ...and expected hash...
-        self.assertEqual(
-            file.hash_digest,
-            _calculate_hash_from_data(
-                File._current_hash_algorithm, contents
-            ).digest(),
-        )
+        self.assertEqual(file.hash_digest, _calculate_hash_from_data(contents))
 
         # The file has been properly copied
         file_in_store_hash = File.calculate_hash(

@@ -19,6 +19,8 @@ from rest_framework.exceptions import ErrorDetail
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.serializers import (
+    ArtifactSerializer,
+    FileSerializer,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
@@ -136,3 +138,70 @@ class WorkRequestCompletedSerializerTests(TestCase):
             data={'result': 'something'}
         )
         self.assertFalse(work_request_completed_serializer.is_valid())
+
+
+def serialized_file():
+    """Return a file."""
+    return {
+        "type": "file",
+        "size": 3827,
+        "checksums": {
+            "sha256": "164a3bc86c0fe9a7aa15cfa9156e9be1124aad69e"
+            "a757a011be1f1a13502409f",
+            "md5": "7d13cb5b2bee07003d2b69ccbd256e65",
+        },
+    }
+
+
+class FileSerializerTests(TestCase):
+    """Test for FileSerializer class."""
+
+    def test_serializer_with_valid_data(self):
+        """Test File serializer (valid data)."""
+        data = serialized_file()
+
+        file_serializer = FileSerializer(data=data)
+
+        self.assertTrue(file_serializer.is_valid())
+        self.assertEqual(file_serializer.validated_data, data)
+
+    def test_is_valid_false_missing_file_type(self):
+        """Test Artifact serializer (invalid data, no file_type)."""
+        data = serialized_file()
+
+        del data["type"]
+
+        file_serializer = FileSerializer(data=data)
+
+        self.assertFalse(file_serializer.is_valid())
+
+    def test_is_valid_false_invalid_file_type(self):
+        """Test Artifact serializer (invalid file type)."""
+        file = serialized_file()
+
+        file["type"] = "directory"
+
+        file_serializer = FileSerializer(data=file)
+
+        self.assertFalse(file_serializer.is_valid())
+
+
+class ArtifactSerializerTests(TestCase):
+    """Test for ArtifactSerializer class."""
+
+    def test_is_valid_true(self):
+        """Test Artifact serializer (valid data)."""
+        category = "artifact-test"
+
+        serialized_artifact = {
+            "category": category,
+            "workspace": "test",
+            "files": {"AUTHORS": serialized_file()},
+            "data": {"key1": "value1", "key2": "value2"},
+        }
+
+        artifact_serializer = ArtifactSerializer(data=serialized_artifact)
+        self.assertTrue(artifact_serializer.is_valid())
+        self.assertEqual(
+            artifact_serializer.validated_data, serialized_artifact
+        )

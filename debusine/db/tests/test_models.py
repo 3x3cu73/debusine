@@ -19,13 +19,16 @@ from django.test import TestCase
 from django.utils import timezone
 
 from debusine.db.models import (
+    Artifact,
     File,
+    FileInArtifact,
     FileInStore,
     FileStore,
     Token,
     WorkRequest,
     Worker,
     WorkerManager,
+    Workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.test.django import ChannelsHelpersMixin
@@ -521,9 +524,7 @@ class FileHelpersMixin:
 
         :param contents: used to compute hash digest and size
         """
-        hashed = _calculate_hash_from_data(
-            File._current_hash_algorithm, contents
-        ).digest()
+        hashed = _calculate_hash_from_data(contents)
 
         file = File.objects.create(hash_digest=hashed, size=len(contents))
 
@@ -717,9 +718,7 @@ class FileTests(FileHelpersMixin, TestCase):
     def setUp(self):
         """Set up File to be used in the tests."""
         self.file_contents = b"test"
-        self.file_hash = _calculate_hash_from_data(
-            File._current_hash_algorithm, self.file_contents
-        ).digest()
+        self.file_hash = _calculate_hash_from_data(self.file_contents)
 
         self.file = self.create_file(self.file_contents)
 
@@ -753,9 +752,7 @@ class FileTests(FileHelpersMixin, TestCase):
         file_contents = b"testing"
         local_file.write(file_contents)
         local_file.close()
-        expected_hash = _calculate_hash_from_data(
-            File._current_hash_algorithm, file_contents
-        ).digest()
+        expected_hash = _calculate_hash_from_data(file_contents)
 
         self.addCleanup(os.unlink, local_file.name)
 
@@ -786,10 +783,44 @@ class FileTests(FileHelpersMixin, TestCase):
         )
         self.assertIsNotNone(file_new.id)
 
-    def test_constraint_sha256_not_empty(self):
-        """File.sha256 cannot be empty."""
+    def test_constraint_hash_digest_not_empty(self):
+        """File.hash_digest cannot be empty."""
         with self.assertRaises(django.db.utils.IntegrityError):
             File.objects.create(hash_digest=b"", size=5)
+
+    def test_get_or_create_not_created(self):
+        """
+        File.get_or_create returns created=False.
+
+        File.get_or_create() tried to create a file with the same file_hash
+        and size as one already existing.
+        """
+        fileobj, created = File.get_or_create(
+            hash_digest=self.file_hash, size=len(self.file_contents)
+        )
+
+        self.assertEqual(self.file, fileobj)
+        self.assertFalse(created)
+
+    def test_get_or_create_created(self):
+        """
+        File.get_or_create returns created=True.
+
+        File.get_or_create() created a new File (file_hash and size did not
+        exist).
+        """
+        file_contents = self.file_contents + b"-new-contents"
+        hash_digest = _calculate_hash_from_data(file_contents)
+        size = len(file_contents)
+
+        fileobj, created = File.get_or_create(
+            hash_digest=hash_digest, size=size
+        )
+
+        self.assertIsInstance(fileobj, File)
+        self.assertEqual(fileobj.hash_digest, hash_digest)
+        self.assertEqual(fileobj.size, size)
+        self.assertTrue(created)
 
 
 class FileStoreTests(FileHelpersMixin, TestCase):
@@ -803,8 +834,16 @@ class FileStoreTests(FileHelpersMixin, TestCase):
         self.file_store = FileStore.objects.create(
             name=self.file_store_name,
             backend=self.backend,
-            configuration={},
         )
+
+    def test_default_values(self):
+        """Test default values."""
+        file_store = FileStore.objects.create(
+            name="nas-02", backend=FileStore.BackendChoices.LOCAL
+        )
+        self.assertEqual(file_store.configuration, {})
+        file_store.clean_fields()
+        file_store.save()
 
     def test_backend_choice(self):
         """Assert FileStore.BackendChoices is correctly accessed."""
@@ -821,11 +860,17 @@ class FileStoreTests(FileHelpersMixin, TestCase):
         # Assert that self.file_store through model return the expected file
         self.assertEqual(self.file_store.files.first(), file)
 
+    def test_default(self):
+        """default() returns FileStore with name=="Default"."""
+        self.assertEqual(FileStore.default().name, "Default")
+
     def test_str(self):
         """__str__() return the correct information."""
         self.assertEqual(
-            str(self.file_store),
-            f"Name: {self.file_store_name} Backend: {self.backend}",
+            self.file_store.__str__(),
+            f"Id: {self.file_store.id} "
+            f"Name: {self.file_store.name} "
+            f"Backend: {self.file_store.backend}",
         )
 
 
@@ -854,9 +899,180 @@ class FileInStoreTests(TestCase):
             file=self.file,
         )
 
+    def test_default_values(self):
+        """Test default values."""
+        # Delete all FileInStore to create a new one, in this test,
+        # reusing self.file_store and self.file
+        FileInStore.objects.all().delete()
+        file_in_store = FileInStore(store=self.file_store, file=self.file)
+
+        self.assertEqual(file_in_store.data, {})
+        file_in_store.clean_fields()
+        file_in_store.save()
+
     def test_str(self):
         """__str__() return the correct string."""
         self.assertEqual(
-            str(self.file_in_store),
-            f"Store: {self.file_store_name} File: {self.file_hash.hex()}",
+            self.file_in_store.__str__(),
+            f"Id: {self.file_in_store.id} "
+            f"Store: {self.file_in_store.store.name} "
+            f"File: {self.file_in_store.file.hash_digest.hex()}",
+        )
+
+
+class ArtifactTests(TestCase):
+    """Tests for the Artifact class."""
+
+    def test_default_values_of_fields(self):
+        """Define the fields of the models and test their default values."""
+        artifact = Artifact()
+
+        self.assertEqual(artifact.category, "")
+
+        artifact.category = "sample-type"
+
+        self.assertEqual(artifact.data, {})
+
+        artifact.workspace = Workspace.objects.create_with_name(name="test")
+
+        artifact.clean_fields()
+        artifact.save()
+
+    def test_str(self):
+        """Test for Artifact.__str__."""
+        artifact = Artifact.objects.create(
+            workspace=Workspace.objects.create_with_name(name="test")
+        )
+        self.assertEqual(
+            artifact.__str__(),
+            f"Id: {artifact.id} "
+            f"Category: {artifact.category} "
+            f"Workspace: {artifact.workspace.id}",
+        )
+
+
+class FileInArtifactTests(FileHelpersMixin, TestCase):
+    """Tests for the FileInArtifact class."""
+
+    @staticmethod
+    def create_artifact() -> Artifact:
+        """Return Artifact object to be used in tests."""
+        workspace = Workspace.objects.create_with_name(name="test")
+        return Artifact.objects.create(
+            category="sample-artifact", workspace=workspace
+        )
+
+    def create_file_in_artifact(
+        self, fileobj: File = None, artifact: Artifact = None, path=None
+    ) -> FileInArtifact:
+        """Return FileInArtifact to be used in tests."""
+        if fileobj is None:
+            fileobj = self.create_file()
+
+        if artifact is None:
+            artifact = self.create_artifact()
+
+        if path is None:
+            path = "/usr/bin/test"
+
+        return FileInArtifact.objects.create(
+            artifact=artifact, file=fileobj, path=path
+        )
+
+    def test_artifact_path_unique_constraint(self):
+        """Test two FileInArtifact cannot have the same artifact and path."""
+        artifact = self.create_artifact()
+
+        file1 = self.create_file(b"contents1")
+        file2 = self.create_file(b"contents2")
+
+        self.create_file_in_artifact(file1, artifact, "/usr/bin/test")
+
+        with self.assertRaises(django.db.utils.IntegrityError):
+            self.create_file_in_artifact(file2, artifact, "/usr/bin/test")
+
+    def test_str(self):
+        """Test FileInArtifact.__str__."""
+        file_in_artifact = self.create_file_in_artifact()
+
+        self.assertEqual(
+            file_in_artifact.__str__(),
+            f"Id: {file_in_artifact.id} "
+            f"Artifact: {file_in_artifact.artifact.id} "
+            f"Path: {file_in_artifact.path} "
+            f"File: {file_in_artifact.file.id}",
+        )
+
+
+class WorkspaceManagerTests(TestCase):
+    """Tests for the WorkspaceManager class."""
+
+    def test_create_with_name(self):
+        """Test create_with_name return Workspace with default's FileStore."""
+        name = "nas-01"
+        created = Workspace.objects.create_with_name(name)
+        created.refresh_from_db()
+        self.assertEqual(created.name, name)
+        self.assertEqual(created.default_file_store, FileStore.default())
+
+
+class WorkspaceTests(FileHelpersMixin, TestCase):
+    """Tests for the Workspace class."""
+
+    def test_default_values_fields(self):
+        """Test basic behavior."""
+        name = "test"
+        workspace = Workspace(name=name, default_file_store=FileStore.default())
+
+        self.assertEqual(workspace.name, name)
+
+        workspace.clean_fields()
+        workspace.save()
+
+    def test_is_file_in_workspace_default_file_store(self):
+        """
+        Test is_file_in_workspace return the correct value.
+
+        The file is added in the default FileStore.
+        """
+        fileobj = self.create_file()
+        workspace = Workspace.objects.get(name="System")
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add file in store
+        FileInStore.objects.create(
+            file=fileobj, store=workspace.default_file_store
+        )
+
+        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+
+    def test_is_file_in_workspace_other_file_stores(self):
+        """
+        Test is_file_in_workspace return the correct value.
+
+        The file is added in a FileStore that is the non-default.
+        """
+        fileobj = self.create_file()
+        workspace = Workspace.objects.get(name="System")
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add file in a store which is not the default one
+        store = FileStore.objects.create(
+            name="nas-01", backend=FileStore.BackendChoices.LOCAL
+        )
+        workspace.other_file_stores.add(store)
+        workspace.refresh_from_db()
+
+        # Add file in the store
+        FileInStore.objects.create(file=fileobj, store=store)
+
+        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+
+    def test_str(self):
+        """Test __str__ method."""
+        workspace = Workspace(name="test")
+
+        self.assertEqual(
+            workspace.__str__(),
+            f"Id: {workspace.id} Name: {workspace.name}",
         )
