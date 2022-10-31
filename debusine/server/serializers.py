@@ -83,7 +83,7 @@ class WorkRequestCompletedSerializer(serializers.ModelSerializer):
 class FileSerializer(serializers.Serializer):
     """Serializer for the File class."""
 
-    size = serializers.IntegerField()
+    size = serializers.IntegerField(min_value=0)
     checksums = serializers.DictField(
         child=serializers.CharField(max_length=255)
     )

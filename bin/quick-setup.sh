@@ -77,6 +77,11 @@ setup_database() {
     fi
 }
 
+create_directories() {
+    echo ">>>> creating directories required by debusine"
+    mkdir -p "data/uploads"
+}
+
 if [ ! -e debusine/project/settings/local.py.sample ]; then
     echo "ERROR: are you at the root of the debusine repository?" >&2
     echo "USAGE: ./bin/$0"
@@ -89,7 +94,11 @@ case "$1" in
         install_packages
         setup_settings
         setup_database
+	create_directories
         ;;
+    create_directories)
+        create_directories
+	;;
     install_packages)
         install_packages
         ;;

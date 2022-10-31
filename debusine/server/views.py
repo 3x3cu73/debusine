@@ -10,11 +10,17 @@
 """Views for the server application."""
 import binascii
 import logging
+import re
+import tempfile
 from functools import lru_cache
+from pathlib import Path
 
+from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from rest_framework import status, views
+from rest_framework.parsers import BaseParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
@@ -22,11 +28,15 @@ from debusine.db.models import (
     Artifact,
     File,
     FileInArtifact,
+    FileInStore,
+    FileStore,
+    FileUpload,
     Token,
     WorkRequest,
     Worker,
     Workspace,
 )
+from debusine.server.file_store.local import LocalFileStore
 from debusine.server.scheduler import schedule
 from debusine.server.serializers import (
     ArtifactSerializer,
@@ -341,20 +351,326 @@ class ArtifactView(views.APIView):
                 size=file_size,
             )
 
-            if created or not artifact.workspace.is_file_in_workspace(fileobj):
-                if file_size > 0:
-                    files_to_upload.append(path)
-                elif file_size == 0:
-                    # TODO: add the empty file to the file store
-                    # Done in the upload-file branch
-                    pass
-
-            FileInArtifact.objects.create(
+            file_in_artifact = FileInArtifact.objects.create(
                 artifact=artifact, file=fileobj, path=path
             )
+
+            if created or not artifact.workspace.is_file_in_workspace(fileobj):
+                if file_size == 0:
+                    # Create the file upload and add the file in the store
+                    temp_empty_file = tempfile.NamedTemporaryFile(
+                        prefix="file-uploading-empty-",
+                        dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
+                        delete=False,
+                    )
+                    temp_empty_file.close()
+                    file_upload = FileUpload.objects.create(
+                        file_in_artifact=file_in_artifact,
+                        path=Path(temp_empty_file.name).name,
+                    )
+                    UploadFileView.create_file_in_storage(file_upload)
+                else:
+                    files_to_upload.append(path)
 
         files_to_upload.sort()
 
         response = {"id": artifact.id, "files_to_upload": files_to_upload}
 
         return Response(response, status=status.HTTP_200_OK)
+
+
+class FileUploadParser(BaseParser):
+    """View used to upload files into an artifact."""
+
+    media_type = "*/*"
+
+    @staticmethod
+    def _raise_error_if_gap_in_file(content_range, temporary_file_path):
+        if content_range is None:
+            return
+
+        uploaded_size = Path(temporary_file_path).stat().st_size
+        if uploaded_size < content_range["start"]:
+            raise ValueError(
+                f"Server had received {uploaded_size} bytes of the file. "
+                f"New upload starts at {content_range['start']}. "
+                f"Please continue from {uploaded_size}"
+            )
+
+    def parse(self, stream, media_type=None, parser_context=None):  # noqa: U100
+        """Upload a file to an artifact."""
+        file_in_artifact = parser_context["request"].file_in_artifact
+
+        range_start = 0
+        range_end = None
+
+        content_range = _parse_content_range(parser_context["request"].headers)
+
+        if content_range is not None:
+            range_start = content_range["start"]
+            range_end = content_range["end"]
+
+        try:
+            file_upload = FileUpload.objects.get(
+                file_in_artifact=file_in_artifact
+            )
+            temporary_file_path = file_upload.absolute_file_path()
+            self._raise_error_if_gap_in_file(content_range, temporary_file_path)
+            uploads_file = open(temporary_file_path, "r+b")
+        except FileUpload.DoesNotExist:
+            uploads_file = tempfile.NamedTemporaryFile(
+                prefix='file-uploading-',
+                dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
+                delete=False,
+                mode="a+b",
+            )
+            file_upload = FileUpload.objects.create(
+                file_in_artifact=file_in_artifact,
+                path=Path(uploads_file.name).name,
+            )
+
+        if range_start > (file_size := file_upload.file_in_artifact.file.size):
+            raise ValueError(
+                f"Range start ({range_start}) is greater than "
+                f"file size ({file_size})"
+            )
+
+        uploads_file.seek(range_start)
+
+        bytes_received = 0
+        # DATA_UPLOAD_MAX_MEMORY_SIZE: arbitrary size that should make sense
+        # that can be dealt with
+        while chunk := stream.read(settings.DATA_UPLOAD_MAX_MEMORY_SIZE):
+            bytes_received += len(chunk)
+
+            if range_start + bytes_received > file_size:
+                raise ValueError(
+                    f"Cannot process range: attempted to write after end "
+                    f"of the file. Range start: {range_start} "
+                    f"Received: {bytes_received} File size: {file_size}"
+                )
+
+            uploads_file.write(chunk)
+
+        if range_end is None:
+            # The client didn't send the range (sent a full file)
+            # Calculate range_end to be used for the FileUploadRange
+            range_end = range_start + bytes_received
+        elif (expected_bytes := range_end - range_start + 1) != bytes_received:
+            raise ValueError(
+                f"Expected {expected_bytes} bytes (based on range header: "
+                f"end-start+1). Received: {bytes_received} bytes"
+            )
+
+        uploads_file.close()
+
+        file_upload.last_activity_at = timezone.now()
+        file_upload.save()
+
+        return file_upload
+
+
+def _parse_content_range(headers):
+    """
+    Receive headers and parse content-range.
+
+    If content-range is not in headers: return None
+
+    If content-range has the format:
+    "Bytes: start-end/size": return a dictionary with:
+    {"start": $start, "end": $end, "size": $size}
+
+    If it has the format: "*/*" or "*/SIZE": return a dictionary with:
+    {"start": "*", "end": None, "size": $SIZE}
+    """
+    content_range_header = headers.get("content-range")
+
+    if content_range_header is None:
+        return None
+
+    def error_message():
+        return f'Invalid Content-Range header: "{content_range_header}"'
+
+    if content_range_header.startswith("bytes "):
+        m = re.match("bytes ([0-9]+)-([0-9]+)/([0-9]+)", content_range_header)
+
+        if m is None:
+            raise ValueError(error_message())
+
+        return {
+            "start": int(m.group(1)),
+            "end": int(m.group(2)),
+            "size": int(m.group(3)),
+        }
+
+    m = re.match(r"\*/(\*|[0-9]+)", content_range_header)
+    if m is None:
+        raise ValueError(error_message())
+
+    start = "*"
+    file_size = m.group(1)
+
+    if file_size != "*":
+        file_size = int(file_size)
+
+    return {"start": start, "end": None, "size": file_size}
+
+
+class UploadFileView(views.APIView):
+    """View to upload files."""
+
+    parser_classes = [FileUploadParser]
+    permission_classes = [IsTokenAuthenticated]
+
+    @staticmethod
+    def _file_status_response(file_in_artifact, range_file_size):
+        """
+        Return response with the status of a file (completed or missing range).
+
+        :param file_in_artifact: FileInArtifact that is being uploaded
+        :param range_file_size: if it's "*" returns the total file size,
+          if it contains a number and does not match the expected
+          the server returns HTTP 400 Bad request
+        """
+        file_upload = file_in_artifact.fileupload
+
+        file_in_db_size = file_upload.file_in_artifact.file.size
+        if range_file_size != "*" and range_file_size != file_in_db_size:
+            # Client reported a size in Content-Range that is not
+            # what was expected
+            return ProblemResponse(
+                "Invalid file size in Content-Range header. "
+                f"Expected {file_in_db_size} "
+                f"received {range_file_size}",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        missing_part = FileUpload.missing_part(
+            artifact=file_in_artifact.artifact,
+            path_in_artifact=file_in_artifact.path,
+        )
+
+        if missing_part is None:
+            # No missing parts: file upload is already completed
+            return Response(status=status.HTTP_200_OK)
+        else:
+            # Return HTTP 206 with the first missing part
+            missing_part = (str(missing_part[0]), str(missing_part[1]))
+            return Response(
+                status=status.HTTP_206_PARTIAL_CONTENT,
+                headers={"Range": "/".join(missing_part)},
+            )
+
+    @transaction.atomic
+    def put(self, request, artifact_id: int, path_file: str):  # noqa: U100
+        """Receive file to be uploaded or request uploaded content-range."""
+        try:
+            file_in_artifact = self._get_file_in_artifact(
+                artifact_id,
+                path_file,
+            )
+        except ValueError as exc:
+            return ProblemResponse(
+                str(exc), status_code=status.HTTP_404_NOT_FOUND
+            )
+
+        try:
+            content_range = _parse_content_range(request.headers)
+        except ValueError as exc:
+            return ProblemResponse(str(exc))
+
+        artifact = file_in_artifact.artifact
+
+        if content_range is not None and content_range["start"] == "*":
+            # Client would like to know the status of a file
+            # (which parts have been uploaded)
+            return self._file_status_response(
+                file_in_artifact, content_range["size"]
+            )
+
+        if self._file_already_uploaded(file_in_artifact.file):
+            return ProblemResponse(
+                f'File "{path_file}" for artifact id {artifact.id} has already '
+                'been uploaded',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        request.file_in_artifact = file_in_artifact
+        # request.data use the FileUploadParser
+        try:
+            file_upload: FileUpload = request.data
+        except ValueError as value_error:
+            return ProblemResponse(
+                str(value_error), status_code=status.HTTP_400_BAD_REQUEST
+            )
+
+        if FileUpload.has_missing_part(
+            artifact=artifact, path_in_artifact=path_file
+        ):
+            # Part has been uploaded, file is not completed yet
+            return Response(status=status.HTTP_200_OK)
+        else:
+            # File is uploaded: create the file in the storage
+            # Will return HTTP 201 Created (or HTTP 409 Conflict if the
+            # expected hash does not match, the client will need to re-upload)
+            response = self.create_file_in_storage(file_upload)
+            file_upload.delete()
+            return response
+
+    @staticmethod
+    def create_file_in_storage(file_upload: FileUpload):
+        """
+        Add file_upload to the artifact's default store.
+
+        Return Response: 201 Created if real hash and length with the
+        expected hash and length match, 409 Conflict if no match
+        (and deletes the FileUpload): the client need to upload the file again.
+        """
+        file_path = file_upload.absolute_file_path()
+
+        hash_digest = File.calculate_hash(file_path)
+
+        file_in_artifact = file_upload.file_in_artifact
+
+        expected_file_hash_digest = file_in_artifact.file.hash_digest
+        if file_in_artifact.file.hash_digest.hex() != hash_digest.hex():
+            return ProblemResponse(
+                "Invalid file hash. Expected: "
+                f"{expected_file_hash_digest.hex()} "
+                f"Received: {hash_digest.hex()}",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        local_file_store = LocalFileStore(
+            file_upload.file_in_artifact.artifact.workspace.default_file_store
+        )
+        local_file_store.add_file(file_path, fileobj=file_in_artifact.file)
+
+        return Response(status=status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _file_already_uploaded(file):
+        return FileInStore.objects.filter(
+            store=FileStore.objects.get(name="Default"),
+            file=file,
+        ).exists()
+
+    @staticmethod
+    def _get_file_in_artifact(artifact_id, path_file):
+        try:
+            artifact = Artifact.objects.get(id=artifact_id)
+        except Artifact.DoesNotExist:
+            raise ValueError(
+                f"Artifact {artifact_id} does not exist",
+            )
+
+        try:
+            file_in_artifact = FileInArtifact.objects.get(
+                artifact=artifact, path=path_file
+            )
+        except FileInArtifact.DoesNotExist:
+            raise ValueError(
+                f'No file_path "{path_file}" for artifact {artifact.id}'
+            )
+
+        return file_in_artifact

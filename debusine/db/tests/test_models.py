@@ -13,8 +13,10 @@ import hashlib
 import os
 import tempfile
 from datetime import datetime
+from pathlib import Path
 
 import django.db.utils
+from django.conf import settings
 from django.test import TestCase
 from django.utils import timezone
 
@@ -24,6 +26,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     FileStore,
+    FileUpload,
     Token,
     WorkRequest,
     Worker,
@@ -32,6 +35,7 @@ from debusine.db.models import (
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.test.django import ChannelsHelpersMixin
+from debusine.test.utils import data_generator
 
 
 class TokenTests(TestCase, ChannelsHelpersMixin):
@@ -518,6 +522,35 @@ class WorkRequestManagerTests(TestCase):
 class FileHelpersMixin:
     """Helper methods for File model related tests."""
 
+    def create_file_upload(self):
+        """
+        Create a new FileUpload object.
+
+        Create the workspace, artifact, file and file_in_artifact associated
+        to the file_upload object.
+        """
+        workspace = Workspace.objects.get(name="System")
+        artifact = Artifact.objects.create(category="test", workspace=workspace)
+
+        data = next(data_generator(100))
+
+        file, _ = File.get_or_create(
+            hash_digest=_calculate_hash_from_data(data), size=len(data)
+        )
+        file_in_artifact = FileInArtifact.objects.create(
+            artifact=artifact, path="README", file=file
+        )
+        file_upload = FileUpload.objects.create(
+            file_in_artifact=file_in_artifact,
+            path="temp_file_aaaa",
+        )
+
+        file_path = file_upload.absolute_file_path()
+
+        self.addCleanup(file_path.unlink, missing_ok=True)
+
+        return file_upload
+
     def create_file(self, contents: bytes = b"test"):
         """
         Create a File model and return the saved fileobj.
@@ -526,7 +559,7 @@ class FileHelpersMixin:
         """
         hashed = _calculate_hash_from_data(contents)
 
-        file = File.objects.create(hash_digest=hashed, size=len(contents))
+        file, _ = File.get_or_create(hash_digest=hashed, size=len(contents))
 
         self.assertEqual(file.hash_digest, hashed)
         self.assertEqual(file.size, len(contents))
@@ -773,7 +806,12 @@ class FileTests(FileHelpersMixin, TestCase):
     def test_unique_constraint_hash_size(self):
         """File with same hash_digest and size cannot be created."""
         with self.assertRaises(django.db.utils.IntegrityError):
-            self.create_file()
+            File.objects.create(
+                **{
+                    File._current_hash_algorithm: self.file.hash_digest,
+                    "size": self.file.size,
+                }
+            )
 
     def test_hash_can_be_duplicated(self):
         """File with the same hash_digest and different size can be created."""
@@ -1076,3 +1114,118 @@ class WorkspaceTests(FileHelpersMixin, TestCase):
             workspace.__str__(),
             f"Id: {workspace.id} Name: {workspace.name}",
         )
+
+
+class FileUploadTests(FileHelpersMixin, TestCase):
+    """Tests for FileUpload class."""
+
+    def setUp(self):
+        """Set up basic objects for the tests."""
+        self.file_upload = self.create_file_upload()
+        self.artifact = self.file_upload.file_in_artifact.artifact
+        self.workspace = self.artifact.workspace
+        self.file_path = self.file_upload.file_in_artifact.path
+        self.file_size = self.file_upload.file_in_artifact.file.size
+
+    def test_missing_part_returns_missing_part_missing_file(self):
+        """Test missing_part() raise ValueError (FileInArtifact not found)."""
+        wrong_path = "no-exist"
+        with self.assertRaisesRegex(
+            ValueError,
+            f'^No FileInArtifact for Artifact {self.artifact.id} '
+            f'and path "{wrong_path}"$',
+        ):
+            FileUpload.missing_part(self.artifact, wrong_path)
+
+    def test_missing_part_returns_missing_part_missing_artifact(self):
+        """Test missing_part() raise ValueError (FileUpload not found)."""
+        artifact = Artifact.objects.create(
+            category="test", workspace=self.workspace
+        )
+        file_in_artifact = FileInArtifact.objects.create(
+            artifact=artifact, path="something"
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            f"^No FileUpload for FileInArtifact {file_in_artifact.id}$",
+        ):
+            FileUpload.missing_part(artifact, "something")
+
+    def test_missing_part_returns_missing_part_end(self):
+        """Test missing_part() method returns a missing part (end)."""
+        write_until_position = 30
+        self.file_upload.absolute_file_path().write_bytes(
+            next(data_generator(write_until_position))
+        )
+        self.assertEqual(
+            FileUpload.missing_part(
+                artifact=self.artifact, path_in_artifact=self.file_path
+            ),
+            (write_until_position + 1, self.file_size),
+        )
+
+    def test_missing_part_returns_none(self):
+        """Test missing_part() returns None: the file is completed."""
+        # Write some data (just to have a whole file)
+        self.file_upload.absolute_file_path().write_bytes(b"x" * self.file_size)
+
+        self.assertIsNone(
+            FileUpload.missing_part(
+                artifact=self.artifact, path_in_artifact=self.file_path
+            )
+        )
+
+    def test_no_two_fileobj_to_same_path(self):
+        """Test cannot create two FileUpload with same path."""
+        data = next(data_generator(self.file_size))
+
+        file, _ = File.get_or_create(
+            hash_digest=_calculate_hash_from_data(data), size=len(data)
+        )
+
+        new_file_in_artifact = FileInArtifact.objects.create(
+            artifact=self.artifact, path="README-2", file=file
+        )
+
+        with self.assertRaises(django.db.utils.IntegrityError):
+            FileUpload.objects.create(
+                file_in_artifact=new_file_in_artifact,
+                path=self.file_upload.path,
+            )
+
+    def test_delete(self):
+        """Test FileUpload delete() try to unlink file."""
+        file_path = self.file_upload.absolute_file_path()
+        Path(file_path).write_bytes(next(data_generator(self.file_size)))
+
+        self.assertTrue(file_path.exists())
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.file_upload.delete()
+
+        self.assertFalse(file_path.exists())
+
+        self.assertEqual(len(callbacks), 1)
+
+    def test_delete_file_does_not_exist(self):
+        """Test FileUpload delete() try to unlink file but did not exist."""
+        file_path = self.file_upload.absolute_file_path()
+
+        self.assertFalse(Path(file_path).exists())
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.file_upload.delete()
+
+        self.assertEqual(len(callbacks), 1)
+
+    def test_absolute_file_path(self):
+        """Test absolute_file_path() is in DEBUSINE_UPLOAD_DIRECTORY."""
+        self.assertEqual(
+            self.file_upload.absolute_file_path(),
+            Path(settings.DEBUSINE_UPLOAD_DIRECTORY) / self.file_upload.path,
+        )
+
+    def test_str(self):
+        """Test __str__."""
+        self.assertEqual(self.file_upload.__str__(), f"{self.file_upload.id}")

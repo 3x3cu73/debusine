@@ -166,7 +166,7 @@ class FileSerializerTests(TestCase):
         self.assertEqual(file_serializer.validated_data, data)
 
     def test_is_valid_false_missing_file_type(self):
-        """Test Artifact serializer (invalid data, no file_type)."""
+        """Test FileSerializer (invalid data, no file_type)."""
         data = serialized_file()
 
         del data["type"]
@@ -176,10 +176,20 @@ class FileSerializerTests(TestCase):
         self.assertFalse(file_serializer.is_valid())
 
     def test_is_valid_false_invalid_file_type(self):
-        """Test Artifact serializer (invalid file type)."""
+        """Test FileSerializer (invalid file type)."""
         file = serialized_file()
 
         file["type"] = "directory"
+
+        file_serializer = FileSerializer(data=file)
+
+        self.assertFalse(file_serializer.is_valid())
+
+    def test_is_valid_false_invalid_file_size(self):
+        """Test FileSerializer (size must be positive)."""
+        file = serialized_file()
+
+        file["size"] = -10
 
         file_serializer = FileSerializer(data=file)
 

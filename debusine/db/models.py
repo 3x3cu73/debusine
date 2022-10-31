@@ -13,8 +13,10 @@ import hashlib
 import logging
 import os
 import secrets
+from functools import partial
 from pathlib import Path
 
+from django.conf import settings
 from django.core.validators import (
     MaxLengthValidator,
     MinLengthValidator,
@@ -664,9 +666,11 @@ class Workspace(models.Model):
         """Return True if fileobj is in any store available for Workspace."""
         file_stores = [self.default_file_store, *self.other_file_stores.all()]
 
-        return FileInStore.objects.filter(
-            file=fileobj, store__in=file_stores
-        ).exists()
+        for file_store in file_stores:
+            if file_store.fileinstore_set.filter(file=fileobj).exists():
+                return True
+
+        return False
 
     def __str__(self):
         """Return basic information of Workspace."""
@@ -712,3 +716,76 @@ class FileInArtifact(models.Model):
             f"Id: {self.id} Artifact: {self.artifact.id} "
             f"Path: {self.path} File: {self.file.id}"
         )
+
+
+class FileUpload(models.Model):
+    """File that is being/has been uploaded."""
+
+    file_in_artifact = models.OneToOneField(
+        FileInArtifact, on_delete=models.PROTECT
+    )
+    path = models.CharField(
+        max_length=500,
+        help_text="Path in the uploads directory",
+        unique=True,
+    )
+    last_activity_at = models.DateTimeField(auto_now_add=True)
+
+    @classmethod
+    def has_missing_part(cls, artifact, path_in_artifact):
+        """Return True if there is a missing part for the file."""
+        return cls.missing_part(artifact, path_in_artifact) is not None
+
+    @classmethod
+    def missing_part(cls, artifact, path_in_artifact):
+        """Return the missing part of a file or None (file completed)."""
+        try:
+            file_in_artifact = FileInArtifact.objects.get(
+                artifact=artifact, path=path_in_artifact
+            )
+        except FileInArtifact.DoesNotExist:
+            raise ValueError(
+                f'No FileInArtifact for Artifact {artifact.id} '
+                f'and path "{path_in_artifact}"'
+            )
+
+        try:
+            file_upload = FileUpload.objects.get(
+                file_in_artifact=file_in_artifact
+            )
+        except FileUpload.DoesNotExist:
+            raise ValueError(
+                f"No FileUpload for FileInArtifact {file_in_artifact.id}"
+            )
+
+        size_expected = file_in_artifact.file.size
+        try:
+            size_uploaded = file_upload.absolute_file_path().stat().st_size
+        except FileNotFoundError:
+            size_uploaded = -1
+
+        if size_uploaded < size_expected:
+            # There is a part of the file to be uploaded
+            return size_uploaded + 1, size_expected
+        else:
+            # No part missing, file is fully uploaded
+            return None
+
+    def delete(self, *args, **kwargs):
+        """Schedule deletion of the file in the store."""
+        file_path = self.absolute_file_path()
+
+        transaction.on_commit(partial(file_path.unlink, missing_ok=True))
+        return super().delete(*args, **kwargs)
+
+    def absolute_file_path(self) -> Path:
+        """
+        Return the absolute file path of the file.
+
+        The files are stored in settings.DEBUSINE_UPLOAD_DIRECTORY.
+        """
+        return Path(settings.DEBUSINE_UPLOAD_DIRECTORY) / self.path
+
+    def __str__(self):
+        """Return basic information."""
+        return f"{self.id}"

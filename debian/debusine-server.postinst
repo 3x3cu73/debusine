@@ -17,13 +17,13 @@ case "$1" in
 		"$user"
 
 	# Create directories
-	directories="/var/log/debusine/server /var/cache/debusine/server"
+	directories="/var/log/debusine/server /var/cache/debusine/server $home/uploads"
 
 	mkdir -p $directories
 	chown "$user:$group" $directories
 
 	# Create the secret key
-	secret_key_file="/var/lib/debusine/server/key"
+	secret_key_file="$home/key"
 
 	if [ ! -f "$secret_key_file" ]; then
 		python3 -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())' > "$secret_key_file"

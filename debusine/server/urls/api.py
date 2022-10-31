@@ -17,6 +17,7 @@ from debusine.server.views import (
     RegisterView,
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
+    UploadFileView,
     WorkRequestView,
 )
 
@@ -48,6 +49,11 @@ urlpatterns = [
         "1.0/artifact/",
         ArtifactView.as_view(),
         name="artifact-create",
+    ),
+    path(
+        "1.0/artifact/<int:artifact_id>/files/<str:path_file>",
+        UploadFileView.as_view(),
+        name="upload-file",
     ),
     path('1.0/worker/register/', RegisterView.as_view(), name='register'),
     path(

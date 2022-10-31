@@ -27,6 +27,7 @@ image: 'debian:bullseye-backports'
   # Runtime dependencies
   - apt-get -y install python3-django/bullseye-backports
   - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
+  - NON_INTERACTIVE=1 bin/quick-setup.sh create_directories
 
 code-linting:
   stage: upstream-tests

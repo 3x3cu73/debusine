@@ -9,9 +9,15 @@
 
 """Tests for the views."""
 import binascii
+import hashlib
 import secrets
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Optional
 from unittest import mock
 
+from django.conf import settings
 from django.db.models import Max
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
@@ -30,11 +36,13 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     FileStore,
+    FileUpload,
     Token,
     WorkRequest,
     Worker,
     Workspace,
 )
+from debusine.server.file_store.local import LocalFileStore
 from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.views import (
     GetNextWorkRequestView,
@@ -42,9 +50,11 @@ from debusine.server.views import (
     IsWorkerAuthenticated,
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
+    UploadFileView,
     WorkRequestView,
 )
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import data_generator
 
 
 class RegisterViewTests(TestHelpersMixin, TestCase):
@@ -600,6 +610,12 @@ class ArtifactTests(TestCase, TestHelpersMixin):
         self.default_workspace_name = "test"
         Workspace.objects.create_with_name(name=self.default_workspace_name)
 
+    @staticmethod
+    def empty_store_directory():
+        """Empty settings.DEBUSINE_STORE_DIRECTORY."""
+        shutil.rmtree(settings.DEBUSINE_STORE_DIRECTORY, ignore_errors=True)
+        Path(settings.DEBUSINE_STORE_DIRECTORY).mkdir()
+
     def create_file(self, hash_digest: bin, size: int) -> File:
         """Create new file with hash_digest and size."""
         fileobj = File()
@@ -617,6 +633,12 @@ class ArtifactTests(TestCase, TestHelpersMixin):
         """An artifact is created."""
         # file_already_uploaded is in the File and Store tables. The file
         # was already created and uploaded
+
+        # Test will ensure that the empty file is created in the store.
+        # Empty the store directory in case that the file existed from
+        # a previous test
+        self.empty_store_directory()
+
         file_already_uploaded = {
             "path": "AUTHORS",
             "hash_digest": "164a3bc86c0fe9a7aa15cfa9156e9be1"
@@ -685,7 +707,6 @@ class ArtifactTests(TestCase, TestHelpersMixin):
             },
             "data": {"key1": "value1"},
         }
-
         self.assertEqual(Artifact.objects.all().count(), 0)
 
         response = self.client.post(
@@ -708,7 +729,9 @@ class ArtifactTests(TestCase, TestHelpersMixin):
         # "src/dd.c" file existed in the File table but not in FileInStorage.
         #   It might be uploaded by another client or not: so debusine
         #   server requests this client to upload it.
-        # "src/seq.c" is a 100% new file in debusine
+        # "src/seq.c" is a 100% new file in debusine.
+        # "src/.dirstamp" is an empty file: debusine does not request
+        #   to be uploaded again.
         self.assertEqual(
             response.json()["files_to_upload"], ["src/dd.c", "src/seq.c"]
         )
@@ -717,18 +740,41 @@ class ArtifactTests(TestCase, TestHelpersMixin):
             artifact.files.all().count(), len(artifact_serialized["files"])
         )
 
+        file_store = LocalFileStore(
+            file_store=FileStore.objects.get(name="Default")
+        )
+
         # Assert that files have the correct size and hash_digest
         for path, file_data in artifact_serialized["files"].items():
             file_in_artifact = FileInArtifact.objects.get(
                 artifact=artifact, path=path
             )
-            self.assertEqual(file_in_artifact.file.size, file_data["size"])
+            size = file_in_artifact.file.size
+            self.assertEqual(size, file_data["size"])
             self.assertEqual(
                 file_in_artifact.file.hash_digest.hex(),
                 file_data["checksums"]["sha256"],
             )
 
+            local_path = file_store.get_local_path(file_in_artifact.file)
+            if size == 0:
+                # Empty files are created
+                empty_file_stat = local_path.stat()
+                self.assertEqual(empty_file_stat.st_size, 0)
+            else:
+                # Non-empty files are not created yet
+                self.assertFalse(local_path.exists())
+
         self.assertEqual(artifact.data, artifact_serialized["data"])
+
+        # Post a new artifact
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=artifact_serialized,
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_create_artifact_when_workspace_does_not_exist(self):
         """No artifact is created: workspace not found."""
@@ -861,3 +907,606 @@ class IsTokenAuthenticatedTests(TestCase, TestHelpersMixin):
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )
+
+
+class UploadFileViewTests(TestHelpersMixin, TestCase):
+    """Tests for UploadFileView class."""
+
+    def setUp(self):
+        """Set up objects for the tests."""
+        self.token = self.create_token_enabled()
+
+        workspace = Workspace.objects.get(name="System")
+        self.artifact = Artifact.objects.create(
+            category="test", workspace=workspace
+        )
+
+        self.path_in_artifact = "README"
+        self.test_size = 100
+        self.data_generator = data_generator(self.test_size)
+        self.test_data = next(self.data_generator)
+
+        self.test_hash_digest = self.hash_data(self.test_data)
+
+        self.file, _ = File.get_or_create(
+            hash_digest=binascii.unhexlify(self.test_hash_digest),
+            size=self.test_size,
+        )
+        self.file_in_artifact = FileInArtifact.objects.create(
+            artifact=self.artifact, path=self.path_in_artifact, file=self.file
+        )
+
+    @staticmethod
+    def hash_data(data):
+        """Return hax digest in hex of data."""
+        hasher = hashlib.new(File._current_hash_algorithm)
+        hasher.update(data)
+        return hasher.digest().hex()
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view."""
+        self.assertIn(
+            IsTokenAuthenticated,
+            UploadFileView.permission_classes,
+        )
+
+    def put_file(
+        self,
+        range_start: Optional[int] = None,
+        range_end: Optional[int] = None,
+        extra_put_params: Optional[dict] = None,
+        *,
+        path_in_artifact: str = None,
+        forced_data: bytes = None,
+        include_data=True,
+    ):
+        """
+        Upload file to debusine using the API.
+
+        Use data in self.test_data
+
+        :param range_start: use it with range_end
+        :param range_end: if specified, upload a range of data
+          use Content-Range: bytes $range_start-$range_end and attaches only
+          the correct part of the data
+        :param extra_put_params: add parameters to self.client.put
+          (e.g. HTTP headers)
+        :param forced_data: if force_data is not None: use this data. Otherwise,
+          use self.test_data
+        :param include_data: if True includes the data (following specified
+          range)
+        """
+        if range_start is not None and range_end is None:
+            raise ValueError(
+                "range_end must have an int if range_start is not None"
+            )  # pragma: no cover
+
+        parameters = {}
+
+        if forced_data is not None:
+            data = forced_data
+        else:
+            data = self.test_data
+
+        if range_start is not None:
+            data = data[range_start : range_end + 1]
+            file_size = len(data)
+            parameters.update(
+                **{
+                    "HTTP_CONTENT_LENGTH": range_end + 1 - range_start,
+                    "HTTP_CONTENT_RANGE": f"bytes {range_start}-{range_end}"
+                    f"/{file_size}",
+                }
+            )
+
+        if extra_put_params is not None:
+            parameters.update(**extra_put_params)
+
+        if include_data:
+            parameters["data"] = data
+
+        if path_in_artifact is None:
+            path_in_artifact = self.path_in_artifact
+
+        return self.client.put(
+            reverse(
+                "api:upload-file",
+                kwargs={
+                    "artifact_id": self.artifact.id,
+                    "path_file": path_in_artifact,
+                },
+            ),
+            content_type="application/octet-stream",
+            HTTP_TOKEN=self.token,
+            **parameters,
+        )
+
+    def test_put_whole_file(self):
+        """Server receive a file without Content-Range. Whole file."""
+        self.assertEqual(FileInStore.objects.count(), 0)
+
+        response = self.put_file()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
+        file = FileInStore.objects.all().first().file
+
+        self.assertEqual(file.hash_digest.hex(), self.test_hash_digest)
+        self.assertEqual(file.size, self.test_size)
+
+    def test_put_wrong_whole_file(self):
+        """Server receive a file without Content-Range. Unexpected hash."""
+        files_in_uploads_before = FileUpload.objects.all().count()
+
+        self.assertEqual(FileUpload.objects.count(), 0)
+
+        data = next(self.data_generator)
+
+        response = self.put_file(forced_data=data)
+
+        self.assertEqual(FileUpload.objects.count(), 0)
+
+        hash_digest_expected = self.test_hash_digest
+        hash_digest_received = self.hash_data(data)
+
+        self.assertResponseProblem(
+            response,
+            f"Invalid file hash. Expected: {hash_digest_expected} "
+            f"Received: {hash_digest_received}",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+        self.assertEqual(
+            files_in_uploads_before, FileUpload.objects.all().count()
+        )
+
+    def test_put_already_uploaded_file_rejects(self):
+        """Server does not allow to upload an already uploaded file."""
+        response = self.put_file()
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        response = self.put_file()
+        self.assertResponseProblem(
+            response,
+            f'File "{self.path_in_artifact}" for artifact id '
+            f'{self.artifact.id} has already been uploaded',
+        )
+
+    def test_put_big_file(self):
+        """
+        Server receive a file bigger than DATA_UPLOAD_MAX_MEMORY_SIZE.
+
+        Ensure to exercise code for bigger files (read in multiple chunks and
+        Django streaming it from disk instead of memory).
+        """
+        self.assertEqual(FileInStore.objects.count(), 0)
+
+        file_size = settings.DATA_UPLOAD_MAX_MEMORY_SIZE + 1000
+        data = next(data_generator(file_size))
+        path_in_artifact = self.path_in_artifact + ".2"
+        file, _ = File.get_or_create(
+            hash_digest=binascii.unhexlify(self.hash_data(data)), size=file_size
+        )
+        FileInArtifact.objects.create(
+            artifact=self.artifact, path=path_in_artifact, file=file
+        )
+
+        response = self.put_file(
+            path_in_artifact=path_in_artifact,
+            forced_data=data,
+            include_data=True,
+        )
+
+        file = FileInStore.objects.all().first().file
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(file.hash_digest.hex(), self.hash_data(data))
+        self.assertEqual(file.size, file_size)
+
+    def test_put_last_activity_updated(self):
+        """Server updates FileUpload.last_activity_at on each received part."""
+        # Upload first part of the file
+        start_range = 0
+        end_range = 20
+
+        self.put_file(start_range, end_range)
+
+        file_upload = self.file_in_artifact.fileupload
+
+        # Last activity got updated and is less tha nnow
+        last_activity_1 = file_upload.last_activity_at
+        self.assertLess(last_activity_1, timezone.now())
+
+        start_range = end_range + 1
+        end_range = 30
+
+        # Uploads another part of the file (but not all)
+        self.put_file(start_range, end_range)
+
+        file_upload.refresh_from_db()
+
+        last_activity_2 = file_upload.last_activity_at
+
+        # Last activity got updated: greater than earlier, less than now
+        self.assertGreater(last_activity_2, last_activity_1)
+        self.assertLess(last_activity_2, timezone.now())
+
+    def test_put_two_parts_file_completed(self):
+        """Server receive a file in two parts."""
+        files_in_uploads_before = FileUpload.objects.all().count()
+
+        # Upload first part of the file
+        start_range = 0
+        end_range = 44
+
+        response = self.put_file(start_range, end_range)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        file_upload_path = self.file_in_artifact.fileupload.path
+        self.assertFalse(Path(file_upload_path).is_absolute())
+
+        # Upload second part of the file
+        start_range = end_range + 1
+        end_range = self.test_size - 1
+
+        response = self.put_file(start_range, end_range)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        # Assert that debusine created the file as expected in the database
+        self.assertEqual(self.artifact.files.all().count(), 1)
+
+        file = FileInArtifact.objects.get(
+            artifact=self.artifact, path=self.path_in_artifact
+        ).file
+        self.assertEqual(file.hash_digest.hex(), self.test_hash_digest)
+        self.assertEqual(self.artifact.files.all().count(), 1)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
+        self.assertEqual(
+            files_in_uploads_before,
+            FileUpload.objects.all().count(),
+        )
+
+    def test_put_two_parts_file_completed_wrong_hash(self):
+        """Server receive a file in two parts. Hash mismatch with expected."""
+        files_in_uploads_before = FileUpload.objects.all().count()
+        self.assertEqual(FileUpload.objects.count(), 0)
+
+        # Upload first part of the file
+        start_range_1 = 0
+        end_range_1 = 44
+        data_1 = self.test_data
+        response = self.put_file(start_range_1, end_range_1, forced_data=data_1)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # Upload second part of the file (wrong hash)
+        start_range_2 = end_range_1 + 1
+        end_range_2 = self.test_size - 1
+        data_2 = next(self.data_generator)
+
+        response = self.put_file(start_range_2, end_range_2, forced_data=data_2)
+
+        expected_hash = self.test_hash_digest
+
+        received_hash = self.hash_data(
+            data_1[start_range_1 : end_range_1 + 1]
+            + data_2[start_range_2 : end_range_2 + 1]
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Invalid file hash. Expected: {expected_hash} "
+            f"Received: {received_hash}",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+        # Temporary uploaded data is removed so the client can try again:
+        self.assertEqual(FileUpload.objects.all().count(), 0)
+        self.assertEqual(
+            files_in_uploads_before,
+            FileUpload.objects.all().count(),
+        )
+
+    def test_put_content_range_star_size_partial_content(self):
+        """
+        Client PUT Content-Range: */$SIZE server return HTTP 206: partial file.
+
+        The file has not started to be uploaded: response Range == 0/$SIZE
+        """  # noqa: RST213
+        size = self.file.size
+
+        file_upload = self.create_file_uploaded()
+        file_upload.absolute_file_path().unlink()
+
+        response = self.put_file(
+            extra_put_params={"HTTP_CONTENT_RANGE": f"*/{size}"},
+            include_data=False,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_206_PARTIAL_CONTENT)
+        self.assertEqual(response.headers["range"], f"0/{size}")
+
+    def test_put_gap_in_file_return_http_400(self):
+        """
+        Client PUT Content-Range: 40/99 having previously uploaded 30 bytes.
+
+        Server responds with HTTP 400 because the second range starts after
+        the received data.
+        """
+        upload_to_position = 30
+        self.create_file_uploaded(upload_to_position)
+
+        start_range = 40
+        end_range = 99
+        response = self.put_file(start_range, end_range)
+
+        self.assertResponseProblem(
+            response,
+            f"Server had received {upload_to_position} bytes of the file. "
+            f"New upload starts at {start_range}. "
+            f"Please continue from {upload_to_position}",
+        )
+
+    def test_put_continue_uploaded_file_without_content_range(self):
+        """
+        Client PUT without Content-Range and previously uploaded part of a file.
+
+        Server responds with completed (it will overwrite the existing
+        uploaded part of the file).
+        """
+        self.create_file_uploaded(30)
+
+        response = self.put_file()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def create_file_uploaded(self, upload_size=None) -> FileUpload:
+        """
+        Create an uploaded file (FileUpload and write data).
+
+        Write self.file_in_artifact.file.size bytes or upload_size if not None.
+        """
+        temporary_file = tempfile.NamedTemporaryFile(
+            dir=settings.DEBUSINE_UPLOAD_DIRECTORY, delete=False
+        )
+        temporary_file.close()
+
+        file_upload = FileUpload.objects.create(
+            file_in_artifact=self.file_in_artifact,
+            path=Path(temporary_file.name).name,
+        )
+
+        if upload_size is None:
+            upload_size = self.file_in_artifact.file.size
+
+        file_upload.absolute_file_path().write_bytes(
+            next(data_generator(upload_size))
+        )
+
+        self.addCleanup(
+            file_upload.absolute_file_path().unlink, missing_ok=True
+        )
+
+        return file_upload
+
+    def test_put_content_range_star_size_file_already_uploaded(self):
+        """
+        Client PUT Content-Range: */$SIZE. Receive HTTP 200.
+
+        The file was already uploaded.
+        """  # noqa: RST213
+        self.create_file_uploaded()
+
+        response = self.put_file(
+            extra_put_params={"HTTP_CONTENT_RANGE": f"*/{self.test_size}"},
+            include_data=False,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_put_content_range_file_size_star(self):
+        """
+        Client PUT Content-Range: */*. Receive HTTP 200.
+
+        The file was already uploaded.
+        """  # noqa: RST213
+        self.create_file_uploaded()
+        response = self.put_file(
+            extra_put_params={"HTTP_CONTENT_RANGE": "*/*"}, include_data=False
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_put_content_range_invalid_file_size(self):
+        """
+        Client PUT Content-Range: */$WRONG_SIZE, receive error from the server.
+
+        The server expected a different size than $WRONG_SIZE.
+        """  # noqa: RST213
+        FileUpload.objects.create(
+            file_in_artifact=self.file_in_artifact,
+            path="not-used-in-this-test",
+        )
+
+        content_range_length = self.test_size + 10
+        content_range = f"*/{content_range_length}"
+
+        response = self.put_file(
+            extra_put_params={"HTTP_CONTENT_RANGE": content_range}
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Invalid file size in Content-Range header. "
+            f"Expected {self.test_size} received {content_range_length}",
+        )
+
+    def test_put_artifact_does_not_exist(self):
+        """Client PUT to artifact_id that does not exist. Return HTTP 404."""
+        FileInArtifact.objects.all().delete()
+        Artifact.objects.all().delete()
+
+        invalid_artifact_id = 1
+        response = self.client.put(
+            reverse(
+                "api:upload-file",
+                kwargs={
+                    "artifact_id": invalid_artifact_id,
+                    "path_file": "does-not-matter",
+                },
+            ),
+            HTTP_TOKEN=self.token,
+            content_type="application/octet-stream",
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {invalid_artifact_id} does not exist",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_put_artifact_file_path_does_not_exist(self):
+        """
+        Client upload a file_path that does not exist in artifact.
+
+        Server return HTTP 404.
+        """
+        invalid_path = FileInArtifact.objects.all().first().path + ".tmp"
+
+        response = self.put_file(path_in_artifact=invalid_path)
+
+        self.assertResponseProblem(
+            response,
+            f'No file_path "{invalid_path}" for artifact {self.artifact.id}',
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_put_too_big_data(self):
+        """
+        Client send more data than it was expected based on the range.
+
+        Server return HTTP 400.
+        """
+        start_range = 5
+        end_range = 10
+        data = self.test_data[start_range:end_range]
+        data_length = len(data)
+        content_range = f"bytes {start_range}-{end_range}/{data_length}"
+
+        response = self.put_file(
+            extra_put_params={
+                'HTTP_CONTENT_LENGTH': data_length,
+                'HTTP_CONTENT_RANGE': content_range,
+            },
+            forced_data=data,
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Expected {end_range-start_range+1} bytes (based on range header: "
+            f"end-start+1). Received: {data_length} bytes",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_end_less_than_start(self):
+        """Client send an invalid range: start is greater than file size."""
+        file_length = len(self.test_data)
+        start_range = file_length + 10
+        end_range = start_range + file_length - 1
+
+        response = self.put_file(
+            range_start=start_range,
+            range_end=end_range,
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Range start ({start_range}) is greater than "
+            f"file size ({file_length})",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_range_upload_data_after_end_of_the_file(self):
+        """Client send data that would be written after the end of the file."""
+        file_length = len(self.test_data)
+        chunk = self.test_data[0:20]
+        chunk_length = len(chunk)
+        start_range = file_length - 10
+        end_range = start_range + chunk_length - 1
+        content_range = f"bytes {start_range}-{end_range}/{file_length}"
+
+        response = self.put_file(
+            extra_put_params={
+                'HTTP_CONTENT_RANGE': content_range,
+            },
+            forced_data=chunk,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Cannot process range: attempted to write after end of the file. "
+            f"Range start: {start_range} Received: {chunk_length} "
+            f"File size: {file_length}",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_invalid_content_range_header_bytes(self):
+        """Client send invalid content-range header. Server return HTTP 400."""
+        invalid_header = "bytes something-not-valid"
+
+        response = self.put_file(
+            extra_put_params={
+                'HTTP_CONTENT_RANGE': invalid_header,
+            }
+        )
+
+        self.assertResponseProblem(
+            response, f'Invalid Content-Range header: "{invalid_header}"'
+        )
+
+    def test_invalid_content_range_header_file_size_partial(self):
+        """Client send invalid content-range header. Server return HTTP 400."""
+        invalid_header = "a/b"
+
+        response = self.put_file(
+            extra_put_params={
+                'HTTP_CONTENT_RANGE': invalid_header,
+            },
+            forced_data=self.test_data,
+        )
+
+        self.assertResponseProblem(
+            response, f'Invalid Content-Range header: "{invalid_header}"'
+        )
+
+    def test_create_file_in_storage(self):
+        """Test create_file_in_storage() creates in correct FileStore."""
+        file_upload = self.create_file_uploaded()
+        file_id = file_upload.file_in_artifact.file.id
+        workspace = file_upload.file_in_artifact.artifact.workspace
+
+        # Create the file in the storage
+        UploadFileView.create_file_in_storage(file_upload)
+
+        file_store_expected = workspace.default_file_store
+
+        # The file got created in the workspace.default_file_store
+        self.assertTrue(file_store_expected.files.filter(id=file_id).exists())
+
+        # Create a new FileStore and change workspace.default_file_store
+        new_file_store = FileStore.objects.create(
+            name="nas-01",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration={
+                "base_directory": settings.DEBUSINE_UPLOAD_DIRECTORY
+            },
+        )
+        workspace.default_file_store = new_file_store
+        workspace.save()
+
+        # Create the file in the storage
+        UploadFileView.create_file_in_storage(file_upload)
+
+        # It got created in the new FileStore
+        self.assertTrue(new_file_store.files.filter(id=file_id).exists())
