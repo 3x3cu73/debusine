@@ -374,7 +374,11 @@ class ArtifactView(views.APIView):
 
         files_to_upload.sort()
 
-        response = {"id": artifact.id, "files_to_upload": files_to_upload}
+        response = {
+            "id": artifact.id,
+            "workspace": workspace_name,
+            "files_to_upload": files_to_upload,
+        }
 
         return Response(response, status=status.HTTP_200_OK)
 

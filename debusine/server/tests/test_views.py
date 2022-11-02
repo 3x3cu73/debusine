@@ -722,8 +722,7 @@ class ArtifactTests(TestCase, TestHelpersMixin):
 
         artifact = Artifact.objects.all().first()
 
-        self.assertEqual(response.json()["id"], artifact.id)
-
+        # expected_files_to_upload:
         # "AUTHORS" file was already available in the debusine server, it does
         #   not need to be uploaded again.
         # "src/dd.c" file existed in the File table but not in FileInStorage.
@@ -732,8 +731,14 @@ class ArtifactTests(TestCase, TestHelpersMixin):
         # "src/seq.c" is a 100% new file in debusine.
         # "src/.dirstamp" is an empty file: debusine does not request
         #   to be uploaded again.
+        expected_files_to_upload = ["src/dd.c", "src/seq.c"]
         self.assertEqual(
-            response.json()["files_to_upload"], ["src/dd.c", "src/seq.c"]
+            response.json(),
+            {
+                "id": artifact.id,
+                "workspace": self.default_workspace_name,
+                "files_to_upload": expected_files_to_upload,
+            },
         )
 
         self.assertEqual(
