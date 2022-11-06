@@ -97,3 +97,13 @@ class ArtifactSerializer(serializers.Serializer):
     workspace = serializers.CharField(max_length=255)
     files = serializers.DictField(child=FileSerializer())
     data = serializers.DictField()
+
+
+class ArtifactSerializerResponse(serializers.Serializer):
+    """Serializer for an artifact response."""
+
+    id = serializers.IntegerField(min_value=0)
+    workspace = serializers.CharField(max_length=255)
+    files_to_upload = serializers.ListField(
+        child=serializers.CharField(max_length=255)
+    )

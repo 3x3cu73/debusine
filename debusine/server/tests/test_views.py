@@ -28,6 +28,7 @@ from django.utils.datetime_safe import datetime
 import pytz
 
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from debusine.db.models import (
@@ -43,7 +44,10 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.server.file_store.local import LocalFileStore
-from debusine.server.serializers import WorkRequestSerializer
+from debusine.server.serializers import (
+    ArtifactSerializerResponse,
+    WorkRequestSerializer,
+)
 from debusine.server.views import (
     GetNextWorkRequestView,
     IsTokenAuthenticated,
@@ -780,6 +784,28 @@ class ArtifactTests(TestCase, TestHelpersMixin):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_create_artifact_response_cannot_be_serialized(self):
+        """Response for create artifact cannot be returned: HTTP 400."""
+        artifact_serialized = {
+            "workspace": self.default_workspace_name,
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        patcher = mock.patch.object(ArtifactSerializerResponse, "is_valid")
+        is_valid_mocked = patcher.start()
+        is_valid_mocked.side_effect = ValidationError({})
+        self.addCleanup(patcher.stop)
+
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=artifact_serialized,
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_create_artifact_when_workspace_does_not_exist(self):
         """No artifact is created: workspace not found."""

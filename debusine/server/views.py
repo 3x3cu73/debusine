@@ -40,6 +40,7 @@ from debusine.server.file_store.local import LocalFileStore
 from debusine.server.scheduler import schedule
 from debusine.server.serializers import (
     ArtifactSerializer,
+    ArtifactSerializerResponse,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
@@ -374,13 +375,17 @@ class ArtifactView(views.APIView):
 
         files_to_upload.sort()
 
-        response = {
-            "id": artifact.id,
-            "workspace": workspace_name,
-            "files_to_upload": files_to_upload,
-        }
+        artifact_response = ArtifactSerializerResponse(
+            data={
+                "id": artifact.id,
+                "workspace": workspace_name,
+                "files_to_upload": files_to_upload,
+            }
+        )
 
-        return Response(response, status=status.HTTP_200_OK)
+        artifact_response.is_valid(raise_exception=True)
+
+        return Response(artifact_response.data, status=status.HTTP_200_OK)
 
 
 class FileUploadParser(BaseParser):
