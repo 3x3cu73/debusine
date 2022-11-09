@@ -10,8 +10,10 @@
 """Debusine command line interface."""
 
 import argparse
+import math
 import signal
 import sys
+from pathlib import Path
 
 import yaml
 from yaml import YAMLError
@@ -20,7 +22,7 @@ from debusine.client import exceptions
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import WorkRequest
+from debusine.client.models import ArtifactRequest, FileModel, WorkRequest
 
 
 class Cli:
@@ -32,11 +34,9 @@ class Cli:
         main.execute()
     """
 
-    def __init__(self, argv, stdout=sys.stdout, stderr=sys.stderr):
+    def __init__(self, argv):
         """Initialize object."""
         self._argv = argv
-        self._stdout = stdout
-        self._stderr = stderr
 
     @staticmethod
     def _exit(signum, frame):  # noqa: U100
@@ -83,6 +83,26 @@ class Cli:
         create_work_request.add_argument(
             'task_name', type=str, help='Task name for the work request'
         )
+
+        create_artifact = subparsers.add_parser(
+            "create-artifact", help="Create an artifact"
+        )
+        create_artifact.add_argument(
+            "category", type=str, help="Category of artifact"
+        )
+        create_artifact.add_argument(
+            "--workspace", type=str, help="Workspace for this artifact"
+        )
+        create_artifact.add_argument(
+            "--upload", nargs="+", help="Files to upload", default=[]
+        )
+        create_artifact.add_argument(
+            "--data",
+            type=argparse.FileType("r"),
+            help="File path (or - for stdin) to read the data "
+            "for the artifact. YAML format",
+        )
+
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self):
@@ -113,18 +133,34 @@ class Cli:
         elif sub_command == 'create-work-request':
             data = sys.stdin.read()
             self._create_work_request(debusine, self.args.task_name, data)
+        elif sub_command == "create-artifact":
+            if self.args.data is not None:
+                data = self.args.data.read()
+                self.args.data.close()
+            else:
+                data = None
+
+            self._create_artifact(
+                debusine,
+                self.args.category,
+                self.args.workspace,
+                self.args.upload,
+                data,
+            )
         else:  # pragma: no cover
             pass  # Can never be reached
 
-    def _print_yaml(self, dictionary):
+    @staticmethod
+    def _print_yaml(dictionary):
         """Print dictionary to stdout as yaml."""
-        output = yaml.safe_dump(dictionary, sort_keys=False)
-        self._stdout.write(output)
+        output = yaml.safe_dump(dictionary, sort_keys=False, width=math.inf)
+        print(output, end="")
 
-    def _fail(self, error, *, summary=None):
-        print(error, file=self._stderr)
+    @staticmethod
+    def _fail(error, *, summary=None):
+        print(error, file=sys.stderr)
         if summary is not None:
-            print(summary, file=self._stderr)
+            print(summary, file=sys.stderr)
         raise SystemExit(3)
 
     def _print_work_request_status(self, debusine, work_request_id):
@@ -183,3 +219,48 @@ class Cli:
             self._fail(f'Error connecting to debusine: {client_error}')
 
         return result
+
+    def _create_artifact(
+        self, debusine, artifact_type, workspace, files_to_upload, data_yaml
+    ):
+        files = {}
+
+        if data_yaml is not None:
+            try:
+                data = yaml.safe_load(data_yaml)
+            except YAMLError as err:
+                self._fail(
+                    f"Error parsing YAML: {err}",
+                    summary="Artifact not created. Fix the data YAML.",
+                )
+
+            if (data_type := type(data)) != dict:
+                self._fail(
+                    f"Data must be a dictionary. It is: {data_type.__name__}"
+                )
+        else:
+            data = {}
+
+        for file_to_upload in files_to_upload:
+            files[file_to_upload] = FileModel.create(Path(file_to_upload))
+
+        artifact_request = ArtifactRequest(
+            category=artifact_type, workspace=workspace, files=files, data=data
+        )
+
+        try:
+            artifact_created = self._api_call_or_fail(
+                debusine.artifact_create, artifact_request
+            )
+        except DebusineError as err:
+            output = {"result": "failure", "error": err.asdict()}
+        else:
+            output = {
+                "result": "success",
+                "message": f"New artifact created in {debusine.api_url} "
+                f"in workspace {artifact_created.workspace} "
+                f"with id {artifact_created.id}.",
+                "artifact_id": artifact_created.id,
+            }
+
+        self._print_yaml(output)

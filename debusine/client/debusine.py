@@ -23,7 +23,10 @@ import requests
 from requests.compat import json  # noqa: I202
 
 from debusine.client import exceptions
-from debusine.client.models import WorkRequest
+from debusine.client.models import (
+    ArtifactResponse,
+    WorkRequest,
+)
 
 
 class Debusine:
@@ -106,7 +109,7 @@ class Debusine:
                 return expected_class.parse_raw(response.content)
             except ValidationError as exc:
                 raise exceptions.UnexpectedResponseError(
-                    f'Server did not return valid object ({url})'
+                    f"Server ({url}) did not return valid object"
                 ) from exc
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')
@@ -150,3 +153,16 @@ class Debusine:
             return content
 
         return None
+
+    def artifact_create(self, artifact_request):
+        """Create artifact in the debusine server."""
+        url = f"{self.api_url}/{self.API_VERSION}/artifact/"
+
+        return self._api_request(
+            "POST",
+            url,
+            ArtifactResponse,
+            data=artifact_request.dict(
+                include={"category", "workspace", "files", "data"}
+            ),
+        )

@@ -8,16 +8,26 @@
 # contained in the LICENSE file.
 
 """Test for the main entry point of debusine."""
+import tempfile
 from datetime import datetime
+from pathlib import Path
 from unittest import TestCase
 
-from debusine.client.models import WorkRequest
+import pydantic.error_wrappers
+
+from debusine.client.models import (
+    ArtifactRequest,
+    ArtifactResponse,
+    FileModel,
+    WorkRequest,
+)
 
 
 class WorkRequestTests(TestCase):
     """Tests for WorkRequest."""
 
-    def create_work_request(self):
+    @staticmethod
+    def create_work_request():
         """Return a new WorkRequest."""
         return WorkRequest(
             id=5,
@@ -36,3 +46,125 @@ class WorkRequestTests(TestCase):
         work_request = self.create_work_request()
 
         self.assertEqual(str(work_request), 'WorkRequest: 5')
+
+
+class FileTests(TestCase):
+    """Tests for the FileModel."""
+
+    def setUp(self):
+        """Set up testing objects."""
+        self.size = 10
+        self.checksums = {
+            "sha256": "bf2cb58a68f684d95a3b78ef8f661c"
+            "9a4e5b09e82cc8f9cc88cce90528caeb27"
+        }
+        self.file_type = "file"
+
+        self.file = FileModel(
+            size=self.size, checksums=self.checksums, type=self.file_type
+        )
+
+    def test_fields(self):
+        """Assert expected fields."""
+        self.assertEqual(self.file.size, 10)
+        self.assertEqual(self.file.checksums, self.checksums)
+        self.assertEqual(self.file.type, self.file_type)
+
+    def test_size_positive_integer(self):
+        """Assert size cannot be negative."""
+        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+            FileModel(
+                size=-10, checksums=self.checksums, file_type=self.file_type
+            )
+
+    def test_size_zero_is_valid(self):
+        """Assert size can be zero."""
+        FileModel(size=0, checksums=self.checksums, type=self.file_type)
+
+    def test_file_type_only_file(self):
+        """Assert file_type cannot be "link" (only "file")."""
+        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+            FileModel(
+                size=self.size, checksums=self.checksums, file_type="link"
+            )
+
+    def test_checksum_not_bigger_than_255(self):
+        """Assert checksums cannot be longer than 255."""
+        checksums = {"sha256": "a" * 256}
+        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+            FileModel(
+                size=self.size, checksums=checksums, file_type=self.file_type
+            )
+
+
+class ArtifactRequestTests(TestCase):
+    """Tests for the ArtifactRequest."""
+
+    def setUp(self):
+        """Set up testing objects."""
+        self.category = "debian"
+        self.workspace = "debian-lts"
+        self.files = {
+            "README": FileModel(
+                size=10, checksums={"sha256": "aaaa"}, type="file"
+            )
+        }
+        self.data = {}
+
+        self.artifact = ArtifactRequest(
+            category=self.category,
+            workspace=self.workspace,
+            files=self.files,
+            data=self.data,
+        )
+
+    def test_fields(self):
+        """Assert expected fields are accessible."""
+        self.assertEqual(self.artifact.category, self.category)
+        self.assertEqual(self.artifact.workspace, self.workspace)
+        self.assertEqual(self.artifact.files, self.files)
+        self.assertEqual(self.artifact.data, self.data)
+
+    def test_valid_file(self):
+        """Assert files must contain a file type."""
+        files = {"README": "test"}
+        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+            self.artifact = ArtifactRequest(
+                category=self.category,
+                workspace=self.workspace,
+                files=files,
+                data=self.data,
+            )
+
+    def test_create(self):
+        """Assert create() returns the correct model."""
+        file = tempfile.NamedTemporaryFile(delete=False)
+        self.addCleanup(Path(file.name).unlink)
+
+        contents = b"This is a test"
+        file.write(contents)
+        file.close()
+
+        file = FileModel.create(Path(file.name))
+        self.assertEqual(file.size, len(contents))
+
+
+class ArtifactResponseTests(TestCase):
+    """Tests for ArtifactResponse."""
+
+    def setUp(self):
+        """Set up objects."""
+        self.artifact_id = 5
+        self.workspace = "System"
+        self.files_to_upload = ["README", "src/.dirstamp"]
+
+        self.artifact = ArtifactResponse(
+            id=self.artifact_id,
+            workspace=self.workspace,
+            files_to_upload=self.files_to_upload,
+        )
+
+    def test_fields(self):
+        """Test fields of ArtifactResponse."""
+        self.assertEqual(self.artifact.id, self.artifact_id)
+        self.assertEqual(self.artifact.files_to_upload, self.files_to_upload)

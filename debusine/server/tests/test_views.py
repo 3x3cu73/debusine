@@ -976,6 +976,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
           the correct part of the data
         :param extra_put_params: add parameters to self.client.put
           (e.g. HTTP headers)
+        :param path_in_artifact: path in the artifact to create the file in
         :param forced_data: if force_data is not None: use this data. Otherwise,
           use self.test_data
         :param include_data: if True includes the data (following specified

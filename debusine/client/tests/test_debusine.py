@@ -17,7 +17,10 @@ import responses
 
 from debusine.client import exceptions
 from debusine.client.debusine import Debusine
-from debusine.client.models import WorkRequest
+from debusine.client.models import (
+    ArtifactRequest,
+    WorkRequest,
+)
 from debusine.test import TestHelpersMixin
 
 
@@ -110,7 +113,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         debusine = Debusine(self.api_url, 'token-for-debian')
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
-            fr'^Server did not return valid object \({self.api_test_url}\)$',
+            fr'^Server \({self.api_test_url}\) did not return valid object$',
         ):
             debusine._api_request('GET', self.api_test_url, WorkRequest)
 
@@ -172,20 +175,14 @@ class DebusineTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_api_request_raise_debusine_error(self):
         """Raise DebusineError: server returned HTTP 400 and error message."""
+        title = "Cannot update task"
         detail = "Invalid task_name"
         errors = {"field": "invalid value"}
 
-        responses.add(
-            responses.GET,
-            self.api_test_url,
-            json={
-                "title": "Cannot update task",
-                "detail": detail,
-                "errors": errors,
-            },
-            content_type="application/problem+json",
-            status=requests.codes.bad_request,
+        self.responses_add_problem(
+            responses.GET, self.api_test_url, title, detail, errors
         )
+
         debusine = Debusine(self.api_test_url, 'token-for-debian')
         with self.assertRaises(exceptions.DebusineError) as debusine_error:
             debusine._api_request('GET', self.api_test_url, WorkRequest)
@@ -194,7 +191,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             exception.problem,
-            {"title": "Cannot update task", "detail": detail, "errors": errors},
+            {"title": title, "detail": detail, "validation_errors": errors},
         )
 
     @responses.activate
@@ -320,3 +317,112 @@ class DebusineTests(TestHelpersMixin, TestCase):
             ValueError, '^Method must be one of: GET, POST$'
         ):
             debusine._api_request('BAD-METHOD', self.api_test_url, WorkRequest)
+
+    @staticmethod
+    def files_for_artifact() -> dict:
+        """Return dictionary with files to upload in an artifact."""
+        return {
+            "README": {
+                "size": 10,
+                "checksums": {"sha256": "aaaab"},
+                "type": "file",
+            },
+            ".dirstamp": {
+                "size": 0,
+                "checksums": {"sha256": "bbbba"},
+                "type": "file",
+            },
+        }
+
+    @responses.activate
+    def test_artifact_create_success(self):
+        """Test artifact_create succeeds."""
+        files = self.files_for_artifact()
+
+        workspace = "test"
+
+        create_artifact_response = {
+            "id": 2,
+            "workspace": workspace,
+            "files_to_upload": list(files.keys()),
+        }
+
+        responses.add(
+            responses.POST,
+            f"{self.api_url}/1.0/artifact/",
+            json=create_artifact_response,
+            status=requests.codes.ok,
+        )
+        debusine = Debusine(self.api_url, 'token-for-debian')
+
+        artifact_to_post = ArtifactRequest(
+            category="debian:dsc", workspace=workspace, files=files, data={}
+        )
+
+        actual_artifact_response = debusine.artifact_create(artifact_to_post)
+
+        self.assertEqual(actual_artifact_response, create_artifact_response)
+
+        self.assert_token_key_included_in_all_requests('token-for-debian')
+        self.assertEqual(
+            json.loads(responses.calls[0].request.body),
+            artifact_to_post.dict(
+                include={"category", "data", "workspace", "files"}
+            ),
+        )
+
+    @staticmethod
+    def responses_add_problem(
+        method,
+        url,
+        title,
+        detail=None,
+        validation_errors=None,
+        status=requests.codes.bad_request,
+    ):
+        """Add a debusine problem+json to responses."""
+        response = {"title": title}
+
+        if detail is not None:
+            response["detail"] = detail
+
+        if validation_errors is not None:
+            response["validation_errors"] = validation_errors
+
+        responses.add(
+            method,
+            url,
+            json=response,
+            content_type="application/problem+json",
+            status=status,
+        )
+
+    @responses.activate
+    def test_artifact_create_no_workspace(self):
+        """Client try to create an artifact in a non-existing workspace."""
+        files = self.files_for_artifact()
+
+        workspace_name = "debian"
+        problem_title = f'Workspace "{workspace_name}" cannot be found'
+
+        self.responses_add_problem(
+            responses.POST,
+            f"{self.api_url}/1.0/artifact/",
+            problem_title,
+        )
+
+        debusine = Debusine(self.api_url, "token-for-debian")
+
+        artifact_to_post = ArtifactRequest(
+            category="debian:dsc",
+            workspace=workspace_name,
+            files=files,
+            data={},
+        )
+
+        with self.assertRaises(exceptions.DebusineError) as debusine_error:
+            debusine.artifact_create(artifact_to_post)
+
+        exception = debusine_error.exception
+
+        self.assertEqual(exception.problem, {"title": problem_title})
