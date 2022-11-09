@@ -976,7 +976,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
           the correct part of the data
         :param extra_put_params: add parameters to self.client.put
           (e.g. HTTP headers)
-        :param path_in_artifact: path in the artifact to create the file in
+        :param path_in_artifact: path of the artifact's file to upload
         :param forced_data: if force_data is not None: use this data. Otherwise,
           use self.test_data
         :param include_data: if True includes the data (following specified
@@ -1026,6 +1026,25 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             HTTP_TOKEN=self.token,
             **parameters,
         )
+
+    def test_put_file_in_subdirectory(self):
+        """Client PUT a file that is in a subdirectory (src/README)."""
+        data = b"test"
+        path_in_artifact = "src/README"
+
+        file, _ = File.get_or_create(
+            hash_digest=binascii.unhexlify(self.hash_data(data)), size=len(data)
+        )
+        FileInArtifact.objects.create(
+            artifact=self.artifact, path=path_in_artifact, file=file
+        )
+
+        response = self.put_file(
+            path_in_artifact=path_in_artifact,
+            forced_data=b"test",
+            include_data=True,
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
     def test_put_whole_file(self):
         """Server receive a file without Content-Range. Whole file."""
