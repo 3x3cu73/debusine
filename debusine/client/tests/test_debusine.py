@@ -9,6 +9,8 @@
 
 """Unit tests for the Debusine class."""
 import json
+import urllib
+from pathlib import Path
 from unittest import TestCase
 
 import requests
@@ -426,3 +428,59 @@ class DebusineTests(TestHelpersMixin, TestCase):
         exception = debusine_error.exception
 
         self.assertEqual(exception.problem, {"title": problem_title})
+
+    @responses.activate
+    def test_upload_files(self):
+        """Client upload files to the server (Debusine.upload_files)."""
+        debusine = Debusine(self.api_url, "token-for-debian")
+
+        file_relative = self.create_temporary_file("main.c", b"test00")
+
+        file_paths = [
+            self.create_temporary_file("README", b"test01"),
+            self.create_temporary_file("AUTHORS?", b"test02"),
+            file_relative,
+        ]
+
+        artifact_id = 2
+
+        urls = []
+        for file_path in file_paths:
+            file_path_encoded = urllib.parse.quote(file_path.name)
+            url = (
+                f"{self.api_url}/{Debusine.API_VERSION}/artifact/"
+                f"{artifact_id}/files/{file_path_encoded}/"
+            )
+            responses.add(responses.PUT, url, status=requests.codes.ok)
+            urls.append(url)
+
+        files_to_upload = {}
+        for file_path in file_paths:
+            files_to_upload[file_path.name] = file_path
+
+        files_to_upload[file_relative.name] = file_relative.relative_to(
+            file_relative.parent
+        )
+
+        debusine.upload_files(
+            artifact_id, files_to_upload, file_relative.parent
+        )
+
+        for url in urls:
+            self.assertTrue(responses.assert_call_count(url, 1))
+
+    def test_upload_files_invalid_base_directory(self):
+        """Base directory is None but there is a relative file path."""
+        debusine = Debusine(self.api_url, "token-for-debian")
+
+        file_path = "src/main.c"
+
+        files_to_upload = {"some/file/main.c": Path(file_path)}
+
+        artifact_id = 2
+
+        with self.assertRaisesRegex(
+            ValueError,
+            f"{file_path} is relative: base_directory parameter cannot be None",
+        ):
+            debusine.upload_files(artifact_id, files_to_upload, None)

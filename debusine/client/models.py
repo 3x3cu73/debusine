@@ -8,13 +8,14 @@
 # contained in the LICENSE file.
 
 """Models used by debusine client."""
-import hashlib
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
 import pydantic
 from pydantic import BaseModel
+
+from debusine.utils import calculate_hash
 
 
 class WorkRequest(BaseModel):
@@ -34,21 +35,6 @@ class WorkRequest(BaseModel):
     def __str__(self):
         """Return representation of the object."""
         return f'WorkRequest: {self.id}'
-
-
-# TODO: re-use this from db/models.py, move it somewhere common
-CALCULATE_HASH_CHUNK_SIZE = 1 * 1024 * 1024
-
-
-def calculate_hash(local_file, hash_name: str):
-    """Return hash (using algorithm hash_name) of local_file."""
-    hasher = hashlib.new(hash_name)
-
-    with open(local_file, "rb") as f:
-        while chunk := f.read(CALCULATE_HASH_CHUNK_SIZE):
-            hasher.update(chunk)
-
-    return hasher.digest()
 
 
 class FileModel(BaseModel):

@@ -670,6 +670,8 @@ class ArtifactTests(TestCase, TestHelpersMixin):
             size=file_exists_not_uploaded["size"],
         )
 
+        path_in_artifact_empty_file = "src/.dirstamp"
+
         artifact_serialized = {
             "workspace": self.default_workspace_name,
             "category": "testing",
@@ -699,7 +701,7 @@ class ArtifactTests(TestCase, TestHelpersMixin):
                         "md5": "e13c3d5d2489a7ef6b697379f74c2fd4",
                     },
                 },
-                "src/.dirstamp": {
+                path_in_artifact_empty_file: {
                     "type": "file",
                     "size": 0,
                     "checksums": {
@@ -776,14 +778,21 @@ class ArtifactTests(TestCase, TestHelpersMixin):
 
         self.assertEqual(artifact.data, artifact_serialized["data"])
 
-        # Post a new artifact
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=artifact_serialized,
-            HTTP_TOKEN=self.token.key,
-            content_type="application/json",
+        # Assert that ArtifactView.post() created an empty file for the
+        # empty file. Other files would be created when the client makes
+        # the PUT request
+        file_upload = FileUpload.objects.get(
+            file_in_artifact__path=path_in_artifact_empty_file
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        path_empty_file = Path(file_upload.absolute_file_path())
+        self.assertTrue(path_empty_file.is_file())
+        self.assertEqual(path_empty_file.stat().st_size, 0)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            # Delete FileUpload to delete the associated file in
+            # DEBUSINE_UPLOAD_DIRECTORY. Only for the empty file because
+            # ArtifactView.post() created the file only for the empty one
+            file_upload.delete()
 
     def test_create_artifact_response_cannot_be_serialized(self):
         """Response for create artifact cannot be returned: HTTP 400."""
@@ -967,6 +976,18 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             artifact=self.artifact, path=self.path_in_artifact, file=self.file
         )
 
+    def tearDown(self):
+        """If FileUpload for the file exist: delete it."""
+        try:
+            file_upload = FileUpload.objects.get(
+                file_in_artifact=self.file_in_artifact
+            )
+        except FileUpload.DoesNotExist:
+            return
+
+        with self.captureOnCommitCallbacks(execute=True):
+            file_upload.delete()
+
     @staticmethod
     def hash_data(data):
         """Return hax digest in hex of data."""
@@ -988,6 +1009,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         extra_put_params: Optional[dict] = None,
         *,
         path_in_artifact: str = None,
+        artifact_id: int = None,
         forced_data: bytes = None,
         include_data=True,
     ):
@@ -1002,8 +1024,10 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
           the correct part of the data
         :param extra_put_params: add parameters to self.client.put
           (e.g. HTTP headers)
-        :param path_in_artifact: path of the artifact's file to upload
-        :param forced_data: if force_data is not None: use this data. Otherwise,
+        :param path_in_artifact: path in the artifact to upload the file
+        :param artifact_id: if not None: artifact_id to use,
+          else self.artifact.id
+        :param forced_data: if not None: use this data. Else,
           use self.test_data
         :param include_data: if True includes the data (following specified
           range)
@@ -1040,18 +1064,26 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         if path_in_artifact is None:
             path_in_artifact = self.path_in_artifact
 
-        return self.client.put(
-            reverse(
-                "api:upload-file",
-                kwargs={
-                    "artifact_id": self.artifact.id,
-                    "path_file": path_in_artifact,
-                },
-            ),
-            content_type="application/octet-stream",
-            HTTP_TOKEN=self.token,
-            **parameters,
-        )
+        if artifact_id is not None:
+            artifact_id = artifact_id
+        else:
+            artifact_id = self.artifact.id
+
+        with self.captureOnCommitCallbacks(execute=True):
+            # captureOnCommitCallbacks(execute=True) to force File.delete()
+            # callback to delete the file to be executed
+            return self.client.put(
+                reverse(
+                    "api:upload-file",
+                    kwargs={
+                        "artifact_id": artifact_id,
+                        "file_path": path_in_artifact,
+                    },
+                ),
+                content_type="application/octet-stream",
+                HTTP_TOKEN=self.token,
+                **parameters,
+            )
 
     def test_put_file_in_subdirectory(self):
         """Client PUT a file that is in a subdirectory (src/README)."""
@@ -1165,7 +1197,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         file_upload = self.file_in_artifact.fileupload
 
-        # Last activity got updated and is less tha nnow
+        # Last activity got updated and is less than now
         last_activity_1 = file_upload.last_activity_at
         self.assertLess(last_activity_1, timezone.now())
 
@@ -1194,6 +1226,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         response = self.put_file(start_range, end_range)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.headers["range"], f"bytes=0-{end_range+1}")
 
         file_upload_path = self.file_in_artifact.fileupload.path
         self.assertFalse(Path(file_upload_path).is_absolute())
@@ -1265,7 +1298,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         """
         Client PUT Content-Range: */$SIZE server return HTTP 206: partial file.
 
-        The file has not started to be uploaded: response Range == 0/$SIZE
+        The file has not started to be uploaded: response Range == bytes 0-0
         """  # noqa: RST213
         size = self.file.size
 
@@ -1273,12 +1306,14 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         file_upload.absolute_file_path().unlink()
 
         response = self.put_file(
-            extra_put_params={"HTTP_CONTENT_RANGE": f"*/{size}"},
+            extra_put_params={"HTTP_CONTENT_RANGE": f"bytes */{size}"},
             include_data=False,
         )
 
         self.assertEqual(response.status_code, status.HTTP_206_PARTIAL_CONTENT)
-        self.assertEqual(response.headers["range"], f"0/{size}")
+
+        # Nothing has been uploaded yet
+        self.assertEqual(response.headers["range"], "bytes=0-0")
 
     def test_put_gap_in_file_return_http_400(self):
         """
@@ -1321,7 +1356,9 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         Write self.file_in_artifact.file.size bytes or upload_size if not None.
         """
         temporary_file = tempfile.NamedTemporaryFile(
-            dir=settings.DEBUSINE_UPLOAD_DIRECTORY, delete=False
+            dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
+            prefix="UploadFileViewTests-",
+            delete=False,
         )
         temporary_file.close()
 
@@ -1343,6 +1380,21 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         return file_upload
 
+    def test_put_content_range_star_size_file_not_uploaded_yet(self):
+        """
+        Client PUT Content-Range: */$SIZE. Receive HTTP 206: whole file needed.
+
+        The client had not uploaded any part of the file.
+        """  # noqa: RST213
+        response = self.put_file(
+            extra_put_params={
+                "HTTP_CONTENT_RANGE": f"bytes */{self.test_size}"
+            },
+            include_data=False,
+        )
+        self.assertEqual(response.status_code, status.HTTP_206_PARTIAL_CONTENT)
+        self.assertEqual(response.headers["range"], "bytes=0-0")
+
     def test_put_content_range_star_size_file_already_uploaded(self):
         """
         Client PUT Content-Range: */$SIZE. Receive HTTP 200.
@@ -1352,7 +1404,9 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         self.create_file_uploaded()
 
         response = self.put_file(
-            extra_put_params={"HTTP_CONTENT_RANGE": f"*/{self.test_size}"},
+            extra_put_params={
+                "HTTP_CONTENT_RANGE": f"bytes */{self.test_size}"
+            },
             include_data=False,
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1365,7 +1419,8 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         """  # noqa: RST213
         self.create_file_uploaded()
         response = self.put_file(
-            extra_put_params={"HTTP_CONTENT_RANGE": "*/*"}, include_data=False
+            extra_put_params={"HTTP_CONTENT_RANGE": "bytes */*"},
+            include_data=False,
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -1381,7 +1436,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         )
 
         content_range_length = self.test_size + 10
-        content_range = f"*/{content_range_length}"
+        content_range = f"bytes */{content_range_length}"
 
         response = self.put_file(
             extra_put_params={"HTTP_CONTENT_RANGE": content_range}
@@ -1399,17 +1454,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         Artifact.objects.all().delete()
 
         invalid_artifact_id = 1
-        response = self.client.put(
-            reverse(
-                "api:upload-file",
-                kwargs={
-                    "artifact_id": invalid_artifact_id,
-                    "path_file": "does-not-matter",
-                },
-            ),
-            HTTP_TOKEN=self.token,
-            content_type="application/octet-stream",
-        )
+        response = self.put_file(artifact_id=invalid_artifact_id)
 
         self.assertResponseProblem(
             response,
@@ -1503,7 +1548,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         )
 
     def test_invalid_content_range_header_bytes(self):
-        """Client send invalid content-range header. Server return HTTP 400."""
+        """Client send invalid Content-Range header. Server return HTTP 400."""
         invalid_header = "bytes something-not-valid"
 
         response = self.put_file(
@@ -1549,9 +1594,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         new_file_store = FileStore.objects.create(
             name="nas-01",
             backend=FileStore.BackendChoices.LOCAL,
-            configuration={
-                "base_directory": settings.DEBUSINE_UPLOAD_DIRECTORY
-            },
+            configuration={"base_directory": settings.DEBUSINE_STORE_DIRECTORY},
         )
         workspace.default_file_store = new_file_store
         workspace.save()

@@ -16,6 +16,7 @@ coverage:
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p -m unittest discover debusine.client
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p -m unittest discover debusine.tasks
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p -m unittest discover debusine.worker
+	$(PYTHON_ENVIRONMENT) python3 -m coverage run -p -m unittest discover debusine.utils
 	python3 -m coverage combine
 	python3 -m coverage html
 

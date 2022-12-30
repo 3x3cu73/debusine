@@ -1,5 +1,4 @@
 """Tests for file stores."""
-import hashlib
 import logging
 import tempfile
 from pathlib import Path
@@ -13,35 +12,11 @@ from debusine.db.models import File, FileInStore, FileStore, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
 from debusine.server.file_store.local import LocalFileStore
-from debusine.server.file_store.utils import (
-    CALCULATE_HASH_CHUNK_SIZE,
-    calculate_hash,
-)
-from debusine.test import TestHelpersMixin
+from debusine.test import BaseTestHelpersMixin, TestHelpersMixin
 
 
-class TemporaryFileMixin:
+class TemporaryFileMixin(BaseTestHelpersMixin):
     """Mixin with functionality used by different storage tests."""
-
-    def create_temporary_file(self, contents: bytes = b"test") -> Path:
-        """
-        Create a temporary file with contents. Schedule deletion.
-
-        Return file path.
-        """
-        temp_file = tempfile.NamedTemporaryFile(
-            delete=False,
-            prefix='debusine-test_file_store_interface-',
-            mode='wb',
-        )
-
-        temp_file_path = Path(temp_file.name)
-        self.addCleanup(temp_file_path.unlink, missing_ok=True)
-
-        temp_file.write(contents)
-        temp_file.close()
-
-        return temp_file_path
 
     def create_file_in_store(
         self,
@@ -56,7 +31,7 @@ class TemporaryFileMixin:
         :param contents: contents of the file
         :param remove_file_from_store: schedule removing file from the store
         """
-        temporary_file = self.create_temporary_file(contents)
+        temporary_file = self.create_temporary_file(contents=contents)
 
         fileobj = store.add_file(temporary_file)
 
@@ -64,45 +39,6 @@ class TemporaryFileMixin:
             self.addCleanup(store.remove_file, fileobj)
 
         return fileobj
-
-
-class FileStoreUtilsTests(TemporaryFileMixin, TestCase):
-    """Tests for the utils functions."""
-
-    def test_calculate_hash_small_file(self):
-        """calculate_hash return the correct sha256 for the file."""
-        contents = b"debusine"
-        sha256_expected = hashlib.sha256(contents).digest()
-
-        temp_file_path = self.create_temporary_file(contents)
-
-        self.assertEqual(
-            calculate_hash(temp_file_path, "sha256"),
-            sha256_expected,
-        )
-
-    def test_calculate_hash_big_file(self):
-        """
-        calculate_hash return the correct sha256 for a big file.
-
-        A big file is a file bigger than CALCULATE-HASH_CHUNK_SIZE.
-        """
-        temporary_file = tempfile.NamedTemporaryFile(
-            prefix="debusine-FileStoreUtilsTests-calculate_hash_big_file",
-            delete=False,
-        )
-        self.addCleanup(Path(temporary_file.name).unlink)
-
-        size_to_write = int(CALCULATE_HASH_CHUNK_SIZE * 2.5)
-
-        contents = bytearray(size_to_write)
-        temporary_file.write(contents)
-        temporary_file.close()
-
-        self.assertEqual(
-            calculate_hash(temporary_file.name, "sha256"),
-            hashlib.sha256(contents).digest(),
-        )
 
 
 class FakeFileStore(FileStoreInterface):
@@ -308,7 +244,7 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
 
     def test_add_file_from_local_path_reuse_fileobj(self):
         """LocalFileStore.add_file reuse the fileobj."""
-        temp_file_path = self.create_temporary_file(b"This is a test")
+        temp_file_path = self.create_temporary_file(contents=b"This is a test")
 
         fileobj = File.from_local_path(temp_file_path)
 
@@ -334,7 +270,7 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
         original_contents = b"This is a test"
         new_contents = b"Different content length"
 
-        temp_file_path = self.create_temporary_file(original_contents)
+        temp_file_path = self.create_temporary_file(contents=original_contents)
         fileobj = File.from_local_path(temp_file_path)
 
         self.assertEqual(FileInStore.objects.count(), 0)
@@ -362,7 +298,7 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
         """LocalFileStore.add_file copy and return the file to the store."""
         mocked_fsync = self.patch_os_fsync()
         contents = b"this is a test2"
-        temp_file_path = self.create_temporary_file(contents)
+        temp_file_path = self.create_temporary_file(contents=contents)
 
         # Create a file where the final file will be
         # This situation can happen if debusine copies a file into the
@@ -416,7 +352,7 @@ class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
 
     def test_add_file_from_local_path_file_cannot_be_copied(self):
         """LocalFileStore.add_file fail to copy file: no File is created."""
-        temp_file_path = self.create_temporary_file()
+        temp_file_path = self.create_temporary_file(contents=b"test")
 
         self.patch_shutil_copy_raise_filenotfound()
 

@@ -14,6 +14,7 @@ import math
 import signal
 import sys
 from pathlib import Path
+from typing import List, Optional
 
 import yaml
 from yaml import YAMLError
@@ -97,6 +98,12 @@ class Cli:
             "--upload", nargs="+", help="Files to upload", default=[]
         )
         create_artifact.add_argument(
+            "--upload-base-directory",
+            type=str,
+            default=None,
+            help="Base directory for files with relative file path",
+        )
+        create_artifact.add_argument(
             "--data",
             type=argparse.FileType("r"),
             help="File path (or - for stdin) to read the data "
@@ -145,6 +152,7 @@ class Cli:
                 self.args.category,
                 self.args.workspace,
                 self.args.upload,
+                self.args.upload_base_directory,
                 data,
             )
         else:  # pragma: no cover
@@ -220,11 +228,82 @@ class Cli:
 
         return result
 
-    def _create_artifact(
-        self, debusine, artifact_type, workspace, files_to_upload, data_yaml
-    ):
-        files = {}
+    def _convert_local_paths_to_paths_in_artifact(
+        self,
+        upload_paths: List[str],
+        upload_base_directory: Optional[str],
+    ) -> dict[str, Path]:
+        """
+        Transform path of local files into paths inside the new artifact.
 
+        This function takes the paths of the local files listed in upload_paths
+        and computes their final paths inside the artifact. When
+        upload_base_path is None, then that path is just the basename of the
+        file (i.e. without any intermediary directory). Otherwise that path is
+        the relative path of the local file within the directory listed in
+        upload_base_directory.
+
+        :returns dict: A dictionary mapping the paths inside the artifact to the
+           absolute path of the local file.
+        :param upload_paths: list of files. If relative they are relative to
+           upload_base_directory
+        :param upload_base_directory: if None use basename of each file (
+           files can be relative or absolute). If not None: files must be
+           in the directory that pathname is relative to it.
+        """
+        files = {}
+        errors = []
+
+        if upload_base_directory is not None:
+            upload_base_directory = Path(upload_base_directory).absolute()
+
+        for local_path in upload_paths:
+            if upload_base_directory is None:
+                local_path = Path(local_path)
+                local_absolute_path = local_path.absolute()
+                artifact_path = local_absolute_path.name
+            else:
+                local_absolute_path = upload_base_directory.joinpath(
+                    local_path
+                ).absolute()
+                try:
+                    artifact_path = str(
+                        local_absolute_path.relative_to(upload_base_directory)
+                    )
+                except ValueError:
+                    self._fail(
+                        f"{local_path} must be inside {upload_base_directory}"
+                    )
+            if local_absolute_path.is_file():
+                if artifact_path in files.keys():
+                    self._fail(
+                        "Cannot create artifact: two files with the "
+                        f"same path: {local_path} and {files[artifact_path]}"
+                    )
+                files[artifact_path] = local_absolute_path
+            elif not local_absolute_path.exists():
+                errors.append(
+                    f"Cannot upload {local_absolute_path}: does not exist"
+                )
+            else:
+                errors.append(
+                    f"Cannot upload {local_absolute_path}: must be a file"
+                )
+
+        if errors:
+            self._fail("\n".join(errors))
+
+        return files
+
+    def _create_artifact(
+        self,
+        debusine,
+        artifact_type,
+        workspace,
+        upload_paths,
+        upload_base_directory,
+        data_yaml,
+    ):
         if data_yaml is not None:
             try:
                 data = yaml.safe_load(data_yaml)
@@ -241,11 +320,21 @@ class Cli:
         else:
             data = {}
 
-        for file_to_upload in files_to_upload:
-            files[file_to_upload] = FileModel.create(Path(file_to_upload))
+        files_in_artifact = self._convert_local_paths_to_paths_in_artifact(
+            upload_paths, upload_base_directory
+        )
+
+        artifact_path_to_filemodel = {}
+        for artifact_path, local_path in files_in_artifact.items():
+            artifact_path_to_filemodel[artifact_path] = FileModel.create(
+                local_path
+            )
 
         artifact_request = ArtifactRequest(
-            category=artifact_type, workspace=workspace, files=files, data=data
+            category=artifact_type,
+            workspace=workspace,
+            files=artifact_path_to_filemodel,
+            data=data,
         )
 
         try:
@@ -254,6 +343,7 @@ class Cli:
             )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
+            self._print_yaml(output)
         else:
             output = {
                 "result": "success",
@@ -261,6 +351,18 @@ class Cli:
                 f"in workspace {artifact_created.workspace} "
                 f"with id {artifact_created.id}.",
                 "artifact_id": artifact_created.id,
+                "files_to_upload": len(artifact_created.files_to_upload),
             }
 
-        self._print_yaml(output)
+            files_to_upload = {}
+            for artifact_path in artifact_created.files_to_upload:
+                files_to_upload[artifact_path] = files_in_artifact[
+                    artifact_path
+                ]
+
+            self._print_yaml(output)
+            self._api_call_or_fail(
+                debusine.upload_files,
+                artifact_created.id,
+                files_to_upload,
+            )

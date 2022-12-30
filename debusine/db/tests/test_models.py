@@ -790,7 +790,9 @@ class FileTests(FileHelpersMixin, TestCase):
         self.addCleanup(os.unlink, local_file.name)
 
         self.assertEqual(
-            self.file.calculate_hash(local_file.name),
+            self.file.calculate_hash(
+                local_file.name,
+            ),
             expected_hash,
         )
 
@@ -1127,18 +1129,18 @@ class FileUploadTests(FileHelpersMixin, TestCase):
         self.file_path = self.file_upload.file_in_artifact.path
         self.file_size = self.file_upload.file_in_artifact.file.size
 
-    def test_missing_part_returns_missing_part_missing_file(self):
-        """Test missing_part() raise ValueError (FileInArtifact not found)."""
+    def test_current_size_raise_no_file_in_artifact(self):
+        """Test current_size() raise ValueError (FileInArtifact not found)."""
         wrong_path = "no-exist"
         with self.assertRaisesRegex(
             ValueError,
             f'^No FileInArtifact for Artifact {self.artifact.id} '
             f'and path "{wrong_path}"$',
         ):
-            FileUpload.missing_part(self.artifact, wrong_path)
+            FileUpload.current_size(self.artifact, wrong_path)
 
-    def test_missing_part_returns_missing_part_missing_artifact(self):
-        """Test missing_part() raise ValueError (FileUpload not found)."""
+    def test_current_size_raise_no_fileupload_for_file_in_artifact(self):
+        """Test current_size() raise ValueError (FileUpload not found)."""
         artifact = Artifact.objects.create(
             category="test", workspace=self.workspace
         )
@@ -1150,30 +1152,19 @@ class FileUploadTests(FileHelpersMixin, TestCase):
             ValueError,
             f"^No FileUpload for FileInArtifact {file_in_artifact.id}$",
         ):
-            FileUpload.missing_part(artifact, "something")
+            FileUpload.current_size(artifact, "something")
 
-    def test_missing_part_returns_missing_part_end(self):
-        """Test missing_part() method returns a missing part (end)."""
-        write_until_position = 30
+    def test_current_size_return_last_position_received(self):
+        """Test current_size() method return size of the file."""
+        write_to_position = 30
         self.file_upload.absolute_file_path().write_bytes(
-            next(data_generator(write_until_position))
+            next(data_generator(write_to_position))
         )
         self.assertEqual(
-            FileUpload.missing_part(
+            FileUpload.current_size(
                 artifact=self.artifact, path_in_artifact=self.file_path
             ),
-            (write_until_position + 1, self.file_size),
-        )
-
-    def test_missing_part_returns_none(self):
-        """Test missing_part() returns None: the file is completed."""
-        # Write some data (just to have a whole file)
-        self.file_upload.absolute_file_path().write_bytes(b"x" * self.file_size)
-
-        self.assertIsNone(
-            FileUpload.missing_part(
-                artifact=self.artifact, path_in_artifact=self.file_path
-            )
+            write_to_position,
         )
 
     def test_no_two_fileobj_to_same_path(self):

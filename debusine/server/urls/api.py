@@ -51,7 +51,7 @@ urlpatterns = [
         name="artifact-create",
     ),
     path(
-        "1.0/artifact/<int:artifact_id>/files/<path:path_file>",
+        "1.0/artifact/<int:artifact_id>/files/<path:file_path>/",
         UploadFileView.as_view(),
         name="upload-file",
     ),

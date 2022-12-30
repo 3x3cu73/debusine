@@ -14,6 +14,8 @@ Debusine: Interacts with debusine server.
 
 Debusine fetches information, submit work requests and other operations.
 """
+import urllib
+from pathlib import Path
 from typing import Optional
 
 from pydantic import ValidationError
@@ -23,6 +25,7 @@ import requests
 from requests.compat import json  # noqa: I202
 
 from debusine.client import exceptions
+from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
     ArtifactResponse,
     WorkRequest,
@@ -166,3 +169,38 @@ class Debusine:
                 include={"category", "workspace", "files", "data"}
             ),
         )
+
+    def upload_files(
+        self,
+        artifact_id: int,
+        upload_files: dict[str, Path],
+        base_directory: Optional[Path] = None,
+    ):
+        """
+        Upload into artifact the files.
+
+        :param artifact_id: artifact_id to upload files to.
+        :param upload_files: list of files to upload.
+        :param base_directory: base directory for relative path's files
+         to upload.
+        """
+        base_url = (
+            f"{self.api_url}/{self.API_VERSION}/artifact/{artifact_id}/files"
+        )
+        # 1.0/artifact/<int:artifact_id>/files/<str:file_path/>
+        file_uploader = FileUploader(self.api_token)
+
+        for artifact_path, local_path in upload_files.items():
+            if not local_path.is_absolute() and base_directory is None:
+                raise ValueError(
+                    f"{local_path} is relative: base_directory "
+                    "parameter cannot be None"
+                )
+
+            if not local_path.is_absolute():
+                local_path = base_directory.joinpath(local_path)
+
+            artifact_path_encoded = urllib.parse.quote(artifact_path)
+            url = f"{base_url}/{artifact_path_encoded}/"
+
+            file_uploader.upload(local_path, url)

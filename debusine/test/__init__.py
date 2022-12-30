@@ -12,6 +12,8 @@ import os
 import shutil
 import tempfile
 from configparser import ConfigParser
+from pathlib import Path
+from typing import Optional
 from unittest.util import safe_repr
 
 import requests
@@ -93,6 +95,32 @@ class BaseTestHelpersMixin:
                         safe_repr(expected_token),
                     )
                 )
+
+    def create_temporary_file(
+        self, prefix: Optional[str] = None, contents: Optional[bytes] = None
+    ) -> Path:
+        """
+        Create a temporary file. Prefix is "debusine-tests"+prefix.
+
+        Schedules deletion.
+        """
+        if prefix is None:
+            prefix = "debusine-tests"
+        else:
+            prefix = "debusine-tests-" + prefix
+
+        file = tempfile.NamedTemporaryFile(prefix=f"{prefix}-", delete=False)
+
+        if contents is not None:
+            file.write(contents)
+            file.close()
+
+        file.close()
+        file_path = Path(file.name)
+
+        self.addCleanup(file_path.unlink, missing_ok=True)
+
+        return file_path
 
     @contextlib.contextmanager
     def assertRaisesSystemExit(self, exit_code):

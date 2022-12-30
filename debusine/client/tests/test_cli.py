@@ -12,10 +12,11 @@ import contextlib
 import io
 import math
 import os
+import shutil
 import signal
 import tempfile
 from pathlib import Path
-from typing import Literal, Optional, Tuple, Union
+from typing import List, Literal, Optional, Tuple, Union
 from unittest import TestCase, mock
 
 import yaml
@@ -217,19 +218,6 @@ class CliTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher_create_artifact.stop)
         return mocked_create_artifact
 
-    def create_temporary_file(self, name, contents):
-        """
-        Create a temporary file with prefix name and contents.
-
-        Schedules deletion.
-        """
-        file = tempfile.NamedTemporaryFile(prefix=f"{name}-", delete=False)
-        self.addCleanup(Path(file.name).unlink)
-        file.write(contents)
-        file.close()
-
-        return Path(file.name)
-
     def create_artifact(
         self,
         category: str = "default",
@@ -310,10 +298,11 @@ class CliTests(TestHelpersMixin, TestCase):
     def assert_artifact_is_created(
         self,
         mocked_create_artifact,
-        expected_workspace,
-        expected_artifact_id,
-        stdout,
-        stderr,
+        expected_workspace: str,
+        expected_artifact_id: int,
+        expected_files_to_upload_count: int,
+        stdout: str,
+        stderr: str,
     ) -> ArtifactRequest:
         """
         Assert that mocked_create_artifact was called only once and stdout.
@@ -326,6 +315,7 @@ class CliTests(TestHelpersMixin, TestCase):
         :param mocked_create_artifact: mock to assert that was called only once.
         :param expected_workspace: expected created workspace.
         :param expected_artifact_id: expected created artifact id.
+        :param expected_files_to_upload_count: expected files to upload.
         :param stdout: contains Cli.execute() output to verify expected output.
         :param stderr: contains Cli.execute() output to verify expected output.
         """
@@ -340,6 +330,7 @@ class CliTests(TestHelpersMixin, TestCase):
                 f"in workspace {expected_workspace} "
                 f"with id {expected_artifact_id}.",
                 "artifact_id": expected_artifact_id,
+                "files_to_upload": expected_files_to_upload_count,
             },
             sort_keys=False,
             width=math.inf,
@@ -350,19 +341,144 @@ class CliTests(TestHelpersMixin, TestCase):
 
         return mocked_create_artifact.call_args[0][0]
 
-    def test_create_artifact_success(self):
-        """Cli parse the command line and calls Debusine.create_artifact."""
+    def create_files_to_upload(self):
+        """Create two files to upload in the temp directory."""
+        return [
+            self.create_temporary_file("pkg_1.0.dsc", b"test"),
+            self.create_temporary_file("pkg_1.0.tar.gz", b"test2"),
+        ]
+
+    def test_convert_local_paths_when_not_inside_upload_base_directory(self):
+        """Upload files must be inside the upload-base-directory parameter."""
+        cli = self.create_cli([], create_config=False)
+
+        file = self.create_temporary_file().absolute()
+        directory = self.create_temp_config_directory({})
+
+        self.capture_output(
+            cli._convert_local_paths_to_paths_in_artifact,
+            args=[[file], directory],
+            assert_system_exit_code=3,
+        )
+
+    def test_convert_local_paths_when_file_does_not_exist(self):
+        """
+        Cli._convert_local_paths_to_paths_in_artifact raise SystemExit.
+
+        File did not exist.
+        """
+        cli = self.create_cli([], create_config=False)
+
+        file_path = "/does-not-exist-2424"
+
+        stderr, stdout = self.capture_output(
+            cli._convert_local_paths_to_paths_in_artifact,
+            args=[[file_path], None],
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(stderr, f"Cannot upload {file_path}: does not exist\n")
+
+    def test_convert_local_paths_when_file_is_a_directory(self):
+        """
+        Cli._convert_local_paths_to_paths_in_artifact raise SystemExit.
+
+        Path is not of a file type.
+        """
+        cli = self.create_cli([], create_config=False)
+
+        path = self.create_temp_config_directory({})
+
+        stderr, stdout = self.capture_output(
+            cli._convert_local_paths_to_paths_in_artifact,
+            args=[[path], None],
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(stderr, f"Cannot upload {path}: must be a file\n")
+
+    def test_convert_local_paths_resolves_relative_paths(self):
+        """
+        Cli._convert_local_paths_to_paths_in_artifact resolve paths.
+
+        Relative paths are resolved.
+        """
+        cli = self.create_cli([], create_config=False)
+
+        file_path = self.create_temporary_file("main.c", b"int main()")
+
+        files = cli._convert_local_paths_to_paths_in_artifact(
+            [file_path.name], file_path.parent
+        )
+
+        self.assertEqual(files, {file_path.name: file_path})
+
+    def test_create_artifact_with_two_files_of_same_name(self):
+        """Cannot create an artifact with two files having the same path."""
+        file_name = "file1"
+        # Create a file to be uploaded in a directory
+        directory_to_upload1 = tempfile.mkdtemp(prefix="debusine-test-")
+        self.addCleanup(shutil.rmtree, directory_to_upload1)
+        file_in_dir1 = Path(directory_to_upload1) / Path(file_name)
+        file_in_dir1.write_bytes(b"test")
+
+        # And create another file, same name, in another directory
+        directory_to_upload2 = tempfile.mkdtemp(prefix="debusine-test-")
+        self.addCleanup(shutil.rmtree, directory_to_upload2)
+        file_in_dir2 = Path(directory_to_upload2) / Path(file_name)
+        file_in_dir2.write_bytes(b"test")
+
+        paths_to_upload = [str(file_in_dir1), str(file_in_dir2)]
+
+        stderr, stdout, _ = self.create_artifact(
+            "artifact-category",
+            workspace="System",
+            files_to_upload=paths_to_upload,
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(
+            stderr,
+            "Cannot create artifact: two files with the same path: "
+            f"{file_in_dir2} and {file_in_dir1}\n",
+        )
+
+    def assert_create_artifact_success(self, files_to_upload: List[Path]):
+        """
+        Cli parse the command line and calls Debusine.create_artifact.
+
+        Verify that the correct files_to_upload has been used.
+        """
         artifact_category = "debian:dsc"
         artifact_id = 2
         workspace = "test"
-        create_artifact_return_value = ArtifactResponse(
-            id=artifact_id, workspace=workspace, files_to_upload=[]
-        )
 
-        files_to_upload = [
-            str(self.create_temporary_file("pkg_1.0.dsc", b"test")),
-            str(self.create_temporary_file("pkg_1.0.tar.gz", b"test2")),
-        ]
+        # Mock Debusine.upload_files: will be used to verify the arguments
+        # that debusine client used to try to upload the files
+        upload_files_patcher = mock.patch.object(Debusine, "upload_files")
+        upload_files_patcher.start()
+        self.addCleanup(upload_files_patcher.stop)
+
+        # Prepare dictionary with the paths in the artifact and the
+        # FileModel objects
+        paths_in_artifact_to_file_models = {}
+        for file_to_upload in files_to_upload:
+            if file_to_upload.is_absolute():
+                local_file_path = file_to_upload
+                artifact_path = file_to_upload.name
+            else:
+                local_file_path = Path(os.getcwd()).joinpath(file_to_upload)
+                artifact_path = str(file_to_upload.name)
+
+            paths_in_artifact_to_file_models[artifact_path] = FileModel.create(
+                local_file_path
+            )
+
+        create_artifact_return_value = ArtifactResponse(
+            id=artifact_id,
+            workspace=workspace,
+            files_to_upload=list(paths_in_artifact_to_file_models.keys()),
+        )
 
         (
             stderr_actual,
@@ -372,24 +488,79 @@ class CliTests(TestHelpersMixin, TestCase):
             artifact_category,
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
-            files_to_upload=files_to_upload,
+            files_to_upload=list(map(str, files_to_upload)),
         )
 
-        files = {}
-
-        for file_to_upload in files_to_upload:
-            files[file_to_upload] = FileModel.create(Path(file_to_upload))
-
+        # Assert the call happened as expected
         artifact_request = self.assert_artifact_is_created(
             mocked_create_artifact,
             workspace,
             artifact_id,
+            len(paths_in_artifact_to_file_models),
             stdout_actual,
             stderr_actual,
         )
         self.assertEqual(artifact_request.category, artifact_category)
         self.assertEqual(artifact_request.workspace, workspace)
-        self.assertEqual(artifact_request.files, files)
+        self.assertEqual(
+            artifact_request.files, paths_in_artifact_to_file_models
+        )
+
+    def test_create_artifact_absolute_file_paths(self):
+        """Test create an artifact uploading files by absolute path."""
+        self.assert_create_artifact_success(self.create_files_to_upload())
+
+    def test_create_artifact_relative_file_path(self):
+        """Test create an artifact uploading a file by relative to cwd."""
+        file_path = tempfile.NamedTemporaryFile(
+            dir=os.getcwd(), prefix="debusine-CliTests-", delete=False
+        )
+        self.addCleanup(os.unlink, file_path.name)
+
+        file_name = Path(file_path.name).name
+
+        self.assert_create_artifact_success([Path(file_name)])
+
+    def test_create_artifact_relative_file_path_in_subdirectory(self):
+        """Test create an artifact uploading a file from a subdir of cwd."""
+        temp_directory = tempfile.mkdtemp(
+            dir=os.getcwd(), prefix="debusine-CliTests"
+        )
+        file_path = Path(temp_directory) / "file1.data"
+        file_path.write_bytes(b"test")
+
+        self.addCleanup(shutil.rmtree, temp_directory)
+
+        self.assert_create_artifact_success(
+            [file_path.relative_to(os.getcwd())]
+        )
+
+    def test_create_artifact_debusine_upload_files_fail(self):
+        """Debusine.create_artifact fails: cannot connect to the server."""
+        files_to_upload = self.create_files_to_upload()
+
+        upload_files_patcher = mock.patch.object(Debusine, "upload_files")
+        mocked_upload_files = upload_files_patcher.start()
+
+        # Debusine.upload_files cannot connect to the server
+        mocked_upload_files.side_effect = exceptions.ClientConnectionError
+        self.addCleanup(upload_files_patcher.stop)
+
+        workspace = "workspace"
+        create_artifact_return_value = ArtifactResponse(
+            id=2,
+            workspace=workspace,
+            files_to_upload=list(map(lambda p: p.name, files_to_upload)),
+        )
+
+        stderr, stdout, _ = self.create_artifact(
+            "artifact_category",
+            workspace=workspace,
+            create_artifact_return_value=create_artifact_return_value,
+            files_to_upload=list(map(str, files_to_upload)),
+            assert_system_exit_code=3,
+        )
+        self.assertTrue(stderr.startswith("Error connecting to debusine:"))
 
     def test_create_artifact_read_stdin(self):
         """Cli create an artifact reading the data from stdin."""
@@ -411,11 +582,7 @@ class CliTests(TestHelpersMixin, TestCase):
         )
 
         artifact_request = self.assert_artifact_is_created(
-            mocked_create_artifact,
-            workspace,
-            artifact_id,
-            stdout,
-            stderr,
+            mocked_create_artifact, workspace, artifact_id, 0, stdout, stderr
         )
         self.assertEqual(artifact_request.data, data)
 
@@ -452,11 +619,12 @@ class CliTests(TestHelpersMixin, TestCase):
         artifact_id = 2
         expected_workspace = "default"
         data = {"a": "b"}
+        files_to_upload = []
 
         create_artifact_return_value = ArtifactResponse(
             id=artifact_id,
             workspace=expected_workspace,
-            files_to_upload=[],
+            files_to_upload=files_to_upload,
             data=data,
         )
         artifact_category = "debian:dsc"
@@ -474,6 +642,7 @@ class CliTests(TestHelpersMixin, TestCase):
             mocked_create_artifact,
             expected_workspace,
             artifact_id,
+            len(files_to_upload),
             stdout_actual,
             stderr_actual,
         )

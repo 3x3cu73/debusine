@@ -34,7 +34,7 @@ from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 from debusine.server import notifications
-from debusine.server.file_store.utils import calculate_hash
+from debusine.utils import calculate_hash
 
 logger = logging.getLogger(__name__)
 
@@ -732,13 +732,16 @@ class FileUpload(models.Model):
     last_activity_at = models.DateTimeField(auto_now_add=True)
 
     @classmethod
-    def has_missing_part(cls, artifact, path_in_artifact):
-        """Return True if there is a missing part for the file."""
-        return cls.missing_part(artifact, path_in_artifact) is not None
+    def current_size(cls, artifact: Artifact, path_in_artifact: str) -> int:
+        """
+        Return current file size.
 
-    @classmethod
-    def missing_part(cls, artifact, path_in_artifact):
-        """Return the missing part of a file or None (file completed)."""
+        The current file size might be smaller than the expected size of the
+        file if the file has not finished being uploaded.
+
+        Raise ValueError if path_in_artifact does not exist in Artifact or
+        if there's no FileUpload object for the specific File.
+        """
         try:
             file_in_artifact = FileInArtifact.objects.get(
                 artifact=artifact, path=path_in_artifact
@@ -758,18 +761,12 @@ class FileUpload(models.Model):
                 f"No FileUpload for FileInArtifact {file_in_artifact.id}"
             )
 
-        size_expected = file_in_artifact.file.size
         try:
-            size_uploaded = file_upload.absolute_file_path().stat().st_size
+            size = file_upload.absolute_file_path().stat().st_size
         except FileNotFoundError:
-            size_uploaded = -1
+            size = 0
 
-        if size_uploaded < size_expected:
-            # There is a part of the file to be uploaded
-            return size_uploaded + 1, size_expected
-        else:
-            # No part missing, file is fully uploaded
-            return None
+        return size
 
     def delete(self, *args, **kwargs):
         """Schedule deletion of the file in the store."""
