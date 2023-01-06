@@ -9,11 +9,14 @@
 
 """Define interface of the file store."""
 import contextlib
+import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Optional
 
 from debusine.db.models import File, FileInStore
+
+logger = logging.getLogger(__name__)
 
 
 class FileStoreInterface(ABC):

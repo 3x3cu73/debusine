@@ -22,6 +22,13 @@ from django.urls import include, path
 
 urlpatterns = [
     path('api/', include('debusine.server.urls.api', namespace='api')),
+    path(
+        "artifact/",
+        include(
+            "debusine.server.urls.download_artifacts",
+            namespace="download_artifacts",
+        ),
+    ),
     path("admin/", admin.site.urls),
     path(
         'api-auth/', include('rest_framework.urls', namespace='rest_framework')

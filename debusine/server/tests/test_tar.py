@@ -1,0 +1,120 @@
+# Copyright 2022 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Tests for tar related classes."""
+import io
+import tarfile
+
+from django.test import TestCase
+
+from debusine.server.tar import TarArtifact
+from debusine.test import TestHelpersMixin
+
+
+class TarArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for TarArtifact class."""
+
+    def test_tar_small_chunks(self):
+        """Assert that TarArtifact return data in small chunks."""
+        file_paths = ["README"]
+
+        artifact, files_contents = self.create_artifact(
+            file_paths, create_files=True
+        )
+
+        tar_artifact = TarArtifact(artifact=artifact)
+
+        tar_artifact._max_chunk_size = max_chunk_size = 5
+
+        for chunk in tar_artifact:
+            self.assertLessEqual(len(chunk), max_chunk_size)
+
+    def test_tar_subdirectory(self):
+        """Test creating a tar for an artifact, only files from a subdir."""
+        file_paths = ["README", "doc/README", "doc/README2", "src/main.c"]
+
+        artifact, files_contents = self.create_artifact(
+            file_paths, create_files=True
+        )
+
+        tar_artifact = TarArtifact(artifact=artifact, subdirectory="doc/")
+
+        result = io.BytesIO(b"".join(tar_artifact))
+
+        result.seek(0)
+
+        tar_artifact = tarfile.open(fileobj=result, mode="r:gz")
+
+        self.assertEqual(tar_artifact.getnames(), ["doc/README", "doc/README2"])
+
+    def test_tar(self):
+        """Test creating a tar for an artifact."""
+        file_paths = ["README", "README2", "doc/README3"]
+
+        artifact, files_contents = self.create_artifact(
+            file_paths, create_files=True
+        )
+
+        tar_artifact = TarArtifact(artifact=artifact)
+
+        result = io.BytesIO()
+
+        # Verify that TarArtifact generate multiple chunks (at least
+        # one per file) and that the file in disk decreased it size
+        # (because the returned data is removed from the file)
+        loops = 0
+
+        for chunk in tar_artifact:
+            result.write(chunk)
+            loops += 1
+
+        # Assert that TarArtifact generated at least as many
+        # chunks as number of files
+        self.assertGreaterEqual(loops, len(file_paths))
+
+        result.seek(0)
+
+        tar_artifact = tarfile.open(fileobj=result, mode="r:gz")
+
+        for path in file_paths:
+            self.assertEqual(
+                tar_artifact.extractfile(path).read(),
+                files_contents[path],
+            )
+
+        self.assertEqual(
+            tar_artifact.getnames(),
+            list(
+                artifact.fileinartifact_set.all()
+                .values_list("path", flat=True)
+                .order_by("path")
+            ),
+        )
+
+    def test_next_raise_stop_iteration_file_not_found(self):
+        """Cannot read a file: exc logged, StopIteration raised."""
+        file_paths = ["README"]
+
+        artifact, files_contents = self.create_artifact(
+            file_paths, create_files=True
+        )
+
+        file_store = artifact.workspace.default_file_store.get_backend_object()
+
+        fileobj = artifact.fileinartifact_set.all().first().file
+
+        local_path = file_store.get_local_path(fileobj)
+        local_path.unlink()
+
+        tar_artifact = TarArtifact(artifact=artifact)
+
+        with self.assertLogsContains(
+            str(local_path), expected_count=2
+        ), self.assertRaises(StopIteration):
+            tar_artifact.__next__()

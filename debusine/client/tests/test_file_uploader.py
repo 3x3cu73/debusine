@@ -393,9 +393,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         # HTTP 206) and the data upload
         url_called_times *= 2
 
-        responses.assert_call_count(
-            self.url, self.file_uploader._MAX_FILE_UPLOAD_RETRIES * 2
-        )
+        responses.assert_call_count(self.url, url_called_times)
 
     def test_upload_file_put_fails(self):
         """FileUpload._upload_file() requests.put() raise exception."""

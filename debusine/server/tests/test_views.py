@@ -10,12 +10,15 @@
 """Tests for the views."""
 import binascii
 import hashlib
+import io
 import secrets
 import shutil
+import tarfile
 import tempfile
 from pathlib import Path
 from typing import Optional
 from unittest import mock
+from unittest.mock import MagicMock
 
 from django.conf import settings
 from django.db.models import Max
@@ -49,6 +52,7 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
 )
 from debusine.server.views import (
+    DownloadPathView,
     GetNextWorkRequestView,
     IsTokenAuthenticated,
     IsWorkerAuthenticated,
@@ -955,22 +959,18 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
     def setUp(self):
         """Set up objects for the tests."""
         self.token = self.create_token_enabled()
-
-        workspace = Workspace.objects.get(name="System")
-        self.artifact = Artifact.objects.create(
-            category="test", workspace=workspace
-        )
-
         self.path_in_artifact = "README"
-        self.test_size = 100
-        self.data_generator = data_generator(self.test_size)
-        self.test_data = next(self.data_generator)
+        self.file_size = 100
+        self.artifact, self.files_contents = self.create_artifact(
+            [self.path_in_artifact], files_size=self.file_size
+        )
+        self.file_contents = self.files_contents[self.path_in_artifact]
 
-        self.test_hash_digest = self.hash_data(self.test_data)
+        self.file_hash = self.hash_data(self.file_contents)
 
         self.file, _ = File.get_or_create(
-            hash_digest=binascii.unhexlify(self.test_hash_digest),
-            size=self.test_size,
+            hash_digest=binascii.unhexlify(self.file_hash),
+            size=self.file_size,
         )
         self.file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=self.path_in_artifact, file=self.file
@@ -1042,7 +1042,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         if forced_data is not None:
             data = forced_data
         else:
-            data = self.test_data
+            data = self.file_contents
 
         if range_start is not None:
             data = data[range_start : range_end + 1]
@@ -1115,8 +1115,8 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         file = FileInStore.objects.all().first().file
 
-        self.assertEqual(file.hash_digest.hex(), self.test_hash_digest)
-        self.assertEqual(file.size, self.test_size)
+        self.assertEqual(file.hash_digest.hex(), self.file_hash)
+        self.assertEqual(file.size, self.file_size)
 
     def test_put_wrong_whole_file(self):
         """Server receive a file without Content-Range. Unexpected hash."""
@@ -1124,13 +1124,13 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(FileUpload.objects.count(), 0)
 
-        data = next(self.data_generator)
+        data = b"x" * self.file_size
 
         response = self.put_file(forced_data=data)
 
         self.assertEqual(FileUpload.objects.count(), 0)
 
-        hash_digest_expected = self.test_hash_digest
+        hash_digest_expected = self.file_hash
         hash_digest_received = self.hash_data(data)
 
         self.assertResponseProblem(
@@ -1233,7 +1233,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         # Upload second part of the file
         start_range = end_range + 1
-        end_range = self.test_size - 1
+        end_range = self.file_size = 100 - 1
 
         response = self.put_file(start_range, end_range)
 
@@ -1245,7 +1245,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         file = FileInArtifact.objects.get(
             artifact=self.artifact, path=self.path_in_artifact
         ).file
-        self.assertEqual(file.hash_digest.hex(), self.test_hash_digest)
+        self.assertEqual(file.hash_digest.hex(), self.file_hash)
         self.assertEqual(self.artifact.files.all().count(), 1)
         self.assertEqual(FileInStore.objects.count(), 1)
 
@@ -1262,18 +1262,18 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         # Upload first part of the file
         start_range_1 = 0
         end_range_1 = 44
-        data_1 = self.test_data
+        data_1 = self.file_contents
         response = self.put_file(start_range_1, end_range_1, forced_data=data_1)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         # Upload second part of the file (wrong hash)
         start_range_2 = end_range_1 + 1
-        end_range_2 = self.test_size - 1
-        data_2 = next(self.data_generator)
+        end_range_2 = self.file_size - 1
+        data_2 = b"x" * self.file_size
 
         response = self.put_file(start_range_2, end_range_2, forced_data=data_2)
 
-        expected_hash = self.test_hash_digest
+        expected_hash = self.file_hash
 
         received_hash = self.hash_data(
             data_1[start_range_1 : end_range_1 + 1]
@@ -1362,13 +1362,17 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         )
         temporary_file.close()
 
+        file_in_artifact = FileInArtifact.objects.get(
+            path=self.path_in_artifact, artifact=self.artifact
+        )
+
         file_upload = FileUpload.objects.create(
-            file_in_artifact=self.file_in_artifact,
+            file_in_artifact=file_in_artifact,
             path=Path(temporary_file.name).name,
         )
 
         if upload_size is None:
-            upload_size = self.file_in_artifact.file.size
+            upload_size = file_in_artifact.file.size
 
         file_upload.absolute_file_path().write_bytes(
             next(data_generator(upload_size))
@@ -1388,7 +1392,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         """  # noqa: RST213
         response = self.put_file(
             extra_put_params={
-                "HTTP_CONTENT_RANGE": f"bytes */{self.test_size}"
+                "HTTP_CONTENT_RANGE": f"bytes */{self.file_size}"
             },
             include_data=False,
         )
@@ -1405,7 +1409,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         response = self.put_file(
             extra_put_params={
-                "HTTP_CONTENT_RANGE": f"bytes */{self.test_size}"
+                "HTTP_CONTENT_RANGE": f"bytes */{self.file_size}"
             },
             include_data=False,
         )
@@ -1435,7 +1439,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             path="not-used-in-this-test",
         )
 
-        content_range_length = self.test_size + 10
+        content_range_length = self.file_size + 10
         content_range = f"bytes */{content_range_length}"
 
         response = self.put_file(
@@ -1445,7 +1449,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         self.assertResponseProblem(
             response,
             "Invalid file size in Content-Range header. "
-            f"Expected {self.test_size} received {content_range_length}",
+            f"Expected {self.file_size} received {content_range_length}",
         )
 
     def test_put_artifact_does_not_exist(self):
@@ -1486,7 +1490,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         """
         start_range = 5
         end_range = 10
-        data = self.test_data[start_range:end_range]
+        data = self.file_contents[start_range:end_range]
         data_length = len(data)
         content_range = f"bytes {start_range}-{end_range}/{data_length}"
 
@@ -1507,7 +1511,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
     def test_end_less_than_start(self):
         """Client send an invalid range: start is greater than file size."""
-        file_length = len(self.test_data)
+        file_length = len(self.file_contents)
         start_range = file_length + 10
         end_range = start_range + file_length - 1
 
@@ -1525,12 +1529,11 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
     def test_range_upload_data_after_end_of_the_file(self):
         """Client send data that would be written after the end of the file."""
-        file_length = len(self.test_data)
-        chunk = self.test_data[0:20]
+        chunk = self.file_contents[0:20]
         chunk_length = len(chunk)
-        start_range = file_length - 10
+        start_range = self.file_size - 10
         end_range = start_range + chunk_length - 1
-        content_range = f"bytes {start_range}-{end_range}/{file_length}"
+        content_range = f"bytes {start_range}-{end_range}/{self.file_size}"
 
         response = self.put_file(
             extra_put_params={
@@ -1543,7 +1546,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             response,
             "Cannot process range: attempted to write after end of the file. "
             f"Range start: {start_range} Received: {chunk_length} "
-            f"File size: {file_length}",
+            f"File size: {self.file_size}",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -1569,7 +1572,6 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             extra_put_params={
                 'HTTP_CONTENT_RANGE': invalid_header,
             },
-            forced_data=self.test_data,
         )
 
         self.assertResponseProblem(
@@ -1604,3 +1606,301 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         # It got created in the new FileStore
         self.assertTrue(new_file_store.files.filter(id=file_id).exists())
+
+
+class DownloadPathViewTests(TestHelpersMixin, TestCase):
+    """Tests for the DownloadPathView class."""
+
+    def setUp(self):
+        """Set up test data."""
+        self.token = self.create_token_enabled()
+        self.path_in_artifact = "README.md"
+        self.file_size = 100
+        self.artifact, self.files_contents = self.create_artifact(
+            [self.path_in_artifact],
+            files_size=self.file_size,
+            create_files=True,
+        )
+
+    def get_file(
+        self,
+        *,
+        range_start=None,
+        range_end=None,
+        range_header=None,
+        artifact_id=None,
+        path_file=None,
+    ) -> Response:
+        """
+        Download file specified in the parameters.
+
+        Unless specified: try to download the whole file (by default
+        self.path_file and self.artifact.id).
+        """
+        headers = {}
+
+        if range_start is not None:
+            headers["HTTP_RANGE"] = f"bytes={range_start}-{range_end}"
+
+        if range_header is not None:
+            headers["HTTP_RANGE"] = range_header
+
+        if artifact_id is None:
+            artifact_id = self.artifact.id
+
+        if path_file is None:
+            path_file = self.path_in_artifact
+
+        return self.client.get(
+            reverse(
+                "download_artifacts:path",
+                kwargs={
+                    "artifact_id": artifact_id,
+                    "path": path_file,
+                },
+            ),
+            HTTP_TOKEN=self.token,
+            **headers,
+        )
+
+    def assertFileResponse(self, response, status_code, range_start, range_end):
+        """Assert that response has the expected headers and content."""
+        self.assertEqual(response.status_code, status_code)
+        headers = response.headers
+
+        self.assertEqual(headers["Accept-Ranges"], "bytes")
+
+        file_contents = self.files_contents[self.path_in_artifact]
+        response_contents = file_contents[range_start : range_end + 1]
+
+        self.assertEqual(headers["Content-Length"], str(len(response_contents)))
+
+        self.assertEqual(
+            headers["Content-Range"],
+            f"bytes {range_start}-{range_end}/{self.file_size}",
+        )
+
+        filename = Path(self.path_in_artifact).name
+        self.assertEqual(
+            headers["Content-Disposition"], f'inline; filename="{filename}"'
+        )
+
+        self.assertEqual(
+            b"".join(response.streaming_content), response_contents
+        )
+
+    def test_check_permissions(self):
+        """Only authenticated requests are processed by the view."""
+        self.assertIn(
+            IsTokenAuthenticated,
+            DownloadPathView.permission_classes,
+        )
+
+    def test_get_file(self):
+        """Get return the file."""
+        response = self.get_file()
+        self.assertFileResponse(
+            response, status.HTTP_200_OK, 0, self.file_size - 1
+        )
+
+    def test_get_file_range(self):
+        """Get return part of the file (based on Range header)."""
+        start = 10
+        end = 20
+        response = self.get_file(range_start=start, range_end=end)
+
+        self.assertFileResponse(
+            response, status.HTTP_206_PARTIAL_CONTENT, start, end
+        )
+
+    def test_get_file_content_range_to_end_of_file(self):
+        """Server returns a file from a position to the end."""
+        start = 5
+
+        end = self.file_size - 1
+        response = self.get_file(range_start=start, range_end=end)
+
+        self.assertFileResponse(
+            response, status.HTTP_206_PARTIAL_CONTENT, start, end
+        )
+
+    def test_get_file_content_range_invalid(self):
+        """Get return an error: Range header was invalid."""
+        invalid_range_header = "invalid-range"
+        response = self.get_file(range_header=invalid_range_header)
+
+        self.assertResponseProblem(
+            response, f'Invalid Range header: "{invalid_range_header}"'
+        )
+
+    def test_get_path_artifact_does_not_exist(self):
+        """Get return 404: artifact not found."""
+        non_existing_artifact_id = 0
+
+        response = self.get_file(artifact_id=non_existing_artifact_id)
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {non_existing_artifact_id} does not exist",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_file_file_does_not_exist(self):
+        """Get return 404: artifact found but file not found."""
+        file_path_no_exist = "does-not-exist"
+
+        response = self.get_file(path_file=file_path_no_exist)
+
+        self.assertResponseProblem(
+            response,
+            f'Artifact {self.artifact.id} does not have '
+            f'any file or directory for "{file_path_no_exist}"',
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_file_range_start_greater_file_size(self):
+        """Get return 400: client requested an invalid start position."""
+        start = self.file_size + 10
+        response = self.get_file(range_start=start, range_end=start + 10)
+
+        self.assertResponseProblem(
+            response,
+            f"Invalid Content-Range start: {start}. "
+            f"File size: {self.file_size}",
+        )
+
+    def test_get_file_range_end_is_file_size(self):
+        """Get return 400: client requested and invalid end position."""
+        response = self.get_file(range_start=0, range_end=self.file_size)
+        self.assertResponseProblem(
+            response,
+            f"Invalid Content-Range end: {self.file_size}. "
+            f"File size: {self.file_size}",
+        )
+
+    def test_get_file_range_end_greater_file_size(self):
+        """Get return 400: client requested an invalid end position."""
+        end = self.file_size + 10
+        response = self.get_file(range_start=0, range_end=end)
+
+        self.assertResponseProblem(
+            response,
+            f"Invalid Content-Range end: {end}. "
+            f"File size: {self.file_size}",
+        )
+
+    def test_get_file_url_redirect(self):
+        """
+        Get file response: redirect if get_url for the file is available.
+
+        This would happen if the file is stored in a FileStore supporting
+        get_url (e.g. an object storage) instead of being served from the
+        server's file system.
+        """
+        destination_url = "https://some-backend.net/file?token=asdf"
+        patch = mock.patch.object(FileStore, "get_backend_object")
+
+        file_store_mocked = MagicMock()
+        file_store_mocked.get_url.return_value = destination_url
+
+        get_backend_object_mocked = patch.start()
+        get_backend_object_mocked.return_value = file_store_mocked
+        self.addCleanup(patch.stop)
+
+        response = self.get_file()
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+        self.assertEqual(response.url, destination_url)
+
+    def get_artifact(
+        self, artifact_id: int, archive: str, subdirectory=None
+    ) -> Response:
+        """Request to download an artifact_id."""
+        kwargs = {"artifact_id": artifact_id}
+        viewname = "download_artifacts:artifact"
+
+        if subdirectory is not None:
+            viewname = "download_artifacts:path"
+            kwargs["path"] = subdirectory
+
+        return self.client.get(
+            reverse(viewname, kwargs=kwargs),
+            {"archive": archive},
+            HTTP_TOKEN=self.token,
+        )
+
+    def test_get_subdirectory_does_not_exist_404(self):
+        """View return HTTP 404 Not Found: no files in the subdirectory."""
+        paths = ["README"]
+        artifact, _ = self.create_artifact(paths)
+
+        subdirectory = "does-not-exist"
+        response = self.get_artifact(artifact.id, "tar.gz", subdirectory)
+        self.assertResponseProblem(
+            response,
+            f'Artifact {artifact.id} does not have any file or '
+            f'directory for "{subdirectory}"',
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_subdirectory_only(self):
+        """View return tar.gz file with the files from a subdirectory."""
+        paths = [
+            "README",
+            "doc/README",
+            "doc/README2",
+            "documentation",
+            "src/lib/main.c",
+            "src/lib/utils.c",
+        ]
+        artifact, _ = self.create_artifact(paths, create_files=True)
+
+        subdirectory = "src/lib"
+        response = self.get_artifact(artifact.id, "tar.gz", subdirectory)
+        self.assertEqual(
+            response.headers["Content-Disposition"],
+            f'attachment; filename="artifact-{artifact.id}-src_lib.tar.gz"',
+        )
+        response_content = io.BytesIO(b"".join(response.streaming_content))
+
+        tar = tarfile.open(fileobj=response_content, mode="r:gz")
+
+        expected_files = list(
+            filter(lambda x: x.startswith(subdirectory + "/"), paths)
+        )
+        self.assertEqual(tar.getnames(), expected_files)
+
+    def test_get_unsupported_archive_parameter(self):
+        """View return HTTP 400 Bad Request: unsupported archive parameter."""
+        archive_format = "tar.xz"
+        artifact, _ = self.create_artifact([])
+
+        response = self.get_artifact(artifact.id, archive_format)
+        self.assertResponseProblem(
+            response,
+            f'Invalid archive parameter: "{archive_format}". '
+            'Supported: tar.gz',
+        )
+
+    def test_get_success(self):
+        """View return a .tar.gz file."""
+        paths = ["README", "src/main.c"]
+        artifact, files_contents = self.create_artifact(
+            paths, create_files=True
+        )
+
+        response = self.get_artifact(artifact.id, "tar.gz")
+
+        response_content = io.BytesIO(b"".join(response.streaming_content))
+
+        tar = tarfile.open(fileobj=response_content, mode="r:gz")
+
+        for path in paths:
+            self.assertEqual(tar.extractfile(path).read(), files_contents[path])
+
+        self.assertEqual(
+            response.headers["Content-Type"], "application/octet-stream"
+        )
+        self.assertEqual(
+            response.headers["Content-Disposition"],
+            f'attachment; filename="artifact-{artifact.id}.tar.gz"',
+        )

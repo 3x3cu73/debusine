@@ -12,33 +12,7 @@ from debusine.db.models import File, FileInStore, FileStore, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
 from debusine.server.file_store.local import LocalFileStore
-from debusine.test import BaseTestHelpersMixin, TestHelpersMixin
-
-
-class TemporaryFileMixin(BaseTestHelpersMixin):
-    """Mixin with functionality used by different storage tests."""
-
-    def create_file_in_store(
-        self,
-        store: FileStoreInterface,
-        contents: bytes = b"test",
-        remove_file_from_store=True,
-    ) -> File:
-        """
-        Create a temporary file and adds it in the store.
-
-        :param store: file store to add the file in
-        :param contents: contents of the file
-        :param remove_file_from_store: schedule removing file from the store
-        """
-        temporary_file = self.create_temporary_file(contents=contents)
-
-        fileobj = store.add_file(temporary_file)
-
-        if remove_file_from_store:
-            self.addCleanup(store.remove_file, fileobj)
-
-        return fileobj
+from debusine.test import TestHelpersMixin
 
 
 class FakeFileStore(FileStoreInterface):
@@ -83,7 +57,7 @@ class FakeFileStore(FileStoreInterface):
         self.remove_file_calls.append(fileobj)
 
 
-class FileStoreInterfaceTests(TemporaryFileMixin, TestCase):
+class FileStoreInterfaceTests(TestHelpersMixin, TestCase):
     """Tests for code of FileStoreInterface."""
 
     def setUp(self):
@@ -124,15 +98,18 @@ class FileStoreInterfaceTests(TemporaryFileMixin, TestCase):
         )
 
     def test_get_stream_non_local(self):
-        """get_stream without() local URL: NotImplemented."""
+        """get_stream() without local URL: NotImplemented."""
         file = File()
 
-        with self.assertRaises(NotImplementedError):
+        with self.assertRaisesRegex(
+            NotImplementedError,
+            "^get_stream supports only files with a local path$",
+        ):
             with self.file_store.get_stream(file):
-                pass  # NotImplementedError is raised before
+                pass
 
 
-class LocalFileStoreTests(TemporaryFileMixin, TestHelpersMixin, TestCase):
+class LocalFileStoreTests(TestHelpersMixin, TestCase):
     """Tests for LocalFileStore."""
 
     def setUp(self):

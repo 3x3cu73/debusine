@@ -8,13 +8,24 @@
 #  contained in the LICENSE file.
 """Common test-helper code involving django usage."""
 import asyncio
+from typing import Dict, Tuple
 from unittest.util import safe_repr
 
 from asgiref.sync import async_to_sync
 
 from channels.layers import get_channel_layer
 
-from debusine.db.models import Token
+from debusine.db.models import (
+    Artifact,
+    File,
+    FileInArtifact,
+    FileStore,
+    Token,
+    Workspace,
+)
+from debusine.server.file_store.interface import FileStoreInterface
+from debusine.server.file_store.local import LocalFileStore
+from debusine.test.utils import data_generator
 
 
 class DatabaseHelpersMixin:
@@ -25,11 +36,75 @@ class DatabaseHelpersMixin:
     entries using the corresponding Django models.
     """
 
-    def create_token_enabled(self):
+    @staticmethod
+    def create_token_enabled():
         """Return an enabled Token."""
         token = Token.objects.create()
         token.enable()
         return token
+
+    def create_file_in_store(
+        self,
+        store: FileStoreInterface,
+        contents: bytes = b"test",
+        *,
+        remove_file_from_store=True,
+    ) -> File:
+        """
+        Create a temporary file and adds it in the store.
+
+        :param store: file store to add the file in
+        :param contents: contents of the file
+        :param remove_file_from_store: schedule removing file from the store
+        """
+        temporary_file = self.create_temporary_file(contents=contents)
+
+        fileobj = store.add_file(temporary_file)
+
+        if remove_file_from_store:
+            self.addCleanup(store.remove_file, fileobj)
+
+        return fileobj
+
+    def create_artifact(
+        self,
+        paths: list[str],
+        files_size: int = 100,
+        *,
+        create_files: bool = False,
+    ) -> Tuple[Artifact, Dict[str, bytes]]:
+        """
+        Set up different class member variables related to artifact-files.
+
+        :param paths: list of paths to create (will contain random data)
+        :param files_size: size of the test data
+        :param create_files: create a file and add it into the LocalFileStore
+
+        This method return a tuple:
+        - artifact: Artifact
+        - files_contents: Dict[str, bytes] (paths and test data)
+        """
+        workspace = Workspace.objects.get(name="System")
+        artifact = Artifact.objects.create(category="test", workspace=workspace)
+
+        data_gen = data_generator(files_size)
+
+        files_contents = {}
+        for path in paths:
+            files_contents[path] = next(data_gen)
+
+        if create_files:
+            local_file_store = LocalFileStore(
+                file_store=FileStore.objects.get(name="Default")
+            )
+
+            for path, data in files_contents.items():
+                fileobj = self.create_file_in_store(local_file_store, data)
+                FileInArtifact.objects.create(
+                    artifact=artifact, path=path, file=fileobj
+                )
+
+        return artifact, files_contents
 
 
 class ChannelsHelpersMixin:

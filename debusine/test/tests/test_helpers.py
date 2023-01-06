@@ -11,9 +11,10 @@
 import logging
 import os
 from configparser import ConfigParser
-from unittest import TestCase
 
 from asgiref.sync import async_to_sync
+
+from django.test import TestCase
 
 import requests
 
@@ -22,6 +23,8 @@ import responses
 from rest_framework import status
 from rest_framework.response import Response
 
+from debusine.db.models import FileStore
+from debusine.server.file_store.local import LocalFileStore
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 
@@ -234,6 +237,47 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         """create_token_enabled() returns a token that is enabled."""
         token = self.create_token_enabled()
         self.assertTrue(token.enabled)
+
+    def test_create_file_in_store(self):
+        """create_file_in_store() returns a File and write contents to it."""
+        local_file_store = LocalFileStore(FileStore.default())
+        contents = b"some-test-data"
+
+        fileobj = self.create_file_in_store(
+            local_file_store, contents, remove_file_from_store=False
+        )
+
+        self.assertIsInstance(fileobj.id, int)
+        self.assertEqual(
+            local_file_store.get_local_path(fileobj).read_bytes(), contents
+        )
+
+    def test_create_artifact_create_files(self):
+        """create_artifact() returns an Artifact and create files."""
+        paths = ["src/a", "b"]
+        files_size = 12
+
+        artifact, files_contents = self.create_artifact(
+            paths, files_size, create_files=True
+        )
+
+        self.assertEqual(artifact.fileinartifact_set.all().count(), len(paths))
+
+        file_store = artifact.workspace.default_file_store.get_backend_object()
+
+        files_in_artifact = artifact.fileinartifact_set.all().order_by("path")
+
+        for file_in_artifact in files_in_artifact:
+            local_path = file_store.get_local_path(file_in_artifact.file)
+            self.assertEqual(
+                local_path.read_bytes(), files_contents[file_in_artifact.path]
+            )
+
+    def test_create_artifact_do_not_create_files(self):
+        """create_artifact() returns an Artifact and does not create files."""
+        artifact, _ = self.create_artifact(["README"], create_files=False)
+
+        self.assertEqual(artifact.fileinartifact_set.all().count(), 0)
 
     def test_assertLogsContains_log_found(self):
         """assertLogsContains() does not raise self.failureException."""

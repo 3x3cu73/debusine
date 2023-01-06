@@ -10,12 +10,16 @@
 """Views for the server application."""
 import binascii
 import logging
+import mmap
 import tempfile
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 
 from django.conf import settings
 from django.db import transaction
+from django.http import FileResponse, StreamingHttpResponse
+from django.shortcuts import redirect
 from django.utils import timezone
 
 from rest_framework import status, views
@@ -44,8 +48,9 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
+from debusine.server.tar import TarArtifact
 from debusine.tasks import Task
-from debusine.utils import parse_content_range_header
+from debusine.utils import parse_content_range_header, parse_range_header
 
 logger = logging.getLogger(__name__)
 
@@ -327,8 +332,7 @@ class ArtifactView(views.APIView):
             workspace = Workspace.objects.get(name=workspace_name)
         except Workspace.DoesNotExist:
             return ProblemResponse(
-                f'Workspace "{workspace_name}" cannot be found',
-                status_code=status.HTTP_400_BAD_REQUEST,
+                f'Workspace "{workspace_name}" cannot be found'
             )
 
         artifact = Artifact.objects.create(
@@ -516,8 +520,7 @@ class UploadFileView(views.APIView):
             return ProblemResponse(
                 "Invalid file size in Content-Range header. "
                 f"Expected {file_in_db_size} "
-                f"received {range_file_size}",
-                status_code=status.HTTP_400_BAD_REQUEST,
+                f"received {range_file_size}"
             )
 
         current_size = FileUpload.current_size(
@@ -540,7 +543,7 @@ class UploadFileView(views.APIView):
     def put(self, request, artifact_id: int, file_path: str):
         """Receive file to be uploaded or request uploaded content-range."""
         try:
-            file_in_artifact = self._get_file_in_artifact(
+            file_in_artifact = _get_file_in_artifact_or_raise_value_error(
                 artifact_id,
                 file_path,
             )
@@ -566,8 +569,7 @@ class UploadFileView(views.APIView):
         if self._file_already_uploaded(file_in_artifact.file):
             return ProblemResponse(
                 f'File "{file_path}" for artifact id {artifact.id} has already '
-                'been uploaded',
-                status_code=status.HTTP_400_BAD_REQUEST,
+                'been uploaded'
             )
 
         request.file_in_artifact = file_in_artifact
@@ -575,9 +577,7 @@ class UploadFileView(views.APIView):
         try:
             file_upload: FileUpload = request.data
         except ValueError as value_error:
-            return ProblemResponse(
-                str(value_error), status_code=status.HTTP_400_BAD_REQUEST
-            )
+            return ProblemResponse(str(value_error))
 
         current_size = FileUpload.current_size(
             artifact=artifact, path_in_artifact=file_path
@@ -634,22 +634,158 @@ class UploadFileView(views.APIView):
             file=file,
         ).exists()
 
-    @staticmethod
-    def _get_file_in_artifact(artifact_id, file_path):
+
+def _get_file_in_artifact_or_raise_value_error(
+    artifact_id: int, file_path: str
+) -> FileInArtifact:
+    try:
+        artifact = Artifact.objects.get(id=artifact_id)
+    except Artifact.DoesNotExist:
+        raise ValueError(
+            f"Artifact {artifact_id} does not exist",
+        )
+
+    try:
+        file_in_artifact = FileInArtifact.objects.get(
+            artifact=artifact, path=file_path
+        )
+    except FileInArtifact.DoesNotExist:
+        raise ValueError(
+            f'No file_path "{file_path}" for artifact {artifact.id}'
+        )
+
+    return file_in_artifact
+
+
+class DownloadPathView(views.APIView):
+    """View to download an artifact (in .tar.gz or list its files)."""
+
+    permission_classes = [IsTokenAuthenticated]
+
+    def get(self, request, artifact_id: int, path=None):
+        """Download files from the artifact in .tar.gz."""
+        archive = request.GET.get("archive", None)
+        original_path = path
+
+        if archive is not None and archive != "tar.gz":
+            return ProblemResponse(
+                f'Invalid archive parameter: "{archive}". Supported: tar.gz'
+            )
+
         try:
             artifact = Artifact.objects.get(id=artifact_id)
         except Artifact.DoesNotExist:
-            raise ValueError(
+            return ProblemResponse(
                 f"Artifact {artifact_id} does not exist",
+                status_code=status.HTTP_404_NOT_FOUND,
             )
+
+        if path is None:
+            # List files or download .tar.gz of the whole artifact
+            return self._get_directory(artifact, path)
 
         try:
-            file_in_artifact = FileInArtifact.objects.get(
-                artifact=artifact, path=file_path
-            )
+            # Try to return a file
+            file_in_artifact = artifact.fileinartifact_set.get(path=path)
+            return self._get_file(request.headers, file_in_artifact)
         except FileInArtifact.DoesNotExist:
-            raise ValueError(
-                f'No file_path "{file_path}" for artifact {artifact.id}'
-            )
+            # No file exist
+            pass
 
-        return file_in_artifact
+        # Try to return a .tar.gz / list of files for the directory
+        directory_exists = artifact.fileinartifact_set.filter(
+            path__startswith=path
+        ).exists()
+        if directory_exists:
+            return self._get_directory(artifact, path)
+
+        # Neither a file nor directory existed, HTTP 404
+        return ProblemResponse(
+            f'Artifact {artifact.id} does not have any file '
+            f'or directory for "{original_path}"',
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def _get_directory(self, artifact: Artifact, subdirectory: Optional[str]):
+        # Currently due to https://code.djangoproject.com/ticket/33735
+        # the .tar.gz file is kept in memory by Django (asgi) and the
+        # first byte to be sent to the client happens when the .tar.gz has
+        # been all generated. When the Django ticket is fixed the .tar.gz
+        # will be served as soon as a file is added and the memory usage will
+        # be reduced to TarArtifact._chunk_size_mb
+
+        response = StreamingHttpResponse(
+            TarArtifact(artifact, subdirectory), status=status.HTTP_200_OK
+        )
+        response["Content-Type"] = "application/octet-stream"
+
+        directory_name = ""
+        if subdirectory is not None:
+            directory_name = subdirectory.removesuffix("/")
+            directory_name = directory_name.replace("/", "_")
+            directory_name = f"-{directory_name}"
+
+        filename = f"artifact-{artifact.id}{directory_name}.tar.gz"
+        disposition = f'attachment; filename="{filename}"'
+        response["Content-Disposition"] = disposition
+
+        return response
+
+    def _get_file(self, headers, file_in_artifact: FileInArtifact):
+        """Download path_file from artifact_id."""
+        try:
+            content_range = parse_range_header(headers)
+        except ValueError as exc:
+            return ProblemResponse(str(exc))
+
+        workspace = file_in_artifact.artifact.workspace
+        file_store = workspace.default_file_store.get_backend_object()
+
+        if (url := file_store.get_url(file_in_artifact.file)) is not None:
+            # The client can download the file from the backend
+            return redirect(url)
+
+        file = open(file_store.get_local_path(file_in_artifact.file), "rb")
+
+        file_size = file_in_artifact.file.size
+        if content_range is None:
+            # Whole file
+            status_code = status.HTTP_200_OK
+            start = 0
+            end = file_size - 1
+        else:
+            # Part of a file
+            status_code = status.HTTP_206_PARTIAL_CONTENT
+            start = content_range["start"]
+            end = content_range["end"]
+
+            if start > file_size:
+                return ProblemResponse(
+                    f"Invalid Content-Range start: {start}. "
+                    f"File size: {file_size}"
+                )
+
+            elif end >= file_size:
+                return ProblemResponse(
+                    f"Invalid Content-Range end: {end}. "
+                    f"File size: {file_size}"
+                )
+
+        file_partitioned = mmap.mmap(
+            file.fileno(), end + 1, prot=mmap.PROT_READ
+        )
+        file_partitioned.seek(start)
+
+        filename = Path(file_in_artifact.path).name
+
+        response = FileResponse(
+            file_partitioned,
+            filename=filename,
+            status=status_code,
+        )
+
+        response["Accept-Ranges"] = "bytes"
+        response["Content-Length"] = end - start + 1
+        response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+
+        return response

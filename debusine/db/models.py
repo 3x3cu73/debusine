@@ -612,6 +612,17 @@ class FileStore(models.Model):
         """Return basic information of FileStore."""
         return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
 
+    def get_backend_object(self):
+        """Instantiate the correct FileStore and return it."""
+        if self.backend == "Local":
+            from debusine.server.file_store.local import LocalFileStore
+
+            return LocalFileStore(self)
+
+        raise NotImplementedError(
+            f"Cannot create FileStore for backend type: {self.backend}"
+        )
+
 
 class FileInStore(models.Model):
     """
