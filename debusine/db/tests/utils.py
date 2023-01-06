@@ -67,6 +67,6 @@ class RunInParallelTransaction:
 
 
 def _calculate_hash_from_data(data):
-    hasher = hashlib.new(File._current_hash_algorithm)
+    hasher = hashlib.new(File.current_hash_algorithm)
     hasher.update(data)
     return hasher.digest()

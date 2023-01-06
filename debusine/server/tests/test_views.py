@@ -16,11 +16,12 @@ import shutil
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
@@ -59,6 +60,7 @@ from debusine.server.views import (
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
     UploadFileView,
+    ValidatePermissionsMixin,
     WorkRequestView,
 )
 from debusine.test import TestHelpersMixin
@@ -124,7 +126,7 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
         response = self.client.post(reverse('api:register'), data)
 
         self.assertResponseProblem(response, "Cannot deserialize worker")
-        self.assertIsInstance(response.data["validation_errors"], dict)
+        self.assertIsInstance(response.json()["validation_errors"], dict)
 
         self.assertFalse(Worker.objects.filter(name='worker-lan').exists())
 
@@ -532,7 +534,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
         self.assertResponseProblem(
             response, "Cannot change work request as completed"
         )
-        self.assertIsInstance(response.data["validation_errors"], dict)
+        self.assertIsInstance(response.json()["validation_errors"], dict)
 
     def test_unauthorized(self):
         """Assert worker cannot modify a task of another worker."""
@@ -991,7 +993,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
     @staticmethod
     def hash_data(data):
         """Return hax digest in hex of data."""
-        hasher = hashlib.new(File._current_hash_algorithm)
+        hasher = hashlib.new(File.current_hash_algorithm)
         hasher.update(data)
         return hasher.digest().hex()
 
@@ -1691,10 +1693,13 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
     def test_check_permissions(self):
         """Only authenticated requests are processed by the view."""
-        self.assertIn(
-            IsTokenAuthenticated,
-            DownloadPathView.permission_classes,
+        response = self.client.get(
+            reverse(
+                "download_artifacts:path",
+                kwargs={"artifact_id": 1, "path": "test"},
+            )
         )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_get_file(self):
         """Get return the file."""
@@ -1812,19 +1817,26 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.url, destination_url)
 
     def get_artifact(
-        self, artifact_id: int, archive: str, subdirectory=None
+        self,
+        artifact_id: int,
+        archive: Optional[str] = None,
+        subdirectory: Optional[str] = None,
+        **get_kwargs,
     ) -> Response:
         """Request to download an artifact_id."""
-        kwargs = {"artifact_id": artifact_id}
+        reverse_kwargs = {"artifact_id": artifact_id}
         viewname = "download_artifacts:artifact"
 
         if subdirectory is not None:
             viewname = "download_artifacts:path"
-            kwargs["path"] = subdirectory
+            reverse_kwargs["path"] = subdirectory
+
+        if archive is not None:
+            get_kwargs["archive"] = archive
 
         return self.client.get(
-            reverse(viewname, kwargs=kwargs),
-            {"archive": archive},
+            reverse(viewname, kwargs=reverse_kwargs),
+            get_kwargs,
             HTTP_TOKEN=self.token,
         )
 
@@ -1842,7 +1854,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def test_get_subdirectory_only(self):
+    def test_get_subdirectory_only_tar_gz(self):
         """View return tar.gz file with the files from a subdirectory."""
         paths = [
             "README",
@@ -1881,7 +1893,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             'Supported: tar.gz',
         )
 
-    def test_get_success(self):
+    def test_get_success_tar_gz(self):
         """View return a .tar.gz file."""
         paths = ["README", "src/main.c"]
         artifact, files_contents = self.create_artifact(
@@ -1904,3 +1916,200 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             response.headers["Content-Disposition"],
             f'attachment; filename="artifact-{artifact.id}.tar.gz"',
         )
+
+    def test_get_success_html_list_root(self):
+        """View returns HTML with list of files."""
+        paths = ["README", "AUTHORS"]
+
+        artifact, _ = self.create_artifact(paths, create_files=True)
+
+        response = self.get_artifact(artifact.id)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        for fileinartifact in artifact.fileinartifact_set.all():
+            self.assertContains(response, fileinartifact.path)
+            self.assertContains(response, fileinartifact.file.size)
+            self.assertContains(
+                response,
+                reverse(
+                    "download_artifacts:path",
+                    kwargs={
+                        "artifact_id": artifact.id,
+                        "path": fileinartifact.path,
+                    },
+                ),
+            )
+
+        self.assertContains(response, f"Files in artifact {artifact.id}")
+        self.assertContains(response, "Subdirectory: /")
+
+        url_download_artifact = (
+            reverse(
+                "download_artifacts:artifact",
+                kwargs={"artifact_id": artifact.id},
+            )
+            + "?archive=tar.gz"
+        )
+        self.assertContains(response, url_download_artifact)
+
+    def test_get_success_html_list_subdirectory(self):
+        """View returns HTML with a subdirectory link."""
+        subdirectory = "src"
+
+        artifact, _ = self.create_artifact(
+            [subdirectory + "/main.c"], create_files=True
+        )
+
+        response = self.get_artifact(artifact.id, subdirectory=subdirectory)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        url_download_subdirectory = reverse(
+            "download_artifacts:path",
+            kwargs={
+                "artifact_id": artifact.id,
+                "path": subdirectory,
+            },
+        )
+        self.assertContains(response, url_download_subdirectory)
+
+    def test_get_success_html_empty_artifact(self):
+        """Test HTML output if there are no files in the artifact."""
+        artifact, _ = self.create_artifact([])
+
+        response = self.get_artifact(artifact.id)
+
+        self.assertContains(response, "The artifact does not have any files.")
+
+    def assert_get_queryset(
+        self,
+        artifact: Artifact,
+        expected_paths: List[str],
+        subdirectory: Optional[str] = None,
+        parent_directory: Optional[str] = None,
+    ):
+        """Assert DownloadArtifactView.get_queryset() return expected files."""
+        # To help debugging: assert the paths first (and check sorting)
+        view = DownloadPathView()
+        view.kwargs = {"artifact_id": artifact.id}
+
+        if subdirectory is not None:
+            view._subdirectory = subdirectory
+
+        files_in_view = view.get_queryset()
+
+        expected_paths = sorted(expected_paths, key=lambda p: p.lower())
+
+        if parent_directory is not None:
+            expected_paths.insert(0, parent_directory)
+
+        # Create list of the expected result (based on expected_paths
+        # and FileInArtifact).
+        expected: List[dict] = []
+        for path in expected_paths:
+            name = Path(path).name
+            if path.endswith("/"):
+                # it's a directory
+                path = path.removesuffix("/")
+                name += "/"
+                size = "-"
+                hash_hex = "-"
+            elif path.endswith("/.."):
+                # it's the parent directory
+                name = ".."
+                size = "-"
+                hash_hex = "-"
+            else:
+                # a file: it fetches size and hash_hex from the DB
+                file_in_artifact = FileInArtifact.objects.get(
+                    artifact=artifact, path=path
+                )
+                size = file_in_artifact.file.size
+                hash_hex = file_in_artifact.file.hash_digest.hex()
+
+            fileinartifact = {
+                "path": path,
+                "name": name,
+                "size": size,
+                "hash": hash_hex,
+            }
+            expected.append(fileinartifact)
+
+        self.assertEqual(files_in_view, expected)
+
+    def test_get_queryset_only_root(self):
+        """get_queryset() return root files and dirs."""
+        paths = [
+            "README",
+            "doc/README",
+            "doc/README2",
+            "documentation",
+            "src/main.c" "src/lib/libmain.c",
+            "src/lib/utils.c",
+        ]
+        artifact, _ = self.create_artifact(paths, create_files=True)
+
+        expected_paths = ["doc/", "documentation", "README", "src/"]
+
+        self.assert_get_queryset(artifact, expected_paths)
+
+    def test_get_queryset_subdirectory(self):
+        """get_queryset() return files and dirs from subdir."""
+        paths = [
+            "README",
+            "doc/README",
+            "doc/README2",
+            "documentation",
+            "src/lib/main.c",
+            "src/lib/utils.c",
+            "src/main.c",
+            "src/time.c",
+        ]
+        artifact, _ = self.create_artifact(paths, create_files=True)
+
+        expected_paths = ["src/lib/", "src/main.c", "src/time.c"]
+
+        self.assert_get_queryset(
+            artifact,
+            expected_paths,
+            subdirectory="src/",
+            parent_directory="src/..",
+        )
+
+
+class ValidatePermissionsMixinTests(TestCase):
+    """Tests for ValidatePermissionsMixin."""
+
+    def setUp(self):
+        """Set up test objects."""
+        self.permissions_mixin = ValidatePermissionsMixin()
+        self.permissions_mixin.permission_classes = []
+        self.permissions_mixin.request = None
+
+    def test_no_permissions(self):
+        """Do not raise PermissionDenied if no permission_classes."""
+        self.permissions_mixin.check_permissions()
+
+    def test_raise_permission_denied(self):
+        """Raise PermissionDenied: permission is denied."""
+
+        class DeniedPermission:
+            def has_permission(self, request, view):  # noqa: U100
+                return False
+
+        self.permissions_mixin.permission_classes.append(DeniedPermission)
+
+        with self.assertRaises(PermissionDenied):
+            self.permissions_mixin.check_permissions()
+
+    def test_permission_allowed(self):
+        """Do not raise PermissionDenied: permissions is not denied."""
+
+        class AllowedPermission:
+            def has_permission(self, request, view):  # noqa: U100
+                return True
+
+        self.permissions_mixin.permission_classes.append(AllowedPermission)
+
+        self.permissions_mixin.check_permissions()

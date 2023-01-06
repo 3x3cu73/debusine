@@ -63,7 +63,6 @@ class TarArtifact:
         for file_in_artifact in (
             artifact.fileinartifact_set.select_related("file")
             .filter(path__startswith=subdirectory)
-            .all()
             .order_by("-path")
         ):
             files[file_in_artifact.path] = file_in_artifact.file

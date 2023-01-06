@@ -194,26 +194,27 @@ class BaseTestHelpersMixin:
             status_code,
             f"response status {response.status_code} != {status_code}",
         )
+
+        content_type = response.headers["Content-Type"]
         self.assertEqual(
-            response.content_type,
+            content_type,
             "application/problem+json",
-            f'content_type {response.content_type} != '
-            f'"application/problem+json"',
+            f'content_type "{content_type}" != ' f'"application/problem+json"',
         )
 
-        self.assertIn("title", response.data, '"title" not found in response')
+        data = response.json()
 
-        response_title = response.data["title"]
+        self.assertIn("title", data, '"title" not found in response')
+
+        response_title = data["title"]
         self.assertEqual(
             response_title, title, f'title "{response_title}" != "{title}"'
         )
 
         if detail_pattern is not None:
-            self.assertIn(
-                "detail", response.data, '"detail" not found in response'
-            )
+            self.assertIn("detail", data, '"detail" not found in response')
 
-            response_detail = response.data["detail"]
+            response_detail = data["detail"]
             self.assertRegex(
                 response_detail,
                 detail_pattern,
@@ -221,9 +222,7 @@ class BaseTestHelpersMixin:
                 f'match "{response_detail}"',
             )
         else:
-            self.assertNotIn(
-                "detail", response.data, '"detail" is in the response'
-            )
+            self.assertNotIn("detail", data, '"detail" is in the response')
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

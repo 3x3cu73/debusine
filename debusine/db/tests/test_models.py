@@ -810,7 +810,7 @@ class FileTests(FileHelpersMixin, TestCase):
         with self.assertRaises(django.db.utils.IntegrityError):
             File.objects.create(
                 **{
-                    File._current_hash_algorithm: self.file.hash_digest,
+                    File.current_hash_algorithm: self.file.hash_digest,
                     "size": self.file.size,
                 }
             )
@@ -928,7 +928,7 @@ class FileInStoreTests(TestCase):
 
         file_contents = b"test"
 
-        self.file_hash = hashlib.new(File._current_hash_algorithm).digest()
+        self.file_hash = hashlib.new(File.current_hash_algorithm).digest()
         self.file_length = len(file_contents)
 
         self.file = File.objects.create(

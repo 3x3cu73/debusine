@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for debusine.tests.TestHelpersMixin."""
+import json
 import logging
 import os
 from configparser import ConfigParser
@@ -25,6 +26,7 @@ from rest_framework.response import Response
 
 from debusine.db.models import FileStore
 from debusine.server.file_store.local import LocalFileStore
+from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 
@@ -341,64 +343,55 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_assertResponseProblem_valid(self):
         """assertResponseProblem() does not raise any exception."""
-        problem = {
-            "title": "Invalid task name",
-            "detail": "Task name sbuild unrecognised",
-        }
-        response = Response(
-            problem,
-            status=status.HTTP_400_BAD_REQUEST,
-            content_type="application/problem+json",
-        )
+        title = "Invalid task name"
+        response = ProblemResponse(title)
 
-        self.assertResponseProblem(
-            response, problem["title"], "Task name .* unrecognised"
-        )
+        self._process_json_response(response)
+
+        self.assertResponseProblem(response, title)
 
     def test_assertResponseProblem_assertions(self):
         """Exercise all the checks done by assertResponseProblem()."""
-        data = {"title": "The title", "detail": "The detail"}
-        status_400 = status.HTTP_400_BAD_REQUEST
-        status_content = {
-            "status": status_400,
-            "content_type": "application/problem+json",
-        }
-
         params = [
             {
-                "response": Response({}, status.HTTP_200_OK),
+                "response": ProblemResponse({}, status_code=status.HTTP_200_OK),
                 "assert_params": ["title", "detail"],
                 "expected_regex": "response status 200 != 400",
             },
             {
-                "response": Response(status=status_400, content_type="html"),
-                "assert_params": ["title", "detail"],
+                "response": Response({}, status=status.HTTP_400_BAD_REQUEST),
+                "assert_params": ["title"],
                 "expected_regex": r"application/problem\+json",
             },
             {
-                "response": Response({"detail": "detail"}, **status_content),
-                "assert_params": ["Something", "The detail"],
-                "expected_regex": '"title" not found in response',
+                "response": Response(
+                    {},
+                    status=status.HTTP_400_BAD_REQUEST,
+                    content_type="something_invalid",
+                ),
+                "assert_params": ["title"],
+                "expected_regex": r"something_invalid",
             },
             {
-                "response": Response(data, **status_content),
-                "assert_params": ["Another title", "A detail"],
-                "expected_regex": "title",
+                "response": ProblemResponse("actual-title"),
+                "assert_params": ["expected-title"],
+                "expected_regex": 'title "actual-title" != "expected-title"',
             },
             {
-                "response": Response(data, **status_content),
-                "assert_params": [data["title"]],
-                "expected_regex": '"detail" is in the response',
+                "response": ProblemResponse("actual-title"),
+                "assert_params": ["actual-title", "expected-detail"],
+                "expected_regex": '"detail" not found in ',
             },
             {
-                "response": Response({"title": "title"}, **status_content),
-                "assert_params": ["title", "detail"],
+                "response": ProblemResponse("actual-title", "actual-detail"),
+                "assert_params": ["actual-title", "expected-detail"],
+                "expected_regex": '"expected-detail" did not match '
+                '"actual-detail"',
+            },
+            {
+                "response": ProblemResponse("actual-title"),
+                "assert_params": ["actual-title", "expected-detail"],
                 "expected_regex": '"detail" not found in response',
-            },
-            {
-                "response": Response(data, **status_content),
-                "assert_params": [data["title"], "two"],
-                "expected_regex": "Detail regexp",
             },
         ]
 
@@ -407,6 +400,23 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
                 with self.assertRaisesRegex(
                     self.failureException, param["expected_regex"]
                 ):
+                    response = param["response"]
+                    self._process_json_response(response)
+
                     self.assertResponseProblem(
-                        param["response"], *param["assert_params"]
+                        response, *param["assert_params"]
                     )
+
+    @staticmethod
+    def _process_json_response(response):
+        """
+        Simulate part of what Django does when returning responses.
+
+        It adds a new method (json()) returning json.loads(response.content).
+        If response.content_type exist assign it to
+        response.headers["Content-Type"].
+        """
+        response.json = lambda: json.loads(response.content)
+
+        if content_type := getattr(response, "content_type", False):
+            response.headers["Content-Type"] = content_type

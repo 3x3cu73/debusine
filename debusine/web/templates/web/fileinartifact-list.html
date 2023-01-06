@@ -1,0 +1,80 @@
+{% extends "web/_base.html" %}
+{% block title %}Files in artifact {{ artifact_id }}
+{% endblock %}
+
+{% block body %}
+    <h1>Files in artifact {{ artifact_id }}</h1>
+    Download: <a href="{{ download_artifact_url }}">artifact</a>
+    {% if download_directory_url %}
+         || <a href="{{ download_directory_url }}">current directory</a>
+    {% endif %}
+    <p>
+        Subdirectory: {{ subdirectory|default:"/" }}
+    </p>
+    <style>
+        table {
+            border-spacing: 3px;
+        }
+
+        td {
+            padding: 0 15px;
+        }
+    </style>
+
+    {% if object_list %}
+        <table>
+            <tr>
+                <th>Name</th>
+                <th>Size (bytes)</th>
+                <th>Hash ({{ hash_algorithm }})</th>
+            </tr>
+            <tr>
+                <th colspan="4">
+                    <hr>
+                </th>
+            </tr>
+            {% for fileinartifact in object_list %}
+                <tr>
+                    <td>
+                        <a href="{% url "download_artifacts:path" artifact_id=artifact_id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
+                    </td>
+                    <td>
+                        {{ fileinartifact.size }}
+                    </td>
+                    <td>
+                        <code>
+                            {{ fileinartifact.hash }}
+                        </code>
+                    </td>
+                </tr>
+            {% endfor %}
+            <tr>
+                <th colspan="4">
+                    <hr>
+                </th>
+            </tr>
+        </table>
+    {% else %}
+        <p>
+            The artifact does not have any files.
+        </p>
+    {% endif %}
+    <div class="pagination">
+    <span class="step-links">
+        {% if page_obj.has_previous %}
+            <a href="?page=1">&laquo; first</a>
+            <a href="?page={{ page_obj.previous_page_number }}">previous</a>
+        {% endif %}
+
+        <span class="current">
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}.
+        </span>
+
+        {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}">next</a>
+            <a href="?page={{ page_obj.paginator.num_pages }}">last &raquo;</a>
+        {% endif %}
+    </span>
+    </div>
+    <br>
+{% endblock %}

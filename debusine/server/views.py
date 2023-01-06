@@ -14,13 +14,21 @@ import mmap
 import tempfile
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import FileResponse, StreamingHttpResponse
+from django.db.models.functions import Lower
+from django.http import (
+    FileResponse,
+    JsonResponse,
+    StreamingHttpResponse,
+)
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
+from django.views.generic import ListView
 
 from rest_framework import status, views
 from rest_framework.parsers import BaseParser
@@ -55,7 +63,7 @@ from debusine.utils import parse_content_range_header, parse_range_header
 logger = logging.getLogger(__name__)
 
 
-class ProblemResponse(Response):
+class ProblemResponse(JsonResponse):
     """
     Holds a title and other optional fields to return problems to the client.
 
@@ -86,7 +94,7 @@ class ProblemResponse(Response):
             data["validation_errors"] = validation_errors
 
         super().__init__(
-            data, status_code, content_type="application/problem+json"
+            data, status=status_code, content_type="application/problem+json"
         )
 
 
@@ -657,13 +665,43 @@ def _get_file_in_artifact_or_raise_value_error(
     return file_in_artifact
 
 
-class DownloadPathView(views.APIView):
+class ValidatePermissionsMixin:
+    """Mixin implementing check_permissions for the Views."""
+
+    def check_permissions(self):
+        """
+        Raise PermissionDenied() if one permission does not allow access.
+
+        Same approach as Django REST ApiView methods: if no permissions:
+        it is allowed. If any class denies access raises PermissionDenied().
+
+        See rest_framework/views.py ApiView.check_permissions.
+        """
+        for permission_class in self.permission_classes:
+            permission = permission_class()
+            if not permission.has_permission(self.request, None):
+                raise PermissionDenied()
+
+
+class DownloadPathView(ValidatePermissionsMixin, ListView):
     """View to download an artifact (in .tar.gz or list its files)."""
+
+    model = FileInArtifact
+    template_name = "web/fileinartifact-list.html"
+    ordering = ["path"]
+    paginate_by = 50
 
     permission_classes = [IsTokenAuthenticated]
 
+    def __init__(self, *args, **kwargs):
+        """Initialize object."""
+        self._subdirectory: Optional[str] = None
+        super().__init__(*args, **kwargs)
+
     def get(self, request, artifact_id: int, path=None):
         """Download files from the artifact in .tar.gz."""
+        self.check_permissions()
+
         archive = request.GET.get("archive", None)
         original_path = path
 
@@ -682,7 +720,7 @@ class DownloadPathView(views.APIView):
 
         if path is None:
             # List files or download .tar.gz of the whole artifact
-            return self._get_directory(artifact, path)
+            return self._get_directory(artifact, path, archive)
 
         try:
             # Try to return a file
@@ -692,12 +730,13 @@ class DownloadPathView(views.APIView):
             # No file exist
             pass
 
+        self._subdirectory = path + "/"
         # Try to return a .tar.gz / list of files for the directory
         directory_exists = artifact.fileinartifact_set.filter(
-            path__startswith=path
+            path__startswith=self._subdirectory
         ).exists()
         if directory_exists:
-            return self._get_directory(artifact, path)
+            return self._get_directory(artifact, path, archive)
 
         # Neither a file nor directory existed, HTTP 404
         return ProblemResponse(
@@ -706,7 +745,20 @@ class DownloadPathView(views.APIView):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def _get_directory(self, artifact: Artifact, subdirectory: Optional[str]):
+    def _get_directory(
+        self,
+        artifact: Artifact,
+        subdirectory: Optional[str],
+        archive: Optional[str],
+    ):
+        if archive == "tar.gz":
+            return self._get_directory_tar_gz(artifact, subdirectory)
+        else:
+            return super().get(self.request, self.args, self.kwargs)
+
+    def _get_directory_tar_gz(
+        self, artifact: Artifact, subdirectory: Optional[str]
+    ):
         # Currently due to https://code.djangoproject.com/ticket/33735
         # the .tar.gz file is kept in memory by Django (asgi) and the
         # first byte to be sent to the client happens when the .tar.gz has
@@ -789,3 +841,101 @@ class DownloadPathView(views.APIView):
         response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
 
         return response
+
+    def get_queryset(self) -> List[dict]:
+        """Return list containing only files/dirs for self._subdirectory."""
+        qs = (
+            super()
+            .get_queryset()
+            .filter(artifact_id=self.kwargs["artifact_id"])
+            .select_related("file")
+            .order_by(Lower("path"))
+        )
+
+        if self._subdirectory is not None:
+            qs = qs.filter(path__startswith=self._subdirectory)
+            subdirectory_level = self._subdirectory.count("/")
+        else:
+            subdirectory_level = 0
+
+        added_subdirectories = set()
+
+        files_dirs = []
+
+        if self._subdirectory is not None:
+            # Add link to the parent directory
+            files_dirs.append(
+                {
+                    "path": self._subdirectory + "..",
+                    "name": "..",
+                    "size": "-",
+                    "hash": "-",
+                }
+            )
+
+        for fileinartifact_obj in qs:
+            if fileinartifact_obj.path.count("/") == subdirectory_level:
+                # File is in the directory that is being listed (not in a
+                # subdirectory) of the directory that is being listed
+                fileinartifact = {
+                    "path": fileinartifact_obj.path,
+                    "name": Path(fileinartifact_obj.path).name,
+                    "size": fileinartifact_obj.file.size,
+                    "hash": fileinartifact_obj.file.hash_digest.hex(),
+                }
+
+                files_dirs.append(fileinartifact)
+                continue
+
+            # This is a file in a subdirectory of the one being listed.
+            # If the directory where the file is has not been added: add it
+            split_subdirectory = fileinartifact_obj.path.split("/")
+            subdirectory_name = split_subdirectory[subdirectory_level]
+
+            if subdirectory_name not in added_subdirectories:
+                if self._subdirectory is None:
+                    path = subdirectory_name
+                else:
+                    path = self._subdirectory + subdirectory_name
+
+                fileinartifact = {
+                    "path": path,
+                    "name": subdirectory_name + "/",
+                    "size": "-",
+                    "hash": "-",
+                }
+
+                files_dirs.append(fileinartifact)
+                added_subdirectories.add(subdirectory_name)
+
+        return files_dirs
+
+    def get_context_data(self, *args, **kwargs):
+        """Return context for this view."""
+        context = super().get_context_data(*args, **kwargs)
+        artifact_id = self.kwargs["artifact_id"]
+        context["artifact_id"] = artifact_id
+        context["hash_algorithm"] = File.current_hash_algorithm
+        context["subdirectory"] = self._subdirectory
+
+        context["download_artifact_url"] = (
+            reverse(
+                "download_artifacts:artifact",
+                kwargs={"artifact_id": artifact_id},
+            )
+            + "?archive=tar.gz"
+        )
+
+        if self._subdirectory is not None:
+            context["download_directory_url"] = (
+                reverse(
+                    "download_artifacts:path",
+                    kwargs={
+                        "artifact_id": artifact_id,
+                        "path": self._subdirectory.rstrip("/"),
+                    },
+                )
+                + "?archive=tar.gz"
+            )
+
+        return context

@@ -283,7 +283,7 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
         # Debusine, at a later point, might copy a file into the store.
         # Let's test that the file is overwritten correctly
         fileobj_temp = File()
-        fileobj_temp.hash = _calculate_hash_from_data(contents)
+        fileobj_temp.hash_digest = _calculate_hash_from_data(contents)
         fileobj_temp.size = len(contents)
         fileobj_temp_path = self.file_store.get_local_path(fileobj_temp)
         fileobj_temp_path.parent.mkdir(parents=True, exist_ok=True)

@@ -509,11 +509,11 @@ class File(models.Model):
     modifying this class without changing the users of this class.
     """
 
-    _current_hash_algorithm = "sha256"
+    current_hash_algorithm = "sha256"
 
     sha256 = models.BinaryField(
-        max_length=hashlib.new(_current_hash_algorithm).digest_size / 8,
-        help_text=f"{_current_hash_algorithm} of the file",
+        max_length=hashlib.new(current_hash_algorithm).digest_size / 8,
+        help_text=f"{current_hash_algorithm} of the file",
     )
     size = models.PositiveBigIntegerField(help_text="Size in bytes of the file")
 
@@ -531,7 +531,7 @@ class File(models.Model):
         """Return basic information of File."""
         return (
             f"id: {self.id} "
-            f"{self._current_hash_algorithm}: {self.hash_digest.hex()} "
+            f"{self.current_hash_algorithm}: {self.hash_digest.hex()} "
             f"size: {self.size}"
         )
 
@@ -540,7 +540,7 @@ class File(models.Model):
         """Return a File with the fields."""
         file, created = File.objects.get_or_create(
             **{
-                File._current_hash_algorithm: cls.calculate_hash(local_path),
+                File.current_hash_algorithm: cls.calculate_hash(local_path),
                 "size": os.stat(local_path).st_size,
             }
         )
@@ -554,22 +554,22 @@ class File(models.Model):
         Use this property instead of the field to allow the algorithm
         to be changed in the future.
         """
-        return getattr(self, self._current_hash_algorithm)
+        return getattr(self, self.current_hash_algorithm)
 
     @hash_digest.setter
     def hash_digest(self, value) -> None:
-        setattr(self, self._current_hash_algorithm, value)
+        setattr(self, self.current_hash_algorithm, value)
 
     @classmethod
     def calculate_hash(cls, file_path: Path) -> bytes:
         """Return hash for the file."""
-        return calculate_hash(file_path, cls._current_hash_algorithm)
+        return calculate_hash(file_path, cls.current_hash_algorithm)
 
     @classmethod
     def get_or_create(cls, *, hash_digest, size):
         """Call File.objects.get_or_create with the correct parameters."""
         return cls.objects.get_or_create(
-            **{cls._current_hash_algorithm: hash_digest, "size": size}
+            **{cls.current_hash_algorithm: hash_digest, "size": size}
         )
 
 
