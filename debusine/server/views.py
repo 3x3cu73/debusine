@@ -683,6 +683,21 @@ class ValidatePermissionsMixin:
                 raise PermissionDenied()
 
 
+class ArtifactInPublicWorkspace(BasePermission):
+    """Allows access for Artifacts with public workspace."""
+
+    def has_permission(self, request, view):  # noqa: U100
+        """Return True if request's artifact's workspace is public."""
+        artifact_id = request.resolver_match.kwargs.get("artifact_id")
+
+        try:
+            artifact = Artifact.objects.get(id=artifact_id)
+        except Artifact.DoesNotExist:
+            return False
+
+        return artifact.workspace.public
+
+
 class DownloadPathView(ValidatePermissionsMixin, ListView):
     """View to download an artifact (in .tar.gz or list its files)."""
 
@@ -691,7 +706,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
     ordering = ["path"]
     paginate_by = 50
 
-    permission_classes = [IsTokenAuthenticated]
+    permission_classes = [IsTokenAuthenticated | ArtifactInPublicWorkspace]
 
     def __init__(self, *args, **kwargs):
         """Initialize object."""

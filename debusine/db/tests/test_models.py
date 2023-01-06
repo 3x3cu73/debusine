@@ -1065,6 +1065,7 @@ class WorkspaceTests(FileHelpersMixin, TestCase):
         workspace = Workspace(name=name, default_file_store=FileStore.default())
 
         self.assertEqual(workspace.name, name)
+        self.assertFalse(workspace.public)
 
         workspace.clean_fields()
         workspace.save()

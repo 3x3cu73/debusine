@@ -672,6 +672,7 @@ class Workspace(models.Model):
     other_file_stores = models.ManyToManyField(
         FileStore, related_name="other_workspaces"
     )
+    public = models.BooleanField(default=False)
 
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """Return True if fileobj is in any store available for Workspace."""

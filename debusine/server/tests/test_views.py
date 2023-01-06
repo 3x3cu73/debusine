@@ -25,7 +25,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.datetime_safe import datetime
 
@@ -53,6 +53,7 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
 )
 from debusine.server.views import (
+    ArtifactInPublicWorkspace,
     DownloadPathView,
     GetNextWorkRequestView,
     IsTokenAuthenticated,
@@ -955,6 +956,49 @@ class IsTokenAuthenticatedTests(TestCase, TestHelpersMixin):
         )
 
 
+class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):
+    """Tests for ArtifactInPublicWorkspace class."""
+
+    def setUp(self):
+        """Initialise object."""
+        self.artifact, _ = self.create_artifact(paths=[])
+        self.artifact_in_public_workspace = ArtifactInPublicWorkspace()
+        self.request = HttpRequest()
+
+    def test_permission_granted_public_workspace(self):
+        """Permission granted: artifact is in a public workspace."""
+        self.request.resolver_match = ResolverMatch(
+            func=None, args=[], kwargs={"artifact_id": self.artifact.id}
+        )
+        workspace = self.artifact.workspace
+        workspace.public = True
+        workspace.save()
+
+        self.assertTrue(
+            self.artifact_in_public_workspace.has_permission(self.request, None)
+        )
+
+    def test_permission_denied_artifact_does_not_exist(self):
+        """Permission denied: artifact does not exist."""
+        self.request.resolver_match = ResolverMatch(
+            func=None, args=[], kwargs={"artifact_id": 0}
+        )
+        self.assertFalse(
+            self.artifact_in_public_workspace.has_permission(self.request, None)
+        )
+
+    def test_permission_denied_private_workspace(self):
+        """Permission denied: artifact's workspace is private."""
+        self.assertFalse(self.artifact.workspace.public)
+
+        self.request.resolver_match = ResolverMatch(
+            func=None, args=[], kwargs={"artifact_id": self.artifact.id}
+        )
+        self.assertFalse(
+            self.artifact_in_public_workspace.has_permission(self.request, None)
+        )
+
+
 class UploadFileViewTests(TestHelpersMixin, TestCase):
     """Tests for UploadFileView class."""
 
@@ -1632,6 +1676,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         range_header=None,
         artifact_id=None,
         path_file=None,
+        include_token: bool = True,
     ) -> Response:
         """
         Download file specified in the parameters.
@@ -1653,6 +1698,9 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         if path_file is None:
             path_file = self.path_in_artifact
 
+        if include_token:
+            headers["HTTP_TOKEN"] = self.token
+
         return self.client.get(
             reverse(
                 "download_artifacts:path",
@@ -1661,7 +1709,6 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
                     "path": path_file,
                 },
             ),
-            HTTP_TOKEN=self.token,
             **headers,
         )
 
@@ -1691,15 +1738,25 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             b"".join(response.streaming_content), response_contents
         )
 
-    def test_check_permissions(self):
-        """Only authenticated requests are processed by the view."""
-        response = self.client.get(
-            reverse(
-                "download_artifacts:path",
-                kwargs={"artifact_id": 1, "path": "test"},
-            )
-        )
+    def test_check_permissions_denied(self):
+        """Permission denied: not a valid token nor a public workspace."""
+        response = self.get_file(include_token=False)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_check_permissions_valid_token_allowed(self):
+        """Permission granted: valid token."""
+        response = self.get_file()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_permissions_public_workspace(self):
+        """Permission granted: without a token but it is a public workspace."""
+        workspace = self.artifact.workspace
+        workspace.public = True
+        workspace.save()
+
+        response = self.get_file(include_token=False)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_get_file(self):
         """Get return the file."""
