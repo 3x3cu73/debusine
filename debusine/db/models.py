@@ -798,3 +798,32 @@ class FileUpload(models.Model):
     def __str__(self):
         """Return basic information."""
         return f"{self.id}"
+
+
+class ArtifactRelation(models.Model):
+    """Model relations between artifacts."""
+
+    class Relations(models.TextChoices):
+        EXTENDS = "extends", _("Extends")
+        RELATES_TO = "relates-to", _("Relates to")
+        BUILT_USING = "built-using", _("Built using")
+
+    artifact = models.ForeignKey(
+        Artifact, on_delete=models.PROTECT, related_name="relations"
+    )
+    target = models.ForeignKey(
+        Artifact, on_delete=models.PROTECT, related_name="targeted_by"
+    )
+    type = models.CharField(max_length=11)
+
+    def __str__(self):
+        """Return str for the object."""
+        return f"{self.artifact.id} {self.type} {self.target.id}"
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["artifact", "target", "type"],
+                name="ArtifactRelations_must_be_unique",
+            )
+        ]

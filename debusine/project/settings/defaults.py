@@ -211,6 +211,8 @@ PAGE_CLASS = 'DEFAULT_PAGINATION_CLASS'
 REST_FRAMEWORK = {
     PAGE_CLASS: 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
+    "EXCEPTION_HANDLER": "debusine.server.exceptions."
+    "debusine_exception_handler",
 }
 
 # Password validation

@@ -281,6 +281,16 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(artifact.fileinartifact_set.all().count(), 0)
 
+    def test_create_artifact_raise_value_error(self):
+        """create_artifact() raise ValueError: incompatible options."""
+        with self.assertRaisesRegex(
+            ValueError,
+            "^skip_add_files_in_store must be False if create_files is False$",
+        ):
+            self.create_artifact(
+                create_files=False, skip_add_files_in_store=True
+            )
+
     def test_assertLogsContains_log_found(self):
         """assertLogsContains() does not raise self.failureException."""
         with self.assertLogsContains('required-log') as logs:

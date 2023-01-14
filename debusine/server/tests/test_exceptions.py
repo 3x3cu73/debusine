@@ -1,0 +1,76 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Tests for exceptions."""
+import json
+from unittest import mock
+from unittest.mock import MagicMock
+
+from django.test import TestCase
+
+from rest_framework import status
+
+from debusine.server.exceptions import debusine_exception_handler
+from debusine.test import TestHelpersMixin
+
+
+class DebusineExceptionHandler(TestHelpersMixin, TestCase):
+    """Tests for debusine_exception_handler."""
+
+    def patch_exception_handler(self, return_value):
+        """django_rest exception_handler() return return_value."""
+        exception_handler_patcher = mock.patch(
+            "debusine.server.exceptions.exception_handler"
+        )
+        exception_handler_mocked = exception_handler_patcher.start()
+        exception_handler_mocked.return_value = return_value
+        self.addCleanup(exception_handler_patcher.stop)
+
+    def test_return_exception_handler_status_code(self):
+        """debusine_exception_handler() return status_code from rest()."""
+        expected_status_code = status.HTTP_418_IM_A_TEAPOT
+
+        self.patch_exception_handler(
+            MagicMock(status_code=expected_status_code)
+        )
+
+        response = debusine_exception_handler(None, None)
+
+        self.assertEqual(response.status_code, expected_status_code)
+
+    def test_return_detail_from_exc(self):
+        """debusine_exception_handler() return detail from exception."""
+        expected_detail = "This is the detail"
+
+        exc_mock = MagicMock(detail=expected_detail)
+
+        response = debusine_exception_handler(exc_mock, None)
+
+        content = json.loads(response.content)
+
+        self.assertEqual(content["title"], "Error")
+        self.assertEqual(content["detail"], expected_detail)
+
+    def test_return_400_status_code(self):
+        """debusine_exception_handler() return default HTTP 400 status code."""
+        self.patch_exception_handler(None)
+
+        response = debusine_exception_handler(None, None)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_does_not_return_detail(self):
+        """debusine_exception_handler does not return detail."""
+        self.patch_exception_handler(None)
+
+        response = debusine_exception_handler(None, None)
+
+        content = json.loads(response.content)
+
+        self.assertNotIn("detail", content)

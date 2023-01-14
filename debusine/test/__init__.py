@@ -214,7 +214,7 @@ class BaseTestHelpersMixin:
         if detail_pattern is not None:
             self.assertIn("detail", data, '"detail" not found in response')
 
-            response_detail = data["detail"]
+            response_detail = str(data["detail"])
             self.assertRegex(
                 response_detail,
                 detail_pattern,

@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     File,
     FileInArtifact,
     FileInStore,
@@ -34,6 +35,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
+from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import data_generator
 
@@ -519,7 +521,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
 
-class FileHelpersMixin:
+class FileHelpersMixin(TestHelpersMixin):
     """Helper methods for File model related tests."""
 
     def create_file_upload(self):
@@ -529,17 +531,12 @@ class FileHelpersMixin:
         Create the workspace, artifact, file and file_in_artifact associated
         to the file_upload object.
         """
-        workspace = Workspace.objects.get(name="System")
-        artifact = Artifact.objects.create(category="test", workspace=workspace)
-
-        data = next(data_generator(100))
-
-        file, _ = File.get_or_create(
-            hash_digest=_calculate_hash_from_data(data), size=len(data)
+        artifact, _ = self.create_artifact(
+            paths=["README"], create_files=True, skip_add_files_in_store=True
         )
-        file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, path="README", file=file
-        )
+
+        file_in_artifact = artifact.fileinartifact_set.first()
+
         file_upload = FileUpload.objects.create(
             file_in_artifact=file_in_artifact,
             path="temp_file_aaaa",
@@ -991,16 +988,8 @@ class ArtifactTests(TestCase):
         )
 
 
-class FileInArtifactTests(FileHelpersMixin, TestCase):
+class FileInArtifactTests(FileHelpersMixin, TestHelpersMixin, TestCase):
     """Tests for the FileInArtifact class."""
-
-    @staticmethod
-    def create_artifact() -> Artifact:
-        """Return Artifact object to be used in tests."""
-        workspace = Workspace.objects.create_with_name(name="test")
-        return Artifact.objects.create(
-            category="sample-artifact", workspace=workspace
-        )
 
     def create_file_in_artifact(
         self, fileobj: File = None, artifact: Artifact = None, path=None
@@ -1010,7 +999,7 @@ class FileInArtifactTests(FileHelpersMixin, TestCase):
             fileobj = self.create_file()
 
         if artifact is None:
-            artifact = self.create_artifact()
+            artifact, _ = self.create_artifact()
 
         if path is None:
             path = "/usr/bin/test"
@@ -1021,7 +1010,7 @@ class FileInArtifactTests(FileHelpersMixin, TestCase):
 
     def test_artifact_path_unique_constraint(self):
         """Test two FileInArtifact cannot have the same artifact and path."""
-        artifact = self.create_artifact()
+        artifact, _ = self.create_artifact()
 
         file1 = self.create_file(b"contents1")
         file2 = self.create_file(b"contents2")
@@ -1221,3 +1210,24 @@ class FileUploadTests(FileHelpersMixin, TestCase):
     def test_str(self):
         """Test __str__."""
         self.assertEqual(self.file_upload.__str__(), f"{self.file_upload.id}")
+
+
+class ArtifactRelationTests(FileInArtifactTests, TestCase):
+    """Implement ArtifactRelation tests."""
+
+    def test_str(self):
+        """Assert __str__ return expected value."""
+        artifact_1, _ = self.create_artifact()
+        artifact_2 = Artifact.objects.create(
+            workspace=artifact_1.workspace, category=artifact_1.category
+        )
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=artifact_1,
+            target=artifact_2,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+        self.assertEqual(
+            str(artifact_relation),
+            f"{artifact_1.id} {ArtifactRelation.Relations.RELATES_TO} "
+            f"{artifact_2.id}",
+        )

@@ -8,7 +8,7 @@
 #  contained in the LICENSE file.
 """Common test-helper code involving django usage."""
 import asyncio
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 from unittest.util import safe_repr
 
 from asgiref.sync import async_to_sync
@@ -23,6 +23,7 @@ from debusine.db.models import (
     Token,
     Workspace,
 )
+from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
 from debusine.server.file_store.local import LocalFileStore
 from debusine.test.utils import data_generator
@@ -68,30 +69,40 @@ class DatabaseHelpersMixin:
 
     def create_artifact(
         self,
-        paths: list[str],
+        paths: Optional[list[str]] = None,
         files_size: int = 100,
         *,
         create_files: bool = False,
+        skip_add_files_in_store: bool = False,
     ) -> Tuple[Artifact, Dict[str, bytes]]:
         """
-        Set up different class member variables related to artifact-files.
+        Create an artifact and return tuple with the artifact and files data.
 
         :param paths: list of paths to create (will contain random data)
         :param files_size: size of the test data
         :param create_files: create a file and add it into the LocalFileStore
+        :param skip_add_files_in_store: do not add the files in the store
+          (only create the File object in the database)
 
         This method return a tuple:
         - artifact: Artifact
         - files_contents: Dict[str, bytes] (paths and test data)
         """
+        if skip_add_files_in_store and not create_files:
+            raise ValueError(
+                "skip_add_files_in_store must be False if create_files is False"
+            )
+
         workspace = Workspace.objects.get(name="System")
         artifact = Artifact.objects.create(category="test", workspace=workspace)
 
         data_gen = data_generator(files_size)
 
         files_contents = {}
-        for path in paths:
-            files_contents[path] = next(data_gen)
+
+        if paths is not None:
+            for path in paths:
+                files_contents[path] = next(data_gen)
 
         if create_files:
             local_file_store = LocalFileStore(
@@ -99,7 +110,14 @@ class DatabaseHelpersMixin:
             )
 
             for path, data in files_contents.items():
-                fileobj = self.create_file_in_store(local_file_store, data)
+                if skip_add_files_in_store:
+                    fileobj, _ = File.get_or_create(
+                        hash_digest=_calculate_hash_from_data(data),
+                        size=len(data),
+                    )
+                else:
+                    fileobj = self.create_file_in_store(local_file_store, data)
+
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=fileobj
                 )

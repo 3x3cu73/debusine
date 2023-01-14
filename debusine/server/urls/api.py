@@ -12,6 +12,7 @@
 from django.urls import path
 
 from debusine.server.views import (
+    ArtifactRelationsView,
     ArtifactView,
     GetNextWorkRequestView,
     RegisterView,
@@ -60,5 +61,15 @@ urlpatterns = [
         '1.0/worker/dynamic-metadata/',
         UpdateWorkerDynamicMetadataView.as_view(),
         name='worker-dynamic-metadata',
+    ),
+    path(
+        "1.0/artifact-relation/",
+        ArtifactRelationsView.as_view(),
+        name="artifact-relation-list",
+    ),
+    path(
+        "1.0/artifact-relation/<int:pk>/",
+        ArtifactRelationsView.as_view(),
+        name="artifact-relation-detail",
     ),
 ]

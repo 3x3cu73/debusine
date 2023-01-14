@@ -9,6 +9,7 @@
 
 """Views for the server application."""
 import binascii
+import copy
 import logging
 import mmap
 import tempfile
@@ -31,12 +32,14 @@ from django.utils import timezone
 from django.views.generic import ListView
 
 from rest_framework import status, views
-from rest_framework.parsers import BaseParser
+from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
+from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     File,
     FileInArtifact,
     FileInStore,
@@ -50,6 +53,7 @@ from debusine.db.models import (
 from debusine.server.file_store.local import LocalFileStore
 from debusine.server.scheduler import schedule
 from debusine.server.serializers import (
+    ArtifactRelationResponseSerializer,
     ArtifactSerializer,
     ArtifactSerializerResponse,
     WorkRequestCompletedSerializer,
@@ -954,3 +958,73 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
             )
 
         return context
+
+
+class GetOrCreateAPIView(CreateAPIView):
+    """Class to create a new object (return 201 created) or return 200."""
+
+    def create(self, request, *args, **kwargs):
+        """
+        Return the object with HTTP 201 (created) or HTTP 200 (already existed).
+
+        It is a modification of CreateAPIView.create().
+
+        The default behaviour in rest_framework when an object cannot be
+        inserted because it already exists is to return HTTP 400. In
+        GetOrCreateApiView it returns HTTP 200 and the client knows that
+        the object that wanted to create was already in the database.
+        """
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            obj = serializer.Meta.model.objects.get(**serializer.validated_data)
+            response_status = status.HTTP_200_OK
+            pk = obj.pk
+        except serializer.Meta.model.DoesNotExist:
+            self.perform_create(serializer)
+            response_status = status.HTTP_201_CREATED
+            pk = serializer.instance.pk
+
+        headers = self.get_success_headers(serializer.data)
+
+        response_data = copy.deepcopy(serializer.data)
+        response_data["id"] = pk
+
+        return Response(response_data, status=response_status, headers=headers)
+
+
+class ArtifactRelationsView(GetOrCreateAPIView, DestroyAPIView, ListAPIView):
+    """Return, create and delete relations between artifacts."""
+
+    serializer_class = ArtifactRelationResponseSerializer
+    parser_classes = [JSONParser]
+    pagination_class = None
+    queryset = ArtifactRelation.objects
+
+    def get(self, request, *args, **kwargs):
+        """Return list of ArtifactRelations for artifact or target_artifact."""
+        artifact_id = request.GET.get("artifact", None)
+        target_artifact_id = request.GET.get("target_artifact", None)
+
+        if artifact_id is not None:
+            filter_kwargs = {"artifact_id": artifact_id}
+            required_artifact_id = artifact_id
+        elif target_artifact_id is not None:
+            filter_kwargs = {"target_id": target_artifact_id}
+            required_artifact_id = target_artifact_id
+        else:
+            return ProblemResponse(
+                '"artifact" or "target_artifact" parameter are mandatory'
+            )
+        try:
+            Artifact.objects.get(id=required_artifact_id)
+        except Artifact.DoesNotExist:
+            return ProblemResponse(
+                f"Artifact {required_artifact_id} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        self.queryset = ArtifactRelation.objects.filter(**filter_kwargs)
+
+        return super().get(request, *args, **kwargs)

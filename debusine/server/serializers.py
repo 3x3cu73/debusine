@@ -11,7 +11,7 @@
 
 from rest_framework import serializers
 
-from debusine.db.models import WorkRequest
+from debusine.db.models import ArtifactRelation, WorkRequest
 
 
 class WorkRequestSerializer(serializers.ModelSerializer):
@@ -107,3 +107,13 @@ class ArtifactSerializerResponse(serializers.Serializer):
     files_to_upload = serializers.ListField(
         child=serializers.CharField(max_length=255)
     )
+
+
+class ArtifactRelationResponseSerializer(serializers.ModelSerializer):
+    """Serializer for relations between artifacts."""
+
+    media_type = "application/json"
+
+    class Meta:
+        model = ArtifactRelation
+        fields = ["id", "artifact", "target", "type"]

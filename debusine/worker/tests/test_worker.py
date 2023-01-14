@@ -1061,7 +1061,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     @unittest_run_loop
     async def test_sleep(self):
-        """Worker._sleep calls asyncio.sleep."""
+        """Worker._tenacity_sleep calls asyncio.sleep."""
         patched = mock.patch('asyncio.sleep')
         mocked = patched.start()
         self.addCleanup(patched.stop)

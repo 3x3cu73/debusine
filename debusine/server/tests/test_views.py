@@ -28,15 +28,18 @@ from django.test import TestCase
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.datetime_safe import datetime
+from django.utils.http import urlencode
 
 import pytz
 
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework.test import APIClient
 
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     File,
     FileInArtifact,
     FileInStore,
@@ -299,7 +302,10 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         response = self.client.get(reverse('api:work-request-get-next'))
         self.assertEqual(
             response.json(),
-            {'detail': 'Authentication credentials were not provided.'},
+            {
+                "title": "Error",
+                "detail": "Authentication credentials were not provided.",
+            },
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
@@ -2170,3 +2176,302 @@ class ValidatePermissionsMixinTests(TestCase):
         self.permissions_mixin.permission_classes.append(AllowedPermission)
 
         self.permissions_mixin.check_permissions()
+
+
+class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
+    """Tests for ArtifactRelationsView class."""
+
+    def setUp(self):
+        """Initialize object."""
+        workspace = Workspace.objects.get(name="System")
+        self.artifact = Artifact.objects.create(
+            category="test", workspace=workspace
+        )
+        self.artifact_target = Artifact.objects.create(
+            category="test", workspace=workspace
+        )
+        self.client = APIClient()
+
+    @staticmethod
+    def request_relations(
+        method,
+        *,
+        artifact_id: Optional[int],
+        target_artifact_id: Optional[int],
+        body: Optional[dict] = None,
+    ):
+        """
+        Call method with reverse("api:artifact-relation-list").
+
+        :param method: method to call (usually self.client.get/post/delete)
+        :param artifact_id: used to create the URL (passed as artifact_id)
+        :param target_artifact_id:
+        :param body: if not None passed as method's data argument and
+          make content_type="application/json".
+        """
+        params = {}
+        if artifact_id is not None:
+            params["artifact"] = artifact_id
+
+        if target_artifact_id is not None:
+            params["target_artifact"] = target_artifact_id
+
+        post_kwargs = {}
+        post_args = []
+        if body is not None:
+            post_kwargs["format"] = "json"
+            post_args.append(body)
+
+        query_string = urlencode(params)
+
+        return method(
+            reverse(
+                "api:artifact-relation-list",
+            )
+            + f"?{query_string}",
+            *post_args,
+            **post_kwargs,
+        )
+
+    def get_relations(
+        self,
+        *,
+        artifact_id: Optional[int] = None,
+        target_artifact_id: Optional[int] = None,
+    ):
+        """
+        Make an HTTP GET request to api:artifact-relation-list URL.
+
+        :param artifact_id: used in query parameter "artifact"
+        :param target_artifact_id: used in query parameter "target_artifact"
+        """
+        return self.request_relations(
+            self.client.get,
+            artifact_id=artifact_id,
+            target_artifact_id=target_artifact_id,
+        )
+
+    def post_relation(self, body=None):
+        """
+        Make an HTTP POST request to api:artifact-relation-list URL.
+
+        :param body: body of the request
+        """
+        return self.request_relations(
+            self.client.post,
+            artifact_id=None,
+            target_artifact_id=None,
+            body=body,
+        )
+
+    def delete_relation(self, artifact_relation_id: int):
+        """Make an HTTP DELETE request to api:artifact-relation-detail URL."""
+        return self.client.delete(
+            reverse(
+                "api:artifact-relation-detail",
+                kwargs={"pk": artifact_relation_id},
+            )
+        )
+
+    def test_get_return_404_artifact_not_found(self):
+        """Get relations for a non-existing artifact: return 404."""
+        artifact_id = 0
+        response = self.get_relations(artifact_id=artifact_id)
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {artifact_id} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_return_404_target_artifact_not_found(self):
+        """Get target relations for a non-existing artifact: return 404."""
+        artifact_id = 0
+        response = self.get_relations(target_artifact_id=artifact_id)
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {artifact_id} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_return_400_mandatory_parameters_missing(self):
+        """Get relations: fails because missing mandatory parameters."""
+        response = self.get_relations()
+
+        self.assertResponseProblem(
+            response, '"artifact" or "target_artifact" parameter are mandatory'
+        )
+
+    def create_relations(self):
+        """Create two relations to be used in the tests."""
+        ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.BUILT_USING,
+        )
+        ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+
+    def test_get_200_target_artifact_relations(self):
+        """Get return target artifact relations."""
+        self.create_relations()
+
+        another_artifact = Artifact.objects.create(
+            category=self.artifact.category, workspace=self.artifact.workspace
+        )
+        ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=another_artifact,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+
+        response = self.get_relations(
+            target_artifact_id=self.artifact_target.id
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertEqual(
+            len(response.json()), self.artifact_target.targeted_by.count()
+        )
+
+        for artifact_relation in response.json():
+            ArtifactRelation.objects.get(
+                artifact_id=artifact_relation["artifact"],
+                target_id=artifact_relation["target"],
+                type=artifact_relation["type"],
+            )
+
+    def test_get_200_artifact_relations(self):
+        """Get return artifact relations."""
+        self.create_relations()
+
+        response = self.get_relations(artifact_id=self.artifact.id)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertEqual(
+            len(response.json()), ArtifactRelation.objects.all().count()
+        )
+
+        for artifact_relation in response.json():
+            ArtifactRelation.objects.get(
+                artifact_id=self.artifact.id,
+                target_id=artifact_relation["target"],
+                type=artifact_relation["type"],
+            )
+
+    def test_post_400_artifact_id_does_not_exist(self):
+        """Post the relations for a non-existing artifact: return 400."""
+        artifact_id = 0
+        artifact_relation = {
+            "artifact": artifact_id,
+            "target": self.artifact.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(body=artifact_relation)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Invalid pk",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_post_400_cannot_deserialize(self):
+        """Add a new relation for an artifact: HTTP 400 cannot deserialize."""
+        response = self.post_relation(body={"foo": "bar"})
+
+        self.assertResponseProblem(
+            response, title="Error", detail_pattern="This field is required"
+        )
+
+    def test_post_201_created(self):
+        """Add a new relation for an artifact."""
+        self.assertEqual(self.artifact.relations.all().count(), 0)
+        relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(body=relation)
+
+        response_data = response.json()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        relation["id"] = ArtifactRelation.objects.all().first().id
+        self.assertEqual(response_data, relation)
+
+        ArtifactRelation.objects.get(
+            id=response_data["id"],
+            artifact_id=response_data["artifact"],
+            target_id=response_data["target"],
+            type=response_data["type"],
+        )
+
+    def test_post_200_duplicated(self):
+        """Try to add a relation that already exists: return HTTP 200."""
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.BUILT_USING,
+        )
+
+        relation = {
+            "artifact": artifact_relation.artifact.id,
+            "target": artifact_relation.target.id,
+            "type": str(artifact_relation.type),
+        }
+
+        response = self.post_relation(body=relation)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        relation["id"] = artifact_relation.id
+        self.assertEqual(response.json(), relation)
+
+    def test_post_400_invalid_target_id(self):
+        """No relations added to the artifact: invalid target id."""
+        self.assertEqual(self.artifact.relations.all().count(), 0)
+
+        relation = {
+            "artifact": self.artifact.id,
+            "target": 0,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(body=relation)
+
+        self.assertResponseProblem(
+            response, title="Error", detail_pattern="Invalid pk"
+        )
+
+    def test_delete_404_artifact_not_found(self):
+        """Delete relation: cannot find artifact."""
+        artifact_relation_id = 0
+        response = self.delete_relation(artifact_relation_id)
+
+        self.assertResponseProblem(
+            response,
+            title="Error",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_delete_204_success(self):
+        """Delete relation."""
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+
+        response = self.delete_relation(artifact_relation.id)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(self.artifact.relations.all().count(), 0)
