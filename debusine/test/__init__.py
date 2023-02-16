@@ -11,10 +11,13 @@ import contextlib
 import os
 import shutil
 import tempfile
+import textwrap
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Optional
 from unittest.util import safe_repr
+
+import debian.deb822 as deb822
 
 import requests
 
@@ -97,7 +100,11 @@ class BaseTestHelpersMixin:
                 )
 
     def create_temporary_file(
-        self, prefix: Optional[str] = None, contents: Optional[bytes] = None
+        self,
+        *,
+        prefix: Optional[str] = None,
+        suffix: Optional[str] = None,
+        contents: Optional[bytes] = None,
     ) -> Path:
         """
         Create a temporary file. Prefix is "debusine-tests"+prefix.
@@ -109,7 +116,11 @@ class BaseTestHelpersMixin:
         else:
             prefix = "debusine-tests-" + prefix
 
-        file = tempfile.NamedTemporaryFile(prefix=f"{prefix}-", delete=False)
+        suffix = suffix or ""
+
+        file = tempfile.NamedTemporaryFile(
+            prefix=f"{prefix}-", suffix=suffix, delete=False
+        )
 
         if contents is not None:
             file.write(contents)
@@ -121,6 +132,14 @@ class BaseTestHelpersMixin:
         self.addCleanup(file_path.unlink, missing_ok=True)
 
         return file_path
+
+    def create_temporary_directory(self, prefix) -> Path:
+        """Create and return a temporary directory. Schedules deletion."""
+        directory = tempfile.TemporaryDirectory(prefix=prefix + "-")
+
+        self.addCleanup(directory.cleanup)
+
+        return Path(directory.name)
 
     @contextlib.contextmanager
     def assertRaisesSystemExit(self, exit_code):
@@ -223,6 +242,92 @@ class BaseTestHelpersMixin:
             )
         else:
             self.assertNotIn("detail", data, '"detail" is in the response')
+
+    @staticmethod
+    def write_dsc_file(file: Path) -> dict[str, str]:
+        """Write a DSC file into file."""
+        metadata = {
+            "source": "hello",
+            "version": "2.10-2",
+        }
+        file.write_text(
+            textwrap.dedent(
+                f"""\
+            -----BEGIN PGP SIGNED MESSAGE-----
+            Hash: SHA256
+
+            Format: 3.0 (quilt)
+            Source: {metadata['source']}
+            Binary: hello
+            Architecture: any
+            Version: {metadata['version']}
+            Maintainer: Santiago Vila <sanvila@debian.org>
+            Homepage: http://www.gnu.org/software/hello/
+            Standards-Version: 4.3.0
+            Build-Depends: debhelper-compat (= 9)
+            Package-List:
+             hello deb devel optional arch=any
+            Checksums-Sha1:
+             f7bebf6f9c62a2295e889f66e05ce9bfaed9ace3 725946 hello_2.10.orig.tar.gz
+             a35d97bd364670b045cdd86d446e71b171e915cc 6132 hello_2.10-2.debian.tar.xz
+            Checksums-Sha256:
+             31e066137a962676e89f69d1b65382de95a7ef7d914b8cb956f41ea72e0f516b 725946 hello_2.10.orig.tar.gz
+             811ad0255495279fc98dc75f4460da1722f5c1030740cb52638cb80d0fdb24f0 6132 hello_2.10-2.debian.tar.xz
+            Files:
+             6cd0ffea3884a4e79330338dcc2987d6 725946 hello_2.10.orig.tar.gz
+             e522e61c27eb0401c86321b9d8e137ae 6132 hello_2.10-2.debian.tar.xz
+
+            -----BEGIN PGP SIGNATURE-----
+            """  # noqa: E501
+            )
+        )
+
+        return metadata
+
+    @staticmethod
+    def write_changes_file(path: Path) -> dict:
+        """Write a changes file to path. Return parsed fields."""
+        path.write_text(
+            textwrap.dedent(
+                """
+            Format: 1.8
+            Date: Fri, 22 Apr 2022 13:06:34 +0200
+            Source: python-network
+            Binary: python3-network python3-network-doc
+            Architecture: all
+            Version: 0.2-1
+            Distribution: unstable
+            Urgency: medium
+            Maintainer: Bas Wijnen <wijnen@debian.org>
+            Changed-By: Bas Wijnen <wijnen@debian.org>
+            Description:
+            python3-network - python module for easy networking
+            python3-network-doc - API documentation for python3-network
+            Closes: 1010012
+            Changes:
+            python-network (0.2-1) unstable; urgency=medium
+            .
+            * New release.
+            * Upload to Debian archive. Closes: #1010012
+            Checksums-Sha1:
+             36e7923829f435cf61727b694b3a25b061017691 8441 python-network_0.2-1_amd64.buildinfo
+             13f850f67240cb45dee3de03722b276c43ef3419 418096 python3-network-doc_0.2-1_all.deb
+             c2b87bba3d4d4f1028af700d4cc7682f55944d5a 22156 python3-network_0.2-1_all.deb
+            Checksums-Sha256:
+             fda3ffd8a137006f26e8eacb2ad6963a44dc120de34cb2744a9063640bda19c9 8441 python-network_0.2-1_amd64.buildinfo
+             aaf58cf99d75f850cac384c0d118b3dc4507ea11d347d82c8e40986966f565f0 418096 python3-network-doc_0.2-1_all.deb
+             dcfa9f7f58bef132650785569a207a7d7adc2fb319c7ce617ac5aa1191a39e6c 22156 python3-network_0.2-1_all.deb
+            Files:
+             5deb270834183756b6cdc4ea6e2db902 8441 python optional python-network_0.2-1_amd64.buildinfo
+             50a11cd3e51bbdf28e4660b1e73af6c1 418096 doc optional python3-network-doc_0.2-1_all.deb
+             4aaf9e082c3932b5b41e5dfac7229886 22156 python optional python3-network_0.2-1_all.deb
+        """  # noqa: E501
+            )
+        )
+
+        changes = deb822.Changes(path.read_bytes())
+
+        return dict(changes)
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

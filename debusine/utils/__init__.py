@@ -11,12 +11,13 @@
 
 import hashlib
 import re
+from pathlib import Path
 from typing import Optional
 
 CALCULATE_HASH_CHUNK_SIZE = 1 * 1024 * 1024
 
 
-def calculate_hash(file_path: str, hash_name: str):
+def calculate_hash(file_path: Path, hash_name: str):
     """Return hash (using algorithm hash_name) of file."""
     hasher = hashlib.new(hash_name)
 

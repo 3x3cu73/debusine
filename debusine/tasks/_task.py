@@ -19,11 +19,12 @@ all child classes.
 A child class must, at the very least, override the :py:meth:`Task.execute`
 method.
 """
-
 import logging
-from typing import List, Type
+from typing import List, Optional, Type
 
 import jsonschema
+
+from debusine.client.debusine import Debusine
 
 
 class TaskConfigError(Exception):
@@ -74,8 +75,10 @@ class Task:
 
         cls._sub_tasks[sub_task_name_lowercase] = cls
 
-    def __init__(self):
-        """Initialise the task."""
+    def __init__(
+        self, server_url: Optional[str] = None, token: Optional[str] = None
+    ):
+        """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure`.
         self.data = None
         #: The name of the task. It is computed by :py:meth:`__init__` by
@@ -85,9 +88,18 @@ class Task:
         #: when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
 
+        if server_url is not None:
+            self._api_url = server_url + "/api"
+        else:
+            self._api_url = None
+
+        self._token = token
+
         # Task is aborted: the task does not need to be executed, and can be
         # stopped if it is already running
         self._aborted = False
+
+        self.debusine: Optional[Debusine] = None
 
     def prefix_with_task_name(self, text: str) -> str:
         """:return: the ``text`` prefixed with the task name and a colon."""

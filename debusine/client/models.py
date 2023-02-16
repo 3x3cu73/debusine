@@ -10,7 +10,7 @@
 """Models used by debusine client."""
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NewType, Optional
 
 import pydantic
 from pydantic import BaseModel
@@ -45,7 +45,7 @@ class FileModel(BaseModel):
     type: Literal["file"]
 
     @staticmethod
-    def create(path: Path):
+    def create_from(path: Path) -> "FileModel":
         """Return a FileModel for the file path."""
         return FileModel(
             size=path.stat().st_size,
@@ -54,13 +54,16 @@ class FileModel(BaseModel):
         )
 
 
-class ArtifactRequest(BaseModel):
-    """Declare an ArtifactRequest: client sends it to the server."""
+FilesType = NewType("FilesType", dict[str, FileModel])
+
+
+class ArtifactCreateRequest(BaseModel):
+    """Declare an ArtifactCreateRequest: client sends it to the server."""
 
     category: str
-    workspace: str = None
-    files: dict[str, FileModel]
-    data: dict = None
+    workspace: Optional[str] = None
+    files: FilesType = {}
+    data: dict = {}
 
 
 class ArtifactResponse(BaseModel):

@@ -23,7 +23,8 @@ from debusine.client import exceptions
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import ArtifactRequest, FileModel, WorkRequest
+from debusine.client.local_artifact import LocalArtifact
+from debusine.client.models import WorkRequest
 
 
 class Cli:
@@ -121,7 +122,7 @@ class Cli:
 
         server_configuration = configuration.server_configuration()
         return Debusine(
-            api_url=server_configuration['url'],
+            base_url=server_configuration['url'],
             api_token=server_configuration['token'],
         )
 
@@ -199,7 +200,7 @@ class Cli:
         else:
             output = {
                 'result': 'success',
-                'message': f'Work request registered on {debusine.api_url} '
+                'message': f'Work request registered on {debusine.base_url} '
                 f'with id {work_request_created.id}.',
                 'work_request_id': work_request_created.id,
             }
@@ -298,10 +299,10 @@ class Cli:
     def _create_artifact(
         self,
         debusine,
-        artifact_type,
-        workspace,
-        upload_paths,
-        upload_base_directory,
+        artifact_type: str,
+        workspace: str,
+        upload_paths: List[str],
+        upload_base_directory: Optional[str],
         data_yaml,
     ):
         if data_yaml is not None:
@@ -324,22 +325,16 @@ class Cli:
             upload_paths, upload_base_directory
         )
 
-        artifact_path_to_filemodel = {}
-        for artifact_path, local_path in files_in_artifact.items():
-            artifact_path_to_filemodel[artifact_path] = FileModel.create(
-                local_path
-            )
+        local_artifact = LocalArtifact(category=artifact_type, data=data)
 
-        artifact_request = ArtifactRequest(
-            category=artifact_type,
-            workspace=workspace,
-            files=artifact_path_to_filemodel,
-            data=data,
-        )
+        for artifact_path, local_path in files_in_artifact.items():
+            local_artifact.add_local_file(
+                local_path, artifact_path=Path(artifact_path)
+            )
 
         try:
             artifact_created = self._api_call_or_fail(
-                debusine.artifact_create, artifact_request
+                debusine.artifact_create, local_artifact, workspace=workspace
             )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
@@ -347,7 +342,7 @@ class Cli:
         else:
             output = {
                 "result": "success",
-                "message": f"New artifact created in {debusine.api_url} "
+                "message": f"New artifact created in {debusine.base_url} "
                 f"in workspace {artifact_created.workspace} "
                 f"with id {artifact_created.id}.",
                 "artifact_id": artifact_created.id,

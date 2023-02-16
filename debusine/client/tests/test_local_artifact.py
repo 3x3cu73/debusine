@@ -1,0 +1,404 @@
+#  Copyright 2023 The Debusine developers
+#  See the AUTHORS file at the top-level directory of this distribution
+#
+#  This file is part of Debusine. It is subject to the license terms
+#  in the LICENSE file found in the top-level directory of this
+#  distribution. No part of Debusine, including this file, may be copied,
+#  modified, propagated, or distributed except according to the terms
+#  contained in the LICENSE file.
+
+"""Unit tests for classes in local_artifacts.py."""
+import json
+from pathlib import Path
+from unittest import TestCase
+
+import debian.deb822 as deb822
+
+from debusine.client.local_artifact import (
+    ChangesFileForBinaryUpload,
+    LocalArtifact,
+    PackageBuildLogLocalArtifact,
+    deb822dict_to_dict,
+)
+from debusine.client.models import FileModel
+from debusine.test import TestHelpersMixin
+
+
+class LocalArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for LocalArtifact class."""
+
+    def setUp(self):
+        """Set up test."""
+        self.workspace = "workspace"
+        self.category = "category"
+        self.data = {"time": "24"}
+        self.files = {}
+
+        self.local_artifact = LocalArtifact(
+            workspace=self.workspace,
+            category=self.category,
+            files=self.files,
+            data=self.data,
+        )
+
+    def add_local_file_artifact_dir(self, artifact_dir: Path):
+        """Create a file and add it into self.local_artifact in artifact_dir."""
+        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+        self.local_artifact.add_local_file(file, artifact_dir=artifact_dir)
+
+        return file
+
+    def test_add_local_file_artifact_dir(self):
+        """add_local_file() add the file in .files (in artifact_dir)."""
+        artifact_dir = Path("test")
+        file = self.add_local_file_artifact_dir(artifact_dir)
+
+        self.assertEqual(
+            self.local_artifact.files,
+            {str(artifact_dir / file.name): file},
+        )
+
+    def test_add_local_file_empty_artifact_dir(self):
+        """add_local_file() add the file in .files (in artifact_dir empty)."""
+        artifact_dir = Path("")
+        file = self.add_local_file_artifact_dir(artifact_dir)
+
+        self.assertEqual(
+            self.local_artifact.files,
+            {str(file.name): file},
+        )
+
+    def test_add_local_file_root_artifact_dir(self):
+        """add_local_file() add the file in .files (in artifact_dir empty)."""
+        artifact_dir = Path("/")
+        file = self.add_local_file_artifact_dir(artifact_dir)
+
+        self.assertEqual(
+            self.local_artifact.files,
+            {str(file.name): file},
+        )
+
+    def test_add_local_file_artifact_path(self):
+        """add_local_file() add the file in .files (in artifact_path)."""
+        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+
+        artifact_path = Path("test/file-name-in-artifact")
+        self.local_artifact.add_local_file(file, artifact_path=artifact_path)
+
+        self.assertEqual(
+            self.local_artifact.files,
+            {str(artifact_path): file},
+        )
+
+    def test_add_local_file_value_error_incompatible_parameters(self):
+        """add_local_file() raises ValueError: incompatible parameters."""
+        with self.assertRaisesRegex(
+            ValueError,
+            "artifact_path and artifact_dir cannot be same at the same time",
+        ):
+            self.local_artifact.add_local_file(
+                Path("a-file"),
+                artifact_dir=Path("test"),
+                artifact_path=Path("test/a-file"),
+            )
+
+    def test_add_local_file_artifact_dir_and_artifact_path_default(self):
+        """add_local_file() adds file. No artifact path or artifact_dir."""
+        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+
+        self.local_artifact.add_local_file(file)
+
+        self.assertEqual(
+            self.local_artifact.files,
+            {file.name: file},
+        )
+
+    def test_add_local_file_raise_duplicated_value(self):
+        """add_local_file() raise ValueError: file is already added."""
+        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+        self.local_artifact.add_local_file(file)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            rf"^File with the same path \({file.name}\) "
+            "is already in the artifact$",
+        ):
+            self.local_artifact.add_local_file(file)
+
+    def test_add_local_file_no_slash(self):
+        """add_local_file() remove initial /."""
+        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+
+        artifact_path = Path("/dir/filename")
+
+        self.local_artifact.add_local_file(file, artifact_path=artifact_path)
+
+        self.assertEqual(
+            self.local_artifact.files, {str(artifact_path).lstrip("/"): file}
+        )
+
+    def test_add_local_file_raise_artifact_path_ends_in_slash(self):
+        """add_local_file() raise ValueError: artifact_path ends with /."""
+        artifact_path = "test/"
+        with self.assertRaisesRegex(
+            ValueError, rf"artifact_path \({artifact_path}\) cannot end in /"
+        ):
+            self.local_artifact.add_local_file(
+                Path("file"), artifact_path=artifact_path
+            )
+
+    def test_find_file_suffix(self):
+        """find_file_suffix() return the expected file."""
+        temporary_directory = self.create_temporary_directory(
+            "debusine-tests-PackageBuildLogLocalArtifactTests"
+        )
+
+        # Add a log file
+        log_file = temporary_directory / "log.build"
+        log_file.write_text("This is the log")
+
+        # Add a file that is not a log file
+        (temporary_directory / "README").write_text("Welcome to the project")
+
+        # Add a file that could match (*.build) but is a symbolic link
+        (temporary_directory / "l.build").symlink_to(log_file)
+
+        # Add a file that could match (*.build) but is a directory
+        (temporary_directory / "d.build").mkdir()
+
+        # Check return the correct log file
+        self.assertEqual(
+            PackageBuildLogLocalArtifact.find_file_suffix(
+                temporary_directory, ".build"
+            ),
+            log_file,
+        )
+
+    def test_find_file_suffix_raise_runtime_error(self):
+        """find_file() raise RuntimeError: two possible log files."""
+        temporary_directory = self.create_temporary_directory(
+            "debusine-tests-PackageBuildLogLocalArtifactTests"
+        )
+
+        (temporary_directory / "log1.build").write_text("This is the log 1")
+        (temporary_directory / "log2.build").write_text("This is the log 2")
+
+        with self.assertRaisesRegex(
+            RuntimeError, "More than one .build file: "
+        ):
+            PackageBuildLogLocalArtifact.find_file_suffix(
+                temporary_directory, ".build"
+            )
+
+    def test_serialize_for_create(self):
+        """serialize_for_create() return expected dictionary."""
+        self.assertEqual(
+            self.local_artifact.serialize_for_create_artifact(
+                workspace=self.workspace
+            ),
+            {
+                "category": self.category,
+                "data": self.data,
+                "files": self.files,
+                "workspace": self.workspace,
+            },
+        )
+
+
+class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for PackageBuildLogLocalArtifact."""
+
+    def setUp(self):
+        """Set up for the tests."""
+        self.artifact = PackageBuildLogLocalArtifact(
+            workspace="workspace", category="Debian"
+        )
+
+        self.file = FileModel(
+            size=10, checksums={"sha256": "hash"}, type="file"
+        )
+
+        self.directory = self.create_temporary_directory(
+            prefix="test-package-build-local-artifact-tests"
+        )
+
+        self.build_filename = "log.build"
+        self.build_file = self.directory / self.build_filename
+        self.build_file.write_text("A line of log")
+
+    def test_create(self):
+        """create() method return the expected PackageBuildLogLocalArtifact."""
+        workspace = "workspace"
+
+        source = "hello"
+        version = "2.10-2"
+
+        artifact = PackageBuildLogLocalArtifact.create(
+            file=self.directory / "log.build",
+            source=source,
+            version=version,
+        )
+
+        expected_data = {
+            "source": source,
+            "version": version,
+        }
+        expected_files = {self.build_filename: self.build_file}
+
+        expected = PackageBuildLogLocalArtifact(
+            category=PackageBuildLogLocalArtifact._category,
+            workspace=workspace,
+            files=expected_files,
+            data=expected_data,
+        )
+        self.assertEqual(artifact, expected)
+        self.assertIsInstance(artifact, PackageBuildLogLocalArtifact)
+
+    def test_validate_files_must_be_one_raise(self):
+        """Raise ValueError: unexpected number of files."""
+        with self.assertRaisesRegex(
+            ValueError, "^Expected number of files: 1 Actual: 0$"
+        ):
+            PackageBuildLogLocalArtifact.validate_files_length_is_one({})
+
+    def test_validate_files_number_success(self):
+        """files_number_must_be_one() return files."""
+        files = {"log.build": self.file}
+
+        self.assertEqual(
+            PackageBuildLogLocalArtifact.validate_files_length_is_one(files),
+            files,
+        )
+
+
+class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
+    """Tests for ChangesFileForBinaryUpload."""
+
+    def setUp(self):
+        """Set up test."""
+        self.workspace = "workspace"
+
+        self.artifact = ChangesFileForBinaryUpload(
+            workspace=self.workspace,
+            category=ChangesFileForBinaryUpload._category,
+            binary_upload_type="dpkg",
+        )
+
+        self.file = FileModel(
+            size=10, checksums={"sha256": "hash"}, type="file"
+        )
+
+    def test_create(self):
+        """create() return the correct object."""
+        directory = self.create_temporary_directory(
+            prefix="test-package-build-local-artifact-tests"
+        )
+
+        changes_filename = "python-network.changes"
+        changes_file = directory / changes_filename
+        changes = self.write_changes_file(changes_file)
+
+        artifact = ChangesFileForBinaryUpload.create(file=changes_file)
+
+        files = {changes_filename: changes_file}
+        data = {
+            "changes-fields": changes,
+            "type": ChangesFileForBinaryUpload._type,
+        }
+
+        expected = ChangesFileForBinaryUpload(
+            workspace=self.workspace,
+            category=ChangesFileForBinaryUpload._category,
+            files=files,
+            data=data,
+        )
+
+        self.assertEqual(artifact, expected)
+
+    def test_validate_files_must_be_one_raise(self):
+        """Raise ValueError: unexpected number of files."""
+        with self.assertRaisesRegex(
+            ValueError, "^Expected number of files: 1 Actual: 0$"
+        ):
+            ChangesFileForBinaryUpload.files_number_must_be_one({})
+
+    def test_validate_files_number_success(self):
+        """files_number_must_be_one() return files."""
+        files = {"python-network.changes": self.file}
+
+        self.assertEqual(
+            ChangesFileForBinaryUpload.files_number_must_be_one(files),
+            files,
+        )
+
+    def test_type_must_be_in_data_raise(self):
+        """type_must_be_in_data() raise ValueError."""
+        with self.assertRaisesRegex(
+            ValueError, '^Missing mandatory field in data: "type"$'
+        ):
+            ChangesFileForBinaryUpload.type_must_be_in_data({})
+
+    def test_type_must_be_in_data(self):
+        """type_must_be_in_data() return the data."""
+        data = {"type": "dpkg"}
+
+        self.assertEqual(
+            ChangesFileForBinaryUpload.type_must_be_in_data(data), data
+        )
+
+    def test_file_must_end_in_changes_raise(self):
+        """file_must_end_in_changes() raise ValueError."""
+        filename = "a.log"
+
+        files = {filename: self.file}
+
+        with self.assertRaisesRegex(
+            ValueError,
+            f'^File suffix must be ".changes". '
+            f'Current filename: "{filename}"$',
+        ):
+            ChangesFileForBinaryUpload.file_must_end_in_changes(files)
+
+    def test_file_must_end_in_changes(self):
+        """file_must_end_in_changes() return the files."""
+        files = {"python-network.changes": self.file}
+
+        self.assertEqual(
+            ChangesFileForBinaryUpload.file_must_end_in_changes(files),
+            files,
+        )
+
+
+class Deb822DictToDictTests(TestCase):
+    """Tests for deb822dict_to_dict function."""
+
+    def assert_deb822dict_return_correct_value(self, value, expected):
+        """Use deb822dict_to_dict(value) and check compare with expected."""
+        actual = deb822dict_to_dict(value)
+
+        self.assertEqual(actual, expected)
+        json.dumps(actual)
+
+    def test_dict(self):
+        """Python dictionary is returned as it is."""
+        to_convert = {"a": "b"}
+        expected = {"a": "b"}
+        self.assert_deb822dict_return_correct_value(to_convert, expected)
+
+    def test_deb822_dict(self):
+        """Deb822Dict is converted to a Python dict."""
+        to_convert = deb822.Deb822Dict({"a": "b"})
+        expected = {"a": "b"}
+        self.assert_deb822dict_return_correct_value(to_convert, expected)
+
+    def test_list(self):
+        """A list with a Deb822Dict is returned as expected."""
+        to_convert = ["key", deb822.Deb822Dict({"a": "b"})]
+        expected = ["key", {"a": "b"}]
+        self.assert_deb822dict_return_correct_value(to_convert, expected)
+
+    def test_str(self):
+        """A string is returned as it is."""
+        to_convert = deb822dict_to_dict("all")
+        expected = "all"
+        self.assert_deb822dict_return_correct_value(to_convert, expected)

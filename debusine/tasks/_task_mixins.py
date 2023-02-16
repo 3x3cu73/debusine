@@ -1,6 +1,70 @@
 import os
 import signal
 import subprocess
+import tempfile
+from pathlib import Path
+
+from debusine.client.debusine import Debusine
+from debusine.client.local_artifact import LocalArtifact
+from debusine.client.models import ArtifactResponse
+
+
+class BuildUploadMixin:
+    """
+    Execute task's self._cmdline() and call self.upload_artifacts(build_dir).
+
+    Task must implement self._cmdline() and self.upload_artifacts(dir:Path)
+    in order to use this mixin.
+    """
+
+    def execute(self) -> bool:
+        """Call self.build() and task's self.upload_artifacts(build_dir)."""
+        execute_temp_directory = self._temporary_directory()
+
+        execute_temp_directory_path = Path(execute_temp_directory.name)
+
+        try:
+            build_success = self.build(execute_temp_directory_path)
+
+            self.upload_artifacts(execute_temp_directory_path)
+        finally:
+            execute_temp_directory.cleanup()
+
+        return build_success
+
+    def build(self, execute_temp_directory: Path) -> bool:
+        """Run the command returned by self._cmdline()."""
+        cmd = self._cmdline()
+        self.logger.info("Executing %s", " ".join(cmd))
+        return self.run_cmd(cmd, execute_temp_directory)
+
+    def upload_artifact(
+        self, local_artifact: LocalArtifact, *, workspace: str
+    ) -> ArtifactResponse:
+        """Upload (create and upload files) the local_artifact to the server."""
+        if self.debusine is None:
+            self.debusine = Debusine(self._api_url, self._token)
+
+        artifact = self.debusine.artifact_create(
+            local_artifact, workspace=workspace
+        )
+
+        files_to_upload: dict[str, Path] = {}
+        for file_path_to_upload in artifact.files_to_upload:
+            files_to_upload[file_path_to_upload] = local_artifact.files[
+                file_path_to_upload
+            ]
+
+        self.debusine.upload_files(
+            artifact.id,
+            files_to_upload,
+        )
+
+        return artifact
+
+    @staticmethod
+    def _temporary_directory() -> tempfile.TemporaryDirectory:
+        return tempfile.TemporaryDirectory(prefix="debusine-sbuild-execute-")
 
 
 class TaskRunCommandMixin:
@@ -12,9 +76,15 @@ class TaskRunCommandMixin:
     execution of the command.
     """
 
-    def run_cmd(self, cmd):
-        """Execute cmd. If Task.cancelled == True terminates the process."""
-        p = subprocess.Popen(cmd, start_new_session=True)
+    def run_cmd(self, cmd: list[str], working_directory: Path) -> bool:
+        """
+        Execute cmd. If Task.cancelled == True terminates the process.
+
+        :param cmd: command to execute with its arguments.
+        :param working_directory: working directory where the command
+          is executed.
+        """
+        p = subprocess.Popen(cmd, start_new_session=True, cwd=working_directory)
         process_group = os.getpgid(p.pid)
 
         while True:

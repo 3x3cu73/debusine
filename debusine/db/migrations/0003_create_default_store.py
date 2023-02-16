@@ -16,7 +16,6 @@ def create_default_store(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0002_file_store'),
     ]

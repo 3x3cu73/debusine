@@ -16,7 +16,7 @@ from unittest import TestCase
 import pydantic.error_wrappers
 
 from debusine.client.models import (
-    ArtifactRequest,
+    ArtifactCreateRequest,
     ArtifactResponse,
     FileModel,
     WorkRequest,
@@ -97,8 +97,8 @@ class FileTests(TestCase):
             )
 
 
-class ArtifactRequestTests(TestCase):
-    """Tests for the ArtifactRequest."""
+class ArtifactCreateRequestTests(TestCase):
+    """Tests for the ArtifactCreateRequest."""
 
     def setUp(self):
         """Set up testing objects."""
@@ -111,7 +111,7 @@ class ArtifactRequestTests(TestCase):
         }
         self.data = {}
 
-        self.artifact = ArtifactRequest(
+        self.artifact = ArtifactCreateRequest(
             category=self.category,
             workspace=self.workspace,
             files=self.files,
@@ -129,7 +129,7 @@ class ArtifactRequestTests(TestCase):
         """Assert files must contain a file type."""
         files = {"README": "test"}
         with self.assertRaises(pydantic.error_wrappers.ValidationError):
-            self.artifact = ArtifactRequest(
+            self.artifact = ArtifactCreateRequest(
                 category=self.category,
                 workspace=self.workspace,
                 files=files,
@@ -145,7 +145,7 @@ class ArtifactRequestTests(TestCase):
         file.write(contents)
         file.close()
 
-        file = FileModel.create(Path(file.name))
+        file = FileModel.create_from(Path(file.name))
         self.assertEqual(file.size, len(contents))
 
 

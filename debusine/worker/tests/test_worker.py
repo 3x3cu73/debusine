@@ -15,6 +15,7 @@ import re
 import signal
 import socket
 import time
+from typing import Optional
 from unittest import mock
 
 from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType
@@ -43,7 +44,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     def setUp(self):
         """Initialize TestWorker."""
         super().setUp()
-        self.worker = None
+        self.worker: Optional[Worker] = None
 
         self.debusine_url = str(self.server.make_url(''))
 
@@ -101,6 +102,15 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         if connect:
             self.async_run(self.worker.connect())
 
+    def patch_http_method(self, http_method: str, **kwargs):
+        """Patch a specific HTTP method of Worker's HTTP Client."""
+        patcher = mock.patch.object(self.worker._async_http_client, http_method)
+        mocked = patcher.start()
+        for key, value in kwargs.items():
+            setattr(mocked, key, value)
+        self.addCleanup(patcher.stop)
+        return mocked
+
     def patch_worker(self, attribute, **kwargs):
         """Patch an attribute of the worker object."""
         patcher = mock.patch.object(self.worker, attribute)
@@ -144,15 +154,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.setup_worker(log_file='/dev/null', log_level=logging.WARNING)
 
         self.assertIs(self.worker._config, self.config)
-
-    @unittest_run_loop
-    async def test_ensure_has_session(self):
-        """_ensure_session opens the client session."""
-        self.setup_worker()
-
-        self.worker._ensure_has_session()
-
-        self.assertIsNotNone(self.worker._aiohttp_client_session)
 
     def test_registration_success(self):
         """
@@ -256,8 +257,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_connection_read_error(self):
         """Worker cannot read data from the server (low level disconnection)."""
         self.setup_worker()
-        mock_post = self.patch_worker(
-            "_post",
+        mock_post = self.patch_http_method(
+            "post",
             side_effect=ClientResponseError(
                 RequestInfo(URL('https://test.com'), '', {}), ClientResponse
             ),
@@ -439,6 +440,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
                 )
             except asyncio.TimeoutError:
                 return False
+
             if self.server_latest_request.method == method and re.match(
                 regexp_path, self.server_latest_request.path
             ):
@@ -446,10 +448,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     async def receive_task_submit_result(self, execute_result, json_result):
         """Worker fetches the task and validates submitted JSON."""
-        patcher = mock.patch.object(Sbuild, 'execute')
-        mocked_execute = patcher.start()
+        # Mock Sbuild.execute()
+        patcher_execute = mock.patch.object(Sbuild, 'execute')
+        mocked_execute = patcher_execute.start()
         mocked_execute.return_value = execute_result
-        self.addCleanup(patcher.stop)
+        self.addCleanup(patcher_execute.stop)
 
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -468,11 +471,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         await self.assert_request_is_done(
             "PUT", r'^/api/1.0/work-request/(\d+)/completed/$'
         )
-
         self.assertEqual(
             self.server_latest_request.json_content, {'result': json_result}
         )
-        self.assertIsNone(self.worker._task_exec_future)
 
     @unittest_run_loop
     async def test_task_is_received_executed_submit_success(self):
@@ -509,7 +510,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         def wait():
             # time.sleep(1) is called but not awaited (the thread
             # is cancelled before).
-            time.sleep(1)
+            time.sleep(10)
             raise self.failureException(
                 "Thread was not cancelled"
             )  # pragma: no cover
@@ -622,10 +623,10 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_task_execution_error_submit_error(self):
         """Sbuild.execute raises TaskConfigError, Worker submits error."""
-        patcher = mock.patch.object(Sbuild, 'execute')
-        mocked_execute = patcher.start()
+        patcher_execute = mock.patch.object(Sbuild, 'execute')
+        mocked_execute = patcher_execute.start()
         mocked_execute.side_effect = TaskConfigError('No suitable schroot')
-        self.addCleanup(patcher.stop)
+        self.addCleanup(patcher_execute.stop)
 
         await self.assert_execute_work_request_send_and_log_error(
             'Task: sbuild Error execute: No suitable schroot'
@@ -877,93 +878,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
                 ):
                     await sig_handler
 
-    @unittest_run_loop
-    async def test_make_http_request_raise_path_must_be_absolute(self):
-        """Worker._make_http_request raise exception for relative paths."""
-        self.setup_worker()
-
-        with self.assertRaisesRegex(ValueError, 'Path must be absolute'):
-            self.worker._make_http_request('PUT', 'api/endpoint')
-
-    @unittest_run_loop
-    async def test_make_http_request_raise_invalid_method(self):
-        """Worker._make_http_request raise exception for unknown HTTP method."""
-        self.setup_worker()
-
-        with self.assertRaisesRegex(
-            ValueError, '^Method must be one of: PUT, POST, GET$'
-        ):
-            self.worker._make_http_request('connect', '/api/endpoint')
-
-    async def setup_for_make_http_request(self):
-        """Set up self.worker to be able to make HTTP requests."""
-        self.setup_worker(self.config)
-
-    async def assert_http_request(self, method, include_token):
-        """
-        Assert that Worker._make_http_request sends the data and token.
-
-        :param method: HTTP method used for the test.
-        :param include_token: includes the token in the headers or not.
-        """
-        if include_token:
-            self.setup_valid_token()
-
-        await self.setup_for_make_http_request()
-
-        path = '/collect_request_information/'
-
-        if method != 'GET':
-            data = {'key': 'data'}
-        else:
-            data = None
-        await self.worker._make_http_request(method, path, json=data)
-
-        # Token was included
-        self.assertEqual(
-            'token' in self.server_latest_request.headers, include_token
-        )
-
-        # HTTP method sent is the method received
-        self.assertEqual(method, self.server_latest_request.method)
-
-        # Data sent from the client is the data received in the server
-        self.assertEqual(self.server_latest_request.json_content, data)
-
-        # Path that the request was made is the path that it was received
-        self.assertEqual(self.server_latest_request.path, path)
-
-        # Avoid "ResourceWarning: Unclosed client session..." if a test
-        # after this one set a new self.worker (and this one might get
-        # destroyed without waiting for it)
-        # (in other cases this is done in self.tearDownAsync() / Worker.main())
-        await self.worker.close()
-
-    @unittest_run_loop
-    async def test_make_http_requests_with_token(self):
-        """Worker._make_http_request makes the request with token."""
-        for method in ('PUT', 'POST', 'GET'):
-            with self.subTest(method=method):
-                await self.assert_http_request(method, include_token=True)
-
-    @unittest_run_loop
-    async def test_make_http_request_without_token(self):
-        """Worker._make_http_request makes the request without token."""
-        for method in ('PUT', 'POST', 'GET'):
-            with self.subTest(method=method):
-                await self.assert_http_request(method, include_token=False)
-
-    @unittest_run_loop
-    async def test_make_http_request_get_with_data_raises_value_error(self):
-        """_make_http_request raises ValueError if data passed in HTTP GET."""
-        await self.setup_for_make_http_request()
-        with self.assertRaisesRegex(
-            ValueError, '^data not allowed in GET requests$'
-        ):
-            self.worker._make_http_request(
-                'GET', path='/path/', data={'some_data': 'data'}
-            )
-
     def assert_logging_setup(
         self, argv_setup: dict, config_setup: dict, expected: dict
     ):
@@ -1093,7 +1007,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             'Could not send Task.execute() result', level=logging.INFO
         ):
-            self.worker._send_task_result("http://some_url", task_exec_future)
+            self.worker._send_task_result(
+                "/api/1.0/work-request/", task_exec_future
+            )
 
     @unittest_run_loop
     async def test_send_task_result_do_not_send_aborted_task(self):
@@ -1107,7 +1023,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Task: Sbuild has been aborted", level=logging.INFO
         ):
-            self.worker._send_task_result("http://some_url", None)
+            self.worker._send_task_result("/api/1.0/work-request/", None)
 
         await self.assert_request_is_not_done(
             "PUT", r"^/api/1.0/work-request/(\d+)/completed/$"

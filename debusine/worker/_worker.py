@@ -49,6 +49,7 @@ import secrets
 import signal
 import socket
 from concurrent.futures import ThreadPoolExecutor
+from typing import Optional
 
 import aiohttp
 from aiohttp import WSMessage, WSMsgType
@@ -63,6 +64,7 @@ from debusine.tasks import Task, TaskConfigError
 
 from . import system_information
 from .config import ConfigHandler
+from .debusine_async_http_client import DebusineAsyncHttpClient
 from ..client.exceptions import TokenDisabledError
 
 
@@ -100,7 +102,9 @@ class Worker:
 
         self._config.validate_config_or_fail()
 
-        self._aiohttp_client_session = None
+        self._aiohttp_client_session: Optional[aiohttp.ClientSession] = None
+
+        self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
 
         # ThreadPool for Task.execute (e.g. Sbuild.exec)
         self._task_executor = ThreadPoolExecutor()
@@ -113,7 +117,7 @@ class Worker:
         self._main_event_loop = None
 
         # Running task
-        self._task_running = None
+        self._task_running: Optional[Task] = None
 
     def _setup_logging(self):
         """
@@ -140,10 +144,6 @@ class Worker:
             )
         except OSError as exc:
             self._fail(f'Cannot open {log_file}: {exc}')
-
-    def _ensure_has_session(self):
-        if self._aiohttp_client_session is None:
-            self._aiohttp_client_session = aiohttp.ClientSession()
 
     def _create_task_signal_int_term_handler(self, signum):
         return asyncio.create_task(self._signal_int_term_handler(signum))
@@ -181,6 +181,8 @@ class Worker:
         if self._aiohttp_client_session is not None:
             await self._aiohttp_client_session.close()
 
+        await self._async_http_client.close()
+
     @staticmethod
     def _log_server_error(status_code, body):
         logging.error(
@@ -188,51 +190,6 @@ class Worker:
             status_code,
             body,
         )
-
-    def _make_http_request(self, method, path, *args, **kwargs):
-        """
-        Make an HTTP request to the debusine server.
-
-        Include the token if available in self._config.token.
-        """
-        self._ensure_has_session()
-
-        method_to_func = {
-            'PUT': self._aiohttp_client_session.put,
-            'POST': self._aiohttp_client_session.post,
-            'GET': self._aiohttp_client_session.get,
-        }
-
-        if method not in method_to_func:
-            allowed_methods = ", ".join(method_to_func.keys())
-            raise ValueError(f'Method must be one of: {allowed_methods}')
-
-        if method == 'GET' and 'data' in kwargs:
-            raise ValueError('data not allowed in GET requests')
-
-        if not path.startswith('/'):
-            raise ValueError('Path must be absolute')
-
-        headers = kwargs.pop('headers', {})
-
-        if self._config.token is not None:
-            headers['token'] = self._config.token
-
-        url = f'{self._config.debusine_url}{path}'
-
-        logging.debug(
-            "HTTP %s to the server: URL: %s %s %s", method, url, args, kwargs
-        )
-        return method_to_func[method](url, *args, **kwargs, headers=headers)
-
-    def _get(self, path, *args, **kwargs):
-        return self._make_http_request('GET', path, *args, **kwargs)
-
-    def _post(self, path, *args, **kwargs):
-        return self._make_http_request('POST', path, *args, **kwargs)
-
-    def _put(self, path, *args, **kwargs):
-        return self._make_http_request('PUT', path, *args, **kwargs)
 
     async def _register(self):
         """
@@ -248,7 +205,9 @@ class Worker:
         data = {'token': token, 'fqdn': socket.getfqdn()}
 
         try:
-            response = await self._post(register_path, json=data)
+            response = await self._async_http_client.post(
+                register_path, json=data
+            )
         except aiohttp.client_exceptions.ClientResponseError as err:
             self._log_server_error(err.status, 'Not available')
             return False
@@ -275,7 +234,7 @@ class Worker:
 
         Uses the URL for debusine server from the configuration file.
         """
-        self._ensure_has_session()
+        self._aiohttp_client_session = aiohttp.ClientSession()
 
         if not self._config.token:
             result = await self._register()
@@ -415,7 +374,7 @@ class Worker:
 
     async def _request_work_request(self):
         """Request a work request and returns it."""
-        work_request = await self._get(
+        work_request = await self._async_http_client.get(
             '/api/1.0/work-request/get-next-for-worker/'
         )
 
@@ -455,7 +414,9 @@ class Worker:
         metadata.update(self._system_metadata())
         metadata.update(Task.analyze_worker_all_tasks())
 
-        response = await self._put(dynamic_metadata_path, json=metadata)
+        response = await self._async_http_client.put(
+            dynamic_metadata_path, json=metadata
+        )
 
         logging.debug(
             'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
@@ -470,7 +431,10 @@ class Worker:
             f'/api/1.0/work-request/{work_request.id}/completed/'
         )
 
-        self._task_running = Task.class_from_name(work_request.task_name)()
+        self._task_running = Task.class_from_name(work_request.task_name)(
+            self._config.debusine_url, self._config.token
+        )
+
         try:
             self._task_running.configure(work_request.task_data)
         except TaskConfigError as exc:
@@ -478,19 +442,24 @@ class Worker:
                 'Task: %s Error configure: %s', self._task_running.name, exc
             )
             body = {'result': 'error'}
-            await self._put(update_work_completed_path, json=body)
+            await self._async_http_client.put(
+                update_work_completed_path, json=body
+            )
             return
 
         self._task_name = self._task_running.name
+
         self._task_exec_future = self._task_executor.submit(
             self._task_running.execute
         )
 
         self._task_exec_future.add_done_callback(
             functools.partial(
-                self._send_task_result, update_work_completed_path
+                self._send_task_result,
+                update_work_completed_path,
             )
         )
+
         self._task_exec_future.add_done_callback(
             self._task_exec_future_finished
         )
@@ -499,7 +468,16 @@ class Worker:
         self._task_exec_future = None
         self._task_running = None
 
-    def _send_task_result(self, url, task_exec_future):
+    def _send_task_result(
+        self, update_work_path: str, task_exec_future
+    ) -> None:
+        """
+        Send the result of the task to the debusine server.
+
+        :param update_work_path: path to update the WorkRequest status
+        :param task_exec_future: task_exec that executed the Task. This method
+          check the result via .result() or .exception() of this object
+        """
         if self._task_running.aborted:
             logging.info("Task: %s has been aborted", self._task_name)
             # No need to notify debusine-server
@@ -514,18 +492,21 @@ class Worker:
         else:
             result = 'success' if task_exec_future.result() else 'failure'
 
-        body = {'result': result}
+        task_result_body = {'result': result}
 
         if self._main_event_loop.is_running() is False:
             logging.info(
                 "Could not send Task.execute() result for %s. Event loop is "
                 "not running",
-                url,
+                update_work_path,
             )
             return
 
+        # Update WorkRequest status
         asyncio.run_coroutine_threadsafe(
-            self._put(url, json=body),
+            self._async_http_client.put(
+                update_work_path, json=task_result_body
+            ),
             self._main_event_loop,
         )
 

@@ -19,7 +19,6 @@ def create_system_workspace(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0005_add_artifact_workspace_fileinartifact'),
     ]

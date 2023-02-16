@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 """Tests for utils module."""
 import hashlib
+from pathlib import Path
 from unittest import TestCase
 
 from debusine.test import TestHelpersMixin
@@ -30,7 +31,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
         temporary_file = self.create_temporary_file(contents=contents)
 
         self.assertEqual(
-            calculate_hash(str(temporary_file), "sha256"),
+            calculate_hash(Path(temporary_file), "sha256"),
             sha256_expected,
         )
 
@@ -47,7 +48,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
         temporary_file = self.create_temporary_file(contents=contents)
 
         self.assertEqual(
-            calculate_hash(str(temporary_file), "sha256"),
+            calculate_hash(Path(temporary_file), "sha256"),
             hashlib.sha256(contents).digest(),
         )
 

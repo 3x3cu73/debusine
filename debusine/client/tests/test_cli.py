@@ -27,9 +27,8 @@ from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import (
-    ArtifactRequest,
+    ArtifactCreateRequest,
     ArtifactResponse,
-    FileModel,
     WorkRequest,
 )
 from debusine.test import TestHelpersMixin
@@ -138,8 +137,8 @@ class CliTests(TestHelpersMixin, TestCase):
 
         debusine = cli._build_debusine_object()
 
-        self.assertEqual(debusine.api_url, server_config['url'])
-        self.assertEqual(debusine.api_token, server_config['token'])
+        self.assertEqual(debusine.base_url, server_config['url'])
+        self.assertEqual(debusine.token, server_config['token'])
 
     def test_use_default_server(self):
         """Ensure debusine object uses the default server."""
@@ -267,7 +266,9 @@ class CliTests(TestHelpersMixin, TestCase):
             create_cli_options.extend(["--workspace", workspace])
 
         if data is not None:
-            data_file_temp = self.create_temporary_file("create-artifact", data)
+            data_file_temp = self.create_temporary_file(
+                prefix="create-artifact", contents=data
+            )
             create_cli_options.extend(["--data", str(data_file_temp)])
 
         if data_file is not None:
@@ -303,14 +304,14 @@ class CliTests(TestHelpersMixin, TestCase):
         expected_files_to_upload_count: int,
         stdout: str,
         stderr: str,
-    ) -> ArtifactRequest:
+    ) -> ArtifactCreateRequest:
         """
         Assert that mocked_create_artifact was called only once and stdout.
 
         In stdout expects that CLI printed into stdout the information
         about the recently created artifact.
 
-        Return ArtifactRequest that was passed to the server.
+        Return ArtifactCreateRequest that was passed to the server.
 
         :param mocked_create_artifact: mock to assert that was called only once.
         :param expected_workspace: expected created workspace.
@@ -344,8 +345,10 @@ class CliTests(TestHelpersMixin, TestCase):
     def create_files_to_upload(self):
         """Create two files to upload in the temp directory."""
         return [
-            self.create_temporary_file("pkg_1.0.dsc", b"test"),
-            self.create_temporary_file("pkg_1.0.tar.gz", b"test2"),
+            self.create_temporary_file(prefix="pkg_1.0.dsc", contents=b"test"),
+            self.create_temporary_file(
+                prefix="pkg_1.0.tar.gz", contents=b"test2"
+            ),
         ]
 
     def test_convert_local_paths_when_not_inside_upload_base_directory(self):
@@ -405,7 +408,9 @@ class CliTests(TestHelpersMixin, TestCase):
         """
         cli = self.create_cli([], create_config=False)
 
-        file_path = self.create_temporary_file("main.c", b"int main()")
+        file_path = self.create_temporary_file(
+            prefix="main.c", contents=b"int main()"
+        )
 
         files = cli._convert_local_paths_to_paths_in_artifact(
             [file_path.name], file_path.parent
@@ -470,9 +475,7 @@ class CliTests(TestHelpersMixin, TestCase):
                 local_file_path = Path(os.getcwd()).joinpath(file_to_upload)
                 artifact_path = str(file_to_upload.name)
 
-            paths_in_artifact_to_file_models[artifact_path] = FileModel.create(
-                local_file_path
-            )
+            paths_in_artifact_to_file_models[artifact_path] = local_file_path
 
         create_artifact_return_value = ArtifactResponse(
             id=artifact_id,
@@ -501,7 +504,6 @@ class CliTests(TestHelpersMixin, TestCase):
             stderr_actual,
         )
         self.assertEqual(artifact_request.category, artifact_category)
-        self.assertEqual(artifact_request.workspace, workspace)
         self.assertEqual(
             artifact_request.files, paths_in_artifact_to_file_models
         )
@@ -638,7 +640,7 @@ class CliTests(TestHelpersMixin, TestCase):
             create_artifact_return_value=create_artifact_return_value,
         )
 
-        artifact_request = self.assert_artifact_is_created(
+        self.assert_artifact_is_created(
             mocked_create_artifact,
             expected_workspace,
             artifact_id,
@@ -646,8 +648,6 @@ class CliTests(TestHelpersMixin, TestCase):
             stdout_actual,
             stderr_actual,
         )
-
-        self.assertIsNone(artifact_request.workspace)
 
     def test_create_artifact_workspace_not_found(self):
         """Cli try to create an artifact for a non-existing workspace."""

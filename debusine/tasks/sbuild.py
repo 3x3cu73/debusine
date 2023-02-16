@@ -14,12 +14,21 @@ This task module implements the PackageBuild ontology for its task_data:
 https://freexian-team.pages.debian.net/debusine/design/ontology.html#task-packagebuild
 """
 import subprocess
+from pathlib import Path
+from typing import Optional
 
+import debian.deb822 as deb822
+
+from debusine.client.local_artifact import (
+    ChangesFileForBinaryUpload,
+    LocalArtifact,
+    PackageBuildLogLocalArtifact,
+)
 from debusine.tasks import Task, TaskConfigError
-from debusine.tasks._task_mixins import TaskRunCommandMixin
+from debusine.tasks._task_mixins import BuildUploadMixin, TaskRunCommandMixin
 
 
-class Sbuild(Task, TaskRunCommandMixin):
+class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
     """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1
@@ -52,9 +61,13 @@ class Sbuild(Task, TaskRunCommandMixin):
         "required": ["input", "distribution", "host_architecture"],
     }
 
-    def __init__(self):
+    _workspace = "System"
+
+    def __init__(
+        self, api_url: Optional[str] = None, token: Optional[str] = None
+    ):
         """Initialize the sbuild task."""
-        super().__init__()
+        super().__init__(api_url, token)
         self.chroots = None
         self.builder = "sbuild"
 
@@ -171,9 +184,11 @@ class Sbuild(Task, TaskRunCommandMixin):
 
         return cmd
 
-    def execute(self):
+    def execute(self) -> bool:
         """
         Call sbuild with the right options.
+
+        Create a temporary directory and sets self._execute_temp_directory.
 
         :raises: TaskConfigError.
         """
@@ -183,6 +198,37 @@ class Sbuild(Task, TaskRunCommandMixin):
                 % (self.data["distribution"], self.data["host_architecture"])
             )
 
-        cmd = self._cmdline()
-        self.logger.info("Executing %s", " ".join(cmd))
-        return self.run_cmd(cmd)
+        return super().execute()
+
+    def upload_artifacts(self, build_directory: Path):
+        """Upload the artifacts from build_directory."""
+        # Upload the build.log file (PackageBuildLogLocalArtifact)
+        dsc_path = LocalArtifact.find_file_suffix(build_directory, ".dsc")
+
+        if dsc_path is not None:
+            with open(dsc_path) as dsc_file:
+                dsc = deb822.Dsc(dsc_file)
+
+                artifact_log_file = PackageBuildLogLocalArtifact.create(
+                    source=dsc["source"],
+                    version=dsc["version"],
+                    file=LocalArtifact.find_file_suffix(
+                        build_directory, ".build"
+                    ),
+                )
+                self.upload_artifact(
+                    artifact_log_file, workspace=self._workspace
+                )
+
+        # Upload the .changes file (ChangesFileForBinaryUpload)
+        changes_path = LocalArtifact.find_file_suffix(
+            build_directory, ".changes"
+        )
+
+        if changes_path is not None:
+            artifact_binary_upload = ChangesFileForBinaryUpload.create(
+                file=changes_path,
+            )
+            self.upload_artifact(
+                artifact_binary_upload, workspace=self._workspace
+            )

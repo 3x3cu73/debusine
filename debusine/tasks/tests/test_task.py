@@ -7,7 +7,6 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Unit tests for the base Task class."""
-
 from unittest import TestCase, mock
 
 from debusine.tasks import Task, TaskConfigError

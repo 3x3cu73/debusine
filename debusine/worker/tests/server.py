@@ -242,8 +242,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             """Receive the success/failure of the execution of a WorkRequest."""
             await self._update_latest_request_information(request)
 
-            # work_request_id = request.match_info['work_request_id']
-
             return web.json_response({})
 
         async def collect_request_information(request):
@@ -267,7 +265,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             r'/api/1.0/work-request/{work_request_id:\d+}/completed/',
             work_request_completed,
         )
-
         debusine.router.add_get(
             '/collect_request_information/', collect_request_information
         )

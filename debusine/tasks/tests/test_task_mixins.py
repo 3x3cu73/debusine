@@ -18,12 +18,15 @@ import textwrap
 import time
 from pathlib import Path
 from typing import Union
-from unittest import TestCase
+from unittest import TestCase, mock
+from unittest.mock import Mock
 
 import psutil
 
+from debusine.client.debusine import Debusine
+from debusine.client.local_artifact import LocalArtifact
 from debusine.tasks import Task
-from debusine.tasks._task_mixins import TaskRunCommandMixin
+from debusine.tasks._task_mixins import BuildUploadMixin, TaskRunCommandMixin
 
 
 class TaskWithRunCommandMixin(Task, TaskRunCommandMixin):
@@ -176,14 +179,15 @@ class TaskRunCommandMixinTests(TestCase):
                 self.temp_directory,
                 str(os.getpid()),
                 *options,
-            ]
+            ],
+            self.temp_directory,
         )
 
-    def run_success_failure(self, task):
+    def run_success_failure(self, task) -> bool:
         """Run success/failure script in task."""
         script_path = self.write_success_failure()
 
-        return task.run_cmd([script_path])
+        return task.run_cmd([script_path], self.temp_directory)
 
     @staticmethod
     def pid_exist_not_zombie(pid):
@@ -419,3 +423,53 @@ class TaskRunCommandMixinTests(TestCase):
         script_file.chmod(0o700)
 
         return script_file
+
+
+class TaskWithBuildUploadMixin(BuildUploadMixin, Task):
+    """Used in BuildUploadMixinTests."""
+
+    def __init__(self, server_url: str, token: str):
+        """Initialize object."""
+        super().__init__(server_url=server_url, token=token)
+
+
+class BuildUploadMixinTests(TestCase):
+    """Tests for BuildUploadMixin class."""
+
+    def setUp(self):
+        """Set up test."""
+        server_url = "https://debusine.distro.org"
+        token = "a-token-for-the-server"
+
+        self.task = TaskWithBuildUploadMixin(server_url=server_url, token=token)
+
+    def test_upload_artifact_create_debusine_client(self):
+        """Assert Debusine is created on Task._upload_artifact."""
+        workspace = "System"
+
+        # local_artifact is not relevant in this test
+        local_artifact = Mock(spec=LocalArtifact)
+
+        # Patch Debusine.artifact_create to do nothing
+        debusine_patcher = mock.patch.object(Debusine, "artifact_create")
+        debusine_patcher.start()
+        self.addCleanup(debusine_patcher.stop)
+
+        # self.task.debusine is None:
+        # in the Task.__init__() DebusineHttpClient is lazily created
+        self.assertIsNone(self.task.debusine)
+
+        # Upload the artifact
+        self.task.upload_artifact(local_artifact, workspace=workspace)
+
+        # self.task.debusine has been created
+        debusine = self.task.debusine
+        self.assertIsInstance(debusine, Debusine)
+
+        # With the correct settings
+        self.assertTrue(debusine.api_url.startswith(self.task._api_url))
+        self.assertEqual(debusine.token, self.task._token)
+
+        # A new upload_artifact does not create a new Debusine client
+        self.task.upload_artifact(local_artifact, workspace=workspace)
+        self.assertIs(debusine, self.task.debusine)

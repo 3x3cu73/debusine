@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """no operation task. Waits and returns. Used in the integration tests."""
+from typing import Optional
 
 from debusine.tasks import Task
 
@@ -28,10 +29,12 @@ class Noop(Task):
         "required": ["result"],
     }
 
-    def __init__(self):
+    def __init__(
+        self, api_url: Optional[str] = None, token: Optional[str] = None
+    ):
         """Initialize the noop task."""
-        super().__init__()
+        super().__init__(api_url, token)
 
-    def execute(self):
+    def execute(self) -> bool:
         """Return self.data['result'] (was sent by the client)."""
         return self.data['result']
