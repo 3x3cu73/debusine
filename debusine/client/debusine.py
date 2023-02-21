@@ -23,6 +23,7 @@ from debusine.client.file_uploader import FileUploader
 from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
+    RemoteArtifact,
     WorkRequest,
 )
 
@@ -32,16 +33,16 @@ class Debusine:
 
     API_VERSION = '1.0'
 
-    def __init__(self, base_url: str, api_token: Optional[str] = None):
+    def __init__(self, base_api_url: str, api_token: Optional[str] = None):
         """
         Initialize client.
 
-        :param base_url: URL for the debusine server.
+        :param base_api_url: URL for the debusine server.
         :param api_token: optional token to be used for the calls.
         """
-        self.base_url: str = base_url
+        self.base_api_url: str = base_api_url
         self.token: Optional[str] = api_token
-        self.api_url = base_url.rstrip("/") + "/" + self.API_VERSION
+        self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
         self._debusine_http_client: DebusineHttpClient = DebusineHttpClient(
             self.api_url, api_token
         )
@@ -87,7 +88,7 @@ class Debusine:
         quoted_path = urllib.parse.quote(path_in_artifact)
 
         return (
-            f"{self.base_url}/{self.API_VERSION}/artifact/"
+            f"{self.base_api_url}/{self.API_VERSION}/artifact/"
             f"{artifact_id}/files/{quoted_path}/"
         )
 
@@ -96,7 +97,7 @@ class Debusine:
         artifact_id: int,
         upload_files: dict[str, Path],
         base_directory: Optional[Path] = None,
-    ):
+    ) -> None:
         """
         Upload into artifact the files.
 
@@ -120,3 +121,26 @@ class Debusine:
             url = self._url_for_file_in_artifact(artifact_id, artifact_path)
 
             file_uploader.upload(local_path, url)
+
+    def upload_artifact(
+        self, local_artifact: LocalArtifact, *, workspace: str
+    ) -> RemoteArtifact:
+        """Upload (create and upload files) the local_artifact to the server."""
+        artifact_response = self.artifact_create(
+            local_artifact, workspace=workspace
+        )
+
+        files_to_upload: dict[str, Path] = {}
+        for file_path_to_upload in artifact_response.files_to_upload:
+            files_to_upload[file_path_to_upload] = local_artifact.files[
+                file_path_to_upload
+            ]
+
+        self.upload_files(
+            artifact_response.id,
+            files_to_upload,
+        )
+
+        return RemoteArtifact(
+            id=artifact_response.id, workspace=artifact_response.workspace
+        )

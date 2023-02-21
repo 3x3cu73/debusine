@@ -15,7 +15,6 @@ https://freexian-team.pages.debian.net/debusine/design/ontology.html#task-packag
 """
 import subprocess
 from pathlib import Path
-from typing import Optional
 
 import debian.deb822 as deb822
 
@@ -63,11 +62,9 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
 
     _workspace = "System"
 
-    def __init__(
-        self, api_url: Optional[str] = None, token: Optional[str] = None
-    ):
+    def __init__(self):
         """Initialize the sbuild task."""
-        super().__init__(api_url, token)
+        super().__init__()
         self.chroots = None
         self.builder = "sbuild"
 
@@ -216,7 +213,7 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
                         build_directory, ".build"
                     ),
                 )
-                self.upload_artifact(
+                self.debusine.upload_artifact(
                     artifact_log_file, workspace=self._workspace
                 )
 
@@ -229,6 +226,6 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
             artifact_binary_upload = ChangesFileForBinaryUpload.create(
                 file=changes_path,
             )
-            self.upload_artifact(
+            self.debusine.upload_artifact(
                 artifact_binary_upload, workspace=self._workspace
             )

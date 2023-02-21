@@ -4,10 +4,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from debusine.client.debusine import Debusine
-from debusine.client.local_artifact import LocalArtifact
-from debusine.client.models import ArtifactResponse
-
 
 class BuildUploadMixin:
     """
@@ -37,30 +33,6 @@ class BuildUploadMixin:
         cmd = self._cmdline()
         self.logger.info("Executing %s", " ".join(cmd))
         return self.run_cmd(cmd, execute_temp_directory)
-
-    def upload_artifact(
-        self, local_artifact: LocalArtifact, *, workspace: str
-    ) -> ArtifactResponse:
-        """Upload (create and upload files) the local_artifact to the server."""
-        if self.debusine is None:
-            self.debusine = Debusine(self._api_url, self._token)
-
-        artifact = self.debusine.artifact_create(
-            local_artifact, workspace=workspace
-        )
-
-        files_to_upload: dict[str, Path] = {}
-        for file_path_to_upload in artifact.files_to_upload:
-            files_to_upload[file_path_to_upload] = local_artifact.files[
-                file_path_to_upload
-            ]
-
-        self.debusine.upload_files(
-            artifact.id,
-            files_to_upload,
-        )
-
-        return artifact
 
     @staticmethod
     def _temporary_directory() -> tempfile.TemporaryDirectory:

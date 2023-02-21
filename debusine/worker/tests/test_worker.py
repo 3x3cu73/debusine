@@ -454,6 +454,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         mocked_execute.return_value = execute_result
         self.addCleanup(patcher_execute.stop)
 
+        patcher_configure_server_access = mock.patch.object(
+            Sbuild, "configure_server_access"
+        )
+        mocked_configure_server_access = patcher_configure_server_access.start()
+        self.addCleanup(patcher_configure_server_access.stop)
+
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
             ServerConfig.RESPONSES['work_request_available']
@@ -467,6 +473,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
+
+        # Task.configure_server_access was called
+        debusine_server = mocked_configure_server_access.mock_calls[0].args[0]
+        self.assertEqual(debusine_server.token, self.config.token)
+        self.assertEqual(
+            debusine_server.base_api_url, self.config.debusine_url + "/api"
+        )
 
         await self.assert_request_is_done(
             "PUT", r'^/api/1.0/work-request/(\d+)/completed/$'

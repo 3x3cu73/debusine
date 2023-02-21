@@ -72,3 +72,10 @@ class ArtifactResponse(BaseModel):
     id: int
     workspace: str
     files_to_upload: list[str]
+
+
+class RemoteArtifact(BaseModel):
+    """Declare RemoteArtifact."""
+
+    id: int
+    workspace: str

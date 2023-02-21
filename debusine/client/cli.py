@@ -122,7 +122,7 @@ class Cli:
 
         server_configuration = configuration.server_configuration()
         return Debusine(
-            base_url=server_configuration['url'],
+            base_api_url=server_configuration['url'],
             api_token=server_configuration['token'],
         )
 
@@ -200,7 +200,8 @@ class Cli:
         else:
             output = {
                 'result': 'success',
-                'message': f'Work request registered on {debusine.base_url} '
+                'message': f'Work request registered on '
+                f'{debusine.base_api_url} '
                 f'with id {work_request_created.id}.',
                 'work_request_id': work_request_created.id,
             }
@@ -342,7 +343,7 @@ class Cli:
         else:
             output = {
                 "result": "success",
-                "message": f"New artifact created in {debusine.base_url} "
+                "message": f"New artifact created in {debusine.base_api_url} "
                 f"in workspace {artifact_created.workspace} "
                 f"with id {artifact_created.id}.",
                 "artifact_id": artifact_created.id,

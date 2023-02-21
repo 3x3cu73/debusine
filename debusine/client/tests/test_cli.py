@@ -137,7 +137,7 @@ class CliTests(TestHelpersMixin, TestCase):
 
         debusine = cli._build_debusine_object()
 
-        self.assertEqual(debusine.base_url, server_config['url'])
+        self.assertEqual(debusine.base_api_url, server_config['url'])
         self.assertEqual(debusine.token, server_config['token'])
 
     def test_use_default_server(self):

@@ -75,9 +75,7 @@ class Task:
 
         cls._sub_tasks[sub_task_name_lowercase] = cls
 
-    def __init__(
-        self, server_url: Optional[str] = None, token: Optional[str] = None
-    ):
+    def __init__(self):
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure`.
         self.data = None
@@ -88,18 +86,15 @@ class Task:
         #: when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
 
-        if server_url is not None:
-            self._api_url = server_url + "/api"
-        else:
-            self._api_url = None
-
-        self._token = token
-
         # Task is aborted: the task does not need to be executed, and can be
         # stopped if it is already running
         self._aborted = False
 
         self.debusine: Optional[Debusine] = None
+
+    def configure_server_access(self, debusine: Debusine):
+        """Set the object to access the server."""
+        self.debusine = debusine
 
     def prefix_with_task_name(self, text: str) -> str:
         """:return: the ``text`` prefixed with the task name and a colon."""

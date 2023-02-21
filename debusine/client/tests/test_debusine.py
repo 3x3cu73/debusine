@@ -1,4 +1,4 @@
-#  Copyright 2022 The Debusine developers
+#  Copyright 2022-2023 The Debusine developers
 #  See the AUTHORS file at the top-level directory of this distribution
 #
 #  This file is part of Debusine. It is subject to the license terms
@@ -19,7 +19,7 @@ import responses
 
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import LocalArtifact
-from debusine.client.models import WorkRequest
+from debusine.client.models import ArtifactResponse, RemoteArtifact, WorkRequest
 from debusine.test import TestHelpersMixin
 
 
@@ -29,28 +29,22 @@ class DebusineTests(TestHelpersMixin, TestCase):
     def setUp(self):
         """Initialize tests."""
         self.api_url = "https://debusine.debian.org/api"
-        self.api_test_url = f"{self.api_url}/1.0/test-endpoint"
 
-        self.post_work_request_response = {
-            'id': 11,
-            'task_name': 'sbuild',
-            'status': 'pending',
-        }
+        self.token = "token"
+        self.debusine = Debusine(self.api_url, self.token)
 
     @responses.activate
     def test_work_request_status(self):
         """Debusine.work_request_status returns the status of a work request."""
         responses.add(
             responses.GET,
-            f'{self.api_url}/1.0/work-request/10/',
+            f'{self.debusine.api_url}/work-request/10/',
             json={'id': 10, 'status': 'running'},
             status=requests.codes.ok,
         )
 
-        debusine = Debusine(self.api_url, 'token')
-
         self.assertEqual(
-            debusine.work_request_status(10),
+            self.debusine.work_request_status(10),
             WorkRequest(id=10, status='running'),
         )
         self.assert_token_key_included_in_all_requests('token')
@@ -58,21 +52,28 @@ class DebusineTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_work_request_create_success(self):
         """Post a new work request."""
+        post_work_request_response = {
+            'id': 11,
+            'task_name': 'sbuild',
+            'status': 'pending',
+        }
+
         responses.add(
             responses.POST,
-            f'{self.api_url}/1.0/work-request/',
-            json=self.post_work_request_response,
+            f'{self.debusine.api_url}/work-request/',
+            json=post_work_request_response,
             status=requests.codes.ok,
         )
-        debusine = Debusine(self.api_url, 'token-for-debian')
 
         work_request_to_post = WorkRequest(task_name='sbuild')
-        actual_work_request = debusine.work_request_create(work_request_to_post)
-        expected_work_request = WorkRequest(**self.post_work_request_response)
+        actual_work_request = self.debusine.work_request_create(
+            work_request_to_post
+        )
+        expected_work_request = WorkRequest(**post_work_request_response)
 
         self.assertEqual(actual_work_request, expected_work_request)
 
-        self.assert_token_key_included_in_all_requests('token-for-debian')
+        self.assert_token_key_included_in_all_requests(self.token)
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
             work_request_to_post.dict(include={'task_name', 'task_data'}),
@@ -104,19 +105,18 @@ class DebusineTests(TestHelpersMixin, TestCase):
             json=create_artifact_response,
             status=requests.codes.ok,
         )
-        debusine = Debusine(self.api_url, 'token-for-debian')
 
         artifact_to_post = LocalArtifact(
             category="debian:dsc", workspace=workspace, files=files, data={}
         )
 
-        actual_artifact_response = debusine.artifact_create(
+        actual_artifact_response = self.debusine.artifact_create(
             artifact_to_post, workspace=workspace
         )
 
         self.assertEqual(actual_artifact_response, create_artifact_response)
 
-        self.assert_token_key_included_in_all_requests('token-for-debian')
+        self.assert_token_key_included_in_all_requests(self.token)
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
             artifact_to_post.serialize_for_create_artifact(workspace=workspace),
@@ -125,15 +125,11 @@ class DebusineTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_upload_files(self):
         """Client upload files to the server (Debusine.upload_files)."""
-        debusine = Debusine(self.api_url, "token-for-debian")
-
-        file_relative = self.create_temporary_file(
-            prefix="main.c", contents=b"test00"
-        )
+        file_relative = self.create_temporary_file(prefix="main.c")
 
         file_paths = [
-            self.create_temporary_file(prefix="README", contents=b"test01"),
-            self.create_temporary_file(prefix="AUTHORS?", contents=b"test02"),
+            self.create_temporary_file(prefix="README"),
+            self.create_temporary_file(prefix="AUTHORS?"),
             file_relative,
         ]
 
@@ -157,7 +153,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             file_relative.parent
         )
 
-        debusine.upload_files(
+        self.debusine.upload_files(
             artifact_id, files_to_upload, file_relative.parent
         )
 
@@ -166,8 +162,6 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
     def test_upload_files_invalid_base_directory(self):
         """Base directory is None but there is a relative file path."""
-        debusine = Debusine(self.api_url, "token-for-debian")
-
         file_path = "src/main.c"
 
         files_to_upload = {"some/file/main.c": Path(file_path)}
@@ -178,4 +172,50 @@ class DebusineTests(TestHelpersMixin, TestCase):
             ValueError,
             f"{file_path} is relative: base_directory parameter cannot be None",
         ):
-            debusine.upload_files(artifact_id, files_to_upload, None)
+            self.debusine.upload_files(artifact_id, files_to_upload, None)
+
+    @responses.activate
+    def test_upload_artifact(self):
+        """upload_artifact() uploads the artifact and associated files."""
+        category = "test"
+        workspace = "System"
+
+        data = {"a": "b"}
+        filename = "README.txt"
+        file_path = self.create_temporary_file(prefix="debusine-tests")
+        files = {
+            filename: file_path,
+            "already-uploaded-file.txt": self.create_temporary_file(
+                prefix="debusine-tests"
+            ),
+        }
+
+        local_artifact = LocalArtifact(
+            category=category, data=data, files=files
+        )
+
+        remote_id = 2
+
+        # Create the artifact request
+        responses.add(
+            "POST",
+            f"{self.debusine.api_url}/artifact/",
+            ArtifactResponse(
+                id=remote_id, workspace=workspace, files_to_upload=[filename]
+            ).json(),
+        )
+
+        # Upload the file request
+        responses.add(
+            "PUT",
+            f"{self.debusine.api_url}/artifact/{remote_id}/files/{filename}/",
+        )
+        remote_artifact = self.debusine.upload_artifact(
+            local_artifact, workspace=workspace
+        )
+        self.assertEqual(
+            remote_artifact,
+            RemoteArtifact(id=remote_id, workspace=workspace),
+        )
+
+        self.assertEqual(len(responses.calls), 2)

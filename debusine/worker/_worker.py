@@ -65,6 +65,7 @@ from debusine.tasks import Task, TaskConfigError
 from . import system_information
 from .config import ConfigHandler
 from .debusine_async_http_client import DebusineAsyncHttpClient
+from ..client.debusine import Debusine
 from ..client.exceptions import TokenDisabledError
 
 
@@ -431,8 +432,10 @@ class Worker:
             f'/api/1.0/work-request/{work_request.id}/completed/'
         )
 
-        self._task_running = Task.class_from_name(work_request.task_name)(
-            self._config.debusine_url, self._config.token
+        self._task_running = Task.class_from_name(work_request.task_name)()
+
+        self._task_running.configure_server_access(
+            Debusine(self._config.debusine_url + "/api", self._config.token)
         )
 
         try:

@@ -12,13 +12,13 @@ import itertools
 import tempfile
 from pathlib import Path
 from unittest import TestCase, mock
-from unittest.mock import Mock, call
+from unittest.mock import MagicMock, call
 
+from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
 )
-from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks._task_mixins import BuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
@@ -52,7 +52,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         If the worker is moved to a separate source package, this will
         need to be updated.
         """
-        self.task = Sbuild("https://debusine.server.com", "some-token")
+        self.task = Sbuild()
 
         self.task.logger.disabled = True
 
@@ -217,17 +217,6 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.task.execute()
 
-    def patch_file_uploader_upload(self) -> Mock:
-        """Patch FileUploader.upload() method and return mock."""
-        patcher = mock.patch(
-            "debusine.client.file_uploader.FileUploader.upload"
-        )
-        mocked = patcher.start()
-        mocked.return_value = None
-        self.addCleanup(patcher.stop)
-
-        return mocked
-
     def patch_temporary_directory(self) -> Path:
         """Patch sbuild.tempfile.TemporaryDirectory to return the temp dir."""
         temporary_directory = tempfile.TemporaryDirectory(
@@ -242,49 +231,6 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         return Path(temporary_directory.name)
 
-    def test_execute_upload_artifact_and_file(self):
-        """Execute method upload create the artifact and upload the file."""
-        self.mock_cmdline(["true"])
-
-        artifact_id = 55
-        filename_to_upload = "log.build"
-
-        file_uploader_upload = self.patch_file_uploader_upload()
-
-        self.configure_task()
-
-        temporary_directory = self.patch_temporary_directory()
-
-        # Add log.build file
-        log_build_path = temporary_directory / filename_to_upload
-        log_build_path.write_text("log-content")
-
-        # Add .dsc file
-        self.write_dsc_file(temporary_directory / "test.dsc")
-
-        # Mock response from API
-        artifact_response = ArtifactResponse(
-            id=artifact_id,
-            workspace="Default",
-            files_to_upload=[filename_to_upload],
-        )
-        post_patch = mock.patch(
-            "debusine.client.debusine_http_client.DebusineHttpClient.post"
-        )
-        mocked = post_patch.start()
-        mocked.return_value = artifact_response
-        self.addCleanup(post_patch.stop)
-
-        self.assertTrue(self.task.execute())
-
-        self.cmdline_mock.assert_called()
-
-        file_url = (
-            f"{self.task._api_url}/1.0/artifact/"
-            f"{artifact_id}/files/{filename_to_upload}/"
-        )
-        file_uploader_upload.assert_called_once_with(log_build_path, file_url)
-
     def run_execute(self, cmdline: list[str]):
         """Run Sbuild.execute() mocking cmdline. Return execute()."""
         self.mock_cmdline(cmdline)
@@ -293,7 +239,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.write_dsc_file(temporary_directory / "hello.dsc")
         (temporary_directory / "log.build").write_text("log file")
 
-        self.patch_sbuild_upload_artifact()
+        self.patch_sbuild_upload_artifacts()
 
         self.configure_task()
 
@@ -307,42 +253,35 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         """The execute method returns False when cmd returns 1."""
         self.assertFalse(self.run_execute(["false"]))
 
-    def patch_sbuild_upload_artifact(self):
-        """Patch self.task._upload_artifact."""
-        upload_artifact_patcher = mock.patch.object(
-            self.task, "upload_artifact"
-        )
-        upload_artifact_mock = upload_artifact_patcher.start()
-        upload_artifact_mock.return_value = 55
-        self.addCleanup(upload_artifact_patcher.stop)
-        return upload_artifact_mock
+    def patch_sbuild_debusine_server(self) -> MagicMock:
+        """Patch self.task.debusine. Return mock."""
+        patcher = mock.patch.object(self.task, "debusine", spec=Debusine)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
 
-    def test_execute_call_upload_artifact(self):
-        """The execute method use HttpDebusineClient to upload the log file."""
+        return mocked
+
+    def patch_sbuild_upload_artifacts(self):
+        """Patch self.task.upload_artifacts."""
+        patcher = mock.patch.object(self.task, "upload_artifacts")
+        mocker = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocker
+
+    def test_execute_call_upload_artifacts(self):
+        """execute() call upload_artifacts()."""
         self.mock_cmdline(["true"])
 
         self.configure_task()
 
         temporary_directory = self.patch_temporary_directory()
 
-        dsc_data = self.write_dsc_file(temporary_directory / "hello.dsc")
-        build = Path(temporary_directory / "log.build")
-        build.write_text("This is the log of the build")
-
-        files = {build.name: build}
-
-        upload_artifact_mock = self.patch_sbuild_upload_artifact()
+        upload_artifacts_mocked = self.patch_sbuild_upload_artifacts()
 
         self.task.execute()
 
-        upload_artifact_mock.assert_called_once_with(
-            PackageBuildLogLocalArtifact(
-                category=PackageBuildLogLocalArtifact._category,
-                files=files,
-                data=dsc_data,
-            ),
-            workspace=Sbuild._workspace,
-        )
+        self.assertEqual(upload_artifacts_mocked.call_count, 1)
+        upload_artifacts_mocked.assert_called_with(temporary_directory)
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""
@@ -409,17 +348,13 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         log_file = temp_directory / "log.build"
         log_file.write_text("the log file")
 
-        upload_artifact_patch = mock.patch.object(self.task, "upload_artifact")
-        upload_artifact_mock = upload_artifact_patch.start()
-        self.addCleanup(upload_artifact_patch.stop)
+        debusine_mock = self.patch_sbuild_debusine_server()
 
         # Add .changes file: ChangesFileForBinaryUpload is created
         changes_file = temp_directory / "python-network.changes"
         changes_data = self.write_changes_file(changes_file)
 
         self.task.upload_artifacts(temp_directory)
-
-        self.assertEqual(upload_artifact_mock.call_count, 2)
 
         workspace = Sbuild._workspace
 
@@ -444,10 +379,10 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 workspace=workspace,
             ),
         ]
-
-        upload_artifact_mock.assert_has_calls(expected_calls)
-
-        print("xxxx")
+        self.assertEqual(
+            debusine_mock.upload_artifact.call_count, len(expected_calls)
+        )
+        debusine_mock.upload_artifact.assert_has_calls(expected_calls)
 
 
 class BuildUploadMixinTests(TestCase):
