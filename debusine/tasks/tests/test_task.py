@@ -154,3 +154,28 @@ class BaseTaskTests(TestCase):
 
             class SomeSubclassName(Task):
                 pass
+
+    def test_execute_logging_exceptions_execute(self):
+        """Task.execute_logging_exceptions() executes self.execute."""
+        patcher = mock.patch.object(self.task, "execute")
+        mocker = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        return_values = [True, False]
+        for return_value in return_values:
+            mocker.return_value = return_value
+            self.assertEqual(
+                self.task.execute_logging_exceptions(), return_value
+            )
+
+        self.assertEqual(mocker.call_count, len(return_values))
+
+    def test_execute_logging_exceptions_handle_exception(self):
+        """Task.execute_logging_exceptions() logs the exception."""
+        patcher = mock.patch.object(self.task, "execute")
+        mocker = patcher.start()
+        mocker.side_effect = ValueError()
+        self.addCleanup(patcher.stop)
+
+        with self.assertRaises(ValueError), self.assertLogs(self.task.logger):
+            self.task.execute_logging_exceptions()

@@ -453,7 +453,7 @@ class Worker:
         self._task_name = self._task_running.name
 
         self._task_exec_future = self._task_executor.submit(
-            self._task_running.execute
+            self._task_running.execute_logging_exceptions
         )
 
         self._task_exec_future.add_done_callback(

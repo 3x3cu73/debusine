@@ -207,6 +207,14 @@ class Task:
 
         self.data = task_data
 
+    def execute_logging_exceptions(self) -> bool:
+        """Execute self.execute() logging any raised exceptions."""
+        try:
+            return self.execute()
+        except Exception as exc:
+            self.logger.exception("Exception in Task %s", self.name)
+            raise exc
+
     def execute(self) -> bool:
         """
         Execute the requested task.
