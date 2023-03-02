@@ -15,6 +15,7 @@ import os
 import secrets
 from functools import partial
 from pathlib import Path
+from typing import Optional
 
 from django.conf import settings
 from django.core.validators import (
@@ -119,7 +120,7 @@ class Token(models.Model):
         return self.key
 
     @classmethod
-    def _generate_key(cls):
+    def _generate_key(cls) -> str:
         """Create and return a key."""
         return secrets.token_hex(32)
 
@@ -233,7 +234,7 @@ class Worker(models.Model):
         self.connected_at = timezone.now()
         self.save()
 
-    def connected(self):
+    def connected(self) -> bool:
         """Return True if the Worker is connected."""
         return self.connected_at is not None
 
@@ -408,7 +409,7 @@ class WorkRequest(models.Model):
         """Return the name of the WorkRequest."""
         return self.task_name
 
-    def mark_running(self):
+    def mark_running(self) -> bool:
         """Worker has begun executing the task."""
         if self.worker is None:
             logger.debug(
@@ -451,7 +452,7 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
 
-    def mark_completed(self, result):
+    def mark_completed(self, result) -> bool:
         """Worker has finished executing the task."""
         if self.status != self.Statuses.RUNNING:
             logger.debug(
@@ -467,7 +468,7 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         return True
 
-    def mark_aborted(self):
+    def mark_aborted(self) -> bool:
         """
         Worker has aborted the task after request from UI.
 
@@ -490,7 +491,7 @@ class WorkRequest(models.Model):
         notifications.notify_work_request_assigned(self)
 
     @property
-    def duration(self):
+    def duration(self) -> Optional[int]:
         """Return duration in seconds between started_at and completed_at."""
         if self.started_at and self.completed_at:
             return (self.completed_at - self.started_at).total_seconds()
@@ -536,7 +537,7 @@ class File(models.Model):
         )
 
     @classmethod
-    def from_local_path(cls, local_path) -> "File":
+    def from_local_path(cls, local_path: Path) -> "File":
         """Return a File with the fields."""
         file, created = File.objects.get_or_create(
             **{
@@ -557,7 +558,7 @@ class File(models.Model):
         return getattr(self, self.current_hash_algorithm)
 
     @hash_digest.setter
-    def hash_digest(self, value) -> None:
+    def hash_digest(self, value: bytes) -> None:
         setattr(self, self.current_hash_algorithm, value)
 
     @classmethod
@@ -566,7 +567,7 @@ class File(models.Model):
         return calculate_hash(file_path, cls.current_hash_algorithm)
 
     @classmethod
-    def get_or_create(cls, *, hash_digest, size):
+    def get_or_create(cls, *, hash_digest: bytes, size: int):
         """Call File.objects.get_or_create with the correct parameters."""
         return cls.objects.get_or_create(
             **{cls.current_hash_algorithm: hash_digest, "size": size}
@@ -604,7 +605,7 @@ class FileStore(models.Model):
     files = models.ManyToManyField(File, through="FileInStore")
 
     @staticmethod
-    def default():
+    def default() -> "FileStore":
         """Return the default FileStore."""
         return _defaultFileStore()
 
