@@ -112,7 +112,7 @@ class BaseTestHelpersMixin:
         Schedules deletion.
         """
         if prefix is None:
-            prefix = "debusine-tests"
+            prefix = "debusine-tests-"
         else:
             prefix = "debusine-tests-" + prefix
 
@@ -133,9 +133,9 @@ class BaseTestHelpersMixin:
 
         return file_path
 
-    def create_temporary_directory(self, prefix) -> Path:
+    def create_temporary_directory(self) -> Path:
         """Create and return a temporary directory. Schedules deletion."""
-        directory = tempfile.TemporaryDirectory(prefix=prefix + "-")
+        directory = tempfile.TemporaryDirectory(prefix="debusine-tests-")
 
         self.addCleanup(directory.cleanup)
 

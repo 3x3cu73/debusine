@@ -332,7 +332,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def test_upload_artifacts_no_artifacts(self):
         """build_artifacts() return an empty list: no dsc file."""
-        temp_directory = self.create_temporary_directory("sbuild-task-tests-")
+        temp_directory = self.create_temporary_directory()
 
         # No errors are raised, no artifact is uploaded
 
@@ -340,7 +340,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def test_upload_artifacts(self):
         """upload_artifacts() call upload_artifact() with the artifacts."""
-        temp_directory = self.create_temporary_directory("sbuild-task-tests-")
+        temp_directory = self.create_temporary_directory()
 
         # Add log.build file: the PackageBuildLogLocalArtifact is created
         dsc_data = self.write_dsc_file(temp_directory / "hello.dsc")

@@ -43,7 +43,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def add_local_file_artifact_dir(self, artifact_dir: Path):
         """Create a file and add it into self.local_artifact in artifact_dir."""
-        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+        file = self.create_temporary_file()
         self.local_artifact.add_local_file(file, artifact_dir=artifact_dir)
 
         return file
@@ -80,7 +80,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def test_add_local_file_artifact_path(self):
         """add_local_file() add the file in .files (in artifact_path)."""
-        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+        file = self.create_temporary_file()
 
         artifact_path = Path("test/file-name-in-artifact")
         self.local_artifact.add_local_file(file, artifact_path=artifact_path)
@@ -104,7 +104,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def test_add_local_file_artifact_dir_and_artifact_path_default(self):
         """add_local_file() adds file. No artifact path or artifact_dir."""
-        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+        file = self.create_temporary_file()
 
         self.local_artifact.add_local_file(file)
 
@@ -115,7 +115,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def test_add_local_file_raise_duplicated_value(self):
         """add_local_file() raise ValueError: file is already added."""
-        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+        file = self.create_temporary_file()
         self.local_artifact.add_local_file(file)
 
         with self.assertRaisesRegex(
@@ -127,7 +127,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def test_add_local_file_no_slash(self):
         """add_local_file() remove initial /."""
-        file = self.create_temporary_file(prefix="debusine-test-local-artifact")
+        file = self.create_temporary_file()
 
         artifact_path = Path("/dir/filename")
 
@@ -149,9 +149,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def test_find_file_suffix(self):
         """find_file_suffix() return the expected file."""
-        temporary_directory = self.create_temporary_directory(
-            "debusine-tests-PackageBuildLogLocalArtifactTests"
-        )
+        temporary_directory = self.create_temporary_directory()
 
         # Add a log file
         log_file = temporary_directory / "log.build"
@@ -176,9 +174,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def test_find_file_suffix_raise_runtime_error(self):
         """find_file() raise RuntimeError: two possible log files."""
-        temporary_directory = self.create_temporary_directory(
-            "debusine-tests-PackageBuildLogLocalArtifactTests"
-        )
+        temporary_directory = self.create_temporary_directory()
 
         (temporary_directory / "log1.build").write_text("This is the log 1")
         (temporary_directory / "log2.build").write_text("This is the log 2")
@@ -218,9 +214,7 @@ class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
             size=10, checksums={"sha256": "hash"}, type="file"
         )
 
-        self.directory = self.create_temporary_directory(
-            prefix="test-package-build-local-artifact-tests"
-        )
+        self.directory = self.create_temporary_directory()
 
         self.build_filename = "log.build"
         self.build_file = self.directory / self.build_filename
@@ -290,9 +284,7 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
 
     def test_create(self):
         """create() return the correct object."""
-        directory = self.create_temporary_directory(
-            prefix="test-package-build-local-artifact-tests"
-        )
+        directory = self.create_temporary_directory()
 
         changes_filename = "python-network.changes"
         changes_file = directory / changes_filename

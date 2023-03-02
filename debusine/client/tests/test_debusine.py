@@ -182,12 +182,10 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         data = {"a": "b"}
         filename = "README.txt"
-        file_path = self.create_temporary_file(prefix="debusine-tests")
+        file_path = self.create_temporary_file()
         files = {
             filename: file_path,
-            "already-uploaded-file.txt": self.create_temporary_file(
-                prefix="debusine-tests"
-            ),
+            "already-uploaded-file.txt": self.create_temporary_file(),
         }
 
         local_artifact = LocalArtifact(
