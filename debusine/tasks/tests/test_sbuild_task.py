@@ -16,10 +16,12 @@ from unittest.mock import MagicMock, call
 
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
+    BinaryPackagesLocalArtifact,
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
 )
 from debusine.tasks import TaskConfigError
+from debusine.tasks._task import TaskMissingFilesError
 from debusine.tasks._task_mixins import BuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -55,6 +57,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.task = Sbuild()
 
         self.task.logger.disabled = True
+
+        self.task.configure(self.configuration("amd64", ["any"]))
 
         task_call_schroot_list_patcher = mock.patch.object(
             self.task, "_call_schroot_list"
@@ -253,7 +257,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         """The execute method returns False when cmd returns 1."""
         self.assertFalse(self.run_execute(["false"]))
 
-    def patch_sbuild_debusine_server(self) -> MagicMock:
+    def patch_sbuild_debusine(self) -> MagicMock:
         """Patch self.task.debusine. Return mock."""
         patcher = mock.patch.object(self.task, "debusine", spec=Debusine)
         mocked = patcher.start()
@@ -330,30 +334,62 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.assertFalse(self.task.can_run_on({"sbuild:version": 1}))
 
-    def test_upload_artifacts_no_artifacts(self):
-        """build_artifacts() return an empty list: no dsc file."""
+    def test_upload_artifacts_raise_task_missing_files_error(self):
+        r"""upload_artifacts() raise TaskMissingFilesError: no \*.dsc file."""
         temp_directory = self.create_temporary_directory()
 
-        # No errors are raised, no artifact is uploaded
+        with self.assertRaisesRegex(
+            TaskMissingFilesError, r"^\*.dsc could not found$"
+        ):
+            self.task.upload_artifacts(temp_directory)
+
+    def test_upload_artifacts_no_deb_files(self):
+        """upload_artifacts() does not try to upload deb files."""
+        temp_directory = self.create_temporary_directory()
+
+        debusine_mock = self.patch_sbuild_debusine()
+
+        # Add log.build file: the PackageBuildLogLocalArtifact is created
+        self.write_dsc_file(temp_directory / "hello.dsc")
+        (temp_directory / "log.build").write_text("log file")
+
+        # Add .changes file: ChangesFileForBinaryUpload is created
+        changes_file = temp_directory / "python-network.changes"
+        self.write_changes_file(changes_file)
 
         self.task.upload_artifacts(temp_directory)
+
+        self.assertEqual(debusine_mock.upload_artifact.call_count, 2)
+
+        # test_upload_artifacts() checks all the arguments
+        self.assertIsInstance(
+            debusine_mock.upload_artifact.mock_calls[0][1][0],
+            PackageBuildLogLocalArtifact,
+        )
+        self.assertIsInstance(
+            debusine_mock.upload_artifact.mock_calls[1][1][0],
+            ChangesFileForBinaryUpload,
+        )
 
     def test_upload_artifacts(self):
         """upload_artifacts() call upload_artifact() with the artifacts."""
         temp_directory = self.create_temporary_directory()
 
-        # Add log.build file: the PackageBuildLogLocalArtifact is created
+        # Add log.build file: the PackageBuildLogLocalArtifact is uploaded
         dsc_data = self.write_dsc_file(temp_directory / "hello.dsc")
 
         log_file = temp_directory / "log.build"
         log_file.write_text("the log file")
 
-        debusine_mock = self.patch_sbuild_debusine_server()
+        debusine_mock = self.patch_sbuild_debusine()
 
-        # Add .changes file: ChangesFileForBinaryUpload is created
+        # Add .changes file: ChangesFileForBinaryUpload is uploaded
         changes_file = temp_directory / "python-network.changes"
         changes_data = self.write_changes_file(changes_file)
 
+        # Add two files: BinaryPackagesLocalArtifact is uploaded with them
+        (deb_file := temp_directory / "hello_amd64.deb").write_text("deb")
+        (udeb_file := temp_directory / "hello_amd64.udeb").write_text("udeb")
         self.task.upload_artifacts(temp_directory)
 
         workspace = Sbuild._workspace
@@ -363,7 +399,10 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 PackageBuildLogLocalArtifact(
                     category=PackageBuildLogLocalArtifact._category,
                     files={log_file.name: log_file},
-                    data=dsc_data,
+                    data={
+                        "source": dsc_data["Source"],
+                        "version": dsc_data["Version"],
+                    },
                 ),
                 workspace=workspace,
             ),
@@ -378,11 +417,176 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 ),
                 workspace=workspace,
             ),
+            call(
+                BinaryPackagesLocalArtifact(
+                    category=BinaryPackagesLocalArtifact._category,
+                    files={
+                        deb_file.name: deb_file,
+                        udeb_file.name: udeb_file,
+                    },
+                    data={
+                        "srcpkg-name": dsc_data["Source"],
+                        "srcpkg-version": dsc_data["Version"],
+                        "version": dsc_data["Version"],
+                        "architecture": dsc_data["Architecture"],
+                        "packages": [],
+                    },
+                ),
+                workspace=workspace,
+            ),
         ]
         self.assertEqual(
             debusine_mock.upload_artifact.call_count, len(expected_calls)
         )
         debusine_mock.upload_artifact.assert_has_calls(expected_calls)
+
+    @staticmethod
+    def configuration(host_architecture: str, build_components: list[str]):
+        """Return configuration with host_architecture and build_components."""
+        return {
+            "input": {
+                "source_package_url": "http://deb.debian.org/pool/"
+                "pillow_8.1.2+dfsg-0.3.dsc"
+            },
+            "distribution": "bullseye",
+            "host_architecture": host_architecture,
+            "build_components": build_components,
+            "sbuild_options": [
+                "--post-build-commands="
+                "/usr/local/bin/post-process %SBUILD_CHANGES"
+            ],
+        }
+
+    @staticmethod
+    def create_deb_udeb_files(directory: Path, *, architecture: str) -> None:
+        """Create deb and udeb files for architecture."""
+        (directory / f"hello_{architecture}.deb").write_text("deb")
+        (directory / f"hello_{architecture}.udeb").write_text("udeb")
+
+    def create_and_upload_binary_packages(
+        self,
+        host_architecture: str,
+        build_components: list[str],
+        *,
+        create_debs_for_architectures: list[str],
+    ) -> (MagicMock, Path):
+        """
+        Set environment and call Sbuild._upload_binary_packages().
+
+        Return debusine.upload_artifact mock and Path with the files.
+        """
+        temp_directory = self.create_temporary_directory()
+
+        self.write_dsc_file(temp_directory / "file.dsc")
+
+        for architecture in create_debs_for_architectures:
+            self.create_deb_udeb_files(
+                temp_directory, architecture=architecture
+            )
+
+        self.task.configure(
+            self.configuration(host_architecture, build_components)
+        )
+
+        dsc = self.task._read_dsc(temp_directory)
+
+        debusine_mock = self.patch_sbuild_debusine()
+
+        self.task._upload_binary_packages(temp_directory, dsc)
+
+        return debusine_mock.upload_artifact, temp_directory
+
+    def assert_upload_binary_packages_with_files(
+        self, upload_artifact_mock: MagicMock, files: list[set[Path]]
+    ):
+        """
+        Assert debusine.upload_artifact() was called with expected artifacts.
+
+        Assert that the number of calls in upload_artifact_mock is the same
+        as len(files); and assert that the file names on each upload_artifact()
+        are the expected ones (files[i]).
+        """
+        self.assertEqual(upload_artifact_mock.call_count, len(files))
+
+        for call_args, files in zip(upload_artifact_mock.call_args_list, files):
+            expected_filenames = set(file.name for file in files)
+            self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
+
+    def test_upload_binary_packages_build_components_any(self):
+        r"""
+        upload_binary_packages() upload \*_host.deb packages.
+
+        build_components()
+        """
+        (
+            upload_artifact_mock,
+            temp_directory,
+        ) = self.create_and_upload_binary_packages(
+            "amd64", ["any"], create_debs_for_architectures=["amd64", "all"]
+        )
+
+        expected_files = temp_directory.glob("*_amd64.*deb")
+
+        self.assert_upload_binary_packages_with_files(
+            upload_artifact_mock, [expected_files]
+        )
+
+    def test_upload_binary_packages_build_components_all(self):
+        r"""
+        upload_binary_packages() upload \*_all.deb packages.
+
+        build_components is "all". All packages are created (host and all)
+        but only \*_all.deb are uploaded.
+        """
+        (
+            upload_artifact_mock,
+            temp_directory,
+        ) = self.create_and_upload_binary_packages(
+            "amd64", ["all"], create_debs_for_architectures=["amd64", "all"]
+        )
+
+        expected_files = temp_directory.glob("*_all.*deb")
+
+        self.assert_upload_binary_packages_with_files(
+            upload_artifact_mock, [expected_files]
+        )
+
+    def test_upload_binary_packages_build_components_any_all(self):
+        r"""upload_binary_packages() upload \*_host.deb and \*_all.deb files."""
+        (
+            upload_artifact_mock,
+            temp_directory,
+        ) = self.create_and_upload_binary_packages(
+            "amd64",
+            ["any", "all"],
+            create_debs_for_architectures=["amd64", "all"],
+        )
+
+        expected_files_amd64 = temp_directory.glob("*_amd64.*deb")
+        expected_files_all = temp_directory.glob("*_all.*deb")
+
+        self.assert_upload_binary_packages_with_files(
+            upload_artifact_mock, [expected_files_amd64, expected_files_all]
+        )
+
+    def test_upload_binary_packages_build_components_any_all_without_all(self):
+        r"""
+        upload_binary_packages() upload \*_host.deb packages.
+
+        Only host architecture packages exist: only one package created.
+        """
+        (
+            upload_artifact_mock,
+            temp_directory,
+        ) = self.create_and_upload_binary_packages(
+            "amd64", ["any", "all"], create_debs_for_architectures=["amd64"]
+        )
+
+        expected_files_amd64 = temp_directory.glob("*_amd64.*deb")
+
+        self.assert_upload_binary_packages_with_files(
+            upload_artifact_mock, [expected_files_amd64]
+        )
 
 
 class BuildUploadMixinTests(TestCase):

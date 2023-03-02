@@ -19,7 +19,13 @@ import responses
 
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import LocalArtifact
-from debusine.client.models import ArtifactResponse, RemoteArtifact, WorkRequest
+from debusine.client.models import (
+    ArtifactResponse,
+    RelationCreateRequest,
+    RelationResponse,
+    RemoteArtifact,
+    WorkRequest,
+)
 from debusine.test import TestHelpersMixin
 
 
@@ -217,3 +223,35 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(len(responses.calls), 2)
+
+    @responses.activate
+    def test_relation_create(self):
+        """relation_create() makes an HTTP post."""
+        artifact_id = 1
+        target_id = 2
+        relation_type = "extends"
+
+        url = self.api_url + "/1.0/artifact-relation/"
+
+        response_body = RelationResponse(
+            id=7, artifact=artifact_id, target=target_id, type=relation_type
+        )
+        responses.add(
+            responses.POST,
+            url,
+            json=dict(response_body),
+            status=requests.codes.ok,
+        )
+
+        self.debusine.relation_create(artifact_id, target_id, relation_type)
+
+        responses.assert_call_count(url, 1)
+
+        request_body = json.loads(responses.calls[0].request.body)
+
+        self.assertEqual(
+            request_body,
+            RelationCreateRequest(
+                artifact=artifact_id, target=target_id, type=relation_type
+            ),
+        )

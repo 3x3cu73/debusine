@@ -18,11 +18,15 @@ import urllib
 from pathlib import Path
 from typing import Optional
 
+import requests
+
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.file_uploader import FileUploader
 from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
+    RelationCreateRequest,
+    RelationResponse,
     RemoteArtifact,
     WorkRequest,
 )
@@ -143,4 +147,27 @@ class Debusine:
 
         return RemoteArtifact(
             id=artifact_response.id, workspace=artifact_response.workspace
+        )
+
+    def relation_create(
+        self, artifact_id: int, target_id: int, relation_type: str
+    ) -> RelationResponse:
+        """
+        Create a new relation between artifacts.
+
+        :param artifact_id: relation from
+        :param target_id: relation to
+        :param relation_type: type of relation such as extends, relates-to,
+          built-using
+        :return: True if the relation already existed/has been created,
+          False if it could not be created
+        """
+        relation_request = RelationCreateRequest(
+            artifact=artifact_id, target=target_id, type=relation_type
+        )
+        return self._debusine_http_client.post(
+            "/artifact-relation/",
+            RelationResponse,
+            data=relation_request.dict(include={"artifact", "target", "type"}),
+            expected_statuses=[requests.codes.ok, requests.codes.created],
         )

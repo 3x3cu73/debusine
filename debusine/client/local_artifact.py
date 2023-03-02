@@ -13,7 +13,7 @@ Local artifact's representation.
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional, Sequence
 
 import debian.deb822 as deb822
 
@@ -31,6 +31,11 @@ class LocalArtifact(BaseModel):
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = {}
     data: dict = {}
+
+    @classmethod
+    def _create(cls) -> Any:
+        # Python 3.11: use typing.Self instead of Any
+        return cls(category=cls._category)
 
     def add_local_file(
         self,
@@ -74,16 +79,39 @@ class LocalArtifact(BaseModel):
 
         self.files[artifact_path] = local_path
 
-    @staticmethod
-    def find_file_suffix(directory: Path, suffix: str) -> Optional[Path]:
+    @classmethod
+    def find_file_suffixes(
+        cls, directory: Path, endswith: Sequence[str]
+    ) -> Optional[Path]:
         """
-        Find and return file ending with suffix in directory.
+        Find and return file ending with any of the endswith in directory.
 
         Finds regular files (no symbolic links, directories, etc.).
 
         Raise RuntimeError if more than one file could be returned.
         """
-        found_file = None
+        found_files = cls.find_files_suffixes(directory, endswith)
+
+        number_of_files = len(found_files)
+
+        if number_of_files == 1:
+            return found_files[0]
+        elif number_of_files == 0:
+            return None
+        else:
+            found_files = list(map(str, found_files))
+            raise RuntimeError(f"More than one {endswith} file: {found_files}")
+
+    @staticmethod
+    def find_files_suffixes(
+        directory: Path, endswith: Sequence[str]
+    ) -> list[Path]:
+        """
+        Return files (sorted) ending with any of the endswith in directory.
+
+        Find only regular files (no symbolic links, directories, etc.).
+        """
+        found_files: list[Path] = []
 
         for file in sorted(directory.iterdir()):
             if file.is_symlink():
@@ -92,15 +120,12 @@ class LocalArtifact(BaseModel):
             if not file.is_file():
                 continue
 
-            if file.suffix == suffix:
-                if found_file is not None:
-                    raise RuntimeError(
-                        f'More than one {suffix} file: "{found_file}", "{file}"'
-                    )
+            for suffix in endswith:
+                if file.name.endswith(suffix):
+                    found_files.append(file)
+                    break
 
-                found_file = file
-
-        return found_file
+        return found_files
 
     def serialize_for_create_artifact(self, *, workspace: str) -> dict:
         """Return dictionary to be used by the API to create an artifact."""
@@ -129,20 +154,26 @@ class LocalArtifact(BaseModel):
 
     @classmethod
     def _validate_files_end_in(
-        cls, files: FilesType, suffix: str
+        cls, files: FilesType, suffixes: Sequence[str]
     ) -> FilesType:  # noqa: U100
-        """Raise ValueError if file does not end in suffix."""
+        """Raise ValueError if file does not end in one of suffixes."""
         for file_name in files.keys():
-            if not file_name.endswith(suffix):
+            valid = False
+            for suffix in suffixes:
+                if file_name.endswith(suffix):
+                    valid = True
+                    break
+
+            if not valid:
                 raise ValueError(
-                    f'File suffix must be "{suffix}". '
-                    f'Current filename: "{file_name}"'
+                    f'Valid file suffixes: {suffixes}. '
+                    f'Invalid filename: "{file_name}"'
                 )
         return files
 
 
 class PackageBuildLogLocalArtifact(LocalArtifact):
-    """PackageBuildLogLocalArtifact methods."""
+    """PackageBuildLogLocalArtifact: represents a log file."""
 
     _category = "build-log"
 
@@ -155,7 +186,7 @@ class PackageBuildLogLocalArtifact(LocalArtifact):
         version: str,
     ) -> "PackageBuildLogLocalArtifact":
         """Return a PackageBuildLogLocalArtifact."""
-        package = PackageBuildLogLocalArtifact(category=cls._category)
+        package = super()._create()
 
         package.add_local_file(file)
 
@@ -198,7 +229,7 @@ def deb822dict_to_dict(element):
 
 
 class ChangesFileForBinaryUpload(LocalArtifact):
-    """ChangesFileForBinaryUpload methods."""
+    """ChangesFileForBinaryUpload: encapsulates a .changes file."""
 
     _category = "binary-upload"
     _type = "dpkg-buildpackage"
@@ -209,8 +240,12 @@ class ChangesFileForBinaryUpload(LocalArtifact):
         *,
         file: Path,
     ) -> "ChangesFileForBinaryUpload":
-        """Return a PackageBuildLogLocalArtifact."""
-        package = ChangesFileForBinaryUpload(category=cls._category)
+        """
+        Return a PackageBuildLogLocalArtifact.
+
+        :param file: a .changes file. Parsed by deb822.Changes.
+        """
+        package = super()._create()
 
         package.add_local_file(file)
 
@@ -243,4 +278,53 @@ class ChangesFileForBinaryUpload(LocalArtifact):
         cls, files: FilesType  # noqa: U100
     ) -> FilesType:
         """Raise ValueError if file has the wrong extension."""
-        return super()._validate_files_end_in(files, ".changes")
+        return super()._validate_files_end_in(files, [".changes"])
+
+
+class BinaryPackagesLocalArtifact(LocalArtifact):
+    r"""BinaryPackagesLocalArtifact: encapsulates \*.deb / \*.udeb."""
+
+    _category = "debian:binary-packages"
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        srcpkg_name: str,
+        srcpkg_version: str,
+        version: str,
+        architecture: str,
+        packages: list[str],
+        files: list[Path],
+    ) -> "BinaryPackagesLocalArtifact":
+        """Return a BinaryPackagesLocalArtifact setting files and data."""
+        package = super()._create()
+
+        package.data = {
+            "srcpkg-name": srcpkg_name,
+            "srcpkg-version": srcpkg_version,
+            "version": version,
+            "architecture": architecture,
+            "packages": packages,  # binary packages part of the
+            # build for architecture
+        }
+
+        for file in files:
+            package.add_local_file(file)
+
+        return package
+
+    @pydantic.validator("files")
+    def files_must_end_in_deb_or_udeb(
+        cls, files: FilesType  # noqa: U100
+    ) -> FilesType:
+        """Raise ValueError if a file does not end in .deb or .udeb."""
+        return super()._validate_files_end_in(files, [".deb", ".udeb"])
+
+    @pydantic.validator("files")
+    def files_more_than_zero(cls, files: FilesType) -> FilesType:  # noqa: U100
+        """Raise ValueError if len(files) == 0."""
+        if len(files) == 0:
+            raise ValueError("Must have at least one file")
+
+        return files

@@ -15,15 +15,19 @@ https://freexian-team.pages.debian.net/debusine/design/ontology.html#task-packag
 """
 import subprocess
 from pathlib import Path
+from typing import Optional
 
 import debian.deb822 as deb822
 
 from debusine.client.local_artifact import (
+    BinaryPackagesLocalArtifact,
     ChangesFileForBinaryUpload,
     LocalArtifact,
     PackageBuildLogLocalArtifact,
 )
+from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
+from debusine.tasks._task import TaskMissingFilesError
 from debusine.tasks._task_mixins import BuildUploadMixin, TaskRunCommandMixin
 
 
@@ -197,35 +201,138 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
 
         return super().execute()
 
+    @staticmethod
+    def _read_dsc(build_directory: Path) -> Optional[deb822.Dsc]:
+        dsc_path = LocalArtifact.find_file_suffixes(build_directory, [".dsc"])
+
+        if dsc_path is None:
+            return None
+
+        with open(dsc_path) as dsc_file:
+            dsc = deb822.Dsc(dsc_file)
+            return dsc
+
+    def _upload_package_build_log(
+        self, build_directory: Path, source: str, version: str
+    ) -> RemoteArtifact:
+        package_build_log = PackageBuildLogLocalArtifact.create(
+            source=source,
+            version=version,
+            file=LocalArtifact.find_file_suffixes(build_directory, [".build"]),
+        )
+        return self.debusine.upload_artifact(
+            package_build_log, workspace=self._workspace
+        )
+
+    def _upload_changes_file_for_binary_upload(
+        self, build_directory: Path
+    ) -> RemoteArtifact:
+        changes_path = LocalArtifact.find_file_suffixes(
+            build_directory, [".changes"]
+        )
+
+        artifact_binary_changes = ChangesFileForBinaryUpload.create(
+            file=changes_path,
+        )
+        return self.debusine.upload_artifact(
+            artifact_binary_changes, workspace=self._workspace
+        )
+
+    @staticmethod
+    def _create_binary_package_local_artifact(
+        build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
+    ) -> BinaryPackagesLocalArtifact:
+        deb_paths = LocalArtifact.find_files_suffixes(build_directory, suffixes)
+
+        return BinaryPackagesLocalArtifact.create(
+            srcpkg_name=dsc["source"],
+            srcpkg_version=dsc["version"],
+            version=dsc["version"],
+            architecture=dsc["architecture"],
+            files=deb_paths,
+            packages=[],
+        )
+
+    def _upload_binary_packages(
+        self, build_directory: Path, dsc: deb822.Dsc
+    ) -> list[RemoteArtifact]:
+        r"""Upload \*.deb and \*.udeb files."""
+        host_arch = self.data["host_architecture"]
+
+        packages = []
+
+        if "any" in self.data["build_components"]:
+            prefix = "_" + host_arch
+            packages.append(
+                self._create_binary_package_local_artifact(
+                    build_directory, dsc, [prefix + ".deb", prefix + ".udeb"]
+                )
+            )
+
+        if "all" in self.data["build_components"]:
+            prefix = "_all"
+            packages.append(
+                self._create_binary_package_local_artifact(
+                    build_directory, dsc, [prefix + ".deb", prefix + ".udeb"]
+                )
+            )
+
+        remote_artifacts: list[RemoteArtifact] = []
+        for package in packages:
+            if package.files:
+                remote_artifacts.append(
+                    self.debusine.upload_artifact(
+                        package, workspace=self._workspace
+                    )
+                )
+
+        return remote_artifacts
+
+    def _create_relations(
+        self,
+        remote_build_log: RemoteArtifact,
+        remote_binary_changes: RemoteArtifact,
+        remote_binary_packages: list[RemoteArtifact],
+    ):
+        for remote_binary_package in remote_binary_packages:
+            self.debusine.relation_create(
+                remote_build_log.id, remote_binary_package.id, "relates-to"
+            )
+
+            self.debusine.relation_create(
+                remote_binary_changes.id,
+                remote_binary_package.id,
+                "extends",
+            )
+            self.debusine.relation_create(
+                remote_binary_changes.id,
+                remote_binary_package.id,
+                "relates-to",
+            )
+
     def upload_artifacts(self, build_directory: Path):
         """Upload the artifacts from build_directory."""
         # Upload the build.log file (PackageBuildLogLocalArtifact)
-        dsc_path = LocalArtifact.find_file_suffix(build_directory, ".dsc")
+        dsc = self._read_dsc(build_directory)
 
-        if dsc_path is not None:
-            with open(dsc_path) as dsc_file:
-                dsc = deb822.Dsc(dsc_file)
+        if dsc is None:
+            raise TaskMissingFilesError("*.dsc could not found")
 
-                artifact_log_file = PackageBuildLogLocalArtifact.create(
-                    source=dsc["source"],
-                    version=dsc["version"],
-                    file=LocalArtifact.find_file_suffix(
-                        build_directory, ".build"
-                    ),
-                )
-                self.debusine.upload_artifact(
-                    artifact_log_file, workspace=self._workspace
-                )
-
-        # Upload the .changes file (ChangesFileForBinaryUpload)
-        changes_path = LocalArtifact.find_file_suffix(
-            build_directory, ".changes"
+        remote_build_log = self._upload_package_build_log(
+            build_directory, dsc["source"], dsc["version"]
         )
 
-        if changes_path is not None:
-            artifact_binary_upload = ChangesFileForBinaryUpload.create(
-                file=changes_path,
-            )
-            self.debusine.upload_artifact(
-                artifact_binary_upload, workspace=self._workspace
-            )
+        # Upload the .changes file (ChangesFileForBinaryUpload)
+        remote_binary_changes = self._upload_changes_file_for_binary_upload(
+            build_directory
+        )
+
+        # Upload the *.deb/*.udeb files (BinaryPackagesLocalArtifact)
+        remote_binary_packages = self._upload_binary_packages(
+            build_directory, dsc
+        )
+
+        # Create the relations
+        self._create_relations(
+            remote_build_log, remote_binary_changes, remote_binary_packages
+        )

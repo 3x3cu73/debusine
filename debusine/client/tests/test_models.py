@@ -19,6 +19,7 @@ from debusine.client.models import (
     ArtifactCreateRequest,
     ArtifactResponse,
     FileModel,
+    RelationCreateRequest,
     WorkRequest,
 )
 
@@ -168,3 +169,41 @@ class ArtifactResponseTests(TestCase):
         """Test fields of ArtifactResponse."""
         self.assertEqual(self.artifact.id, self.artifact_id)
         self.assertEqual(self.artifact.files_to_upload, self.files_to_upload)
+
+
+class RelationCreateRequestTests(TestCase):
+    """Tests for RelationCreateRequest."""
+
+    def setUp(self):
+        """Set up test."""
+        self.artifact_id = 1
+        self.target_id = 2
+        self.relation_type = "extends"
+
+        self.relation = RelationCreateRequest(
+            artifact=self.artifact_id,
+            target=self.target_id,
+            type=self.relation_type,
+        )
+
+    def test_create(self):
+        """Test object has the expected fields."""
+        self.assertEqual(self.relation.artifact, self.artifact_id)
+        self.assertEqual(self.relation.target, self.target_id)
+        self.assertEqual(self.relation.type, self.relation_type)
+
+    def test_relation_types(self):
+        """No exception is raised when setting valid relations."""
+        valid_relation_types = ["extends", "relates-to", "built-using"]
+
+        for relation_type in valid_relation_types:
+            RelationCreateRequest(
+                artifact=self.artifact_id,
+                target=self.target_id,
+                type=relation_type,
+            )
+
+    def test_relation_type_raise_error(self):
+        """Exception is raised if a non-valid relation type is set."""
+        with self.assertRaises(pydantic.ValidationError):
+            RelationCreateRequest(artifact=1, target=2, type="does-not-exist")

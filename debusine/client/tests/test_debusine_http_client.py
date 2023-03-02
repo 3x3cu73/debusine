@@ -225,22 +225,35 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.assertIs(debusine_client._session, session)
 
     @responses.activate
-    def test_api_request_submit_data(self):
-        """Data is submitted to the server in a POST request."""
-        responses.add(
-            responses.POST,
-            self.api_url,
-            status=requests.codes.ok,
-            json={"id": 14},
-        )
+    def test_api_request_submit_data_different_status_codes(self):
+        """_api_request() return requests.codes.ok or created."""
         debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
-
         data = {"foo": "bar"}
 
-        debusine_client._api_request("POST", "", WorkRequest, data=data)
+        for status_code in [requests.codes.ok, requests.codes.created]:
+            responses.reset()
+            responses.add(
+                responses.POST,
+                self.api_url,
+                status=status_code,
+                json={"id": 14},
+            )
 
-        self.assert_token_key_included_in_all_requests("token-for-debian")
-        self.assertEqual(json.loads(responses.calls[0].request.body), data)
+            if status_code == requests.codes.ok:
+                expected_statuses = None
+            else:
+                expected_statuses = [status_code]
+
+            debusine_client._api_request(
+                "POST",
+                "",
+                WorkRequest,
+                data=data,
+                expected_statuses=expected_statuses,
+            )
+
+            self.assert_token_key_included_in_all_requests("token-for-debian")
+            self.assertEqual(json.loads(responses.calls[0].request.body), data)
 
     @responses.activate
     def test_debusine_error_details_combinations_everything(self):

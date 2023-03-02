@@ -15,6 +15,7 @@ from unittest import TestCase
 import debian.deb822 as deb822
 
 from debusine.client.local_artifact import (
+    BinaryPackagesLocalArtifact,
     ChangesFileForBinaryUpload,
     LocalArtifact,
     PackageBuildLogLocalArtifact,
@@ -29,13 +30,11 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up test."""
-        self.workspace = "workspace"
         self.category = "category"
         self.data = {"time": "24"}
         self.files = {}
 
         self.local_artifact = LocalArtifact(
-            workspace=self.workspace,
             category=self.category,
             files=self.files,
             data=self.data,
@@ -147,56 +146,96 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
                 Path("file"), artifact_path=artifact_path
             )
 
-    def test_find_file_suffix(self):
-        """find_file_suffix() return the expected file."""
+    def test_find_files_suffix(self):
+        """find_files_suffix() return multiple files."""
+        temporary_directory = self.create_temporary_directory()
+
+        # Create two files to be returned
+        (deb1_file := temporary_directory / "hello.deb").write_text("First")
+        (deb2_file := temporary_directory / "hello-2.deb").write_text("Second")
+
+        # Create a non-relevant file
+        (temporary_directory / "README.txt").write_text("a test")
+
+        # Create a file that could match (*.deb) but is a symbolic link
+        (temporary_directory / "temp.deb").symlink_to(deb1_file)
+
+        # Create a file that could match (*.deb) but is a directory
+        (temporary_directory / "debian.deb").mkdir()
+
+        self.assertEqual(
+            LocalArtifact.find_files_suffixes(temporary_directory, [".deb"]),
+            sorted([deb1_file, deb2_file]),
+        )
+
+    def test_find_file_suffixes_one_file(self):
+        """find_file_suffixes() return the expected file."""
         temporary_directory = self.create_temporary_directory()
 
         # Add a log file
-        log_file = temporary_directory / "log.build"
-        log_file.write_text("This is the log")
+        (log_file := temporary_directory / "log.build").write_text("log")
 
-        # Add a file that is not a log file
-        (temporary_directory / "README").write_text("Welcome to the project")
-
-        # Add a file that could match (*.build) but is a symbolic link
-        (temporary_directory / "l.build").symlink_to(log_file)
-
-        # Add a file that could match (*.build) but is a directory
-        (temporary_directory / "d.build").mkdir()
+        # Add a file that is not returned
+        (temporary_directory / "README.txt").write_text("README")
 
         # Check return the correct log file
         self.assertEqual(
-            PackageBuildLogLocalArtifact.find_file_suffix(
-                temporary_directory, ".build"
-            ),
+            LocalArtifact.find_file_suffixes(temporary_directory, [".build"]),
             log_file,
+        )
+
+    def test_find_file_suffixes_multiple_files(self):
+        """find_file_suffixes() return two files with different suffixes."""
+        temporary_directory = self.create_temporary_directory()
+
+        # Add a deb file
+        (deb := temporary_directory / "file.deb").write_text("deb")
+
+        # Add a udeb file
+        (udeb := temporary_directory / "file.udeb").write_text("deb")
+
+        # Add a file that is not returned
+        (temporary_directory / "README.txt").write_text("README")
+
+        # Check deb and udeb files
+        self.assertEqual(
+            LocalArtifact.find_files_suffixes(
+                temporary_directory, [".deb", ".udeb"]
+            ),
+            sorted([deb, udeb]),
         )
 
     def test_find_file_suffix_raise_runtime_error(self):
         """find_file() raise RuntimeError: two possible log files."""
         temporary_directory = self.create_temporary_directory()
 
-        (temporary_directory / "log1.build").write_text("This is the log 1")
-        (temporary_directory / "log2.build").write_text("This is the log 2")
+        suffix = "build"
+
+        (file1 := temporary_directory / f"log1.{suffix}").write_text("Log1")
+        (file2 := temporary_directory / f"log2.{suffix}").write_text("Log2")
+
+        files = sorted([str(file1), str(file2)])
+
+        # assertRaisesRegex must have the chars [] escaped
+        files = str(files).replace("[", "").replace("]", "")
 
         with self.assertRaisesRegex(
-            RuntimeError, "More than one .build file: "
+            RuntimeError, rf"^More than one \['{suffix}'\] file: \[{files}\]$"
         ):
-            PackageBuildLogLocalArtifact.find_file_suffix(
-                temporary_directory, ".build"
-            )
+            LocalArtifact.find_file_suffixes(temporary_directory, [suffix])
 
     def test_serialize_for_create(self):
         """serialize_for_create() return expected dictionary."""
+        workspace = "workspace"
         self.assertEqual(
             self.local_artifact.serialize_for_create_artifact(
-                workspace=self.workspace
+                workspace=workspace
             ),
             {
                 "category": self.category,
                 "data": self.data,
                 "files": self.files,
-                "workspace": self.workspace,
+                "workspace": workspace,
             },
         )
 
@@ -206,9 +245,7 @@ class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up for the tests."""
-        self.artifact = PackageBuildLogLocalArtifact(
-            workspace="workspace", category="Debian"
-        )
+        self.artifact = PackageBuildLogLocalArtifact(category="Debian")
 
         self.file = FileModel(
             size=10, checksums={"sha256": "hash"}, type="file"
@@ -222,8 +259,6 @@ class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
 
     def test_create(self):
         """create() method return the expected PackageBuildLogLocalArtifact."""
-        workspace = "workspace"
-
         source = "hello"
         version = "2.10-2"
 
@@ -241,7 +276,6 @@ class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
 
         expected = PackageBuildLogLocalArtifact(
             category=PackageBuildLogLocalArtifact._category,
-            workspace=workspace,
             files=expected_files,
             data=expected_data,
         )
@@ -264,6 +298,14 @@ class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
             files,
         )
 
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        artifact = PackageBuildLogLocalArtifact.create(
+            file=self.build_file, source="hello", version="2.10-2"
+        )
+
+        json.dumps(artifact.serialize_for_create_artifact(workspace="System"))
+
 
 class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
     """Tests for ChangesFileForBinaryUpload."""
@@ -273,7 +315,6 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
         self.workspace = "workspace"
 
         self.artifact = ChangesFileForBinaryUpload(
-            workspace=self.workspace,
             category=ChangesFileForBinaryUpload._category,
             binary_upload_type="dpkg",
         )
@@ -299,7 +340,6 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
         }
 
         expected = ChangesFileForBinaryUpload(
-            workspace=self.workspace,
             category=ChangesFileForBinaryUpload._category,
             files=files,
             data=data,
@@ -346,8 +386,8 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
 
         with self.assertRaisesRegex(
             ValueError,
-            f'^File suffix must be ".changes". '
-            f'Current filename: "{filename}"$',
+            rf"^Valid file suffixes: \['.changes'\]. "
+            f'Invalid filename: "{filename}"$',
         ):
             ChangesFileForBinaryUpload.file_must_end_in_changes(files)
 
@@ -359,6 +399,13 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
             ChangesFileForBinaryUpload.file_must_end_in_changes(files),
             files,
         )
+
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        file = self.create_temporary_file(prefix="debusine-tests")
+        artifact = ChangesFileForBinaryUpload.create(file=file)
+
+        json.dumps(artifact.serialize_for_create_artifact(workspace="System"))
 
 
 class Deb822DictToDictTests(TestCase):
@@ -394,3 +441,94 @@ class Deb822DictToDictTests(TestCase):
         to_convert = deb822dict_to_dict("all")
         expected = "all"
         self.assert_deb822dict_return_correct_value(to_convert, expected)
+
+
+class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for BinaryPackagesLocalArtifact."""
+
+    def test_create(self):
+        """create() return the expected package: correct data and files."""
+        srcpkg_name = "hello"
+        srcpkg_version = "2.10-2"
+        version = "1.1.1"
+        architecture = "amd64"
+        packages = ["hello-traditional", "hello-dbg"]
+        files = [
+            self.create_temporary_file(prefix="debusine-artifact-test"),
+            self.create_temporary_file(prefix="debusine-artifact-test"),
+        ]
+
+        package = BinaryPackagesLocalArtifact.create(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            version=version,
+            architecture=architecture,
+            packages=packages,
+            files=files,
+        )
+
+        expected = BinaryPackagesLocalArtifact(
+            category=BinaryPackagesLocalArtifact._category
+        )
+        expected.data = {
+            "srcpkg-name": srcpkg_name,
+            "srcpkg-version": srcpkg_version,
+            "version": version,
+            "architecture": architecture,
+            "packages": packages,
+        }
+        expected.files = {
+            files[0].name: files[0],
+            files[1].name: files[1],
+        }
+
+        self.assertEqual(package, expected)
+
+    def test_files_must_end_in_deb_or_udeb(self):
+        """files_must_end_in_deb_or_udeb() return the files."""
+        files = {
+            "hello_2.10-2_amd64.deb": None,
+            "hello_2.10-2_amd64.udeb": None,
+        }
+        self.assertEqual(
+            BinaryPackagesLocalArtifact.files_must_end_in_deb_or_udeb(files),
+            files,
+        )
+
+    def test_files_must_end_in_deb_raise_value_error(self):
+        """files_must_end_in_deb_or_udeb() raise ValueError."""
+        filename = "README.txt"
+        files = {filename: None}
+        with self.assertRaisesRegex(
+            ValueError,
+            rf"^Valid file suffixes: \['.deb', '.udeb'\]. "
+            rf"Invalid filename: \"{filename}\"$",
+        ):
+            BinaryPackagesLocalArtifact.files_must_end_in_deb_or_udeb(files)
+
+    def test_files_more_than_zero(self):
+        """files_more_than_zero() return the files."""
+        files = {"hello.deb": None, "hello2.deb": None}
+
+        self.assertEqual(
+            BinaryPackagesLocalArtifact.files_more_than_zero(files), files
+        )
+
+    def test_files_more_than_zero_raise_value_error(self):
+        """files_more_than_zero() raise ValueError: zero files."""
+        with self.assertRaisesRegex(ValueError, "Must have at least one file"):
+            BinaryPackagesLocalArtifact.files_more_than_zero({})
+
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        file = self.create_temporary_file(prefix="debusine-tests")
+        artifact = BinaryPackagesLocalArtifact.create(
+            srcpkg_name="hello",
+            srcpkg_version="2.10-2",
+            version="2.10-2",
+            architecture="amd64",
+            packages=["hello_amd64.deb"],
+            files=[file],
+        )
+
+        json.dumps(artifact.serialize_for_create_artifact(workspace="System"))

@@ -9,15 +9,18 @@
 
 """DebusineHttpClient interact with the debusine server API."""
 
-from typing import Optional
+from typing import Callable, Optional, Type, TypeVar
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import requests
 
 from requests.compat import json  # noqa: I202
 
 from debusine.client import exceptions
+
+
+ClientModel = TypeVar("ClientModel", bound=BaseModel)
 
 
 class DebusineHttpClient:
@@ -30,44 +33,36 @@ class DebusineHttpClient:
 
         self._session: Optional[requests.Session] = None
 
-    def get(self, path: str, expected_class):
+    def get(self, path: str, expected_class: Type[ClientModel]) -> ClientModel:
         """Make an HTTP GET request to path, return object of expected_class."""
         return self._api_request("GET", path, expected_class)
 
-    def post(self, path: str, expected_class, data):
+    def post(
+        self,
+        path: str,
+        expected_class: Type[ClientModel],
+        data: Optional[dict],
+        *,
+        expected_statuses: Optional[list[int]] = None,
+    ) -> ClientModel:
         """
         Make an HTTP POST request to path.
 
         Send data and return an object of expected_class.
         """
-        return self._api_request("POST", path, expected_class, data)
+        return self._api_request(
+            "POST",
+            path,
+            expected_class,
+            data,
+            expected_statuses=expected_statuses,
+        )
 
     def _ensure_session(self):
         if self._session is None:
             self._session = requests.Session()
 
-    def _api_request(self, method, path, expected_class, data=None):
-        """
-        Request to the server.
-
-        :param method: HTTP method (GET, POST, ...).
-        :param path: self._api_url + path is the URL to request.
-        :param expected_class: expected object class that the server.
-          will return. Used to deserialize the response and return an object
-        :return: an object of the expected_class.
-        :raises exceptions.UnexpectedResponseError: the server didn't return
-          a valid JSON.
-        :raises exceptions.WorkRequestNotFound: the server could not find the
-          work request.
-        :raises exceptions.ClientConnectionError: the client could not connect
-          to the server.
-        :raises ValueError: invalid options passed.
-        :raises exceptions.ClientForbiddenError: the server returned HTTP 403.
-        :raises DebusineError: the server returned HTTP 400. Contains the
-          detail message.
-        """
-        self._ensure_session()
-
+    def _method(self, method: str) -> Callable:
         method_to_func = {
             'GET': self._session.get,
             'POST': self._session.post,
@@ -77,8 +72,46 @@ class DebusineHttpClient:
             allowed_methods = ", ".join(method_to_func.keys())
             raise ValueError(f'Method must be one of: {allowed_methods}')
 
+        return method_to_func[method]
+
+    def _api_request(
+        self,
+        method: str,
+        path: str,
+        expected_class: Type[ClientModel],
+        data: Optional[dict] = None,
+        *,
+        expected_statuses: Optional[list[int]] = None,
+    ) -> ClientModel:
+        """
+        Request to the server.
+
+        :param method: HTTP method (GET, POST, ...).
+        :param path: self._api_url + path is the URL to request.
+        :param expected_class: expected object class that the server.
+          will return. Used to deserialize the response and return an object
+        :param expected_statuses: defaults to expect HTTP 200. List of HTTP
+          status codes that might be return by the call. If it receives
+          an unexpected one it raises UnexpectedResponseError.
+        :raises exceptions.UnexpectedResponseError: the server didn't return
+          a valid JSON or returned an unexpected HTTP status code.
+        :raises exceptions.WorkRequestNotFound: the server could not find the
+          work request.
+        :raises exceptions.ClientConnectionError: the client could not connect
+          to the server.
+        :raises ValueError: invalid options passed.
+        :raises exceptions.ClientForbiddenError: the server returned HTTP 403.
+        :raises DebusineError: the server returned HTTP 400. Contains the
+          detail message.
+        :return: an object of the expected_class.
+        """
+        self._ensure_session()
+
         if data is not None and method == 'GET':
             raise ValueError('data argument not allowed with HTTP GET')
+
+        if expected_statuses is None:
+            expected_statuses = [requests.codes.ok]
 
         optional_kwargs = {}
 
@@ -88,7 +121,7 @@ class DebusineHttpClient:
         url = self._api_url + path
 
         try:
-            response = method_to_func[method](
+            response = self._method(method)(
                 url, headers={'Token': self._token}, **optional_kwargs
             )
         except (requests.exceptions.RequestException, ConnectionError) as exc:
@@ -96,7 +129,7 @@ class DebusineHttpClient:
                 f'Cannot connect to {url}. Error: {str(exc)}'
             ) from exc
 
-        if response.status_code == requests.codes.ok:
+        if response.status_code in expected_statuses:
             try:
                 return expected_class.parse_raw(response.content)
             except ValidationError as exc:

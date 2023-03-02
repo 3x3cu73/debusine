@@ -23,6 +23,8 @@ import requests
 
 import responses
 
+from debusine.client.local_artifact import deb822dict_to_dict
+
 
 class BaseTestHelpersMixin:
     """
@@ -244,13 +246,13 @@ class BaseTestHelpersMixin:
             self.assertNotIn("detail", data, '"detail" is in the response')
 
     @staticmethod
-    def write_dsc_file(file: Path) -> dict[str, str]:
+    def write_dsc_file(path: Path) -> dict[str, str]:
         """Write a DSC file into file."""
         metadata = {
             "source": "hello",
             "version": "2.10-2",
         }
-        file.write_text(
+        path.write_text(
             textwrap.dedent(
                 f"""\
             -----BEGIN PGP SIGNED MESSAGE-----
@@ -282,7 +284,9 @@ class BaseTestHelpersMixin:
             )
         )
 
-        return metadata
+        dsc = deb822.Dsc(path.read_bytes())
+
+        return deb822dict_to_dict(dsc)
 
     @staticmethod
     def write_changes_file(path: Path) -> dict:
@@ -327,7 +331,7 @@ class BaseTestHelpersMixin:
 
         changes = deb822.Changes(path.read_bytes())
 
-        return dict(changes)
+        return deb822dict_to_dict(changes)
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

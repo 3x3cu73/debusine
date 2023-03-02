@@ -79,3 +79,17 @@ class RemoteArtifact(BaseModel):
 
     id: int
     workspace: str
+
+
+class RelationCreateRequest(BaseModel):
+    """Declare a RelationCreateRequest: client sends it to the server."""
+
+    artifact: int
+    target: int
+    type: Literal["extends", "relates-to", "built-using"]
+
+
+class RelationResponse(RelationCreateRequest):
+    """Declare a RelationResponse."""
+
+    id: int
