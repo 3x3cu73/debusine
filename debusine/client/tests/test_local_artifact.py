@@ -40,68 +40,67 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             data=self.data,
         )
 
-    def add_local_file_artifact_dir(self, artifact_dir: Path):
-        """Create a file and add it into self.local_artifact in artifact_dir."""
+    def test_add_local_file_in_root(self):
+        """add_local_file() add the file in .files."""
         file = self.create_temporary_file()
-        self.local_artifact.add_local_file(file, artifact_dir=artifact_dir)
-
-        return file
-
-    def test_add_local_file_artifact_dir(self):
-        """add_local_file() add the file in .files (in artifact_dir)."""
-        artifact_dir = Path("test")
-        file = self.add_local_file_artifact_dir(artifact_dir)
+        self.local_artifact.add_local_file(file)
 
         self.assertEqual(
             self.local_artifact.files,
-            {str(artifact_dir / file.name): file},
+            {file.name: file},
         )
 
-    def test_add_local_file_empty_artifact_dir(self):
-        """add_local_file() add the file in .files (in artifact_dir empty)."""
-        artifact_dir = Path("")
-        file = self.add_local_file_artifact_dir(artifact_dir)
-
-        self.assertEqual(
-            self.local_artifact.files,
-            {str(file.name): file},
-        )
-
-    def test_add_local_file_root_artifact_dir(self):
-        """add_local_file() add the file in .files (in artifact_dir empty)."""
-        artifact_dir = Path("/")
-        file = self.add_local_file_artifact_dir(artifact_dir)
-
-        self.assertEqual(
-            self.local_artifact.files,
-            {str(file.name): file},
-        )
-
-    def test_add_local_file_artifact_path(self):
-        """add_local_file() add the file in .files (in artifact_path)."""
+    def test_add_local_file_artifact_base_dir_does_not_exist(self):
+        """add_local_file() raise ValueError: directory does not exist."""
         file = self.create_temporary_file()
-
-        artifact_path = Path("test/file-name-in-artifact")
-        self.local_artifact.add_local_file(file, artifact_path=artifact_path)
-
-        self.assertEqual(
-            self.local_artifact.files,
-            {str(artifact_path): file},
-        )
-
-    def test_add_local_file_value_error_incompatible_parameters(self):
-        """add_local_file() raises ValueError: incompatible parameters."""
+        artifact_base_dir = Path("/does/not/exist")
         with self.assertRaisesRegex(
             ValueError,
-            "artifact_path and artifact_dir cannot be same at the same time",
+            f'"{artifact_base_dir}" does not exist or is not a directory',
         ):
             self.local_artifact.add_local_file(
-                Path("a-file"),
-                artifact_dir=Path("test"),
-                artifact_path=Path("test/a-file"),
+                file, artifact_base_dir=artifact_base_dir
             )
 
-    def test_add_local_file_artifact_dir_and_artifact_path_default(self):
+    def test_add_local_file_relative_to_artifact_base_dir_does_not_exist(self):
+        """add_local_file() raise ValueError: filename does not exist."""
+        artifact_base_dir = self.create_temporary_directory()
+        filename = Path("README.txt")
+
+        filename_absolute = artifact_base_dir / filename
+
+        with self.assertRaisesRegex(
+            ValueError, f'"{filename_absolute}" does not exist'
+        ):
+            self.local_artifact.add_local_file(
+                filename, artifact_base_dir=artifact_base_dir
+            )
+
+    def test_add_local_file_relative_to_artifact_base_dir(self):
+        """add_local_file() add relative file from an absolute directory."""
+        artifact_base_dir = self.create_temporary_directory()
+        filename = Path("README.txt")
+
+        (file := artifact_base_dir / filename).write_bytes(b"")
+
+        self.local_artifact.add_local_file(
+            filename, artifact_base_dir=artifact_base_dir
+        )
+
+        self.assertEqual(self.local_artifact.files, {'README.txt': file})
+
+    def test_add_local_file_artifact_raise_value_error_dir_is_relative(self):
+        """add_local_file() raise ValueError if base_dir is relative."""
+        directory = Path("does-not-exist")
+        file = directory / "README.txt"
+        with self.assertRaisesRegex(
+            ValueError, f'"{directory}" must be absolute'
+        ):
+            self.local_artifact.add_local_file(
+                file, artifact_base_dir=directory
+            )
+
+    def test_add_local_file_absolute_path_no_artifact_base_dir(self):
         """add_local_file() adds file. No artifact path or artifact_dir."""
         file = self.create_temporary_file()
 
@@ -112,7 +111,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             {file.name: file},
         )
 
-    def test_add_local_file_raise_duplicated_value(self):
+    def test_add_local_file_duplicated_raise_value_error(self):
         """add_local_file() raise ValueError: file is already added."""
         file = self.create_temporary_file()
         self.local_artifact.add_local_file(file)
@@ -120,31 +119,9 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             ValueError,
             rf"^File with the same path \({file.name}\) "
-            "is already in the artifact$",
+            rf'is already in the artifact \("{file}"\ and "{file}"\)',
         ):
             self.local_artifact.add_local_file(file)
-
-    def test_add_local_file_no_slash(self):
-        """add_local_file() remove initial /."""
-        file = self.create_temporary_file()
-
-        artifact_path = Path("/dir/filename")
-
-        self.local_artifact.add_local_file(file, artifact_path=artifact_path)
-
-        self.assertEqual(
-            self.local_artifact.files, {str(artifact_path).lstrip("/"): file}
-        )
-
-    def test_add_local_file_raise_artifact_path_ends_in_slash(self):
-        """add_local_file() raise ValueError: artifact_path ends with /."""
-        artifact_path = "test/"
-        with self.assertRaisesRegex(
-            ValueError, rf"artifact_path \({artifact_path}\) cannot end in /"
-        ):
-            self.local_artifact.add_local_file(
-                Path("file"), artifact_path=artifact_path
-            )
 
     def test_find_files_suffix(self):
         """find_files_suffix() return multiple files."""

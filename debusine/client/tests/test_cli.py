@@ -223,6 +223,7 @@ class CliTests(TestHelpersMixin, TestCase):
         *,
         workspace: Optional[str] = None,
         files_to_upload: Optional[list[str]] = None,
+        upload_base_directory: Optional[Path] = None,
         data: Optional[bytes] = None,
         data_file: Optional[Union[Path, Literal["-"]]] = None,
         stdin: Optional[dict] = None,
@@ -280,6 +281,11 @@ class CliTests(TestHelpersMixin, TestCase):
 
         if files_to_upload is not None:
             create_cli_options.extend(["--upload", *files_to_upload])
+
+        if upload_base_directory is not None:
+            create_cli_options.extend(
+                ["--upload-base-directory", upload_base_directory.as_posix()]
+            )
 
         if stdin is not None:
             mocked_sys_stdin_read = self.patch_sys_stdin_read()
@@ -351,73 +357,6 @@ class CliTests(TestHelpersMixin, TestCase):
             ),
         ]
 
-    def test_convert_local_paths_when_not_inside_upload_base_directory(self):
-        """Upload files must be inside the upload-base-directory parameter."""
-        cli = self.create_cli([], create_config=False)
-
-        file = self.create_temporary_file().absolute()
-        directory = self.create_temp_config_directory({})
-
-        self.capture_output(
-            cli._convert_local_paths_to_paths_in_artifact,
-            args=[[file], directory],
-            assert_system_exit_code=3,
-        )
-
-    def test_convert_local_paths_when_file_does_not_exist(self):
-        """
-        Cli._convert_local_paths_to_paths_in_artifact raise SystemExit.
-
-        File did not exist.
-        """
-        cli = self.create_cli([], create_config=False)
-
-        file_path = "/does-not-exist-2424"
-
-        stderr, stdout = self.capture_output(
-            cli._convert_local_paths_to_paths_in_artifact,
-            args=[[file_path], None],
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(stderr, f"Cannot upload {file_path}: does not exist\n")
-
-    def test_convert_local_paths_when_file_is_a_directory(self):
-        """
-        Cli._convert_local_paths_to_paths_in_artifact raise SystemExit.
-
-        Path is not of a file type.
-        """
-        cli = self.create_cli([], create_config=False)
-
-        path = self.create_temp_config_directory({})
-
-        stderr, stdout = self.capture_output(
-            cli._convert_local_paths_to_paths_in_artifact,
-            args=[[path], None],
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(stderr, f"Cannot upload {path}: must be a file\n")
-
-    def test_convert_local_paths_resolves_relative_paths(self):
-        """
-        Cli._convert_local_paths_to_paths_in_artifact resolve paths.
-
-        Relative paths are resolved.
-        """
-        cli = self.create_cli([], create_config=False)
-
-        file_path = self.create_temporary_file(
-            prefix="main.c", contents=b"int main()"
-        )
-
-        files = cli._convert_local_paths_to_paths_in_artifact(
-            [file_path.name], file_path.parent
-        )
-
-        self.assertEqual(files, {file_path.name: file_path})
-
     def test_create_artifact_with_two_files_of_same_name(self):
         """Cannot create an artifact with two files having the same path."""
         file_name = "file1"
@@ -444,11 +383,16 @@ class CliTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             stderr,
-            "Cannot create artifact: two files with the same path: "
-            f"{file_in_dir2} and {file_in_dir1}\n",
+            f"Cannot create artifact: File with the same path ({file_name}) "
+            f"is already in the artifact "
+            f'("{file_in_dir1}" and "{file_in_dir2}")\n',
         )
 
-    def assert_create_artifact_success(self, files_to_upload: List[Path]):
+    def assert_create_artifact_success(
+        self,
+        files_to_upload: List[Path],
+        upload_base_directory: Optional[Path] = None,
+    ):
         """
         Cli parse the command line and calls Debusine.create_artifact.
 
@@ -492,6 +436,7 @@ class CliTests(TestHelpersMixin, TestCase):
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
             files_to_upload=list(map(str, files_to_upload)),
+            upload_base_directory=upload_base_directory,
         )
 
         # Assert the call happened as expected
@@ -536,6 +481,14 @@ class CliTests(TestHelpersMixin, TestCase):
         self.assert_create_artifact_success(
             [file_path.relative_to(os.getcwd())]
         )
+
+    def test_create_artifact_upload_base_directory(self):
+        """Create artifact with an abs file path in a abs path directory."""
+        temp_directory = self.create_temporary_directory()
+
+        (file := temp_directory / "file1.data").write_bytes(b"")
+
+        self.assert_create_artifact_success([file], temp_directory)
 
     def test_create_artifact_debusine_upload_files_fail(self):
         """Debusine.create_artifact fails: cannot connect to the server."""

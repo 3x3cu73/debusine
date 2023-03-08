@@ -39,45 +39,55 @@ class LocalArtifact(BaseModel):
 
     def add_local_file(
         self,
-        local_path: Path,
+        file: Path,
         *,
-        artifact_path: Optional[Path] = None,
-        artifact_dir: Optional[Path] = None,
+        artifact_base_dir: Optional[Path] = None,
     ):
         """
         Add a local file in the artifact.
 
-        :param local_path: file in the local file system that is added
+        :param file: file in the local file system that is added
            to the artifact
-        :param artifact_path: path including the filename
-        :param artifact_dir: the file is added in artifact_dir / filename
-
-        If artifact_path and artifact_dir are None: the file is added
-        in the root of the artifact with its filename.
+        :param artifact_base_dir: base directory of the artifact. Must be
+           an absolute path.
+           If it's None: file is added in the root of the artifact.
+           If it's not None: file is added with the relative path of the
+           file with the artifact_base_dir. E.g.
+           file=/tmp/artifact/dir1/file1
+           artifact_base_dir=/tmp/artifact
+           Path of this file in the artifact: dir1/file1
+        :raise ValueError: artifact_base_dir is not absolute or is not
+          a directory; file does not exist; the path in the artifact already
+          had a file.
         """
-        if artifact_path is not None and artifact_dir is not None:
+        if artifact_base_dir is not None:
+            if not artifact_base_dir.is_absolute():
+                raise ValueError(f'"{artifact_base_dir}" must be absolute')
+            if not artifact_base_dir.is_dir():
+                raise ValueError(
+                    f'"{artifact_base_dir}" does not exist or '
+                    f'is not a directory'
+                )
+
+            if not file.is_absolute():
+                file = artifact_base_dir.joinpath(file)
+                if not file.exists():
+                    raise ValueError(f'"{file}" does not exist')
+
+            path_in_artifact = file.relative_to(artifact_base_dir).as_posix()
+        else:
+            path_in_artifact = file.name
+
+        file_absolute = file.absolute()
+
+        if path_in_artifact in self.files:
             raise ValueError(
-                "artifact_path and artifact_dir cannot be same at the same time"
+                f"File with the same path ({path_in_artifact}) "
+                f"is already in the artifact "
+                f'("{self.files[path_in_artifact]}" and "{file_absolute}")'
             )
 
-        if str(artifact_path).endswith("/"):
-            raise ValueError(f"artifact_path ({artifact_path}) cannot end in /")
-
-        if artifact_dir is not None:
-            artifact_path = str(artifact_dir / local_path.name)
-
-        if artifact_dir is None and artifact_path is None:
-            artifact_path = local_path.name
-
-        artifact_path = str(artifact_path).lstrip("/")
-
-        if artifact_path in self.files:
-            raise ValueError(
-                f"File with the same path ({artifact_path}) "
-                f"is already in the artifact"
-            )
-
-        self.files[artifact_path] = local_path
+        self.files[path_in_artifact] = file_absolute
 
     @classmethod
     def find_file_suffixes(
