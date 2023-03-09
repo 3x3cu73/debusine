@@ -28,7 +28,7 @@ from django.test import TestCase
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.datetime_safe import datetime
-from django.utils.http import urlencode
+from django.utils.http import http_date, urlencode
 
 import pytz
 
@@ -1969,15 +1969,21 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         tar = tarfile.open(fileobj=response_content, mode="r:gz")
 
+        # Check contents of the tar file
         for path in paths:
             self.assertEqual(tar.extractfile(path).read(), files_contents[path])
 
+        # Check relevant headers
         self.assertEqual(
             response.headers["Content-Type"], "application/octet-stream"
         )
         self.assertEqual(
             response.headers["Content-Disposition"],
             f'attachment; filename="artifact-{artifact.id}.tar.gz"',
+        )
+        self.assertEqual(
+            response.headers["Last-Modified"],
+            http_date(artifact.created_at.timestamp()),
         )
 
     def test_get_success_html_list_root(self):

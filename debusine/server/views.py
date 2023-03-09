@@ -29,6 +29,7 @@ from django.http import (
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import http_date
 from django.views.generic import ListView
 
 from rest_framework import status, views
@@ -799,6 +800,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
         filename = f"artifact-{artifact.id}{directory_name}.tar.gz"
         disposition = f'attachment; filename="{filename}"'
         response["Content-Disposition"] = disposition
+        response["Last-Modified"] = http_date(artifact.created_at.timestamp())
 
         return response
 

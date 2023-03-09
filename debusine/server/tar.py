@@ -107,6 +107,7 @@ class TarArtifact:
             with self._local_file_store.get_stream(fileobj) as file:
                 tarinfo = tarfile.TarInfo(path)
                 tarinfo.size = fileobj.size
+                tarinfo.mtime = self._artifact.created_at.timestamp()
                 self._tar.addfile(tarinfo, file)
         elif self._tar.closed:
             # No data read and the tar file is closed: delete and stop iterating

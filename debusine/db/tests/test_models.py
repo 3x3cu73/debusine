@@ -973,7 +973,14 @@ class ArtifactTests(TestCase):
         artifact.workspace = Workspace.objects.create_with_name(name="test")
 
         artifact.clean_fields()
+
+        date_time_before_save = timezone.now()
+
         artifact.save()
+
+        # date_time_before_save <= artifact.created_at <= timezone.now()
+        self.assertLessEqual(date_time_before_save, artifact.created_at)
+        self.assertLessEqual(artifact.created_at, timezone.now())
 
     def test_str(self):
         """Test for Artifact.__str__."""

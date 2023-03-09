@@ -82,12 +82,14 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         tar_artifact = tarfile.open(fileobj=result, mode="r:gz")
 
+        # Assert file's contents are correct
         for path in file_paths:
             self.assertEqual(
                 tar_artifact.extractfile(path).read(),
                 files_contents[path],
             )
 
+        # Assert file names are ordered
         self.assertEqual(
             tar_artifact.getnames(),
             list(
@@ -96,6 +98,10 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
                 .order_by("path")
             ),
         )
+
+        # Assert mtime of each file is artifact.created_at
+        for member in tar_artifact.getmembers():
+            self.assertEqual(member.mtime, artifact.created_at.timestamp())
 
     def test_next_raise_stop_iteration_file_not_found(self):
         """Cannot read a file: exc logged, StopIteration raised."""

@@ -697,6 +697,7 @@ class Artifact(models.Model):
     workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
     files = models.ManyToManyField(File, through="FileInArtifact")
     data = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         """Return basic information of Artifact."""
