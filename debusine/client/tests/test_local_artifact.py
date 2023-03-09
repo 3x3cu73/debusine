@@ -76,6 +76,22 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
                 filename, artifact_base_dir=artifact_base_dir
             )
 
+    def test_add_local_file_absolute_does_not_exist(self):
+        """add_local_file() raise ValueError: filename does not exist."""
+        empty_dir = self.create_temporary_directory()
+
+        filename = empty_dir / "a-file-does-not-exist.txt"
+
+        with self.assertRaisesRegex(ValueError, f'"{filename}" does not exist'):
+            self.local_artifact.add_local_file(filename)
+
+    def test_add_local_file_is_not_a_file(self):
+        """add_local_file() raise ValueError: expected file is a directory."""
+        empty_dir = self.create_temporary_directory()
+
+        with self.assertRaisesRegex(ValueError, f'"{empty_dir}" is not a file'):
+            self.local_artifact.add_local_file(empty_dir)
+
     def test_add_local_file_relative_to_artifact_base_dir(self):
         """add_local_file() add relative file from an absolute directory."""
         artifact_base_dir = self.create_temporary_directory()

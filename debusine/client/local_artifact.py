@@ -71,12 +71,16 @@ class LocalArtifact(BaseModel):
 
             if not file.is_absolute():
                 file = artifact_base_dir.joinpath(file)
-                if not file.exists():
-                    raise ValueError(f'"{file}" does not exist')
 
             path_in_artifact = file.relative_to(artifact_base_dir).as_posix()
         else:
             path_in_artifact = file.name
+
+        if not file.exists():
+            raise ValueError(f'"{file}" does not exist')
+
+        if not file.is_file():
+            raise ValueError(f'"{file}" is not a file')
 
         file_absolute = file.absolute()
 
