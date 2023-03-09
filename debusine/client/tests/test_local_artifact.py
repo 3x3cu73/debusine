@@ -14,6 +14,7 @@ from unittest import TestCase
 
 import debian.deb822 as deb822
 
+from debusine.client import utils
 from debusine.client.local_artifact import (
     BinaryPackagesLocalArtifact,
     ChangesFileForBinaryUpload,
@@ -157,7 +158,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         (temporary_directory / "debian.deb").mkdir()
 
         self.assertEqual(
-            LocalArtifact.find_files_suffixes(temporary_directory, [".deb"]),
+            utils.find_files_suffixes(temporary_directory, [".deb"]),
             sorted([deb1_file, deb2_file]),
         )
 
@@ -173,8 +174,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
         # Check return the correct log file
         self.assertEqual(
-            LocalArtifact.find_file_suffixes(temporary_directory, [".build"]),
-            log_file,
+            utils.find_file_suffixes(temporary_directory, [".build"]), log_file
         )
 
     def test_find_file_suffixes_multiple_files(self):
@@ -192,9 +192,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
         # Check deb and udeb files
         self.assertEqual(
-            LocalArtifact.find_files_suffixes(
-                temporary_directory, [".deb", ".udeb"]
-            ),
+            utils.find_files_suffixes(temporary_directory, [".deb", ".udeb"]),
             sorted([deb, udeb]),
         )
 
@@ -212,10 +210,12 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         # assertRaisesRegex must have the chars [] escaped
         files = str(files).replace("[", "").replace("]", "")
 
+        suffix = ".build"
+
         with self.assertRaisesRegex(
             RuntimeError, rf"^More than one \['{suffix}'\] file: \[{files}\]$"
         ):
-            LocalArtifact.find_file_suffixes(temporary_directory, [suffix])
+            utils.find_file_suffixes(temporary_directory, [suffix])
 
     def test_serialize_for_create(self):
         """serialize_for_create() return expected dictionary."""

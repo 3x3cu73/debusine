@@ -19,19 +19,22 @@ from typing import Optional
 
 import debian.deb822 as deb822
 
+from debusine.client import utils
 from debusine.client.local_artifact import (
     BinaryPackagesLocalArtifact,
     ChangesFileForBinaryUpload,
-    LocalArtifact,
     PackageBuildLogLocalArtifact,
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
 from debusine.tasks._task import TaskMissingFilesError
-from debusine.tasks._task_mixins import BuildUploadMixin, TaskRunCommandMixin
+from debusine.tasks._task_mixins import (
+    FetchBuildUploadMixin,
+    TaskRunCommandMixin,
+)
 
 
-class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
+class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
     """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1
@@ -44,8 +47,18 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
                     "source_package_url": {
                         "type": "string",
                     },
+                    "artifact_id": {
+                        "type": "integer",
+                    },
                 },
-                "required": ["source_package_url"],
+                "oneOf": [
+                    {
+                        "required": ["source_package_url"],
+                    },
+                    {
+                        "required": ["artifact_id"],
+                    },
+                ],
             },
             "distribution": {
                 "type": "string",
@@ -71,6 +84,9 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
         super().__init__()
         self.chroots = None
         self.builder = "sbuild"
+
+        # sbuild package to build (PACKAGE.dsc parameter in sbuild command)
+        self._sbuild_package: Optional[str] = None
 
     @property
     def chroot_name(self) -> str:
@@ -181,18 +197,16 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
         cmd.append("--dist=" + self.data["distribution"])
         cmd.append("--arch=" + self.data["host_architecture"])
         cmd.extend(self.data["sbuild_options"])
-        cmd.append(self.data["input"]["source_package_url"])
+        cmd.append(self._sbuild_package)
 
         return cmd
 
     def execute(self) -> bool:
         """
-        Call sbuild with the right options.
-
-        Create a temporary directory and sets self._execute_temp_directory.
+        Verify task can be executed and super().execute().
 
         :raises: TaskConfigError.
-        """
+        """  # noqa: D402
         if not self._verify_distribution():
             raise TaskConfigError(
                 "No suitable schroot for %s-%s"
@@ -203,7 +217,7 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
 
     @staticmethod
     def _read_dsc(build_directory: Path) -> Optional[deb822.Dsc]:
-        dsc_path = LocalArtifact.find_file_suffixes(build_directory, [".dsc"])
+        dsc_path = utils.find_file_suffixes(build_directory, [".dsc"])
 
         if dsc_path is None:
             return None
@@ -218,7 +232,7 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
         package_build_log = PackageBuildLogLocalArtifact.create(
             source=source,
             version=version,
-            file=LocalArtifact.find_file_suffixes(build_directory, [".build"]),
+            file=utils.find_file_suffixes(build_directory, [".build"]),
         )
         return self.debusine.upload_artifact(
             package_build_log, workspace=self._workspace
@@ -226,23 +240,21 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
 
     def _upload_changes_file_for_binary_upload(
         self, build_directory: Path
-    ) -> RemoteArtifact:
-        changes_path = LocalArtifact.find_file_suffixes(
-            build_directory, [".changes"]
-        )
+    ) -> Optional[RemoteArtifact]:
+        changes_path = utils.find_file_suffixes(build_directory, [".changes"])
 
-        artifact_binary_changes = ChangesFileForBinaryUpload.create(
+        artifact_binary_upload = ChangesFileForBinaryUpload.create(
             file=changes_path,
         )
         return self.debusine.upload_artifact(
-            artifact_binary_changes, workspace=self._workspace
+            artifact_binary_upload, workspace=self._workspace
         )
 
     @staticmethod
     def _create_binary_package_local_artifact(
         build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
-    ) -> BinaryPackagesLocalArtifact:
-        deb_paths = LocalArtifact.find_files_suffixes(build_directory, suffixes)
+    ) -> Optional[BinaryPackagesLocalArtifact]:
+        deb_paths = utils.find_files_suffixes(build_directory, suffixes)
 
         return BinaryPackagesLocalArtifact.create(
             srcpkg_name=dsc["source"],
@@ -291,7 +303,7 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
     def _create_relations(
         self,
         remote_build_log: RemoteArtifact,
-        remote_binary_changes: RemoteArtifact,
+        remote_binary_upload: RemoteArtifact,
         remote_binary_packages: list[RemoteArtifact],
     ):
         for remote_binary_package in remote_binary_packages:
@@ -300,14 +312,30 @@ class Sbuild(BuildUploadMixin, TaskRunCommandMixin, Task):
             )
 
             self.debusine.relation_create(
-                remote_binary_changes.id,
+                remote_binary_upload.id,
                 remote_binary_package.id,
                 "extends",
             )
             self.debusine.relation_create(
-                remote_binary_changes.id,
+                remote_binary_upload.id,
                 remote_binary_package.id,
                 "relates-to",
+            )
+
+    def fetch(self, build_directory: Path):
+        """
+        Fetch the required files for the build.
+
+        Set _sbuild_package to the correct value: http(s) address or directory.
+        """
+        data_input = self.data["input"]
+
+        if (url := data_input.get("source_package_url")) is not None:
+            self._sbuild_package = url
+        else:
+            self._sbuild_package = build_directory
+            self.debusine.download_artifact(
+                data_input["artifact_id"], build_directory
             )
 
     def upload_artifacts(self, build_directory: Path):

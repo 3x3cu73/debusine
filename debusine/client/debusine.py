@@ -14,9 +14,13 @@ Debusine: Interacts with debusine server.
 
 Debusine fetches information, submit work requests and other operations.
 """
+import shutil
+import subprocess
+import tempfile
 import urllib
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
 
 import requests
 
@@ -171,3 +175,54 @@ class Debusine:
             data=relation_request.dict(include={"artifact", "target", "type"}),
             expected_statuses=[requests.codes.ok, requests.codes.created],
         )
+
+    @staticmethod
+    def _get_fileobj_streaming(url: str, *, params: dict, headers: dict):
+        # Implemented to mock it in unit tests (since responses does not support
+        # mocking when stream=True)
+        return requests.get(
+            url, params=params, headers=headers, stream=True
+        ).raw
+
+    def download_artifact(self, artifact_id: int, destination: Path):
+        """Download artifact_id into destination directory."""
+        # Accept-Encoding: None: debusine is downloading a .tar.gz: no need
+        # to gzip/deflate before sending it. Also: the implementation is
+        # using request's response.raw which does not transparently
+        # inflate/gunzip.
+        headers = {"Token": self.token, "Accept-Encoding": None}
+
+        params = {"archive": "tar.gz"}
+
+        parsed_api_url = urlparse(self.api_url)
+        url = "%s://%s/artifact/%s/" % (
+            parsed_api_url.scheme,
+            parsed_api_url.netloc,
+            artifact_id,
+        )
+
+        raw_response = self._get_fileobj_streaming(
+            url, params=params, headers=headers
+        )
+
+        with tempfile.TemporaryFile() as stderr_file:
+            proc = subprocess.Popen(
+                ["tar", "-xz"],
+                stdin=subprocess.PIPE,
+                stderr=stderr_file,
+                cwd=destination,
+            )
+
+            shutil.copyfileobj(raw_response, proc.stdin)
+
+            proc.stdin.close()
+
+            returncode = proc.wait()
+
+            if returncode != 0:
+                stderr_file.seek(0)
+                stderr_contents = stderr_file.read().decode(errors="ignore")
+                raise RuntimeError(
+                    f"Error untarring {url}. "
+                    f"Returncode: {returncode} stderr:\n{stderr_contents}"
+                )

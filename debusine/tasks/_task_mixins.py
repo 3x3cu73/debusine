@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 
-class BuildUploadMixin:
+class FetchBuildUploadMixin:
     """
     Execute task's self._cmdline() and call self.upload_artifacts(build_dir).
 
@@ -15,23 +15,21 @@ class BuildUploadMixin:
 
     def execute(self) -> bool:
         """Call self.build() and task's self.upload_artifacts(build_dir)."""
-        execute_temp_directory = self._temporary_directory()
+        with self._temporary_directory() as execute_temp_directory:
+            execute_temp_directory_path = Path(execute_temp_directory)
 
-        execute_temp_directory_path = Path(execute_temp_directory.name)
+            self.fetch(execute_temp_directory_path)
 
-        try:
             build_success = self.build(execute_temp_directory_path)
 
             self.upload_artifacts(execute_temp_directory_path)
-        finally:
-            execute_temp_directory.cleanup()
 
         return build_success
 
     def build(self, execute_temp_directory: Path) -> bool:
         """Run the command returned by self._cmdline()."""
         cmd = self._cmdline()
-        self.logger.info("Executing %s", " ".join(cmd))
+        self.logger.info("Executing: %s", " ".join(cmd))
         return self.run_cmd(cmd, execute_temp_directory)
 
     @staticmethod

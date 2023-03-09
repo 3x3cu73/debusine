@@ -22,7 +22,7 @@ from debusine.client.local_artifact import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks._task import TaskMissingFilesError
-from debusine.tasks._task_mixins import BuildUploadMixin
+from debusine.tasks._task_mixins import FetchBuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 
@@ -55,6 +55,10 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         need to be updated.
         """
         self.task = Sbuild()
+
+        self.task._sbuild_package = (
+            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc"
+        )
 
         self.task.logger.disabled = True
 
@@ -146,15 +150,11 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(cmdline[0], "sbuild")
         self.assertEqual(cmdline[1], "--no-clean")
 
-    def test_cmdline_ends_with_source_package_url(self):
-        """Source package url is last parameter."""
-        self.configure_task(
-            override={"input": {"source_package_url": "foobar.dsc"}}
-        )
-
+    def test_cmdline_ends_with_sbuild_package(self):
+        """Source package .dsc file is last parameter."""
         cmdline = self.task._cmdline()
 
-        self.assertEqual(cmdline[-1], "foobar.dsc")
+        self.assertEqual(cmdline[-1], self.task._sbuild_package)
 
     def test_cmdline_contains_arch_parameter(self):
         """Ensure --arch parameter is computed from data."""
@@ -370,6 +370,32 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             debusine_mock.upload_artifact.mock_calls[1][1][0],
             ChangesFileForBinaryUpload,
         )
+
+    def test_fetch_download_artifact(self):
+        """fetch() call to debusine.download_artifact() and set dsc_file."""
+        self.configure_task(override={"input": {"artifact_id": 17}})
+        build_directory = self.create_temporary_directory()
+        dsc_file = build_directory / "hello.dsc"
+
+        download_artifact_mock = self.patch_sbuild_debusine().download_artifact
+
+        def write_dsc_file(artifact_id, filename):  # noqa: U100
+            self.write_dsc_file(dsc_file)
+
+        download_artifact_mock.side_effect = write_dsc_file
+
+        self.task.fetch(build_directory)
+
+        self.assertEqual(self.task._sbuild_package, build_directory)
+
+    def test_fetch_download_dsc_file(self):
+        """fetch() set Sbuild._sbuild_package = source_packge_url."""
+        build_directory = self.create_temporary_directory()
+
+        url = self.task.data["input"]["source_package_url"]
+        self.task.fetch(build_directory)
+
+        self.assertEqual(self.task._sbuild_package, url)
 
     def test_upload_artifacts(self):
         """upload_artifacts() call upload_artifact() with the artifacts."""
@@ -590,10 +616,10 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
 
 class BuildUploadMixinTests(TestCase):
-    """Tests for BuildUploadMixin methods in isolation."""
+    """Tests for FetchBuildUploadMixin methods in isolation."""
 
     def test_temporary_directory(self):
         """_temporary_directory() return a temporary directory."""
-        directory = BuildUploadMixin._temporary_directory()
+        directory = FetchBuildUploadMixin._temporary_directory()
         self.assertIsInstance(directory, tempfile.TemporaryDirectory)
         directory.cleanup()

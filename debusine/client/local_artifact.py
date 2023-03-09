@@ -93,54 +93,6 @@ class LocalArtifact(BaseModel):
 
         self.files[path_in_artifact] = file_absolute
 
-    @classmethod
-    def find_file_suffixes(
-        cls, directory: Path, endswith: Sequence[str]
-    ) -> Optional[Path]:
-        """
-        Find and return file ending with any of the endswith in directory.
-
-        Finds regular files (no symbolic links, directories, etc.).
-
-        Raise RuntimeError if more than one file could be returned.
-        """
-        found_files = cls.find_files_suffixes(directory, endswith)
-
-        number_of_files = len(found_files)
-
-        if number_of_files == 1:
-            return found_files[0]
-        elif number_of_files == 0:
-            return None
-        else:
-            found_files = list(map(str, found_files))
-            raise RuntimeError(f"More than one {endswith} file: {found_files}")
-
-    @staticmethod
-    def find_files_suffixes(
-        directory: Path, endswith: Sequence[str]
-    ) -> list[Path]:
-        """
-        Return files (sorted) ending with any of the endswith in directory.
-
-        Find only regular files (no symbolic links, directories, etc.).
-        """
-        found_files: list[Path] = []
-
-        for file in sorted(directory.iterdir()):
-            if file.is_symlink():
-                continue
-
-            if not file.is_file():
-                continue
-
-            for suffix in endswith:
-                if file.name.endswith(suffix):
-                    found_files.append(file)
-                    break
-
-        return found_files
-
     def serialize_for_create_artifact(self, *, workspace: str) -> dict:
         """Return dictionary to be used by the API to create an artifact."""
         files: [str, FileModel] = {}

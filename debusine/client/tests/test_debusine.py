@@ -8,10 +8,13 @@
 #  contained in the LICENSE file.
 
 """Unit tests for the Debusine class."""
+import io
 import json
+import tarfile
 import urllib
 from pathlib import Path
-from unittest import TestCase
+from unittest import TestCase, mock
+from urllib.parse import urlparse
 
 import requests
 
@@ -254,4 +257,78 @@ class DebusineTests(TestHelpersMixin, TestCase):
             RelationCreateRequest(
                 artifact=artifact_id, target=target_id, type=relation_type
             ),
+        )
+
+    def download_artifact(self, server_body: io.BytesIO) -> Path:
+        """
+        Set up mocks and call self.debusine.download_artifact().
+
+        Return the path where the artifact was downloaded and uncompressed.
+        """  # noqa: D402
+        artifact_id = 17
+        api_parsed_url = urlparse(self.api_url)
+        url = "%s://%s/artifact/%s" % (
+            api_parsed_url.scheme,
+            api_parsed_url.netloc,
+            artifact_id,
+        )
+        patcher = mock.patch.object(self.debusine, "_get_fileobj_streaming")
+        mocker = patcher.start()
+        mocker.return_value = server_body
+        self.addCleanup(patcher.stop)
+
+        responses.add("GET", url, body=server_body)
+
+        destination = self.create_temporary_directory()
+
+        self.debusine.download_artifact(artifact_id, destination)
+
+        return destination
+
+    def test_download_artifact_failed(self):
+        """download_artifact() download an invalid tar file Raise exeption."""
+        with self.assertRaisesRegex(
+            RuntimeError, r"Error untarring https://.*\. Returncode: "
+        ):
+            self.download_artifact(io.BytesIO(b"Invalid tar"))
+
+    def test_download_artifact(self):
+        """download_artifact() download the artifact and untar it."""
+        compressed = io.BytesIO()
+        tar_file = tarfile.open(fileobj=compressed, mode="w|gz")
+
+        readme_file = self.create_temporary_file(prefix="debusine-tests-")
+        tar_file.add(readme_file, arcname=readme_file.name)
+        tar_file.close()
+
+        compressed.seek(0)
+
+        uncompressed = self.download_artifact(compressed)
+
+        self.assertEqual(
+            readme_file.read_bytes(),
+            (uncompressed / readme_file.name).read_bytes(),
+        )
+
+    def test_get_fileobj_streaming(self):
+        """Test requests.get() is called as expected."""
+        patcher = mock.patch("requests.get")
+        mocker = patcher.start()
+
+        expected_raw = b"test"
+        mocker.return_value = mock.MagicMock(raw=expected_raw)
+        self.addCleanup(patcher.stop)
+
+        url = "https://debian.org"
+        params = {"archive": "tar.gz"}
+        headers = {"User-Agent": "debusine"}
+
+        r = self.debusine._get_fileobj_streaming(
+            url, params=params, headers=headers
+        )
+
+        self.assertEqual(r, expected_raw)
+
+        mocker.assert_called_with(
+            url, params=params, headers=headers, stream=True
         )
