@@ -34,19 +34,17 @@ def find_files_suffixes(directory: Path, endswith: Sequence[str]) -> list[Path]:
     """
     found_files: list[Path] = []
 
-    for file in sorted(directory.iterdir()):
+    for file in directory.iterdir():
         if file.is_symlink():
             continue
 
         if not file.is_file():
             continue
 
-        for suffix in endswith:
-            if file.name.endswith(suffix):
-                found_files.append(file)
-                break
+        if file.name.endswith(tuple(endswith)):
+            found_files.append(file)
 
-    return found_files
+    return sorted(found_files)
 
 
 def find_file_suffixes(

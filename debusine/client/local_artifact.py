@@ -122,15 +122,9 @@ class LocalArtifact(BaseModel):
     def _validate_files_end_in(
         cls, files: FilesType, suffixes: Sequence[str]
     ) -> FilesType:  # noqa: U100
-        """Raise ValueError if file does not end in one of suffixes."""
+        """Raise ValueError if any file does not end in one of suffixes."""
         for file_name in files.keys():
-            valid = False
-            for suffix in suffixes:
-                if file_name.endswith(suffix):
-                    valid = True
-                    break
-
-            if not valid:
+            if not file_name.endswith(tuple(suffixes)):
                 raise ValueError(
                     f'Valid file suffixes: {suffixes}. '
                     f'Invalid filename: "{file_name}"'
