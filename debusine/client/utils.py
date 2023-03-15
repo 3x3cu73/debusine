@@ -16,7 +16,9 @@ import requests
 from debusine.client import exceptions
 
 
-def requests_put_or_connection_error(*args, **kwargs):
+def requests_put_or_connection_error(
+    *args, **kwargs
+) -> requests.models.Response:
     r"""Return requests.put(\*args, \*\*kwargs) or ClientConnectionError."""
     try:
         return requests.put(*args, **kwargs)

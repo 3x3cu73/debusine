@@ -17,6 +17,7 @@ import socket
 import time
 from typing import Optional
 from unittest import mock
+from unittest.mock import MagicMock
 
 from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType
 from aiohttp.client_exceptions import ClientResponse
@@ -28,6 +29,7 @@ from aiohttp.web_exceptions import (
 
 from yarl import URL
 
+from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.tasks import TaskConfigError
 from debusine.tasks.sbuild import Sbuild
@@ -60,13 +62,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def tearDown(self):
         """Cleanup after executing a test."""
+        super().tearDown()
         # Restore signal handlers. Cli.execute() changes them
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-        super().tearDown()
-
-    async def tearDownAsync(self) -> None:
+    async def tearDownAsync(self):
         """Asynchronous cleanup."""
         await super().tearDownAsync()
         if self.worker:
@@ -104,7 +105,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def patch_http_method(self, http_method: str, **kwargs):
         """Patch a specific HTTP method of Worker's HTTP Client."""
-        patcher = mock.patch.object(self.worker._async_http_client, http_method)
+        patcher = mock.patch.object(
+            self.worker._async_http_client, http_method, autospec=True
+        )
         mocked = patcher.start()
         for key, value in kwargs.items():
             setattr(mocked, key, value)
@@ -113,7 +116,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def patch_worker(self, attribute, **kwargs):
         """Patch an attribute of the worker object."""
-        patcher = mock.patch.object(self.worker, attribute)
+        patcher = mock.patch.object(self.worker, attribute, autospec=True)
         mocked = patcher.start()
         for key, value in kwargs.items():
             setattr(mocked, key, value)
@@ -132,7 +135,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         :return: the MagicMock
         """
-        patch = mock.patch("debusine.worker._worker.ConfigHandler")
+        patch = mock.patch(
+            "debusine.worker._worker.ConfigHandler", autospec=True
+        )
         config_handler_mocked = patch.start()
         self.addCleanup(patch.stop)
 
@@ -365,7 +370,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             'sbuild:chroots': 'chroot:unstable-amd64-sbuild',
         }
 
-        patcher = mock.patch('debusine.tasks.Task.analyze_worker_all_tasks')
+        patcher = mock.patch(
+            'debusine.tasks.Task.analyze_worker_all_tasks', autospec=True
+        )
         mocked_function = patcher.start()
         mocked_function.return_value = tasks_metadata
         self.addCleanup(patcher.stop)
@@ -449,13 +456,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def receive_task_submit_result(self, execute_result, json_result):
         """Worker fetches the task and validates submitted JSON."""
         # Mock Sbuild.execute()
-        patcher_execute = mock.patch.object(Sbuild, 'execute')
+        patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
         mocked_execute.return_value = execute_result
         self.addCleanup(patcher_execute.stop)
 
         patcher_configure_server_access = mock.patch.object(
-            Sbuild, "configure_server_access"
+            Sbuild, "configure_server_access", autospec=True
         )
         mocked_configure_server_access = patcher_configure_server_access.start()
         self.addCleanup(patcher_configure_server_access.stop)
@@ -475,7 +482,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertEqual(mocked_execute.call_count, 1)
 
         # Task.configure_server_access was called
-        debusine_server = mocked_configure_server_access.mock_calls[0].args[0]
+        debusine_server = mocked_configure_server_access.mock_calls[0][1][1]
+        self.assertIsInstance(debusine_server, Debusine)
         self.assertEqual(debusine_server.token, self.config.token)
         self.assertEqual(
             debusine_server.base_api_url, self.config.debusine_url + "/api"
@@ -520,15 +528,16 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_log_work_request_ignored_already_running(self):
         """Worker receive two Work Request available, fetches only one."""
 
-        def wait():
-            # time.sleep(1) is called but not awaited (the thread
+        def wait(sbuild_self):  # noqa: U100
+            # time.sleep(10) is called but not awaited (the thread
             # is cancelled before).
             time.sleep(10)
             raise self.failureException(
                 "Thread was not cancelled"
             )  # pragma: no cover
 
-        patcher = mock.patch.object(Sbuild, "execute")
+        patcher = mock.patch.object(Sbuild, "execute", autospec=True)
+
         mocked_execute = patcher.start()
         mocked_execute.side_effect = wait
         self.addCleanup(patcher.stop)
@@ -624,7 +633,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_task_configure_error_submit_error(self):
         """Sbuild.configure fails, Worker submits error."""
-        patcher = mock.patch.object(Sbuild, 'configure')
+        patcher = mock.patch.object(Sbuild, 'configure', autospec=True)
         mocked_configure = patcher.start()
         mocked_configure.side_effect = TaskConfigError('Invalid schema')
         self.addCleanup(patcher.stop)
@@ -636,7 +645,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_task_execution_error_submit_error(self):
         """Sbuild.execute raises TaskConfigError, Worker submits error."""
-        patcher_execute = mock.patch.object(Sbuild, 'execute')
+        patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
         mocked_execute.side_effect = TaskConfigError('No suitable schroot')
         self.addCleanup(patcher_execute.stop)
@@ -772,7 +781,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         side_effect is aligned with the behaviour of _fail.
         """
-        patched = mock.patch.object(config_handler, '_fail')
+        patched = mock.patch.object(config_handler, '_fail', autospec=True)
         fail_mocked = patched.start()
         fail_mocked.side_effect = SystemExit(3)
         self.addCleanup(patched.stop)
@@ -832,7 +841,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         mock_connect = self.patch_worker("connect")
 
         patcher = mock.patch.object(
-            self.worker._main_event_loop, "add_signal_handler"
+            self.worker._main_event_loop, "add_signal_handler", autospec=True
         )
         mocked_add_signal_handler = patcher.start()
         self.addCleanup(patcher.stop)
@@ -920,7 +929,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         expected['level'] = logging.getLevelName(expected['level'])
 
         # Patches basicConfig
-        patcher = mock.patch('debusine.worker._worker.logging.basicConfig')
+        patcher = mock.patch(
+            'debusine.worker._worker.logging.basicConfig', autospec=True
+        )
         mocked_logging = patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -966,7 +977,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def test_setup_logging_cannot_open_log_file(self):
         """Worker raises SystemExit if the log-file cannot be opened."""
-        patched = mock.patch('debusine.worker.Worker._fail')
+        patched = mock.patch('debusine.worker.Worker._fail', autospec=True)
 
         fail_mocked = patched.start()
         fail_mocked.side_effect = SystemExit(3)
@@ -989,7 +1000,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_sleep(self):
         """Worker._tenacity_sleep calls asyncio.sleep."""
-        patched = mock.patch('asyncio.sleep')
+        patched = mock.patch('asyncio.sleep', autospec=True)
         mocked = patched.start()
         self.addCleanup(patched.stop)
 
@@ -1009,13 +1020,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.worker._task_running = Sbuild()
 
-        self.worker._main_event_loop = mock.Mock()
-        self.worker._main_event_loop.configure_mock(
-            **{"is_running.return_value": False}
-        )
+        self.worker._main_event_loop = MagicMock()
+        self.worker._main_event_loop.is_running.return_value = False
 
-        task_exec_future = mock.Mock()
-        task_exec_future.configure_mock(**{"exception.return_value": None})
+        task_exec_future = MagicMock()
+        task_exec_future.exception.return_value = None
 
         with self.assertLogsContains(
             'Could not send Task.execute() result', level=logging.INFO

@@ -56,7 +56,7 @@ class ChecksTests(TestCase):
 
         invalid_user = "an-invalid-user"
 
-        patcher = mock.patch("pathlib.Path.owner")
+        patcher = mock.patch("pathlib.Path.owner", autospec=True)
         mocked_pathlib_owner = patcher.start()
         mocked_pathlib_owner.return_value = invalid_user
         self.addCleanup(patcher.stop)
@@ -78,7 +78,7 @@ class ChecksTests(TestCase):
 
         invalid_user = "an-invalid-user"
 
-        patcher = mock.patch("pathlib.Path.owner")
+        patcher = mock.patch("pathlib.Path.owner", autospec=True)
         mocked_pathlib_owner = patcher.start()
         mocked_pathlib_owner.return_value = invalid_user
         self.addCleanup(patcher.stop)
@@ -113,7 +113,7 @@ class ChecksTests(TestCase):
         _check_directories_owners()
         """
         patcher = mock.patch(
-            "debusine.project.checks._check_directories_owners"
+            "debusine.project.checks._check_directories_owners", autospec=True
         )
         check_directories_mocked = patcher.start()
         check_directories_mocked.return_value = [Error("Some Error")]
@@ -136,7 +136,7 @@ class ChecksTests(TestCase):
         _check_directories_owners()
         """
         patcher = mock.patch(
-            "debusine.project.checks._check_directories_owners"
+            "debusine.project.checks._check_directories_owners", autospec=True
         )
         check_directories_mocked = patcher.start()
         check_directories_mocked.return_value = [Error("Some Error")]

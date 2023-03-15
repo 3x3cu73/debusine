@@ -27,6 +27,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     def setUp(self):
         """Initialize member variables for the tests."""
         self.api_url = "https://debusine.debian.org/api/1.0"
+        self.token = "token-for-server"
 
     def responses_add_test_endpoint(self, status):
         """
@@ -67,7 +68,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
     def test_api_request_get_with_body_raise_value_error(self):
         """Raise ValueError if passing a body for the GET method."""
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             ValueError, "^data argument not allowed with HTTP GET$"
         ):
@@ -75,7 +76,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
     def test_api_request_only_valid_methods(self):
         """Raise ValueError if the method is not recognized."""
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             ValueError, "^Method must be one of: GET, POST$"
         ):
@@ -85,11 +86,11 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     def test_api_request_not_found_raise_exception(self):
         """Raise WorkRequestNotFound if the request returns 404."""
         self.responses_add_test_endpoint(status=requests.codes.not_found)
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaises(exceptions.NotFoundError):
             debusine_client._api_request("GET", "", requests.codes.ok)
 
-        self.assert_token_key_included_in_all_requests("token-for-debian")
+        self.assert_token_key_included_in_all_requests(self.token)
 
     @responses.activate
     def test_api_request_raise_debusine_error(self):
@@ -102,7 +103,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             responses.GET, self.api_url, title, detail, errors
         )
 
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaises(exceptions.DebusineError) as debusine_error:
             debusine_client._api_request("GET", "", WorkRequest)
 
@@ -134,7 +135,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     def test_api_request_raise_unexpected_error(self):
         """Raise UnexpectedResponseError for unexpected status code."""
         self.responses_add_test_endpoint(status=requests.codes.teapot)
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
             r"^Server returned unexpected status code: 418 "
@@ -142,7 +143,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         ):
             debusine_client._api_request("GET", "", WorkRequest)
 
-        self.assert_token_key_included_in_all_requests("token-for-debian")
+        self.assert_token_key_included_in_all_requests(self.token)
 
     @responses.activate
     def test_api_request_raise_unexpected_response_400_no_error_msg(self):
@@ -153,7 +154,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             json={'foo': 'bar'},
             status=requests.codes.bad_request,
         )
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
             "^Server returned unexpected status code: 400 "
@@ -170,7 +171,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             body="Not including JSON",
             status=requests.codes.bad_request,
         )
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
             "^Server returned unexpected status code: 400 "
@@ -186,18 +187,18 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             self.api_url,
             body='Something that is not JSON as client expects',
         )
-        debusine_client = DebusineHttpClient(self.api_url, 'token-for-debian')
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
             fr"^Server \({self.api_url}\) did not return valid object$",
         ):
             debusine_client._api_request("GET", "", WorkRequest)
 
-        self.assert_token_key_included_in_all_requests("token-for-debian")
+        self.assert_token_key_included_in_all_requests(self.token)
 
     def test_api_request_create_and_use_session(self):
         """_api_request method create a session, uses and re-uses it."""
-        session_patch = mock.patch("requests.Session")
+        session_patch = mock.patch("requests.Session", autospec=True)
         session_mock = session_patch.start()
         self.addCleanup(session_patch.stop)
 
@@ -227,7 +228,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_api_request_submit_data_different_status_codes(self):
         """_api_request() return requests.codes.ok or created."""
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
         data = {"foo": "bar"}
 
         for status_code in [requests.codes.ok, requests.codes.created]:
@@ -252,7 +253,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
                 expected_statuses=expected_statuses,
             )
 
-            self.assert_token_key_included_in_all_requests("token-for-debian")
+            self.assert_token_key_included_in_all_requests(self.token)
             self.assertEqual(json.loads(responses.calls[0].request.body), data)
 
     @responses.activate
@@ -312,7 +313,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_api_request_raise_client_connection_error(self):
         """Raise ClientConnectionError for RequestException/ConnectionError."""
-        debusine_client = DebusineHttpClient(self.api_url, "token-for-debian")
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
 
         for exception in (
             requests.exceptions.RequestException,

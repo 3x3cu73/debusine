@@ -17,6 +17,7 @@ from django.test import TestCase
 from rest_framework import status
 
 from debusine.server.exceptions import debusine_exception_handler
+from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
 
 
@@ -37,7 +38,7 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         expected_status_code = status.HTTP_418_IM_A_TEAPOT
 
         self.patch_exception_handler(
-            MagicMock(status_code=expected_status_code)
+            MagicMock(spec=ProblemResponse, status_code=expected_status_code)
         )
 
         response = debusine_exception_handler(None, None)
@@ -48,7 +49,7 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         """debusine_exception_handler() return detail from exception."""
         expected_detail = "This is the detail"
 
-        exc_mock = MagicMock(detail=expected_detail)
+        exc_mock = MagicMock(spec=ProblemResponse, detail=expected_detail)
 
         response = debusine_exception_handler(exc_mock, None)
 

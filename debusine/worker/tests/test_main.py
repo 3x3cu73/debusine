@@ -37,7 +37,7 @@ class MainTests(TestHelpersMixin, TestCase):
     def patch_config_handler(self):
         """Mock ConfigHandler to avoid trying to access config.ini."""
         config_handler_patcher = mock.patch(
-            'debusine.worker._worker.ConfigHandler'
+            'debusine.worker._worker.ConfigHandler', autospec=True
         )
         self.config_handler_mocked = config_handler_patcher.start()
         self.config_handler_mocked().log_level = None
@@ -45,7 +45,9 @@ class MainTests(TestHelpersMixin, TestCase):
 
     def patch_worker_main(self):
         """Patch and return mock for Worker.main()."""
-        patch = mock.patch("debusine.worker.__main__.Worker.main")
+        patch = mock.patch(
+            "debusine.worker.__main__.Worker.main", autospec=True
+        )
         main_mocked = patch.start()
         self.addCleanup(patch.stop)
 
@@ -62,7 +64,7 @@ class MainTests(TestHelpersMixin, TestCase):
 
     def patch_worker(self):
         """Patch Worker class and returns its mock."""
-        patch = mock.patch("debusine.worker.__main__.Worker")
+        patch = mock.patch("debusine.worker.__main__.Worker", autospec=True)
         worker_mocked = patch.start()
         self.addCleanup(patch.stop)
 

@@ -15,7 +15,7 @@ import mmap
 import tempfile
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -863,7 +863,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
 
         return response
 
-    def get_queryset(self) -> List[dict]:
+    def get_queryset(self) -> list[dict]:
         """Return list containing only files/dirs for self._subdirectory."""
         qs = (
             super()

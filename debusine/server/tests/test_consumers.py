@@ -374,6 +374,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         patcher = mock.patch(
             'debusine.server.consumers.WorkerConsumer._channel_layer_group_add',
             side_effect=OSError,
+            autospec=True,
         )
         mocked = patcher.start()
         self.addCleanup(patcher.stop)

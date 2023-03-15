@@ -19,7 +19,9 @@ class ConfigHandlerTests(TestCase):
 
     def test_main_entry_point(self):
         """Ensure client's main entry point calls Cli().parse()."""
-        with mock.patch("debusine.client.cli.Cli.execute") as mocked_main:
+        with mock.patch(
+            "debusine.client.cli.Cli.execute", autospec=True
+        ) as mocked_main:
             entry_point()
 
         self.assertEqual(mocked_main.call_count, 1)

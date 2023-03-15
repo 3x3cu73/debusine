@@ -28,7 +28,6 @@ class TestDebusineAsyncHttpClient(
     def setUp(self):
         """Set up tests."""
         super().setUp()
-
         self.debusine_url = str(self.server.make_url(''))
 
         self.config = self.build_basic_config()
@@ -39,6 +38,7 @@ class TestDebusineAsyncHttpClient(
 
     async def tearDownAsync(self):
         """Tear down."""
+        await super().tearDownAsync()
         await self.debusine_async_http_client.close()
 
     def build_basic_config(

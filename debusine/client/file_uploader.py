@@ -24,7 +24,7 @@ from debusine.utils import parse_range_header
 class UnexpectedStatusCodeError(Exception):
     """Raised when the server did not return the expected status code."""
 
-    def __init__(self, response):
+    def __init__(self, response: requests.models.Response):
         """Initialize exception."""
         self._response = response
 
@@ -101,7 +101,7 @@ class FileUploader:
                 time.sleep(self._CHUNK_UPLOAD_RETRY_WAIT_SECS)
 
     @staticmethod
-    def _parse_range_or_raise_exception(response):
+    def _parse_range_or_raise_exception(response: requests.models.Response):
         try:
             parsed_range = parse_range_header(response.headers)
             if parsed_range is not None:

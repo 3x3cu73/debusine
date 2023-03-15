@@ -157,7 +157,7 @@ class BaseTaskTests(TestCase):
 
     def test_execute_logging_exceptions_execute(self):
         """Task.execute_logging_exceptions() executes self.execute."""
-        patcher = mock.patch.object(self.task, "execute")
+        patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -172,7 +172,7 @@ class BaseTaskTests(TestCase):
 
     def test_execute_logging_exceptions_handle_exception(self):
         """Task.execute_logging_exceptions() logs the exception."""
-        patcher = mock.patch.object(self.task, "execute")
+        patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
         mocker.side_effect = ValueError()
         self.addCleanup(patcher.stop)

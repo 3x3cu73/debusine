@@ -272,7 +272,9 @@ class DebusineTests(TestHelpersMixin, TestCase):
             api_parsed_url.netloc,
             artifact_id,
         )
-        patcher = mock.patch.object(self.debusine, "_get_fileobj_streaming")
+        patcher = mock.patch.object(
+            self.debusine, "_get_fileobj_streaming", autospec=True
+        )
         mocker = patcher.start()
         mocker.return_value = server_body
         self.addCleanup(patcher.stop)
@@ -312,11 +314,13 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
     def test_get_fileobj_streaming(self):
         """Test requests.get() is called as expected."""
-        patcher = mock.patch("requests.get")
+        patcher = mock.patch("requests.get", autospec=True)
         mocker = patcher.start()
 
         expected_raw = b"test"
-        mocker.return_value = mock.MagicMock(raw=expected_raw)
+        mocker.return_value = mock.MagicMock(
+            spec=requests.models.Response, raw=expected_raw
+        )
         self.addCleanup(patcher.stop)
 
         url = "https://debian.org"

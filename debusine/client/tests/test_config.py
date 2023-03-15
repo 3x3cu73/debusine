@@ -26,7 +26,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         self.stderr = io.StringIO()
 
     @staticmethod
-    def valid_configuration():
+    def valid_configuration() -> ConfigParser:
         """Return a valid configuration."""
         configuration = ConfigParser()
         configuration['General'] = {'default-server': 'debian'}
@@ -55,7 +55,9 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
 
         return temp_file.name
 
-    def build_config_handler(self, config_parser, **config_kwargs):
+    def build_config_handler(
+        self, config_parser, **config_kwargs
+    ) -> ConfigHandler:
         """Return ConfigHandler for config_parser."""
         temporary_config = self.write_configuration(config_parser)
 
@@ -68,7 +70,9 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
     def test_default_server_name(self):
         """ConfigHandler._default_server_name() returns expected name."""
         config = self.build_config_handler(self.valid_configuration())
-        self.assertEqual(config._default_server_name(), 'debian')
+        self.assertEqual(
+            config._default_server_name(), config["General"]["default-server"]
+        )
 
     def test_default_server_name_missing_general(self):
         """ConfigHandler._default_server_name() cannot read [General]."""
@@ -101,40 +105,55 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             f' in the command line.\n',
         )
 
-    def test_server_kali(self):
-        """ConfigHandler._server_configuration('kali') returns the config."""
+    def test_server(self):
+        """ConfigHandler._server_configuration(server) returns the config."""
         config = self.build_config_handler(self.valid_configuration())
 
+        server_name = "kali"
+
+        server_config = self.valid_configuration()[f"server:{server_name}"]
+
         self.assertEqual(
-            config._server_configuration('kali'),
-            {'url': 'https://debusine.kali.org', 'token': 'the-token-for-kali'},
+            config._server_configuration(server_name),
+            {'url': server_config["url"], 'token': server_config["token"]},
         )
 
     def test_server_configuration_default(self):
         """ConfigHandler.server_configuration() uses the default server."""
-        config = self.build_config_handler(
-            self.valid_configuration(), server_name=None
+        configuration = self.valid_configuration()
+
+        config_handler = self.build_config_handler(
+            configuration, server_name=None
         )
 
+        default_server = configuration[
+            f"server:{configuration['General']['default-server']}"
+        ]
+
         self.assertEqual(
-            config.server_configuration(),
+            config_handler.server_configuration(),
             {
-                'url': 'https://debusine.debian.org',
-                'token': 'the-token-for-debian',
+                'url': default_server["url"],
+                'token': default_server["token"],
             },
         )
 
     def test_server_configuration_kali(self):
         """ConfigHandler.server_configuration() return Kali."""
-        config = self.build_config_handler(
-            self.valid_configuration(), server_name='kali'
+        config = self.valid_configuration()
+        server_name = "kali"
+
+        config_handler = self.build_config_handler(
+            config, server_name=server_name
         )
 
+        config_server = config[f"server:{server_name}"]
+
         self.assertEqual(
-            config.server_configuration(),
+            config_handler.server_configuration(),
             {
-                'url': 'https://debusine.kali.org',
-                'token': 'the-token-for-kali',
+                'url': config_server["url"],
+                'token': config_server["token"],
             },
         )
 
@@ -171,18 +190,21 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
     def test_server_extra_configuration_error(self):
         """ConfigHandler._server_configuration('too-many-keys') aborts."""
         config_parser = self.valid_configuration()
-        config_parser['server:debian']['port'] = '80'
-        config_parser['server:debian']['priority'] = 'high'
+        server_name = "debian"
+        server_section = f"server:{server_name}"
+
+        config_parser[server_section]['port'] = '80'
+        config_parser[server_section]['priority'] = 'high'
 
         config = self.build_config_handler(config_parser)
 
         with self.assertRaisesSystemExit(3):
-            config._server_configuration('debian')
+            config._server_configuration(server_name)
 
         self.assertEqual(
             self.stderr.getvalue(),
             'Invalid keys in the section '
-            '[server:debian]: port, priority in '
+            f'[{server_section}]: port, priority in '
             f'{config._config_file_path} .\n',
         )
 

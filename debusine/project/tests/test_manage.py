@@ -32,7 +32,9 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
 
     def patch_execute_from_command_line(self, exception):
         """Patch execute_from_command_line: raise exception."""
-        patcher = mock.patch('django.core.management.execute_from_command_line')
+        patcher = mock.patch(
+            'django.core.management.execute_from_command_line', autospec=True
+        )
         mocked_pathlib_owner = patcher.start()
         mocked_pathlib_owner.side_effect = exception
         self.addCleanup(patcher.stop)

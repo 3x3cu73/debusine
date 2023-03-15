@@ -20,7 +20,7 @@ A child class must, at the very least, override the :py:meth:`Task.execute`
 method.
 """
 import logging
-from typing import List, Optional, Type
+from typing import Optional, Type
 
 import jsonschema
 
@@ -273,6 +273,6 @@ class Task:
         return task_name.lower() in Task._sub_tasks
 
     @staticmethod
-    def task_names() -> List[str]:
+    def task_names() -> list[str]:
         """Return list of sub-task names."""
         return sorted(Task._sub_tasks)

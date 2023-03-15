@@ -16,8 +16,9 @@ import shutil
 import signal
 import tempfile
 from pathlib import Path
-from typing import List, Literal, Optional, Tuple, Union
+from typing import Literal, Optional, Union
 from unittest import TestCase, mock
+from unittest.mock import MagicMock
 
 import yaml
 
@@ -26,8 +27,8 @@ from debusine.client.cli import Cli
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError, NotFoundError
+from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
-    ArtifactCreateRequest,
     ArtifactResponse,
     WorkRequest,
 )
@@ -155,7 +156,9 @@ class CliTests(TestHelpersMixin, TestCase):
 
     def test_work_request_status_success(self):
         """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
-        patcher = mock.patch.object(Debusine, 'work_request_status')
+        patcher = mock.patch.object(
+            Debusine, 'work_request_status', autospec=True
+        )
         mocked_task_status = patcher.start()
         work_request_config = {
             'id': 10,
@@ -187,31 +190,33 @@ class CliTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(stdout, expected)
 
-    def patch_sys_stdin_read(self) -> mock.MagicMock:
+    def patch_sys_stdin_read(self) -> MagicMock:
         """Patch sys.stdin.read to return what a user might write / input."""
-        patcher_sys_stdin = mock.patch('sys.stdin.read')
+        patcher_sys_stdin = mock.patch('sys.stdin.read', autospec=True)
         mocked_sys_stdin = patcher_sys_stdin.start()
         self.addCleanup(patcher_sys_stdin.stop)
 
         return mocked_sys_stdin
 
-    def patch_work_request_create(self) -> mock.MagicMock:
+    def patch_work_request_create(self) -> MagicMock:
         """
         Patch Debusine.work_request_create.
 
         Does not set return_value / side_effect.
         """
         patcher_work_request_create = mock.patch.object(
-            Debusine, 'work_request_create'
+            Debusine, 'work_request_create', autospec=True
         )
         mocked_work_request_create = patcher_work_request_create.start()
-
         self.addCleanup(patcher_work_request_create.stop)
+
         return mocked_work_request_create
 
-    def patch_create_artifact(self) -> mock.MagicMock:
+    def patch_create_artifact(self) -> MagicMock:
         """Patch Debusine.create_artifact."""
-        patcher_create_artifact = mock.patch.object(Debusine, "artifact_create")
+        patcher_create_artifact = mock.patch.object(
+            Debusine, "artifact_create", autospec=True
+        )
         mocked_create_artifact = patcher_create_artifact.start()
 
         self.addCleanup(patcher_create_artifact.stop)
@@ -230,7 +235,7 @@ class CliTests(TestHelpersMixin, TestCase):
         create_artifact_return_value=None,
         create_artifact_side_effect=None,
         assert_system_exit_code: Optional[int] = None,
-    ) -> Tuple[str, str, mock.MagicMock]:
+    ) -> tuple[str, str, MagicMock]:
         """
         Call CLI create-artifact with the correct parameters.
 
@@ -310,14 +315,14 @@ class CliTests(TestHelpersMixin, TestCase):
         expected_files_to_upload_count: int,
         stdout: str,
         stderr: str,
-    ) -> ArtifactCreateRequest:
+    ) -> LocalArtifact:
         """
         Assert that mocked_create_artifact was called only once and stdout.
 
         In stdout expects that CLI printed into stdout the information
         about the recently created artifact.
 
-        Return ArtifactCreateRequest that was passed to the server.
+        Return LocalArtifact that would be sent to the server.
 
         :param mocked_create_artifact: mock to assert that was called only once.
         :param expected_workspace: expected created workspace.
@@ -346,7 +351,10 @@ class CliTests(TestHelpersMixin, TestCase):
         self.assertEqual(stdout, expected)
         self.assertEqual(stderr, "")
 
-        return mocked_create_artifact.call_args[0][0]
+        local_artifact = mocked_create_artifact.call_args[0][1]
+        self.assertIsInstance(local_artifact, LocalArtifact)
+
+        return local_artifact
 
     def create_files_to_upload(self):
         """Create two files to upload in the temp directory."""
@@ -390,7 +398,7 @@ class CliTests(TestHelpersMixin, TestCase):
 
     def assert_create_artifact_success(
         self,
-        files_to_upload: List[Path],
+        files_to_upload: list[Path],
         upload_base_directory: Optional[Path] = None,
     ):
         """
@@ -404,7 +412,9 @@ class CliTests(TestHelpersMixin, TestCase):
 
         # Mock Debusine.upload_files: will be used to verify the arguments
         # that debusine client used to try to upload the files
-        upload_files_patcher = mock.patch.object(Debusine, "upload_files")
+        upload_files_patcher = mock.patch.object(
+            Debusine, "upload_files", autospec=True
+        )
         upload_files_patcher.start()
         self.addCleanup(upload_files_patcher.stop)
 
@@ -494,7 +504,9 @@ class CliTests(TestHelpersMixin, TestCase):
         """Debusine.create_artifact fails: cannot connect to the server."""
         files_to_upload = self.create_files_to_upload()
 
-        upload_files_patcher = mock.patch.object(Debusine, "upload_files")
+        upload_files_patcher = mock.patch.object(
+            Debusine, "upload_files", autospec=True
+        )
         mocked_upload_files = upload_files_patcher.start()
 
         # Debusine.upload_files cannot connect to the server
@@ -659,12 +671,11 @@ class CliTests(TestHelpersMixin, TestCase):
             sort_keys=False,
         )
         self.assertEqual(stdout, expected)
+
+        # Verify task_data was passed correctly
         self.assertEqual(
-            mocked_post_work_request.mock_calls[0].args[0].task_data,
-            {
-                'distribution': 'jessie',
-                'package': 'http://..../package_1.2-3.dsc',
-            },
+            mocked_post_work_request.mock_calls[0][1][1].task_data,
+            yaml.safe_load(mocked_sys_stdin_read.return_value),
         )
 
     def test_create_work_request_invalid_task_name(self):
@@ -822,9 +833,11 @@ class CliTests(TestHelpersMixin, TestCase):
             signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
         )
 
-        patcher = mock.patch.object(cli, "_print_work_request_status")
-        mocked_print = patcher.start()
-        self.addCleanup(mocked_print)
+        patcher = mock.patch.object(
+            cli, "_print_work_request_status", autospec=True
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
         cli.execute()
 

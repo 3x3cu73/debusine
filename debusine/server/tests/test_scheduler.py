@@ -93,9 +93,8 @@ class HelperMixin:
 class SchedulerTests(HelperMixin, TestCase):
     """Test schedule() function."""
 
-    def setUp(self) -> None:
+    def setUp(self):
         """Initialize test case."""
-        super().setUp()
         self.work_request_1 = self.create_work_request()
         self.work_request_2 = self.create_work_request()
 
@@ -148,7 +147,6 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
     def setUp(self):
         """Initialize test case."""
-        super().setUp()
         self.worker = self.create_worker(enabled=True)
 
     def test_no_work_request(self):
@@ -303,7 +301,6 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
 
     def setUp(self):
         """Initialize test case."""
-        super().setUp()
         self.worker = self.create_worker(enabled=True)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)

@@ -11,7 +11,7 @@
 import asyncio
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import List, Optional
+from typing import Optional
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
@@ -110,7 +110,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
         # server_latest_requests stores the requests. Tests use it
         # to assert that request were done correctly
-        self.server_requests: List[RequestStorage] = []
+        self.server_requests: list[RequestStorage] = []
 
         # If set when receiving a new work request the server will
         # call self.new_request_event.set() . Can be used to wait,

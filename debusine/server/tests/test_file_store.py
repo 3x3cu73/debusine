@@ -329,7 +329,7 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
 
     def patch_shutil_copy_raise_filenotfound(self):
         """Patch shutil.copy: raise FileNotFoundError if called."""
-        patcher = mock.patch("shutil.copy")
+        patcher = mock.patch("shutil.copy", autospec=True)
         mocked_copy = patcher.start()
         mocked_copy.side_effect = FileNotFoundError
         self.addCleanup(patcher.stop)
@@ -406,7 +406,7 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
 
     def patch_os_fsync(self):
         """Return mocked os.fsync."""
-        patcher = mock.patch("os.fsync")
+        patcher = mock.patch("os.fsync", autospec=True)
         mocked_fsync = patcher.start()
         self.addCleanup(patcher.stop)
 

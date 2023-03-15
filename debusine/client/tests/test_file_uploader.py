@@ -50,12 +50,12 @@ class UnexpectedStatusCodeErrorTests(TestCase):
 
     def setUp(self):
         """Set up object with fake response."""
-        mocked_request = MagicMock()
+        mocked_request = MagicMock(spec=requests.models.Request)
         mocked_request.method = "PUT"
         mocked_request.headers = {}
         mocked_request.url = "http://localhost:8088/test"
 
-        self.mocked_response = MagicMock()
+        self.mocked_response = MagicMock(spec=requests.models.Response)
         self.mocked_response.request = mocked_request
         self.mocked_response.status_code = requests.codes.bad_request
         self.mocked_response.content = "Error from the server"
@@ -325,7 +325,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def test_parse_range_or_raise_exception_return_range(self):
         """Return the range (range is in the header and well formatted)."""
-        response = MagicMock(headers={"Range": "bytes=0-20/20"})
+        response = MagicMock(
+            spec=requests.models.Response, headers={"Range": "bytes=0-20/20"}
+        )
 
         self.assertEqual(
             FileUploader._parse_range_or_raise_exception(response),
@@ -336,8 +338,12 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         """Method raise exception: expected header not found."""
         method = "PUT"
         url = "https://test.com"
-        request = MagicMock(method=method, url=url)
-        response = MagicMock(request=request, headers={})
+        request = MagicMock(
+            spec=requests.models.Request, method=method, url=url
+        )
+        response = MagicMock(
+            spec=requests.models.Response, request=request, headers={}
+        )
 
         with self.assertRaisesRegex(
             RuntimeError,
@@ -348,7 +354,15 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def test_parse_range_or_raise_exception_exception_invalid_header(self):
         """Method raise exception: header "range" is not valid."""
-        response = MagicMock(headers={"Range": "invalid-range"})
+        response = MagicMock(
+            spec=requests.models.Response,
+            request=MagicMock(
+                spec=requests.models.Request,
+                url="https://example.com",
+                method="GET",
+            ),
+            headers={"Range": "invalid-range"},
+        )
 
         with self.assertRaisesRegex(
             RuntimeError,
@@ -397,7 +411,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def test_upload_file_put_fails(self):
         """FileUpload._upload_file() requests.put() raise exception."""
-        request = MagicMock(url="https://test.com")
+        request = MagicMock(
+            spec=requests.models.Request, url="https://test.com"
+        )
 
         self.patch_requests_put(
             requests.exceptions.RequestException(request=request)
@@ -410,7 +426,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def patch_sleep(self):
         """Patch time.sleep(), return its mock."""
-        patcher = mock.patch("time.sleep")
+        patcher = mock.patch("time.sleep", autospec=True)
         mocked_sleep = patcher.start()
 
         self.addCleanup(patcher.stop)
@@ -419,7 +435,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def patch_requests_put(self, side_effect):
         """Patch requests.put(), return its mock."""
-        patcher = mock.patch("requests.put")
+        patcher = mock.patch("requests.put", autospec=True)
         mocked_put = patcher.start()
         mocked_put.side_effect = side_effect
 
@@ -432,7 +448,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         mocked_sleep = self.patch_sleep()
 
         return_value = "request_result"
-        request = MagicMock(url="https://test.com")
+        request = MagicMock(
+            spec=requests.models.Request, url="https://test.com"
+        )
         mocked_put = self.patch_requests_put(
             [
                 requests.exceptions.RequestException(request=request),
@@ -454,7 +472,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         """FileUploader._upload_chunk() called MAX_CHUNK_UPLOAD_RETIRES."""
         mocked_sleep = self.patch_sleep()
 
-        request = MagicMock(url="https://test.com")
+        request = MagicMock(
+            spec=requests.models.Request, url="https://test.com"
+        )
         mocked_put = self.patch_requests_put(
             requests.exceptions.RequestException(request=request)
         )

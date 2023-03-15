@@ -16,7 +16,7 @@ import shutil
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -50,6 +50,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
+from debusine.server.file_store.interface import FileStoreInterface
 from debusine.server.file_store.local import LocalFileStore
 from debusine.server.serializers import (
     ArtifactSerializerResponse,
@@ -388,7 +389,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             work_request.assign_worker(self.worker_01)
             work_request.mark_running()
 
-        patcher = mock.patch('debusine.server.views.schedule')
+        patcher = mock.patch('debusine.server.views.schedule', autospec=True)
         schedule_mock = patcher.start()
         # Patching and using schedule_mock.side_effect to avoid the
         # complexity in this test of using a real worker to let the real
@@ -821,7 +822,9 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             "data": {},
         }
 
-        patcher = mock.patch.object(ArtifactSerializerResponse, "is_valid")
+        patcher = mock.patch.object(
+            ArtifactSerializerResponse, "is_valid", autospec=True
+        )
         is_valid_mocked = patcher.start()
         is_valid_mocked.side_effect = ValidationError({})
         self.addCleanup(patcher.stop)
@@ -1871,9 +1874,11 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         server's file system.
         """
         destination_url = "https://some-backend.net/file?token=asdf"
-        patch = mock.patch.object(FileStore, "get_backend_object")
+        patch = mock.patch.object(
+            FileStore, "get_backend_object", autospec=True
+        )
 
-        file_store_mocked = MagicMock()
+        file_store_mocked = MagicMock(spec=FileStoreInterface)
         file_store_mocked.get_url.return_value = destination_url
 
         get_backend_object_mocked = patch.start()
@@ -2059,7 +2064,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
     def assert_get_queryset(
         self,
         artifact: Artifact,
-        expected_paths: List[str],
+        expected_paths: list[str],
         subdirectory: Optional[str] = None,
         parent_directory: Optional[str] = None,
     ):
@@ -2080,7 +2085,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         # Create list of the expected result (based on expected_paths
         # and FileInArtifact).
-        expected: List[dict] = []
+        expected: list[dict] = []
         for path in expected_paths:
             name = Path(path).name
             if path.endswith("/"):

@@ -8,7 +8,7 @@
 #  contained in the LICENSE file.
 """Common test-helper code involving django usage."""
 import asyncio
-from typing import Dict, Optional, Tuple
+from typing import Optional
 from unittest.util import safe_repr
 
 from asgiref.sync import async_to_sync
@@ -74,7 +74,7 @@ class DatabaseHelpersMixin:
         *,
         create_files: bool = False,
         skip_add_files_in_store: bool = False,
-    ) -> Tuple[Artifact, Dict[str, bytes]]:
+    ) -> tuple[Artifact, dict[str, bytes]]:
         """
         Create an artifact and return tuple with the artifact and files data.
 

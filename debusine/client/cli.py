@@ -14,7 +14,7 @@ import math
 import signal
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 import yaml
 from yaml import YAMLError
@@ -235,7 +235,7 @@ class Cli:
         debusine,
         artifact_type: str,
         workspace: str,
-        upload_paths: List[str],
+        upload_paths: list[str],
         upload_base_directory: Optional[str],
         data_yaml,
     ):

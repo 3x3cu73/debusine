@@ -9,7 +9,7 @@
 
 """Schedule WorkRequests to Workers."""
 import logging
-from typing import List, Optional
+from typing import Optional
 
 import django.db
 from django.conf import settings
@@ -111,7 +111,7 @@ def _work_request_changed(
         schedule()
 
 
-def schedule() -> List[WorkRequest]:
+def schedule() -> list[WorkRequest]:
     """
     Try to assign work requests to free workers.
 
