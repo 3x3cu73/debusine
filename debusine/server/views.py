@@ -349,7 +349,7 @@ class ArtifactView(views.APIView):
             )
 
         artifact = Artifact.objects.create(
-            category=artifact_deserialized["category"],
+            category=artifact_deserialized["category"].value,
             workspace=workspace,
             data=artifact_deserialized["data"].value,
         )

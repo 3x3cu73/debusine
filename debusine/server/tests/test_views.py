@@ -741,6 +741,13 @@ class ArtifactTests(TestCase, TestHelpersMixin):
 
         artifact = Artifact.objects.all().first()
 
+        # Assert created artifact is as expected
+        self.assertEqual(artifact.category, artifact_serialized["category"])
+        self.assertEqual(
+            artifact.workspace.name, artifact_serialized["workspace"]
+        )
+        self.assertEqual(artifact.data, artifact_serialized["data"])
+
         # expected_files_to_upload:
         # "AUTHORS" file was already available in the debusine server, it does
         #   not need to be uploaded again.
@@ -788,8 +795,6 @@ class ArtifactTests(TestCase, TestHelpersMixin):
             else:
                 # Non-empty files are not created yet
                 self.assertFalse(local_path.exists())
-
-        self.assertEqual(artifact.data, artifact_serialized["data"])
 
         # Assert that ArtifactView.post() created an empty file for the
         # empty file. Other files would be created when the client makes
