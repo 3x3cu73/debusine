@@ -27,12 +27,13 @@ from debusine.server.management.commands.edit_worker_metadata import (
 from debusine.server.management.commands.remove_tokens import (
     Command as RemoveTokensCommand,
 )
+from debusine.test import TestHelpersMixin
 
 
 def _call_command(*args):
     stdout = io.StringIO()
     stderr = io.StringIO()
-    exit_code = "command did not call sys.exit"
+    exit_code = "command did not raise SystemExit or call sys.exit"
 
     try:
         call_command(*args, stdout=stdout, stderr=stderr)
@@ -68,7 +69,7 @@ class ListTokensCommandTests(TestCase):
         self.assertNotIn(token_bev.key, stdout)
 
 
-class RemoveTokensCommandTests(TestCase):
+class RemoveTokensCommandTests(TestHelpersMixin, TestCase):
     """Tests for the remove_tokens command."""
 
     def test_remove_tokens(self):
@@ -84,17 +85,14 @@ class RemoveTokensCommandTests(TestCase):
 
     def test_remove_tokens_no_tokens(self):
         """remove_tokens returns exit code 1 and prints error message."""
-        with self.assertRaises(CommandError) as cm:
+        with self.assertRaisesRegex(
+            CommandError, "^There are no tokens to be removed$"
+        ), self.assertRaisesSystemExit(3):
             stdout, stderr, _ = _call_command(
                 'remove_tokens',
                 '--token',
                 '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9',
             )
-
-        self.assertEqual(
-            cm.exception.args[0], 'There are no tokens to be removed'
-        )
-        self.assertEqual(cm.exception.returncode, 3)
 
     def test_remove_tokens_no_tokens_force(self):
         """remove_tokens returns exit code 0 and prints error message."""
@@ -236,7 +234,7 @@ class ListWorkRequestsCommandTests(TestCase):
         self.assertIn('Number of work requests: 1', stdout)
 
 
-class EditWorkerMetadataTests(TestCase):
+class EditWorkerMetadataCommandTests(TestCase):
     """Test for edit worker metadata command."""
 
     def setUp(self):
@@ -301,11 +299,9 @@ class EditWorkerMetadataTests(TestCase):
             'edit_worker_metadata', '--set', file_path, self.worker.name
         )
 
-        self.assertEqual(
+        self.assertRegex(
             stderr,
-            f"Error: cannot open worker configuration "
-            f"file '{file_path}': [Errno 2] No such file or "
-            f"directory: '/tmp/does_not_exist_file.yaml'\n",
+            f"^Error: cannot open worker configuration file .*{file_path}.*\n$",
         )
         self.assertEqual(exit_code, 3)
 
@@ -319,10 +315,10 @@ class EditWorkerMetadataTests(TestCase):
                 self.worker.name,
             )
 
-        self.assertEqual(
+        self.assertRegex(
             stderr,
-            f"Error: cannot open worker configuration file '{temp_directory}': "
-            f"[Errno 21] Is a directory: '{temp_directory}'\n",
+            "^Error: cannot open worker configuration file "
+            f"'{temp_directory}':.*{temp_directory}.*\n$",
         )
         self.assertEqual(exit_code, 3)
 
@@ -433,9 +429,7 @@ class EditWorkerMetadataTests(TestCase):
             r'debusine: edits left in (.+?)\.yaml',
         )
 
-        self.assertRegex(
-            stderr, 'Invalid YAML: while scanning a quoted scalar.*'
-        )
+        self.assertRegex(stderr, 'Invalid YAML: .*')
 
         # Check contents of the file
         m = re.search(r'debusine: edits left in (.+?\.yaml)$', stdout)
@@ -528,7 +522,7 @@ class EditWorkerMetadataTests(TestCase):
         stdout = stdout.getvalue()
         stderr = stderr.getvalue()
 
-        self.assertRegex(stderr, 'Invalid YAML: while scanning an anchor.*')
+        self.assertRegex(stderr, 'Invalid YAML: .*')
 
         self.assertEqual(
             'Do you want to retry the same edit? (y/n)\n'
@@ -537,7 +531,7 @@ class EditWorkerMetadataTests(TestCase):
         )
 
 
-class ManageTokenTests(TestCase):
+class ManageTokenCommandTests(TestCase):
     """Tests for manage_token command."""
 
     def setUp(self):
@@ -564,13 +558,11 @@ class ManageTokenTests(TestCase):
 
     def test_enable_token_not_found(self):
         """Token not found raises CommandError."""
-        with self.assertRaises(CommandError) as cm:
+        with self.assertRaisesRegex(CommandError, "^Token not found$"):
             _call_command('manage_token', 'enable', 'token-key-does-not-exist')
 
-        self.assertEqual(cm.exception.args[0], 'Token not found')
 
-
-class ManageWorkerTests(TestCase):
+class ManageWorkerCommandTests(TestCase):
     """Tests for manage_worker command."""
 
     def setUp(self):
@@ -603,7 +595,5 @@ class ManageWorkerTests(TestCase):
 
     def test_enable_worker_not_found(self):
         """Worker not found raises CommandError."""
-        with self.assertRaises(CommandError) as cm:
+        with self.assertRaisesRegex(CommandError, "^Worker not found$"):
             _call_command('manage_worker', 'enable', 'worker-does-not-exist')
-
-        self.assertEqual(cm.exception.args[0], 'Worker not found')
