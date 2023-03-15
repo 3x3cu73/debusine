@@ -26,7 +26,7 @@ from debusine.tasks import Task
 from debusine.tasks._task_mixins import TaskRunCommandMixin
 
 
-class TaskWithRunCommandMixin(Task, TaskRunCommandMixin):
+class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
     """Used in TaskRunCommandMixinTests."""
 
     def __init__(

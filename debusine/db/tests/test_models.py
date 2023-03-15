@@ -40,7 +40,7 @@ from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import data_generator
 
 
-class TokenTests(TestCase, ChannelsHelpersMixin):
+class TokenTests(ChannelsHelpersMixin, TestCase):
     """Unit tests of the ``Token`` model."""
 
     def test_save(self):
@@ -564,7 +564,7 @@ class FileHelpersMixin(TestHelpersMixin):
         return file
 
 
-class WorkRequestTests(TestCase, ChannelsHelpersMixin):
+class WorkRequestTests(ChannelsHelpersMixin, TestCase):
     """Tests for the WorkRequest class."""
 
     def setUp(self):

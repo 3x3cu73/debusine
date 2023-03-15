@@ -14,7 +14,7 @@ from debusine.db.models import Token, WorkRequest, Worker
 from debusine.test.django import ChannelsHelpersMixin
 
 
-class NotifyWorkerTokenDisabledTests(TestCase, ChannelsHelpersMixin):
+class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
     """Tests for notify_worker_token_disabled."""
 
     def setUp(self):
@@ -40,7 +40,7 @@ class NotifyWorkerTokenDisabledTests(TestCase, ChannelsHelpersMixin):
         self.assert_channel_received(channel, {"type": "worker.disabled"})
 
 
-class NotifyWorkRequestAssigned(TestCase, ChannelsHelpersMixin):
+class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
     """Tests for notify_work_request_assigned."""
 
     def setUp(self):

@@ -165,7 +165,7 @@ class WorkRequestMixin:
         )
 
 
-class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
+class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
     """Tests for WorkRequestView."""
 
     def setUp(self):
@@ -310,7 +310,7 @@ class GetNextWorkRequestViewTests(TestCase, WorkRequestMixin, TestHelpersMixin):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
-class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
+class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
     """Tests for WorkRequestView class."""
 
     def setUp(self):
@@ -447,7 +447,7 @@ class WorkRequestViewTests(TestHelpersMixin, TestCase, WorkRequestMixin):
         self.assertIsInstance(response.json()["validation_errors"], dict)
 
 
-class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
+class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
     """Tests for UpdateWorkRequestAsCompleted class."""
 
     def setUp(self):
@@ -573,7 +573,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase, TestHelpersMixin):
         )
 
 
-class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):
+class UpdateWorkerDynamicMetadataTests(TestHelpersMixin, TestCase):
     """Tests for DynamicMetadata."""
 
     def setUp(self):
@@ -618,7 +618,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase, TestHelpersMixin):
         self.assertIsNone(self.worker_02.dynamic_metadata_updated_at)
 
 
-class ArtifactTests(TestCase, TestHelpersMixin):
+class ArtifactTests(TestHelpersMixin, TestCase):
     """Tests for Artifact."""
 
     def setUp(self):
@@ -877,7 +877,7 @@ class ArtifactTests(TestCase, TestHelpersMixin):
         )
 
 
-class IsWorkerAuthenticatedTests(TestCase, TestHelpersMixin):
+class IsWorkerAuthenticatedTests(TestHelpersMixin, TestCase):
     """Tests for IsWorkerAuthenticated."""
 
     def setUp(self):
@@ -922,7 +922,7 @@ class IsWorkerAuthenticatedTests(TestCase, TestHelpersMixin):
         )
 
 
-class IsTokenAuthenticatedTests(TestCase, TestHelpersMixin):
+class IsTokenAuthenticatedTests(TestHelpersMixin, TestCase):
     """Tests for IsTokenAuthenticated."""
 
     def setUp(self):
