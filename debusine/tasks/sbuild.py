@@ -86,6 +86,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         self.builder = "sbuild"
 
         # sbuild package to build (PACKAGE.dsc parameter in sbuild command)
+        # It can be a http(s) URL or a .dsc local file (POSIX path).
         self._sbuild_package: Optional[str] = None
 
         # if Task downloads a source artifact: the id of the source artifact
@@ -335,27 +336,38 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
 
     def fetch(self, build_directory: Path):
         """
-        Fetch the required files for the build.
+        Fetch (if any) the required artifact for the build.
 
-        Set self._sbuild_package to the correct value: http(s) URL or directory.
+        If self.data["input"] has "source_package_url":
+        - set self._sbuild_package to "source_package_url"
 
-        If package is build from an artifact: set self._source_artifact_id.
+        If self.data["input"] has "artifact_id":
+        - download the artifact
+        - set self._sbuild_package to the .dsc file in the artifact
+        - set self.source_artifact_id to the artifact_id
         """
         data_input = self.data["input"]
 
         if (url := data_input.get("source_package_url")) is not None:
             self._sbuild_package = url
         else:
-            artifact_id = data_input["artifact_id"]
-            self.debusine.download_artifact(artifact_id, build_directory)
+            self._source_artifact_id = data_input["artifact_id"]
+            self.debusine.download_artifact(
+                self._source_artifact_id, build_directory
+            )
             self._sbuild_package = utils.find_file_suffixes(
                 build_directory, [".dsc"]
             ).as_posix()
-            self._source_artifact_id = artifact_id
 
-    def upload_artifacts(self, build_directory: Path):
-        """Upload the artifacts from build_directory."""
-        # Upload the build.log file (PackageBuildLogLocalArtifact)
+    def upload_artifacts(self, build_directory: Path, *, build_success: bool):
+        """
+        Upload the artifacts from build_directory.
+
+        :param build_directory: build directory containing the files that
+          will be uploaded.
+        :param build_success: if False skip uploading .changes and *.deb/*.udeb
+        """
+        # Upload the .build file (PackageBuildLogLocalArtifact)
         dsc = self._read_dsc(build_directory)
 
         if dsc is None:
@@ -365,17 +377,18 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             build_directory, dsc["source"], dsc["version"]
         )
 
-        # Upload the .changes file (ChangesFileForBinaryUpload)
-        remote_binary_changes = self._upload_changes_file_for_binary_upload(
-            build_directory
-        )
+        if build_success:
+            # Upload the .changes file (ChangesFileForBinaryUpload)
+            remote_binary_changes = self._upload_changes_file_for_binary_upload(
+                build_directory
+            )
 
-        # Upload the *.deb/*.udeb files (BinaryPackagesLocalArtifact)
-        remote_binary_packages = self._upload_binary_packages(
-            build_directory, dsc
-        )
+            # Upload the *.deb/*.udeb files (BinaryPackagesLocalArtifact)
+            remote_binary_packages = self._upload_binary_packages(
+                build_directory, dsc
+            )
 
-        # Create the relations
-        self._create_relations(
-            remote_build_log, remote_binary_changes, remote_binary_packages
-        )
+            # Create the relations
+            self._create_relations(
+                remote_build_log, remote_binary_changes, remote_binary_packages
+            )

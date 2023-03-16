@@ -17,7 +17,6 @@ from unittest.mock import MagicMock, call
 
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
-    BinaryPackagesLocalArtifact,
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
 )
@@ -287,7 +286,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.task.execute()
 
         self.assertEqual(upload_artifacts_mocked.call_count, 1)
-        upload_artifacts_mocked.assert_called_with(temporary_directory)
+        upload_artifacts_mocked.assert_called_with(
+            temporary_directory, build_success=True
+        )
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""
@@ -343,7 +344,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             TaskMissingFilesError, r"^\*.dsc could not found$"
         ):
-            self.task.upload_artifacts(temp_directory)
+            self.task.upload_artifacts(temp_directory, build_success=True)
 
     def test_upload_artifacts_no_deb_files(self):
         """upload_artifacts() does not try to upload deb files."""
@@ -352,25 +353,61 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         debusine_mock = self.patch_sbuild_debusine()
 
         # Add log.build file: the PackageBuildLogLocalArtifact is created
-        self.write_dsc_file(temp_directory / "hello.dsc")
-        (temp_directory / "log.build").write_text("log file")
+        dsc = self.write_dsc_file(temp_directory / "hello.dsc")
+        (log_file := temp_directory / "log.build").write_text("log file")
 
         # Add .changes file: ChangesFileForBinaryUpload is created
         changes_file = temp_directory / "python-network.changes"
         self.write_changes_file(changes_file)
 
-        self.task.upload_artifacts(temp_directory)
+        self.task.upload_artifacts(temp_directory, build_success=True)
 
         self.assertEqual(debusine_mock.upload_artifact.call_count, 2)
 
-        # test_upload_artifacts() checks all the arguments
-        self.assertIsInstance(
-            debusine_mock.upload_artifact.mock_calls[0][1][0],
-            PackageBuildLogLocalArtifact,
+        debusine_mock.upload_artifact.assert_has_calls(
+            [
+                call(
+                    PackageBuildLogLocalArtifact.create(
+                        file=log_file,
+                        source=dsc["Source"],
+                        version=dsc["Version"],
+                    ),
+                    workspace=Sbuild._workspace,
+                ),
+                call(
+                    ChangesFileForBinaryUpload.create(file=changes_file),
+                    workspace=Sbuild._workspace,
+                ),
+            ]
         )
-        self.assertIsInstance(
-            debusine_mock.upload_artifact.mock_calls[1][1][0],
-            ChangesFileForBinaryUpload,
+
+    def test_upload_artifacts_build_failure(self):
+        """upload_artifacts() uploads only the .build file: build failed."""
+        temp_directory = self.create_temporary_directory()
+
+        debusine_mock = self.patch_sbuild_debusine()
+
+        # Add log.build file
+        dsc = self.write_dsc_file(temp_directory / "hello.dsc")
+        (log_file := temp_directory / "log.build").write_text("log file")
+
+        self.task.upload_artifacts(temp_directory, build_success=False)
+
+        # Only one artifact is uploaded: PackageBuildLogLocalArtifact
+        # (because build_success=False)
+        self.assertEqual(debusine_mock.upload_artifact.call_count, 1)
+
+        debusine_mock.upload_artifact.assert_has_calls(
+            [
+                call(
+                    PackageBuildLogLocalArtifact.create(
+                        file=log_file,
+                        source=dsc["Source"],
+                        version=dsc["Version"],
+                    ),
+                    workspace=Sbuild._workspace,
+                )
+            ]
         )
 
     def test_fetch_download_artifact(self):
@@ -390,6 +427,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.task.fetch(build_directory)
 
         self.assertEqual(self.task._sbuild_package, dsc_file.as_posix())
+
+        self.assertEqual(self.task._source_artifact_id, artifact_id)
 
         self.assertEqual(self.task._source_artifact_id, artifact_id)
 
@@ -416,52 +455,33 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         # Add .changes file: ChangesFileForBinaryUpload is uploaded
         changes_file = temp_directory / "python-network.changes"
-        changes_data = self.write_changes_file(changes_file)
+        self.write_changes_file(changes_file)
 
         # Add two files: BinaryPackagesLocalArtifact is uploaded with them
-        (deb_file := temp_directory / "hello_amd64.deb").write_text("deb")
-        (udeb_file := temp_directory / "hello_amd64.udeb").write_text("udeb")
-        self.task.upload_artifacts(temp_directory)
+        (temp_directory / "hello_amd64.deb").write_text("deb")
+        (temp_directory / "hello_amd64.udeb").write_text("udeb")
+        self.task.upload_artifacts(temp_directory, build_success=True)
 
         workspace = Sbuild._workspace
 
         expected_upload_artifact_calls = [
             call(
-                PackageBuildLogLocalArtifact(
-                    category=PackageBuildLogLocalArtifact._category,
-                    files={log_file.name: log_file},
-                    data={
-                        "source": dsc_data["Source"],
-                        "version": dsc_data["Version"],
-                    },
+                PackageBuildLogLocalArtifact.create(
+                    file=log_file,
+                    source=dsc_data["Source"],
+                    version=dsc_data["Version"],
                 ),
                 workspace=workspace,
             ),
             call(
-                ChangesFileForBinaryUpload(
-                    category=ChangesFileForBinaryUpload._category,
-                    files={changes_file.name: changes_file},
-                    data={
-                        "type": ChangesFileForBinaryUpload._type,
-                        "changes-fields": changes_data,
-                    },
-                ),
+                ChangesFileForBinaryUpload.create(file=changes_file),
                 workspace=workspace,
             ),
             call(
-                BinaryPackagesLocalArtifact(
-                    category=BinaryPackagesLocalArtifact._category,
-                    files={
-                        deb_file.name: deb_file,
-                        udeb_file.name: udeb_file,
-                    },
-                    data={
-                        "srcpkg-name": dsc_data["Source"],
-                        "srcpkg-version": dsc_data["Version"],
-                        "version": dsc_data["Version"],
-                        "architecture": dsc_data["Architecture"],
-                        "packages": [],
-                    },
+                Sbuild._create_binary_package_local_artifact(
+                    temp_directory,
+                    dsc=self.task._read_dsc(temp_directory),
+                    suffixes=[".deb", ".udeb"],
                 ),
                 workspace=workspace,
             ),

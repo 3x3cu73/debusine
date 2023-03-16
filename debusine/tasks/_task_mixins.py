@@ -22,12 +22,18 @@ class FetchBuildUploadMixin:
 
             build_success = self.build(execute_temp_directory_path)
 
-            self.upload_artifacts(execute_temp_directory_path)
+            self.upload_artifacts(
+                execute_temp_directory_path, build_success=build_success
+            )
 
         return build_success
 
     def build(self, execute_temp_directory: Path) -> bool:
-        """Run the command returned by self._cmdline()."""
+        """
+        Run the command returned by self._cmdline().
+
+        :return: True if the command succeeded.
+        """
         cmd = self._cmdline()
         self.logger.info("Executing: %s", " ".join(cmd))
         return self.run_cmd(cmd, execute_temp_directory)
