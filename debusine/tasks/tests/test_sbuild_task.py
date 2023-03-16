@@ -11,6 +11,7 @@
 import itertools
 import tempfile
 from pathlib import Path
+from typing import Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -20,6 +21,7 @@ from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
 )
+from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks._task import TaskMissingFilesError
 from debusine.tasks._task_mixins import FetchBuildUploadMixin
@@ -373,7 +375,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def test_fetch_download_artifact(self):
         """fetch() call to debusine.download_artifact() and set dsc_file."""
-        self.configure_task(override={"input": {"artifact_id": 17}})
+        artifact_id = 17
+        self.configure_task(override={"input": {"artifact_id": artifact_id}})
         build_directory = self.create_temporary_directory()
         dsc_file = build_directory / "hello.dsc"
 
@@ -386,7 +389,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.task.fetch(build_directory)
 
-        self.assertEqual(self.task._sbuild_package, build_directory)
+        self.assertEqual(self.task._sbuild_package, dsc_file.as_posix())
+
+        self.assertEqual(self.task._source_artifact_id, artifact_id)
 
     def test_fetch_download_dsc_file(self):
         """fetch() set Sbuild._sbuild_package = source_packge_url."""
@@ -420,7 +425,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         workspace = Sbuild._workspace
 
-        expected_calls = [
+        expected_upload_artifact_calls = [
             call(
                 PackageBuildLogLocalArtifact(
                     category=PackageBuildLogLocalArtifact._category,
@@ -462,9 +467,97 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             ),
         ]
         self.assertEqual(
-            debusine_mock.upload_artifact.call_count, len(expected_calls)
+            debusine_mock.upload_artifact.call_count,
+            len(expected_upload_artifact_calls),
         )
-        debusine_mock.upload_artifact.assert_has_calls(expected_calls)
+        debusine_mock.upload_artifact.assert_has_calls(
+            expected_upload_artifact_calls
+        )
+
+        # Ensure that _upload_artifacts() tried to create relations
+        # (the exact creation of relations is tested in
+        # test_create_relations).
+        self.assertGreaterEqual(debusine_mock.relation_create.call_count, 1)
+
+    def create_relations(self) -> dict[str, RemoteArtifact]:
+        """
+        Create RemoteArtifacts and call self.task._create_relations().
+
+        :return: dictionary with the remote artifacts.
+        """  # noqa: D402
+        workspace = "debian"
+        artifacts = {
+            "build_log": RemoteArtifact(id=1, workspace=workspace),
+            "binary_upload": RemoteArtifact(id=2, workspace=workspace),
+            "binary_package": RemoteArtifact(id=3, workspace=workspace),
+        }
+        self.task._create_relations(
+            artifacts["build_log"],
+            artifacts["binary_upload"],
+            [artifacts["binary_package"]],
+        )
+
+        return artifacts
+
+    def assert_create_relations(
+        self,
+        debusine_mock,
+        artifacts: dict[str, RemoteArtifact],
+        *,
+        source_artifact_id: Optional[int],
+    ):
+        """Assert that debusine_mock.relation_create was called correctly."""
+        expected_relation_create_calls = [
+            call(
+                artifacts["build_log"].id,
+                artifacts["binary_package"].id,
+                "relates-to",
+            ),
+            call(
+                artifacts["binary_upload"].id,
+                artifacts["binary_package"].id,
+                "extends",
+            ),
+            call(
+                artifacts["binary_upload"].id,
+                artifacts["binary_package"].id,
+                "relates-to",
+            ),
+        ]
+
+        if source_artifact_id is not None:
+            expected_relation_create_calls.append(
+                call(
+                    artifacts["binary_package"].id,
+                    self.task._source_artifact_id,
+                    "built-using",
+                )
+            )
+
+        self.assertEqual(
+            debusine_mock.relation_create.call_count,
+            len(expected_relation_create_calls),
+        )
+
+        debusine_mock.relation_create.assert_has_calls(
+            expected_relation_create_calls, any_order=True
+        )
+
+    def test_create_relations(self):
+        """create_relations() call relation_create()."""
+        for source_package_id in [None, 9]:
+            with self.subTest(source_package_id=source_package_id):
+                debusine_mock = self.patch_sbuild_debusine()
+
+                self.task._source_artifact_id = source_package_id
+
+                artifacts = self.create_relations()
+
+                self.assert_create_relations(
+                    debusine_mock,
+                    artifacts,
+                    source_artifact_id=source_package_id,
+                )
 
     @staticmethod
     def configuration(host_architecture: str, build_components: list[str]):

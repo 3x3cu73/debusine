@@ -88,6 +88,10 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         # sbuild package to build (PACKAGE.dsc parameter in sbuild command)
         self._sbuild_package: Optional[str] = None
 
+        # if Task downloads a source artifact: the id of the source artifact
+        # (task might use source_package_url or artifact_id)
+        self._source_artifact_id: Optional[int] = None
+
     @property
     def chroot_name(self) -> str:
         """Build name of required chroot."""
@@ -307,6 +311,13 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         remote_binary_packages: list[RemoteArtifact],
     ):
         for remote_binary_package in remote_binary_packages:
+            if self._source_artifact_id is not None:
+                self.debusine.relation_create(
+                    remote_binary_package.id,
+                    self._source_artifact_id,
+                    "built-using",
+                )
+
             self.debusine.relation_create(
                 remote_build_log.id, remote_binary_package.id, "relates-to"
             )
@@ -326,17 +337,21 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         """
         Fetch the required files for the build.
 
-        Set _sbuild_package to the correct value: http(s) address or directory.
+        Set self._sbuild_package to the correct value: http(s) URL or directory.
+
+        If package is build from an artifact: set self._source_artifact_id.
         """
         data_input = self.data["input"]
 
         if (url := data_input.get("source_package_url")) is not None:
             self._sbuild_package = url
         else:
-            self._sbuild_package = build_directory
-            self.debusine.download_artifact(
-                data_input["artifact_id"], build_directory
-            )
+            artifact_id = data_input["artifact_id"]
+            self.debusine.download_artifact(artifact_id, build_directory)
+            self._sbuild_package = utils.find_file_suffixes(
+                build_directory, [".dsc"]
+            ).as_posix()
+            self._source_artifact_id = artifact_id
 
     def upload_artifacts(self, build_directory: Path):
         """Upload the artifacts from build_directory."""
