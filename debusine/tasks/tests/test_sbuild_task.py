@@ -342,7 +342,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         temp_directory = self.create_temporary_directory()
 
         with self.assertRaisesRegex(
-            TaskMissingFilesError, r"^\*.dsc could not found$"
+            TaskMissingFilesError, r"^\*.dsc not found$"
         ):
             self.task.upload_artifacts(temp_directory, build_success=True)
 
@@ -419,10 +419,11 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         download_artifact_mock = self.patch_sbuild_debusine().download_artifact
 
-        def write_dsc_file(artifact_id, filename):  # noqa: U100
-            self.write_dsc_file(dsc_file)
-
-        download_artifact_mock.side_effect = write_dsc_file
+        download_artifact_mock.side_effect = (
+            lambda artifact_id, filename: self.write_dsc_file(  # noqa: U100
+                dsc_file
+            )
+        )
 
         self.task.fetch(build_directory)
 
@@ -441,6 +442,36 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(self.task._sbuild_package, url)
 
+    def test_upload_artifacts_create_relation_build_log_to_source(self):
+        """upload_artifacts() create relation from build log to source."""
+        temp_directory = self.create_temporary_directory()
+
+        # Add log.build file
+        self.write_dsc_file(temp_directory / "hello.dsc")
+
+        self.task._source_artifact_id = 8
+
+        patcher = mock.patch.object(
+            self.task, "_upload_package_build_log", autospec=True
+        )
+        upload_package_build_log_mocked = patcher.start()
+        upload_package_build_log_mocked.return_value = RemoteArtifact(
+            id=7, workspace="not-relevant"
+        )
+        self.addCleanup(patcher.stop)
+
+        (temp_directory / "log.build").write_text("the log file")
+
+        debusine_mock = self.patch_sbuild_debusine()
+
+        self.task.upload_artifacts(temp_directory, build_success=False)
+
+        debusine_mock.relation_create.assert_called_with(
+            upload_package_build_log_mocked.return_value.id,
+            self.task._source_artifact_id,
+            "relates-to",
+        )
+
     def test_upload_artifacts(self):
         """upload_artifacts() call upload_artifact() with the artifacts."""
         temp_directory = self.create_temporary_directory()
@@ -448,8 +479,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         # Add log.build file: the PackageBuildLogLocalArtifact is uploaded
         dsc_data = self.write_dsc_file(temp_directory / "hello.dsc")
 
-        log_file = temp_directory / "log.build"
-        log_file.write_text("the log file")
+        (log_file := temp_directory / "log.build").write_text("the log file")
 
         debusine_mock = self.patch_sbuild_debusine()
 
@@ -499,9 +529,13 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         # test_create_relations).
         self.assertGreaterEqual(debusine_mock.relation_create.call_count, 1)
 
-    def create_relations(self) -> dict[str, RemoteArtifact]:
+    def create_remote_binary_packages_relations(
+        self,
+    ) -> dict[str, RemoteArtifact]:
         """
-        Create RemoteArtifacts and call self.task._create_relations().
+        Create RemoteArtifacts and call Sbuild method to create relations.
+
+        Call self.task._create_remote_binary_packages_relations().
 
         :return: dictionary with the remote artifacts.
         """  # noqa: D402
@@ -511,7 +545,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             "binary_upload": RemoteArtifact(id=2, workspace=workspace),
             "binary_package": RemoteArtifact(id=3, workspace=workspace),
         }
-        self.task._create_relations(
+        self.task._create_remote_binary_packages_relations(
             artifacts["build_log"],
             artifacts["binary_upload"],
             [artifacts["binary_package"]],
@@ -519,7 +553,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         return artifacts
 
-    def assert_create_relations(
+    def assert_create_remote_binary_packages_relations(
         self,
         debusine_mock,
         artifacts: dict[str, RemoteArtifact],
@@ -571,9 +605,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
                 self.task._source_artifact_id = source_package_id
 
-                artifacts = self.create_relations()
+                artifacts = self.create_remote_binary_packages_relations()
 
-                self.assert_create_relations(
+                self.assert_create_remote_binary_packages_relations(
                     debusine_mock,
                     artifacts,
                     source_artifact_id=source_package_id,

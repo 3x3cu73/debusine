@@ -305,7 +305,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
 
         return remote_artifacts
 
-    def _create_relations(
+    def _create_remote_binary_packages_relations(
         self,
         remote_build_log: RemoteArtifact,
         remote_binary_upload: RemoteArtifact,
@@ -371,11 +371,16 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         dsc = self._read_dsc(build_directory)
 
         if dsc is None:
-            raise TaskMissingFilesError("*.dsc could not found")
+            raise TaskMissingFilesError("*.dsc not found")
 
         remote_build_log = self._upload_package_build_log(
             build_directory, dsc["source"], dsc["version"]
         )
+
+        if self._source_artifact_id:
+            self.debusine.relation_create(
+                remote_build_log.id, self._source_artifact_id, "relates-to"
+            )
 
         if build_success:
             # Upload the .changes file (ChangesFileForBinaryUpload)
@@ -389,6 +394,6 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             )
 
             # Create the relations
-            self._create_relations(
+            self._create_remote_binary_packages_relations(
                 remote_build_log, remote_binary_changes, remote_binary_packages
             )

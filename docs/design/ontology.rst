@@ -1,3 +1,4 @@
+
 .. _ontology:
 
 ========
@@ -136,6 +137,8 @@ Type ``package-build-log``
 * Relationships:
 
   * relates-to: one (or more) ``binary-packages`` built
+  * relates-to: the corresponding ``source-package`` (if built from a source
+    package)
 
 ---------
 For Tasks
