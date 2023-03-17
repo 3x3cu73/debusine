@@ -308,8 +308,7 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
         self.workspace = "workspace"
 
         self.artifact = ChangesFileForBinaryUpload(
-            category=ChangesFileForBinaryUpload._category,
-            binary_upload_type="dpkg",
+            category=ChangesFileForBinaryUpload._category
         )
 
         self.file = FileModel(
@@ -447,8 +446,12 @@ class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
         architecture = "amd64"
         packages = ["hello-traditional", "hello-dbg"]
         files = [
-            self.create_temporary_file(prefix="debusine-artifact-test"),
-            self.create_temporary_file(prefix="debusine-artifact-test"),
+            self.create_temporary_file(
+                prefix="debusine-artifact-test", suffix=".deb"
+            ),
+            self.create_temporary_file(
+                prefix="debusine-artifact-test", suffix=".udeb"
+            ),
         ]
 
         package = BinaryPackagesLocalArtifact.create(

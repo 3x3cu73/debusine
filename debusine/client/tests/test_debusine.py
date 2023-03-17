@@ -116,7 +116,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         artifact_to_post = LocalArtifact(
-            category="debian:dsc", workspace=workspace, files=files, data={}
+            category="debian:dsc", files=files, data={}
         )
 
         actual_artifact_response = self.debusine.artifact_create(

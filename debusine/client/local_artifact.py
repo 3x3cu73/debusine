@@ -18,12 +18,16 @@ from typing import Any, Optional, Sequence
 import debian.deb822 as deb822
 
 import pydantic
-from pydantic import BaseModel
 
-from debusine.client.models import ArtifactCreateRequest, FileModel, FilesType
+from debusine.client.models import (
+    ArtifactCreateRequest,
+    FileModel,
+    FilesType,
+    StrictBaseModel,
+)
 
 
-class LocalArtifact(BaseModel):
+class LocalArtifact(StrictBaseModel):
     """Represent an artifact locally."""
 
     category: str

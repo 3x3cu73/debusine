@@ -20,6 +20,7 @@ from debusine.client.models import (
     ArtifactResponse,
     FileModel,
     RelationCreateRequest,
+    StrictBaseModel,
     WorkRequest,
 )
 
@@ -207,3 +208,27 @@ class RelationCreateRequestTests(TestCase):
         """Exception is raised if a non-valid relation type is set."""
         with self.assertRaises(pydantic.ValidationError):
             RelationCreateRequest(artifact=1, target=2, type="does-not-exist")
+
+
+class StrictBaseClass(StrictBaseModel):
+    """Class to instantiate in StrictBaseModelTests."""
+
+    id: int
+
+
+class StrictBaseModelTests(TestCase):
+    """Tests for StrictBaseModel."""
+
+    def test_invalid_field_content_assignment(self):
+        """Raise ValidationError: assign a string to an int field."""
+        id_ = 5
+        base_class = StrictBaseClass(id=id_)
+        self.assertEqual(base_class.id, id_)
+
+        with self.assertRaises(pydantic.ValidationError):
+            base_class.id = "invalid-value"
+
+    def test_invalid_field_in_init(self):
+        """Raise ValidationError: try to initialize a non-existing field."""
+        with self.assertRaises(pydantic.ValidationError):
+            StrictBaseClass(does_not_exist=20)

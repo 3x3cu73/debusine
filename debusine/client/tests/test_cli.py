@@ -592,7 +592,6 @@ class CliTests(TestHelpersMixin, TestCase):
             id=artifact_id,
             workspace=expected_workspace,
             files_to_upload=files_to_upload,
-            data=data,
         )
         artifact_category = "debian:dsc"
         (

@@ -18,7 +18,17 @@ from pydantic import BaseModel
 from debusine.utils import calculate_hash
 
 
-class WorkRequest(BaseModel):
+class StrictBaseModel(BaseModel):
+    """Stricter pydantic configuration."""
+
+    class Config:
+        """Set up stricter pedantic Config."""
+
+        validate_assignment = True
+        extra = "forbid"
+
+
+class WorkRequest(StrictBaseModel):
     """Declare a WorkRequest."""
 
     id: int = None
@@ -37,7 +47,7 @@ class WorkRequest(BaseModel):
         return f'WorkRequest: {self.id}'
 
 
-class FileModel(BaseModel):
+class FileModel(StrictBaseModel):
     """Declare a File."""
 
     size: pydantic.conint(ge=0)  # newer Pydantic has NonNegativeInt constraint
@@ -57,7 +67,7 @@ class FileModel(BaseModel):
 FilesType = NewType("FilesType", dict[str, FileModel])
 
 
-class ArtifactCreateRequest(BaseModel):
+class ArtifactCreateRequest(StrictBaseModel):
     """Declare an ArtifactCreateRequest: client sends it to the server."""
 
     category: str
@@ -66,7 +76,7 @@ class ArtifactCreateRequest(BaseModel):
     data: dict = {}
 
 
-class ArtifactResponse(BaseModel):
+class ArtifactResponse(StrictBaseModel):
     """Declare an ArtifactResponse: server sends it to the client."""
 
     id: int
@@ -74,14 +84,14 @@ class ArtifactResponse(BaseModel):
     files_to_upload: list[str]
 
 
-class RemoteArtifact(BaseModel):
+class RemoteArtifact(StrictBaseModel):
     """Declare RemoteArtifact."""
 
     id: int
     workspace: str
 
 
-class RelationCreateRequest(BaseModel):
+class RelationCreateRequest(StrictBaseModel):
     """Declare a RelationCreateRequest: client sends it to the server."""
 
     artifact: int
