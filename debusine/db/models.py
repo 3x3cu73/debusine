@@ -816,7 +816,7 @@ class ArtifactRelation(models.Model):
     target = models.ForeignKey(
         Artifact, on_delete=models.PROTECT, related_name="targeted_by"
     )
-    type = models.CharField(max_length=11)
+    type = models.CharField(max_length=11, choices=Relations.choices)
 
     def __str__(self):
         """Return str for the object."""

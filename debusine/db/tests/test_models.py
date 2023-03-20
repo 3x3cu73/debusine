@@ -17,6 +17,7 @@ from pathlib import Path
 
 import django.db.utils
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -1222,19 +1223,33 @@ class FileUploadTests(FileHelpersMixin, TestCase):
 class ArtifactRelationTests(FileInArtifactTests, TestCase):
     """Implement ArtifactRelation tests."""
 
+    def setUp(self):
+        """Initialize test object."""
+        self.artifact_1, _ = self.create_artifact()
+        self.artifact_2 = Artifact.objects.create(
+            workspace=self.artifact_1.workspace,
+            category=self.artifact_1.category,
+        )
+
+    def test_type_not_valid_raise_validation_error(self):
+        """Assert that ValidationError is raised if type is not valid."""
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=self.artifact_1,
+            target=self.artifact_2,
+            type="wrong-type",
+        )
+        with self.assertRaises(ValidationError):
+            artifact_relation.full_clean()
+
     def test_str(self):
         """Assert __str__ return expected value."""
-        artifact_1, _ = self.create_artifact()
-        artifact_2 = Artifact.objects.create(
-            workspace=artifact_1.workspace, category=artifact_1.category
-        )
         artifact_relation = ArtifactRelation.objects.create(
-            artifact=artifact_1,
-            target=artifact_2,
+            artifact=self.artifact_1,
+            target=self.artifact_2,
             type=ArtifactRelation.Relations.RELATES_TO,
         )
         self.assertEqual(
             str(artifact_relation),
-            f"{artifact_1.id} {ArtifactRelation.Relations.RELATES_TO} "
-            f"{artifact_2.id}",
+            f"{self.artifact_1.id} {ArtifactRelation.Relations.RELATES_TO} "
+            f"{self.artifact_2.id}",
         )
