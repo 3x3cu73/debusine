@@ -8,6 +8,7 @@
 #  contained in the LICENSE file.
 """Common test-helper code involving django usage."""
 import asyncio
+from datetime import datetime
 from typing import Optional
 from unittest.util import safe_repr
 
@@ -17,6 +18,7 @@ from channels.layers import get_channel_layer
 
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     File,
     FileInArtifact,
     FileStore,
@@ -67,11 +69,25 @@ class DatabaseHelpersMixin:
 
         return fileobj
 
+    @staticmethod
+    def create_artifact_relation(
+        artifact: Artifact,
+        target: Artifact,
+        relation_type: Optional[
+            ArtifactRelation.Relations
+        ] = ArtifactRelation.Relations.RELATES_TO,
+    ) -> ArtifactRelation:
+        """Create an ArtifactRelation."""
+        return ArtifactRelation.objects.create(
+            artifact=artifact, target=target, type=relation_type
+        )
+
     def create_artifact(
         self,
         paths: Optional[list[str]] = None,
         files_size: int = 100,
         *,
+        expire_at: Optional[datetime] = None,
         create_files: bool = False,
         skip_add_files_in_store: bool = False,
     ) -> tuple[Artifact, dict[str, bytes]]:
@@ -80,6 +96,7 @@ class DatabaseHelpersMixin:
 
         :param paths: list of paths to create (will contain random data)
         :param files_size: size of the test data
+        :param expire_at: set expire_at field
         :param create_files: create a file and add it into the LocalFileStore
         :param skip_add_files_in_store: do not add the files in the store
           (only create the File object in the database)
@@ -94,7 +111,9 @@ class DatabaseHelpersMixin:
             )
 
         workspace = Workspace.objects.get(name="System")
-        artifact = Artifact.objects.create(category="test", workspace=workspace)
+        artifact = Artifact.objects.create(
+            category="test", workspace=workspace, expire_at=expire_at
+        )
 
         data_gen = data_generator(files_size)
 

@@ -13,6 +13,7 @@ import hashlib
 import logging
 import os
 import secrets
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Optional
@@ -690,6 +691,31 @@ class Workspace(models.Model):
         return f"Id: {self.id} Name: {self.name}"
 
 
+class ArtifactManager(models.Manager):
+    """Manager for the Artifact model."""
+
+    def not_expired(self, at: datetime):
+        """
+        Return queryset with artifacts that have not expired.
+
+        :param at: datetime to check if the artifacts are not expired.
+        :return: artifacts that expire_at is None (do not expire) or
+          expire_at is after the given datetime.
+        """
+        return self.get_queryset().filter(
+            Q(expire_at__gt=at) | Q(expire_at__isnull=True)
+        )
+
+    def expired(self, at: datetime):
+        """
+        Return queryset with artifacts that have expired.
+
+        :param at: datetime to check if the artifacts are expired.
+        :return: artifacts that expire_at is before the given datetime.
+        """
+        return self.get_queryset().filter(expire_at__lt=at)
+
+
 class Artifact(models.Model):
     """Artifact model."""
 
@@ -698,6 +724,19 @@ class Artifact(models.Model):
     files = models.ManyToManyField(File, through="FileInArtifact")
     data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    expire_at = models.DateTimeField(blank=True, null=True)
+
+    objects = ArtifactManager()
+
+    def expired(self, at: datetime) -> bool:
+        """
+        Return True if this artifact has expired at a given datetime.
+
+        :param at: datetime to check if the artifact is expired.
+        :return bool: True if the artifact's expire_at is on or earlier than
+          the parameter at.
+        """
+        return self.expire_at is not None and self.expire_at <= at
 
     def __str__(self):
         """Return basic information of Artifact."""

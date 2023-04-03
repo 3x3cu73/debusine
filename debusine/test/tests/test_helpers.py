@@ -16,6 +16,7 @@ from configparser import ConfigParser
 from asgiref.sync import async_to_sync
 
 from django.test import TestCase
+from django.utils import timezone
 
 import requests
 
@@ -24,7 +25,7 @@ import responses
 from rest_framework import status
 from rest_framework.response import Response
 
-from debusine.db.models import FileStore
+from debusine.db.models import ArtifactRelation, FileStore
 from debusine.server.file_store.local import LocalFileStore
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
@@ -235,6 +236,37 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assert_token_key_included_in_all_requests(token)
 
+    def test_create_artifact_relation_default_type(self):
+        """create_artifact_relation() create artifact with type=RELATED_TO."""
+        artifact, _ = self.create_artifact()
+        target, _ = self.create_artifact()
+        created_artifact_relation = self.create_artifact_relation(
+            artifact, target
+        )
+        created_artifact_relation.refresh_from_db
+
+        self.assertEqual(created_artifact_relation.artifact, artifact)
+        self.assertEqual(created_artifact_relation.target, target)
+        self.assertEqual(
+            created_artifact_relation.type,
+            ArtifactRelation.Relations.RELATES_TO,
+        )
+
+    def test_create_artifact_relation_specific_type(self):
+        """create_artifact_relation() create artifact with given type."""
+        artifact, _ = self.create_artifact()
+        target, _ = self.create_artifact()
+        relation_type = ArtifactRelation.Relations.BUILT_USING
+
+        created_artifact_relation = self.create_artifact_relation(
+            artifact, target, relation_type
+        )
+        created_artifact_relation.refresh_from_db()
+
+        self.assertEqual(created_artifact_relation.artifact, artifact)
+        self.assertEqual(created_artifact_relation.target, target)
+        self.assertEqual(created_artifact_relation.type, relation_type)
+
     def test_create_enabled_token(self):
         """create_token_enabled() returns a token that is enabled."""
         token = self.create_token_enabled()
@@ -253,6 +285,19 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             local_file_store.get_local_path(fileobj).read_bytes(), contents
         )
+
+    def test_create_artifact_default_expire_date(self):
+        """create_artifact() set expire_at to None by default."""
+        artifact, _ = self.create_artifact()
+        artifact.refresh_from_db()
+        self.assertIsNone(artifact.expire_at)
+
+    def test_create_artifact_expire_date(self):
+        """create_artifact() set expire_at use correct expire_at.."""
+        now = timezone.now()
+        artifact, _ = self.create_artifact(expire_at=now)
+        artifact.refresh_from_db()
+        self.assertEqual(artifact.expire_at, now)
 
     def test_create_artifact_create_files(self):
         """create_artifact() returns an Artifact and create files."""

@@ -41,5 +41,5 @@ class DebusineBaseCommand(BaseCommand):
             signal.signal(signal.SIGTERM, self._exit_handler)
             super().execute(*args, **options)
         except DatabaseError as exc:
-            self.stderr.write(f"Error connecting to the database: {exc}")
+            self.stderr.write(f"Database error: {exc}")
             raise SystemExit(3)

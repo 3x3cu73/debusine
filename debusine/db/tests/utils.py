@@ -7,8 +7,10 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Classes and functions supporting database tests."""
+import concurrent.futures
 import hashlib
 import threading
+from typing import Any
 
 from django.db import connections, transaction
 
@@ -63,6 +65,77 @@ class RunInParallelTransaction:
     def stop_transaction(self):
         """Close the open transaction and let the thread exit."""
         self._transaction_close.set()
+        self._thread.join()
+
+
+class RunInThreadAndCloseDBConnections:
+    r"""
+    Execute a callable in a different thread.
+
+    Close the database connections in the callable's thread after the callable
+    has run.
+
+    There are two ways to use this class:
+    thread = RunInThreadAndCloseDBConnections(callable, \*args, \*\*kwargs)
+
+    * First option: run and wait:
+        thread.run_and_wait() # launch callable and waits for it to finish.
+        Close the DB connection. Return the callable return value.
+    * Second option: start(), some code, join()
+      thread.start()  # start the callable in a new thread
+      # code executed in the main thread
+      # that could wait/set events in the just created thread.
+      thread.join() # wait for the callable and close the DB connections
+    """
+
+    def __init__(self, to_run, *args, **kwargs):
+        """
+        Create a RunInThreadAndCloseDBConnections object.
+
+        :param to_run: callable to execute in a thread when run() is called.
+        :param args: args to pass to to_run when it is executed.
+        :param kwargs: kwargs to pass to to_run when it is executed.
+        """
+        self._to_run = to_run
+        self._args = args
+        self._kwargs = kwargs
+
+        self._thread = None
+
+    def run_and_wait(self) -> Any:
+        r"""
+        Create a new thread and execute the registered callable.
+
+        Wait for the callable to finish and return callable's return value.
+
+        Close the database connections after running the callable, in its
+        thread.
+        """
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future = executor.submit(self._run_and_close_db_connections)
+            result = future.result()
+            return result
+
+    def _run_and_close_db_connections(self):
+        self._to_run(*self._args, **self._kwargs)
+        connections.close_all()
+
+    def start_in_thread(self):
+        """
+        Create a thread and start the callable in the thread.
+
+        Do not wait for the callable to finish.
+
+        After the callable is executed: the database connections will be closed
+        in the same thread as the callable was run.
+        """
+        self._thread = threading.Thread(
+            target=self._run_and_close_db_connections
+        )
+        self._thread.start()
+
+    def join(self):
+        """Wait for the thread created in start_in_thread() to exit."""
         self._thread.join()
 
 

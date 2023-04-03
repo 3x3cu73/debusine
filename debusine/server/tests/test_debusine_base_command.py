@@ -47,7 +47,7 @@ class DebusineBaseCommandTests(TestHelpersMixin, TestCase):
         with self.assertRaisesSystemExit(3):
             command.execute()
 
-        self.assertIn("Error connecting to the database", err.getvalue())
+        self.assertRegex(err.getvalue(), "^Database error: ")
 
     def test_signal_handlers_sigint_sigterm_setup(self):
         """Test DebusineBaseCommand set SIGINT/SIGTERM handlers."""

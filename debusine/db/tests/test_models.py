@@ -12,7 +12,7 @@ import binascii
 import hashlib
 import os
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import django.db.utils
@@ -38,7 +38,7 @@ from debusine.db.models import (
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
-from debusine.test.utils import data_generator
+from debusine.test.utils import data_generator, tomorrow, yesterday
 
 
 class TokenTests(ChannelsHelpersMixin, TestCase):
@@ -958,6 +958,42 @@ class FileInStoreTests(TestCase):
         )
 
 
+class ArtifactManagerTests(TestCase):
+    """Tests for the ArtifactManager class."""
+
+    def setUp(self):
+        """Set up test."""
+        self.workspace = Workspace.objects.create_with_name(name="test")
+
+    def test_not_expired_return_not_expired_artifacts(self):
+        """not_expired() return only the not expired artifacts."""
+        Artifact.objects.create(workspace=self.workspace, expire_at=yesterday())
+        artifact_1 = Artifact.objects.create(
+            workspace=self.workspace, expire_at=tomorrow()
+        )
+        artifact_2 = Artifact.objects.create(
+            workspace=self.workspace, expire_at=None
+        )
+
+        self.assertQuerysetEqual(
+            Artifact.objects.not_expired(timezone.now()),
+            {artifact_1, artifact_2},
+            ordered=False,
+        )
+
+    def test_expired_return_expired_artifacts(self):
+        """expired() return only the expired artifacts."""
+        artifact_1 = Artifact.objects.create(
+            workspace=self.workspace, expire_at=yesterday()
+        )
+        Artifact.objects.create(workspace=self.workspace, expire_at=tomorrow())
+        Artifact.objects.create(workspace=self.workspace, expire_at=None)
+
+        self.assertQuerysetEqual(
+            Artifact.objects.expired(timezone.now()), {artifact_1}
+        )
+
+
 class ArtifactTests(TestCase):
     """Tests for the Artifact class."""
 
@@ -982,6 +1018,22 @@ class ArtifactTests(TestCase):
         # date_time_before_save <= artifact.created_at <= timezone.now()
         self.assertLessEqual(date_time_before_save, artifact.created_at)
         self.assertLessEqual(artifact.created_at, timezone.now())
+
+        # By default the artifacts do not expire
+        self.assertIsNone(artifact.expire_at)
+
+    def test_expired(self):
+        """Test Artifact.expired() method."""
+        artifact = Artifact()
+
+        artifact.expire_at = timezone.now() - timedelta(days=1)
+        self.assertTrue(artifact.expired(timezone.now()))
+
+        artifact.expire_at = None
+        self.assertFalse(artifact.expired(timezone.now()))
+
+        artifact.expire_at = timezone.now() + timedelta(days=1)
+        self.assertFalse(artifact.expired(timezone.now()))
 
     def test_str(self):
         """Test for Artifact.__str__."""

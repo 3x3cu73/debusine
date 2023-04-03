@@ -7,11 +7,11 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Tests for the test utility functions."""
-
-
+from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
 from debusine.test import utils
+from debusine.test.utils import tomorrow, yesterday
 
 
 class UtilsTest(TestCase):
@@ -39,3 +39,25 @@ class UtilsTest(TestCase):
 
         # Calling it again does not return the same data
         self.assertNotEqual(data_1, data_2)
+
+    def test_yesterday(self):
+        """Test utils.yesterday: return a time older than 24 from now in UTC."""
+        yesterday_date = yesterday()
+
+        # time zone aware
+        self.assertEqual(yesterday_date.tzinfo, timezone.utc)
+
+        delta = yesterday_date - datetime.now(timezone.utc) - timedelta(days=1)
+
+        self.assertLess(delta, timedelta(seconds=1))
+
+    def test_tomorrow(self):
+        """Test utils.tomorrow: return a time older than 24 from now in UTC."""
+        tomorrow_date = tomorrow()
+
+        # time zone aware
+        self.assertEqual(tomorrow_date.tzinfo, timezone.utc)
+
+        delta = datetime.now(timezone.utc) + timedelta(days=1) - tomorrow_date
+
+        self.assertLessEqual(delta, timedelta(seconds=1))
