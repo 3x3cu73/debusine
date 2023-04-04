@@ -35,8 +35,8 @@ from debusine.client.models import (
 from debusine.test import TestHelpersMixin
 
 
-class CliTests(TestHelpersMixin, TestCase):
-    """Tests for the debusine command line interface."""
+class BaseCliTests(TestCase):
+    """Basic functionality to implement tests for the Cli class."""
 
     def setUp(self):
         """Configure test object."""
@@ -92,6 +92,47 @@ class CliTests(TestHelpersMixin, TestCase):
         )
 
         return os.path.join(config_directory, 'config.ini')
+
+    def capture_output(
+        self, func, args=None, assert_system_exit_code=None
+    ) -> (str, str):
+        """
+        Execute func() and return stderr and stdout output.
+
+        :param func: functor to be executed
+        :param args: list of arguments to be passed to func() (or None if
+          no arguments are passed when calling func()
+        :param assert_system_exit_code: if not None assert that SystemExit
+          is raised
+        """
+        if args is None:
+            args = []
+
+        stderr = io.StringIO()
+        stdout = io.StringIO()
+
+        with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(
+            stdout
+        ):
+            if assert_system_exit_code is not None:
+                with self.assertRaisesSystemExit(assert_system_exit_code):
+                    func(*args)
+            else:
+                func(*args)
+
+        return stderr.getvalue(), stdout.getvalue()
+
+    def patch_sys_stdin_read(self) -> MagicMock:
+        """Patch sys.stdin.read to return what a user might write / input."""
+        patcher_sys_stdin = mock.patch('sys.stdin.read', autospec=True)
+        mocked_sys_stdin = patcher_sys_stdin.start()
+        self.addCleanup(patcher_sys_stdin.stop)
+
+        return mocked_sys_stdin
+
+
+class CliTests(TestHelpersMixin, BaseCliTests):
+    """Tests for the debusine command line interface generic functionality."""
 
     def test_client_without_parameters(self):
         """
@@ -154,63 +195,139 @@ class CliTests(TestHelpersMixin, TestCase):
             self.servers["kali"],
         )
 
-    def test_work_request_status_success(self):
-        """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
-        patcher = mock.patch.object(
-            Debusine, 'work_request_status', autospec=True
+    def test_api_call_or_fail_not_found(self):
+        """_api_call_or_fail print error message for not found ane exit."""
+        cli = self.create_cli([], create_config=False)
+
+        def raiseNotFound():
+            raise NotFoundError('Not found')
+
+        stderr, stdout = self.capture_output(
+            cli._api_call_or_fail,
+            args=[raiseNotFound],
+            assert_system_exit_code=3,
         )
-        mocked_task_status = patcher.start()
-        work_request_config = {
-            'id': 10,
-            'status': 'running',
-            'task_name': 'sbuild',
-            'task_data': {'architecture': 'amd64'},
-        }
-        mocked_task_status.return_value = WorkRequest(**work_request_config)
+
+        self.assertEqual(stderr, "Not found\n")
+
+    def test_api_call_or_fail_unexpected_error(self):
+        """_api_call_or_fail print error message for not found ane exit."""
+        cli = self.create_cli([], create_config=False)
+
+        def raiseUnexpectedResponseError():
+            raise exceptions.UnexpectedResponseError('Not available')
+
+        stderr, stdout = self.capture_output(
+            cli._api_call_or_fail,
+            [raiseUnexpectedResponseError],
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(stderr, "Not available\n")
+
+    def test_api_call_or_fail_client_forbidden_error(self):
+        """
+        _api_call_or_fail print error message and exit.
+
+        ClientForbiddenError was raised.
+        """
+        cli = self.create_cli([], create_config=False)
+
+        def raiseClientForbiddenError():
+            raise exceptions.ClientForbiddenError('Invalid token')
+
+        stderr, stdout = self.capture_output(
+            cli._api_call_or_fail,
+            args=[raiseClientForbiddenError],
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(stderr, "Server rejected connection: Invalid token\n")
+
+    def test_api_call_or_fail_client_connection_error(self):
+        """
+        _api_call_or_fail print error message and exit.
+
+        ClientConnectionError was raised.
+        """
+        cli = self.create_cli([], create_config=False)
+
+        def raiseClientConnectionError():
+            raise exceptions.ClientConnectionError('Connection refused')
+
+        stderr, stdout = self.capture_output(
+            cli._api_call_or_fail,
+            args=[raiseClientConnectionError],
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(
+            stderr,
+            'Error connecting to debusine: Connection refused\n',
+        )
+
+    def test_api_call_or_fail_success(self):
+        """
+        _api_call_or_fail print error message.
+
+        ClientConnectionError was raised.
+        """
+        cli = self.create_cli([], create_config=False)
+
+        data = cli._api_call_or_fail(lambda: 'some data from the server')
+
+        self.assertEqual(data, 'some data from the server')
+
+    def test_signal_handlers_set_on_exec(self):
+        """Test that the signal handlers are set on exec()."""
+        cli = self.create_cli(["work-request-status", "1"])
+
+        # Cli.__init__() is not changing the signal handlers for SIG{INT,TERM}
+        self.assertEqual(
+            signal.getsignal(signal.SIGINT), self.default_sigint_handler
+        )
+        self.assertEqual(
+            signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
+        )
+
+        patcher = mock.patch.object(
+            cli, "_print_work_request_status", autospec=True
+        )
+        patcher.start()
         self.addCleanup(patcher.stop)
 
-        cli = self.create_cli(['work-request-status', '10'])
+        cli.execute()
 
-        stderr, stdout = self.capture_output(cli.execute)
+        # cli.execute() changed the signal handlers for SIG{INT,TERM}
+        self.assertEqual(signal.getsignal(signal.SIGINT), cli._exit)
+        self.assertEqual(signal.getsignal(signal.SIGTERM), cli._exit)
 
-        expected = yaml.safe_dump(
-            {
-                'id': work_request_config['id'],
-                'created_at': None,
-                'started_at': None,
-                'completed_at': None,
-                'duration': None,
-                'status': work_request_config['status'],
-                'result': None,
-                'worker': None,
-                'task_name': work_request_config['task_name'],
-                'task_data': work_request_config['task_data'],
-            },
-            sort_keys=False,
-        )
-        self.assertEqual(stdout, expected)
+    def test_exit_raise_system_exit_0(self):
+        """Cli._exit raise SystemExit(0)."""
+        with self.assertRaisesSystemExit(0):
+            Cli._exit(None, None)
 
-    def patch_sys_stdin_read(self) -> MagicMock:
-        """Patch sys.stdin.read to return what a user might write / input."""
-        patcher_sys_stdin = mock.patch('sys.stdin.read', autospec=True)
-        mocked_sys_stdin = patcher_sys_stdin.start()
-        self.addCleanup(patcher_sys_stdin.stop)
+    def test_print_yaml(self):
+        """Cli._print_yaml prints yaml to stdout."""
+        cli = self.create_cli([])
+        data = {"message": "x" * 100}
 
-        return mocked_sys_stdin
+        stderr, stdout = self.capture_output(cli._print_yaml, args=[data])
 
-    def patch_work_request_create(self) -> MagicMock:
-        """
-        Patch Debusine.work_request_create.
+        self.assertEqual(stdout.count("\n"), 1)
 
-        Does not set return_value / side_effect.
-        """
-        patcher_work_request_create = mock.patch.object(
-            Debusine, 'work_request_create', autospec=True
-        )
-        mocked_work_request_create = patcher_work_request_create.start()
-        self.addCleanup(patcher_work_request_create.stop)
 
-        return mocked_work_request_create
+class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
+    """Tests for the Cli functionality related to create artifacts."""
+
+    def create_files_to_upload(self):
+        """Create two files to upload in the temp directory."""
+        return [
+            self.create_temporary_file(prefix="pkg_1.0.dsc", contents=b"test"),
+            self.create_temporary_file(
+                prefix="pkg_1.0.tar.gz", contents=b"test2"
+            ),
+        ]
 
     def patch_create_artifact(self) -> MagicMock:
         """Patch Debusine.create_artifact."""
@@ -221,6 +338,55 @@ class CliTests(TestHelpersMixin, TestCase):
 
         self.addCleanup(patcher_create_artifact.stop)
         return mocked_create_artifact
+
+    def assert_artifact_is_created(
+        self,
+        mocked_create_artifact,
+        expected_workspace: str,
+        expected_artifact_id: int,
+        expected_files_to_upload_count: int,
+        stdout: str,
+        stderr: str,
+    ) -> LocalArtifact:
+        """
+        Assert that mocked_create_artifact was called only once and stdout.
+
+        In stdout expects that CLI printed into stdout the information
+        about the recently created artifact.
+
+        Return LocalArtifact that would be sent to the server.
+
+        :param mocked_create_artifact: mock to assert that was called only once.
+        :param expected_workspace: expected created workspace.
+        :param expected_artifact_id: expected created artifact id.
+        :param expected_files_to_upload_count: expected files to upload.
+        :param stdout: contains Cli.execute() output to verify expected output.
+        :param stderr: contains Cli.execute() output to verify expected output.
+        """
+        mocked_create_artifact.assert_called_once()
+
+        server_url = self.servers[self.default_server]["url"]
+
+        expected = yaml.safe_dump(
+            {
+                "result": "success",
+                "message": f"New artifact created in {server_url} "
+                f"in workspace {expected_workspace} "
+                f"with id {expected_artifact_id}.",
+                "artifact_id": expected_artifact_id,
+                "files_to_upload": expected_files_to_upload_count,
+            },
+            sort_keys=False,
+            width=math.inf,
+        )
+
+        self.assertEqual(stdout, expected)
+        self.assertEqual(stderr, "")
+
+        local_artifact = mocked_create_artifact.call_args[0][1]
+        self.assertIsInstance(local_artifact, LocalArtifact)
+
+        return local_artifact
 
     def create_artifact(
         self,
@@ -306,95 +472,6 @@ class CliTests(TestHelpersMixin, TestCase):
             )
 
         return stderr, stdout, mocked_create_artifact
-
-    def assert_artifact_is_created(
-        self,
-        mocked_create_artifact,
-        expected_workspace: str,
-        expected_artifact_id: int,
-        expected_files_to_upload_count: int,
-        stdout: str,
-        stderr: str,
-    ) -> LocalArtifact:
-        """
-        Assert that mocked_create_artifact was called only once and stdout.
-
-        In stdout expects that CLI printed into stdout the information
-        about the recently created artifact.
-
-        Return LocalArtifact that would be sent to the server.
-
-        :param mocked_create_artifact: mock to assert that was called only once.
-        :param expected_workspace: expected created workspace.
-        :param expected_artifact_id: expected created artifact id.
-        :param expected_files_to_upload_count: expected files to upload.
-        :param stdout: contains Cli.execute() output to verify expected output.
-        :param stderr: contains Cli.execute() output to verify expected output.
-        """
-        mocked_create_artifact.assert_called_once()
-
-        server_url = self.servers[self.default_server]["url"]
-
-        expected = yaml.safe_dump(
-            {
-                "result": "success",
-                "message": f"New artifact created in {server_url} "
-                f"in workspace {expected_workspace} "
-                f"with id {expected_artifact_id}.",
-                "artifact_id": expected_artifact_id,
-                "files_to_upload": expected_files_to_upload_count,
-            },
-            sort_keys=False,
-            width=math.inf,
-        )
-
-        self.assertEqual(stdout, expected)
-        self.assertEqual(stderr, "")
-
-        local_artifact = mocked_create_artifact.call_args[0][1]
-        self.assertIsInstance(local_artifact, LocalArtifact)
-
-        return local_artifact
-
-    def create_files_to_upload(self):
-        """Create two files to upload in the temp directory."""
-        return [
-            self.create_temporary_file(prefix="pkg_1.0.dsc", contents=b"test"),
-            self.create_temporary_file(
-                prefix="pkg_1.0.tar.gz", contents=b"test2"
-            ),
-        ]
-
-    def test_create_artifact_with_two_files_of_same_name(self):
-        """Cannot create an artifact with two files having the same path."""
-        file_name = "file1"
-        # Create a file to be uploaded in a directory
-        directory_to_upload1 = tempfile.mkdtemp(prefix="debusine-test-")
-        self.addCleanup(shutil.rmtree, directory_to_upload1)
-        file_in_dir1 = Path(directory_to_upload1) / Path(file_name)
-        file_in_dir1.write_bytes(b"test")
-
-        # And create another file, same name, in another directory
-        directory_to_upload2 = tempfile.mkdtemp(prefix="debusine-test-")
-        self.addCleanup(shutil.rmtree, directory_to_upload2)
-        file_in_dir2 = Path(directory_to_upload2) / Path(file_name)
-        file_in_dir2.write_bytes(b"test")
-
-        paths_to_upload = [str(file_in_dir1), str(file_in_dir2)]
-
-        stderr, stdout, _ = self.create_artifact(
-            "artifact-category",
-            workspace="System",
-            files_to_upload=paths_to_upload,
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(
-            stderr,
-            f"Cannot create artifact: File with the same path ({file_name}) "
-            f"is already in the artifact "
-            f'("{file_in_dir1}" and "{file_in_dir2}")\n',
-        )
 
     def assert_create_artifact_success(
         self,
@@ -637,6 +714,82 @@ class CliTests(TestHelpersMixin, TestCase):
         self.assertEqual(stderr_actual, "")
         self.assertEqual(stdout_actual, stdout_expected)
 
+    def test_create_artifact_with_two_files_of_same_name(self):
+        """Cannot create an artifact with two files having the same path."""
+        file_name = "file1"
+        # Create a file to be uploaded in a directory
+        directory_to_upload1 = tempfile.mkdtemp(prefix="debusine-test-")
+        self.addCleanup(shutil.rmtree, directory_to_upload1)
+        file_in_dir1 = Path(directory_to_upload1) / Path(file_name)
+        file_in_dir1.write_bytes(b"test")
+
+        # And create another file, same name, in another directory
+        directory_to_upload2 = tempfile.mkdtemp(prefix="debusine-test-")
+        self.addCleanup(shutil.rmtree, directory_to_upload2)
+        file_in_dir2 = Path(directory_to_upload2) / Path(file_name)
+        file_in_dir2.write_bytes(b"test")
+
+        paths_to_upload = [str(file_in_dir1), str(file_in_dir2)]
+
+        stderr, stdout, _ = self.create_artifact(
+            "artifact-category",
+            workspace="System",
+            files_to_upload=paths_to_upload,
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(
+            stderr,
+            f"Cannot create artifact: File with the same path ({file_name}) "
+            f"is already in the artifact "
+            f'("{file_in_dir1}" and "{file_in_dir2}")\n',
+        )
+
+
+class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
+    """Tests for the Cli functionality related to create work requests."""
+
+    def patch_work_request_create(self) -> MagicMock:
+        """
+        Patch Debusine.work_request_create.
+
+        Does not set return_value / side_effect.
+        """
+        patcher_work_request_create = mock.patch.object(
+            Debusine, 'work_request_create', autospec=True
+        )
+        mocked_work_request_create = patcher_work_request_create.start()
+        self.addCleanup(patcher_work_request_create.stop)
+
+        return mocked_work_request_create
+
+    def test_create_work_request_invalid_task_name(self):
+        """Cli parse the CLI and stdin to create a WorkRequest bad task_name."""
+        mocked_work_request_create = self.patch_work_request_create()
+        task_name = "task-name"
+        mocked_work_request_create.side_effect = DebusineError(
+            {"title": f"invalid {task_name}"}
+        )
+
+        mocked_sys_stdin_read = self.patch_sys_stdin_read()
+
+        mocked_sys_stdin_read.return_value = (
+            'distribution: jessie\npackage: http://..../package_1.2-3.dsc\n'
+        )
+
+        cli = self.create_cli(['create-work-request', task_name])
+
+        stderr, stdout = self.capture_output(cli.execute)
+
+        expected = yaml.safe_dump(
+            {
+                "result": "failure",
+                "error": {"title": f"invalid {task_name}"},
+            },
+            sort_keys=False,
+        )
+        self.assertEqual(stdout, expected)
+
     def test_create_work_request_success(self):
         """Cli parse the command line and stdin to create a WorkRequest."""
         mocked_post_work_request = self.patch_work_request_create()
@@ -677,33 +830,6 @@ class CliTests(TestHelpersMixin, TestCase):
             yaml.safe_load(mocked_sys_stdin_read.return_value),
         )
 
-    def test_create_work_request_invalid_task_name(self):
-        """Cli parse the CLI and stdin to create a WorkRequest bad task_name."""
-        mocked_work_request_create = self.patch_work_request_create()
-        task_name = "task-name"
-        mocked_work_request_create.side_effect = DebusineError(
-            {"title": f"invalid {task_name}"}
-        )
-
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-
-        mocked_sys_stdin_read.return_value = (
-            'distribution: jessie\npackage: http://..../package_1.2-3.dsc\n'
-        )
-
-        cli = self.create_cli(['create-work-request', task_name])
-
-        stderr, stdout = self.capture_output(cli.execute)
-
-        expected = yaml.safe_dump(
-            {
-                "result": "failure",
-                "error": {"title": f"invalid {task_name}"},
-            },
-            sort_keys=False,
-        )
-        self.assertEqual(stdout, expected)
-
     def test_create_work_request_yaml_errors_failed(self):
         """cli.execute() deal with different invalid task_data."""
         work_requests = [
@@ -737,152 +863,42 @@ class CliTests(TestHelpersMixin, TestCase):
                     "Work request not created. Fix the task data YAML.\n$",
                 )
 
-    def test_api_call_or_fail_not_found(self):
-        """_api_call_or_fail print error message for not found ane exit."""
-        cli = self.create_cli([], create_config=False)
 
-        def raiseNotFound():
-            raise NotFoundError('Not found')
+class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
+    """Tests for the Cli functionality related to work request status."""
 
-        stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseNotFound],
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(stderr, "Not found\n")
-
-    def test_api_call_or_fail_unexpected_error(self):
-        """_api_call_or_fail print error message for not found ane exit."""
-        cli = self.create_cli([], create_config=False)
-
-        def raiseUnexpectedResponseError():
-            raise exceptions.UnexpectedResponseError('Not available')
-
-        stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            [raiseUnexpectedResponseError],
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(stderr, "Not available\n")
-
-    def test_api_call_or_fail_client_forbidden_error(self):
-        """
-        _api_call_or_fail print error message and exit.
-
-        ClientForbiddenError was raised.
-        """
-        cli = self.create_cli([], create_config=False)
-
-        def raiseClientForbiddenError():
-            raise exceptions.ClientForbiddenError('Invalid token')
-
-        stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseClientForbiddenError],
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(stderr, "Server rejected connection: Invalid token\n")
-
-    def test_api_call_or_fail_client_connection_error(self):
-        """
-        _api_call_or_fail print error message and exit.
-
-        ClientConnectionError was raised.
-        """
-        cli = self.create_cli([], create_config=False)
-
-        def raiseClientConnectionError():
-            raise exceptions.ClientConnectionError('Connection refused')
-
-        stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseClientConnectionError],
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(
-            stderr,
-            'Error connecting to debusine: Connection refused\n',
-        )
-
-    def test_api_call_or_fail_success(self):
-        """
-        _api_call_or_fail print error message.
-
-        ClientConnectionError was raised.
-        """
-        cli = self.create_cli([], create_config=False)
-
-        data = cli._api_call_or_fail(lambda: 'some data from the server')
-
-        self.assertEqual(data, 'some data from the server')
-
-    def test_signal_handlers_set_on_exec(self):
-        """Test that the signal handlers are set on exec()."""
-        cli = self.create_cli(["work-request-status", "1"])
-
-        # Cli.__init__() is not changing the signal handlers for SIG{INT,TERM}
-        self.assertEqual(
-            signal.getsignal(signal.SIGINT), self.default_sigint_handler
-        )
-        self.assertEqual(
-            signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
-        )
-
+    def test_work_request_status_success(self):
+        """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
         patcher = mock.patch.object(
-            cli, "_print_work_request_status", autospec=True
+            Debusine, 'work_request_status', autospec=True
         )
-        patcher.start()
+        mocked_task_status = patcher.start()
+        work_request_config = {
+            'id': 10,
+            'status': 'running',
+            'task_name': 'sbuild',
+            'task_data': {'architecture': 'amd64'},
+        }
+        mocked_task_status.return_value = WorkRequest(**work_request_config)
         self.addCleanup(patcher.stop)
 
-        cli.execute()
+        cli = self.create_cli(['work-request-status', '10'])
 
-        # cli.execute() changed the signal handlers for SIG{INT,TERM}
-        self.assertEqual(signal.getsignal(signal.SIGINT), cli._exit)
-        self.assertEqual(signal.getsignal(signal.SIGTERM), cli._exit)
+        stderr, stdout = self.capture_output(cli.execute)
 
-    def test_exit_raise_system_exit_0(self):
-        """Cli._exit raise SystemExit(0)."""
-        with self.assertRaisesSystemExit(0):
-            Cli._exit(None, None)
-
-    def capture_output(
-        self, func, args=None, assert_system_exit_code=None
-    ) -> (str, str):
-        """
-        Execute func() and return stderr and stdout output.
-
-        :param func: functor to be executed
-        :param args: list of arguments to be passed to func() (or None if
-          no arguments are passed when calling func()
-        :param assert_system_exit_code: if not None assert that SystemExit
-          is raised
-        """
-        if args is None:
-            args = []
-
-        stderr = io.StringIO()
-        stdout = io.StringIO()
-
-        with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(
-            stdout
-        ):
-            if assert_system_exit_code is not None:
-                with self.assertRaisesSystemExit(assert_system_exit_code):
-                    func(*args)
-            else:
-                func(*args)
-
-        return stderr.getvalue(), stdout.getvalue()
-
-    def test_print_yaml(self):
-        """Cli._print_yaml prints yaml to stdout."""
-        cli = self.create_cli([])
-        data = {"message": "x" * 100}
-
-        stderr, stdout = self.capture_output(cli._print_yaml, args=[data])
-
-        self.assertEqual(stdout.count("\n"), 1)
+        expected = yaml.safe_dump(
+            {
+                'id': work_request_config['id'],
+                'created_at': None,
+                'started_at': None,
+                'completed_at': None,
+                'duration': None,
+                'status': work_request_config['status'],
+                'result': None,
+                'worker': None,
+                'task_name': work_request_config['task_name'],
+                'task_data': work_request_config['task_data'],
+            },
+            sort_keys=False,
+        )
+        self.assertEqual(stdout, expected)
