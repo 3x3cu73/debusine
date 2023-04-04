@@ -8,11 +8,14 @@
 # contained in the LICENSE file.
 
 """Used by Django REST framework exception handling."""
+import logging
 
 from rest_framework import status
 from rest_framework.views import exception_handler
 
 from debusine.server.views import ProblemResponse
+
+logger = logging.getLogger(__name__)
 
 
 def debusine_exception_handler(exc, context):
@@ -23,6 +26,10 @@ def debusine_exception_handler(exc, context):
         rest_response, "status_code", status.HTTP_400_BAD_REQUEST
     )
     detail = getattr(exc, "detail", None)
+
+    logger.error(
+        "Server exception. status_code: %s detail: %s", status_code, detail
+    )
 
     return ProblemResponse(
         title="Error", detail=detail, status_code=status_code

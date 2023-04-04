@@ -9,6 +9,7 @@
 
 """Tests for exceptions."""
 import json
+import logging
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -75,3 +76,19 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         content = json.loads(response.content)
 
         self.assertNotIn("detail", content)
+
+    def test_logs_error_logs_detail(self):
+        """debusine_exception_handler logs error with no relevant detail."""
+        expected_detail = "Detail to be logged"
+
+        exc_mock = MagicMock(spec=ProblemResponse, detail=expected_detail)
+
+        debusine_exception_handler(exc_mock, None)
+
+        with self.assertLogsContains(
+            f"ERROR:debusine.server.exceptions:Server exception. "
+            f"status_code: 400 detail: {expected_detail}",
+            logger="debusine",
+            level=logging.ERROR,
+        ):
+            debusine_exception_handler(exc_mock, None)
