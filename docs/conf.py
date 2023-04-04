@@ -22,7 +22,7 @@ django.setup()
 # -- Project information -----------------------------------------------------
 
 project = 'Debusine'
-copyright = '2019-2022, Raphaël Hertzog and other Debusine contributors'
+copyright = '2019-2023, Raphaël Hertzog and other Debusine contributors'
 author = 'Raphaël Hertzog and other Debusine contributors'
 
 # The short X.Y version

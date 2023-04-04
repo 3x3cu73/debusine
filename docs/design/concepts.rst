@@ -23,12 +23,12 @@ Artifacts can have relations with other artifacts:
 * *built-using*: indicates that the build of the artifact used the target
   artifact (ex: "binary-packages" artefacts are built using
   "source-package" artefacts)
-* *includes*: indicates that the artifact conceptually includes the target
-  artifact (ex: a "repository" artifact includes "binary-packages"
-  artefacts)
 * *extends*: indicates that the artifact is extending the target artifact
   in some way (ex: a "source-upload" artifact extends a "source-package"
   artifact with target distribution information)
+* *relates-to*: indicates that the artifact relates to another one in
+  some way (ex: a "binary-upload" artifact relates-to a "binary-package",
+  or a "package-build-log" artifact relates to a "binary-package").
 
 Artifacts are not deleted:
 
