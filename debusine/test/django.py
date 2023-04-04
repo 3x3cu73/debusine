@@ -31,12 +31,14 @@ from debusine.server.file_store.local import LocalFileStore
 from debusine.test.utils import data_generator
 
 
-class DatabaseHelpersMixin:
+class _DatabaseHelpersMixin:
     """
     Collection of database-related methods to help write unit tests.
 
-    This mixin-class provides different methods to setup various database
+    This mixin-class provides different methods to set up various database
     entries using the corresponding Django models.
+
+    In unit tests use TestHelpersMixin class.
     """
 
     @staticmethod

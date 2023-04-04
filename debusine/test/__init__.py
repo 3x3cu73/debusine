@@ -26,12 +26,14 @@ import responses
 from debusine.client.local_artifact import deb822dict_to_dict
 
 
-class BaseTestHelpersMixin:
+class _BaseTestHelpersMixin:
     """
     Collection of methods to help write unit tests.
 
     This mixin-class provides different assert statements that can be handy
     when writing unit tests.
+
+    In unit tests use TestHelpersMixin class.
     """
 
     def create_temp_config_directory(self, config: dict):
@@ -335,9 +337,9 @@ class BaseTestHelpersMixin:
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:
-    from debusine.test.django import DatabaseHelpersMixin
+    from debusine.test.django import _DatabaseHelpersMixin
 
-    class TestHelpersMixin(BaseTestHelpersMixin, DatabaseHelpersMixin):
+    class TestHelpersMixin(_BaseTestHelpersMixin, _DatabaseHelpersMixin):
         """
         Collection of methods to help write unit tests.
 
@@ -347,7 +349,7 @@ if "DJANGO_SETTINGS_MODULE" in os.environ:
 
 else:
 
-    class TestHelpersMixin(BaseTestHelpersMixin):
+    class TestHelpersMixin(_BaseTestHelpersMixin):
         """
         Collection of methods to help write unit tests.
 

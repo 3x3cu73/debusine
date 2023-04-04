@@ -23,7 +23,7 @@ from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
 from debusine.server.routing import websocket_urlpatterns
-from debusine.test import DatabaseHelpersMixin
+from debusine.test import TestHelpersMixin
 
 
 class WebSocketURLTests(TestCase):
@@ -34,7 +34,7 @@ class WebSocketURLTests(TestCase):
         URLRouter(websocket_urlpatterns)
 
 
-class WorkerConsumerMixin(DatabaseHelpersMixin):
+class WorkerConsumerMixin(TestHelpersMixin):
     """Methods used by different WorkerConsumer tests classes."""
 
     SAMPLE_SBUILD_DATA = {
