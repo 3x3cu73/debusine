@@ -60,7 +60,7 @@ class LocalArtifact(StrictBaseModel):
            file=/tmp/artifact/dir1/file1
            artifact_base_dir=/tmp/artifact
            Path of this file in the artifact: dir1/file1
-        :raise ValueError: artifact_base_dir is not absolute or is not
+        :raises ValueError: artifact_base_dir is not absolute or is not
           a directory; file does not exist; the path in the artifact already
           had a file.
         """

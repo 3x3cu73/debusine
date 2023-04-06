@@ -29,6 +29,7 @@ from django.db.models import (
     Count,
     JSONField,
     Q,
+    QuerySet,
     UniqueConstraint,
 )
 from django.utils import timezone
@@ -44,13 +45,15 @@ logger = logging.getLogger(__name__)
 class TokenManager(models.Manager):
     """Manager for Token model."""
 
-    def get_tokens(self, owner=None, key=None):
+    def get_tokens(
+        self, owner: Optional[str] = None, key: Optional[str] = None
+    ) -> QuerySet["Token"]:
         """
         Return all the tokens filtered by a specific owner and/or token.
 
         To avoid filtering by owner or token set them to None
         """
-        tokens = self.all()
+        tokens = self.get_queryset()
 
         if owner:
             tokens = tokens.filter(owner=owner)
@@ -60,7 +63,7 @@ class TokenManager(models.Manager):
 
         return tokens
 
-    def get_token_or_none(self, token_key):
+    def get_token_or_none(self, token_key: str) -> Optional["Token"]:
         """Return the token with token_key or None."""
         try:
             return self.select_related('worker').get(key=token_key)
@@ -98,25 +101,25 @@ class Token(models.Model):
 
     enabled = models.BooleanField(default=False)
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         """Save the token. If key is empty it generates a key."""
         if not self.key:
             self.key = self._generate_key()
         super().save(*args, **kwargs)
 
-    def enable(self):
+    def enable(self) -> None:
         """Enable the token and save it."""
         self.enabled = True
         self.save()
 
-    def disable(self):
+    def disable(self) -> None:
         """Disable the token and save it."""
         self.enabled = False
         self.save()
 
         notifications.notify_worker_token_disabled(self)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return the key of the Token."""
         return self.key
 
@@ -131,13 +134,13 @@ class Token(models.Model):
 class WorkerManager(models.Manager):
     """Manager for Worker model."""
 
-    def connected(self):
+    def connected(self) -> QuerySet["Worker"]:
         """Return connected workers."""
         return Worker.objects.filter(connected_at__isnull=False).order_by(
             'connected_at'
         )
 
-    def waiting_for_work_request(self):
+    def waiting_for_work_request(self) -> QuerySet["Worker"]:
         """
         Return workers that can be assigned a new work request.
 
@@ -167,7 +170,7 @@ class WorkerManager(models.Manager):
         return workers
 
     @staticmethod
-    def _generate_unique_name(name, counter):
+    def _generate_unique_name(name: str, counter: int) -> str:
         """Return name slugified adding "-counter" if counter != 1."""
         new_name = slugify(name.replace('.', '-'))
 
@@ -177,7 +180,7 @@ class WorkerManager(models.Manager):
         return new_name
 
     @classmethod
-    def create_with_fqdn(cls, fqdn, token):
+    def create_with_fqdn(cls, fqdn: str, token: str) -> "Worker":
         """Return a new Worker with its name based on fqdn, with token."""
         counter = 1
 
@@ -191,14 +194,16 @@ class WorkerManager(models.Manager):
             except IntegrityError:
                 counter += 1
 
-    def get_worker_by_token_key_or_none(self, token_key):
+    def get_worker_by_token_key_or_none(
+        self, token_key: str
+    ) -> Optional["Worker"]:
         """Return a Worker identified by its associated secret token."""
         try:
             return Worker.objects.get(token__key=token_key)
         except Worker.DoesNotExist:
             return None
 
-    def get_worker_or_none(self, worker_name):
+    def get_worker_or_none(self, worker_name: str) -> Optional["Worker"]:
         """Return the worker with worker_name or None."""
         try:
             return self.get(name=worker_name)
@@ -225,12 +230,12 @@ class Worker(models.Model):
 
     dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
 
-    def mark_disconnected(self):
+    def mark_disconnected(self) -> None:
         """Update and save relevant Worker fields after disconnecting."""
         self.connected_at = None
         self.save()
 
-    def mark_connected(self):
+    def mark_connected(self) -> None:
         """Update and save relevant Worker fields after connecting."""
         self.connected_at = timezone.now()
         self.save()
@@ -251,13 +256,13 @@ class Worker(models.Model):
             **copy.deepcopy(self.static_metadata),
         }
 
-    def set_dynamic_metadata(self, metadata: dict):
+    def set_dynamic_metadata(self, metadata: dict) -> None:
         """Save metadata and update dynamic_metadata_updated_at."""
         self.dynamic_metadata = metadata
         self.dynamic_metadata_updated_at = timezone.now()
         self.save()
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return the name of the Worker."""
         return self.name
 
@@ -267,7 +272,9 @@ class Worker(models.Model):
 class WorkRequestManager(models.Manager):
     """Manager for WorkRequest model."""
 
-    def pending(self, exclude_assigned=False, worker=None):
+    def pending(
+        self, exclude_assigned: bool = False, worker: Optional[Worker] = None
+    ) -> QuerySet["WorkRequest"]:
         """
         Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status.
 
@@ -293,7 +300,9 @@ class WorkRequestManager(models.Manager):
 
         return qs
 
-    def running(self, worker=None):
+    def running(
+        self, worker: Optional[Worker] = None
+    ) -> QuerySet["WorkRequest"]:
         """Return a QuerySet of tasks in running status."""
         qs = WorkRequest.objects.filter(status=WorkRequest.Statuses.RUNNING)
 
@@ -302,17 +311,17 @@ class WorkRequestManager(models.Manager):
 
         return qs
 
-    def running_or_pending_exists(self, worker) -> bool:
+    def running_or_pending_exists(self, worker: Worker) -> bool:
         """Return True if there are running or pending work requests."""
         return (
             self.running(worker=worker) | self.pending(worker=worker)
         ).exists()
 
-    def completed(self):
+    def completed(self) -> QuerySet["WorkRequest"]:
         """Return a QuerySet of tasks in completed status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.COMPLETED)
 
-    def aborted(self):
+    def aborted(self) -> QuerySet["WorkRequest"]:
         """Return a QuerySet of tasks in aborted status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.ABORTED)
 
@@ -406,7 +415,7 @@ class WorkRequest(models.Model):
     )
     task_data = JSONField(default=dict, blank=True)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return the name of the WorkRequest."""
         return self.task_name
 
@@ -453,7 +462,7 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
 
-    def mark_completed(self, result) -> bool:
+    def mark_completed(self, result: str) -> bool:
         """Worker has finished executing the task."""
         if self.status != self.Statuses.RUNNING:
             logger.debug(
@@ -485,7 +494,7 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def assign_worker(self, worker):
+    def assign_worker(self, worker: Worker) -> None:
         """Assign worker and save it."""
         self.worker = worker
         self.save()
@@ -529,7 +538,7 @@ class File(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return basic information of File."""
         return (
             f"id: {self.id} "
@@ -584,7 +593,7 @@ class _FileStoreBackendChoices(models.TextChoices):
 _defaultFileStoreName = "Default"
 
 
-def _defaultFileStore():
+def _defaultFileStore() -> "FileStore":
     return FileStore.objects.get(name=_defaultFileStoreName)
 
 
@@ -610,13 +619,13 @@ class FileStore(models.Model):
         """Return the default FileStore."""
         return _defaultFileStore()
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return basic information of FileStore."""
         return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
 
-    def get_backend_object(self):
+    def get_backend_object(self) -> "LocalFileStore":  # noqa: F821
         """Instantiate the correct FileStore and return it."""
-        if self.backend == "Local":
+        if self.backend == _FileStoreBackendChoices.LOCAL:
             from debusine.server.file_store.local import LocalFileStore
 
             return LocalFileStore(self)
@@ -642,7 +651,7 @@ class FileInStore(models.Model):
             UniqueConstraint(fields=["store", "file"], name="Unique_StoreFile")
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return basic information of FileInStore."""
         return (
             f"Id: {self.id} "
@@ -655,7 +664,7 @@ class WorkspaceManager(models.Manager):
     """Manager for Workspace model."""
 
     @classmethod
-    def create_with_name(cls, name):
+    def create_with_name(cls, name: str) -> "Workspace":
         """Return a new Workspace with name and the default FileStore."""
         return Workspace.objects.create(
             name=name, default_file_store=FileStore.default()
@@ -686,7 +695,7 @@ class Workspace(models.Model):
 
         return False
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return basic information of Workspace."""
         return f"Id: {self.id} Name: {self.name}"
 
@@ -694,7 +703,7 @@ class Workspace(models.Model):
 class ArtifactManager(models.Manager):
     """Manager for the Artifact model."""
 
-    def not_expired(self, at: datetime):
+    def not_expired(self, at: datetime) -> QuerySet["Artifact"]:
         """
         Return queryset with artifacts that have not expired.
 
@@ -706,7 +715,7 @@ class ArtifactManager(models.Manager):
             Q(expire_at__gt=at) | Q(expire_at__isnull=True)
         )
 
-    def expired(self, at: datetime):
+    def expired(self, at: datetime) -> QuerySet["Artifact"]:
         """
         Return queryset with artifacts that have expired.
 
@@ -738,7 +747,7 @@ class Artifact(models.Model):
         """
         return self.expire_at is not None and self.expire_at <= at
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return basic information of Artifact."""
         return (
             f"Id: {self.id} "
@@ -763,7 +772,7 @@ class FileInArtifact(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return basic information of FileInArtifact."""
         return (
             f"Id: {self.id} Artifact: {self.artifact.id} "
@@ -836,7 +845,7 @@ class FileUpload(models.Model):
         """
         return Path(settings.DEBUSINE_UPLOAD_DIRECTORY) / self.path
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return basic information."""
         return f"{self.id}"
 
@@ -857,7 +866,7 @@ class ArtifactRelation(models.Model):
     )
     type = models.CharField(max_length=11, choices=Relations.choices)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return str for the object."""
         return f"{self.artifact.id} {self.type} {self.target.id}"
 

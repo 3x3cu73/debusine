@@ -93,7 +93,8 @@ class WorkerStaticMetadataEditor:
 
         return contents
 
-    def _input(self):
+    @staticmethod
+    def _input():
         return input()  # pragma: no cover
 
     def _edit_worker_metadata(self, metadata, stdout, stderr):
