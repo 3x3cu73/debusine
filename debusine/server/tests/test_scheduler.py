@@ -113,8 +113,8 @@ class SchedulerTests(HelperMixin, TestCase):
 
         result = schedule()
 
-        self.assertEqual(
-            set(result), {self.work_request_1, self.work_request_2}
+        self.assertCountEqual(
+            result, {self.work_request_1, self.work_request_2}
         )
 
     def test_worker_connected_with_a_work_request(self):

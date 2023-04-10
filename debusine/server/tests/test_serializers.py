@@ -48,8 +48,8 @@ class WorkRequestSerializerTests(TestCase):
 
     def test_expected_fields(self):
         """Serializer returns the expected fields."""
-        self.assertEqual(
-            set(self.work_request_serializer.data.keys()),
+        self.assertCountEqual(
+            self.work_request_serializer.data.keys(),
             {
                 'id',
                 'status',
@@ -113,7 +113,7 @@ class WorkerRegisterSerializerTests(TestCase):
         worker_register_serializer = WorkerRegisterSerializer()
         data = worker_register_serializer.data
 
-        self.assertSetEqual(set(data.keys()), {'token', 'fqdn'})
+        self.assertCountEqual(data.keys(), {'token', 'fqdn'})
 
 
 class WorkRequestCompletedSerializerTests(TestCase):
