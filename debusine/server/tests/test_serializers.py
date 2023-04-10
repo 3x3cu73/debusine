@@ -9,11 +9,9 @@
 
 """Tests for serializers."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from django.test import TestCase
-
-import pytz
 
 from rest_framework.exceptions import ErrorDetail
 
@@ -37,8 +35,8 @@ class WorkRequestSerializerTests(TestCase):
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
 
         self.work_request = WorkRequest(
-            started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, pytz.UTC),
-            completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, pytz.UTC),
+            started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
+            completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
             status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.SUCCESS,
             worker=worker,

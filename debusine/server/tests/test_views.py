@@ -15,6 +15,8 @@ import secrets
 import shutil
 import tarfile
 import tempfile
+from datetime import datetime
+from datetime import timezone as tz
 from pathlib import Path
 from typing import Optional
 from unittest import mock
@@ -27,10 +29,7 @@ from django.http import HttpRequest, HttpResponse
 from django.test import TestCase
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
-from django.utils.datetime_safe import datetime
 from django.utils.http import http_date, urlencode
-
-import pytz
 
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -204,13 +203,13 @@ class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
         # Create WorkRequest pending
         self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
+            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
         )
 
         # Create WorkRequest running
         work_request_running = self.create_work_request(
             WorkRequest.Statuses.RUNNING,
-            datetime(2022, 1, 5, 11, 14, 22, 242178, pytz.UTC),
+            datetime(2022, 1, 5, 11, 14, 22, 242178, tz.utc),
         )
 
         # Request
@@ -227,7 +226,7 @@ class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
         """Get a WorkRequest change the status to running."""
         work_request = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
+            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
         )
 
         # Request
@@ -249,12 +248,12 @@ class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
         # Create WorkRequest pending
         work_request_pending_01 = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 20, 204242, pytz.UTC),
+            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
         )
 
         work_request_pending_02 = self.create_work_request(
             WorkRequest.Statuses.PENDING,
-            datetime(2022, 1, 5, 10, 13, 22, 204242, pytz.UTC),
+            datetime(2022, 1, 5, 10, 13, 22, 204242, tz.utc),
         )
         # Request
         response = self.client.get(
@@ -272,7 +271,7 @@ class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
         # Change created_at to force a change in the order that debusine
         # sends the WorkRequests to the client
         work_request_pending_01.created_at = datetime(
-            2022, 1, 5, 10, 13, 24, 204242, pytz.UTC
+            2022, 1, 5, 10, 13, 24, 204242, tz.utc
         )
 
         work_request_pending_01.save()
@@ -327,7 +326,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             status=WorkRequest.Statuses.PENDING,
         )
         self.work_request_01.created_at = datetime(
-            2022, 2, 22, 16, 31, 24, 242244, pytz.UTC
+            2022, 2, 22, 16, 31, 24, 242244, tz.utc
         )
         self.work_request_01.save()
 
