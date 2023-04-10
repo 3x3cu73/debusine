@@ -14,7 +14,7 @@ import tempfile
 import textwrap
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
@@ -109,11 +109,16 @@ class _BaseTestHelpersMixin:
         prefix: Optional[str] = None,
         suffix: Optional[str] = None,
         contents: Optional[bytes] = None,
+        directory: Optional[Union[Path, str]] = None,
     ) -> Path:
         """
-        Create a temporary file. Prefix is "debusine-tests"+prefix.
+        Create a temporary file and schedules the deletion via self.addCleanup.
 
-        Schedules deletion.
+        :param prefix: prefix is "debusine-tests-" + prefix or "debusine-tests-"
+        :param suffix: suffix for the created file
+        :param contents: contents is written into the file. If it's none the
+          file is left empty
+        :param directory: the directory that the file is created into.
         """
         if prefix is None:
             prefix = "debusine-tests-"
@@ -123,7 +128,7 @@ class _BaseTestHelpersMixin:
         suffix = suffix or ""
 
         file = tempfile.NamedTemporaryFile(
-            prefix=f"{prefix}-", suffix=suffix, delete=False
+            prefix=f"{prefix}-", suffix=suffix, delete=False, dir=directory
         )
 
         if contents is not None:
@@ -137,9 +142,18 @@ class _BaseTestHelpersMixin:
 
         return file_path
 
-    def create_temporary_directory(self) -> Path:
-        """Create and return a temporary directory. Schedules deletion."""
-        directory = tempfile.TemporaryDirectory(prefix="debusine-tests-")
+    def create_temporary_directory(
+        self, *, directory: Optional[Union[Path, str]] = None
+    ) -> Path:
+        """
+        Create and return a temporary directory. Schedules deletion.
+
+        :param directory: directory to create the temporary directory. If None,
+          use the default for tempfile.TemporaryDirectory.
+        """
+        directory = tempfile.TemporaryDirectory(
+            prefix="debusine-tests-", dir=directory
+        )
 
         self.addCleanup(directory.cleanup)
 

@@ -9,8 +9,6 @@
 
 """Unit tests for the FileUploader class."""
 import mmap
-import tempfile
-from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -102,25 +100,8 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
         self.file_uploader = FileUploader(self.token)
 
-    @classmethod
-    def setUpClass(cls):
-        """Create a temporary file to be used by the tests."""
-        super().setUpClass()
-
-        cls.file_content = b"test-content"
-        file = tempfile.NamedTemporaryFile(
-            prefix="FileUploaderTests-test-file", delete=False
-        )
-        file.write(cls.file_content)
-        file.close()
-
-        cls.file_path = Path(file.name)
-
-    @classmethod
-    def tearDownClass(cls):
-        """Delete the temporary file used by the tests."""
-        cls.file_path.unlink()
-        super().tearDownClass()
+        self.file_content = b"test-content"
+        self.file_path = self.create_temporary_file(contents=self.file_content)
 
     def add_partial_response(self, status, response_range):
         """

@@ -12,7 +12,6 @@
 import io
 import os
 import re
-import tempfile
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -22,9 +21,10 @@ from debusine.server.management.commands.edit_worker_metadata import (
     WorkerStaticMetadataEditor,
 )
 from debusine.server.tests.commands import call_command
+from debusine.test import TestHelpersMixin
 
 
-class EditWorkerMetadataCommandTests(TestCase):
+class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
     """Test for edit_worker_metadata command."""
 
     def setUp(self):
@@ -36,31 +36,29 @@ class EditWorkerMetadataCommandTests(TestCase):
 
     def test_set_worker_metadata(self):
         """Set the worker metadata from the YAML file."""
-        with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
-            static_metadata_file.write(
-                b'sbuild:\n  architectures:\n    - amd64\n    - i386\n'
-                b'  distributions:\n    - jessie\n    - stretch'
-            )
-            static_metadata_file.seek(0)
+        static_metadata_file = self.create_temporary_file()
+        static_metadata_file.write_bytes(
+            b'sbuild:\n  architectures:\n    - amd64\n    - i386\n'
+            b'  distributions:\n    - jessie\n    - stretch'
+        )
+        call_command(
+            'edit_worker_metadata',
+            '--set',
+            static_metadata_file,
+            self.worker.name,
+        )
 
-            call_command(
-                'edit_worker_metadata',
-                '--set',
-                static_metadata_file.name,
-                self.worker.name,
-            )
+        self.worker.refresh_from_db()
 
-            self.worker.refresh_from_db()
-
-            self.assertEqual(
-                self.worker.static_metadata,
-                {
-                    'sbuild': {
-                        'architectures': ['amd64', 'i386'],
-                        'distributions': ['jessie', 'stretch'],
-                    }
-                },
-            )
+        self.assertEqual(
+            self.worker.static_metadata,
+            {
+                'sbuild': {
+                    'architectures': ['amd64', 'i386'],
+                    'distributions': ['jessie', 'stretch'],
+                }
+            },
+        )
 
     def test_set_worker_metadata_worker_does_not_exist(self):
         """Error message in stderr if the worker name does not exist."""
@@ -97,13 +95,13 @@ class EditWorkerMetadataCommandTests(TestCase):
 
     def test_set_worker_metadata_cannot_open_file(self):
         """Error message stderr if the YAML file cannot be opened."""
-        with tempfile.TemporaryDirectory() as temp_directory:
-            stdout, stderr, exit_code = call_command(
-                'edit_worker_metadata',
-                '--set',
-                temp_directory,
-                self.worker.name,
-            )
+        temp_directory = self.create_temporary_directory()
+        stdout, stderr, exit_code = call_command(
+            'edit_worker_metadata',
+            '--set',
+            temp_directory.as_posix(),
+            self.worker.name,
+        )
 
         self.assertRegex(
             stderr,
@@ -114,16 +112,15 @@ class EditWorkerMetadataCommandTests(TestCase):
 
     def test_set_worker_metadata_file_is_invalid(self):
         """Error message stderr if the YAML file is not found."""
-        with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
-            static_metadata_file.write(b'a\nb:')
-            static_metadata_file.seek(0)
+        static_metadata_file = self.create_temporary_file(suffix=".yml")
+        static_metadata_file.write_bytes(b'a\nb:')
 
-            stdout, stderr, exit_code = call_command(
-                'edit_worker_metadata',
-                '--set',
-                static_metadata_file.name,
-                self.worker.name,
-            )
+        stdout, stderr, exit_code = call_command(
+            'edit_worker_metadata',
+            '--set',
+            static_metadata_file,
+            self.worker.name,
+        )
 
         self.assertRegex(
             stderr, 'Invalid YAML: mapping values are not allowed here.*'
@@ -162,22 +159,20 @@ class EditWorkerMetadataCommandTests(TestCase):
 
     def test_edit_worker_metadata_not_dictionary(self):
         """Return error when the metadata file is a string."""
-        with tempfile.NamedTemporaryFile(suffix='.yml') as static_metadata_file:
-            static_metadata_file.write(b'bullseye')
+        static_metadata_file = self.create_temporary_file(
+            suffix=".yml", contents=b"bullseye"
+        )
+        stdout, stderr, exit_code = call_command(
+            'edit_worker_metadata',
+            '--set',
+            static_metadata_file,
+            self.worker.name,
+        )
 
-            static_metadata_file.seek(0)
-
-            stdout, stderr, exit_code = call_command(
-                'edit_worker_metadata',
-                '--set',
-                static_metadata_file.name,
-                self.worker.name,
-            )
-
-            self.assertEqual(
-                stderr, 'Worker metadata must be a dictionary or empty\n'
-            )
-            self.assertEqual(exit_code, 3)
+        self.assertEqual(
+            stderr, 'Worker metadata must be a dictionary or empty\n'
+        )
+        self.assertEqual(exit_code, 3)
 
     def test_edit_interactive_worker_invalid_yaml(self):
         """

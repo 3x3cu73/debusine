@@ -9,7 +9,6 @@
 
 """Test for the Config class."""
 import io
-import tempfile
 from configparser import ConfigParser
 from pathlib import Path
 from unittest import TestCase
@@ -41,19 +40,14 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
 
         return configuration
 
-    def write_configuration(self, configuration):
+    def write_configuration(self, configuration: ConfigParser) -> Path:
         """Return filename with the configuration."""
-        temp_file = tempfile.NamedTemporaryFile(
-            delete=False,
-            prefix='debusine-test_client_config-',
-            suffix='.ini',
-            mode='w',
-        )
-        configuration.write(temp_file)
+        temp_file = self.create_temporary_file(suffix=".ini")
 
-        self.addCleanup(Path(temp_file.name).unlink)
+        with open(temp_file, "w") as fp:
+            configuration.write(fp)
 
-        return temp_file.name
+        return temp_file
 
     def build_config_handler(
         self, config_parser, **config_kwargs

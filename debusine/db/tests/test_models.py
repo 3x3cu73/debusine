@@ -10,8 +10,6 @@
 """Unit tests for the models."""
 import binascii
 import hashlib
-import os
-import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -777,19 +775,13 @@ class FileTests(FileHelpersMixin, TestCase):
 
     def test_calculate_hash(self):
         """calculate_hash returns the expected hash digest."""
-        local_file = tempfile.NamedTemporaryFile(
-            prefix="debusine-FileTest-calculate-hash", delete=False
-        )
         file_contents = b"testing"
-        local_file.write(file_contents)
-        local_file.close()
+        local_file = self.create_temporary_file(contents=file_contents)
         expected_hash = _calculate_hash_from_data(file_contents)
-
-        self.addCleanup(os.unlink, local_file.name)
 
         self.assertEqual(
             self.file.calculate_hash(
-                local_file.name,
+                local_file,
             ),
             expected_hash,
         )

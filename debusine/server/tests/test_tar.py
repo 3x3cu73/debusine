@@ -10,6 +10,7 @@
 """Tests for tar related classes."""
 import io
 import tarfile
+from pathlib import Path
 
 from django.test import TestCase
 
@@ -80,18 +81,18 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         result.seek(0)
 
-        tar_artifact = tarfile.open(fileobj=result, mode="r:gz")
+        tar_file = tarfile.open(fileobj=result, mode="r:gz")
 
         # Assert file's contents are correct
         for path in file_paths:
             self.assertEqual(
-                tar_artifact.extractfile(path).read(),
+                tar_file.extractfile(path).read(),
                 files_contents[path],
             )
 
         # Assert file names are ordered
         self.assertEqual(
-            tar_artifact.getnames(),
+            tar_file.getnames(),
             list(
                 artifact.fileinartifact_set.all()
                 .values_list("path", flat=True)
@@ -100,8 +101,12 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
         )
 
         # Assert mtime of each file is artifact.created_at
-        for member in tar_artifact.getmembers():
+        for member in tar_file.getmembers():
             self.assertEqual(member.mtime, artifact.created_at.timestamp())
+
+        # Assert TarArtifact deleted the temporary directory when it finished
+        # iterating
+        self.assertFalse(Path(tar_artifact._temp_directory).exists())
 
     def test_next_raise_stop_iteration_file_not_found(self):
         """Cannot read a file: exc logged, StopIteration raised."""

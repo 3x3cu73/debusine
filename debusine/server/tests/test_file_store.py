@@ -9,7 +9,6 @@
 
 """Tests for file stores."""
 import logging
-import tempfile
 from pathlib import Path
 from typing import Optional
 from unittest import mock
@@ -174,13 +173,12 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
 
         Add a file into the store and check that the correct path was used.
         """
-        local_store_directory = tempfile.TemporaryDirectory(
-            prefix="debusine-localfilestoretests"
-        )
-        self.addCleanup(local_store_directory.cleanup)
+        local_store_directory = self.create_temporary_directory()
 
         local_store = FileStore.default()
-        local_store.configuration["base_directory"] = local_store_directory.name
+        local_store.configuration[
+            "base_directory"
+        ] = local_store_directory.as_posix()
         local_store.save()
 
         file_store = LocalFileStore(local_store)
@@ -194,7 +192,9 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
         fileobj_path = file_store.get_local_path(fileobj)
 
         self.assertTrue(
-            str(fileobj_path.parent).startswith(local_store_directory.name)
+            str(fileobj_path.parent).startswith(
+                local_store_directory.as_posix()
+            )
         )
 
     def test_get_local_path_for_added_file(self):
@@ -296,13 +296,10 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
         fileobj_temp.size = len(contents)
         fileobj_temp_path = self.file_store.get_local_path(fileobj_temp)
         fileobj_temp_path.parent.mkdir(parents=True, exist_ok=True)
-        f = open(fileobj_temp_path, "wb")
 
         # Writes the contents twice. To test that debusine will overwrite
         # the file
-        f.write(contents * 2)
-
-        f.close()
+        fileobj_temp_path.write_bytes(contents * 2)
         self.addCleanup(fileobj_temp_path.unlink)
 
         # Add file in the store

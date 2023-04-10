@@ -12,9 +12,7 @@ import contextlib
 import io
 import math
 import os
-import shutil
 import signal
-import tempfile
 from pathlib import Path
 from typing import Literal, Optional, Union
 from unittest import TestCase, mock
@@ -546,24 +544,17 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
     def test_create_artifact_relative_file_path(self):
         """Test create an artifact uploading a file by relative to cwd."""
-        file_path = tempfile.NamedTemporaryFile(
-            dir=os.getcwd(), prefix="debusine-CliTests-", delete=False
-        )
-        self.addCleanup(os.unlink, file_path.name)
+        file_path = self.create_temporary_file(directory=os.getcwd())
 
-        file_name = Path(file_path.name).name
+        file_name = file_path.name
 
         self.assert_create_artifact_success([Path(file_name)])
 
     def test_create_artifact_relative_file_path_in_subdirectory(self):
         """Test create an artifact uploading a file from a subdir of cwd."""
-        temp_directory = tempfile.mkdtemp(
-            dir=os.getcwd(), prefix="debusine-CliTests"
-        )
-        file_path = Path(temp_directory) / "file1.data"
+        temp_directory = self.create_temporary_directory(directory=os.getcwd())
+        file_path = temp_directory / "file1.data"
         file_path.write_bytes(b"test")
-
-        self.addCleanup(shutil.rmtree, temp_directory)
 
         self.assert_create_artifact_success(
             [file_path.relative_to(os.getcwd())]
@@ -718,14 +709,12 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         """Cannot create an artifact with two files having the same path."""
         file_name = "file1"
         # Create a file to be uploaded in a directory
-        directory_to_upload1 = tempfile.mkdtemp(prefix="debusine-test-")
-        self.addCleanup(shutil.rmtree, directory_to_upload1)
+        directory_to_upload1 = self.create_temporary_directory()
         file_in_dir1 = Path(directory_to_upload1) / Path(file_name)
         file_in_dir1.write_bytes(b"test")
 
         # And create another file, same name, in another directory
-        directory_to_upload2 = tempfile.mkdtemp(prefix="debusine-test-")
-        self.addCleanup(shutil.rmtree, directory_to_upload2)
+        directory_to_upload2 = self.create_temporary_directory()
         file_in_dir2 = Path(directory_to_upload2) / Path(file_name)
         file_in_dir2.write_bytes(b"test")
 

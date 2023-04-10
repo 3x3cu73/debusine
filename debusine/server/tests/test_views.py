@@ -14,7 +14,6 @@ import io
 import secrets
 import shutil
 import tarfile
-import tempfile
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
@@ -1414,12 +1413,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         Write self.file_in_artifact.file.size bytes or upload_size if not None.
         """
-        temporary_file = tempfile.NamedTemporaryFile(
-            dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
-            prefix="UploadFileViewTests-",
-            delete=False,
-        )
-        temporary_file.close()
+        temporary_file = self.create_temporary_file()
 
         file_in_artifact = FileInArtifact.objects.get(
             path=self.path_in_artifact, artifact=self.artifact
@@ -1427,7 +1421,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         file_upload = FileUpload.objects.create(
             file_in_artifact=file_in_artifact,
-            path=Path(temporary_file.name).name,
+            path=temporary_file,
         )
 
         if upload_size is None:
@@ -1435,10 +1429,6 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         file_upload.absolute_file_path().write_bytes(
             next(data_generator(upload_size))
-        )
-
-        self.addCleanup(
-            file_upload.absolute_file_path().unlink, missing_ok=True
         )
 
         return file_upload

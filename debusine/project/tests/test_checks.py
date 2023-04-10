@@ -8,8 +8,6 @@
 #  contained in the LICENSE file.
 """Unit tests for Debusine checks."""
 import getpass
-import os
-import tempfile
 from unittest import mock
 
 from django.conf import settings
@@ -17,16 +15,11 @@ from django.core.checks import Error
 from django.test import TestCase, override_settings
 
 from debusine.project import checks
+from debusine.test import TestHelpersMixin
 
 
-class ChecksTests(TestCase):
+class ChecksTests(TestHelpersMixin, TestCase):
     """Tests for functions in checks.py."""
-
-    def create_temporary_directory(self):
-        """Create and return a temporary directory. Schedules deletion."""
-        directory = tempfile.mkdtemp(prefix="debusine-settings-defaults-test")
-        self.addCleanup(lambda: os.rmdir(directory))
-        return directory
 
     @override_settings()
     def test_check_directories_owners_mandatory_dirs_ok(self):

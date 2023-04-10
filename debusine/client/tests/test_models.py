@@ -8,9 +8,7 @@
 # contained in the LICENSE file.
 
 """Test for the main entry point of debusine."""
-import tempfile
 from datetime import datetime
-from pathlib import Path
 from unittest import TestCase
 
 import pydantic.error_wrappers
@@ -23,6 +21,7 @@ from debusine.client.models import (
     StrictBaseModel,
     WorkRequest,
 )
+from debusine.test import TestHelpersMixin
 
 
 class WorkRequestTests(TestCase):
@@ -99,7 +98,7 @@ class FileTests(TestCase):
             )
 
 
-class ArtifactCreateRequestTests(TestCase):
+class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
     """Tests for the ArtifactCreateRequest."""
 
     def setUp(self):
@@ -140,14 +139,11 @@ class ArtifactCreateRequestTests(TestCase):
 
     def test_create(self):
         """Assert create() returns the correct model."""
-        file = tempfile.NamedTemporaryFile(delete=False)
-        self.addCleanup(Path(file.name).unlink)
-
         contents = b"This is a test"
-        file.write(contents)
-        file.close()
 
-        file = FileModel.create_from(Path(file.name))
+        file = self.create_temporary_file(contents=contents)
+
+        file = FileModel.create_from(file)
         self.assertEqual(file.size, len(contents))
 
 

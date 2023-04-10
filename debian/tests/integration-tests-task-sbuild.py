@@ -19,11 +19,11 @@ import glob
 import logging
 import shlex
 import sys
-import tempfile
 import textwrap
 import time
 import unittest
 from pathlib import Path
+from typing import Optional
 
 from debian import deb822
 
@@ -57,7 +57,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
     def setUp(self):
         """Initialize test."""
-        self._sbuild_changes_file_name = None
+        self._sbuild_changes_file_path: Optional[Path] = None
 
         # If debusine-server or nginx was launched just before the
         # integration-tests.py is launched the debusine-server might not be
@@ -159,24 +159,20 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         return expected_line in output
 
-    def sbuild_changes_file_name(self):
+    def sbuild_changes_file_name(self) -> Path:
         """
         Return path to a non-existing temporary file in /tmp.
 
         Return the same path for each test. Add cleanup to delete the file.
         """
-        if self._sbuild_changes_file_name:
-            return self._sbuild_changes_file_name
+        if self._sbuild_changes_file_path:
+            return self._sbuild_changes_file_path
 
-        file = tempfile.NamedTemporaryFile(prefix="sbuild.changes-", dir='/tmp')
-        self._sbuild_changes_file_name = Path(file.name)
-        file.close()
-
-        self.addCleanup(
-            lambda: self._sbuild_changes_file_name.unlink(missing_ok=True)
+        self._sbuild_changes_file_path = self.create_temporary_file(
+            prefix="sbuild.changes-", directory="/tmp"
         )
-
-        return self._sbuild_changes_file_name
+        self._sbuild_changes_file_path.unlink()
+        return self._sbuild_changes_file_path
 
     @staticmethod
     def search_file_in_tmp(file_name):

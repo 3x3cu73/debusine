@@ -7,31 +7,27 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 """Unit tests for functions in debusine.utils."""
-import os
-import tempfile
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
 
 from debusine.project import utils
+from debusine.test import TestHelpersMixin
 
 
-class UtilsTests(TestCase):
+class UtilsTests(TestHelpersMixin, TestCase):
     """Tests for functions in defaults.py."""
 
     SECRET_KEY = "this-is-a-secret-key"
 
-    def create_secret_key_file(self, permissions):
+    def create_secret_key_file(self, permissions) -> Path:
         """Create a secret key file, schedules deletion after test."""
-        file = tempfile.NamedTemporaryFile(
-            mode="w", delete=False, prefix="debusine-test-settings-secret-key"
+        file = self.create_temporary_file(
+            contents=self.SECRET_KEY.encode("utf-8")
         )
-        self.addCleanup(os.unlink, file.name)
-        file.write(self.SECRET_KEY)
-        file.close()
-        Path(file.name).chmod(permissions)
-        return file.name
+        file.chmod(permissions)
+        return file
 
     def test_read_secret_key_reads_key(self):
         """read_secret_key return the key in the file."""

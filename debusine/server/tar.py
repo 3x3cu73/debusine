@@ -10,9 +10,9 @@
 """Tar-related classes: generate tar.gz for artifacts, etc."""
 import logging
 import os
+import shutil
 import tarfile
 import tempfile
-from pathlib import Path
 from typing import Optional
 
 from debusine.db.models import Artifact
@@ -111,7 +111,7 @@ class TarArtifact:
                 self._tar.addfile(tarinfo, file)
         elif self._tar.closed:
             # No data read and the tar file is closed: delete and stop iterating
-            Path(self._tar_file.name).unlink()
+            shutil.rmtree(self._temp_directory)
             raise StopIteration
         elif len(self._files) == 0:
             # No data read: close the file

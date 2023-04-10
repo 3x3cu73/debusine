@@ -10,10 +10,8 @@
 """Unit tests for the Task Mixins."""
 import math
 import os
-import shutil
 import signal
 import subprocess
-import tempfile
 import textwrap
 import time
 from pathlib import Path
@@ -24,6 +22,7 @@ import psutil
 
 from debusine.tasks import Task
 from debusine.tasks._task_mixins import TaskRunCommandMixin
+from debusine.test import TestHelpersMixin
 
 
 class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
@@ -146,16 +145,12 @@ class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
             return result
 
 
-class TaskRunCommandMixinTests(TestCase):
+class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
     """Test the TaskRunCommandMixin class."""
 
     def setUp(self):
         """Set up test object."""
-        self.temp_directory = Path(
-            tempfile.mkdtemp(prefix="debusine-test-task-mixins-")
-        )
-
-        self.addCleanup(lambda: shutil.rmtree(self.temp_directory))
+        self.temp_directory = self.create_temporary_directory()
 
     def run_signal_logger(self, task, options):
         """Run signal logger in task with options."""

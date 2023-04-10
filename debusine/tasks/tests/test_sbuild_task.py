@@ -223,18 +223,15 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             self.task.execute()
 
     def patch_temporary_directory(self) -> Path:
-        """Patch sbuild.tempfile.TemporaryDirectory to return the temp dir."""
-        temporary_directory = tempfile.TemporaryDirectory(
-            prefix="sbuild-task-tests"
-        )
+        """Patch sbuild.tempfile.TemporaryDirectory to return a temp dir."""
+        temporary_directory = self.create_temporary_directory()
+
         patcher = mock.patch.object(self.task, "_temporary_directory")
         temporary_directory_mock = patcher.start()
         temporary_directory_mock.return_value = temporary_directory
-
-        self.addCleanup(temporary_directory.cleanup)
         self.addCleanup(patcher.stop)
 
-        return Path(temporary_directory.name)
+        return temporary_directory
 
     def run_execute(self, cmdline: list[str]):
         """Run Sbuild.execute() mocking cmdline. Return execute()."""
