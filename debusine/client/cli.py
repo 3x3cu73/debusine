@@ -11,6 +11,7 @@
 
 import argparse
 import math
+import os
 import signal
 import sys
 from pathlib import Path
@@ -111,6 +112,14 @@ class Cli:
             "for the artifact. YAML format",
         )
 
+        download_artifact = subparsers.add_parser(
+            "download-artifact",
+            help="Download an artifact in .tar.gz format",
+        )
+        download_artifact.add_argument(
+            "id", type=int, help="Artifact to download"
+        )
+
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self):
@@ -156,6 +165,8 @@ class Cli:
                 self.args.upload_base_directory,
                 data,
             )
+        elif sub_command == "download-artifact":
+            self._download_artifact(debusine, self.args.id)
         else:  # pragma: no cover
             pass  # Can never be reached
 
@@ -297,3 +308,8 @@ class Cli:
                 artifact_created.id,
                 files_to_upload,
             )
+
+    def _download_artifact(self, debusine: Debusine, artifact_id: int):
+        self._api_call_or_fail(
+            debusine.download_artifact, artifact_id, os.getcwd()
+        )

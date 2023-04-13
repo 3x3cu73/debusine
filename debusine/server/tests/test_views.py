@@ -25,7 +25,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import HttpRequest, HttpResponse
-from django.test import TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.http import http_date, urlencode
@@ -56,6 +56,7 @@ from debusine.server.serializers import (
 )
 from debusine.server.views import (
     ArtifactInPublicWorkspace,
+    ArtifactView,
     DownloadPathView,
     GetNextWorkRequestView,
     IsTokenAuthenticated,
@@ -645,6 +646,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
         return fileobj
 
+    @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact(self):
         """An artifact is created."""
         # file_already_uploaded is in the File and Store tables. The file
@@ -727,10 +729,13 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         }
         self.assertEqual(Artifact.objects.all().count(), 0)
 
+        hostname = "example.com"
+
         response = self.client.post(
             reverse("api:artifact-create"),
             data=artifact_serialized,
             HTTP_TOKEN=self.token.key,
+            HTTP_HOST=hostname,
             content_type="application/json",
         )
 
@@ -756,6 +761,11 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         # "src/seq.c" is a 100% new file in debusine.
         # "src/.dirstamp" is an empty file: debusine does not request
         #   to be uploaded again.
+
+        path = reverse(
+            "download_artifacts:artifact", kwargs={"artifact_id": artifact.id}
+        )
+        download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
         expected_files_to_upload = ["src/dd.c", "src/seq.c"]
         self.assertEqual(
             response.json(),
@@ -763,6 +773,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
                 "id": artifact.id,
                 "workspace": self.default_workspace_name,
                 "files_to_upload": expected_files_to_upload,
+                "download_tar_gz_url": download_tar_gz_url,
             },
         )
 
@@ -876,6 +887,82 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             IsTokenAuthenticated,
             WorkRequestView.permission_classes,
         )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_get_information(self):
+        """Get information for the artifact."""
+        artifact, _ = self.create_artifact()
+
+        # Add a file (without "uploading" it) to test that files_to_upload
+        # returns it.
+        fileobj, _ = File.get_or_create(
+            hash_digest=b"something",
+            size=100,
+        )
+        path_in_artifact = "README.txt"
+        FileInArtifact.objects.create(
+            artifact=artifact, file=fileobj, path=path_in_artifact
+        )
+
+        hostname = "example.com"
+        response = self.client.get(
+            reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
+            HTTP_TOKEN=self.token.key,
+            HTTP_HOST=hostname,
+        )
+        # HTTP_HOST must be a real hostname. By default, it is "testserver",
+        # The Serializer needs a valid hostname for the URLField: otherwise
+        # it fails the validation on the serializer
+        # (for the download_artifact_tar_gz_url).
+        # URLField can be an ipv4 or ipv6 address, a domain
+        # or localhost.
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        path = reverse(
+            "download_artifacts:artifact", kwargs={"artifact_id": artifact.id}
+        )
+        download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
+
+        expected = {
+            "id": artifact.id,
+            "workspace": artifact.workspace.name,
+            "download_tar_gz_url": download_tar_gz_url,
+            "files_to_upload": [path_in_artifact],
+        }
+
+        self.assertEqual(response.data, expected)
+
+    def test_get_information_artifact_not_found(self):
+        """Get information return 404: artifact not found."""
+        artifact_id = 0
+        response = self.client.get(
+            reverse("api:artifact", kwargs={"artifact_id": artifact_id}),
+            HTTP_TOKEN=self.token.key,
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {artifact_id} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_download_url_no_default_port(self):
+        """_download_url() return the expected URL."""
+        artifact_id = 11
+        host = "example.com"
+
+        request_factory = RequestFactory()
+
+        request = request_factory.get("/test", HTTP_HOST=host)
+
+        actual = ArtifactView._download_url(request, artifact_id)
+        expected = (
+            f"{request.scheme}://{host}/artifact/"
+            f"{artifact_id}/?archive=tar.gz"
+        )
+
+        self.assertEqual(actual, expected)
 
 
 class IsWorkerAuthenticatedTests(TestHelpersMixin, TestCase):

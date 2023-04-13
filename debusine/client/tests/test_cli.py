@@ -509,6 +509,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         create_artifact_return_value = ArtifactResponse(
             id=artifact_id,
             workspace=workspace,
+            download_tar_gz_url="https://example.com/some-path",
             files_to_upload=list(paths_in_artifact_to_file_models.keys()),
         )
 
@@ -585,6 +586,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         create_artifact_return_value = ArtifactResponse(
             id=2,
             workspace=workspace,
+            download_tar_gz_url="https://example.com/some-path/",
             files_to_upload=list(map(lambda p: p.name, files_to_upload)),
         )
 
@@ -605,7 +607,10 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         data = {"a": "b"}
 
         create_artifact_return_value = ArtifactResponse(
-            id=artifact_id, workspace=workspace, files_to_upload=[]
+            id=artifact_id,
+            workspace=workspace,
+            download_tar_gz_url="https://example.com/something",
+            files_to_upload=[],
         )
 
         stderr, stdout, mocked_create_artifact = self.create_artifact(
@@ -659,6 +664,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         create_artifact_return_value = ArtifactResponse(
             id=artifact_id,
             workspace=expected_workspace,
+            download_tar_gz_url="https://example.com/some-path/",
             files_to_upload=files_to_upload,
         )
         artifact_category = "debian:dsc"
@@ -891,3 +897,40 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
             sort_keys=False,
         )
         self.assertEqual(stdout, expected)
+
+
+class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
+    """Tests for the Cli functionality related to downloading an artifact."""
+
+    def patch_build_debusine_object(self):
+        """
+        Patch _build_debusine_object. Return mock.
+
+        The mocked object return_value is a MagicMock(spec=Debusine).
+        """
+        patcher = mock.patch.object(
+            Cli, "_build_debusine_object", autospec=True
+        )
+        mocked = patcher.start()
+        mocked.return_value = MagicMock(spec=Debusine)
+        self.addCleanup(patcher.stop)
+
+        return mocked
+
+    def test_download_artifact(self):
+        """download-artifact call debusine._api_call_or_fail."""
+        artifact_id = 10
+
+        debusine = self.patch_build_debusine_object()
+
+        cli = self.create_cli(['download-artifact', str(artifact_id)])
+
+        patcher = mock.patch.object(cli, "_api_call_or_fail", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        cli.execute()
+
+        mocked.assert_called_with(
+            debusine.return_value.download_artifact, artifact_id, os.getcwd()
+        )

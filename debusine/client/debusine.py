@@ -20,7 +20,6 @@ import tempfile
 import urllib
 from pathlib import Path
 from typing import Optional
-from urllib.parse import urlparse
 
 import requests
 
@@ -77,6 +76,17 @@ class Debusine:
             "/work-request/",
             WorkRequest,
             data=work_request.dict(include={'task_name', 'task_data'}),
+        )
+
+    def artifact_get(self, artifact_id: int) -> ArtifactResponse:
+        """
+        Get artifact information.
+
+        Use download_artifact() to download the artifact.
+        """
+        return self._debusine_http_client.get(
+            f"/artifact/{artifact_id}/",
+            ArtifactResponse,
         )
 
     def artifact_create(
@@ -177,12 +187,10 @@ class Debusine:
         )
 
     @staticmethod
-    def _get_fileobj_streaming(url: str, *, params: dict, headers: dict):
+    def _get_fileobj_streaming(url: str, *, headers: dict):
         # Implemented to mock it in unit tests (since responses does not support
         # mocking when stream=True)
-        return requests.get(
-            url, params=params, headers=headers, stream=True
-        ).raw
+        return requests.get(url, headers=headers, stream=True).raw
 
     def download_artifact(self, artifact_id: int, destination: Path):
         """Download artifact_id into destination directory."""
@@ -190,20 +198,16 @@ class Debusine:
         # to gzip/deflate before sending it. Also: the implementation is
         # using request's response.raw which does not transparently
         # inflate/gunzip.
+        artifact = self._debusine_http_client.get(
+            f"/artifact/{artifact_id}",
+            ArtifactResponse,
+        )
+
+        url = artifact.download_tar_gz_url
+
         headers = {"Token": self.token, "Accept-Encoding": None}
 
-        params = {"archive": "tar.gz"}
-
-        parsed_api_url = urlparse(self.api_url)
-        url = "%s://%s/artifact/%s/" % (
-            parsed_api_url.scheme,
-            parsed_api_url.netloc,
-            artifact_id,
-        )
-
-        raw_response = self._get_fileobj_streaming(
-            url, params=params, headers=headers
-        )
+        raw_response = self._get_fileobj_streaming(url, headers=headers)
 
         with tempfile.TemporaryFile() as stderr_file:
             proc = subprocess.Popen(

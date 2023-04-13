@@ -4,9 +4,9 @@
 
 {% block body %}
     <h1>Files in artifact {{ artifact_id }}</h1>
-    Download: <a href="{{ download_artifact_url }}">artifact</a>
-    {% if download_directory_url %}
-         || <a href="{{ download_directory_url }}">current directory</a>
+    Download: <a href="{{ download_artifact_tar_gz_url }}">artifact</a>
+    {% if download_directory_tar_gz_url %}
+         || <a href="{{ download_directory_tar_gz_url }}">current directory</a>
     {% endif %}
     <p>
         Subdirectory: {{ subdirectory|default:"/" }}

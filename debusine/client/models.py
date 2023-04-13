@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal, NewType, Optional
 
 import pydantic
-from pydantic import BaseModel
+from pydantic import AnyUrl, BaseModel
 
 from debusine.utils import calculate_hash
 
@@ -81,6 +81,7 @@ class ArtifactResponse(StrictBaseModel):
 
     id: int
     workspace: str
+    download_tar_gz_url: AnyUrl
     files_to_upload: list[str]
 
 

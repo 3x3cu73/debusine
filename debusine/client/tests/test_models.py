@@ -159,6 +159,7 @@ class ArtifactResponseTests(TestCase):
         self.artifact = ArtifactResponse(
             id=self.artifact_id,
             workspace=self.workspace,
+            download_tar_gz_url="https://example.com/some/path/",
             files_to_upload=self.files_to_upload,
         )
 

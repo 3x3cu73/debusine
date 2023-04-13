@@ -8,10 +8,11 @@
 # contained in the LICENSE file.
 
 """Mapping database models to REST Api support."""
+from django.urls import reverse
 
 from rest_framework import serializers
 
-from debusine.db.models import ArtifactRelation, WorkRequest
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 
 
 class WorkRequestSerializer(serializers.ModelSerializer):
@@ -91,7 +92,7 @@ class FileSerializer(serializers.Serializer):
 
 
 class ArtifactSerializer(serializers.Serializer):
-    """Serializer for the artifact data."""
+    """Serializer to deserialize the client request to create an artifact."""
 
     category = serializers.CharField(max_length=255)
     workspace = serializers.CharField(max_length=255)
@@ -99,11 +100,51 @@ class ArtifactSerializer(serializers.Serializer):
     data = serializers.DictField()
 
 
+class ArtifactInformationSerializer(serializers.ModelSerializer):
+    """Serializer for when the client retrieve the artifact's information."""
+
+    download_tar_gz_url = serializers.SerializerMethodField(
+        "artifact_download_tar_gz_url"
+    )
+
+    def __init__(self, *args, **kwargs):
+        """Initialize object."""
+        self._download_artifact_base_url = kwargs.pop("base_url", None)
+        super().__init__(*args, **kwargs)
+
+    def artifact_download_tar_gz_url(self, artifact: Artifact):
+        """Return URL to download the artifact in .tar.gz format."""
+        if self._download_artifact_base_url is None:
+            return None
+
+        path = (
+            reverse("api:artifact", kwargs={"artifact_id": artifact.id})
+            + "?archive=tar.gz"
+        )
+        return self._download_artifact_base_url + path
+
+    class Meta:
+        model = Artifact
+        # files are not returned. By default, Django rest_framework returns
+        # the IDs of the files. Probably the file name, size, hash and URL
+        # to download the file is a better information to download.
+        fields = [
+            "id",
+            "category",
+            "workspace",
+            "data",
+            "created_at",
+            "expire_at",
+            "download_tar_gz_url",
+        ]
+
+
 class ArtifactSerializerResponse(serializers.Serializer):
-    """Serializer for an artifact response."""
+    """Serializer for the response when an artifact got created."""
 
     id = serializers.IntegerField(min_value=0)
     workspace = serializers.CharField(max_length=255)
+    download_tar_gz_url = serializers.URLField()
     files_to_upload = serializers.ListField(
         child=serializers.CharField(max_length=255)
     )

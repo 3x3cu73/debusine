@@ -36,6 +36,7 @@ from rest_framework import status, views
 from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import (
@@ -329,6 +330,57 @@ class ArtifactView(views.APIView):
 
     permission_classes = [IsTokenAuthenticated]
 
+    @staticmethod
+    def _download_url(request: Request, artifact_id: int) -> str:
+        """Return URL to download the artifact as a tar.gz."""
+        return (
+            request.build_absolute_uri(
+                reverse(
+                    "download_artifacts:artifact",
+                    kwargs={"artifact_id": artifact_id},
+                )
+            )
+            + "?archive=tar.gz"
+        )
+
+    @staticmethod
+    def _files_to_upload(artifact: Artifact) -> list[str]:
+        """Return files from artifact that have not been uploaded yet."""
+        files_to_upload = []
+
+        for file_in_artifact in artifact.fileinartifact_set.all().order_by(
+            "path"
+        ):
+            if not artifact.workspace.is_file_in_workspace(
+                file_in_artifact.file
+            ):
+                files_to_upload.append(file_in_artifact.path)
+
+        return files_to_upload
+
+    def get(self, request, artifact_id: int):
+        """Return information of artifact_id."""
+        try:
+            artifact = Artifact.objects.get(id=artifact_id)
+        except Artifact.DoesNotExist:
+            return ProblemResponse(
+                f"Artifact {artifact_id} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        artifact_response = ArtifactSerializerResponse(
+            data={
+                "id": artifact_id,
+                "workspace": artifact.workspace.name,
+                "download_tar_gz_url": self._download_url(request, artifact_id),
+                "files_to_upload": self._files_to_upload(artifact),
+            }
+        )
+
+        artifact_response.is_valid(raise_exception=True)
+
+        return Response(artifact_response.data, status=status.HTTP_200_OK)
+
     @transaction.atomic
     def post(self, request):
         """Create a new artifact."""
@@ -354,8 +406,6 @@ class ArtifactView(views.APIView):
             data=artifact_deserialized["data"].value,
         )
 
-        files_to_upload = []
-
         for path, file_deserialized in artifact_deserialized[
             "files"
         ].value.items():
@@ -373,30 +423,28 @@ class ArtifactView(views.APIView):
                 artifact=artifact, file=fileobj, path=path
             )
 
-            if created or not artifact.workspace.is_file_in_workspace(fileobj):
-                if file_size == 0:
-                    # Create the file upload and add the file in the store
-                    temp_empty_file = tempfile.NamedTemporaryFile(
-                        prefix="file-uploading-empty-",
-                        dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
-                        delete=False,
-                    )
-                    temp_empty_file.close()
-                    file_upload = FileUpload.objects.create(
-                        file_in_artifact=file_in_artifact,
-                        path=Path(temp_empty_file.name).name,
-                    )
-                    UploadFileView.create_file_in_storage(file_upload)
-                else:
-                    files_to_upload.append(path)
-
-        files_to_upload.sort()
+            if (
+                created or not artifact.workspace.is_file_in_workspace(fileobj)
+            ) and file_size == 0:
+                # Create the file upload and add the file in the store
+                temp_empty_file = tempfile.NamedTemporaryFile(
+                    prefix="file-uploading-empty-",
+                    dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
+                    delete=False,
+                )
+                temp_empty_file.close()
+                file_upload = FileUpload.objects.create(
+                    file_in_artifact=file_in_artifact,
+                    path=Path(temp_empty_file.name).name,
+                )
+                UploadFileView.create_file_in_storage(file_upload)
 
         artifact_response = ArtifactSerializerResponse(
             data={
                 "id": artifact.id,
                 "workspace": workspace_name,
-                "files_to_upload": files_to_upload,
+                "download_tar_gz_url": self._download_url(request, artifact.id),
+                "files_to_upload": self._files_to_upload(artifact),
             }
         )
 
@@ -939,7 +987,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
         context["hash_algorithm"] = File.current_hash_algorithm
         context["subdirectory"] = self._subdirectory
 
-        context["download_artifact_url"] = (
+        context["download_artifact_tar_gz_url"] = (
             reverse(
                 "download_artifacts:artifact",
                 kwargs={"artifact_id": artifact_id},
@@ -948,7 +996,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
         )
 
         if self._subdirectory is not None:
-            context["download_directory_url"] = (
+            context["download_directory_tar_gz_url"] = (
                 reverse(
                     "download_artifacts:path",
                     kwargs={

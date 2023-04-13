@@ -14,7 +14,6 @@ import tarfile
 import urllib
 from pathlib import Path
 from unittest import TestCase, mock
-from urllib.parse import urlparse
 
 import requests
 
@@ -96,17 +95,53 @@ class DebusineTests(TestHelpersMixin, TestCase):
         }
 
     @responses.activate
+    def test_artifact_get(self):
+        """Test artifact_get() return ArtifactResponse."""
+        artifact_id = 2
+        workspace = "test"
+        download_artifact_tar_gz_url = "https://example.com/path/"
+
+        get_artifact_response = ArtifactResponse(
+            id=artifact_id,
+            workspace=workspace,
+            download_tar_gz_url=download_artifact_tar_gz_url,
+            files_to_upload=[],
+        )
+
+        responses.add(
+            responses.GET,
+            f"{self.api_url}/1.0/artifact/{get_artifact_response.id}/",
+            json=get_artifact_response.dict(),
+            status=requests.codes.ok,
+        )
+
+        artifact = self.debusine.artifact_get(artifact_id)
+
+        self.assert_token_key_included_in_all_requests(self.token)
+
+        self.assertEqual(
+            artifact,
+            ArtifactResponse(
+                id=artifact_id,
+                workspace=workspace,
+                download_tar_gz_url=download_artifact_tar_gz_url,
+                files_to_upload=[],
+            ),
+        )
+
+    @responses.activate
     def test_artifact_create_success(self):
         """Test artifact_create succeeds."""
         files = self.files_for_artifact()
 
         workspace = "test"
 
-        create_artifact_response = {
-            "id": 2,
-            "workspace": workspace,
-            "files_to_upload": list(files.keys()),
-        }
+        create_artifact_response = ArtifactResponse(
+            id=2,
+            workspace=workspace,
+            download_tar_gz_url="https://example.com/artifact/",
+            files_to_upload=list(files.keys()),
+        ).dict()
 
         responses.add(
             responses.POST,
@@ -126,6 +161,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.assertEqual(actual_artifact_response, create_artifact_response)
 
         self.assert_token_key_included_in_all_requests(self.token)
+
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
             artifact_to_post.serialize_for_create_artifact(workspace=workspace),
@@ -208,7 +244,10 @@ class DebusineTests(TestHelpersMixin, TestCase):
             "POST",
             f"{self.debusine.api_url}/artifact/",
             ArtifactResponse(
-                id=remote_id, workspace=workspace, files_to_upload=[filename]
+                id=remote_id,
+                workspace=workspace,
+                download_tar_gz_url="https://example.com/path/",
+                files_to_upload=[filename],
             ).json(),
         )
 
@@ -259,6 +298,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             ),
         )
 
+    @responses.activate
     def download_artifact(self, server_body: io.BytesIO) -> Path:
         """
         Set up mocks and call self.debusine.download_artifact().
@@ -266,20 +306,30 @@ class DebusineTests(TestHelpersMixin, TestCase):
         Return the path where the artifact was downloaded and uncompressed.
         """  # noqa: D402
         artifact_id = 17
-        api_parsed_url = urlparse(self.api_url)
-        url = "%s://%s/artifact/%s" % (
-            api_parsed_url.scheme,
-            api_parsed_url.netloc,
-            artifact_id,
+        url_download_artifact = (
+            f"https://debusine.example.com/"
+            f"artifact/{artifact_id}/?archive=tar.gz"
         )
+
+        # Set endpoint to download artifact's information
+        url_artifact_information = self.api_url + f"/1.0/artifact/{artifact_id}"
+        artifact_response = ArtifactResponse(
+            id=artifact_id,
+            workspace="test",
+            download_tar_gz_url=url_download_artifact,
+            files_to_upload=[],
+        )
+        responses.add(
+            "GET", url_artifact_information, body=artifact_response.json()
+        )
+
+        # Mock _get_fileobj_streaming
         patcher = mock.patch.object(
             self.debusine, "_get_fileobj_streaming", autospec=True
         )
         mocker = patcher.start()
         mocker.return_value = server_body
         self.addCleanup(patcher.stop)
-
-        responses.add("GET", url, body=server_body)
 
         destination = self.create_temporary_directory()
 
@@ -324,15 +374,10 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
 
         url = "https://debian.org"
-        params = {"archive": "tar.gz"}
         headers = {"User-Agent": "debusine"}
 
-        r = self.debusine._get_fileobj_streaming(
-            url, params=params, headers=headers
-        )
+        r = self.debusine._get_fileobj_streaming(url, headers=headers)
 
         self.assertEqual(r, expected_raw)
 
-        mocker.assert_called_with(
-            url, params=params, headers=headers, stream=True
-        )
+        mocker.assert_called_with(url, headers=headers, stream=True)

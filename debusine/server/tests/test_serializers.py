@@ -12,17 +12,20 @@
 from datetime import datetime, timezone
 
 from django.test import TestCase
+from django.urls import reverse
 
 from rest_framework.exceptions import ErrorDetail
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.serializers import (
+    ArtifactInformationSerializer,
     ArtifactSerializer,
     FileSerializer,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
+from debusine.test import TestHelpersMixin
 
 
 class WorkRequestSerializerTests(TestCase):
@@ -212,4 +215,47 @@ class ArtifactSerializerTests(TestCase):
         self.assertTrue(artifact_serializer.is_valid())
         self.assertEqual(
             artifact_serializer.validated_data, serialized_artifact
+        )
+
+
+class ArtifactInformationSerializerTests(TestHelpersMixin, TestCase):
+    """Tests for the ArtifactInformationSerializer class."""
+
+    def setUp(self):
+        """Set up the test."""
+        self.artifact, _ = self.create_artifact(
+            paths=["README"], create_files=True
+        )
+
+    def test_serializer(self):
+        """Serializer return correct id and expected fields."""
+        artifact_serialized = ArtifactInformationSerializer(self.artifact)
+
+        self.assertEqual(artifact_serialized.data["id"], self.artifact.id)
+
+        self.assertCountEqual(
+            artifact_serialized.data.keys(),
+            {
+                "id",
+                "category",
+                "workspace",
+                "data",
+                "created_at",
+                "expire_at",
+                "download_tar_gz_url",
+            },
+        )
+
+    def test_download_url(self):
+        """Serializer return the expected download_url."""
+        base_url = "https://localhost:8080"
+        artifact_serialized = ArtifactInformationSerializer(
+            self.artifact, base_url=base_url
+        )
+
+        self.assertEqual(
+            artifact_serialized.data["download_tar_gz_url"],
+            base_url
+            + reverse("api:artifact", kwargs={"artifact_id": self.artifact.id})
+            + "?archive=tar.gz",
         )
