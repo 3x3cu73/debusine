@@ -834,8 +834,21 @@ class FileUpload(models.Model):
         """Schedule deletion of the file in the store."""
         file_path = self.absolute_file_path()
 
+        result = super().delete(*args, **kwargs)
+
+        # If this method is called from a transaction: transaction.on_commit()
+        # will call file_path.unlink when the most outer transaction is
+        # committed.
+        #
+        # In the case that the code is running without a transaction:
+        # the file_path.unlink will happen now.
+        #
+        # It's important that file_path.unlink is called only if the
+        # DB is updated with the deletion. Otherwise, the file could be
+        # deleted from the store but still referenced from the DB.
         transaction.on_commit(partial(file_path.unlink, missing_ok=True))
-        return super().delete(*args, **kwargs)
+
+        return result
 
     def absolute_file_path(self) -> Path:
         """

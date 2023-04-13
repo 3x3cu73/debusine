@@ -347,7 +347,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.assertCountEqual(files_to_delete, [file_to_keep, file_to_delete])
 
         # Both files still exist on disk (they would be deleted by
-        # DeleteExpiredArtifacts._delete_files_from_store)
+        # DeleteExpiredArtifacts._delete_files_from_stores)
         self.assertTrue(file_to_keep_path.exists())
         self.assertTrue(file_to_delete_path.exists())
 
@@ -368,22 +368,44 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         # No callables to delete files after the transaction returned
         self.assertEqual(len(callables), 0)
 
-    def test_delete_files_from_store(self):
-        """_delete_files_from_store delete the file."""
+    def test_delete_files_from_stores(self):
+        """_delete_files_from_stores delete the file."""
         fileobj, _ = File.get_or_create(
             hash_digest=b"19acff6019bb9ce73083b9df3b7a838cf47df117", size=1024
         )
 
         FileInStore.objects.create(store=_defaultFileStore(), file=fileobj)
-        files_to_delete = [fileobj]
 
-        self.delete_expired_artifacts._delete_files_from_store(files_to_delete)
+        self.delete_expired_artifacts._delete_files_from_stores({fileobj})
 
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
 
-    def test_delete_files_from_store_file_was_re_added(self):
+    def test_delete_files_from_multiple_stores(self):
+        """_delete_files_from_stores delete files from more than one store."""
+        fileobj, _ = File.get_or_create(
+            hash_digest=b"19acff6019bb9ce73083b9df3b7a838cf47df117", size=1024
+        )
+
+        # Add the file in the _defaultFileStore()
+        FileInStore.objects.create(store=_defaultFileStore(), file=fileobj)
+
+        # Add the same file in a secondary store
+        secondary_store = FileStore.objects.create(
+            name="Test",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration={"base_directory": "/"},
+        )
+        FileInStore.objects.create(store=secondary_store, file=fileobj)
+
+        # _delete_files_from_stores should delete the file from multiple stores
+        self.delete_expired_artifacts._delete_files_from_stores({fileobj})
+
+        # And the file is gone...
+        self.assertFalse(File.objects.filter(id=fileobj.id).exists())
+
+    def test_delete_files_from_stores_file_was_re_added(self):
         """
-        _delete_files_from_store does not delete the file.
+        _delete_files_from_stores does not delete the file.
 
         The file exist in another Artifact: cannot be deleted.
         """
@@ -395,7 +417,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         artifact, _ = self.create_artifact()
         FileInArtifact.objects.create(artifact=artifact, file=fileobj)
 
-        self.delete_expired_artifacts._delete_files_from_store(files_to_delete)
+        self.delete_expired_artifacts._delete_files_from_stores(files_to_delete)
 
         self.assertTrue(File.objects.filter(id=fileobj.id).exists())
 
@@ -589,7 +611,7 @@ class DeleteExpiredArtifactsTransactionTests(
 
         patcher = mock.patch.object(
             self.delete_expired_artifacts,
-            "_delete_files_from_store",
+            "_delete_files_from_stores",
             autospec=True,
         )
         delete_files_mocked = patcher.start()
@@ -605,12 +627,12 @@ class DeleteExpiredArtifactsTransactionTests(
 
         delete_files_mocked.assert_called()
 
-    def test_delete_files_from_store_raise_artifact_is_deleted(self):
+    def test_delete_files_from_stores_raise_artifact_is_deleted(self):
         """Artifact is deleted even if the file store deletion fail."""
         exception = RuntimeError
         patcher = mock.patch.object(
             self.delete_expired_artifacts,
-            "_delete_files_from_store",
+            "_delete_files_from_stores",
             autospec=True,
         )
         delete_files_mocked = patcher.start()
@@ -622,7 +644,7 @@ class DeleteExpiredArtifactsTransactionTests(
         except exception:
             pass
 
-        # _delete_files_from_store raised an exception. Assert that the
+        # _delete_files_from_stores raised an exception. Assert that the
         # artifact_2 deletion transaction is committed
         self.assertFalse(
             Artifact.objects.filter(id=self.artifact_2.id).exists()

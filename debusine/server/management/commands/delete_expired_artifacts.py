@@ -15,7 +15,7 @@ from typing import Optional
 
 import django
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import ProtectedError, Q
 from django.utils import timezone
 
 from debusine.db.models import (
@@ -143,7 +143,7 @@ class DeleteExpiredArtifacts:
             with self.lock_tables(self._tables_to_lock()):
                 artifact_ids = self._mark_to_keep()
 
-                delete_files_from_store = self._sweep(artifact_ids)
+                delete_files_from_stores = self._sweep(artifact_ids)
 
                 if self._dry_run:
                     transaction.set_rollback(True)
@@ -152,11 +152,11 @@ class DeleteExpiredArtifacts:
                         self._out.write("dry-run mode: no changes were made\n")
 
             with self.lock_tables(self._tables_to_lock()):
-                # delete_files_from_store is empty for --dry-run because
+                # delete_files_from_stores is empty for --dry-run because
                 # self._delete_artifact() does not return any files to delete
                 # if self._dry_run is True
 
-                self._delete_files_from_store(delete_files_from_store)
+                self._delete_files_from_stores(delete_files_from_stores)
         except LockTableFailed as exc:
             self._err.write(f"{exc}. Try again.\n")
 
@@ -217,9 +217,9 @@ class DeleteExpiredArtifacts:
 
         return delete_filesobjs
 
-    def _delete_files_from_store(self, file_objs: set[File]):
+    def _delete_files_from_stores(self, file_objs: set[File]):
         """
-        Delete the files from files.
+        Delete the files from stores.
 
         Files are not deleted at the same time as the artifacts. They need
         to be deleted after the transaction and only if no other FileInArtifact
@@ -233,12 +233,18 @@ class DeleteExpiredArtifacts:
                 with transaction.atomic():
                     # This is an orphaned file. Delete the file and
                     # its dependencies
-                    file_in_store = FileInStore.objects.get(file=fileobj)
-                    store = file_in_store.store.get_backend_object()
+                    for file_in_store in FileInStore.objects.filter(
+                        file=fileobj
+                    ):
+                        store = file_in_store.store.get_backend_object()
+                        store.remove_file(fileobj)
 
-                    store.remove_file(fileobj)
-                    file_in_store.delete()
-                    fileobj.delete()
+                        try:
+                            fileobj.delete()
+                        except ProtectedError:
+                            # Perhaps it's not possible to delete the file yet:
+                            # it might be in another store
+                            pass
 
     def _sweep(self, artifact_ids: set[int]) -> set[File]:
         """
@@ -247,19 +253,19 @@ class DeleteExpiredArtifacts:
         :return: File objects that can potentially be deleted (if not used
           by any other artifact).
         """
-        delete_files_from_store = set()
+        delete_files_from_stores = set()
         with transaction.atomic():
             for artifact_expired in Artifact.objects.expired(
                 self._initial_time
             ).order_by("id"):
                 if (artifact_id := artifact_expired.id) not in artifact_ids:
                     files_to_delete = self._delete_artifact(artifact_expired)
-                    delete_files_from_store.update(files_to_delete)
+                    delete_files_from_stores.update(files_to_delete)
 
                     if self._verbosity > 1:
                         self._out.write(f"Deleted artifact {artifact_id}\n")
 
-        return delete_files_from_store
+        return delete_files_from_stores
 
     def _traverse_and_mark_from_artifact(
         self, artifact_id: int, marked_to_keep: set[int], visited: set[int]
