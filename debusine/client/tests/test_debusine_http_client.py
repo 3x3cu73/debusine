@@ -190,7 +190,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
-            fr"^Server \({self.api_url}\) did not return valid object$",
+            fr"^Server \({self.api_url}\) did not return valid object. Error: ",
         ):
             debusine_client._api_request("GET", "", WorkRequest)
 

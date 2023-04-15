@@ -134,7 +134,8 @@ class DebusineHttpClient:
                 return expected_class.parse_raw(response.content)
             except ValidationError as exc:
                 raise exceptions.UnexpectedResponseError(
-                    f"Server ({url}) did not return valid object"
+                    f"Server ({url}) did not return valid object. "
+                    f"Error: {str(exc)}"
                 ) from exc
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')
