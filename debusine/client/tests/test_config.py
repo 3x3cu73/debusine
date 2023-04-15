@@ -30,11 +30,11 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         configuration = ConfigParser()
         configuration['General'] = {'default-server': 'debian'}
         configuration['server:debian'] = {
-            'url': 'https://debusine.debian.org',
+            'api-url': 'https://debusine.debian.org/api',
             'token': 'the-token-for-debian',
         }
         configuration['server:kali'] = {
-            'url': 'https://debusine.kali.org',
+            'api-url': 'https://debusine.kali.org/api',
             'token': 'the-token-for-kali',
         }
 
@@ -109,7 +109,10 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             config._server_configuration(server_name),
-            {'url': server_config["url"], 'token': server_config["token"]},
+            {
+                'api-url': server_config["api-url"],
+                'token': server_config["token"],
+            },
         )
 
     def test_server_configuration_default(self):
@@ -127,7 +130,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             config_handler.server_configuration(),
             {
-                'url': default_server["url"],
+                'api-url': default_server["api-url"],
                 'token': default_server["token"],
             },
         )
@@ -146,7 +149,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             config_handler.server_configuration(),
             {
-                'url': config_server["url"],
+                'api-url': config_server["api-url"],
                 'token': config_server["token"],
             },
         )
@@ -177,7 +180,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             self.stderr.getvalue(),
             'Missing required keys in the section '
-            '[server:incomplete-server]: token, url in '
+            '[server:incomplete-server]: api-url, token in '
             f'{config._config_file_path} .\n',
         )
 

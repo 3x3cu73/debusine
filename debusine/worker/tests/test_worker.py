@@ -48,10 +48,10 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         super().setUp()
         self.worker: Optional[Worker] = None
 
-        self.debusine_url = str(self.server.make_url(''))
+        self.api_url = str(self.server.make_url('')) + "/api"
 
         self.config_temp_directory = self.create_temp_config_directory(
-            {'General': {'debusine-url': self.debusine_url}}
+            {'General': {'api-url': self.api_url}}
         )
 
         self.config = ConfigHandler(directories=[self.config_temp_directory])
@@ -180,7 +180,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         connect_request = self.server_requests[-1]
 
         self.assertEqual(registration_request.path, '/api/1.0/worker/register/')
-        self.assertEqual(connect_request.path, '/ws/1.0/worker/connect/')
+        self.assertEqual(connect_request.path, '/api/ws/1.0/worker/connect/')
 
         # Server side received expected registration data
         self.assertEqual(
@@ -214,7 +214,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker(connect=True)
         self.assertEqual(
-            self.server_latest_request.path, '/ws/1.0/worker/connect/'
+            self.server_latest_request.path, '/api/ws/1.0/worker/connect/'
         )
         self.assertTrue(self.server_latest_request.is_authenticated)
 
@@ -227,7 +227,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.setup_worker(connect=True)
 
         self.assertEqual(
-            self.server_latest_request.path, '/ws/1.0/worker/connect/'
+            self.server_latest_request.path, '/api/ws/1.0/worker/connect/'
         )
         self.assertFalse(self.server_latest_request.is_authenticated)
 
@@ -485,9 +485,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         debusine_server = mocked_configure_server_access.mock_calls[0][1][1]
         self.assertIsInstance(debusine_server, Debusine)
         self.assertEqual(debusine_server.token, self.config.token)
-        self.assertEqual(
-            debusine_server.base_api_url, self.config.debusine_url + "/api"
-        )
+        self.assertEqual(debusine_server.base_api_url, self.config.api_url)
 
         await self.assert_request_is_done(
             "PUT", r'^/api/1.0/work-request/(\d+)/completed/$'
@@ -790,14 +788,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     @unittest_run_loop
     async def test_invalid_configuration_missing_debusine_url(self):
-        """Worker() raises an exception: debusine_url is not in [General]."""
+        """Worker() raises an exception: api_url is not in [General]."""
         config_temp_directory = self.create_temp_config_directory(
             {'General': {}}
         )
         config = ConfigHandler(directories=[config_temp_directory])
 
         log_message = (
-            f'Missing required key "debusine-url" in General '
+            f'Missing required key "api-url" in General '
             f'section in the configuration file '
             f'({config.active_configuration_file})'
         )

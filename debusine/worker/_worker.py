@@ -18,7 +18,7 @@ Overview
   token: it will generate it and register with the server
   (HTTP POST to ``/api/1.0/worker/register``)
 * The client will use this token to connect to the server (WebSocket to
-  ``/ws/1.0/worker/connect``)
+  ``/api/ws/1.0/worker/connect``)
 
 Flow
 ----
@@ -34,8 +34,8 @@ Flow
      chosen config directory.
   #. The server will create a new Token and Worker in the DB via the models.
      They wouldn't be used until manual validation.
-  #. The client can then connect using WebSockets to ``/ws/1.0/worker/connect``
-     to wait for commands to execute.
+  #. The client can then connect using WebSockets to
+     ``/api/ws/1.0/worker/connect`` and wait for commands to execute.
 
 Objects documentation
 ---------------------
@@ -201,7 +201,7 @@ class Worker:
         """
         token = secrets.token_hex(32)
 
-        register_path = '/api/1.0/worker/register/'
+        register_path = '/1.0/worker/register/'
 
         data = {'token': token, 'fqdn': socket.getfqdn()}
 
@@ -242,7 +242,7 @@ class Worker:
             if result is False:
                 self._fail('Exiting...')
 
-        debusine_ws_url = self._config.debusine_url.replace('http', 'ws', 1)
+        debusine_ws_url = self._config.api_url.replace('http', 'ws', 1)
         worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
 
         @tenacity.retry(
@@ -258,7 +258,7 @@ class Worker:
                 async with self._aiohttp_client_session.ws_connect(
                     worker_connect_ws_url, headers=headers, heartbeat=60
                 ) as ws:
-                    logging.info("Connected to %s", self._config.debusine_url)
+                    logging.info("Connected to %s", self._config.api_url)
                     async for msg in ws:  # pragma: no branch
                         msg: WSMessage
                         await self._process_message(msg)
@@ -274,7 +274,7 @@ class Worker:
                     'Reason: %s. '
                     'Will try again',
                     self._config.token,
-                    self._config.debusine_url,
+                    self._config.api_url,
                     exc,
                 )
                 raise
@@ -284,7 +284,7 @@ class Worker:
             ) as exc:
                 logging.info(  # noqa: G200
                     'Error connecting to %s (%s)',
-                    self._config.debusine_url,
+                    self._config.api_url,
                     exc,
                 )
                 raise
@@ -376,7 +376,7 @@ class Worker:
     async def _request_work_request(self):
         """Request a work request and returns it."""
         work_request = await self._async_http_client.get(
-            '/api/1.0/work-request/get-next-for-worker/'
+            '/1.0/work-request/get-next-for-worker/'
         )
 
         if work_request.status == HTTPOk.status_code:
@@ -409,7 +409,7 @@ class Worker:
         return data
 
     async def _send_dynamic_metadata(self):
-        dynamic_metadata_path = '/api/1.0/worker/dynamic-metadata/'
+        dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
         metadata = {}
         metadata.update(self._system_metadata())
@@ -429,13 +429,13 @@ class Worker:
         self, work_request: WorkRequest
     ):
         update_work_completed_path = (
-            f'/api/1.0/work-request/{work_request.id}/completed/'
+            f'/1.0/work-request/{work_request.id}/completed/'
         )
 
         self._task_running = Task.class_from_name(work_request.task_name)()
 
         self._task_running.configure_server_access(
-            Debusine(self._config.debusine_url + "/api", self._config.token)
+            Debusine(self._config.api_url, self._config.token)
         )
         self._task_running.work_request = work_request.id
 

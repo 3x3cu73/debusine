@@ -32,7 +32,7 @@ class ConfigHandler(ConfigParser):
         super().__init__()
 
         self._token = None
-        self._debusine_url = None
+        self._api_url = None
 
         if directories is None:
             directories = self.default_directories
@@ -101,19 +101,19 @@ class ConfigHandler(ConfigParser):
         return self._token
 
     @property
-    def debusine_url(self):
+    def api_url(self):
         """
-        Return the value of debusine-url key in [General]. Caches it.
+        Return the value of api-url key in [General]. Caches it.
 
         :raises SystemExit: (via self._get_section_key) if
-          [General] debusine-url is not in the configuration file
+          [General] api-url is not in the configuration file
         """
-        if self._debusine_url is not None:
-            return self._debusine_url
+        if self._api_url is not None:
+            return self._api_url
 
-        self._debusine_url = self._get_section_key('General', 'debusine-url')
+        self._api_url = self._get_section_key('General', 'api-url')
 
-        return self._debusine_url
+        return self._api_url
 
     @property
     def log_file(self):
@@ -149,7 +149,7 @@ class ConfigHandler(ConfigParser):
             if required is False:
                 return None
             self._fail(
-                f'Missing required key "debusine-url" in General section '
+                f'Missing required key "api-url" in General section '
                 f'in the configuration file '
                 f'({self.active_configuration_file})'
             )
@@ -188,8 +188,8 @@ class ConfigHandler(ConfigParser):
 
     def validate_config_or_fail(self):
         """Validate the current configuration."""
-        # The properties self.debusine_url and self.token can call
+        # The properties self.api_url and self.token can call
         # self._fail if some section or key does not exist, or if the token
         # file exist but is not accessible (permissions), etc.
-        self.debusine_url
+        self.api_url
         self.token

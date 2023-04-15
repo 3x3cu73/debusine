@@ -131,7 +131,7 @@ class Cli:
 
         server_configuration = configuration.server_configuration()
         return Debusine(
-            base_api_url=server_configuration['url'],
+            base_api_url=server_configuration['api-url'],
             api_token=server_configuration['token'],
         )
 

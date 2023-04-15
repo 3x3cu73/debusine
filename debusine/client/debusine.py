@@ -44,7 +44,7 @@ class Debusine:
         """
         Initialize client.
 
-        :param base_api_url: URL for the debusine server.
+        :param base_api_url: URL for API endpoint (e.g. http://localhost/api)
         :param api_token: optional token to be used for the calls.
         """
         self.base_api_url: str = base_api_url
@@ -54,7 +54,7 @@ class Debusine:
             self.api_url, api_token
         )
 
-    def work_request_status(self, work_request_id) -> WorkRequest:
+    def work_request_status(self, work_request_id: int) -> WorkRequest:
         """
         Fetch work_request_status for work_request_id.
 

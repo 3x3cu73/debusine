@@ -15,7 +15,7 @@ from . import consumers
 
 websocket_urlpatterns = [
     path(
-        r'ws/1.0/worker/connect/',
+        r'api/ws/1.0/worker/connect/',
         consumers.WorkerConsumer.as_asgi(),
         name='ws-connect',
     )

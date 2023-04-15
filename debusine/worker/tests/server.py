@@ -34,7 +34,7 @@ class ServerConfig:
 
     # The response body when a websocket connection is established
     # If None the server does not send anything
-    # (/ws/1.0/worker/connect/)
+    # (/api/ws/1.0/worker/connect/)
     connect_response_bodies: [list] = field(default_factory=list)
 
     class GetNextForWorkerResponse(Enum):
@@ -251,7 +251,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
         debusine = web.Application()
         debusine.router.add_post('/api/1.0/worker/register/', register)
-        debusine.router.add_get('/ws/1.0/worker/connect/', connect)
+        debusine.router.add_get('/api/ws/1.0/worker/connect/', connect)
         debusine.router.add_put(
             '/api/1.0/worker/dynamic-metadata/',
             dynamic_metadata_received,

@@ -48,7 +48,7 @@ class TestDebusineAsyncHttpClient(
         url = overwrite_url or self.debusine_url
 
         config_temp_directory = self.create_temp_config_directory(
-            {'General': {'debusine-url': url}}
+            {'General': {'api-url': url}}
         )
 
         config = ConfigHandler(directories=[config_temp_directory])

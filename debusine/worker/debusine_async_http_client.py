@@ -34,7 +34,7 @@ class DebusineAsyncHttpClient:
         """
         Make a POST request.
 
-        :param path: used to create the URL (from config.debusine_url + path).
+        :param path: used to create the URL (from config.api_url + path).
         :param json: body of the request.
         """
         return self._make_http_request('POST', path, json=json)
@@ -43,7 +43,7 @@ class DebusineAsyncHttpClient:
         """
         Make a PUT request.
 
-        :param path: used to create the URL (from config.debusine_url + path).
+        :param path: used to create the URL (from config.api_url + path).
         :param json: body of the request.
         """
         return self._make_http_request('PUT', path, json=json)
@@ -77,7 +77,7 @@ class DebusineAsyncHttpClient:
         if self._config.token is not None:
             headers['token'] = self._config.token
 
-        url = f'{self._config.debusine_url}{path}'
+        url = f'{self._config.api_url}{path}'
 
         self._logging.debug(
             "HTTP %s to the server: URL: %s args: %s kwargs: %s",

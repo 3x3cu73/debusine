@@ -27,7 +27,7 @@ the steps below to finalize the set-up.
        $ sudo cp /usr/share/doc/debusine-worker/examples/config.ini /etc/debusine/worker/
        $ sudo editor /etc/debusine/worker/config.ini
 
-     Change the ``debusine-url`` in the configuration file as needed.
+     Change the ``api-url`` in the configuration file as needed.
 
   #. Add the user debusine-worker to the group, ``sbuild``:
 

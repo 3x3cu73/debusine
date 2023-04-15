@@ -61,7 +61,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             config_handler = ConfigHandler(directories=[config_dir])
 
             log_message = (
-                'Missing required key "debusine-url" in General section in '
+                'Missing required key "api-url" in General section in '
                 f'the configuration file ({config_dir}/config.ini)'
             )
 
@@ -326,7 +326,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
 
     def test_validate_config_or_fail(self):
         """
-        validate_config_or_fail() access Config.debusine_url and .token.
+        validate_config_or_fail() access Config.api_url and .token.
 
         There are separate tests for the behaviour accessing the properties
         (to call Config._fail). Not re-implemented in this test to avoid
@@ -336,7 +336,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             config = ConfigHandler(directories=[temp_directory])
 
             mocked_token = self._mock_config_handle_property('token')
-            debusine_url = self._mock_config_handle_property('debusine_url')
+            debusine_url = self._mock_config_handle_property('api_url')
 
             config.validate_config_or_fail()
 

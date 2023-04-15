@@ -106,7 +106,7 @@ class ConfigHandler(ConfigParser):
         self, server_configuration, server_section_name
     ):
         """Check keys for server_section_name. Aborts if there are errors."""
-        keys = ('url', 'token')
+        keys = ('api-url', 'token')
 
         missing_keys = keys - server_configuration.keys()
 

@@ -32,7 +32,7 @@ class DebusineServer:
         """
 
         def is_ready():
-            """Return True if {self._debusine_url}/admin/ is available."""
+            """Return True if {self._api_url}/admin/ is available."""
             response = requests.get(f'{Configuration.BASE_URL}/admin/')
             return response.status_code < 400
 

@@ -86,7 +86,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
         return worker
 
     async def connect(self, *, token_key):
-        """Return WebsocketCommunicator to ws/1.0/worker/connect/."""
+        """Return WebsocketCommunicator to api/ws/1.0/worker/connect/."""
         headers = [(b'User-Agent', b'A user agent')]
 
         if token_key:
@@ -94,7 +94,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
         communicator = WebsocketCommunicator(
             consumers.WorkerConsumer.as_asgi(),
-            'ws/1.0/worker/connect/',
+            'api/ws/1.0/worker/connect/',
             headers=headers,
         )
 

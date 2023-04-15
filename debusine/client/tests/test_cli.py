@@ -39,11 +39,11 @@ class BaseCliTests(TestCase):
     def setUp(self):
         """Configure test object."""
         debian_server = {
-            'url': 'https://debusine.debian.org',
+            'api-url': 'https://debusine.debian.org/api',
             'token': 'token-for-debian',
         }
         kali_server = {
-            'url': 'https://debusine.kali.org',
+            'api-url': 'https://debusine.kali.org/api',
             'token': 'token-for-kali',
         }
 
@@ -177,7 +177,7 @@ class CliTests(TestHelpersMixin, BaseCliTests):
 
         debusine = cli._build_debusine_object()
 
-        self.assertEqual(debusine.base_api_url, server_config['url'])
+        self.assertEqual(debusine.base_api_url, server_config['api-url'])
         self.assertEqual(debusine.token, server_config['token'])
 
     def test_use_default_server(self):
@@ -363,7 +363,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         """
         mocked_create_artifact.assert_called_once()
 
-        server_url = self.servers[self.default_server]["url"]
+        server_url = self.servers[self.default_server]["api-url"]
 
         expected = yaml.safe_dump(
             {
@@ -812,7 +812,7 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
             {
                 'result': 'success',
                 'message': 'Work request registered on '
-                f'https://debusine.debian.org with id {work_request_id}.',
+                f'https://debusine.debian.org/api with id {work_request_id}.',
                 'work_request_id': work_request_id,
             },
             sort_keys=False,
