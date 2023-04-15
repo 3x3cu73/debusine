@@ -370,10 +370,12 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                         version=dsc["Version"],
                     ),
                     workspace=Sbuild._workspace,
+                    work_request=None,
                 ),
                 call(
                     ChangesFileForBinaryUpload.create(file=changes_file),
                     workspace=Sbuild._workspace,
+                    work_request=None,
                 ),
             ]
         )
@@ -387,6 +389,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         # Add log.build file
         dsc = self.write_dsc_file(temp_directory / "hello.dsc")
         (log_file := temp_directory / "log.build").write_text("log file")
+
+        self.task.work_request = 5
 
         self.task.upload_artifacts(temp_directory, build_success=False)
 
@@ -403,6 +407,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                         version=dsc["Version"],
                     ),
                     workspace=Sbuild._workspace,
+                    work_request=self.task.work_request,
                 )
             ]
         )
@@ -487,6 +492,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         # Add two files: BinaryPackagesLocalArtifact is uploaded with them
         (temp_directory / "hello_amd64.deb").write_text("deb")
         (temp_directory / "hello_amd64.udeb").write_text("udeb")
+
+        self.task.work_request = 8
+
         self.task.upload_artifacts(temp_directory, build_success=True)
 
         workspace = Sbuild._workspace
@@ -499,10 +507,12 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                     version=dsc_data["Version"],
                 ),
                 workspace=workspace,
+                work_request=self.task.work_request,
             ),
             call(
                 ChangesFileForBinaryUpload.create(file=changes_file),
                 workspace=workspace,
+                work_request=self.task.work_request,
             ),
             call(
                 Sbuild._create_binary_package_local_artifact(
@@ -511,6 +521,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                     suffixes=[".deb", ".udeb"],
                 ),
                 workspace=workspace,
+                work_request=self.task.work_request,
             ),
         ]
         self.assertEqual(

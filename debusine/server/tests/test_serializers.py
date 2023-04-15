@@ -28,7 +28,7 @@ from debusine.server.serializers import (
 from debusine.test import TestHelpersMixin
 
 
-class WorkRequestSerializerTests(TestCase):
+class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestSerializer."""
 
     def setUp(self):
@@ -37,7 +37,7 @@ class WorkRequestSerializerTests(TestCase):
 
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
 
-        self.work_request = WorkRequest(
+        self.work_request = WorkRequest.objects.create(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
             completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
             status=WorkRequest.Statuses.COMPLETED,
@@ -54,17 +54,27 @@ class WorkRequestSerializerTests(TestCase):
         self.assertCountEqual(
             self.work_request_serializer.data.keys(),
             {
-                'id',
-                'status',
-                'worker',
-                'created_at',
-                'started_at',
+                'artifacts',
                 'completed_at',
+                'created_at',
                 'duration',
-                'task_name',
-                'task_data',
+                'id',
                 'result',
+                'started_at',
+                'status',
+                'task_data',
+                'task_name',
+                'worker',
             },
+        )
+
+    def test_serialize_include_artifact_ids_created_by_work_request(self):
+        """Assert serialized WorkRequest include artifact ids created by it."""
+        artifact_1, _ = self.create_artifact(work_request=self.work_request)
+        artifact_2, _ = self.create_artifact(work_request=self.work_request)
+        serialized = self.work_request_serializer.data
+        self.assertEqual(
+            serialized["artifacts"], sorted([artifact_1.id, artifact_2.id])
         )
 
     def assert_is_valid(
@@ -207,6 +217,7 @@ class ArtifactSerializerTests(TestCase):
         serialized_artifact = {
             "category": category,
             "workspace": "test",
+            "work_request": 5,
             "files": {"AUTHORS": serialized_file()},
             "data": {"key1": "value1", "key2": "value2"},
         }
@@ -216,6 +227,35 @@ class ArtifactSerializerTests(TestCase):
         self.assertEqual(
             artifact_serializer.validated_data, serialized_artifact
         )
+
+    def test_is_valid_true_no_work_request(self):
+        """Test Artifact serializer (valid data) with no work_request."""
+        category = "artifact-test"
+
+        serialized_artifact = {
+            "category": category,
+            "workspace": "test",
+            "files": {"AUTHORS": serialized_file()},
+            "data": {"key1": "value1", "key2": "value2"},
+        }
+        artifact_serializer = ArtifactSerializer(data=serialized_artifact)
+        self.assertTrue(artifact_serializer.is_valid())
+        self.assertNotIn("work_space", artifact_serializer.validated_data)
+
+    def test_is_valid_true_work_request_is_none(self):
+        """Test Artifact serializer (valid data) with work_request=None."""
+        category = "artifact-test"
+
+        serialized_artifact = {
+            "category": category,
+            "workspace": "test",
+            "files": {"AUTHORS": serialized_file()},
+            "data": {"key1": "value1", "key2": "value2"},
+            "work_request": None,
+        }
+        artifact_serializer = ArtifactSerializer(data=serialized_artifact)
+        self.assertTrue(artifact_serializer.is_valid())
+        self.assertNotIn("work_space", artifact_serializer.validated_data)
 
 
 class ArtifactInformationSerializerTests(TestHelpersMixin, TestCase):

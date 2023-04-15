@@ -18,6 +18,8 @@ from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 class WorkRequestSerializer(serializers.ModelSerializer):
     """Serializer of a WorkRequest."""
 
+    artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
+
     def __init__(self, *args, **kwargs):
         """
         Initialize object.
@@ -27,6 +29,16 @@ class WorkRequestSerializer(serializers.ModelSerializer):
         """
         self._only_fields = kwargs.pop('only_fields', None)
         super().__init__(*args, **kwargs)
+
+    def artifacts_for_work_request(
+        self, work_request: WorkRequest
+    ) -> list[int]:
+        """Return list of artifact ids created by this work request."""
+        return list(
+            work_request.artifact_set.all()
+            .order_by("id")
+            .values_list("id", flat=True)
+        )
 
     def validate(self, data):
         """
@@ -61,6 +73,7 @@ class WorkRequestSerializer(serializers.ModelSerializer):
             'task_data',
             'status',
             'result',
+            'artifacts',
         ]
 
 
@@ -98,6 +111,7 @@ class ArtifactSerializer(serializers.Serializer):
     workspace = serializers.CharField(max_length=255)
     files = serializers.DictField(child=FileSerializer())
     data = serializers.DictField()
+    work_request = serializers.IntegerField(allow_null=True, required=False)
 
 
 class ArtifactInformationSerializer(serializers.ModelSerializer):

@@ -23,6 +23,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileStore,
     Token,
+    WorkRequest,
     Workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -90,6 +91,7 @@ class _DatabaseHelpersMixin:
         files_size: int = 100,
         *,
         expire_at: Optional[datetime] = None,
+        work_request: Optional[WorkRequest] = None,
         create_files: bool = False,
         skip_add_files_in_store: bool = False,
     ) -> tuple[Artifact, dict[str, bytes]]:
@@ -99,6 +101,7 @@ class _DatabaseHelpersMixin:
         :param paths: list of paths to create (will contain random data)
         :param files_size: size of the test data
         :param expire_at: set expire_at field
+        :param work_request: work request that created this artifact
         :param create_files: create a file and add it into the LocalFileStore
         :param skip_add_files_in_store: do not add the files in the store
           (only create the File object in the database)
@@ -114,7 +117,10 @@ class _DatabaseHelpersMixin:
 
         workspace = Workspace.objects.get(name="System")
         artifact = Artifact.objects.create(
-            category="test", workspace=workspace, expire_at=expire_at
+            category="test",
+            workspace=workspace,
+            expire_at=expire_at,
+            created_by_work_request=work_request,
         )
 
         data_gen = data_generator(files_size)

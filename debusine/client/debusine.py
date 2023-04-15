@@ -90,13 +90,19 @@ class Debusine:
         )
 
     def artifact_create(
-        self, artifact: LocalArtifact, *, workspace: str
+        self,
+        artifact: LocalArtifact,
+        *,
+        workspace: str,
+        work_request: Optional[int] = None,
     ) -> ArtifactResponse:
         """Create artifact in the debusine server."""
         return self._debusine_http_client.post(
             "/artifact/",
             ArtifactResponse,
-            data=artifact.serialize_for_create_artifact(workspace=workspace),
+            data=artifact.serialize_for_create_artifact(
+                workspace=workspace, work_request=work_request
+            ),
         )
 
     def _url_for_file_in_artifact(
@@ -141,11 +147,15 @@ class Debusine:
             file_uploader.upload(local_path, url)
 
     def upload_artifact(
-        self, local_artifact: LocalArtifact, *, workspace: str
+        self,
+        local_artifact: LocalArtifact,
+        *,
+        workspace: str,
+        work_request: Optional[int],
     ) -> RemoteArtifact:
         """Upload (create and upload files) the local_artifact to the server."""
         artifact_response = self.artifact_create(
-            local_artifact, workspace=workspace
+            local_artifact, workspace=workspace, work_request=work_request
         )
 
         files_to_upload: dict[str, Path] = {}

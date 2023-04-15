@@ -94,6 +94,8 @@ class Task:
         # stopped if it is already running
         self._aborted = False
 
+        self.work_request: Optional[int] = None
+
         self.debusine: Optional[Debusine] = None
 
     def configure_server_access(self, debusine: Debusine):

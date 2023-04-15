@@ -218,7 +218,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             utils.find_file_suffixes(temporary_directory, [suffix])
 
     def test_serialize_for_create(self):
-        """serialize_for_create() return expected dictionary."""
+        """serialize_for_create_artifact return the expected dictionary."""
         workspace = "workspace"
         self.assertEqual(
             self.local_artifact.serialize_for_create_artifact(
@@ -229,8 +229,20 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
                 "data": self.data,
                 "files": self.files,
                 "workspace": workspace,
+                "work_request": None,
             },
         )
+
+    def test_serialize_for_create_with_work_request(self):
+        """serialize_for_create_artifact include the work_request."""
+        workspace = "workspace"
+        work_request = 5
+
+        serialized = self.local_artifact.serialize_for_create_artifact(
+            workspace=workspace, work_request=work_request
+        )
+
+        self.assertEqual(serialized["work_request"], work_request)
 
 
 class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):

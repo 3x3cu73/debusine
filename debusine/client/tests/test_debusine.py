@@ -135,6 +135,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         files = self.files_for_artifact()
 
         workspace = "test"
+        work_request = 5
 
         create_artifact_response = ArtifactResponse(
             id=2,
@@ -155,7 +156,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         actual_artifact_response = self.debusine.artifact_create(
-            artifact_to_post, workspace=workspace
+            artifact_to_post, workspace=workspace, work_request=work_request
         )
 
         self.assertEqual(actual_artifact_response, create_artifact_response)
@@ -164,7 +165,9 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
-            artifact_to_post.serialize_for_create_artifact(workspace=workspace),
+            artifact_to_post.serialize_for_create_artifact(
+                workspace=workspace, work_request=work_request
+            ),
         )
 
     @responses.activate
@@ -224,6 +227,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         """upload_artifact() uploads the artifact and associated files."""
         category = "test"
         workspace = "System"
+        work_request = 6
 
         data = {"a": "b"}
         filename = "README.txt"
@@ -257,7 +261,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             f"{self.debusine.api_url}/artifact/{remote_id}/files/{filename}/",
         )
         remote_artifact = self.debusine.upload_artifact(
-            local_artifact, workspace=workspace
+            local_artifact, workspace=workspace, work_request=work_request
         )
         self.assertEqual(
             remote_artifact,

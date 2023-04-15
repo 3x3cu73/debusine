@@ -97,7 +97,9 @@ class LocalArtifact(StrictBaseModel):
 
         self.files[path_in_artifact] = file_absolute
 
-    def serialize_for_create_artifact(self, *, workspace: str) -> dict:
+    def serialize_for_create_artifact(
+        self, *, workspace: str, work_request: Optional[int] = None
+    ) -> dict:
         """Return dictionary to be used by the API to create an artifact."""
         files: [str, FileModel] = {}
         for artifact_path, local_path in self.files.items():
@@ -108,6 +110,7 @@ class LocalArtifact(StrictBaseModel):
             category=self.category,
             files=files,
             data=self.data,
+            work_request=work_request,
         ).dict()
 
     @classmethod

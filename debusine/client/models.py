@@ -41,6 +41,7 @@ class WorkRequest(StrictBaseModel):
     worker: int = None
     task_name: str = None
     task_data: dict = None
+    artifacts: list[int] = None
 
     def __str__(self):
         """Return representation of the object."""
@@ -74,6 +75,7 @@ class ArtifactCreateRequest(StrictBaseModel):
     workspace: Optional[str] = None
     files: FilesType = {}
     data: dict = {}
+    work_request: Optional[int] = None
 
 
 class ArtifactResponse(StrictBaseModel):

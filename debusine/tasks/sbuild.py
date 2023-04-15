@@ -240,7 +240,9 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             file=utils.find_file_suffixes(build_directory, [".build"]),
         )
         return self.debusine.upload_artifact(
-            package_build_log, workspace=self._workspace
+            package_build_log,
+            workspace=self._workspace,
+            work_request=self.work_request,
         )
 
     def _upload_changes_file_for_binary_upload(
@@ -252,7 +254,9 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             file=changes_path,
         )
         return self.debusine.upload_artifact(
-            artifact_binary_upload, workspace=self._workspace
+            artifact_binary_upload,
+            workspace=self._workspace,
+            work_request=self.work_request,
         )
 
     @staticmethod
@@ -299,7 +303,9 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             if package.files:
                 remote_artifacts.append(
                     self.debusine.upload_artifact(
-                        package, workspace=self._workspace
+                        package,
+                        workspace=self._workspace,
+                        work_request=self.work_request,
                     )
                 )
 

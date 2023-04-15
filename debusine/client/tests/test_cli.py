@@ -893,6 +893,7 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
                 'worker': None,
                 'task_name': work_request_config['task_name'],
                 'task_data': work_request_config['task_data'],
+                "artifacts": None,
             },
             sort_keys=False,
         )

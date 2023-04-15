@@ -437,6 +437,7 @@ class Worker:
         self._task_running.configure_server_access(
             Debusine(self._config.debusine_url + "/api", self._config.token)
         )
+        self._task_running.work_request = work_request.id
 
         try:
             self._task_running.configure(work_request.task_data)

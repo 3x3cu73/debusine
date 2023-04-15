@@ -1014,6 +1014,9 @@ class ArtifactTests(TestCase):
         # By default the artifacts do not expire
         self.assertIsNone(artifact.expire_at)
 
+        # By default the created_by_work_request is None
+        self.assertIsNone(artifact.created_by_work_request)
+
     def test_expired(self):
         """Test Artifact.expired() method."""
         artifact = Artifact()

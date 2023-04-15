@@ -209,10 +209,10 @@ class _BaseTestHelpersMixin:
 
     def assertResponseProblem(
         self,
-        response,
-        title,
-        detail_pattern=None,
-        status_code=requests.codes.bad_request,
+        response: "ProblemResponse",  # noqa: F821
+        title: str,
+        detail_pattern: str = None,
+        status_code: int = requests.codes.bad_request,
     ):
         """
         Assert that response is a valid application/problem+json.
@@ -220,6 +220,7 @@ class _BaseTestHelpersMixin:
         Assert that the content_type is application/problem+json and the
         title exist and matches title.
 
+        :param response: response that it is asserting
         :param status_code: assert response.status_code == status_code
         :param title: exact match with response.data["title"]
         :param detail_pattern: if not None: assertRegex with

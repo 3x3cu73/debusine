@@ -400,10 +400,30 @@ class ArtifactView(views.APIView):
                 f'Workspace "{workspace_name}" cannot be found'
             )
 
+        work_request_id = artifact_deserialized.validated_data.get(
+            "work_request"
+        )
+
+        if work_request_id is not None:
+            if not IsWorkerAuthenticated().has_permission(request, self):
+                return ProblemResponse(
+                    "work_request field can only be used by a request with a "
+                    "token from a Worker",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+            try:
+                WorkRequest.objects.get(id=work_request_id)
+            except WorkRequest.DoesNotExist:
+                return ProblemResponse(
+                    f"WorkRequest {work_request_id} does not exist"
+                )
+
         artifact = Artifact.objects.create(
             category=artifact_deserialized["category"].value,
             workspace=workspace,
             data=artifact_deserialized["data"].value,
+            created_by_work_request_id=work_request_id,
         )
 
         for path, file_deserialized in artifact_deserialized[

@@ -148,6 +148,12 @@ class WorkRequestMixin:
                 return None
             return ts.isoformat().replace("+00:00", "Z")
 
+        artifact_ids = list(
+            work_request.artifact_set.all()
+            .order_by("id")
+            .values_list("id", flat=True)
+        )
+
         self.assertEqual(
             response.json(),
             {
@@ -161,6 +167,7 @@ class WorkRequestMixin:
                 'task_data': work_request.task_data,
                 'status': work_request.status,
                 'result': work_request.result,
+                'artifacts': artifact_ids,
             },
         )
 
@@ -633,7 +640,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         shutil.rmtree(settings.DEBUSINE_STORE_DIRECTORY, ignore_errors=True)
         Path(settings.DEBUSINE_STORE_DIRECTORY).mkdir()
 
-    def create_file(self, hash_digest: bin, size: int) -> File:
+    @staticmethod
+    def create_file(hash_digest: bin, size: int) -> File:
         """Create new file with hash_digest and size."""
         fileobj = File()
         fileobj.hash_digest = hash_digest
@@ -741,9 +749,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        self.assertEqual(Artifact.objects.all().count(), 1)
-
-        artifact = Artifact.objects.all().first()
+        response_json = response.json()
+        artifact = Artifact.objects.get(id=response_json["id"])
 
         # Assert created artifact is as expected
         self.assertEqual(artifact.category, artifact_serialized["category"])
@@ -751,6 +758,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             artifact.workspace.name, artifact_serialized["workspace"]
         )
         self.assertEqual(artifact.data, artifact_serialized["data"])
+        self.assertIsNone(artifact.created_by_work_request)
 
         # expected_files_to_upload:
         # "AUTHORS" file was already available in the debusine server, it does
@@ -768,7 +776,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
         expected_files_to_upload = ["src/dd.c", "src/seq.c"]
         self.assertEqual(
-            response.json(),
+            response_json,
             {
                 "id": artifact.id,
                 "workspace": self.default_workspace_name,
@@ -821,6 +829,101 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             # DEBUSINE_UPLOAD_DIRECTORY. Only for the empty file because
             # ArtifactView.post() created the file only for the empty one
             file_upload.delete()
+
+    def _artifact_as_dict(self, work_request_id: int) -> dict[str, any]:
+        return {
+            "workspace": self.default_workspace_name,
+            "category": "testing",
+            "files": {},
+            "work_request": work_request_id,
+            "data": {},
+        }
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True, ALLOWED_HOSTS=["*"])
+    def test_create_artifact_created_by_work_request(self):
+        """Request include a work request id. Artifact get created with it."""
+        work_request = WorkRequest.objects.create()
+
+        # Associated a Worker to the token
+        Worker.objects.create_with_fqdn("worker.lan", self.token)
+
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=self._artifact_as_dict(work_request.id),
+            HTTP_TOKEN=self.token.key,
+            HTTP_HOST="example.com",
+            content_type="application/json",
+        )
+
+        artifact = Artifact.objects.get(id=response.json()["id"])
+
+        self.assertEqual(artifact.created_by_work_request, work_request)
+
+    def test_create_artifact_created_by_work_request_no_permissions(self):
+        """
+        Request is client authenticated (not worker). Invalid permission.
+
+        Only workers can set the Artifact.created_by_work_request().
+        """
+        work_request = WorkRequest.objects.create()
+
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=self._artifact_as_dict(work_request.id),
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            "work_request field can only be used by a request "
+            "with a token from a Worker",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+        # No artifact is created
+        self.assertEqual(Artifact.objects.count(), 0)
+
+    def test_create_artifact_created_by_work_request_not_found(self):
+        """
+        Request include a non-existing work request id.
+
+        Assert that the view return HTTP 400 error.
+        """
+        # Associated a Worker to the token
+        Worker.objects.create_with_fqdn("worker.lan", self.token)
+        work_request_id = -1
+
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=self._artifact_as_dict(work_request_id),
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+        )
+        self.assertResponseProblem(
+            response, f"WorkRequest {work_request_id} does not exist"
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_no_work_request(self):
+        """Assert artifact is created without a work request relation."""
+        artifact_serialized = {
+            "workspace": self.default_workspace_name,
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+        response = self.client.post(
+            reverse("api:artifact-create"),
+            data=artifact_serialized,
+            HTTP_TOKEN=self.token.key,
+            HTTP_HOST="example.com",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        artifact = Artifact.objects.get(id=response.data["id"])
+        self.assertIsNone(artifact.created_by_work_request)
 
     def test_create_artifact_response_cannot_be_serialized(self):
         """Response for create artifact cannot be returned: HTTP 400."""
