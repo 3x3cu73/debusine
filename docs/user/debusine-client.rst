@@ -113,6 +113,94 @@ To submit a work request:
      or ``failure``.
 
 
+.. _creating-an-artifact:
+Creating an artifact
+--------------------
+
+To create an artifact for the category ``Test`` uploading ``FILE1`` and ``FILE2``:
+
+.. code-block:: console
+
+ $ debusine create-artifact Test --workspace System --upload FILE1 FILE2
+ result: success
+ message: New artifact created in http://localhost:8011/api in workspace System with id 61.
+ artifact_id: 61
+ files_to_upload: 2
+
+The artifact is creating and the file are uploaded automatically.
+
+Check the documentation for the create-artifact regarding uploading multiple
+files, files relative to a directory, etc. using:
+
+.. code-block:: console
+
+ $ debusine create-artifact --help
+
+
+The artifact can be downloaded via:
+
+.. code-block:: console
+
+ $ debusine download-artifact ARTIFACT_ID
+
+.. _creating-work-request-using-an-artifact:
+Creating an sbuild work-request using an artifact
+-------------------------------------------------
+
+In the example above sbuild downloaded the .dsc file.
+
+In this section debusine will download the artifact and sbuild will use
+the .dsc (and other required files) from the artifact.
+
+#. Prepare a directory with the relevant files
+
+   .. code-block:: console
+
+    $ mkdir temp_directory/
+    $ cd temp_directory/
+    $ wget http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc \
+           http://deb.debian.org/debian/pool/main/h/hello/hello_2.10.orig.tar.gz \
+           http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.debian.tar.xz
+
+#. Create the artifact
+
+   .. code-block:: console
+
+    $ debusine create-artifact Test --workspace System --upload *
+    result: success
+    message: New artifact created in http://localhost:8011/api in workspace System with id 62.
+    artifact_id: 62
+    files_to_upload: 3
+
+#. Create the file indicating the artifact_id that is going to be used:
+
+   .. code-block:: console
+
+    $ cat > work-request-hello.debusine << END
+    build_components:
+    - any
+    - all
+    distribution: stable
+    host_architecture: amd64
+    input:
+      artifact_id: 62
+    END
+
+#. Create the work-request
+
+   .. code-block:: console
+
+    $ debusine create-work-request sbuild < work-request-hello.debusine
+    result: success
+    message: Work request registered on http://localhost:8011/api with id 53.
+    work_request_id: 53
+
+#. Check the status:
+
+   .. code-block:: console
+
+    $ debusine work-request-status 53
+
 Output of the ``debusine`` command
 ----------------------------------
 If the ``debusine`` command succeeds, it prints relevant information to the
