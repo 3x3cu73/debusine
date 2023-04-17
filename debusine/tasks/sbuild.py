@@ -77,8 +77,6 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         "required": ["input", "distribution", "host_architecture"],
     }
 
-    _workspace = "System"
-
     def __init__(self):
         """Initialize the sbuild task."""
         super().__init__()
@@ -92,6 +90,11 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         # if Task downloads a source artifact: the id of the source artifact
         # (task might use source_package_url or artifact_id)
         self._source_artifact_id: Optional[int] = None
+
+        # Workspace is used when uploading artifacts.
+        # If Sbuild.input is artifact_id: self._workspace will be changed
+        # to the workspace of the input artifact.
+        self._workspace: str = "System"
 
     @property
     def chroot_name(self) -> str:
@@ -351,6 +354,8 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         - download the artifact
         - set self._sbuild_package to the .dsc file in the artifact
         - set self.source_artifact_id to the artifact_id
+        - set self._workspace to the artifact's workspace. When creating
+        new artifacts they will be created in this workspace
         """
         data_input = self.data["input"]
 
@@ -358,12 +363,13 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             self._sbuild_package = url
         else:
             self._source_artifact_id = data_input["artifact_id"]
-            self.debusine.download_artifact(
+            artifact_response = self.debusine.download_artifact(
                 self._source_artifact_id, build_directory
             )
             self._sbuild_package = utils.find_file_suffixes(
                 build_directory, [".dsc"]
             ).as_posix()
+            self._workspace = artifact_response.workspace
 
     def upload_artifacts(self, build_directory: Path, *, build_success: bool):
         """

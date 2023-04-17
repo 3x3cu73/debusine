@@ -20,7 +20,7 @@ from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
 )
-from debusine.client.models import RemoteArtifact
+from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks._task import TaskMissingFilesError
 from debusine.tasks._task_mixins import FetchBuildUploadMixin
@@ -369,12 +369,12 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                         source=dsc["Source"],
                         version=dsc["Version"],
                     ),
-                    workspace=Sbuild._workspace,
+                    workspace=self.task._workspace,
                     work_request=None,
                 ),
                 call(
                     ChangesFileForBinaryUpload.create(file=changes_file),
-                    workspace=Sbuild._workspace,
+                    workspace=self.task._workspace,
                     work_request=None,
                 ),
             ]
@@ -406,7 +406,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                         source=dsc["Source"],
                         version=dsc["Version"],
                     ),
-                    workspace=Sbuild._workspace,
+                    workspace=self.task._workspace,
                     work_request=self.task.work_request,
                 )
             ]
@@ -421,17 +421,23 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         download_artifact_mock = self.patch_sbuild_debusine().download_artifact
 
-        download_artifact_mock.side_effect = (
-            lambda artifact_id, filename: self.write_dsc_file(  # noqa: U100
-                dsc_file
+        workspace_download_artifact = "debusine-test"
+
+        def download_artifact(artifact_id, filename):  # noqa: U100
+            """Write the dsc file and return ArtifactResponse."""
+            self.write_dsc_file(dsc_file)
+            return ArtifactResponse(
+                id=17,
+                workspace=workspace_download_artifact,
+                download_tar_gz_url="https://example.com/download/artifact/17",
+                files_to_upload=[],
             )
-        )
+
+        download_artifact_mock.side_effect = download_artifact
 
         self.task.fetch(build_directory)
 
         self.assertEqual(self.task._sbuild_package, dsc_file.as_posix())
-
-        self.assertEqual(self.task._source_artifact_id, artifact_id)
 
         self.assertEqual(self.task._source_artifact_id, artifact_id)
 
@@ -497,7 +503,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.task.upload_artifacts(temp_directory, build_success=True)
 
-        workspace = Sbuild._workspace
+        workspace = self.task._workspace
 
         expected_upload_artifact_calls = [
             call(

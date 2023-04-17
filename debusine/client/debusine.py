@@ -203,7 +203,9 @@ class Debusine:
         # mocking when stream=True)
         return requests.get(url, headers=headers, stream=True).raw
 
-    def download_artifact(self, artifact_id: int, destination: Path):
+    def download_artifact(
+        self, artifact_id: int, destination: Path
+    ) -> ArtifactResponse:
         """Download artifact_id into destination directory."""
         # Accept-Encoding: None: debusine is downloading a .tar.gz: no need
         # to gzip/deflate before sending it. Also: the implementation is
@@ -241,3 +243,5 @@ class Debusine:
                     f"Error untarring {url}. "
                     f"Returncode: {returncode} stderr:\n{stderr_contents}"
                 )
+
+        return artifact
