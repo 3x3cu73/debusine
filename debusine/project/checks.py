@@ -9,9 +9,12 @@
 """Debusine checks using Django checks framework."""
 import getpass
 import pathlib
+import sys
 
 from django.conf import settings
 from django.core.checks import Error, register
+from django.db import connections
+from django.db.migrations.loader import MigrationLoader
 
 
 def _check_directories_owners(setting_names, *, missing_ok):
@@ -99,3 +102,39 @@ def disable_automatic_scheduling_false_in_production(
         ]
 
     return []
+
+
+@register()
+def all_migrations_applied(app_configs, **kwargs):  # noqa: U100
+    """
+    Check that all migrations have been applied.
+
+    Avoid checking if any migration related command is being ran
+    """
+    if sys.argv[1] in (
+        "makemigrations",
+        "migrate",
+        "showmigrations",
+        "sqlmigrate",
+        "squashmigrations",
+    ):
+        return []
+
+    loader = MigrationLoader(connection=connections["default"], load=True)
+
+    applied_migrations = loader.applied_migrations.keys()
+    disk_migrations = loader.graph.nodes.keys()
+
+    to_apply_migrations = sorted(disk_migrations - applied_migrations)
+
+    errors = []
+
+    for migration in to_apply_migrations:
+        errors.append(
+            Error(
+                f"Non-applied migration: {migration[0]} {migration[1]}",
+                hint='Run "debusine-admin migrate"',
+            )
+        )
+
+    return errors

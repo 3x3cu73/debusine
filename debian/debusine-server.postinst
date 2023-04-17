@@ -3,13 +3,13 @@
 set -e
 
 case "$1" in
-    configure)
-    	user="debusine-server"
+	configure)
+	user="debusine-server"
 	group="$user"
 
-    	# Create the home directory
-    	home="/var/lib/debusine/server"
-        adduser --quiet \
+	# Create the home directory
+	home="/var/lib/debusine/server"
+	adduser --quiet \
 		--system \
 		--group \
 		--gecos "Debusine Server System user" \
@@ -32,7 +32,14 @@ case "$1" in
 	fi
 
 	# Collect the static files
-	runuser -u "$user" -- debusine-admin collectstatic -v 0 --noinput
+	runuser -u "$user" -- debusine-admin collectstatic -v 0 --no-input
+
+	# Apply the migrations only on package upgrade.
+	# If the package is being installed for first time: the documentation explains
+	# how to setup the database connection and run the migrations
+	if [ -n "$2" ]; then
+		runuser -u "$user" -- debusine-admin migrate --no-color --no-input -v 0 2> /dev/null || echo "Error applying migrations. Check the documentation"
+	fi
     ;;
 esac
 

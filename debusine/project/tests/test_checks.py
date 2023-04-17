@@ -8,10 +8,14 @@
 #  contained in the LICENSE file.
 """Unit tests for Debusine checks."""
 import getpass
+import os
+import sys
+from pathlib import Path
 from unittest import mock
 
 from django.conf import settings
 from django.core.checks import Error
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from debusine.project import checks
@@ -288,4 +292,84 @@ class ChecksTests(TestHelpersMixin, TestCase):
                         app_configs=None
                     ),
                     param["result"],
+                )
+
+    def test_all_migrations_applied(self):
+        """all_migrations_applied() do not return any error."""
+        self.assertEqual(checks.all_migrations_applied(app_configs=None), [])
+
+    def _create_empty_migration(self, app_name: str) -> str:
+        """Create empty migration file, return name of the migration."""
+        temp_migration_name = "debusine_test_temporary_migration"
+        call_command(
+            "makemigrations", app_name, name=temp_migration_name, empty=True
+        )
+
+        migration_files = list(
+            Path(f"debusine/{app_name}/migrations").glob(
+                f"*_{temp_migration_name}.py"
+            )
+        )
+
+        # Expect only one file with this wildcard
+        self.assertEqual(len(migration_files), 1)
+
+        migration_file = migration_files[0]
+
+        self.addCleanup(migration_file.unlink)
+
+        return migration_file.stem
+
+    def test_all_migrations_applied_return_error(self):
+        """all_migrations_applied() return a non-applied migration."""
+        # Create and apply a temporary migration
+        if "AUTOPKGTEST_TMP" in os.environ:
+            self.skipTest("Cannot create migration if running in autopkgtest")
+
+        app_name = "db"
+        migration_name = self._create_empty_migration(app_name)
+
+        expected_error = Error(
+            f"Non-applied migration: {app_name} {migration_name}",
+            hint='Run "debusine-admin migrate"',
+        )
+
+        self.assertEqual(
+            checks.all_migrations_applied(app_configs=None), [expected_error]
+        )
+
+    def test_all_migrations_applied_return_no_error_migrate_command(self):
+        """
+        all_migrations_applied() do not return error.
+
+        There is a pending migration but a command "migration related" was
+        used. E.g. the sysadmin / developer want to apply the migration.
+
+        """
+        if "AUTOPKGTEST_TMP" in os.environ:
+            self.skipTest("Cannot create migration if running in autopkgtest")
+
+        app_name = "db"
+        self._create_empty_migration(app_name)
+
+        orig_sys = sys.argv[:]
+
+        def restore_sysv():
+            sys.argv = orig_sys
+
+        # During the execution of the test sys.argv is modified.
+        # Ensure that the original one is restored.
+        self.addCleanup(restore_sysv)
+
+        for command in (
+            "makemigrations",
+            "migrate",
+            "showmigrations",
+            "sqlmigrate",
+            "squashmigrations",
+        ):
+            with self.subTest(command=command):
+                sys.argv[1] = command
+                self.assertEqual(
+                    checks.all_migrations_applied(app_configs=None), []
                 )
