@@ -470,7 +470,7 @@ class ArtifactView(views.APIView):
 
         artifact_response.is_valid(raise_exception=True)
 
-        return Response(artifact_response.data, status=status.HTTP_200_OK)
+        return Response(artifact_response.data, status=status.HTTP_201_CREATED)
 
 
 class FileUploadParser(BaseParser):

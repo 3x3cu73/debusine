@@ -152,7 +152,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
         The client does not upload anything.
         """  # noqa: RST213
-        responses.add(responses.PUT, self.url, status=requests.codes.ok)
+        responses.add(responses.PUT, self.url)
         self.file_uploader.upload(self.file_path, self.url)
 
         file_size = len(self.file_content)

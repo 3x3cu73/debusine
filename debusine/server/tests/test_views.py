@@ -747,7 +747,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         response_json = response.json()
         artifact = Artifact.objects.get(id=response_json["id"])
@@ -920,7 +920,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             HTTP_HOST="example.com",
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         artifact = Artifact.objects.get(id=response.data["id"])
         self.assertIsNone(artifact.created_by_work_request)

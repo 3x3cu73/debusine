@@ -48,7 +48,6 @@ class DebusineTests(TestHelpersMixin, TestCase):
             responses.GET,
             f'{self.debusine.api_url}/work-request/10/',
             json={'id': 10, 'status': 'running'},
-            status=requests.codes.ok,
         )
 
         self.assertEqual(
@@ -70,7 +69,6 @@ class DebusineTests(TestHelpersMixin, TestCase):
             responses.POST,
             f'{self.debusine.api_url}/work-request/',
             json=post_work_request_response,
-            status=requests.codes.ok,
         )
 
         work_request_to_post = WorkRequest(task_name='sbuild')
@@ -112,7 +110,6 @@ class DebusineTests(TestHelpersMixin, TestCase):
             responses.GET,
             f"{self.api_url}/1.0/artifact/{get_artifact_response.id}/",
             json=get_artifact_response.dict(),
-            status=requests.codes.ok,
         )
 
         artifact = self.debusine.artifact_get(artifact_id)
@@ -148,7 +145,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             responses.POST,
             f"{self.api_url}/1.0/artifact/",
             json=create_artifact_response,
-            status=requests.codes.ok,
+            status=requests.codes.created,
         )
 
         artifact_to_post = LocalArtifact(
@@ -190,7 +187,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
                 f"{self.api_url}/{Debusine.API_VERSION}/artifact/"
                 f"{artifact_id}/files/{file_path_encoded}/"
             )
-            responses.add(responses.PUT, url, status=requests.codes.ok)
+            responses.add(responses.PUT, url)
             urls.append(url)
 
         files_to_upload = {}
@@ -253,6 +250,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
                 download_tar_gz_url="https://example.com/path/",
                 files_to_upload=[filename],
             ).json(),
+            status=requests.codes.created,
         )
 
         # Upload the file request
@@ -286,7 +284,6 @@ class DebusineTests(TestHelpersMixin, TestCase):
             responses.POST,
             url,
             json=dict(response_body),
-            status=requests.codes.ok,
         )
 
         self.debusine.relation_create(artifact_id, target_id, relation_type)

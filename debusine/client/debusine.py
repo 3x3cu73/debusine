@@ -103,6 +103,7 @@ class Debusine:
             data=artifact.serialize_for_create_artifact(
                 workspace=workspace, work_request=work_request
             ),
+            expected_statuses=[requests.codes.created],
         )
 
     def _url_for_file_in_artifact(
