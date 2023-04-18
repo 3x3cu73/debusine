@@ -213,6 +213,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 'task_data': task_data,
                 'status': 'running',
                 'result': '',
+                'artifacts': [],
             }
 
             return web.json_response(next_work_request)

@@ -13,6 +13,7 @@ import io
 import math
 import os
 import signal
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, Optional, Union
 from unittest import TestCase, mock
@@ -28,7 +29,7 @@ from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
-    WorkRequest,
+    WorkRequestResponse,
 )
 from debusine.test import TestHelpersMixin
 
@@ -793,8 +794,11 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
             'id': work_request_id,
             'status': 'pending',
             'task_name': 'sbuild',
+            'created_at': datetime.now(),
+            'task_data': {},
+            'artifacts': [],
         }
-        mocked_post_work_request.return_value = WorkRequest(
+        mocked_post_work_request.return_value = WorkRequestResponse(
             **work_request_config
         )
 
@@ -867,14 +871,19 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
         patcher = mock.patch.object(
             Debusine, 'work_request_status', autospec=True
         )
+        created_at = datetime.now()
         mocked_task_status = patcher.start()
         work_request_config = {
             'id': 10,
+            'created_at': created_at,
             'status': 'running',
             'task_name': 'sbuild',
             'task_data': {'architecture': 'amd64'},
+            'artifacts': [],
         }
-        mocked_task_status.return_value = WorkRequest(**work_request_config)
+        mocked_task_status.return_value = WorkRequestResponse(
+            **work_request_config
+        )
         self.addCleanup(patcher.stop)
 
         cli = self.create_cli(['work-request-status', '10'])
@@ -884,7 +893,7 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
         expected = yaml.safe_dump(
             {
                 'id': work_request_config['id'],
-                'created_at': None,
+                'created_at': created_at,
                 'started_at': None,
                 'completed_at': None,
                 'duration': None,
@@ -893,7 +902,7 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
                 'worker': None,
                 'task_name': work_request_config['task_name'],
                 'task_data': work_request_config['task_data'],
-                "artifacts": None,
+                "artifacts": [],
             },
             sort_keys=False,
         )

@@ -31,7 +31,8 @@ from debusine.client.models import (
     RelationCreateRequest,
     RelationResponse,
     RemoteArtifact,
-    WorkRequest,
+    WorkRequestRequest,
+    WorkRequestResponse,
 )
 
 
@@ -54,18 +55,20 @@ class Debusine:
             self.api_url, api_token
         )
 
-    def work_request_status(self, work_request_id: int) -> WorkRequest:
+    def work_request_status(self, work_request_id: int) -> WorkRequestResponse:
         """
-        Fetch work_request_status for work_request_id.
+        Get WorkRequest for work_request_id.
 
         :param work_request_id: id to fetch the status of.
-        :raises many:   see _api_request method documentation.
+        :raises many: see _api_request method documentation.
         """
         return self._debusine_http_client.get(
-            f"/work-request/{work_request_id}/", WorkRequest
+            f"/work-request/{work_request_id}/", WorkRequestResponse
         )
 
-    def work_request_create(self, work_request: WorkRequest) -> WorkRequest:
+    def work_request_create(
+        self, work_request: WorkRequestRequest
+    ) -> WorkRequestResponse:
         """
         Create a work request (via POST /work-request/).
 
@@ -74,8 +77,8 @@ class Debusine:
         """
         return self._debusine_http_client.post(
             "/work-request/",
-            WorkRequest,
-            data=work_request.dict(include={'task_name', 'task_data'}),
+            WorkRequestResponse,
+            data=work_request.dict(),
         )
 
     def artifact_get(self, artifact_id: int) -> ArtifactResponse:

@@ -25,7 +25,7 @@ from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.local_artifact import LocalArtifact
-from debusine.client.models import WorkRequest
+from debusine.client.models import WorkRequestRequest
 
 
 class Cli:
@@ -191,17 +191,18 @@ class Cli:
         self._print_yaml(result.dict())
 
     def _create_work_request(self, debusine, task_name, task_data):
-        work_request = WorkRequest()
-
-        work_request.task_name = task_name
-
         try:
-            work_request.task_data = yaml.safe_load(task_data)
+            task_data = yaml.safe_load(task_data)
         except YAMLError as err:
             self._fail(
                 f"Error parsing YAML: {err}",
                 summary="Work request not created. Fix the task data YAML.",
             )
+
+        work_request = WorkRequestRequest(
+            task_name=task_name, task_data=task_data
+        )
+
         try:
             work_request_created = self._api_call_or_fail(
                 debusine.work_request_create, work_request

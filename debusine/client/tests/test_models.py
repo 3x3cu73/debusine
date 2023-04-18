@@ -19,7 +19,7 @@ from debusine.client.models import (
     FileModel,
     RelationCreateRequest,
     StrictBaseModel,
-    WorkRequest,
+    WorkRequestResponse,
 )
 from debusine.test import TestHelpersMixin
 
@@ -28,9 +28,9 @@ class WorkRequestTests(TestCase):
     """Tests for WorkRequest."""
 
     @staticmethod
-    def create_work_request():
-        """Return a new WorkRequest."""
-        return WorkRequest(
+    def create_work_request_response() -> WorkRequestResponse:
+        """Return a new WorkRequestResponse."""
+        return WorkRequestResponse(
             id=5,
             task_name='sbuild',
             created_at=datetime(2022, 3, 9, 11, 59, 43),
@@ -40,11 +40,12 @@ class WorkRequestTests(TestCase):
             result='NA',
             worker=6,
             task_data={},
+            artifacts=[],
         )
 
     def test_work_request__str__(self):
         """__str__() return WorkRequest: {_id}."""
-        work_request = self.create_work_request()
+        work_request = self.create_work_request_response()
 
         self.assertEqual(str(work_request), 'WorkRequest: 5')
 

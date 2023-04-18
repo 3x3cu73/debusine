@@ -26,7 +26,8 @@ from debusine.client.models import (
     RelationCreateRequest,
     RelationResponse,
     RemoteArtifact,
-    WorkRequest,
+    WorkRequestRequest,
+    WorkRequestResponse,
 )
 from debusine.test import TestHelpersMixin
 
@@ -44,15 +45,36 @@ class DebusineTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_work_request_status(self):
         """Debusine.work_request_status returns the status of a work request."""
+        artifact_id = 10
+        status = "running"
+        created_at = "2023-04-27T11:56:21.242178Z"
+        task_name = "sbuild"
+        task_data = {}
+        artifacts = []
+
         responses.add(
             responses.GET,
             f'{self.debusine.api_url}/work-request/10/',
-            json={'id': 10, 'status': 'running'},
+            json={
+                'id': artifact_id,
+                'status': status,
+                'created_at': created_at,
+                'task_name': task_name,
+                'task_data': task_data,
+                'artifacts': artifacts,
+            },
         )
 
         self.assertEqual(
             self.debusine.work_request_status(10),
-            WorkRequest(id=10, status='running'),
+            WorkRequestResponse(
+                id=10,
+                status='running',
+                created_at=created_at,
+                task_name=task_name,
+                task_data=task_data,
+                artifacts=artifacts,
+            ),
         )
         self.assert_token_key_included_in_all_requests('token')
 
@@ -61,8 +83,11 @@ class DebusineTests(TestHelpersMixin, TestCase):
         """Post a new work request."""
         post_work_request_response = {
             'id': 11,
+            'created_at': "2023-04-18T11:54:31.242178Z",
             'task_name': 'sbuild',
             'status': 'pending',
+            'task_data': {},
+            'artifacts': [],
         }
 
         responses.add(
@@ -71,11 +96,15 @@ class DebusineTests(TestHelpersMixin, TestCase):
             json=post_work_request_response,
         )
 
-        work_request_to_post = WorkRequest(task_name='sbuild')
+        work_request_to_post = WorkRequestRequest(
+            task_name='sbuild', task_data={}
+        )
         actual_work_request = self.debusine.work_request_create(
             work_request_to_post
         )
-        expected_work_request = WorkRequest(**post_work_request_response)
+        expected_work_request = WorkRequestResponse(
+            **post_work_request_response
+        )
 
         self.assertEqual(actual_work_request, expected_work_request)
 

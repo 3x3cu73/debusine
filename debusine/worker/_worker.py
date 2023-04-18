@@ -59,7 +59,7 @@ from pydantic import ValidationError
 
 import tenacity
 
-from debusine.client.models import WorkRequest
+from debusine.client.models import WorkRequestResponse
 from debusine.tasks import Task, TaskConfigError
 
 from . import system_information
@@ -373,7 +373,7 @@ class Worker:
 
         return False
 
-    async def _request_work_request(self):
+    async def _request_work_request(self) -> Optional[WorkRequestResponse]:
         """Request a work request and returns it."""
         work_request = await self._async_http_client.get(
             '/1.0/work-request/get-next-for-worker/'
@@ -381,7 +381,7 @@ class Worker:
 
         if work_request.status == HTTPOk.status_code:
             try:
-                work_request_obj = WorkRequest.parse_raw(
+                work_request_obj = WorkRequestResponse.parse_raw(
                     await work_request.text()
                 )
             except ValidationError as exc:
@@ -426,7 +426,7 @@ class Worker:
         )
 
     async def _execute_work_request_and_submit_result(
-        self, work_request: WorkRequest
+        self, work_request: WorkRequestResponse
     ):
         update_work_completed_path = (
             f'/1.0/work-request/{work_request.id}/completed/'

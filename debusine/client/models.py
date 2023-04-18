@@ -28,20 +28,27 @@ class StrictBaseModel(BaseModel):
         extra = "forbid"
 
 
-class WorkRequest(StrictBaseModel):
-    """Declare a WorkRequest."""
+class WorkRequestRequest(StrictBaseModel):
+    """Client send a WorkRequest to the server."""
 
-    id: int = None
-    created_at: datetime = None
+    task_name: str
+    task_data: dict
+
+
+class WorkRequestResponse(StrictBaseModel):
+    """Server return a WorkRequest to the client."""
+
+    id: int
+    created_at: datetime
     started_at: datetime = None
     completed_at: datetime = None
     duration: int = None
-    status: str = None
+    status: str
     result: str = None
     worker: int = None
-    task_name: str = None
-    task_data: dict = None
-    artifacts: list[int] = None
+    task_name: str
+    task_data: dict
+    artifacts: list[int]
 
     def __str__(self):
         """Return representation of the object."""
