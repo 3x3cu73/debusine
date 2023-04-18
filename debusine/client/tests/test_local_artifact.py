@@ -233,6 +233,13 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             },
         )
 
+    def test_serialize_for_create_no_workspace(self):
+        """serialize_for_create_artifact return dictionary without workspace."""
+        self.assertNotIn(
+            "workspace",
+            self.local_artifact.serialize_for_create_artifact(workspace=None),
+        )
+
     def test_serialize_for_create_with_work_request(self):
         """serialize_for_create_artifact include the work_request."""
         workspace = "workspace"
@@ -539,4 +546,7 @@ class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
             files=[file],
         )
 
+        # This is to verity that serialize_for_create_artifact() is
+        # not returning some object that might raise an exception on
+        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
         json.dumps(artifact.serialize_for_create_artifact(workspace="System"))

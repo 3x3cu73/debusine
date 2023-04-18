@@ -384,7 +384,17 @@ class ArtifactView(views.APIView):
     @transaction.atomic
     def post(self, request):
         """Create a new artifact."""
-        artifact_deserialized = ArtifactSerializer(data=request.data)
+        data = request.data.copy()
+
+        # "workspace" might not be in data, but it is a mandatory field
+        # in the serializer.
+        # The view might change and use a different "workspace" depending on
+        # the user that is creating the Artifact. At the moment use "System"
+        # by default.
+        if "workspace" not in data:
+            data["workspace"] = "System"
+
+        artifact_deserialized = ArtifactSerializer(data=data)
 
         if not artifact_deserialized.is_valid():
             return ProblemResponse(

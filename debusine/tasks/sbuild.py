@@ -92,9 +92,10 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         self._source_artifact_id: Optional[int] = None
 
         # Workspace is used when uploading artifacts.
-        # If Sbuild.input is artifact_id: self._workspace will be changed
-        # to the workspace of the input artifact.
-        self._workspace: str = "System"
+        # If Sbuild.input is artifact_id: self._workspace will be set
+        # to the workspace of the input artifact. If it's None:
+        # it is not sent to the server, the server assigns it dynamically.
+        self._workspace: Optional[str] = None
 
     @property
     def chroot_name(self) -> str:

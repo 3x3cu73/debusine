@@ -654,6 +654,29 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
         return fileobj
 
+    def post_artifact_create(
+        self, *, data: dict, hostname: Optional[str] = None
+    ) -> HttpResponse:
+        """
+        Call self.client.post() to api-artifact-create.
+
+        Pass the token self.token.key and content_type="application/json".
+
+        :param data: data to post
+        :param hostname: if not None, use it for HTTP_HOST
+        """
+        kwargs = {}
+        if hostname is not None:
+            kwargs["HTTP_HOST"] = hostname
+
+        return self.client.post(
+            reverse("api:artifact-create"),
+            data=data,
+            HTTP_TOKEN=self.token.key,
+            content_type="application/json",
+            **kwargs,
+        )
+
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact(self):
         """An artifact is created."""
@@ -739,12 +762,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
         hostname = "example.com"
 
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=artifact_serialized,
-            HTTP_TOKEN=self.token.key,
-            HTTP_HOST=hostname,
-            content_type="application/json",
+        response = self.post_artifact_create(
+            data=artifact_serialized, hostname=hostname
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -847,12 +866,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         # Associated a Worker to the token
         Worker.objects.create_with_fqdn("worker.lan", self.token)
 
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=self._artifact_as_dict(work_request.id),
-            HTTP_TOKEN=self.token.key,
-            HTTP_HOST="example.com",
-            content_type="application/json",
+        response = self.post_artifact_create(
+            data=self._artifact_as_dict(work_request.id), hostname="example.com"
         )
 
         artifact = Artifact.objects.get(id=response.json()["id"])
@@ -867,11 +882,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         """
         work_request = WorkRequest.objects.create()
 
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=self._artifact_as_dict(work_request.id),
-            HTTP_TOKEN=self.token.key,
-            content_type="application/json",
+        response = self.post_artifact_create(
+            data=self._artifact_as_dict(work_request.id)
         )
 
         self.assertResponseProblem(
@@ -894,11 +906,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         Worker.objects.create_with_fqdn("worker.lan", self.token)
         work_request_id = -1
 
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=self._artifact_as_dict(work_request_id),
-            HTTP_TOKEN=self.token.key,
-            content_type="application/json",
+        response = self.post_artifact_create(
+            data=self._artifact_as_dict(work_request_id)
         )
         self.assertResponseProblem(
             response, f"WorkRequest {work_request_id} does not exist"
@@ -913,17 +922,32 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             "files": {},
             "data": {},
         }
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=artifact_serialized,
-            HTTP_TOKEN=self.token.key,
-            HTTP_HOST="example.com",
-            content_type="application/json",
+
+        response = self.post_artifact_create(
+            data=artifact_serialized, hostname="example.com"
         )
+
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         artifact = Artifact.objects.get(id=response.data["id"])
         self.assertIsNone(artifact.created_by_work_request)
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_no_workspace(self):
+        """Assert artifact is serialized in the default workspace "System"."""
+        artifact_serialized = {
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            data=artifact_serialized, hostname="example.com"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        artifact = Artifact.objects.get(id=response.data["id"])
+        self.assertEqual(artifact.workspace.name, "System")
 
     def test_create_artifact_response_cannot_be_serialized(self):
         """Response for create artifact cannot be returned: HTTP 400."""
@@ -941,12 +965,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         is_valid_mocked.side_effect = ValidationError({})
         self.addCleanup(patcher.stop)
 
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=artifact_serialized,
-            HTTP_TOKEN=self.token.key,
-            content_type="application/json",
-        )
+        response = self.post_artifact_create(data=artifact_serialized)
+
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_create_artifact_when_workspace_does_not_exist(self):
@@ -960,12 +980,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             "data": {},
         }
 
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=artifact_serialized,
-            HTTP_TOKEN=self.token.key,
-            content_type="application/json",
-        )
+        response = self.post_artifact_create(data=artifact_serialized)
 
         self.assertResponseProblem(
             response,
@@ -976,11 +991,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
     def test_create_artifact_deserialize_error(self):
         """Send invalid artifact (missing fields)."""
         artifact_serialized = {}
-        response = self.client.post(
-            reverse("api:artifact-create"),
-            data=artifact_serialized,
-            HTTP_TOKEN=self.token.key,
-        )
+
+        response = self.post_artifact_create(data=artifact_serialized)
 
         self.assertResponseProblem(response, "Cannot deserialize artifact")
 

@@ -98,20 +98,27 @@ class LocalArtifact(StrictBaseModel):
         self.files[path_in_artifact] = file_absolute
 
     def serialize_for_create_artifact(
-        self, *, workspace: str, work_request: Optional[int] = None
+        self, *, workspace: Optional[str], work_request: Optional[int] = None
     ) -> dict:
         """Return dictionary to be used by the API to create an artifact."""
         files: [str, FileModel] = {}
         for artifact_path, local_path in self.files.items():
             files[artifact_path] = FileModel.create_from(local_path)
 
-        return ArtifactCreateRequest(
+        serialized = ArtifactCreateRequest(
             workspace=workspace,
             category=self.category,
             files=files,
             data=self.data,
             work_request=work_request,
         ).dict()
+
+        # If the workspace was not specified: do not send it to the API.
+        # The server will assign it.
+        if serialized["workspace"] is None:
+            del serialized["workspace"]
+
+        return serialized
 
     @classmethod
     def _validate_files_length(
