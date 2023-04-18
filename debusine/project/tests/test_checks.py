@@ -302,7 +302,11 @@ class ChecksTests(TestHelpersMixin, TestCase):
         """Create empty migration file, return name of the migration."""
         temp_migration_name = "debusine_test_temporary_migration"
         call_command(
-            "makemigrations", app_name, name=temp_migration_name, empty=True
+            "makemigrations",
+            app_name,
+            name=temp_migration_name,
+            empty=True,
+            verbosity=0,
         )
 
         migration_files = list(
