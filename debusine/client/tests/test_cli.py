@@ -928,19 +928,50 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
         return mocked
 
     def test_download_artifact(self):
-        """download-artifact call debusine._api_call_or_fail."""
-        artifact_id = 10
+        """download-artifact call debusine.download_artifact()."""
+        artifact_id = str(10)
 
         debusine = self.patch_build_debusine_object()
 
-        cli = self.create_cli(['download-artifact', str(artifact_id)])
+        tests = [
+            {
+                "args": ["download-artifact", artifact_id, "--tarball"],
+                "tarball": True,
+                "verbosity": 0,
+            },
+            {
+                "args": ["download-artifact", artifact_id],
+                "tarball": False,
+                "verbosity": 0,
+            },
+            {
+                "args": ["-v", "download-artifact", artifact_id, "--tarball"],
+                "tarball": True,
+                "verbosity": 1,
+            },
+            {
+                "args": ["-v", "download-artifact", artifact_id],
+                "tarball": False,
+                "verbosity": 1,
+            },
+        ]
 
-        patcher = mock.patch.object(cli, "_api_call_or_fail", autospec=True)
-        mocked = patcher.start()
-        self.addCleanup(patcher.stop)
+        for test in tests:
+            with self.subTest(test=test):
+                cli = self.create_cli(test["args"])
 
-        cli.execute()
+                patcher = mock.patch.object(
+                    cli, "_api_call_or_fail", autospec=True
+                )
+                mocked = patcher.start()
+                self.addCleanup(patcher.stop)
 
-        mocked.assert_called_with(
-            debusine.return_value.download_artifact, artifact_id, os.getcwd()
-        )
+                cli.execute()
+
+                mocked.assert_called_with(
+                    debusine.return_value.download_artifact,
+                    int(artifact_id),
+                    Path(os.getcwd()),
+                    verbosity=test["verbosity"],
+                    tarball=test["tarball"],
+                )

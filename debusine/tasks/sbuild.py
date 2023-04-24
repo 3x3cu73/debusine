@@ -365,7 +365,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         else:
             self._source_artifact_id = data_input["artifact_id"]
             artifact_response = self.debusine.download_artifact(
-                self._source_artifact_id, build_directory
+                self._source_artifact_id, build_directory, tarball=False
             )
             self._sbuild_package = utils.find_file_suffixes(
                 build_directory, [".dsc"]

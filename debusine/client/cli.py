@@ -65,6 +65,8 @@ class Cli:
             help='Config file path',
         )
 
+        parser.add_argument("-v", "--verbose", action='count', default=0)
+
         subparsers = parser.add_subparsers(
             help='Sub command', dest='sub-command', required=True
         )
@@ -119,6 +121,11 @@ class Cli:
         download_artifact.add_argument(
             "id", type=int, help="Artifact to download"
         )
+        download_artifact.add_argument(
+            "--tarball",
+            action="store_true",
+            help="Save the artifact as .tar.gz",
+        )
 
         self.args = parser.parse_args(self._argv)
 
@@ -166,7 +173,12 @@ class Cli:
                 data,
             )
         elif sub_command == "download-artifact":
-            self._download_artifact(debusine, self.args.id)
+            self._download_artifact(
+                debusine,
+                self.args.id,
+                self.args.verbose,
+                tarball=self.args.tarball,
+            )
         else:  # pragma: no cover
             pass  # Can never be reached
 
@@ -310,7 +322,17 @@ class Cli:
                 files_to_upload,
             )
 
-    def _download_artifact(self, debusine: Debusine, artifact_id: int):
+    def _download_artifact(
+        self,
+        debusine: Debusine,
+        artifact_id: int,
+        verbosity: int,
+        tarball: bool,
+    ):
         self._api_call_or_fail(
-            debusine.download_artifact, artifact_id, os.getcwd()
+            debusine.download_artifact,
+            artifact_id,
+            Path(os.getcwd()),
+            verbosity=verbosity,
+            tarball=tarball,
         )

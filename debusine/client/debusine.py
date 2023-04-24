@@ -14,6 +14,7 @@ Debusine: Interacts with debusine server.
 
 Debusine fetches information, submit work requests and other operations.
 """
+import io
 import shutil
 import subprocess
 import tempfile
@@ -206,10 +207,29 @@ class Debusine:
         # mocking when stream=True)
         return requests.get(url, headers=headers, stream=True).raw
 
+    @staticmethod
+    def _print(msg: str, verbosity: int):
+        """Print to stdout if verbosity >= 0."""
+        if verbosity >= 1:
+            print(msg)
+
     def download_artifact(
-        self, artifact_id: int, destination: Path
+        self,
+        artifact_id: int,
+        destination: Path,
+        *,
+        verbosity: int = 0,
+        tarball: bool = False,
     ) -> ArtifactResponse:
-        """Download artifact_id into destination directory."""
+        """
+        Download artifact_id into destination directory.
+
+        :param artifact_id: artifact id to download
+        :param verbosity: if > 0 print to the output the progress
+        :param destination: destination directory to download/uncompress
+        :param tarball: True to only download the tarball (artifact-id.tar.gz),
+          False to uncompress it
+        """
         # Accept-Encoding: None: debusine is downloading a .tar.gz: no need
         # to gzip/deflate before sending it. Also: the implementation is
         # using request's response.raw which does not transparently
@@ -225,6 +245,27 @@ class Debusine:
 
         raw_response = self._get_fileobj_streaming(url, headers=headers)
 
+        if tarball:
+            destination_file = destination / f"artifact-{artifact_id}.tar.gz"
+            with open(destination_file, "wb") as fileobj:
+                shutil.copyfileobj(raw_response, fileobj)
+
+            self._print(
+                f"Artifact downloaded: {destination_file.name}",
+                verbosity=verbosity,
+            )
+        else:
+            self._uncompress(raw_response, destination, url)
+            self._print(
+                "Artifact downloaded and uncompressed", verbosity=verbosity
+            )
+
+        return artifact
+
+    @staticmethod
+    def _uncompress(
+        raw_response: io.BytesIO, destination: Path, url: str
+    ) -> None:
         with tempfile.TemporaryFile() as stderr_file:
             proc = subprocess.Popen(
                 ["tar", "-xz"],
@@ -246,5 +287,3 @@ class Debusine:
                     f"Error untarring {url}. "
                     f"Returncode: {returncode} stderr:\n{stderr_contents}"
                 )
-
-        return artifact
