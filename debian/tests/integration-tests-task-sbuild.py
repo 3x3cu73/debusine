@@ -19,6 +19,7 @@ import glob
 import logging
 import shlex
 import sys
+import tempfile
 import textwrap
 import time
 import unittest
@@ -26,6 +27,8 @@ from pathlib import Path
 from typing import Optional
 
 from debian import deb822
+
+import requests
 
 from utils import common
 from utils.client import Client
@@ -69,19 +72,22 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
             f'{Configuration.BASE_URL}) before the integration tests are ran',
         )
 
+        self.distribution = "stable"
+        self.architecture = "amd64"
+
+        self.assertTrue(
+            self.schroot_available(self.distribution, self.architecture)
+        )
+
         self._worker = Worker()
 
-    def test_create_sbuild_valid(self):
+    def test_work_request_sbuild_from_dsc(self):
         """Create a valid sbuild job, assert output."""
-        distribution = 'stable'
-        architecture = 'amd64'
         package = 'hello'
         version = '2.10-2'
 
-        self.assertTrue(self.schroot_available(distribution, architecture))
-
-        task_data = self.create_task_data(
-            distribution, architecture, package, version
+        task_data = self.create_task_data_from_dsc(
+            self.distribution, self.architecture, package, version
         )
 
         # Client submits a work-request
@@ -104,12 +110,82 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         self.assertDictContainsSubset(
             dict(changes),
             {
-                'Distribution': distribution,
-                'Architecture': architecture,
+                'Distribution': self.distribution,
+                'Architecture': self.architecture,
                 'Source': package,
                 'Version': version,
             },
         )
+
+    def download_url(self, url: str, directory: Path):
+        """
+        Download URL and save it to the directory.
+
+        The file name is based on the URL file name.
+        """
+        with open(directory / url.split("/")[-1], "wb") as file:
+            file.write(requests.get(url).content)
+
+    def create_artifact_to_build_hello(self) -> int:
+        """Create an artifact with the for the hello package."""
+        temp_directory = tempfile.TemporaryDirectory(
+            prefix="debusine-integration-tests-"
+        )
+
+        self.addCleanup(temp_directory.cleanup)
+
+        temp_directory = Path(temp_directory.name)
+
+        self.download_url(
+            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc",
+            temp_directory,
+        )
+        self.download_url(
+            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10.orig.tar.gz",  # noqa: E501
+            temp_directory,
+        )
+        self.download_url(
+            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.debian.tar.xz",  # noqa: E501
+            temp_directory,
+        )
+
+        files = glob.glob(f"{temp_directory}/*")
+
+        artifact_id = Client.execute_command(
+            "create-artifact",
+            "integration-test",
+            "--workspace",
+            "System",
+            "--upload",
+            *files,
+        )["artifact_id"]
+
+        return artifact_id
+
+    def test_work_request_sbuild_from_artifact(self):
+        """Create an sbuild job: download the artifact and build."""
+        artifact_id = self.create_artifact_to_build_hello()
+
+        task_data = self.create_task_data_from_artifact(
+            self.distribution, self.architecture, artifact_id
+        )
+
+        # Client submits a work-request
+        work_request_id = Client.execute_command(
+            "create-work-request", self.TASK_NAME, stdin=task_data
+        )["work_request_id"]
+
+        # The worker should get the new work request and start executing it
+        self.assertTrue(
+            Client.wait_for_work_request(work_request_id, "status", "completed")
+        )
+
+        # The output must be "success"
+        work_request_result = Client.execute_command(
+            "work-request-status", work_request_id
+        )["result"]
+
+        self.assertEqual(work_request_result, "success")
 
     def test_create_sbuild_schroot_not_found(self):
         """Create a sbuild job, schroot does not exist. Status is pending."""
@@ -117,7 +193,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         architecture = 'amd64'
         self.assertFalse(self.schroot_available(distribution, architecture))
 
-        task_data = self.create_task_data(
+        task_data = self.create_task_data_from_dsc(
             distribution, architecture, 'hello', '2.10-2'
         )
 
@@ -183,9 +259,11 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         return None
 
-    def create_task_data(self, distribution, architecture, package, version):
+    def create_task_data_from_dsc(
+        self, distribution: str, architecture: str, package: str, version: str
+    ) -> str:
         """
-        Return valid task_data to create a work request.
+        Return valid task_data to create an sbuild work request from a .dsc.
 
         Only packages in debian/pool/main
         """
@@ -196,7 +274,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
             f'{package[0]}/{package}/{package}_{version}.dsc'
         )
 
-        task_data = textwrap.dedent(
+        return textwrap.dedent(
             f'''\
             build_components:
             - any
@@ -210,7 +288,22 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         '''
         )
 
-        return task_data
+    @staticmethod
+    def create_task_data_from_artifact(
+        distribution: str, architecture: str, artifact_id: int
+    ) -> str:
+        """Return valid task_data for an sbuild work request from artifact."""
+        return textwrap.dedent(
+            f'''\
+            build_components:
+            - any
+            - all
+            distribution: {distribution}
+            host_architecture: {architecture}
+            input:
+              artifact_id: {artifact_id}
+        '''
+        )
 
 
 if __name__ == '__main__':
