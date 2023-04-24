@@ -5,6 +5,7 @@
 
 override_dh_auto_build:
 	dh_auto_build
+	bin/quick-setup.sh create_directories # so data/logs exist, needed during the documentation building step
 	# LANG settings to work around a bug in Python: https://github.com/python/cpython/issues/93251
 	# The ticket talks about:
 	# -socket.getfqdn(): this happens in Debusine's code in ./debusine/project/settings/defaults.py

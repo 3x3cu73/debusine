@@ -369,6 +369,37 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.file_store.add_file(file_path, fileobj), fileobj)
         mocked_copy.assert_not_called()
 
+    def test_directory_not_created_if_base_directory_do_not_exist(self):
+        """
+        A FileStore points to a base directory that does not exist.
+
+        LocalFileStore.add_file() does not create a directory: it raise
+        FileNotFoundError: the base_directory must exist.
+        """
+        does_not_exist = self.create_temporary_directory()
+        does_not_exist.rmdir()
+
+        file_store = FileStore.objects.create(
+            name="Testing",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration={"base_directory": str(does_not_exist)},
+        )
+        local_file_store = LocalFileStore(file_store)
+
+        file_to_add = self.create_temporary_file()
+
+        with self.assertRaises(FileNotFoundError):
+            local_file_store.add_file(file_to_add)
+
+        # The directory must not exist, it is not created
+        self.assertFalse(does_not_exist.is_dir())
+
+    def test_base_directory(self):
+        """LocalFileStore.base_directory() return the _base_directory."""
+        self.assertEqual(
+            self.file_store.base_directory(), self.file_store._base_directory
+        )
+
     def test_get_stream(self):
         """LocalFileStore.get_stream return a stream with the file contents."""
         contents = b"this is a test"

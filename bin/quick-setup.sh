@@ -79,7 +79,7 @@ setup_database() {
 
 create_directories() {
     echo ">>>> creating directories required by debusine"
-    mkdir -p "data/uploads"
+    mkdir -p "data/uploads" "data/store" "data/cache" "data/logs" "data/media" "data/static" "data/templates"
 }
 
 if [ ! -e debusine/project/settings/local.py.sample ]; then

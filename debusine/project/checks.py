@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 """Debusine checks using Django checks framework."""
 import getpass
+import os
 import pathlib
 import sys
 
@@ -41,16 +42,14 @@ def _check_directories_owners(setting_names, *, missing_ok):
 
 
 @register()
-def mandatory_directories_check(app_configs, **kwargs):  # noqa: U100
-    """Check mandatory directories exist and the owner is the running user."""
-    return _check_directories_owners(["DEBUSINE_DATA_PATH"], missing_ok=False)
-
-
-@register()
-def optional_directories_check(app_configs, **kwargs):  # noqa: U100
+def directories_owners_check(app_configs, **kwargs):  # noqa: U100
     """Check optional directories, if they exist, have the correct owner."""
+    if _is_migration_command():
+        return []
+
     return _check_directories_owners(
         [
+            "DEBUSINE_DATA_PATH",
             "STATIC_ROOT",
             "MEDIA_ROOT",
             "DEBUSINE_CACHE_DIRECTORY",
@@ -104,6 +103,19 @@ def disable_automatic_scheduling_false_in_production(
     return []
 
 
+_migration_commands = (
+    "makemigrations",
+    "migrate",
+    "showmigrations",
+    "sqlmigrate",
+    "squashmigrations",
+)
+
+
+def _is_migration_command():
+    return sys.argv[1] in _migration_commands
+
+
 @register()
 def all_migrations_applied(app_configs, **kwargs):  # noqa: U100
     """
@@ -111,13 +123,7 @@ def all_migrations_applied(app_configs, **kwargs):  # noqa: U100
 
     Avoid checking if any migration related command is being ran
     """
-    if sys.argv[1] in (
-        "makemigrations",
-        "migrate",
-        "showmigrations",
-        "sqlmigrate",
-        "squashmigrations",
-    ):
+    if _is_migration_command():
         return []
 
     loader = MigrationLoader(connection=connections["default"], load=True)
@@ -136,5 +142,38 @@ def all_migrations_applied(app_configs, **kwargs):  # noqa: U100
                 hint='Run "debusine-admin migrate"',
             )
         )
+
+    return errors
+
+
+@register()
+def local_file_store_directories_writable(app_configs, **kwargs):  # noqa: U100
+    """
+    Check that each local file store base_directory exist.
+
+    Avoid checking it if a migration command is being ran
+    """
+    if _is_migration_command():
+        return []
+
+    from debusine.db.models import FileStore
+
+    errors = []
+
+    for file_store in FileStore.objects.filter(
+        backend=FileStore.BackendChoices.LOCAL
+    ).order_by("name"):
+        file_store_backend = file_store.get_backend_object()
+        base_directory = file_store_backend.base_directory()
+        if not os.access(base_directory, os.W_OK):
+            errors.append(
+                Error(
+                    f'FileStore "{file_store.name}" has a non-existent '
+                    f'or non-writable base_directory: '
+                    f'"{str(file_store_backend.base_directory())}"',
+                    hint="Create the directory, change the permissions "
+                    "or change the FileStore configuration",
+                )
+            )
 
     return errors

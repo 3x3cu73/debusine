@@ -17,7 +17,7 @@ case "$1" in
 		"$user"
 
 	# Create directories
-	directories="/var/log/debusine/server /var/cache/debusine/server $home/uploads"
+	directories="/var/log/debusine/server /var/cache/debusine/server $home/uploads $home/store"
 
 	mkdir -p $directories
 	chown "$user:$group" $directories

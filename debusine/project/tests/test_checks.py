@@ -12,12 +12,14 @@ import os
 import sys
 from pathlib import Path
 from unittest import mock
+from unittest.mock import MagicMock
 
 from django.conf import settings
 from django.core.checks import Error
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
+from debusine.db.models import FileStore
 from debusine.project import checks
 from debusine.test import TestHelpersMixin
 
@@ -102,50 +104,34 @@ class ChecksTests(TestHelpersMixin, TestCase):
             [],
         )
 
-    def test_mandatory_directories_check(self):
-        """
-        mandatory_directories_check uses check_directories_owners.
-
-        mandatory_directories_check calls and returns
-        _check_directories_owners()
-        """
+    def patch_directories_owners_check_error(self) -> MagicMock:
+        """Patch checks.directories_owners_check to return an error."""
         patcher = mock.patch(
             "debusine.project.checks._check_directories_owners", autospec=True
         )
-        check_directories_mocked = patcher.start()
-        check_directories_mocked.return_value = [Error("Some Error")]
+        mocked = patcher.start()
+        mocked.return_value = [Error("Some Error")]
         self.addCleanup(patcher.stop)
 
-        self.assertEqual(
-            checks.mandatory_directories_check(app_configs=None),
-            check_directories_mocked.return_value,
-        )
+        return mocked
 
-        check_directories_mocked.assert_called_with(
-            ["DEBUSINE_DATA_PATH"], missing_ok=False
-        )
-
-    def test_optional_directories_check(self):
+    def test_directories_owners_check_check(self):
         """
-        optional_directories_check uses check_directories_owners.
+        directories_owners_check uses check_directories_owners.
 
-        optional_directories_check calls and returns
+        directories_owners_check calls and returns
         _check_directories_owners()
         """
-        patcher = mock.patch(
-            "debusine.project.checks._check_directories_owners", autospec=True
-        )
-        check_directories_mocked = patcher.start()
-        check_directories_mocked.return_value = [Error("Some Error")]
-        self.addCleanup(patcher.stop)
+        check_directories_mocked = self.patch_directories_owners_check_error()
 
         self.assertEqual(
-            checks.optional_directories_check(app_configs=None),
+            checks.directories_owners_check(app_configs=None),
             check_directories_mocked.return_value,
         )
 
         check_directories_mocked.assert_called_with(
             [
+                "DEBUSINE_DATA_PATH",
                 "STATIC_ROOT",
                 "MEDIA_ROOT",
                 "DEBUSINE_CACHE_DIRECTORY",
@@ -155,6 +141,26 @@ class ChecksTests(TestHelpersMixin, TestCase):
             ],
             missing_ok=True,
         )
+
+    def test_directories_owners_check_no_error_migrate_command(self):
+        """
+        directories_owners_check uses check_directories_owners.
+
+        directories_owners_check calls and returns
+        _check_directories_owners()
+        """
+        self.patch_directories_owners_check_error()
+
+        # During the execution of the test sys.argv is modified.
+        # Ensure that the original one is restored.
+        self.addCleanup(self.restore_argv, sys.argv[:])
+
+        for command in checks._migration_commands:
+            with self.subTest(command=command):
+                sys.argv[1] = command
+                self.assertEqual(
+                    checks.directories_owners_check(app_configs=None), []
+                )
 
     @override_settings()
     def test_secret_key_not_default_in_debug_0(self):
@@ -342,6 +348,11 @@ class ChecksTests(TestHelpersMixin, TestCase):
             checks.all_migrations_applied(app_configs=None), [expected_error]
         )
 
+    @staticmethod
+    def restore_argv(to_restore: list[str]):
+        """Set to_restore to sys.argv."""
+        sys.argv = to_restore
+
     def test_all_migrations_applied_return_no_error_migrate_command(self):
         """
         all_migrations_applied() do not return error.
@@ -356,24 +367,110 @@ class ChecksTests(TestHelpersMixin, TestCase):
         app_name = "db"
         self._create_empty_migration(app_name)
 
-        orig_sys = sys.argv[:]
-
-        def restore_sysv():
-            sys.argv = orig_sys
-
         # During the execution of the test sys.argv is modified.
         # Ensure that the original one is restored.
-        self.addCleanup(restore_sysv)
+        self.addCleanup(self.restore_argv, sys.argv[:])
 
-        for command in (
-            "makemigrations",
-            "migrate",
-            "showmigrations",
-            "sqlmigrate",
-            "squashmigrations",
-        ):
+        for command in checks._migration_commands:
             with self.subTest(command=command):
                 sys.argv[1] = command
                 self.assertEqual(
                     checks.all_migrations_applied(app_configs=None), []
                 )
+
+    def test_local_file_store_directories_exist(self):
+        """local_file_store_directories_exist() does not return any error."""
+        self.assertGreater(FileStore.objects.count(), 0)
+
+        self.assertEqual(
+            checks.local_file_store_directories_writable(app_configs=None), []
+        )
+
+    @staticmethod
+    def create_file_store_base_directory_no_exist() -> tuple[FileStore, str]:
+        """
+        Create a FileStore with backend local and no-existing base_directory.
+
+        :return: tuple[FileStore, base_directory]
+        """
+        name = "testing"
+        base_directory = "/something/that/does/not/exist"
+        file_store = FileStore.objects.create(
+            name=name,
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration={"base_directory": base_directory},
+        )
+
+        return file_store, base_directory
+
+    def test_local_file_store_directories_no_exist_error(self):
+        """local_file_store_directories_writable(): dir does not exist."""
+        (
+            file_store,
+            base_directory,
+        ) = self.create_file_store_base_directory_no_exist()
+
+        self.assertEqual(
+            checks.local_file_store_directories_writable(app_configs=None),
+            [
+                Error(
+                    f'FileStore "{file_store.name}" has a non-existent '
+                    f'or non-writable base_directory: "{base_directory}"',
+                    hint="Create the directory, change the permissions "
+                    "or change the FileStore configuration",
+                )
+            ],
+        )
+
+    def test_local_file_store_directories_no_writable_error(self):
+        """local_file_store_directories_writable(): dir is not writable."""
+        base_directory = self.create_temporary_directory()
+
+        file_store = FileStore.objects.create(
+            name="Testing",
+            configuration={"base_directory": str(base_directory)},
+            backend=FileStore.BackendChoices.LOCAL,
+        )
+        os.chmod(base_directory, 0)
+
+        self.assertEqual(
+            checks.local_file_store_directories_writable(app_configs=None),
+            [
+                Error(
+                    f'FileStore "{file_store.name}" has a non-existent '
+                    f'or non-writable base_directory: "{base_directory}"',
+                    hint="Create the directory, change the permissions "
+                    "or change the FileStore configuration",
+                )
+            ],
+        )
+
+    def test_local_file_store_directories_no_error_migrating(self):
+        """local_file_store_directories_writable(): no error, migrating cmd."""
+        self.create_file_store_base_directory_no_exist()
+
+        self.addCleanup(self.restore_argv, sys.argv[:])
+
+        for command in checks._migration_commands:
+            with self.subTest(command=command):
+                sys.argv[1] = command
+                self.assertEqual(
+                    checks.local_file_store_directories_writable(
+                        app_configs=None
+                    ),
+                    [],
+                )
+
+    def test_local_file_store_directories_no_error(self):
+        """local_file_store_directories_writable(): no error, dir exist."""
+        # One FileStore with local backend exist: created by the migrations
+        self.assertGreaterEqual(
+            FileStore.objects.filter(
+                backend=FileStore.BackendChoices.LOCAL
+            ).count(),
+            1,
+        )
+
+        self.assertEqual(
+            checks.local_file_store_directories_writable(app_configs=None), []
+        )

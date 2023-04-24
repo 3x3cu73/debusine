@@ -47,6 +47,10 @@ class LocalFileStore(FileStoreInterface):
 
         self._base_directory = Path(base_directory)
 
+    def base_directory(self) -> Path:
+        """Return the base_directory of this store."""
+        return self._base_directory
+
     def get_local_path(self, fileobj: File) -> Path:
         """Return local_path for fileobj."""
         hash_hex = fileobj.hash_digest.hex()
@@ -82,6 +86,20 @@ class LocalFileStore(FileStoreInterface):
         if path.is_file():
             cls._sync_file(path.parent)
 
+    @staticmethod
+    def _create_subdirectories(base_directory: Path, subdirectory: Path):
+        """
+        Create the subdirectory in base_directory.
+
+        :param base_directory: directory (must exist) to create the subdirectory
+        :param subdirectory: such as "a/b/c", created in base_directory
+        """
+        accumulating = base_directory
+
+        for part in subdirectory.parts:
+            accumulating = accumulating / Path(part)
+            accumulating.mkdir(exist_ok=True)
+
     @transaction.atomic
     def add_file(
         self, local_path: Path, fileobj: Optional[File] = None
@@ -106,7 +124,10 @@ class LocalFileStore(FileStoreInterface):
             destination_file = self.get_local_path(fileobj)
             destination_directory = destination_file.parent
 
-            destination_directory.mkdir(parents=True, exist_ok=True)
+            self._create_subdirectories(
+                self._base_directory,
+                destination_directory.relative_to(self._base_directory),
+            )
 
             # To make it easy to identify files that were not finished
             # copying: copy to a temp file + rename
