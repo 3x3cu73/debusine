@@ -938,21 +938,25 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
                 "args": ["download-artifact", artifact_id, "--tarball"],
                 "tarball": True,
                 "verbosity": 0,
+                "destination": Path.cwd(),
             },
             {
                 "args": ["download-artifact", artifact_id],
                 "tarball": False,
                 "verbosity": 0,
+                "destination": Path.cwd(),
             },
             {
                 "args": ["-v", "download-artifact", artifact_id, "--tarball"],
                 "tarball": True,
                 "verbosity": 1,
+                "destination": Path.cwd(),
             },
             {
                 "args": ["-v", "download-artifact", artifact_id],
                 "tarball": False,
                 "verbosity": 1,
+                "destination": Path.cwd(),
             },
         ]
 
@@ -971,7 +975,33 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
                 mocked.assert_called_with(
                     debusine.return_value.download_artifact,
                     int(artifact_id),
-                    Path(os.getcwd()),
+                    destination=test["destination"],
                     verbosity=test["verbosity"],
                     tarball=test["tarball"],
                 )
+
+    def test_download_artifact_target_directory_no_write_access(self):
+        """_download_artifact target_directory no write access."""
+        # Similar as other tests: avoid building the debusine object
+        # (not relevant for this test)
+        self.patch_build_debusine_object()
+
+        target_directory = self.create_temporary_directory()
+        os.chmod(target_directory, 0)
+
+        cli = self.create_cli(
+            [
+                "download-artifact",
+                "10",
+                "--target-directory",
+                str(target_directory),
+            ],
+            create_config=False,
+        )
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(stderr, f"Error: Cannot write to {target_directory}\n")
+        self.assertEqual(stdout, "")

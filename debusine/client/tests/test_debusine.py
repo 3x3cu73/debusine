@@ -430,7 +430,8 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         print_mocked.assert_called_with(
-            "Artifact downloaded and uncompressed", verbosity
+            f"Artifact downloaded and uncompressed into {downloaded_directory}",
+            verbosity,
         )
 
         self.assertEqual(
@@ -466,7 +467,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.assertEqual(compressed.getvalue(), artifact_file.read_bytes())
 
         print_mocked.assert_called_with(
-            f"Artifact downloaded: artifact-{artifact_id}.tar.gz",
+            f"Artifact downloaded: {artifact_file}",
             verbosity=verbosity,
         )
 

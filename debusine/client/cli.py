@@ -122,6 +122,12 @@ class Cli:
             "id", type=int, help="Artifact to download"
         )
         download_artifact.add_argument(
+            "--target-directory",
+            type=Path,
+            help="Directory to save the artifact",
+            default=Path.cwd(),
+        )
+        download_artifact.add_argument(
             "--tarball",
             action="store_true",
             help="Save the artifact as .tar.gz",
@@ -176,8 +182,9 @@ class Cli:
             self._download_artifact(
                 debusine,
                 self.args.id,
-                self.args.verbose,
+                verbosity=self.args.verbose,
                 tarball=self.args.tarball,
+                target_directory=self.args.target_directory,
             )
         else:  # pragma: no cover
             pass  # Can never be reached
@@ -326,13 +333,18 @@ class Cli:
         self,
         debusine: Debusine,
         artifact_id: int,
+        *,
+        target_directory: Path,
         verbosity: int,
         tarball: bool,
     ):
+        if not os.access(target_directory, os.W_OK):
+            self._fail(f"Error: Cannot write to {target_directory}")
+
         self._api_call_or_fail(
             debusine.download_artifact,
             artifact_id,
-            Path(os.getcwd()),
+            destination=target_directory,
             verbosity=verbosity,
             tarball=tarball,
         )

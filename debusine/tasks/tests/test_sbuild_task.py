@@ -423,7 +423,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         workspace_download_artifact = "debusine-test"
 
-        def download_artifact(artifact_id, filename, tarball):  # noqa: U100
+        def download_artifact(artifact_id, destination, tarball):  # noqa: U100
             """Write the dsc file and return ArtifactResponse."""
             self.write_dsc_file(dsc_file)
             return ArtifactResponse(

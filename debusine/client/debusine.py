@@ -251,13 +251,14 @@ class Debusine:
                 shutil.copyfileobj(raw_response, fileobj)
 
             self._print(
-                f"Artifact downloaded: {destination_file.name}",
+                f"Artifact downloaded: {destination_file}",
                 verbosity=verbosity,
             )
         else:
             self._uncompress(raw_response, destination, url)
             self._print(
-                "Artifact downloaded and uncompressed", verbosity=verbosity
+                f"Artifact downloaded and uncompressed into {destination}",
+                verbosity=verbosity,
             )
 
         return artifact
