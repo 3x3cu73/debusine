@@ -127,6 +127,15 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
 
+    def test_delete_expired_artifacts_verbose_nothing_deleted(self):
+        """Test delete_expired_artifacts verbose: print no artifact expired."""
+        Artifact.objects.update(expire_at=tomorrow())
+        stdout, stderr, retval = call_command(
+            "delete_expired_artifacts", verbosity=2
+        )
+
+        self.assertEqual(stdout, "There were no expired artifacts\n")
+
 
 class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
     """Tests for the DeleteExpiredArtifactsTests class."""

@@ -254,16 +254,21 @@ class DeleteExpiredArtifacts:
           by any other artifact).
         """
         delete_files_from_stores = set()
+        number_of_artifacts_deleted = 0
         with transaction.atomic():
             for artifact_expired in Artifact.objects.expired(
                 self._initial_time
             ).order_by("id"):
                 if (artifact_id := artifact_expired.id) not in artifact_ids:
+                    number_of_artifacts_deleted += 1
                     files_to_delete = self._delete_artifact(artifact_expired)
                     delete_files_from_stores.update(files_to_delete)
 
                     if self._verbosity > 1:
                         self._out.write(f"Deleted artifact {artifact_id}\n")
+
+        if self._verbosity > 1 and number_of_artifacts_deleted == 0:
+            self._out.write("There were no expired artifacts\n")
 
         return delete_files_from_stores
 
