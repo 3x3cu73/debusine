@@ -1969,6 +1969,28 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self.assertFileResponse(
             response, status.HTTP_200_OK, 0, self.file_size - 1
         )
+        self.assertEqual(response.headers["content-type"], "text/markdown")
+
+    def test_get_file_content_type_for_build(self):
+        """Test Content-Type of the view for different file types."""
+        file_in_artifact = self.artifact.fileinartifact_set.all().first()
+
+        sub_tests = [
+            ("build.changes", "text/plain"),
+            ("file.log", "text/plain"),
+            ("hello.build", "text/plain"),
+            ("readme.md", "text/markdown"),
+            ("a.out", "application/octet-stream"),
+        ]
+
+        for sub_test in sub_tests:
+            with self.subTest(sub_test):
+                file_in_artifact.path = sub_test[0]
+                file_in_artifact.save()
+
+                response = self.get_file(path_file=sub_test[0])
+
+                self.assertEqual(response.headers["content-type"], sub_test[1])
 
     def test_get_file_range(self):
         """Get return part of the file (based on Range header)."""

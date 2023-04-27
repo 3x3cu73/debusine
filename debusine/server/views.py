@@ -26,6 +26,7 @@ from django.http import (
     JsonResponse,
     StreamingHttpResponse,
 )
+from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -927,11 +928,11 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
         )
         file_partitioned.seek(start)
 
-        filename = Path(file_in_artifact.path).name
+        filename = Path(file_in_artifact.path)
 
         response = FileResponse(
             file_partitioned,
-            filename=filename,
+            filename=filename.name,
             status=status_code,
         )
 
@@ -939,7 +940,22 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
         response["Content-Length"] = end - start + 1
         response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
 
+        self._set_content_type(filename, response)
+
         return response
+
+    @staticmethod
+    def _set_content_type(filename: Path, response: HttpResponseBase):
+        """
+        If filename could be viewed in the browser: change content-type.
+
+        Set Content-Type = text/plain for .log, .build or .changes files.
+        By default, (Django implementation use Python's mimetypes.guess_type)
+        these files' Content-Type is application/octet-stream, but it is
+        preferred to view them in the browser (so text/plain).
+        """
+        if filename.suffix in (".log", ".build", ".changes"):
+            response["Content-Type"] = "text/plain"
 
     def get_queryset(self) -> list[dict]:
         """Return list containing only files/dirs for self._subdirectory."""
