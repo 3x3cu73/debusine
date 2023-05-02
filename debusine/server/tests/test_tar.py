@@ -36,6 +36,8 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
         for chunk in tar_artifact:
             self.assertLessEqual(len(chunk), max_chunk_size)
 
+        self.assertTrue(tar_artifact._tar_file.closed)
+
     def test_tar_subdirectory(self):
         """Test creating a tar for an artifact, only files from a subdir."""
         file_paths = ["README", "doc/README", "doc/README2", "src/main.c"]
@@ -47,12 +49,15 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
         tar_artifact = TarArtifact(artifact=artifact, subdirectory="doc/")
 
         result = io.BytesIO(b"".join(tar_artifact))
-
         result.seek(0)
 
-        tar_artifact = tarfile.open(fileobj=result, mode="r:gz")
+        tar_artifact_result = tarfile.open(fileobj=result, mode="r:gz")
 
-        self.assertEqual(tar_artifact.getnames(), ["doc/README", "doc/README2"])
+        self.assertEqual(
+            tar_artifact_result.getnames(), ["doc/README", "doc/README2"]
+        )
+
+        self.assertTrue(tar_artifact._tar_file.closed)
 
     def test_tar(self):
         """Test creating a tar for an artifact."""
@@ -108,6 +113,8 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
         # iterating
         self.assertFalse(Path(tar_artifact._temp_directory).exists())
 
+        self.assertTrue(tar_artifact._tar_file.closed)
+
     def test_next_raise_stop_iteration_file_not_found(self):
         """Cannot read a file: exc logged, StopIteration raised."""
         file_paths = ["README"]
@@ -129,3 +136,5 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
             str(local_path), expected_count=2
         ), self.assertRaises(StopIteration):
             tar_artifact.__next__()
+
+        self.assertTrue(tar_artifact._tar_file.closed)

@@ -88,6 +88,8 @@ class TarArtifact:
         except Exception as exc:
             if not isinstance(exc, StopIteration):
                 logging.exception(exc)  # noqa: G200
+            self._tar_file.close()
+            shutil.rmtree(self._temp_directory)
             raise StopIteration
 
     def next(self):
@@ -110,11 +112,11 @@ class TarArtifact:
                 tarinfo.mtime = self._artifact.created_at.timestamp()
                 self._tar.addfile(tarinfo, file)
         elif self._tar.closed:
-            # No data read and the tar file is closed: delete and stop iterating
-            shutil.rmtree(self._temp_directory)
+            # No data read and the tar file is closed: stop iterating
             raise StopIteration
         elif len(self._files) == 0:
-            # No data read: close the file
+            # No data read: close the file. On closing the file
+            # some more data might be read on the next iteration
             self._tar.close()
         else:
             assert False  # pragma: no cover

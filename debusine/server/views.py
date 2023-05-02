@@ -897,52 +897,53 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
             # The client can download the file from the backend
             return redirect(url)
 
-        file = open(file_store.get_local_path(file_in_artifact.file), "rb")
+        with open(
+            file_store.get_local_path(file_in_artifact.file), "rb"
+        ) as file:
+            file_size = file_in_artifact.file.size
+            if content_range is None:
+                # Whole file
+                status_code = status.HTTP_200_OK
+                start = 0
+                end = file_size - 1
+            else:
+                # Part of a file
+                status_code = status.HTTP_206_PARTIAL_CONTENT
+                start = content_range["start"]
+                end = content_range["end"]
 
-        file_size = file_in_artifact.file.size
-        if content_range is None:
-            # Whole file
-            status_code = status.HTTP_200_OK
-            start = 0
-            end = file_size - 1
-        else:
-            # Part of a file
-            status_code = status.HTTP_206_PARTIAL_CONTENT
-            start = content_range["start"]
-            end = content_range["end"]
+                if start > file_size:
+                    return ProblemResponse(
+                        f"Invalid Content-Range start: {start}. "
+                        f"File size: {file_size}"
+                    )
 
-            if start > file_size:
-                return ProblemResponse(
-                    f"Invalid Content-Range start: {start}. "
-                    f"File size: {file_size}"
-                )
+                elif end >= file_size:
+                    return ProblemResponse(
+                        f"Invalid Content-Range end: {end}. "
+                        f"File size: {file_size}"
+                    )
 
-            elif end >= file_size:
-                return ProblemResponse(
-                    f"Invalid Content-Range end: {end}. "
-                    f"File size: {file_size}"
-                )
+            file_partitioned = mmap.mmap(
+                file.fileno(), end + 1, prot=mmap.PROT_READ
+            )
+            file_partitioned.seek(start)
 
-        file_partitioned = mmap.mmap(
-            file.fileno(), end + 1, prot=mmap.PROT_READ
-        )
-        file_partitioned.seek(start)
+            filename = Path(file_in_artifact.path)
 
-        filename = Path(file_in_artifact.path)
+            response = FileResponse(
+                file_partitioned,
+                filename=filename.name,
+                status=status_code,
+            )
 
-        response = FileResponse(
-            file_partitioned,
-            filename=filename.name,
-            status=status_code,
-        )
+            response["Accept-Ranges"] = "bytes"
+            response["Content-Length"] = end - start + 1
+            response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
 
-        response["Accept-Ranges"] = "bytes"
-        response["Content-Length"] = end - start + 1
-        response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+            self._set_content_type(filename, response)
 
-        self._set_content_type(filename, response)
-
-        return response
+            return response
 
     @staticmethod
     def _set_content_type(filename: Path, response: HttpResponseBase):
