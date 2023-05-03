@@ -11,21 +11,21 @@
 
 from datetime import datetime, timezone
 
-from django.test import TestCase
-from django.urls import reverse
+from django.test import RequestFactory, TestCase, override_settings
 
 from rest_framework.exceptions import ErrorDetail
 
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import File, Token, WorkRequest, Worker
+from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.serializers import (
-    ArtifactInformationSerializer,
     ArtifactSerializer,
+    ArtifactSerializerResponse,
     FileSerializer,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestHelpersMixin, utils
 
 
 class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
@@ -258,44 +258,72 @@ class ArtifactSerializerTests(TestCase):
         self.assertNotIn("work_space", artifact_serializer.validated_data)
 
 
-class ArtifactInformationSerializerTests(TestHelpersMixin, TestCase):
-    """Tests for the ArtifactInformationSerializer class."""
+class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
+    """Tests for ArtifactSerializerResponse class."""
 
     def setUp(self):
-        """Set up the test."""
-        self.artifact, _ = self.create_artifact(
-            paths=["README"], create_files=True
+        """Set up test."""
+        self.files_to_add = ["Makefile", "README.txt"]
+        self.artifact, self.files = self.create_artifact(
+            self.files_to_add, create_files=True, skip_add_files_in_store=True
         )
 
-    def test_serializer(self):
-        """Serializer return correct id and expected fields."""
-        artifact_serialized = ArtifactInformationSerializer(self.artifact)
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_from_artifact(self):
+        """from_artifact() return the expected ArtifactSerializerResponse."""
+        host = "example.com"
+        request = RequestFactory().get("/test", HTTP_HOST=host)
+        serializer = ArtifactSerializerResponse.from_artifact(
+            self.artifact, request
+        )
 
-        self.assertEqual(artifact_serialized.data["id"], self.artifact.id)
+        download_url = (
+            f"http://{host}/artifact/{self.artifact.id}/?archive=tar.gz"
+        )
+        created_at = utils.date_time_to_isoformat_rest_framework(
+            self.artifact.created_at
+        )
 
-        self.assertCountEqual(
-            artifact_serialized.data.keys(),
+        files = {}
+
+        for file_name, file_content in self.files.items():
+            checksums = {
+                File.current_hash_algorithm: _calculate_hash_from_data(
+                    file_content
+                ).hex()
+            }
+            files[file_name] = {
+                "size": len(file_content),
+                "checksums": checksums,
+                "type": "file",
+            }
+
+        self.assertEqual(
+            serializer.data,
             {
-                "id",
-                "category",
-                "workspace",
-                "data",
-                "created_at",
-                "expire_at",
-                "download_tar_gz_url",
+                "id": self.artifact.id,
+                "workspace": self.artifact.workspace.name,
+                "category": self.artifact.category,
+                "data": self.artifact.data,
+                "created_at": created_at,
+                "expire_at": self.artifact.expire_at,
+                "download_tar_gz_url": download_url,
+                "files_to_upload": self.files_to_add,
+                "files": files,
             },
         )
 
-    def test_download_url(self):
-        """Serializer return the expected download_url."""
-        base_url = "https://localhost:8080"
-        artifact_serialized = ArtifactInformationSerializer(
-            self.artifact, base_url=base_url
-        )
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_build_absolute_download_url(self):
+        """_download_url() return the expected URL."""
+        artifact_id = 11
+        host = "example.com"
 
-        self.assertEqual(
-            artifact_serialized.data["download_tar_gz_url"],
-            base_url
-            + reverse("api:artifact", kwargs={"artifact_id": self.artifact.id})
-            + "?archive=tar.gz",
+        request = RequestFactory().get("/test", HTTP_HOST=host)
+
+        actual = ArtifactSerializerResponse._build_absolute_download_url(
+            artifact_id, request
         )
+        expected = f"{request.scheme}://{host}/artifact/" f"{artifact_id}/"
+
+        self.assertEqual(actual, expected)

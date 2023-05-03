@@ -25,13 +25,12 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import HttpRequest, HttpResponse
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.http import http_date, urlencode
 
 from rest_framework import status
-from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.test import APIClient
 
@@ -56,7 +55,6 @@ from debusine.server.serializers import (
 )
 from debusine.server.views import (
     ArtifactInPublicWorkspace,
-    ArtifactView,
     DownloadPathView,
     GetNextWorkRequestView,
     IsTokenAuthenticated,
@@ -68,7 +66,10 @@ from debusine.server.views import (
     WorkRequestView,
 )
 from debusine.test import TestHelpersMixin
-from debusine.test.utils import data_generator
+from debusine.test.utils import (
+    data_generator,
+    date_time_to_isoformat_rest_framework,
+)
 
 
 class RegisterViewTests(TestHelpersMixin, TestCase):
@@ -143,10 +144,10 @@ class WorkRequestMixin:
     ):
         """Ensure the json data corresponds to the supplied work request."""
 
-        def _timestamp(ts):
+        def _timestamp(ts: Optional[datetime]) -> Optional[str]:
             if ts is None:
                 return None
-            return ts.isoformat().replace("+00:00", "Z")
+            return date_time_to_isoformat_rest_framework(ts)
 
         artifact_ids = list(
             work_request.artifact_set.all()
@@ -716,10 +717,10 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         )
 
         path_in_artifact_empty_file = "src/.dirstamp"
-
+        category = "testing"
         artifact_serialized = {
             "workspace": self.default_workspace_name,
-            "category": "testing",
+            "category": category,
             "files": {
                 file_already_uploaded["path"]: {
                     "type": "file",
@@ -789,19 +790,9 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         # "src/.dirstamp" is an empty file: debusine does not request
         #   to be uploaded again.
 
-        path = reverse(
-            "download_artifacts:artifact", kwargs={"artifact_id": artifact.id}
-        )
-        download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
-        expected_files_to_upload = ["src/dd.c", "src/seq.c"]
         self.assertEqual(
             response_json,
-            {
-                "id": artifact.id,
-                "workspace": self.default_workspace_name,
-                "files_to_upload": expected_files_to_upload,
-                "download_tar_gz_url": download_tar_gz_url,
-            },
+            self.artifact_as_dict_response(artifact, hostname),
         )
 
         self.assertEqual(
@@ -849,7 +840,22 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             # ArtifactView.post() created the file only for the empty one
             file_upload.delete()
 
-    def _artifact_as_dict(self, work_request_id: int) -> dict[str, any]:
+    @staticmethod
+    def artifact_as_dict_response(
+        artifact: Artifact, hostname: str
+    ) -> dict[str, any]:
+        """Return dict: server return to the client."""
+        path = reverse(
+            "download_artifacts:artifact", kwargs={"artifact_id": artifact.id}
+        )
+        download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
+
+        serialized = ArtifactSerializerResponse(artifact).data
+        serialized["download_tar_gz_url"] = download_tar_gz_url
+        return serialized
+
+    def artifact_as_dict_request(self, work_request_id: int) -> dict[str, any]:
+        """Return dict: client post to the server to create an artifact."""
         return {
             "workspace": self.default_workspace_name,
             "category": "testing",
@@ -867,7 +873,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         Worker.objects.create_with_fqdn("worker.lan", self.token)
 
         response = self.post_artifact_create(
-            data=self._artifact_as_dict(work_request.id), hostname="example.com"
+            data=self.artifact_as_dict_request(work_request.id),
+            hostname="example.com",
         )
 
         artifact = Artifact.objects.get(id=response.json()["id"])
@@ -883,7 +890,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         work_request = WorkRequest.objects.create()
 
         response = self.post_artifact_create(
-            data=self._artifact_as_dict(work_request.id)
+            data=self.artifact_as_dict_request(work_request.id)
         )
 
         self.assertResponseProblem(
@@ -907,7 +914,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         work_request_id = -1
 
         response = self.post_artifact_create(
-            data=self._artifact_as_dict(work_request_id)
+            data=self.artifact_as_dict_request(work_request_id)
         )
         self.assertResponseProblem(
             response, f"WorkRequest {work_request_id} does not exist"
@@ -948,26 +955,6 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         artifact = Artifact.objects.get(id=response.data["id"])
         self.assertEqual(artifact.workspace.name, "System")
-
-    def test_create_artifact_response_cannot_be_serialized(self):
-        """Response for create artifact cannot be returned: HTTP 400."""
-        artifact_serialized = {
-            "workspace": self.default_workspace_name,
-            "category": "testing",
-            "files": {},
-            "data": {},
-        }
-
-        patcher = mock.patch.object(
-            ArtifactSerializerResponse, "is_valid", autospec=True
-        )
-        is_valid_mocked = patcher.start()
-        is_valid_mocked.side_effect = ValidationError({})
-        self.addCleanup(patcher.stop)
-
-        response = self.post_artifact_create(data=artifact_serialized)
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_create_artifact_when_workspace_does_not_exist(self):
         """No artifact is created: workspace not found."""
@@ -1033,17 +1020,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         # or localhost.
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        path = reverse(
-            "download_artifacts:artifact", kwargs={"artifact_id": artifact.id}
-        )
-        download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
-
-        expected = {
-            "id": artifact.id,
-            "workspace": artifact.workspace.name,
-            "download_tar_gz_url": download_tar_gz_url,
-            "files_to_upload": [path_in_artifact],
-        }
+        expected = self.artifact_as_dict_response(artifact, hostname)
 
         self.assertEqual(response.data, expected)
 
@@ -1060,24 +1037,6 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             f"Artifact {artifact_id} not found",
             status_code=status.HTTP_404_NOT_FOUND,
         )
-
-    @override_settings(ALLOWED_HOSTS=["*"])
-    def test_download_url_no_default_port(self):
-        """_download_url() return the expected URL."""
-        artifact_id = 11
-        host = "example.com"
-
-        request_factory = RequestFactory()
-
-        request = request_factory.get("/test", HTTP_HOST=host)
-
-        actual = ArtifactView._download_url(request, artifact_id)
-        expected = (
-            f"{request.scheme}://{host}/artifact/"
-            f"{artifact_id}/?archive=tar.gz"
-        )
-
-        self.assertEqual(actual, expected)
 
 
 class IsWorkerAuthenticatedTests(TestHelpersMixin, TestCase):

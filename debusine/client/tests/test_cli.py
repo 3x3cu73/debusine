@@ -15,7 +15,7 @@ import os
 import signal
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, Optional, Union
+from typing import Callable, Literal, Optional, Union
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -29,9 +29,13 @@ from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
-    WorkRequestResponse,
+    model_to_json_serializable_dict,
 )
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import (
+    create_artifact_response,
+    create_work_request_response,
+)
 
 
 class BaseCliTests(TestCase):
@@ -93,7 +97,10 @@ class BaseCliTests(TestCase):
         return os.path.join(config_directory, 'config.ini')
 
     def capture_output(
-        self, func, args=None, assert_system_exit_code=None
+        self,
+        func: Callable,
+        args: Optional[list[any]] = None,
+        assert_system_exit_code: Optional[int] = None,
     ) -> (str, str):
         """
         Execute func() and return stderr and stdout output.
@@ -128,6 +135,29 @@ class BaseCliTests(TestCase):
         self.addCleanup(patcher_sys_stdin.stop)
 
         return mocked_sys_stdin
+
+    def patch_build_debusine_object(self) -> MagicMock:
+        """
+        Patch _build_debusine_object. Return mock.
+
+        The mocked object return_value is a MagicMock(spec=Debusine).
+        """
+        patcher = mock.patch.object(
+            Cli, "_build_debusine_object", autospec=True
+        )
+        mocked = patcher.start()
+        mocked.return_value = MagicMock(spec=Debusine)
+        self.addCleanup(patcher.stop)
+
+        return mocked
+
+    def patch_api_call_or_fail(self, cli: Cli) -> MagicMock:
+        """Patch cli._api_call_or_fail. Return its mock."""
+        patcher = mock.patch.object(cli, "_api_call_or_fail", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        return mocked
 
 
 class CliTests(TestHelpersMixin, BaseCliTests):
@@ -507,10 +537,9 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
             paths_in_artifact_to_file_models[artifact_path] = local_file_path
 
-        create_artifact_return_value = ArtifactResponse(
+        create_artifact_return_value = create_artifact_response(
             id=artifact_id,
             workspace=workspace,
-            download_tar_gz_url="https://example.com/some-path",
             files_to_upload=list(paths_in_artifact_to_file_models.keys()),
         )
 
@@ -584,10 +613,9 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         self.addCleanup(upload_files_patcher.stop)
 
         workspace = "workspace"
-        create_artifact_return_value = ArtifactResponse(
+        create_artifact_return_value = create_artifact_response(
             id=2,
             workspace=workspace,
-            download_tar_gz_url="https://example.com/some-path/",
             files_to_upload=list(map(lambda p: p.name, files_to_upload)),
         )
 
@@ -607,11 +635,9 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         workspace = "default"
         data = {"a": "b"}
 
-        create_artifact_return_value = ArtifactResponse(
+        create_artifact_return_value = create_artifact_response(
             id=artifact_id,
             workspace=workspace,
-            download_tar_gz_url="https://example.com/something",
-            files_to_upload=[],
         )
 
         stderr, stdout, mocked_create_artifact = self.create_artifact(
@@ -662,10 +688,9 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         data = {"a": "b"}
         files_to_upload = []
 
-        create_artifact_return_value = ArtifactResponse(
+        create_artifact_return_value = create_artifact_response(
             id=artifact_id,
             workspace=expected_workspace,
-            download_tar_gz_url="https://example.com/some-path/",
             files_to_upload=files_to_upload,
         )
         artifact_category = "debian:dsc"
@@ -790,16 +815,8 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
         """Cli parse the command line and stdin to create a WorkRequest."""
         mocked_post_work_request = self.patch_work_request_create()
         work_request_id = 11
-        work_request_config = {
-            'id': work_request_id,
-            'status': 'pending',
-            'task_name': 'sbuild',
-            'created_at': datetime.now(),
-            'task_data': {},
-            'artifacts': [],
-        }
-        mocked_post_work_request.return_value = WorkRequestResponse(
-            **work_request_config
+        mocked_post_work_request.return_value = create_work_request_response(
+            id=work_request_id
         )
 
         mocked_sys_stdin_read = self.patch_sys_stdin_read()
@@ -866,6 +883,27 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
 class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
     """Tests for the Cli functionality related to work request status."""
 
+    def setUp(self):
+        """Set up test."""
+        self.artifact = create_artifact_response(
+            id=1,
+        )
+        super().setUp()
+
+    def artifact_get(
+        self, debusine: None, artifact_id: int  # noqa: U100
+    ) -> ArtifactResponse:
+        """
+        Return copy of self.artifact changing its id to artifact_id.
+
+        :param debusine: unused, only to have the same function signature
+          as Debusine.artifact_get() (so it can be used in a mock)
+        :param artifact_id: if of the returned artifact.
+        """
+        artifact = self.artifact.copy()
+        artifact.id = artifact_id
+        return artifact
+
     def test_work_request_status_success(self):
         """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
         patcher = mock.patch.object(
@@ -873,36 +911,52 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
         )
         created_at = datetime.now()
         mocked_task_status = patcher.start()
-        work_request_config = {
-            'id': 10,
-            'created_at': created_at,
-            'status': 'running',
-            'task_name': 'sbuild',
-            'task_data': {'architecture': 'amd64'},
-            'artifacts': [],
-        }
-        mocked_task_status.return_value = WorkRequestResponse(
-            **work_request_config
+        work_request_id = 10
+        artifact_ids = [1, 2]
+        work_request_response = create_work_request_response(
+            id=work_request_id,
+            created_at=created_at,
+            artifacts=artifact_ids,
+            task_data={"architecture": "amd64"},
+            status="running",
         )
+        mocked_task_status.return_value = work_request_response
         self.addCleanup(patcher.stop)
 
-        cli = self.create_cli(['work-request-status', '10'])
+        # Patch artifact_get
+        artifact_get_patcher = mock.patch.object(
+            Debusine, "artifact_get", autospec=True
+        )
+        artifact_get_mocked = artifact_get_patcher.start()
+        artifact_get_mocked.side_effect = self.artifact_get
+        self.addCleanup(artifact_get_patcher.stop)
+
+        cli = self.create_cli(['work-request-status', str(work_request_id)])
 
         stderr, stdout = self.capture_output(cli.execute)
 
+        expected_artifacts = []
+
+        for artifact_id in artifact_ids:
+            expected_artifacts.append(
+                model_to_json_serializable_dict(
+                    self.artifact_get(None, artifact_id)
+                )
+            )
+
         expected = yaml.safe_dump(
             {
-                'id': work_request_config['id'],
-                'created_at': created_at,
-                'started_at': None,
-                'completed_at': None,
-                'duration': None,
-                'status': work_request_config['status'],
-                'result': None,
-                'worker': None,
-                'task_name': work_request_config['task_name'],
-                'task_data': work_request_config['task_data'],
-                "artifacts": [],
+                'id': work_request_response.id,
+                'created_at': work_request_response.created_at,
+                'started_at': work_request_response.started_at,
+                'completed_at': work_request_response.completed_at,
+                'duration': work_request_response.duration,
+                'status': work_request_response.status,
+                'result': work_request_response.result,
+                'worker': work_request_response.worker,
+                'task_name': work_request_response.task_name,
+                'task_data': work_request_response.task_data,
+                "artifacts": expected_artifacts,
             },
             sort_keys=False,
         )
@@ -911,21 +965,6 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
 
 class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
     """Tests for the Cli functionality related to downloading an artifact."""
-
-    def patch_build_debusine_object(self):
-        """
-        Patch _build_debusine_object. Return mock.
-
-        The mocked object return_value is a MagicMock(spec=Debusine).
-        """
-        patcher = mock.patch.object(
-            Cli, "_build_debusine_object", autospec=True
-        )
-        mocked = patcher.start()
-        mocked.return_value = MagicMock(spec=Debusine)
-        self.addCleanup(patcher.stop)
-
-        return mocked
 
     def test_download_artifact(self):
         """download-artifact call debusine.download_artifact()."""
@@ -964,15 +1003,11 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
             with self.subTest(test=test):
                 cli = self.create_cli(test["args"])
 
-                patcher = mock.patch.object(
-                    cli, "_api_call_or_fail", autospec=True
-                )
-                mocked = patcher.start()
-                self.addCleanup(patcher.stop)
+                api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
 
                 cli.execute()
 
-                mocked.assert_called_with(
+                api_call_or_fail_mocked.assert_called_with(
                     debusine.return_value.download_artifact,
                     int(artifact_id),
                     destination=test["destination"],
@@ -1005,3 +1040,37 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
 
         self.assertEqual(stderr, f"Error: Cannot write to {target_directory}\n")
         self.assertEqual(stdout, "")
+
+
+class CliShowArtifactInformation(TestHelpersMixin, BaseCliTests):
+    """Tests for Cli show-artifact-information."""
+
+    def test_show_artifact_information(self):
+        """Test show-artifact-information shows the information."""
+        artifact_id = 11
+        debusine = self.patch_build_debusine_object()
+        cli = self.create_cli(["show-artifact-information", str(artifact_id)])
+
+        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
+        api_call_or_fail_mocked.return_value = create_artifact_response(
+            id=artifact_id
+        )
+
+        stderr, stdout = self.capture_output(cli.execute)
+
+        api_call_or_fail_mocked.assert_called_with(
+            debusine.return_value.artifact_get, int(artifact_id)
+        )
+
+        self.assertEqual(stderr, "")
+
+        _, expected_output = self.capture_output(
+            Cli._print_yaml,
+            [
+                model_to_json_serializable_dict(
+                    api_call_or_fail_mocked.return_value
+                )
+            ],
+        )
+
+        self.assertEqual(stdout, expected_output)

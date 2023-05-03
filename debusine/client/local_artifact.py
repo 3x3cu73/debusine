@@ -146,8 +146,25 @@ class LocalArtifact(StrictBaseModel):
         return files
 
 
+class PackageConfigForBuildLog(LocalArtifact):
+    """PackageConfigLog: represents a debusine config for build log file."""
+
+    _category = "config-for-build-log"
+
+    category: str
+
+    @classmethod
+    def create(cls, *, file: Path) -> "PackageConfigForBuildLog":
+        """Return a PackageConfigForBuildLog."""
+        package = super()._create()
+
+        package.add_local_file(file)
+
+        return package
+
+
 class PackageBuildLogLocalArtifact(LocalArtifact):
-    """PackageBuildLogLocalArtifact: represents a log file."""
+    """PackageBuildLogLocalArtifact: represents a build log file."""
 
     _category = "build-log"
 

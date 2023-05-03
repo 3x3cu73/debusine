@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Models used by debusine client."""
+import json
 from datetime import datetime
 from pathlib import Path
 from typing import Literal, NewType, Optional
@@ -44,7 +45,7 @@ class WorkRequestResponse(StrictBaseModel):
     completed_at: datetime = None
     duration: int = None
     status: str
-    result: str = None
+    result: str
     worker: int = None
     task_name: str
     task_data: dict
@@ -90,8 +91,13 @@ class ArtifactResponse(StrictBaseModel):
 
     id: int
     workspace: str
+    category: str
+    created_at: datetime
+    expire_at: Optional[datetime]
+    data: dict
     download_tar_gz_url: AnyUrl
     files_to_upload: list[str]
+    files: FilesType = {}
 
 
 class RemoteArtifact(StrictBaseModel):
@@ -113,3 +119,13 @@ class RelationResponse(RelationCreateRequest):
     """Declare a RelationResponse."""
 
     id: int
+
+
+def model_to_json_serializable_dict(model: BaseModel) -> dict:
+    """
+    Similar to model.dict() but the returned dictionary is JSON serializable.
+
+    For example, a datetime() is not JSON serializable. Using this method will
+    return a dictionary with a string instead of a datetime object.
+    """
+    return json.loads(model.json())

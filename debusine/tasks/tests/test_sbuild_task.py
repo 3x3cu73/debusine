@@ -19,13 +19,15 @@ from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
+    PackageConfigForBuildLog,
 )
-from debusine.client.models import ArtifactResponse, RemoteArtifact
+from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks._task import TaskMissingFilesError
 from debusine.tasks._task_mixins import FetchBuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import create_artifact_response
 
 
 class SbuildTaskTests(TestHelpersMixin, TestCase):
@@ -280,11 +282,36 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         upload_artifacts_mocked = self.patch_sbuild_upload_artifacts()
 
+        self.task.configure_for_build(temporary_directory)
         self.task.execute()
 
         self.assertEqual(upload_artifacts_mocked.call_count, 1)
         upload_artifacts_mocked.assert_called_with(
             temporary_directory, build_success=True
+        )
+
+    def test_execute_does_not_call_build(self):
+        """execute() not call build(): configure_for_build() returned False."""
+        self.configure_task()
+
+        temporary_directory = self.patch_temporary_directory()
+
+        patcher_configure = mock.patch.object(self.task, "configure_for_build")
+        configure_for_build_mocked = patcher_configure.start()
+        configure_for_build_mocked.return_value = False
+        self.addCleanup(patcher_configure.stop)
+
+        patcher_build = mock.patch.object(self.task, "build")
+        build_mocked = patcher_build.start()
+        self.addCleanup(patcher_build.stop)
+
+        upload_artifacts_mocked = self.patch_sbuild_upload_artifacts()
+
+        self.task.execute()
+
+        build_mocked.assert_not_called()
+        upload_artifacts_mocked.assert_called_with(
+            temporary_directory, build_success=False
         )
 
     def test_analyze_worker(self):
@@ -413,42 +440,92 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         )
 
     def test_fetch_download_artifact(self):
-        """fetch() call to debusine.download_artifact() and set dsc_file."""
+        """
+        fetch() call to debusine.download_artifact().
+
+        fetch() set self.task._source_workspace to the artifact's workspace.
+        """
         artifact_id = 17
+        workspace = "test"
         self.configure_task(override={"input": {"artifact_id": artifact_id}})
         build_directory = self.create_temporary_directory()
-        dsc_file = build_directory / "hello.dsc"
 
         download_artifact_mock = self.patch_sbuild_debusine().download_artifact
-
-        workspace_download_artifact = "debusine-test"
-
-        def download_artifact(artifact_id, destination, tarball):  # noqa: U100
-            """Write the dsc file and return ArtifactResponse."""
-            self.write_dsc_file(dsc_file)
-            return ArtifactResponse(
-                id=17,
-                workspace=workspace_download_artifact,
-                download_tar_gz_url="https://example.com/download/artifact/17",
-                files_to_upload=[],
-            )
-
-        download_artifact_mock.side_effect = download_artifact
+        download_artifact_mock.return_value = create_artifact_response(
+            id=artifact_id, workspace=workspace
+        )
 
         self.task.fetch(build_directory)
 
-        self.assertEqual(self.task._sbuild_package, dsc_file.as_posix())
+        download_artifact_mock.assert_called_with(
+            artifact_id, build_directory, tarball=False
+        )
 
-        self.assertEqual(self.task._source_artifact_id, artifact_id)
+        self.assertEqual(self.task._source_workspace, workspace)
 
-    def test_fetch_download_dsc_file(self):
-        """fetch() set Sbuild._sbuild_package = source_packge_url."""
+    def test_configure_for_build_set_sbuild_package_from_source_url(self):
+        """fetch() set Sbuild._sbuild_package = source_package_url."""
         build_directory = self.create_temporary_directory()
 
         url = self.task.data["input"]["source_package_url"]
-        self.task.fetch(build_directory)
+        self.task.configure_for_build(build_directory)
 
         self.assertEqual(self.task._sbuild_package, url)
+
+    def test_configure_for_build_set_sbuild_package_from_artifact_id(self):
+        """configure_for_build() set _sbuild_package and _workspace."""
+        build_directory = self.create_temporary_directory()
+
+        self.task.data["input"] = {"artifact_id": 17}
+        self.task._source_workspace = "test"
+
+        (dsc_file := build_directory / "hello.dsc").write_text("")
+
+        self.task.configure_for_build(build_directory)
+
+        self.assertEqual(self.task._sbuild_package, str(dsc_file))
+        self.assertEqual(self.task._workspace, self.task._source_workspace)
+
+    def test_configure_for_build_from_artifact_id_error_no_dsc(self):
+        """configure_for_build() write log file and return False."""
+        build_directory = self.create_temporary_directory()
+        source_artifact_id = 17
+
+        self.task.data["input"] = {"artifact_id": source_artifact_id}
+
+        self.assertFalse(self.task.configure_for_build(build_directory))
+
+        self.assertEqual(self.task._source_artifact_id, source_artifact_id)
+
+        log_file_contents = (
+            build_directory / self.task._CONFIG_FOR_BUILD_LOG_NAME
+        ).read_text()
+
+        self.assertEqual(
+            log_file_contents, "There must be one *.dsc file. Current files: []"
+        )
+
+    def test_configure_for_build_from_artifact_id_error_too_many_dscs(self):
+        """configure_for_build() raise TaskConfigForBuildError."""
+        build_directory = self.create_temporary_directory()
+
+        (dsc_file1 := build_directory / "file1.dsc").write_text("")
+        (dsc_file2 := build_directory / "file2.dsc").write_text("")
+
+        dsc_files = sorted([str(dsc_file1), str(dsc_file2)])
+
+        self.task.data["input"] = {"artifact_id": 17}
+
+        self.assertFalse(self.task.configure_for_build(build_directory))
+
+        log_file_contents = (
+            build_directory / self.task._CONFIG_FOR_BUILD_LOG_NAME
+        ).read_text()
+
+        self.assertEqual(
+            log_file_contents,
+            f"There must be one *.dsc file. Current files: {dsc_files}",
+        )
 
     def test_upload_artifacts_create_relation_build_log_to_source(self):
         """upload_artifacts() create relation from build log to source."""
@@ -484,6 +561,12 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         """upload_artifacts() call upload_artifact() with the artifacts."""
         temp_directory = self.create_temporary_directory()
 
+        # Add config for build log
+        (
+            config_for_build_log := temp_directory
+            / Sbuild._CONFIG_FOR_BUILD_LOG_NAME
+        ).write_text("test")
+
         # Add log.build file: the PackageBuildLogLocalArtifact is uploaded
         dsc_data = self.write_dsc_file(temp_directory / "hello.dsc")
 
@@ -506,6 +589,11 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         workspace = self.task._workspace
 
         expected_upload_artifact_calls = [
+            call(
+                PackageConfigForBuildLog.create(file=config_for_build_log),
+                workspace=workspace,
+                work_request=self.task.work_request,
+            ),
             call(
                 PackageBuildLogLocalArtifact.create(
                     file=log_file,
@@ -773,6 +861,51 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64]
+        )
+
+    def test_upload_config_for_build_log_no_upload(self):
+        """upload_config_for_build_log() does not upload: no build log."""
+        build_directory = self.create_temporary_directory()
+
+        debusine_mock = self.patch_sbuild_debusine()
+
+        self.task._upload_config_for_build_log(build_directory)
+
+        debusine_mock.upload_artifact.assert_not_called()
+
+    def test_upload_config_for_build_log(self):
+        """upload_config_for_build_log() does not upload: no build log."""
+        build_directory = self.create_temporary_directory()
+
+        workspace = "test"
+        source_artifact_id = 24
+        remote_artifact_id = 87
+        work_request_id = 9
+
+        self.task._workspace = workspace
+        self.task._source_artifact_id = source_artifact_id
+
+        debusine_mock = self.patch_sbuild_debusine()
+        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+            id=remote_artifact_id, workspace=workspace
+        )
+
+        (
+            build_log := build_directory / Sbuild._CONFIG_FOR_BUILD_LOG_NAME
+        ).write_text("test")
+
+        self.task.work_request = work_request_id
+
+        self.task._upload_config_for_build_log(build_directory)
+
+        package = PackageConfigForBuildLog.create(file=build_log)
+
+        debusine_mock.upload_artifact.assert_called_with(
+            package, workspace=workspace, work_request=work_request_id
+        )
+
+        debusine_mock.relation_create.assert_called_with(
+            remote_artifact_id, source_artifact_id, "relates-to"
         )
 
 

@@ -10,9 +10,8 @@
 
 import logging
 
-import yaml
-
 from . import common
+from .common import RunResult
 from .waiter import Waiter
 
 logger = logging.getLogger(__name__)
@@ -22,18 +21,16 @@ class Client:
     """Manage debusine Client."""
 
     @staticmethod
-    def execute_command(command, *args, stdin=None):
+    def execute_command(command: str, *args: any, stdin=None) -> RunResult:
         """
         Execute a debusine client command.
 
         :return: dictionary with the YAML-parsed standard output of the command
         """
         cmd = ['debusine'] + [command] + list(map(str, args))
-        result = common.run(cmd, stdin=stdin).stdout
+        result = common.run(cmd, stdin=stdin)
 
-        output = yaml.safe_load(result)
-
-        return output
+        return result
 
     @classmethod
     def wait_for_work_request(cls, work_request_id, field, expected):

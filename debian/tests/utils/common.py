@@ -11,6 +11,8 @@
 import logging
 import subprocess
 
+import yaml
+
 logger = logging.getLogger(__name__)
 
 
@@ -21,14 +23,69 @@ class Configuration:
     DEBUSINE_SERVER_USER = 'debusine-server'
 
 
-def run_as(user, cmd, *, stdin=None):
+class RunResult:
+    """Encapsulate the result of executing a command."""
+
+    def __init__(
+        self, stdout: str, stderr: str, returncode: int, cmd: list[str]
+    ):
+        """Initialize RunResult."""
+        self.stdout = stdout
+        self.stderr = stderr
+        self.returncode = returncode
+        self.cmd = cmd
+
+        self._parsed_stdout_contents: any = None
+        self._parsed_stdout: bool = False
+
+    def __getitem__(self, key: str) -> any:
+        """Return item from parsed stdout from the command."""
+        if not self._parsed_stdout:
+            # Parse it only once and only if trying to use __getitem__.
+            # Some cmd run by RunResult might not return valid Yaml
+            # (so the yaml should only be parsed if it's used)
+            try:
+                self._parsed_stdout_contents = yaml.safe_load(self.stdout)
+                self._parsed_stdout = True
+            except yaml.YAMLError as exc:
+                raise KeyError(
+                    f'KeyError: "{key}" cannot be found: error parsing\n'
+                    f"{self.cmd=}\n"
+                    f"{self.stdout=}\n"
+                    f"{self.stderr=}\n"
+                    f"{self.returncode=}\n"
+                    f"{exc=}"
+                )
+
+        if self._parsed_stdout is None:
+            raise KeyError(
+                f'KeyError: "{key}" cannot be found: stdout is None\n'
+                f"{self.cmd=}\n"
+                f"{self.stdout=}\n"
+                f"{self.stderr=}\n"
+                f"{self.returncode=}"
+            )
+        elif key not in self._parsed_stdout_contents:
+            raise KeyError(
+                f'KeyError: "{key}" does not exist.\n'
+                f"{self.cmd=}\n"
+                f"{self.stdout=}\n"
+                f"{self._parsed_stdout_contents=}\n"
+                f"{self.stderr=}\n"
+                f"{self.returncode=}"
+            )
+
+        return self._parsed_stdout_contents[key]
+
+
+def run_as(user: str, cmd: list[str], *, stdin=None) -> RunResult:
     """Run cmd as user using sudo."""
     cmd = ['sudo', '-u', user] + cmd
 
     return run(cmd, stdin=stdin)
 
 
-def run(cmd, *, stdin=None):
+def run(cmd: list[str], *, stdin=None) -> RunResult:
     """Run cmd with stdin, return subprocess.CompletedProcess."""
     kwargs = {}
     if stdin is not None:
@@ -36,7 +93,7 @@ def run(cmd, *, stdin=None):
 
     logger.debug('Exec: %s (stdin: %s)', cmd, stdin)
 
-    result = subprocess.run(
+    completed_process = subprocess.run(
         cmd,
         universal_newlines=True,
         stdout=subprocess.PIPE,
@@ -44,10 +101,15 @@ def run(cmd, *, stdin=None):
         **kwargs,
     )
 
-    return result
+    return RunResult(
+        completed_process.stdout,
+        completed_process.stderr,
+        completed_process.returncode,
+        cmd,
+    )
 
 
-def run_background(cmd):
+def run_background(cmd: list[str]):
     """Run cmd, assert returncode==0, return subprocess.Popen."""
     logger.debug('Exec (background): %s', cmd)
 

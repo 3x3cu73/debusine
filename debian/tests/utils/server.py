@@ -14,7 +14,7 @@ import re
 import requests
 
 from . import common
-from .common import Configuration
+from .common import Configuration, RunResult
 from .waiter import Waiter
 
 logger = logging.getLogger(__name__)
@@ -39,14 +39,14 @@ class DebusineServer:
         return Waiter.wait_for_success(15, is_ready)
 
     @staticmethod
-    def restart():
+    def restart() -> RunResult:
         """Restart (via systemctl) debusine-server."""
         return common.run(["systemctl", "restart", "debusine-server"])
 
     @staticmethod
     def execute_command(
         command, *args, user=Configuration.DEBUSINE_SERVER_USER
-    ):
+    ) -> RunResult:
         """Execute a debusine server management command."""
         cmd = ["debusine-admin"] + [command] + [*args]
         result = common.run_as(user, cmd)
@@ -54,7 +54,9 @@ class DebusineServer:
         return result
 
     @classmethod
-    def verify_worker(cls, token, connected, enabled, list_workers=None):
+    def verify_worker(
+        cls, token: str, connected: bool, enabled: bool, list_workers=None
+    ) -> bool:
         """
         Return True if list_workers has token with the specified state.
 
@@ -96,7 +98,7 @@ class DebusineServer:
     def wait_for_worker_connected(cls, token):
         """Wait up to 15 seconds for the worker to be connected."""
 
-        def token_is_connected():
+        def token_is_connected() -> bool:
             return cls.verify_worker(token, connected=True, enabled=True)
 
         return Waiter.wait_for_success(15, token_is_connected)

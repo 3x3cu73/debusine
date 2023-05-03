@@ -24,6 +24,7 @@ from debusine.client.local_artifact import (
     BinaryPackagesLocalArtifact,
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
+    PackageConfigForBuildLog,
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
@@ -77,6 +78,8 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         "required": ["input", "distribution", "host_architecture"],
     }
 
+    _CONFIG_FOR_BUILD_LOG_NAME = "config_for_build.log"
+
     def __init__(self):
         """Initialize the sbuild task."""
         super().__init__()
@@ -90,6 +93,9 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         # if Task downloads a source artifact: the id of the source artifact
         # (task might use source_package_url or artifact_id)
         self._source_artifact_id: Optional[int] = None
+
+        # if Task downloads a source artifact: the workspace of the artifact
+        self._source_workspace: Optional[str] = None
 
         # Workspace is used when uploading artifacts.
         # If Sbuild.input is artifact_id: self._workspace will be set
@@ -346,17 +352,28 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
 
     def fetch(self, build_directory: Path):
         """
-        Fetch (if any) the required artifact for the build.
+        Fetch the required (if any) artifact for the build.
 
-        If self.data["input"] has "source_package_url":
-        - set self._sbuild_package to "source_package_url"
+        If self.data["input"]["artifact_id"] contains the artifact_id:
+        downloads it and set self._source_workspace to the artifact's workspace.
 
-        If self.data["input"] has "artifact_id":
-        - download the artifact
-        - set self._sbuild_package to the .dsc file in the artifact
-        - set self.source_artifact_id to the artifact_id
-        - set self._workspace to the artifact's workspace. When creating
-        new artifacts they will be created in this workspace
+        Save it into build_directory.
+        """
+        data_input = self.data["input"]
+
+        if (artifact_id := data_input.get("artifact_id")) is not None:
+            artifact_response = self.debusine.download_artifact(
+                artifact_id, build_directory, tarball=False
+            )
+            self._source_workspace = artifact_response.workspace
+
+    def configure_for_build(self, build_directory: Path) -> bool:
+        """
+        Configure Task: set variables needed for the build() step.
+
+        Return True if configuration worked, False, if there was a problem.
+
+        Write to a log file if a problem happen to be uploaded.
         """
         data_input = self.data["input"]
 
@@ -364,15 +381,46 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             self._sbuild_package = url
         else:
             self._source_artifact_id = data_input["artifact_id"]
-            artifact_response = self.debusine.download_artifact(
-                self._source_artifact_id,
-                destination=build_directory,
-                tarball=False,
+            dsc_files = utils.find_files_suffixes(build_directory, [".dsc"])
+
+            if len(dsc_files) != 1:
+                config_for_build_file = (
+                    build_directory / self._CONFIG_FOR_BUILD_LOG_NAME
+                )
+                list_of_files = sorted(map(str, build_directory.glob("*")))
+                config_for_build_file.write_text(
+                    f"There must be one *.dsc file. "
+                    f"Current files: {list_of_files}"
+                )
+                return False
+
+            self._workspace = self._source_workspace
+            self._sbuild_package = str(dsc_files[0])
+
+        return True
+
+    def _upload_config_for_build_log(self, build_directory: Path):
+        """
+        Upload (if it exists) config_for_build_log file.
+
+        Create relation to the source artifact.
+        """
+        config_for_build_log = build_directory / self._CONFIG_FOR_BUILD_LOG_NAME
+
+        if config_for_build_log.exists():
+            config_for_build_log_package = PackageConfigForBuildLog.create(
+                file=config_for_build_log
             )
-            self._sbuild_package = utils.find_file_suffixes(
-                build_directory, [".dsc"]
-            ).as_posix()
-            self._workspace = artifact_response.workspace
+            remote_config_for_build_log_package = self.debusine.upload_artifact(
+                config_for_build_log_package,
+                workspace=self._workspace,
+                work_request=self.work_request,
+            )
+            self.debusine.relation_create(
+                remote_config_for_build_log_package.id,
+                self._source_artifact_id,
+                "relates-to",
+            )
 
     def upload_artifacts(self, build_directory: Path, *, build_success: bool):
         """
@@ -382,7 +430,11 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
           will be uploaded.
         :param build_success: if False skip uploading .changes and *.deb/*.udeb
         """
+        # Upload the configure log file if it exists
+        self._upload_config_for_build_log(build_directory)
+
         # Upload the .build file (PackageBuildLogLocalArtifact)
+
         dsc = self._read_dsc(build_directory)
 
         if dsc is None:

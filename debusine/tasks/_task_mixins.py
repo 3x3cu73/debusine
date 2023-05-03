@@ -20,7 +20,12 @@ class FetchBuildUploadMixin:
 
             self.fetch(execute_temp_directory_path)
 
-            build_success = self.build(execute_temp_directory_path)
+            configured = self.configure_for_build(execute_temp_directory_path)
+
+            build_success = False
+
+            if configured:
+                build_success = self.build(execute_temp_directory_path)
 
             self.upload_artifacts(
                 execute_temp_directory_path, build_success=build_success
@@ -37,6 +42,14 @@ class FetchBuildUploadMixin:
         cmd = self._cmdline()
         self.logger.info("Executing: %s", " ".join(cmd))
         return self.run_cmd(cmd, execute_temp_directory)
+
+    def configure_for_build(self, build_directory: Path):
+        """
+        Configure Task: set variables needed for the build() step.
+
+        Raise TaskConfigForBuildError() if it cannot be configured.
+        """
+        raise NotImplementedError()
 
     @staticmethod
     def _temporary_directory() -> tempfile.TemporaryDirectory:

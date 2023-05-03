@@ -9,6 +9,7 @@
 
 """Unit tests for the Debusine class."""
 import contextlib
+import datetime
 import io
 import json
 import tarfile
@@ -29,9 +30,13 @@ from debusine.client.models import (
     RelationResponse,
     RemoteArtifact,
     WorkRequestRequest,
-    WorkRequestResponse,
+    model_to_json_serializable_dict,
 )
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import (
+    create_artifact_response,
+    create_work_request_response,
+)
 
 
 class DebusineTests(TestHelpersMixin, TestCase):
@@ -47,55 +52,30 @@ class DebusineTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_work_request_status(self):
         """Debusine.work_request_status returns the status of a work request."""
-        artifact_id = 10
-        status = "running"
-        created_at = "2023-04-27T11:56:21.242178Z"
-        task_name = "sbuild"
-        task_data = {}
-        artifacts = []
+        work_request_id = 10
+        work_request_response = create_work_request_response(id=work_request_id)
 
         responses.add(
             responses.GET,
-            f'{self.debusine.api_url}/work-request/10/',
-            json={
-                'id': artifact_id,
-                'status': status,
-                'created_at': created_at,
-                'task_name': task_name,
-                'task_data': task_data,
-                'artifacts': artifacts,
-            },
+            f'{self.debusine.api_url}/work-request/{work_request_id}/',
+            json=model_to_json_serializable_dict(work_request_response),
         )
 
         self.assertEqual(
-            self.debusine.work_request_status(10),
-            WorkRequestResponse(
-                id=10,
-                status='running',
-                created_at=created_at,
-                task_name=task_name,
-                task_data=task_data,
-                artifacts=artifacts,
-            ),
+            self.debusine.work_request_status(work_request_id),
+            work_request_response,
         )
         self.assert_token_key_included_in_all_requests('token')
 
     @responses.activate
     def test_work_request_create_success(self):
         """Post a new work request."""
-        post_work_request_response = {
-            'id': 11,
-            'created_at': "2023-04-18T11:54:31.242178Z",
-            'task_name': 'sbuild',
-            'status': 'pending',
-            'task_data': {},
-            'artifacts': [],
-        }
+        post_work_request_response = create_work_request_response(id=11)
 
         responses.add(
             responses.POST,
             f'{self.debusine.api_url}/work-request/',
-            json=post_work_request_response,
+            json=model_to_json_serializable_dict(post_work_request_response),
         )
 
         work_request_to_post = WorkRequestRequest(
@@ -104,11 +84,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         actual_work_request = self.debusine.work_request_create(
             work_request_to_post
         )
-        expected_work_request = WorkRequestResponse(
-            **post_work_request_response
-        )
-
-        self.assertEqual(actual_work_request, expected_work_request)
+        self.assertEqual(actual_work_request, post_work_request_response)
 
         self.assert_token_key_included_in_all_requests(self.token)
         self.assertEqual(
@@ -129,18 +105,23 @@ class DebusineTests(TestHelpersMixin, TestCase):
         artifact_id = 2
         workspace = "test"
         download_artifact_tar_gz_url = "https://example.com/path/"
+        category = "Testing"
+        created_at = datetime.datetime.utcnow()
+        data = {}
 
-        get_artifact_response = ArtifactResponse(
+        get_artifact_response = create_artifact_response(
             id=artifact_id,
             workspace=workspace,
+            category=category,
+            created_at=created_at,
+            data=data,
             download_tar_gz_url=download_artifact_tar_gz_url,
-            files_to_upload=[],
         )
 
         responses.add(
             responses.GET,
             f"{self.api_url}/1.0/artifact/{get_artifact_response.id}/",
-            json=get_artifact_response.dict(),
+            json=model_to_json_serializable_dict(get_artifact_response),
         )
 
         artifact = self.debusine.artifact_get(artifact_id)
@@ -149,11 +130,13 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             artifact,
-            ArtifactResponse(
+            create_artifact_response(
                 id=artifact_id,
+                category=category,
+                data=data,
+                created_at=created_at,
                 workspace=workspace,
                 download_tar_gz_url=download_artifact_tar_gz_url,
-                files_to_upload=[],
             ),
         )
 
@@ -165,17 +148,19 @@ class DebusineTests(TestHelpersMixin, TestCase):
         workspace = "test"
         work_request = 5
 
-        create_artifact_response = ArtifactResponse(
+        artifact_response = create_artifact_response(
             id=2,
             workspace=workspace,
-            download_tar_gz_url="https://example.com/artifact/",
+            category="Testing",
+            created_at=datetime.datetime.utcnow(),
+            data={},
             files_to_upload=list(files.keys()),
-        ).dict()
+        )
 
         responses.add(
             responses.POST,
             f"{self.api_url}/1.0/artifact/",
-            json=create_artifact_response,
+            json=model_to_json_serializable_dict(artifact_response),
             status=requests.codes.created,
         )
 
@@ -187,7 +172,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             artifact_to_post, workspace=workspace, work_request=work_request
         )
 
-        self.assertEqual(actual_artifact_response, create_artifact_response)
+        self.assertEqual(actual_artifact_response, artifact_response)
 
         self.assert_token_key_included_in_all_requests(self.token)
 
@@ -275,10 +260,9 @@ class DebusineTests(TestHelpersMixin, TestCase):
         responses.add(
             "POST",
             f"{self.debusine.api_url}/artifact/",
-            ArtifactResponse(
+            create_artifact_response(
                 id=remote_id,
                 workspace=workspace,
-                download_tar_gz_url="https://example.com/path/",
                 files_to_upload=[filename],
             ).json(),
             status=requests.codes.created,
@@ -344,11 +328,9 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         # Set endpoint to download artifact's information
         url_artifact_information = self.api_url + f"/1.0/artifact/{artifact_id}"
-        artifact_response = ArtifactResponse(
+        artifact_response = create_artifact_response(
             id=artifact_id,
-            workspace="test",
             download_tar_gz_url=url_download_artifact,
-            files_to_upload=[],
         )
         responses.add(
             "GET", url_artifact_information, body=artifact_response.json()

@@ -20,6 +20,7 @@ from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     LocalArtifact,
     PackageBuildLogLocalArtifact,
+    PackageConfigForBuildLog,
     deb822dict_to_dict,
 )
 from debusine.client.models import FileModel
@@ -550,3 +551,19 @@ class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
         # not returning some object that might raise an exception on
         # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
         json.dumps(artifact.serialize_for_create_artifact(workspace="System"))
+
+
+class PackageConfigForBuildLogTests(TestHelpersMixin, TestCase):
+    """Tests for PackageConfigForBuildLog class."""
+
+    def test_create(self):
+        """Test create()."""
+        log_file = self.create_temporary_file()
+        package = PackageConfigForBuildLog.create(file=log_file)
+
+        expected = PackageConfigForBuildLog(
+            category=PackageConfigForBuildLog._category
+        )
+        expected.files = {log_file.name: log_file}
+
+        self.assertEqual(package, expected)

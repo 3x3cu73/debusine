@@ -215,7 +215,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         self.assertFalse(self.sbuild_changes_file_name().exists())
 
     @staticmethod
-    def schroot_available(distribution, architecture) -> bool:
+    def schroot_available(distribution: str, architecture: str) -> bool:
         """
         Assert that a specific chroot is available.
 

@@ -11,7 +11,11 @@ from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
 from debusine.test import utils
-from debusine.test.utils import tomorrow, yesterday
+from debusine.test.utils import (
+    date_time_to_isoformat_rest_framework,
+    tomorrow,
+    yesterday,
+)
 
 
 class UtilsTest(TestCase):
@@ -61,3 +65,21 @@ class UtilsTest(TestCase):
         delta = datetime.now(timezone.utc) + timedelta(days=1) - tomorrow_date
 
         self.assertLessEqual(delta, timedelta(seconds=1))
+
+    def test_date_time_to_isoformat_rest_framework_utc(self):
+        """Test method when timezone is UTC."""
+        value = datetime(2023, 4, 21, 13, 14, 43, 999949, tzinfo=timezone.utc)
+        self.assertEqual(
+            date_time_to_isoformat_rest_framework(value),
+            "2023-04-21T13:14:43.999949Z",
+        )
+
+    def test_date_time_to_isoformat_rest_framework_another_timezone(self):
+        """Test method when timezone is not UTC."""
+        value = datetime(
+            2023, 4, 21, 13, 14, 43, 999949, tzinfo=timezone(timedelta(hours=1))
+        )
+        self.assertEqual(
+            date_time_to_isoformat_rest_framework(value),
+            "2023-04-21T13:14:43.999949+01:00",
+        )

@@ -25,7 +25,10 @@ from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.local_artifact import LocalArtifact
-from debusine.client.models import WorkRequestRequest
+from debusine.client.models import (
+    WorkRequestRequest,
+    model_to_json_serializable_dict,
+)
 
 
 class Cli:
@@ -133,6 +136,14 @@ class Cli:
             help="Save the artifact as .tar.gz",
         )
 
+        show_artifact_information = subparsers.add_parser(
+            "show-artifact-information",
+            help="Show artifact information",
+        )
+        show_artifact_information.add_argument(
+            "id", type=int, help="Show information of the artifact"
+        )
+
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self):
@@ -186,6 +197,8 @@ class Cli:
                 tarball=self.args.tarball,
                 target_directory=self.args.target_directory,
             )
+        elif sub_command == "show-artifact-information":
+            self._show_artifact_information(debusine, self.args.id)
         else:  # pragma: no cover
             pass  # Can never be reached
 
@@ -204,10 +217,23 @@ class Cli:
 
     def _print_work_request_status(self, debusine, work_request_id):
         """Print the task status for work_request_id."""
-        result = self._api_call_or_fail(
+        work_request_status = self._api_call_or_fail(
             debusine.work_request_status, work_request_id
         )
-        self._print_yaml(result.dict())
+
+        artifacts_information = []
+        for artifact_id in work_request_status.artifacts:
+            artifact_information = self._api_call_or_fail(
+                debusine.artifact_get, artifact_id
+            )
+            artifacts_information.append(
+                model_to_json_serializable_dict(artifact_information)
+            )
+
+        result = work_request_status.dict()
+        result["artifacts"] = artifacts_information
+
+        self._print_yaml(result)
 
     def _create_work_request(self, debusine, task_name, task_data):
         try:
@@ -348,3 +374,9 @@ class Cli:
             verbosity=verbosity,
             tarball=tarball,
         )
+
+    def _show_artifact_information(self, debusine: Debusine, artifact_id: int):
+        artifact_information = self._api_call_or_fail(
+            debusine.artifact_get, artifact_id
+        )
+        self._print_yaml(model_to_json_serializable_dict(artifact_information))

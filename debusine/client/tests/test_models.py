@@ -8,46 +8,35 @@
 # contained in the LICENSE file.
 
 """Test for the main entry point of debusine."""
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest import TestCase
 
 import pydantic.error_wrappers
+from pydantic import BaseModel
 
 from debusine.client.models import (
     ArtifactCreateRequest,
-    ArtifactResponse,
     FileModel,
     RelationCreateRequest,
     StrictBaseModel,
-    WorkRequestResponse,
+    model_to_json_serializable_dict,
 )
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import (
+    create_artifact_response,
+    create_work_request_response,
+)
 
 
 class WorkRequestTests(TestCase):
     """Tests for WorkRequest."""
 
-    @staticmethod
-    def create_work_request_response() -> WorkRequestResponse:
-        """Return a new WorkRequestResponse."""
-        return WorkRequestResponse(
-            id=5,
-            task_name='sbuild',
-            created_at=datetime(2022, 3, 9, 11, 59, 43),
-            started_at=datetime(2022, 3, 9, 11, 59, 46),
-            completed_at=datetime(2022, 3, 9, 12, 00, 32),
-            status='RUNNING',
-            result='NA',
-            worker=6,
-            task_data={},
-            artifacts=[],
-        )
-
     def test_work_request__str__(self):
         """__str__() return WorkRequest: {_id}."""
-        work_request = self.create_work_request_response()
+        work_request_id = 5
+        work_request = create_work_request_response(id=work_request_id)
 
-        self.assertEqual(str(work_request), 'WorkRequest: 5')
+        self.assertEqual(str(work_request), f'WorkRequest: {work_request_id}')
 
 
 class FileTests(TestCase):
@@ -157,9 +146,11 @@ class ArtifactResponseTests(TestCase):
         self.workspace = "System"
         self.files_to_upload = ["README", "src/.dirstamp"]
 
-        self.artifact = ArtifactResponse(
+        self.artifact = create_artifact_response(
             id=self.artifact_id,
+            category="Testing",
             workspace=self.workspace,
+            created_at=datetime.utcnow(),
             download_tar_gz_url="https://example.com/some/path/",
             files_to_upload=self.files_to_upload,
         )
@@ -230,3 +221,24 @@ class StrictBaseModelTests(TestCase):
         """Raise ValidationError: try to initialize a non-existing field."""
         with self.assertRaises(pydantic.ValidationError):
             StrictBaseClass(does_not_exist=20)
+
+
+class ModelToTest(BaseModel):
+    """Simple model to be used in a test."""
+
+    id: int
+    created_at: datetime
+
+
+class ModelToDictTests(TestCase):
+    """Tests for model_to_json_serializable_dict function."""
+
+    def test_model_to_json_serializable_dict(self):
+        """model_to_json_serializable_dict return datetime as str."""
+        obj_id = 4
+        created_at = datetime.now(tz=timezone.utc)
+
+        model = ModelToTest(id=obj_id, created_at=created_at)
+        expected = {"id": obj_id, "created_at": created_at.isoformat()}
+
+        self.assertEqual(model_to_json_serializable_dict(model), expected)

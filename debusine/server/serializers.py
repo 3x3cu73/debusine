@@ -8,9 +8,12 @@
 # contained in the LICENSE file.
 
 """Mapping database models to REST Api support."""
+from typing import Optional
+
 from django.urls import reverse
 
 from rest_framework import serializers
+from rest_framework.request import Request
 
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 
@@ -114,54 +117,114 @@ class ArtifactSerializer(serializers.Serializer):
     work_request = serializers.IntegerField(allow_null=True, required=False)
 
 
-class ArtifactInformationSerializer(serializers.ModelSerializer):
-    """Serializer for when the client retrieve the artifact's information."""
+class ArtifactSerializerResponse(serializers.ModelSerializer):
+    """Serializer for returning the information of an Artifact."""
 
+    # Artifact's workspace
+    workspace = serializers.SerializerMethodField("_workspace_name")
+
+    # Files with their hash and size
+    files = serializers.SerializerMethodField("_files")
+
+    # List of file paths pending to be uploaded
+    files_to_upload = serializers.SerializerMethodField("_files_to_upload")
+
+    # URL to download the artifact
     download_tar_gz_url = serializers.SerializerMethodField(
-        "artifact_download_tar_gz_url"
+        "_download_tar_gz_url"
     )
 
-    def __init__(self, *args, **kwargs):
-        """Initialize object."""
-        self._download_artifact_base_url = kwargs.pop("base_url", None)
-        super().__init__(*args, **kwargs)
-
-    def artifact_download_tar_gz_url(self, artifact: Artifact):
-        """Return URL to download the artifact in .tar.gz format."""
-        if self._download_artifact_base_url is None:
-            return None
-
-        path = (
-            reverse("api:artifact", kwargs={"artifact_id": artifact.id})
-            + "?archive=tar.gz"
-        )
-        return self._download_artifact_base_url + path
+    _base_download_url: Optional[str] = None
 
     class Meta:
         model = Artifact
-        # files are not returned. By default, Django rest_framework returns
-        # the IDs of the files. Probably the file name, size, hash and URL
-        # to download the file is a better information to download.
         fields = [
             "id",
-            "category",
             "workspace",
+            "category",
             "data",
             "created_at",
             "expire_at",
             "download_tar_gz_url",
+            "files_to_upload",
+            "files",
         ]
 
+    def _workspace_name(self, artifact: Artifact) -> str:
+        """
+        Return the workspace name.
 
-class ArtifactSerializerResponse(serializers.Serializer):
-    """Serializer for the response when an artifact got created."""
+        By default the ModelSerializer return workspace id..
+        """
+        return artifact.workspace.name
 
-    id = serializers.IntegerField(min_value=0)
-    workspace = serializers.CharField(max_length=255)
-    download_tar_gz_url = serializers.URLField()
-    files_to_upload = serializers.ListField(
-        child=serializers.CharField(max_length=255)
-    )
+    def _files_to_upload(self, artifact: Artifact) -> list[str]:
+        """Return file paths from artifact that have not been uploaded yet."""
+        files_to_upload = []
+
+        for file_in_artifact in artifact.fileinartifact_set.all().order_by(
+            "path"
+        ):
+            if not artifact.workspace.is_file_in_workspace(
+                file_in_artifact.file
+            ):
+                files_to_upload.append(file_in_artifact.path)
+
+        return files_to_upload
+
+    def _files(self, artifact: Artifact) -> dict[str, FileSerializer]:
+        """
+        Return files in the artifact with their hash and size.
+
+        The files might not be available yet if they have not been uploaded.
+        """
+        files = {}
+
+        for file_in_artifact in artifact.fileinartifact_set.all().order_by(
+            "path"
+        ):
+            file = file_in_artifact.file
+            data = {
+                "size": file.size,
+                "type": "file",
+                "checksums": {
+                    file.current_hash_algorithm: file.hash_digest.hex()
+                },
+            }
+            file_serialized = FileSerializer(data=data)
+            file_serialized.is_valid(raise_exception=True)
+
+            files[file_in_artifact.path] = file_serialized.data
+
+        return files
+
+    def _download_tar_gz_url(self, obj) -> Optional[str]:  # noqa: U100
+        """Based on self._base_download_url return URL to download .tar.gz."""
+        if self._base_download_url is not None:
+            return self._base_download_url + "?archive=tar.gz"
+        else:
+            return None
+
+    @staticmethod
+    def _build_absolute_download_url(artifact_id: int, request: Request) -> str:
+        """Return URL to download the artifact (without the archive format)."""
+        return request.build_absolute_uri(
+            reverse(
+                "download_artifacts:artifact",
+                kwargs={"artifact_id": artifact_id},
+            )
+        )
+
+    @classmethod
+    def from_artifact(
+        cls, artifact: Artifact, request: Request
+    ) -> "ArtifactSerializerResponse":
+        """Given an artifact and request return ArtifactSerializerResponse."""
+        serialized = ArtifactSerializerResponse(artifact)
+        serialized._base_download_url = cls._build_absolute_download_url(
+            artifact.id, request
+        )
+        return serialized
 
 
 class ArtifactRelationResponseSerializer(serializers.ModelSerializer):

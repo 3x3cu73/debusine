@@ -37,7 +37,6 @@ from rest_framework import status, views
 from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
-from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import (
@@ -331,34 +330,6 @@ class ArtifactView(views.APIView):
 
     permission_classes = [IsTokenAuthenticated]
 
-    @staticmethod
-    def _download_url(request: Request, artifact_id: int) -> str:
-        """Return URL to download the artifact as a tar.gz."""
-        return (
-            request.build_absolute_uri(
-                reverse(
-                    "download_artifacts:artifact",
-                    kwargs={"artifact_id": artifact_id},
-                )
-            )
-            + "?archive=tar.gz"
-        )
-
-    @staticmethod
-    def _files_to_upload(artifact: Artifact) -> list[str]:
-        """Return files from artifact that have not been uploaded yet."""
-        files_to_upload = []
-
-        for file_in_artifact in artifact.fileinartifact_set.all().order_by(
-            "path"
-        ):
-            if not artifact.workspace.is_file_in_workspace(
-                file_in_artifact.file
-            ):
-                files_to_upload.append(file_in_artifact.path)
-
-        return files_to_upload
-
     def get(self, request, artifact_id: int):
         """Return information of artifact_id."""
         try:
@@ -369,16 +340,9 @@ class ArtifactView(views.APIView):
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        artifact_response = ArtifactSerializerResponse(
-            data={
-                "id": artifact_id,
-                "workspace": artifact.workspace.name,
-                "download_tar_gz_url": self._download_url(request, artifact_id),
-                "files_to_upload": self._files_to_upload(artifact),
-            }
+        artifact_response = ArtifactSerializerResponse.from_artifact(
+            artifact, request
         )
-
-        artifact_response.is_valid(raise_exception=True)
 
         return Response(artifact_response.data, status=status.HTTP_200_OK)
 
@@ -470,17 +434,9 @@ class ArtifactView(views.APIView):
                 )
                 UploadFileView.create_file_in_storage(file_upload)
 
-        artifact_response = ArtifactSerializerResponse(
-            data={
-                "id": artifact.id,
-                "workspace": workspace_name,
-                "download_tar_gz_url": self._download_url(request, artifact.id),
-                "files_to_upload": self._files_to_upload(artifact),
-            }
+        artifact_response = ArtifactSerializerResponse.from_artifact(
+            artifact, request
         )
-
-        artifact_response.is_valid(raise_exception=True)
-
         return Response(artifact_response.data, status=status.HTTP_201_CREATED)
 
 
