@@ -91,6 +91,13 @@ class Cli:
         create_work_request.add_argument(
             'task_name', type=str, help='Task name for the work request'
         )
+        create_work_request.add_argument(
+            "--data",
+            type=argparse.FileType("r"),
+            help="File path (or - for stdin) to read the data "
+            "for the work request. YAML format. Defaults to stdin.",
+            default="-",
+        )
 
         create_artifact = subparsers.add_parser(
             "create-artifact", help="Create an artifact"
@@ -172,7 +179,9 @@ class Cli:
         if sub_command == 'work-request-status':
             self._print_work_request_status(debusine, self.args.work_request_id)
         elif sub_command == 'create-work-request':
-            data = sys.stdin.read()
+            data = self.args.data.read()
+            self.args.data.close()
+
             self._create_work_request(debusine, self.args.task_name, data)
         elif sub_command == "create-artifact":
             if self.args.data is not None:

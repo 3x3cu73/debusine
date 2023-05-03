@@ -64,7 +64,7 @@ class BaseCliTests(TestCase):
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-    def create_cli(self, argv, create_config=True):
+    def create_cli(self, argv, create_config=True) -> Cli:
         """
         Return a Cli object using argv, self.stdout and self.stderr.
 
@@ -811,22 +811,18 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
         )
         self.assertEqual(stdout, expected)
 
-    def test_create_work_request_success(self):
-        """Cli parse the command line and stdin to create a WorkRequest."""
-        mocked_post_work_request = self.patch_work_request_create()
-        work_request_id = 11
-        mocked_post_work_request.return_value = create_work_request_response(
-            id=work_request_id
-        )
+    def assert_create_work_request(
+        self,
+        cli: Cli,
+        mocked_post_work_request: MagicMock,
+        work_request_id: int,
+        work_request_data: dict,
+    ):
+        """
+        Call cli.execute() and assert the work request is created.
 
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-
-        mocked_sys_stdin_read.return_value = (
-            'distribution: jessie\npackage: http://..../package_1.2-3.dsc\n'
-        )
-
-        cli = self.create_cli(['create-work-request', 'sbuild'])
-
+        Assert expected output and network call.
+        """
         stderr, stdout = self.capture_output(cli.execute)
 
         expected = yaml.safe_dump(
@@ -839,11 +835,58 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
             sort_keys=False,
         )
         self.assertEqual(stdout, expected)
+        self.assertEqual(stderr, "")
 
         # Verify task_data was passed correctly
         self.assertEqual(
             mocked_post_work_request.mock_calls[0][1][1].task_data,
-            yaml.safe_load(mocked_sys_stdin_read.return_value),
+            work_request_data,
+        )
+
+    def test_create_work_request_success_data_from_file(self):
+        """Cli parse the command line and read file to create a work request."""
+        mocked_post_work_request = self.patch_work_request_create()
+        work_request_id = 11
+        data = {
+            "distribution": "jessie",
+            "package": "http://..../package_1.2-3.dsc",
+        }
+        mocked_post_work_request.return_value = create_work_request_response(
+            id=work_request_id
+        )
+
+        data_file = self.create_temporary_file()
+        data_file.write_text(yaml.safe_dump(data))
+
+        cli = self.create_cli(
+            ["create-work-request", "sbuild", "--data", str(data_file)]
+        )
+
+        self.assert_create_work_request(
+            cli, mocked_post_work_request, work_request_id, data
+        )
+
+    def test_create_work_request_success_data_from_stdin(self):
+        """Cli parse the command line and stdin to create a work request."""
+        mocked_post_work_request = self.patch_work_request_create()
+        work_request_id = 11
+        data = {
+            "distribution": "jessie",
+            "package": "http://..../package_1.2-3.dsc",
+        }
+        mocked_post_work_request.return_value = create_work_request_response(
+            id=work_request_id
+        )
+
+        mocked_sys_stdin_read = self.patch_sys_stdin_read()
+
+        # The user would input the data as YAML into stdin
+        mocked_sys_stdin_read.return_value = yaml.safe_dump(data)
+
+        cli = self.create_cli(['create-work-request', 'sbuild'])
+
+        self.assert_create_work_request(
+            cli, mocked_post_work_request, work_request_id, data
         )
 
     def test_create_work_request_yaml_errors_failed(self):
