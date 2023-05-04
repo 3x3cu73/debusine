@@ -31,7 +31,10 @@ class DebusineBaseCommand(BaseCommand):
 
     def execute(self, *args, **options):
         """
-        Catch OperationalError and print a friendly message.
+        Debusine BaseCommand common functionality.
+
+        - Catch OperationError exceptions to print a helpful message
+        - Set self.verbosity for --verbosity/-v option
 
         Possible OperationErrors: database not reachable, invalid database
         credentials, etc.
@@ -39,7 +42,15 @@ class DebusineBaseCommand(BaseCommand):
         try:
             signal.signal(signal.SIGINT, self._exit_handler)
             signal.signal(signal.SIGTERM, self._exit_handler)
+
+            self.verbosity = options["verbosity"]
+
             super().execute(*args, **options)
         except DatabaseError as exc:
             self.stderr.write(f"Database error: {exc}")
             raise SystemExit(3)
+
+    def print_verbose(self, msg: str):
+        r"""Write msg + "\n" to self.stdout if self.verbosity > 1."""
+        if self.verbosity > 1:
+            self.stdout.write(msg)

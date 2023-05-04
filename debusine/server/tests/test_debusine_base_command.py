@@ -12,15 +12,16 @@ import signal
 from io import StringIO
 from unittest import mock
 
+from django.db import connections
 from django.db.utils import DatabaseError
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 from debusine.test import TestHelpersMixin
 
 
-class DebusineBaseCommandTests(TestHelpersMixin, TestCase):
-    """Tests for the DebusineBaseCommand."""
+class TestSignalHandlersMixin:
+    """Class to set and restore SIGINT and SIGTERM signal handlers."""
 
     def setUp(self):
         """Initialize object."""
@@ -32,22 +33,22 @@ class DebusineBaseCommandTests(TestHelpersMixin, TestCase):
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-    def test_operational_error_is_caught(self):
-        """Test that OperationalError raised in execute is dealt with."""
-        patch = mock.patch(
-            "django.core.management.BaseCommand.execute",
-            side_effect=DatabaseError,
-        )
-        patch.start()
-        self.addCleanup(patch.stop)
 
-        err = StringIO()
-        command = DebusineBaseCommand(stderr=err)
+class DebusineBaseCommandRunFromArgv(
+    TestHelpersMixin, TestSignalHandlersMixin, TransactionTestCase
+):
+    """
+    Tests for the DebusineBaseCommand that use run_from_argv method.
 
-        with self.assertRaisesSystemExit(3):
-            command.execute()
+    Django's BaseCommand.run_from_argv calls connections.close_all() . After
+    each test it's calling 'connections["default"].connect()' so the
+    next test finds the DB connected as expected.
+    """
 
-        self.assertRegex(err.getvalue(), "^Database error: ")
+    def setUp(self):
+        """Connect to the DB (tests in this class might disconnect from it)."""
+        connections['default'].connect()
+        super().setUp()
 
     def test_signal_handlers_sigint_sigterm_setup(self):
         """Test DebusineBaseCommand set SIGINT/SIGTERM handlers."""
@@ -91,3 +92,82 @@ class DebusineBaseCommandTests(TestHelpersMixin, TestCase):
         """DebusineBaseCommand.exit_handler() raises SystemExit(3)."""
         with self.assertRaisesSystemExit(3):
             DebusineBaseCommand._exit_handler(None, None)
+
+    @staticmethod
+    def run_set_verbosity_value_in_handle(
+        verbosity_option: str, verbosity_level: int
+    ):
+        """
+        Run a command and set self.verbosity_value to self.verbosity.
+
+        DebusineBaseCommand.execute() is expected to set self.verbosity
+        before "handle()" is called. handle() set verbosity_value to allow
+        asserting that self.verbosity was set correctly.
+        """
+
+        class SetVerbosityValueInHandle(DebusineBaseCommand):
+            def handle(self, *args, **kwargs):
+                self.verbosity_value = self.verbosity
+
+        command = SetVerbosityValueInHandle()
+        command.run_from_argv(
+            [
+                "debusine-admin",
+                "test-command",
+                verbosity_option,
+                str(verbosity_level),
+            ]
+        )
+        return command.verbosity_value
+
+    def test_verbosity_long_is_set(self):
+        """DebusineBaseCommand.execute() set verbosity to --verbosity value."""
+        verbosity = 3
+        self.assertEqual(
+            self.run_set_verbosity_value_in_handle("--verbosity", verbosity),
+            verbosity,
+        )
+
+    def test_verbosity_short_is_set(self):
+        """DebusineBaseCommand.execute() set verbosity to -v value."""
+        verbosity = 2
+        self.assertEqual(
+            self.run_set_verbosity_value_in_handle("-v", verbosity), verbosity
+        )
+
+
+class DebusineBaseCommandTests(
+    TestHelpersMixin, TestSignalHandlersMixin, TestCase
+):
+    """Tests for the DebusineBaseCommand."""
+
+    def test_operational_error_is_caught(self):
+        """Test that OperationalError raised in execute is dealt with."""
+        patch = mock.patch(
+            "django.core.management.BaseCommand.execute",
+            side_effect=DatabaseError,
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+
+        err = StringIO()
+        command = DebusineBaseCommand(stderr=err)
+
+        with self.assertRaisesSystemExit(3):
+            command.execute(verbosity="1")
+
+        self.assertRegex(err.getvalue(), "^Database error: ")
+
+    def test_print_verbose(self):
+        """Test print_verbose() when used with different verbosity levels."""
+        stdout = StringIO()
+        command = DebusineBaseCommand(stdout=stdout)
+
+        for test in [
+            {"verbosity": 1, "msg": "test", "expected": ""},
+            {"verbosity": 2, "msg": "test", "expected": "test\n"},
+        ]:
+            with self.subTest(test):
+                command.verbosity = test["verbosity"]
+                command.print_verbose(test["msg"])
+                self.assertEqual(stdout.getvalue(), test["expected"])

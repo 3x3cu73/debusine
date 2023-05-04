@@ -678,7 +678,7 @@ class UploadFileView(views.APIView):
     @staticmethod
     def _file_already_uploaded(file):
         return FileInStore.objects.filter(
-            store=FileStore.objects.get(name="Default"),
+            store=FileStore.default(),
             file=file,
         ).exists()
 

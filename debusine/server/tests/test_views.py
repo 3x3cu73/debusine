@@ -799,9 +799,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             artifact.files.all().count(), len(artifact_serialized["files"])
         )
 
-        file_store = LocalFileStore(
-            file_store=FileStore.objects.get(name="Default")
-        )
+        file_store = LocalFileStore(file_store=FileStore.default())
 
         # Assert that files have the correct size and hash_digest
         for path, file_data in artifact_serialized["files"].items():
