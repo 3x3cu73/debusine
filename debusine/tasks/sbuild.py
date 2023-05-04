@@ -25,6 +25,7 @@ from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
     PackageConfigForBuildLog,
+    ValidationFailedLog,
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
@@ -33,6 +34,7 @@ from debusine.tasks._task_mixins import (
     FetchBuildUploadMixin,
     TaskRunCommandMixin,
 )
+from debusine.utils import calculate_hash
 
 
 class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
@@ -79,6 +81,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
     }
 
     _CONFIG_FOR_BUILD_LOG_NAME = "config_for_build.log"
+    _VALIDATION_ERRORS_LOG_NAME = "validation_errors.log"
 
     def __init__(self):
         """Initialize the sbuild task."""
@@ -229,6 +232,14 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             )
 
         return super().execute()
+
+    @staticmethod
+    def _read_changes(build_directory: Path) -> deb822.Changes:
+        changes_path = utils.find_file_suffixes(build_directory, [".changes"])
+
+        with open(changes_path) as changes_file:
+            changes = deb822.Changes(changes_file)
+            return changes
 
     @staticmethod
     def _read_dsc(build_directory: Path) -> Optional[deb822.Dsc]:
@@ -422,6 +433,109 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
                 "relates-to",
             )
 
+    @classmethod
+    def _check_build_consistency(cls, build_directory: Path) -> list[str]:
+        """
+        Validate build_directory. Return list of errors (or empty list).
+
+        Read the .changes file and validate that the expected files
+        have the correct file size and hashes.
+        """
+        errors = set()
+
+        changes = cls._read_changes(build_directory)
+
+        # Reading the .changes file: hash algorithm to section
+        hash_algorithm_to_section = {
+            "sha1": "Checksums-Sha1",
+            "sha256": "Checksums-Sha256",
+            "md5": "Files",
+        }
+        # Each algorithm has a different field name when reading from
+        # the .changes file
+        hash_algorithm_to_field = {
+            "sha1": "sha1",
+            "sha256": "sha256",
+            "md5": "md5sum",
+        }
+
+        files_in_directory: set[Path] = set(build_directory.glob("*"))
+
+        # The file cls._CONFIG_FOR_BUILD_LOG_NAME might exist but is not
+        # expected in the .changes file: remove it from
+        # files_in_directory
+        try:
+            files_in_directory.remove(
+                build_directory / cls._CONFIG_FOR_BUILD_LOG_NAME
+            )
+        except KeyError:
+            pass
+
+        # Files ending in .dsc, .changes or .build: exist in the directory
+        # but are not taken in account for the checks: remove them from
+        # files_in_directory
+        for file in utils.find_files_suffixes(
+            build_directory, [".dsc", ".changes", ".build"]
+        ):
+            files_in_directory.remove(file)
+
+        # It checks the file hashes for the given algorithms
+        for hash_algorithm in ["sha1", "sha256", "md5"]:
+            section_name = hash_algorithm_to_section[hash_algorithm]
+
+            for file_in_changes in changes[section_name]:
+                file = build_directory / file_in_changes["name"]
+
+                if not file.is_file():
+                    errors.add(
+                        f'File in .changes does not exist: "{file.name}"'
+                    )
+                    continue
+
+                field_name = hash_algorithm_to_field[hash_algorithm]
+                expected_hash = file_in_changes[field_name]
+                actual_hash = calculate_hash(file, hash_algorithm).hex()
+
+                if expected_hash != actual_hash:
+                    expected_size = file_in_changes["size"]
+                    actual_size = file.stat().st_size
+                    errors.add(
+                        f"{hash_algorithm} "
+                        f"for file {file.name} does not match: "
+                        f"expected: {expected_hash} actual: {actual_hash}. "
+                        f"Size expected: {expected_size} actual: {actual_size}"
+                    )
+
+                if file in files_in_directory:
+                    files_in_directory.remove(file)
+
+        # Check that no unexpected files exist in the directory
+        # but not listed in the .changes file
+        if len(files_in_directory) > 0:
+            files_in_directory_str = map(str, sorted(files_in_directory))
+            files_in_directory_str = list(files_in_directory_str)
+
+            errors.add(
+                f"Files in directory not referenced "
+                f"in .changes: {files_in_directory_str}"
+            )
+
+        return sorted(errors)
+
+    def _upload_validation_errors_file(self, log_file: Path):
+        validation_failed_package = ValidationFailedLog.create(file=log_file)
+
+        remote_validation_failed_package = self.debusine.upload_artifact(
+            validation_failed_package,
+            workspace=self._workspace,
+            work_request=self.work_request,
+        )
+        self.debusine.relation_create(
+            remote_validation_failed_package.id,
+            self._source_artifact_id,
+            "relates-to",
+        )
+
     def upload_artifacts(self, build_directory: Path, *, build_success: bool):
         """
         Upload the artifacts from build_directory.
@@ -450,6 +564,19 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             )
 
         if build_success:
+            validation_errors = self._check_build_consistency(build_directory)
+
+            if len(validation_errors) > 0:
+                # Create and upload an artifact with the validation errors
+                validation_errors_file = (
+                    build_directory / self._VALIDATION_ERRORS_LOG_NAME
+                )
+                validation_errors_file.write_text(
+                    "\n".join(validation_errors) + "\n"
+                )
+                self._upload_validation_errors_file(validation_errors_file)
+                return
+
             # Upload the .changes file (ChangesFileForBinaryUpload)
             remote_binary_changes = self._upload_changes_file_for_binary_upload(
                 build_directory

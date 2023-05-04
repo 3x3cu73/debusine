@@ -24,6 +24,7 @@ import requests
 import responses
 
 from debusine.client.local_artifact import deb822dict_to_dict
+from debusine.utils import calculate_hash
 
 
 class _BaseTestHelpersMixin:
@@ -306,45 +307,47 @@ class _BaseTestHelpersMixin:
         return deb822dict_to_dict(dsc)
 
     @staticmethod
-    def write_changes_file(path: Path) -> dict:
-        """Write a changes file to path. Return parsed fields."""
-        path.write_text(
-            textwrap.dedent(
-                """
-            Format: 1.8
-            Date: Fri, 22 Apr 2022 13:06:34 +0200
-            Source: python-network
-            Binary: python3-network python3-network-doc
-            Architecture: all
-            Version: 0.2-1
-            Distribution: unstable
-            Urgency: medium
-            Maintainer: Bas Wijnen <wijnen@debian.org>
-            Changed-By: Bas Wijnen <wijnen@debian.org>
-            Description:
-            python3-network - python module for easy networking
-            python3-network-doc - API documentation for python3-network
-            Closes: 1010012
-            Changes:
-            python-network (0.2-1) unstable; urgency=medium
-            .
-            * New release.
-            * Upload to Debian archive. Closes: #1010012
-            Checksums-Sha1:
-             36e7923829f435cf61727b694b3a25b061017691 8441 python-network_0.2-1_amd64.buildinfo
-             13f850f67240cb45dee3de03722b276c43ef3419 418096 python3-network-doc_0.2-1_all.deb
-             c2b87bba3d4d4f1028af700d4cc7682f55944d5a 22156 python3-network_0.2-1_all.deb
-            Checksums-Sha256:
-             fda3ffd8a137006f26e8eacb2ad6963a44dc120de34cb2744a9063640bda19c9 8441 python-network_0.2-1_amd64.buildinfo
-             aaf58cf99d75f850cac384c0d118b3dc4507ea11d347d82c8e40986966f565f0 418096 python3-network-doc_0.2-1_all.deb
-             dcfa9f7f58bef132650785569a207a7d7adc2fb319c7ce617ac5aa1191a39e6c 22156 python3-network_0.2-1_all.deb
-            Files:
-             5deb270834183756b6cdc4ea6e2db902 8441 python optional python-network_0.2-1_amd64.buildinfo
-             50a11cd3e51bbdf28e4660b1e73af6c1 418096 doc optional python3-network-doc_0.2-1_all.deb
-             4aaf9e082c3932b5b41e5dfac7229886 22156 python optional python3-network_0.2-1_all.deb
-        """  # noqa: E501
-            )
+    def write_changes_file(path: Path, files: list[Path]):
+        """Write changes file with files information."""
+        sha1_lines: list[str] = []
+        sha256_lines: list[str] = []
+        files_lines: list[str] = []
+
+        for file in files:
+            size = file.stat().st_size
+            sha1 = calculate_hash(file, "sha1").hex()
+            sha256 = calculate_hash(file, "sha256").hex()
+            md5 = calculate_hash(file, "md5").hex()
+            name = file.name
+
+            sha1_lines.append(f" {sha1} {size} {name}")
+            sha256_lines.append(f" {sha256} {size} {name}")
+            files_lines.append(f" {md5} {size} devel optional {name}")
+
+        sha1_section = "\n".join(sha1_lines)
+        sha256_section = "\n".join(sha256_lines)
+        files_section = "\n".join(files_lines)
+
+        changes_contents = textwrap.dedent(
+            """\
+            Format: 3.0 (quilt)
+            Source: hello-traditional
+            Binary: hello-traditional
+            Architecture: any
+            Version: 2.10-5
+            Maintainer: Santiago Vila <sanvila@debian.org>
+            Homepage: http://www.gnu.org/software/hello/
+            Standards-Version: 4.3.0
+            Package-List:
+             hello-traditional deb devel optional arch=any"""
         )
+
+        changes_contents += f"\nChecksums-Sha1:\n{sha1_section}"
+        changes_contents += f"\nChecksums-Sha256:\n{sha256_section}"
+        changes_contents += f"\nFiles:\n{files_section}"
+        changes_contents += "\n"
+
+        path.write_text(changes_contents)
 
         changes = deb822.Changes(path.read_bytes())
 

@@ -21,6 +21,7 @@ from debusine.client.local_artifact import (
     LocalArtifact,
     PackageBuildLogLocalArtifact,
     PackageConfigForBuildLog,
+    ValidationFailedLog,
     deb822dict_to_dict,
 )
 from debusine.client.models import FileModel
@@ -341,7 +342,7 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
 
         changes_filename = "python-network.changes"
         changes_file = directory / changes_filename
-        changes = self.write_changes_file(changes_file)
+        changes = self.write_changes_file(changes_file, [])
 
         artifact = ChangesFileForBinaryUpload.create(file=changes_file)
 
@@ -564,6 +565,20 @@ class PackageConfigForBuildLogTests(TestHelpersMixin, TestCase):
         expected = PackageConfigForBuildLog(
             category=PackageConfigForBuildLog._category
         )
+        expected.files = {log_file.name: log_file}
+
+        self.assertEqual(package, expected)
+
+
+class ValidationFailedLogTests(TestHelpersMixin, TestCase):
+    """Tests for PackageConfigForBuildLog class."""
+
+    def test_create(self):
+        """Test create()."""
+        log_file = self.create_temporary_file()
+        package = ValidationFailedLog.create(file=log_file)
+
+        expected = ValidationFailedLog(category=ValidationFailedLog._category)
         expected.files = {log_file.name: log_file}
 
         self.assertEqual(package, expected)

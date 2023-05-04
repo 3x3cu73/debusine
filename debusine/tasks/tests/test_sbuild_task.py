@@ -20,6 +20,7 @@ from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     PackageBuildLogLocalArtifact,
     PackageConfigForBuildLog,
+    ValidationFailedLog,
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
@@ -28,6 +29,7 @@ from debusine.tasks._task_mixins import FetchBuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import create_artifact_response
+from debusine.utils import calculate_hash
 
 
 class SbuildTaskTests(TestHelpersMixin, TestCase):
@@ -382,7 +384,10 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         # Add .changes file: ChangesFileForBinaryUpload is created
         changes_file = temp_directory / "python-network.changes"
-        self.write_changes_file(changes_file)
+
+        (file1 := temp_directory / "package.deb").write_text("test")
+
+        self.write_changes_file(changes_file, [file1])
 
         self.task.upload_artifacts(temp_directory, build_success=True)
 
@@ -437,6 +442,72 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                     work_request=self.task.work_request,
                 )
             ]
+        )
+
+    def test_upload_validation_errors(self):
+        """upload_artifacts() does not try to upload deb files."""
+        temp_directory = self.create_temporary_directory()
+
+        debusine_mock = self.patch_sbuild_debusine()
+
+        # Add log.build file: the PackageBuildLogLocalArtifact is created
+        dsc_data = self.write_dsc_file(temp_directory / "hello.dsc")
+
+        (build_file := temp_directory / "file.build").write_text("the build")
+
+        # Add .changes file: ChangesFileForBinaryUpload is created
+        changes_file = temp_directory / "python-network.changes"
+        (file1 := temp_directory / "package.deb").write_text("test")
+        self.write_changes_file(changes_file, [file1])
+
+        file1.write_text("Hash will be unexpected")
+
+        validation_failed_log_remote_id = 25
+        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+            id=validation_failed_log_remote_id, workspace="Test"
+        )
+
+        # Upload the artifacts
+        self.task.upload_artifacts(temp_directory, build_success=True)
+
+        self.assertEqual(debusine_mock.upload_artifact.call_count, 2)
+
+        source = dsc_data["Source"]
+        version = dsc_data["Version"]
+
+        validation_failed_log = (
+            temp_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(
+            [
+                call(
+                    PackageBuildLogLocalArtifact.create(
+                        file=build_file, source=source, version=version
+                    ),
+                    workspace=self.task._workspace,
+                    work_request=None,
+                ),
+                call(
+                    ValidationFailedLog.create(file=validation_failed_log),
+                    workspace=self.task._workspace,
+                    work_request=None,
+                ),
+            ]
+        )
+
+        debusine_mock.relation_create.assert_called_with(
+            validation_failed_log_remote_id,
+            None,
+            "relates-to",
+        )
+
+        contents_validation_failed_log = validation_failed_log.read_text()
+        validation_failed_log.unlink()
+
+        self.assertEqual(
+            contents_validation_failed_log,
+            "\n".join(Sbuild._check_build_consistency(temp_directory)) + "\n",
         )
 
     def test_fetch_download_artifact(self):
@@ -574,13 +645,13 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         debusine_mock = self.patch_sbuild_debusine()
 
+        # Add two files: BinaryPackagesLocalArtifact is uploaded with them
+        (file1 := temp_directory / "hello_amd64.deb").write_text("deb")
+        (file2 := temp_directory / "hello_amd64.udeb").write_text("udeb")
+
         # Add .changes file: ChangesFileForBinaryUpload is uploaded
         changes_file = temp_directory / "python-network.changes"
-        self.write_changes_file(changes_file)
-
-        # Add two files: BinaryPackagesLocalArtifact is uploaded with them
-        (temp_directory / "hello_amd64.deb").write_text("deb")
-        (temp_directory / "hello_amd64.udeb").write_text("udeb")
+        self.write_changes_file(changes_file, [file1, file2])
 
         self.task.work_request = 8
 
@@ -906,6 +977,128 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         debusine_mock.relation_create.assert_called_with(
             remote_artifact_id, source_artifact_id, "relates-to"
+        )
+
+    def test_check_build_consistency_no_errors(self):
+        """Sbuild._check_build_consistency() return an empty list: no errors."""
+        sbuild_directory = self.create_temporary_directory()
+
+        (file1 := sbuild_directory / "file1.deb").write_text("First file")
+        (file2 := sbuild_directory / "file2.deb").write_text("Second file")
+
+        changes_file = sbuild_directory / "hello.changes"
+
+        # File named Sbuild._CONFIG_FOR_BUILD_LOG_NAME is ignored
+        # by Sbuild._check_build_consistency (the file can exist and is not
+        # expected to be in the hello.changes file)
+        (sbuild_directory / Sbuild._CONFIG_FOR_BUILD_LOG_NAME).write_text("t")
+
+        self.write_changes_file(changes_file, [file1, file2])
+
+        self.assertEqual(Sbuild._check_build_consistency(sbuild_directory), [])
+
+    def test_check_build_consistency_missing_file(self):
+        """_check_build_consistency() return an error: one file is missing."""
+        sbuild_directory = self.create_temporary_directory()
+
+        (file1 := sbuild_directory / "file1.deb").write_text("First file")
+        (file2 := sbuild_directory / "file2.deb").write_text("Second file")
+
+        changes_file = sbuild_directory / "hello.changes"
+
+        self.write_changes_file(changes_file, [file1, file2])
+
+        file2.unlink()
+
+        self.assertEqual(
+            Sbuild._check_build_consistency(sbuild_directory),
+            [f'File in .changes does not exist: "{file2.name}"'],
+        )
+
+    def test_check_build_consistency_invalid_hash(self):
+        """_check_build_consistency() return an error: invalid hash."""
+        sbuild_directory = self.create_temporary_directory()
+
+        (file := sbuild_directory / "file1.deb").write_text("First file")
+        expected_size = file.stat().st_size
+        expected_sha256 = calculate_hash(file, "sha256").hex()
+        expected_sha1 = calculate_hash(file, "sha1").hex()
+        expected_md5 = calculate_hash(file, "md5").hex()
+
+        changes_file = sbuild_directory / "hello.changes"
+
+        self.write_changes_file(changes_file, [file])
+
+        file.write_text("Something else")
+
+        actual_size = file.stat().st_size
+        actual_sha256 = calculate_hash(file, "sha256").hex()
+        actual_sha1 = calculate_hash(file, "sha1").hex()
+        actual_md5 = calculate_hash(file, "md5").hex()
+
+        def format_error(
+            hash_algo: str,
+            filename: str,
+            expected_hash: str,
+            actual_hash: str,
+            expected_size: int,
+            actual_size: int,
+        ):
+            return (
+                f'{hash_algo} for file {filename} does not match: '
+                f'expected: {expected_hash} actual: {actual_hash}. '
+                f'Size expected: {expected_size} actual: {actual_size}'
+            )
+
+        self.assertEqual(
+            Sbuild._check_build_consistency(sbuild_directory),
+            sorted(
+                [
+                    format_error(
+                        "sha256",
+                        file.name,
+                        expected_sha256,
+                        actual_sha256,
+                        expected_size,
+                        actual_size,
+                    ),
+                    format_error(
+                        "sha1",
+                        file.name,
+                        expected_sha1,
+                        actual_sha1,
+                        expected_size,
+                        actual_size,
+                    ),
+                    format_error(
+                        "md5",
+                        file.name,
+                        expected_md5,
+                        actual_md5,
+                        expected_size,
+                        actual_size,
+                    ),
+                ]
+            ),
+        )
+
+    def test_check_build_consistency_extra_file(self):
+        """_check_build_consistency() return an error: extra file."""
+        build_directory = self.create_temporary_directory()
+        changes_file = build_directory / "file.changes"
+
+        (file1 := build_directory / "file1.deb").write_text("First file")
+
+        self.write_changes_file(changes_file, [file1])
+
+        (file2 := build_directory / "file2.deb").write_text("Second file")
+
+        self.assertEqual(
+            Sbuild._check_build_consistency(build_directory),
+            [
+                f"Files in directory not referenced "
+                f"in .changes: [\'{str(file2)}\']"
+            ],
         )
 
 

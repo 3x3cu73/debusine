@@ -319,3 +319,20 @@ class BinaryPackagesLocalArtifact(LocalArtifact):
             raise ValueError("Must have at least one file")
 
         return files
+
+
+class ValidationFailedLog(LocalArtifact):
+    """ValidationFailed: add logs of a failed validation."""
+
+    _category = "validation-failed-log"
+
+    category: str
+
+    @classmethod
+    def create(cls, *, file: Path) -> "ValidationFailedLog":
+        """Return a ValidationFailedLog."""
+        package = super()._create()
+
+        package.add_local_file(file)
+
+        return package
