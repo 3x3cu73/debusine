@@ -77,6 +77,29 @@ class UtilsTests(TestHelpersMixin, TestCase):
             sorted([deb1_file, deb2_file]),
         )
 
+    def test_find_files_suffix_include_symbolic_links(self):
+        """
+        find_files_suffix() return files including symbolic links.
+
+        The option include_symlinks is True.
+        """
+        temporary_directory = self.create_temporary_directory()
+
+        # Create one file and one symbolic link to the file
+        file_name = "file.txt"
+        symbolic_link_name = "symbolic.txt"
+        (file := temporary_directory / file_name).write_text("test")
+        (symbolic_link := temporary_directory / symbolic_link_name).symlink_to(
+            file
+        )
+
+        self.assertEqual(
+            utils.find_files_suffixes(
+                temporary_directory, [".txt"], include_symlinks=True
+            ),
+            [file, symbolic_link],
+        )
+
     def test_find_file_suffixes_one_file(self):
         """find_file_suffixes() return the expected file."""
         temporary_directory = self.create_temporary_directory()

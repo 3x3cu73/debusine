@@ -106,6 +106,12 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         # it is not sent to the server, the server assigns it dynamically.
         self._workspace: Optional[str] = None
 
+        # dsc_file Path. It might be set from self.configure_for_build
+        # if using input.source_artifact_id. If it's using
+        # input.source_package_url it is downloaded by "sbuild" and found
+        # in the upload step.
+        self._dsc_file: Optional[Path] = None
+
     @property
     def chroot_name(self) -> str:
         """Build name of required chroot."""
@@ -242,12 +248,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             return changes
 
     @staticmethod
-    def _read_dsc(build_directory: Path) -> Optional[deb822.Dsc]:
-        dsc_path = utils.find_file_suffixes(build_directory, [".dsc"])
-
-        if dsc_path is None:
-            return None
-
+    def _read_dsc(dsc_path: Path) -> Optional[deb822.Dsc]:
         with open(dsc_path) as dsc_file:
             dsc = deb822.Dsc(dsc_file)
             return dsc
@@ -378,7 +379,9 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             )
             self._source_workspace = artifact_response.workspace
 
-    def configure_for_build(self, build_directory: Path) -> bool:
+    def configure_for_build(
+        self, build_directory: Path, download_directory: Path
+    ) -> bool:
         """
         Configure Task: set variables needed for the build() step.
 
@@ -392,13 +395,13 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             self._sbuild_package = url
         else:
             self._source_artifact_id = data_input["artifact_id"]
-            dsc_files = utils.find_files_suffixes(build_directory, [".dsc"])
+            dsc_files = utils.find_files_suffixes(download_directory, [".dsc"])
 
             if len(dsc_files) != 1:
                 config_for_build_file = (
                     build_directory / self._CONFIG_FOR_BUILD_LOG_NAME
                 )
-                list_of_files = sorted(map(str, build_directory.glob("*")))
+                list_of_files = sorted(map(str, download_directory.glob("*")))
                 config_for_build_file.write_text(
                     f"There must be one *.dsc file. "
                     f"Current files: {list_of_files}"
@@ -406,7 +409,8 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
                 return False
 
             self._workspace = self._source_workspace
-            self._sbuild_package = str(dsc_files[0])
+            self._dsc_file = dsc_files[0]
+            self._sbuild_package = str(self._dsc_file)
 
         return True
 
@@ -434,12 +438,18 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             )
 
     @classmethod
-    def _check_build_consistency(cls, build_directory: Path) -> list[str]:
+    def check_build_consistency(cls, build_directory: Path) -> bool:
         """
-        Validate build_directory. Return list of errors (or empty list).
+        Validate build_directory.
 
-        Read the .changes file and validate that the expected files
-        have the correct file size and hashes.
+        Verify that no unexpected files in the directory, all the files
+        in .changes exist in the directory and have the correct hash, etc.
+
+        If there are any error: write it to the file
+        build_directory / self._VALIDATION_ERRORS_LOG_NAME
+
+        :return: True if checks passed, False otherwise
+
         """
         errors = set()
 
@@ -471,11 +481,13 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         except KeyError:
             pass
 
-        # Files ending in .dsc, .changes or .build: exist in the directory
+        # Files ending in .changes or .build: exist in the directory
         # but are not taken in account for the checks: remove them from
         # files_in_directory
         for file in utils.find_files_suffixes(
-            build_directory, [".dsc", ".changes", ".build"]
+            build_directory,
+            [".dsc", ".changes", ".build"],
+            include_symlinks=True,
         ):
             files_in_directory.remove(file)
 
@@ -520,7 +532,13 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
                 f"in .changes: {files_in_directory_str}"
             )
 
-        return sorted(errors)
+        if len(errors) > 0:
+            errors = "\n".join(sorted(errors))
+            (build_directory / cls._VALIDATION_ERRORS_LOG_NAME).write_text(
+                errors
+            )
+
+        return len(errors) == 0
 
     def _upload_validation_errors_file(self, log_file: Path):
         validation_failed_package = ValidationFailedLog.create(file=log_file)
@@ -530,11 +548,13 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             workspace=self._workspace,
             work_request=self.work_request,
         )
-        self.debusine.relation_create(
-            remote_validation_failed_package.id,
-            self._source_artifact_id,
-            "relates-to",
-        )
+
+        if self._source_artifact_id is not None:
+            self.debusine.relation_create(
+                remote_validation_failed_package.id,
+                self._source_artifact_id,
+                "relates-to",
+            )
 
     def upload_artifacts(self, build_directory: Path, *, build_success: bool):
         """
@@ -547,16 +567,25 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         # Upload the configure log file if it exists
         self._upload_config_for_build_log(build_directory)
 
-        # Upload the .build file (PackageBuildLogLocalArtifact)
+        if self._dsc_file is None:
+            self._dsc_file = utils.find_file_suffixes(build_directory, [".dsc"])
 
-        dsc = self._read_dsc(build_directory)
-
-        if dsc is None:
+        if self._dsc_file is None:
             raise TaskMissingFilesError("*.dsc not found")
 
+        dsc = self._read_dsc(self._dsc_file)
+
+        # Upload the .build file (PackageBuildLogLocalArtifact)
         remote_build_log = self._upload_package_build_log(
             build_directory, dsc["source"], dsc["version"]
         )
+
+        # Upload the validation errors file (if it exists)
+        validation_errors_file = (
+            build_directory / self._VALIDATION_ERRORS_LOG_NAME
+        )
+        if validation_errors_file.exists():
+            self._upload_validation_errors_file(validation_errors_file)
 
         if self._source_artifact_id:
             self.debusine.relation_create(
@@ -564,19 +593,6 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             )
 
         if build_success:
-            validation_errors = self._check_build_consistency(build_directory)
-
-            if len(validation_errors) > 0:
-                # Create and upload an artifact with the validation errors
-                validation_errors_file = (
-                    build_directory / self._VALIDATION_ERRORS_LOG_NAME
-                )
-                validation_errors_file.write_text(
-                    "\n".join(validation_errors) + "\n"
-                )
-                self._upload_validation_errors_file(validation_errors_file)
-                return
-
             # Upload the .changes file (ChangesFileForBinaryUpload)
             remote_binary_changes = self._upload_changes_file_for_binary_upload(
                 build_directory

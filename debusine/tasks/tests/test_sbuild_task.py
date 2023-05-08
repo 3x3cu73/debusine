@@ -9,9 +9,8 @@
 
 """Unit tests for the sbuild task support on the worker client."""
 import itertools
-import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -230,7 +229,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         """Patch sbuild.tempfile.TemporaryDirectory to return a temp dir."""
         temporary_directory = self.create_temporary_directory()
 
-        patcher = mock.patch.object(self.task, "_temporary_directory")
+        patcher = mock.patch.object(
+            self.task, "_temporary_directory", autospec=True
+        )
         temporary_directory_mock = patcher.start()
         temporary_directory_mock.return_value = temporary_directory
         self.addCleanup(patcher.stop)
@@ -252,12 +253,49 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         return self.task.execute()
 
     def test_execute_returns_true(self):
-        """The execute method returns True when cmd returns 0."""
+        """
+        The execute method returns True when cmd returns 0.
+
+        check_build_consistency also returned True.
+
+        Assert that check_build_consistency() was called.
+        """
+        check_build_consistency_mocked = (
+            self.patch_sbuild_check_build_consistency()
+        )
+        check_build_consistency_mocked.return_value = True
         self.assertTrue(self.run_execute(["true"]))
 
+        check_build_consistency_mocked.assert_called()
+
+    def test_execute_check_build_consistency_error_returns_false(self):
+        """
+        execute() method returns False: check_build_consistency returned False.
+
+        Assert check_build_consistency() was called.
+        """
+        check_build_consistency_mocked = (
+            self.patch_sbuild_check_build_consistency()
+        )
+        check_build_consistency_mocked.return_value = False
+
+        self.assertFalse(self.run_execute(["true"]))
+
+        check_build_consistency_mocked.assert_called()
+
     def test_execute_returns_false(self):
-        """The execute method returns False when cmd returns 1."""
+        """
+        The execute method returns False when cmd returns 1.
+
+        Assert check_build_consistency() was not called.
+        """
+        check_build_consistency_mocked = (
+            self.patch_sbuild_check_build_consistency()
+        )
+
         self.assertFalse(self.run_execute(["false"]))
+
+        check_build_consistency_mocked.assert_not_called()
 
     def patch_sbuild_debusine(self) -> MagicMock:
         """Patch self.task.debusine. Return mock."""
@@ -269,7 +307,18 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def patch_sbuild_upload_artifacts(self):
         """Patch self.task.upload_artifacts."""
-        patcher = mock.patch.object(self.task, "upload_artifacts")
+        patcher = mock.patch.object(
+            self.task, "upload_artifacts", autospec=True
+        )
+        mocker = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocker
+
+    def patch_sbuild_check_build_consistency(self):
+        """Patch self.task.check_build_consistency."""
+        patcher = mock.patch.object(
+            self.task, "check_build_consistency", autospec=True
+        )
         mocker = patcher.start()
         self.addCleanup(patcher.stop)
         return mocker
@@ -280,16 +329,28 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.configure_task()
 
-        temporary_directory = self.patch_temporary_directory()
+        execute_directory = self.create_temporary_directory()
+        download_directory = self.create_temporary_directory()
+
+        patcher = mock.patch.object(
+            self.task, "_temporary_directory", autospec=True
+        )
+        temporary_directory_mock = patcher.start()
+        temporary_directory_mock.return_value.__enter__.side_effect = [
+            execute_directory,
+            download_directory,
+        ]
+        self.addCleanup(patcher.stop)
 
         upload_artifacts_mocked = self.patch_sbuild_upload_artifacts()
+        self.patch_sbuild_check_build_consistency().return_value = True
 
-        self.task.configure_for_build(temporary_directory)
+        self.task.configure_for_build(execute_directory, download_directory)
         self.task.execute()
 
         self.assertEqual(upload_artifacts_mocked.call_count, 1)
         upload_artifacts_mocked.assert_called_with(
-            temporary_directory, build_success=True
+            execute_directory, build_success=True
         )
 
     def test_execute_does_not_call_build(self):
@@ -446,18 +507,27 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def test_upload_validation_errors(self):
         """upload_artifacts() does not try to upload deb files."""
-        temp_directory = self.create_temporary_directory()
+        build_directory = self.create_temporary_directory()
 
         debusine_mock = self.patch_sbuild_debusine()
 
         # Add log.build file: the PackageBuildLogLocalArtifact is created
-        dsc_data = self.write_dsc_file(temp_directory / "hello.dsc")
+        dsc_data = self.write_dsc_file(build_directory / "hello.dsc")
 
-        (build_file := temp_directory / "file.build").write_text("the build")
+        (build_file := build_directory / "file.build").write_text("the build")
 
         # Add .changes file: ChangesFileForBinaryUpload is created
-        changes_file = temp_directory / "python-network.changes"
-        (file1 := temp_directory / "package.deb").write_text("test")
+        changes_file = build_directory / "python-network.changes"
+
+        # Add validation failed log
+        validation_log_file = (
+            build_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME
+        )
+        validation_log_file_contents = "this is some log file with errors"
+        validation_log_file.write_text(validation_log_file_contents)
+
+        # Add *.deb file
+        (file1 := build_directory / "package.deb").write_text("test")
         self.write_changes_file(changes_file, [file1])
 
         file1.write_text("Hash will be unexpected")
@@ -468,47 +538,33 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         )
 
         # Upload the artifacts
-        self.task.upload_artifacts(temp_directory, build_success=True)
-
-        self.assertEqual(debusine_mock.upload_artifact.call_count, 2)
+        self.task.upload_artifacts(build_directory, build_success=True)
 
         source = dsc_data["Source"]
         version = dsc_data["Version"]
 
-        validation_failed_log = (
-            temp_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME
-        )
-
-        debusine_mock.upload_artifact.assert_has_calls(
-            [
-                call(
-                    PackageBuildLogLocalArtifact.create(
-                        file=build_file, source=source, version=version
-                    ),
-                    workspace=self.task._workspace,
-                    work_request=None,
+        calls = [
+            call(
+                PackageBuildLogLocalArtifact.create(
+                    file=build_file, source=source, version=version
                 ),
-                call(
-                    ValidationFailedLog.create(file=validation_failed_log),
-                    workspace=self.task._workspace,
-                    work_request=None,
-                ),
-            ]
-        )
+                workspace=self.task._workspace,
+                work_request=None,
+            ),
+            call(
+                ValidationFailedLog.create(file=validation_log_file),
+                workspace=self.task._workspace,
+                work_request=None,
+            ),
+            call(
+                ChangesFileForBinaryUpload.create(file=changes_file),
+                workspace=self.task._workspace,
+                work_request=None,
+            ),
+        ]
 
-        debusine_mock.relation_create.assert_called_with(
-            validation_failed_log_remote_id,
-            None,
-            "relates-to",
-        )
-
-        contents_validation_failed_log = validation_failed_log.read_text()
-        validation_failed_log.unlink()
-
-        self.assertEqual(
-            contents_validation_failed_log,
-            "\n".join(Sbuild._check_build_consistency(temp_directory)) + "\n",
-        )
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+        self.assertEqual(debusine_mock.upload_artifact.call_count, len(calls))
 
     def test_fetch_download_artifact(self):
         """
@@ -537,34 +593,41 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
     def test_configure_for_build_set_sbuild_package_from_source_url(self):
         """fetch() set Sbuild._sbuild_package = source_package_url."""
         build_directory = self.create_temporary_directory()
+        download_directory = self.create_temporary_directory()
 
         url = self.task.data["input"]["source_package_url"]
-        self.task.configure_for_build(build_directory)
+        self.task.configure_for_build(build_directory, download_directory)
 
+        self.assertIsNone(self.task._dsc_file)
         self.assertEqual(self.task._sbuild_package, url)
 
     def test_configure_for_build_set_sbuild_package_from_artifact_id(self):
         """configure_for_build() set _sbuild_package and _workspace."""
         build_directory = self.create_temporary_directory()
+        download_directory = self.create_temporary_directory()
 
         self.task.data["input"] = {"artifact_id": 17}
         self.task._source_workspace = "test"
 
-        (dsc_file := build_directory / "hello.dsc").write_text("")
+        (dsc_file := download_directory / "hello.dsc").write_text("")
 
-        self.task.configure_for_build(build_directory)
+        self.task.configure_for_build(build_directory, download_directory)
 
+        self.assertEqual(self.task._dsc_file, dsc_file)
         self.assertEqual(self.task._sbuild_package, str(dsc_file))
         self.assertEqual(self.task._workspace, self.task._source_workspace)
 
     def test_configure_for_build_from_artifact_id_error_no_dsc(self):
         """configure_for_build() write log file and return False."""
         build_directory = self.create_temporary_directory()
+        download_directory = self.create_temporary_directory()
         source_artifact_id = 17
 
         self.task.data["input"] = {"artifact_id": source_artifact_id}
 
-        self.assertFalse(self.task.configure_for_build(build_directory))
+        self.assertFalse(
+            self.task.configure_for_build(build_directory, download_directory)
+        )
 
         self.assertEqual(self.task._source_artifact_id, source_artifact_id)
 
@@ -579,15 +642,18 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
     def test_configure_for_build_from_artifact_id_error_too_many_dscs(self):
         """configure_for_build() raise TaskConfigForBuildError."""
         build_directory = self.create_temporary_directory()
+        download_directory = self.create_temporary_directory()
 
-        (dsc_file1 := build_directory / "file1.dsc").write_text("")
-        (dsc_file2 := build_directory / "file2.dsc").write_text("")
+        (dsc_file1 := download_directory / "file1.dsc").write_text("")
+        (dsc_file2 := download_directory / "file2.dsc").write_text("")
 
         dsc_files = sorted([str(dsc_file1), str(dsc_file2)])
 
         self.task.data["input"] = {"artifact_id": 17}
 
-        self.assertFalse(self.task.configure_for_build(build_directory))
+        self.assertFalse(
+            self.task.configure_for_build(build_directory, download_directory)
+        )
 
         log_file_contents = (
             build_directory / self.task._CONFIG_FOR_BUILD_LOG_NAME
@@ -598,6 +664,15 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             f"There must be one *.dsc file. Current files: {dsc_files}",
         )
 
+    def patch_upload_package_build_log(self) -> MagicMock:
+        """Patch self.task._upload_package_build_log. Return its mock."""
+        patcher = mock.patch.object(
+            self.task, "_upload_package_build_log", autospec=True
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
     def test_upload_artifacts_create_relation_build_log_to_source(self):
         """upload_artifacts() create relation from build log to source."""
         temp_directory = self.create_temporary_directory()
@@ -607,14 +682,10 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.task._source_artifact_id = 8
 
-        patcher = mock.patch.object(
-            self.task, "_upload_package_build_log", autospec=True
-        )
-        upload_package_build_log_mocked = patcher.start()
+        upload_package_build_log_mocked = self.patch_upload_package_build_log()
         upload_package_build_log_mocked.return_value = RemoteArtifact(
             id=7, workspace="not-relevant"
         )
-        self.addCleanup(patcher.stop)
 
         (temp_directory / "log.build").write_text("the log file")
 
@@ -628,6 +699,27 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             "relates-to",
         )
 
+    def test_upload_artifacts_search_for_dsc_file(self):
+        """
+        upload_artifacts() is called with _dsc_file already set.
+
+        The .dsc file was set by configure_for_build().
+        """
+        build_directory = self.create_temporary_directory()
+        dsc_file = build_directory / "hello.dsc"
+
+        self.task._dsc_file = dsc_file
+
+        dsc_data = self.write_dsc_file(dsc_file)
+
+        upload_package_build_log_mocked = self.patch_upload_package_build_log()
+
+        self.task.upload_artifacts(build_directory, build_success=False)
+
+        upload_package_build_log_mocked.assert_called_with(
+            build_directory, dsc_data["Source"], dsc_data["Version"]
+        )
+
     def test_upload_artifacts(self):
         """upload_artifacts() call upload_artifact() with the artifacts."""
         temp_directory = self.create_temporary_directory()
@@ -639,7 +731,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         ).write_text("test")
 
         # Add log.build file: the PackageBuildLogLocalArtifact is uploaded
-        dsc_data = self.write_dsc_file(temp_directory / "hello.dsc")
+        dsc_file = temp_directory / "hello.dsc"
+
+        dsc_data = self.write_dsc_file(dsc_file)
 
         (log_file := temp_directory / "log.build").write_text("the log file")
 
@@ -682,7 +776,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             call(
                 Sbuild._create_binary_package_local_artifact(
                     temp_directory,
-                    dsc=self.task._read_dsc(temp_directory),
+                    dsc=self.task._read_dsc(dsc_file),
                     suffixes=[".deb", ".udeb"],
                 ),
                 workspace=workspace,
@@ -823,7 +917,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         """
         temp_directory = self.create_temporary_directory()
 
-        self.write_dsc_file(temp_directory / "file.dsc")
+        dsc_file = temp_directory / "file.dsc"
+
+        self.write_dsc_file(dsc_file)
 
         for architecture in create_debs_for_architectures:
             self.create_deb_udeb_files(
@@ -834,7 +930,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             self.configuration(host_architecture, build_components)
         )
 
-        dsc = self.task._read_dsc(temp_directory)
+        dsc = self.task._read_dsc(dsc_file)
 
         debusine_mock = self.patch_sbuild_debusine()
 
@@ -980,25 +1076,40 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         )
 
     def test_check_build_consistency_no_errors(self):
-        """Sbuild._check_build_consistency() return an empty list: no errors."""
+        """check_build_consistency() return an empty list: no errors."""
         sbuild_directory = self.create_temporary_directory()
 
         (file1 := sbuild_directory / "file1.deb").write_text("First file")
         (file2 := sbuild_directory / "file2.deb").write_text("Second file")
 
+        # build_file does not cause any error
+        (
+            build_file := sbuild_directory
+            / "hello_2.10-2_amd64-2023-05-08T10:04:40Z.build"
+        ).write_text("the build file")
+
+        # build_directory does not cause any error
+        (sbuild_directory / "hello_2.10-2_amd64.build").symlink_to(build_file)
+
         changes_file = sbuild_directory / "hello.changes"
 
+        (sbuild_directory / "hello.dsc").write_text("")
+
         # File named Sbuild._CONFIG_FOR_BUILD_LOG_NAME is ignored
-        # by Sbuild._check_build_consistency (the file can exist and is not
+        # by Sbuild.check_build_consistency (the file can exist and is not
         # expected to be in the hello.changes file)
         (sbuild_directory / Sbuild._CONFIG_FOR_BUILD_LOG_NAME).write_text("t")
 
         self.write_changes_file(changes_file, [file1, file2])
 
-        self.assertEqual(Sbuild._check_build_consistency(sbuild_directory), [])
+        self.assertTrue(Sbuild.check_build_consistency(sbuild_directory))
+
+        self.assertFalse(
+            (sbuild_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).exists()
+        )
 
     def test_check_build_consistency_missing_file(self):
-        """_check_build_consistency() return an error: one file is missing."""
+        """check_build_consistency() return an error: one file is missing."""
         sbuild_directory = self.create_temporary_directory()
 
         (file1 := sbuild_directory / "file1.deb").write_text("First file")
@@ -1010,13 +1121,15 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         file2.unlink()
 
+        self.assertFalse(Sbuild.check_build_consistency(sbuild_directory))
+
         self.assertEqual(
-            Sbuild._check_build_consistency(sbuild_directory),
-            [f'File in .changes does not exist: "{file2.name}"'],
+            (sbuild_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).read_text(),
+            f'File in .changes does not exist: "{file2.name}"',
         )
 
     def test_check_build_consistency_invalid_hash(self):
-        """_check_build_consistency() return an error: invalid hash."""
+        """check_build_consistency() return an error: invalid hash."""
         sbuild_directory = self.create_temporary_directory()
 
         (file := sbuild_directory / "file1.deb").write_text("First file")
@@ -1050,8 +1163,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 f'Size expected: {expected_size} actual: {actual_size}'
             )
 
-        self.assertEqual(
-            Sbuild._check_build_consistency(sbuild_directory),
+        self.assertFalse(Sbuild.check_build_consistency(sbuild_directory))
+
+        expected_errors = "\n".join(
             sorted(
                 [
                     format_error(
@@ -1079,11 +1193,16 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                         actual_size,
                     ),
                 ]
-            ),
+            )
+        )
+
+        self.assertEqual(
+            (sbuild_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).read_text(),
+            expected_errors,
         )
 
     def test_check_build_consistency_extra_file(self):
-        """_check_build_consistency() return an error: extra file."""
+        """check_build_consistency() return an error: extra file."""
         build_directory = self.create_temporary_directory()
         changes_file = build_directory / "file.changes"
 
@@ -1093,20 +1212,136 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         (file2 := build_directory / "file2.deb").write_text("Second file")
 
+        self.assertFalse(Sbuild.check_build_consistency(build_directory))
+
         self.assertEqual(
-            Sbuild._check_build_consistency(build_directory),
-            [
-                f"Files in directory not referenced "
-                f"in .changes: [\'{str(file2)}\']"
-            ],
+            (build_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).read_text(),
+            f"Files in directory not referenced "
+            f"in .changes: [\'{str(file2)}\']",
         )
+
+    def setup_upload_validation_errors_file_test(
+        self, *, source_artifact_id: Optional[int]
+    ) -> Tuple[Path, MagicMock]:
+        """Set up self.task and mock for _upload_validation_errors_file()."""
+        log_file = self.create_temporary_file(contents=b"Log file")
+        source_artifact_id = source_artifact_id
+
+        self.task._workspace = "Some workspace"
+        self.task.work_request = 78
+        self.task._source_artifact_id = source_artifact_id
+
+        debusine_mocked = self.patch_sbuild_debusine()
+
+        debusine_mocked.upload_artifact.return_value = RemoteArtifact(
+            id=88, workspace=self.task._workspace
+        )
+
+        return log_file, debusine_mocked
+
+    def test_upload_validation_errors_file_with_relation(self):
+        """_upload_validation_errors_file(): upload and create relation."""
+        (
+            log_file,
+            debusine_mocked,
+        ) = self.setup_upload_validation_errors_file_test(source_artifact_id=78)
+
+        self.task._upload_validation_errors_file(log_file)
+
+        debusine_mocked.upload_artifact.assert_called_with(
+            ValidationFailedLog.create(file=log_file),
+            workspace=self.task._workspace,
+            work_request=self.task.work_request,
+        )
+        debusine_mocked.relation_create.assert_called_with(
+            debusine_mocked.upload_artifact.return_value.id,
+            self.task._source_artifact_id,
+            "relates-to",
+        )
+
+    def test_upload_validation_errors_file_without_relation(self):
+        """_upload_validation_errors_file(): upload."""
+        (
+            log_file,
+            debusine_mocked,
+        ) = self.setup_upload_validation_errors_file_test(
+            source_artifact_id=None
+        )
+
+        self.task._upload_validation_errors_file(log_file)
+
+        debusine_mocked.upload_artifact.assert_called_with(
+            ValidationFailedLog.create(file=log_file),
+            workspace=self.task._workspace,
+            work_request=self.task.work_request,
+        )
+
+    def test_upload_validation_errors_file(self):
+        """_upload_validation_errors_file(): upload and create relation."""
+        log_file = self.create_temporary_file(contents=b"Log file")
+        workspace = "Some workspace"
+        work_request = 78
+        source_artifact_id = 12
+        self.task._workspace = workspace
+        self.task.work_request = work_request
+        self.task._source_artifact_id = source_artifact_id
+
+        debusine_mocked = self.patch_sbuild_debusine()
+
+        remote_artifact_id = 88
+        debusine_mocked.upload_artifact.return_value = RemoteArtifact(
+            id=remote_artifact_id, workspace=workspace
+        )
+
+        self.task._upload_validation_errors_file(log_file)
+
+        debusine_mocked.upload_artifact.assert_called_with(
+            ValidationFailedLog.create(file=log_file),
+            workspace=workspace,
+            work_request=work_request,
+        )
+        debusine_mocked.relation_create.assert_called_with(
+            remote_artifact_id, source_artifact_id, "relates-to"
+        )
+
+    def test_upload_validation_errors_file_no_relation(self):
+        """_upload_validation_errors_file(): upload but no relation created."""
+        log_file = self.create_temporary_file(contents=b"Log file")
+        workspace = "Some workspace"
+        work_request = 78
+        self.task._workspace = workspace
+        self.task.work_request = work_request
+
+        debusine_mocked = self.patch_sbuild_debusine()
+
+        remote_artifact_id = 88
+        debusine_mocked.upload_artifact.return_value = RemoteArtifact(
+            id=remote_artifact_id, workspace=workspace
+        )
+
+        self.task._upload_validation_errors_file(log_file)
+
+        debusine_mocked.upload_artifact.assert_called_with(
+            ValidationFailedLog.create(file=log_file),
+            workspace=workspace,
+            work_request=work_request,
+        )
+        debusine_mocked.relation_create.assert_not_called()
 
 
 class BuildUploadMixinTests(TestCase):
     """Tests for FetchBuildUploadMixin methods in isolation."""
 
     def test_temporary_directory(self):
-        """_temporary_directory() return a temporary directory."""
-        directory = FetchBuildUploadMixin._temporary_directory()
-        self.assertIsInstance(directory, tempfile.TemporaryDirectory)
-        directory.cleanup()
+        """
+        _temporary_directory() return a directory.
+
+        The directory is deleted when the context finishes.
+        """
+        with FetchBuildUploadMixin._temporary_directory() as temp_dir:
+            self.assertIsInstance(temp_dir, Path)
+            self.assertTrue(temp_dir.is_dir())
+            self.assertTrue(temp_dir.name.startswith("debusine-sbuild-"))
+
+        # Ensure the temporary directory is deleted after the context is exited
+        self.assertFalse(temp_dir.exists())

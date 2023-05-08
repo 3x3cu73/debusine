@@ -2,6 +2,7 @@ import os
 import signal
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -15,25 +16,31 @@ class FetchBuildUploadMixin:
 
     def execute(self) -> bool:
         """Call self.build() and task's self.upload_artifacts(build_dir)."""
-        with self._temporary_directory() as execute_temp_directory:
-            execute_temp_directory_path = Path(execute_temp_directory)
+        with (
+            self._temporary_directory() as execute_directory,
+            self._temporary_directory() as download_directory,
+        ):
+            self.fetch(download_directory)
 
-            self.fetch(execute_temp_directory_path)
-
-            configured = self.configure_for_build(execute_temp_directory_path)
+            configured = self.configure_for_build(
+                execute_directory, download_directory
+            )
 
             build_success = False
 
             if configured:
-                build_success = self.build(execute_temp_directory_path)
+                build_success = self.build(execute_directory)
+
+            if build_success:
+                build_success = self.check_build_consistency(execute_directory)
 
             self.upload_artifacts(
-                execute_temp_directory_path, build_success=build_success
+                execute_directory, build_success=build_success
             )
 
         return build_success
 
-    def build(self, execute_temp_directory: Path) -> bool:
+    def build(self, execute_directory: Path) -> bool:
         """
         Run the command returned by self._cmdline().
 
@@ -41,9 +48,11 @@ class FetchBuildUploadMixin:
         """
         cmd = self._cmdline()
         self.logger.info("Executing: %s", " ".join(cmd))
-        return self.run_cmd(cmd, execute_temp_directory)
+        return self.run_cmd(cmd, execute_directory)
 
-    def configure_for_build(self, build_directory: Path):
+    def configure_for_build(
+        self, build_directory: Path, download_directory: Path
+    ) -> bool:
         """
         Configure Task: set variables needed for the build() step.
 
@@ -52,8 +61,10 @@ class FetchBuildUploadMixin:
         raise NotImplementedError()
 
     @staticmethod
-    def _temporary_directory() -> tempfile.TemporaryDirectory:
-        return tempfile.TemporaryDirectory(prefix="debusine-sbuild-execute-")
+    @contextmanager
+    def _temporary_directory() -> Path:
+        directory = tempfile.TemporaryDirectory(prefix="debusine-sbuild-")
+        yield Path(directory.name)
 
 
 class TaskRunCommandMixin:

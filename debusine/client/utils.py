@@ -28,17 +28,23 @@ def requests_put_or_connection_error(
         )
 
 
-def find_files_suffixes(directory: Path, endswith: Sequence[str]) -> list[Path]:
+def find_files_suffixes(
+    directory: Path, endswith: Sequence[str], *, include_symlinks: bool = False
+) -> list[Path]:
     """
     Return files (sorted) ending with any of the endswith in directory.
+
+    :param include_symlinks: if False (default): does not return symbolic links,
+      if True return symbolic links
 
     Find only regular files (no symbolic links, directories, etc.).
     """
     found_files: list[Path] = []
 
     for file in directory.iterdir():
-        if file.is_symlink():
-            continue
+        if not include_symlinks:
+            if file.is_symlink():
+                continue
 
         if not file.is_file():
             continue
