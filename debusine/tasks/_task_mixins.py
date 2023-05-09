@@ -63,8 +63,10 @@ class FetchBuildUploadMixin:
     @staticmethod
     @contextmanager
     def _temporary_directory() -> Path:
-        directory = tempfile.TemporaryDirectory(prefix="debusine-sbuild-")
-        yield Path(directory.name)
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-fetch-build-upload-"
+        ) as directory:
+            yield Path(directory)
 
 
 class TaskRunCommandMixin:

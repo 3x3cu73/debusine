@@ -1341,7 +1341,9 @@ class BuildUploadMixinTests(TestCase):
         with FetchBuildUploadMixin._temporary_directory() as temp_dir:
             self.assertIsInstance(temp_dir, Path)
             self.assertTrue(temp_dir.is_dir())
-            self.assertTrue(temp_dir.name.startswith("debusine-sbuild-"))
+            self.assertTrue(
+                temp_dir.name.startswith("debusine-fetch-build-upload-")
+            )
 
         # Ensure the temporary directory is deleted after the context is exited
         self.assertFalse(temp_dir.exists())
