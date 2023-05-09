@@ -344,7 +344,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         artifact_id: int,
         destination: Path,
         *,
-        verbosity: int,
+        silent: bool,
         tarball: bool,
     ):
         """Mock _get_fileobj_streaming, call self.debusine.download_artifact."""
@@ -356,7 +356,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
 
         return self.debusine.download_artifact(
-            artifact_id, destination, verbosity=verbosity, tarball=tarball
+            artifact_id, destination, silent=silent, tarball=tarball
         )
 
     @responses.activate
@@ -371,7 +371,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
                 io.BytesIO(b"Invalid tar"),
                 artifact_response.id,
                 self.create_temporary_directory(),
-                verbosity=0,
+                silent=True,
                 tarball=False,
             )
 
@@ -399,22 +399,18 @@ class DebusineTests(TestHelpersMixin, TestCase):
         downloaded_directory = self.create_temporary_directory()
         expected_artifact_response = self.add_get_download_artifact_response()
 
-        print_mocked = self.patch_print()
+        silent = False
 
-        verbosity = 0
+        stdout = io.StringIO()
 
-        actual_artifact_response = self.download_artifact(
-            compressed,
-            expected_artifact_response.id,
-            downloaded_directory,
-            verbosity=verbosity,
-            tarball=False,
-        )
-
-        print_mocked.assert_called_with(
-            f"Artifact downloaded and uncompressed into {downloaded_directory}",
-            verbosity,
-        )
+        with contextlib.redirect_stdout(stdout):
+            actual_artifact_response = self.download_artifact(
+                compressed,
+                expected_artifact_response.id,
+                downloaded_directory,
+                silent=silent,
+                tarball=False,
+            )
 
         self.assertEqual(
             file.read_bytes(),
@@ -422,6 +418,12 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(actual_artifact_response, expected_artifact_response)
+
+        self.assertEqual(
+            stdout.getvalue(),
+            f"Downloading artifact and uncompressing into "
+            f"{downloaded_directory}. Files:\n{file.name}\n",
+        )
 
     @responses.activate
     def test_download_artifact_tarball(self):
@@ -434,14 +436,14 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         print_mocked = self.patch_print()
 
-        verbosity = 0
+        silent = True
 
         self.download_artifact(
             compressed,
             expected_artifact_response.id,
             downloaded_directory,
-            verbosity=verbosity,
             tarball=True,
+            silent=silent,
         )
 
         artifact_file = downloaded_directory / f"artifact-{artifact_id}.tar.gz"
@@ -450,7 +452,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         print_mocked.assert_called_with(
             f"Artifact downloaded: {artifact_file}",
-            verbosity=verbosity,
+            silent=silent,
         )
 
     def test_get_fileobj_streaming(self):
@@ -480,24 +482,24 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def test_print_verbose(self):
+    def test_print_no_silent(self):
         """Debusine._print() print the string: verbosity=1."""
         stdout = io.StringIO()
 
         msg = "Test"
 
         with contextlib.redirect_stdout(stdout):
-            Debusine._print(msg, verbosity=1)
+            Debusine._print(msg, silent=False)
 
         self.assertEqual(stdout.getvalue(), msg + "\n")
 
-    def test_print_no_verbose(self):
-        """Debusine._print() do not print the string: verbosity=0."""
+    def test_print_silent(self):
+        """Debusine._print() do not print the string: silent=True."""
         stdout = io.StringIO()
 
         msg = "Test"
 
         with contextlib.redirect_stdout(stdout):
-            Debusine._print(msg, verbosity=0)
+            Debusine._print(msg, silent=True)
 
         self.assertEqual(stdout.getvalue(), "")

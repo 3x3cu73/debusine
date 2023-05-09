@@ -299,7 +299,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def patch_sbuild_debusine(self) -> MagicMock:
         """Patch self.task.debusine. Return mock."""
-        patcher = mock.patch.object(self.task, "debusine", spec=Debusine)
+        patcher = mock.patch.object(self.task, "debusine", autospec=Debusine)
         mocked = patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -585,7 +585,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.task.fetch(build_directory)
 
         download_artifact_mock.assert_called_with(
-            artifact_id, build_directory, tarball=False
+            artifact_id, build_directory, tarball=False, silent=True
         )
 
         self.assertEqual(self.task._source_workspace, workspace)

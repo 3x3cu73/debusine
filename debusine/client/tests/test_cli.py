@@ -1019,25 +1019,25 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
             {
                 "args": ["download-artifact", artifact_id, "--tarball"],
                 "tarball": True,
-                "verbosity": 0,
+                "silent": False,
                 "destination": Path.cwd(),
             },
             {
                 "args": ["download-artifact", artifact_id],
                 "tarball": False,
-                "verbosity": 0,
+                "silent": False,
                 "destination": Path.cwd(),
             },
             {
-                "args": ["-v", "download-artifact", artifact_id, "--tarball"],
+                "args": ["-s", "download-artifact", artifact_id, "--tarball"],
                 "tarball": True,
-                "verbosity": 1,
+                "silent": True,
                 "destination": Path.cwd(),
             },
             {
-                "args": ["-v", "download-artifact", artifact_id],
+                "args": ["-s", "download-artifact", artifact_id],
                 "tarball": False,
-                "verbosity": 1,
+                "silent": True,
                 "destination": Path.cwd(),
             },
         ]
@@ -1054,7 +1054,7 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
                     debusine.return_value.download_artifact,
                     int(artifact_id),
                     destination=test["destination"],
-                    verbosity=test["verbosity"],
+                    silent=test["silent"],
                     tarball=test["tarball"],
                 )
 

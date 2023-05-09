@@ -375,7 +375,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
 
         if (artifact_id := data_input.get("artifact_id")) is not None:
             artifact_response = self.debusine.download_artifact(
-                artifact_id, build_directory, tarball=False
+                artifact_id, build_directory, tarball=False, silent=True
             )
             self._source_workspace = artifact_response.workspace
 

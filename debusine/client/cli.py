@@ -68,7 +68,7 @@ class Cli:
             help='Config file path',
         )
 
-        parser.add_argument("-v", "--verbose", action='count', default=0)
+        parser.add_argument("-s", "--silent", action="store_true")
 
         subparsers = parser.add_subparsers(
             help='Sub command', dest='sub-command', required=True
@@ -202,7 +202,7 @@ class Cli:
             self._download_artifact(
                 debusine,
                 self.args.id,
-                verbosity=self.args.verbose,
+                silent=self.args.silent,
                 tarball=self.args.tarball,
                 target_directory=self.args.target_directory,
             )
@@ -370,7 +370,7 @@ class Cli:
         artifact_id: int,
         *,
         target_directory: Path,
-        verbosity: int,
+        silent: bool,
         tarball: bool,
     ):
         if not os.access(target_directory, os.W_OK):
@@ -380,7 +380,7 @@ class Cli:
             debusine.download_artifact,
             artifact_id,
             destination=target_directory,
-            verbosity=verbosity,
+            silent=silent,
             tarball=tarball,
         )
 

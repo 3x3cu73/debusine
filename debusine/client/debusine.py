@@ -208,9 +208,9 @@ class Debusine:
         return requests.get(url, headers=headers, stream=True).raw
 
     @staticmethod
-    def _print(msg: str, verbosity: int):
-        """Print to stdout if verbosity >= 0."""
-        if verbosity >= 1:
+    def _print(msg: str, silent: bool):
+        """Print to stdout if silent == False."""
+        if not silent:
             print(msg)
 
     def download_artifact(
@@ -218,14 +218,15 @@ class Debusine:
         artifact_id: int,
         destination: Path,
         *,
-        verbosity: int = 0,
+        silent: bool,
         tarball: bool = False,
     ) -> ArtifactResponse:
         """
         Download artifact_id into destination directory.
 
         :param artifact_id: artifact id to download
-        :param verbosity: if > 0 print to the output the progress
+        :param silent: if silent is False: print download information, if True
+          does not print anything
         :param destination: destination directory to download/uncompress
         :param tarball: True to only download the tarball (artifact-id.tar.gz),
           False to uncompress it
@@ -252,26 +253,37 @@ class Debusine:
 
             self._print(
                 f"Artifact downloaded: {destination_file}",
-                verbosity=verbosity,
+                silent=silent,
             )
         else:
-            self._uncompress(raw_response, destination, url)
             self._print(
-                f"Artifact downloaded and uncompressed into {destination}",
-                verbosity=verbosity,
+                f"Downloading artifact and uncompressing "
+                f"into {destination}. Files:",
+                silent=silent,
             )
+
+            self._uncompress(raw_response, destination, url, silent=silent)
 
         return artifact
 
-    @staticmethod
+    @classmethod
     def _uncompress(
-        raw_response: io.BytesIO, destination: Path, url: str
+        cls,
+        raw_response: io.BytesIO,
+        destination: Path,
+        url: str,
+        *,
+        silent: bool = True,
     ) -> None:
-        with tempfile.TemporaryFile() as stderr_file:
+        with (
+            tempfile.TemporaryFile() as stderr_file,
+            tempfile.TemporaryFile() as list_file,
+        ):
             proc = subprocess.Popen(
-                ["tar", "-xz"],
+                ["tar", "-xzv"],
                 stdin=subprocess.PIPE,
                 stderr=stderr_file,
+                stdout=list_file,
                 cwd=destination,
             )
 
@@ -280,6 +292,12 @@ class Debusine:
             proc.stdin.close()
 
             returncode = proc.wait()
+
+            list_file.seek(0)
+            cls._print(
+                list_file.read().decode(errors="ignore").rstrip("\n"),
+                silent=silent,
+            )
 
             if returncode != 0:
                 stderr_file.seek(0)
