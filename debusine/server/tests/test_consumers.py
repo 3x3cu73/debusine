@@ -230,7 +230,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
-        await database_sync_to_async(WorkRequest.objects.create)(
+        await database_sync_to_async(self.create_work_request)(
             status=WorkRequest.Statuses.PENDING, worker=worker
         )
 
@@ -246,7 +246,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
-        await database_sync_to_async(WorkRequest.objects.create)(
+        await database_sync_to_async(self.create_work_request)(
             status=WorkRequest.Statuses.RUNNING, worker=worker
         )
 
@@ -308,7 +308,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         communicator, worker = await self.connect_to_new_worker()
 
         work_request: WorkRequest = await database_sync_to_async(
-            lambda: WorkRequest.objects.create(task_name="sbuild")
+            lambda: self.create_work_request(task_name="sbuild")
         )()
 
         await database_sync_to_async(
@@ -409,7 +409,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         communicator, worker = await self.connect_to_new_worker()
 
         def assign_work_request(worker):
-            work_request = WorkRequest.objects.create(task_name="sbuild")
+            work_request = self.create_work_request(task_name="sbuild")
             work_request.assign_worker(worker)
 
         await database_sync_to_async(assign_work_request)(worker)

@@ -25,7 +25,12 @@ import responses
 from rest_framework import status
 from rest_framework.response import Response
 
-from debusine.db.models import ArtifactRelation, FileStore
+from debusine.db.models import (
+    ArtifactRelation,
+    FileStore,
+    WorkRequest,
+    Workspace,
+)
 from debusine.server.file_store.local import LocalFileStore
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
@@ -461,6 +466,15 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
                     self.assertResponseProblem(
                         response, *param["assert_params"]
                     )
+
+    def test_create_work_request(self):
+        """Test create_work_request return a saved work request."""
+        work_request = self.create_work_request()
+        work_request.refresh_from_db()
+        self.assertIsInstance(work_request, WorkRequest)
+        self.assertEqual(
+            work_request.workspace, Workspace.objects.get(name="System")
+        )
 
     @staticmethod
     def _process_json_response(response):

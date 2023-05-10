@@ -219,10 +219,20 @@ class WorkRequestView(views.APIView):
 
     def post(self, request):
         """Create a new work request."""
+        data = request.data.copy()
+
+        # "workspace" might not be in data, but it is a mandatory field
+        # in the serializer.
+        # The view might change and use a different "workspace" depending on
+        # the user that is creating the WorkRequest. At the moment use "System"
+        # by default.
+        if "workspace" not in data:
+            data["workspace"] = "System"
+
         token_key = request.headers["token"]
 
         work_request_deserialized = WorkRequestSerializer(
-            data=request.data, only_fields=['task_name', 'task_data']
+            data=data, only_fields=['task_name', 'task_data', 'workspace']
         )
 
         if not work_request_deserialized.is_valid():
@@ -239,7 +249,7 @@ class WorkRequestView(views.APIView):
                 "Cannot deserialize work request", validation_errors=errors
             )
 
-        task_name = request.data['task_name']
+        task_name = data['task_name']
 
         if not Task.is_valid_task_name(task_name):
             valid_task_names = ', '.join(Task.task_names())
@@ -255,8 +265,7 @@ class WorkRequestView(views.APIView):
                 f"Registered task names: {valid_task_names}",
             )
 
-        task_data = request.data['task_data']
-        w = WorkRequest.objects.create(task_name=task_name, task_data=task_data)
+        w = work_request_deserialized.save()
 
         schedule()
 

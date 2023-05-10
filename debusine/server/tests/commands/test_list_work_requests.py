@@ -17,14 +17,15 @@ from django.utils import timezone
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.management import utils
 from debusine.server.tests.commands import call_command
+from debusine.test import TestHelpersMixin
 
 
-class ListWorkRequestsCommandTests(TestCase):
+class ListWorkRequestsCommandTests(TestHelpersMixin, TestCase):
     """Test for list_work_requests management command.."""
 
     def setUp(self):
         """Create a Work Request and a Worker."""
-        self.work_request = WorkRequest.objects.create(task_name="sbuild")
+        self.work_request = self.create_work_request(task_name="sbuild")
 
     def test_list_work_requests_not_assigned(self):
         """Test a non-assigned work request output."""

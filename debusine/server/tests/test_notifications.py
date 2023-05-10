@@ -10,7 +10,8 @@
 """Tests for generic notifications."""
 from django.test import TestCase
 
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import FileStore, Token, WorkRequest, Worker, Workspace
+from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 
 
@@ -40,12 +41,17 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
         self.assert_channel_received(channel, {"type": "worker.disabled"})
 
 
-class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
+class NotifyWorkRequestAssigned(
+    ChannelsHelpersMixin, TestHelpersMixin, TestCase
+):
     """Tests for notify_work_request_assigned."""
 
     def setUp(self):
         """Initialise test."""
-        self.work_request = WorkRequest()
+        workspace, _ = Workspace.objects.get_or_create(
+            name="Tests", default_file_store=FileStore.default()
+        )
+        self.work_request = WorkRequest(workspace=workspace)
 
     def test_message_is_not_sent(self):
         """Test WorkRequest.assign_worker(None) is a no-operation."""

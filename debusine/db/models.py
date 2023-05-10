@@ -387,6 +387,7 @@ class WorkRequest(models.Model):
         FAILURE = "failure", _("Failure")
         ERROR = "error", _("Error")
 
+    workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)

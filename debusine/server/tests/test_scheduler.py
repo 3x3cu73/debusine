@@ -25,6 +25,7 @@ from debusine.server.scheduler import (
     schedule_for_worker,
 )
 from debusine.tasks.sbuild import Sbuild
+from debusine.test import TestHelpersMixin
 
 
 class HelperMixin:
@@ -70,7 +71,7 @@ class HelperMixin:
     @classmethod
     def create_work_request(cls, assign_to: Worker = None):
         """Create and return a WorkRequest."""
-        work_request = WorkRequest.objects.create(task_name='sbuild')
+        work_request = TestHelpersMixin.create_work_request(task_name='sbuild')
         work_request.task_data = cls.SAMPLE_TASK_DATA
         work_request.save()
 

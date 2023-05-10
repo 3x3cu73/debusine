@@ -25,6 +25,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Workspace,
+    _defaultFileStoreName,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
@@ -150,6 +151,32 @@ class _DatabaseHelpersMixin:
                 )
 
         return artifact, files_contents
+
+    @staticmethod
+    def create_work_request(**kwargs) -> WorkRequest:
+        """
+        Return a new instance of WorkSpace.
+
+        Use kwargs to override defaults.
+        """
+        # FileStore and Workspace are usually created by the migrations
+        # When using a TransactionTestCase with async methods
+        # the tests don't have access to the created FileStore / Workspace
+        # yet (need verification but they seeem to be in a non-committed
+        # transaction and the test code is in a different thread because
+        # of the implementation of database_sync_to_async
+
+        file_store, _ = FileStore.objects.get_or_create(
+            name=_defaultFileStoreName
+        )
+        workspace, _ = Workspace.objects.get_or_create(
+            name="System", default_file_store=file_store
+        )
+
+        defaults = {"workspace": workspace}
+        defaults.update(kwargs)
+
+        return WorkRequest.objects.create(**defaults)
 
 
 class ChannelsHelpersMixin:

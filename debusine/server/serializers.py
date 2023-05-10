@@ -15,13 +15,21 @@ from django.urls import reverse
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    WorkRequest,
+    Workspace,
+)
 
 
 class WorkRequestSerializer(serializers.ModelSerializer):
     """Serializer of a WorkRequest."""
 
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
+    workspace = serializers.SlugRelatedField(
+        queryset=Workspace.objects.all(), slug_field="name"
+    )
 
     def __init__(self, *args, **kwargs):
         """
@@ -77,6 +85,7 @@ class WorkRequestSerializer(serializers.ModelSerializer):
             'status',
             'result',
             'artifacts',
+            'workspace',
         ]
 
 

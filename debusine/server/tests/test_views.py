@@ -169,6 +169,7 @@ class WorkRequestMixin:
                 'status': work_request.status,
                 'result': work_request.result,
                 'artifacts': artifact_ids,
+                'workspace': "System",
             },
         )
 
@@ -186,7 +187,7 @@ class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
         """Return a new work_request as specified by the parameters."""
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        work_request = WorkRequest.objects.create(
+        work_request = TestHelpersMixin.create_work_request(
             worker=self.worker,
             task_name="sbuild",
             task_data=task_data,
@@ -327,7 +328,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             "worker-01", self.create_token_enabled()
         )
 
-        self.work_request_01 = WorkRequest.objects.create(
+        self.work_request_01 = self.create_work_request(
             worker=self.worker_01,
             task_name='sbuild',
             task_data={'architecture': 'amd64'},
@@ -388,8 +389,8 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_post_success(self):
-        """Client POST a WorkRequest and it gets created."""
+    def verify_post_success(self, *, workspace_name: Optional[str]):
+        """Client POST a WorkRequest and verifies it gets created."""
 
         def mark_running():
             work_request = WorkRequest.objects.latest('created_at')
@@ -408,6 +409,14 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
         }
+
+        if workspace_name is not None:
+            Workspace.objects.create(
+                name=workspace_name, default_file_store=FileStore.default()
+            )
+
+            work_request_serialized['workspace'] = workspace_name
+
         response = self.post_work_request_create(work_request_serialized)
         work_request = WorkRequest.objects.latest('created_at')
 
@@ -426,7 +435,18 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             response.json()['status'], WorkRequest.Statuses.RUNNING
         )
 
+        expected_workspace_name = workspace_name or "System"
+        self.assertEqual(response.json()["workspace"], expected_workspace_name)
+
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_post_success_workspace_testing(self):
+        """Client POST a WorkRequest with a specific workspace."""
+        self.verify_post_success(workspace_name="Testing")
+
+    def test_post_success_workspace_default(self):
+        """Client POST a WorkRequest without specifying a workspace."""
+        self.verify_post_success(workspace_name=None)
 
     def test_post_task_name_invalid(self):
         """Client POST a WorkRequest its task_name is invalid."""
@@ -466,7 +486,7 @@ class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        self.work_request = WorkRequest.objects.create(
+        self.work_request = self.create_work_request(
             worker=self.worker,
             task_name='sbuild',
             task_data=task_data,
@@ -559,7 +579,7 @@ class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        another_work_request = WorkRequest.objects.create(
+        another_work_request = self.create_work_request(
             worker=another_worker,
             task_name='sbuild',
             task_data=task_data,
@@ -865,7 +885,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True, ALLOWED_HOSTS=["*"])
     def test_create_artifact_created_by_work_request(self):
         """Request include a work request id. Artifact get created with it."""
-        work_request = WorkRequest.objects.create()
+        work_request = self.create_work_request()
 
         # Associated a Worker to the token
         Worker.objects.create_with_fqdn("worker.lan", self.token)
@@ -885,7 +905,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
         Only workers can set the Artifact.created_by_work_request().
         """
-        work_request = WorkRequest.objects.create()
+        work_request = self.create_work_request()
 
         response = self.post_artifact_create(
             data=self.artifact_as_dict_request(work_request.id)

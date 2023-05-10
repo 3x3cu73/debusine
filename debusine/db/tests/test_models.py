@@ -146,7 +146,7 @@ class TokenManagerTests(TestCase):
         )
 
 
-class WorkerManagerTests(TestCase):
+class WorkerManagerTests(TestHelpersMixin, TestCase):
     """Tests for the WorkerManager."""
 
     def test_connected(self):
@@ -182,7 +182,7 @@ class WorkerManagerTests(TestCase):
         )
 
         # A task is assigned to the worker
-        work_request = WorkRequest.objects.create(worker=worker)
+        work_request = self.create_work_request(worker=worker)
 
         # The worker is not ready (it is busy with a task assigned)
         self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
@@ -376,20 +376,20 @@ class WorkerTests(TestCase):
         self.assertEqual(self.worker.__str__(), 'computer-lan')
 
 
-class WorkRequestManagerTests(TestCase):
+class WorkRequestManagerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestManager."""
 
     def test_pending(self):
         """WorkRequestManager.pending() returns pending WorkRequests."""
-        work_request_1 = WorkRequest.objects.create(
+        work_request_1 = self.create_work_request(
             status=WorkRequest.Statuses.PENDING
         )
 
-        work_request_2 = WorkRequest.objects.create(
+        work_request_2 = self.create_work_request(
             status=WorkRequest.Statuses.PENDING
         )
 
-        WorkRequest.objects.create(status=WorkRequest.Statuses.ABORTED)
+        self.create_work_request(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerysetEqual(
             WorkRequest.objects.pending(), [work_request_1, work_request_2]
@@ -404,7 +404,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending_filter_by_worker(self):
         """WorkRequestManager.pending() returns WorkRequest for the worker."""
-        WorkRequest.objects.create(
+        self.create_work_request(
             status=WorkRequest.Statuses.PENDING, task_name="sbuild"
         )
 
@@ -412,7 +412,7 @@ class WorkRequestManagerTests(TestCase):
             "computer.lan", Token.objects.create()
         )
 
-        work_request_2 = WorkRequest.objects.create(
+        work_request_2 = self.create_work_request(
             status=WorkRequest.Statuses.PENDING, worker=worker
         )
 
@@ -438,7 +438,7 @@ class WorkRequestManagerTests(TestCase):
         It excludes work requests that are assigned to a worker.
         """
         # Pending, not assigned to a worker WorkRequest
-        work_request = WorkRequest.objects.create(
+        work_request = self.create_work_request(
             status=WorkRequest.Statuses.PENDING, task_name="sbuild"
         )
 
@@ -468,10 +468,10 @@ class WorkRequestManagerTests(TestCase):
 
     def test_running(self):
         """WorkRequestManager.running() returns running WorkRequests."""
-        work_request = WorkRequest.objects.create(
+        work_request = self.create_work_request(
             status=WorkRequest.Statuses.RUNNING
         )
-        WorkRequest.objects.create(status=WorkRequest.Statuses.ABORTED)
+        self.create_work_request(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerysetEqual(WorkRequest.objects.running(), [work_request])
 
@@ -482,7 +482,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertFalse(WorkRequest.objects.running_or_pending_exists(worker))
 
-        work_request = WorkRequest.objects.create(worker=worker)
+        work_request = self.create_work_request(worker=worker)
 
         self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
         self.assertTrue(WorkRequest.objects.running_or_pending_exists(worker))
@@ -501,10 +501,10 @@ class WorkRequestManagerTests(TestCase):
 
     def test_completed(self):
         """WorkRequestManager.completed() returns completed WorkRequests."""
-        work_request = WorkRequest.objects.create(
+        work_request = self.create_work_request(
             status=WorkRequest.Statuses.COMPLETED
         )
-        WorkRequest.objects.create(status=WorkRequest.Statuses.RUNNING)
+        self.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerysetEqual(
             WorkRequest.objects.completed(), [work_request]
@@ -512,10 +512,10 @@ class WorkRequestManagerTests(TestCase):
 
     def test_aborted(self):
         """WorkRequestManager.aborted() returns aborted WorkRequests."""
-        work_request = WorkRequest.objects.create(
+        work_request = self.create_work_request(
             status=WorkRequest.Statuses.ABORTED
         )
-        WorkRequest.objects.create(status=WorkRequest.Statuses.RUNNING)
+        self.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
@@ -563,7 +563,7 @@ class FileHelpersMixin(TestHelpersMixin):
         return file
 
 
-class WorkRequestTests(ChannelsHelpersMixin, TestCase):
+class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
     """Tests for the WorkRequest class."""
 
     def setUp(self):
@@ -572,7 +572,7 @@ class WorkRequestTests(ChannelsHelpersMixin, TestCase):
             "computer.lan", Token.objects.create()
         )
 
-        self.work_request = WorkRequest.objects.create(
+        self.work_request = self.create_work_request(
             task_name='request-01',
             worker=worker,
             status=WorkRequest.Statuses.PENDING,
@@ -617,7 +617,7 @@ class WorkRequestTests(ChannelsHelpersMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
 
-        WorkRequest.objects.create(
+        self.create_work_request(
             status=WorkRequest.Statuses.RUNNING, worker=self.work_request.worker
         )
 

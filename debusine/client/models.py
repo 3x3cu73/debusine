@@ -26,7 +26,6 @@ class StrictBaseModel(BaseModel):
         """Set up stricter pedantic Config."""
 
         validate_assignment = True
-        extra = "forbid"
 
 
 class WorkRequestRequest(StrictBaseModel):
