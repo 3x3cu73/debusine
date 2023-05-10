@@ -66,7 +66,7 @@ development:
   #. Visit the `project's page <https://salsa.debian.org/freexian-team/debusine>`_
      and fork debusine in your own account. See `GitLab's
      help on how to fork a project
-     <https://salsa.debian.org/help/user/project/repository/forking_workflow.md#user-content-creating-a-fork>`_.
+     <https://salsa.debian.org/help/user/project/repository/forking_workflow.md#user-content-create-a-fork>`_.
 
   #. Clone debusine locally:
 
