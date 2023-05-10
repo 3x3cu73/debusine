@@ -214,13 +214,13 @@ class CliTests(TestHelpersMixin, BaseCliTests):
     def test_use_default_server(self):
         """Ensure debusine object uses the default server."""
         self.assert_client_object_use_specific_server(
-            ['work-request-status', '10'], self.servers[self.default_server]
+            ['show-work-request', '10'], self.servers[self.default_server]
         )
 
     def test_use_explicit_server(self):
         """Ensure debusine object uses the Kali server when requested."""
         self.assert_client_object_use_specific_server(
-            ['--server', 'kali', 'work-request-status', '10'],
+            ['--server', 'kali', 'show-work-request', '10'],
             self.servers["kali"],
         )
 
@@ -309,7 +309,7 @@ class CliTests(TestHelpersMixin, BaseCliTests):
 
     def test_signal_handlers_set_on_exec(self):
         """Test that the signal handlers are set on exec()."""
-        cli = self.create_cli(["work-request-status", "1"])
+        cli = self.create_cli(["show-work-request", "1"])
 
         # Cli.__init__() is not changing the signal handlers for SIG{INT,TERM}
         self.assertEqual(
@@ -319,9 +319,7 @@ class CliTests(TestHelpersMixin, BaseCliTests):
             signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
         )
 
-        patcher = mock.patch.object(
-            cli, "_print_work_request_status", autospec=True
-        )
+        patcher = mock.patch.object(cli, "_show_work_request", autospec=True)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -947,11 +945,9 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
         artifact.id = artifact_id
         return artifact
 
-    def test_work_request_status_success(self):
+    def test_show_work_request_success(self):
         """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
-        patcher = mock.patch.object(
-            Debusine, 'work_request_status', autospec=True
-        )
+        patcher = mock.patch.object(Debusine, 'work_request_get', autospec=True)
         created_at = datetime.now()
         mocked_task_status = patcher.start()
         work_request_id = 10
@@ -974,7 +970,7 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
         artifact_get_mocked.side_effect = self.artifact_get
         self.addCleanup(artifact_get_patcher.stop)
 
-        cli = self.create_cli(['work-request-status', str(work_request_id)])
+        cli = self.create_cli(['show-work-request', str(work_request_id)])
 
         stderr, stdout = self.capture_output(cli.execute)
 
@@ -1085,14 +1081,14 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout, "")
 
 
-class CliShowArtifactInformation(TestHelpersMixin, BaseCliTests):
-    """Tests for Cli show-artifact-information."""
+class CliShowArtifactTests(TestHelpersMixin, BaseCliTests):
+    """Tests for Cli show-artifact."""
 
-    def test_show_artifact_information(self):
-        """Test show-artifact-information shows the information."""
+    def test_show_artifact(self):
+        """Test show-artifact shows the information."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
-        cli = self.create_cli(["show-artifact-information", str(artifact_id)])
+        cli = self.create_cli(["show-artifact", str(artifact_id)])
 
         api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
         api_call_or_fail_mocked.return_value = create_artifact_response(

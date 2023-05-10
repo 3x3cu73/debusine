@@ -37,7 +37,7 @@ class Client:
         """Wait for a work request to have expected in field."""
 
         def finished():
-            result = cls.execute_command('work-request-status', work_request_id)
+            result = cls.execute_command('show-work-request', work_request_id)
 
             return result[field] == expected
 

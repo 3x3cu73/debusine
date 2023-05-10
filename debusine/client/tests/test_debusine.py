@@ -50,8 +50,8 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.debusine = Debusine(self.api_url, self.token)
 
     @responses.activate
-    def test_work_request_status(self):
-        """Debusine.work_request_status returns the status of a work request."""
+    def test_work_request_get(self):
+        """Debusine.work_request_get return the work request."""
         work_request_id = 10
         work_request_response = create_work_request_response(id=work_request_id)
 
@@ -62,7 +62,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(
-            self.debusine.work_request_status(work_request_id),
+            self.debusine.work_request_get(work_request_id),
             work_request_response,
         )
         self.assert_token_key_included_in_all_requests('token')

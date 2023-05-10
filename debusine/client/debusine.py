@@ -56,7 +56,7 @@ class Debusine:
             self.api_url, api_token
         )
 
-    def work_request_status(self, work_request_id: int) -> WorkRequestResponse:
+    def work_request_get(self, work_request_id: int) -> WorkRequestResponse:
         """
         Get WorkRequest for work_request_id.
 

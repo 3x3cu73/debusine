@@ -179,18 +179,16 @@ class IntegrationGenericTests(unittest.TestCase):
         work_request_id = create_work_request_output['work_request_id']
 
         # The client will check the status of the invalid request
-        work_request_status_output = Client.execute_command(
-            'work-request-status', work_request_id
+        show_work_request_output = Client.execute_command(
+            'show-work-request', work_request_id
         )
 
         # Task name is as submitted
-        self.assertEqual(
-            work_request_status_output['task_name'], self.TASK_NAME
-        )
+        self.assertEqual(show_work_request_output['task_name'], self.TASK_NAME)
 
         # Task data is as submitted
         self.assertEqual(
-            work_request_status_output['task_data'], yaml.safe_load(task_data)
+            show_work_request_output['task_data'], yaml.safe_load(task_data)
         )
 
         # The worker should get the new work request and start executing it

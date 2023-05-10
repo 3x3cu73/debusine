@@ -73,14 +73,14 @@ class Cli:
         subparsers = parser.add_subparsers(
             help='Sub command', dest='sub-command', required=True
         )
-        work_request_status = subparsers.add_parser(
-            'work-request-status',
+        show_work_request = subparsers.add_parser(
+            'show-work-request',
             help='Print the status of a work request',
         )
-        work_request_status.add_argument(
+        show_work_request.add_argument(
             'work_request_id',
             type=int,
-            help='Work request id to show the status',
+            help='Work request id to show the information',
         )
 
         create_work_request = subparsers.add_parser(
@@ -143,11 +143,11 @@ class Cli:
             help="Save the artifact as .tar.gz",
         )
 
-        show_artifact_information = subparsers.add_parser(
-            "show-artifact-information",
+        show_artifact = subparsers.add_parser(
+            "show-artifact",
             help="Show artifact information",
         )
-        show_artifact_information.add_argument(
+        show_artifact.add_argument(
             "id", type=int, help="Show information of the artifact"
         )
 
@@ -176,8 +176,8 @@ class Cli:
 
         sub_command = getattr(self.args, 'sub-command')
 
-        if sub_command == 'work-request-status':
-            self._print_work_request_status(debusine, self.args.work_request_id)
+        if sub_command == 'show-work-request':
+            self._show_work_request(debusine, self.args.work_request_id)
         elif sub_command == 'create-work-request':
             data = self.args.data.read()
             self.args.data.close()
@@ -206,8 +206,8 @@ class Cli:
                 tarball=self.args.tarball,
                 target_directory=self.args.target_directory,
             )
-        elif sub_command == "show-artifact-information":
-            self._show_artifact_information(debusine, self.args.id)
+        elif sub_command == "show-artifact":
+            self._show_artifact(debusine, self.args.id)
         else:  # pragma: no cover
             pass  # Can never be reached
 
@@ -224,14 +224,14 @@ class Cli:
             print(summary, file=sys.stderr)
         raise SystemExit(3)
 
-    def _print_work_request_status(self, debusine, work_request_id):
-        """Print the task status for work_request_id."""
-        work_request_status = self._api_call_or_fail(
-            debusine.work_request_status, work_request_id
+    def _show_work_request(self, debusine, work_request_id):
+        """Print the task information for work_request_id."""
+        work_request = self._api_call_or_fail(
+            debusine.work_request_get, work_request_id
         )
 
         artifacts_information = []
-        for artifact_id in work_request_status.artifacts:
+        for artifact_id in work_request.artifacts:
             artifact_information = self._api_call_or_fail(
                 debusine.artifact_get, artifact_id
             )
@@ -239,7 +239,7 @@ class Cli:
                 model_to_json_serializable_dict(artifact_information)
             )
 
-        result = work_request_status.dict()
+        result = work_request.dict()
         result["artifacts"] = artifacts_information
 
         self._print_yaml(result)
@@ -384,8 +384,6 @@ class Cli:
             tarball=tarball,
         )
 
-    def _show_artifact_information(self, debusine: Debusine, artifact_id: int):
-        artifact_information = self._api_call_or_fail(
-            debusine.artifact_get, artifact_id
-        )
-        self._print_yaml(model_to_json_serializable_dict(artifact_information))
+    def _show_artifact(self, debusine: Debusine, artifact_id: int):
+        artifact = self._api_call_or_fail(debusine.artifact_get, artifact_id)
+        self._print_yaml(model_to_json_serializable_dict(artifact))

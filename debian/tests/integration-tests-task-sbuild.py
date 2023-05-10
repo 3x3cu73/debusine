@@ -182,7 +182,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         # The output must be "success"
         work_request_result = Client.execute_command(
-            "work-request-status", work_request_id
+            "show-work-request", work_request_id
         )["result"]
 
         self.assertEqual(work_request_result, "success")
@@ -207,7 +207,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         # it is still in pending
         time.sleep(5)
 
-        status = Client.execute_command('work-request-status', work_request_id)
+        status = Client.execute_command('show-work-request', work_request_id)
 
         self.assertEqual(status['status'], 'pending')
 

@@ -102,7 +102,7 @@ To submit a work request:
 
      .. code-block:: console
 
-       $ debusine work-request-status 5
+       $ debusine show-work-request 5
 
   #. If the status shows ``status: pending`` without a ``worker`` it might indicate
      that there is no ``debusine-worker`` available yet. At some point, the
@@ -199,7 +199,7 @@ the .dsc (and other required files) from the artifact.
 
    .. code-block:: console
 
-    $ debusine work-request-status 53
+    $ debusine show-work-request 53
 
 Output of the ``debusine`` command
 ----------------------------------
