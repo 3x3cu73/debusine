@@ -186,7 +186,9 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         """Return True if the pid exist and is not a zombie process."""
         try:
             status = psutil.Process(pid).status()
-            return status != "zombie"
+            # no cover: depends on the timings of the processes being terminated
+            # this line in the test is never hit
+            return status != "zombie"  # pragma: no cover
         except psutil.NoSuchProcess:
             return False
 
