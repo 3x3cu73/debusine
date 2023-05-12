@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, call
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
-    PackageBuildLogLocalArtifact,
+    PackageBuildLog,
     PackageConfigForBuildLog,
     ValidationFailedLog,
 )
@@ -439,7 +439,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        # Add log.build file: the PackageBuildLogLocalArtifact is created
+        # Add log.build file: the PackageBuildLog is created
         dsc = self.write_dsc_file(temp_directory / "hello.dsc")
         (log_file := temp_directory / "log.build").write_text("log file")
 
@@ -457,7 +457,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         debusine_mock.upload_artifact.assert_has_calls(
             [
                 call(
-                    PackageBuildLogLocalArtifact.create(
+                    PackageBuildLog.create(
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
@@ -487,14 +487,14 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.task.upload_artifacts(temp_directory, build_success=False)
 
-        # Only one artifact is uploaded: PackageBuildLogLocalArtifact
+        # Only one artifact is uploaded: PackageBuildLog
         # (because build_success=False)
         self.assertEqual(debusine_mock.upload_artifact.call_count, 1)
 
         debusine_mock.upload_artifact.assert_has_calls(
             [
                 call(
-                    PackageBuildLogLocalArtifact.create(
+                    PackageBuildLog.create(
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
@@ -511,7 +511,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        # Add log.build file: the PackageBuildLogLocalArtifact is created
+        # Add log.build file: the PackageBuildLog is created
         dsc_data = self.write_dsc_file(build_directory / "hello.dsc")
 
         (build_file := build_directory / "file.build").write_text("the build")
@@ -545,7 +545,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         calls = [
             call(
-                PackageBuildLogLocalArtifact.create(
+                PackageBuildLog.create(
                     file=build_file, source=source, version=version
                 ),
                 workspace=self.task._workspace,
@@ -730,7 +730,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             / Sbuild._CONFIG_FOR_BUILD_LOG_NAME
         ).write_text("test")
 
-        # Add log.build file: the PackageBuildLogLocalArtifact is uploaded
+        # Add log.build file: the PackageBuildLog is uploaded
         dsc_file = temp_directory / "hello.dsc"
 
         dsc_data = self.write_dsc_file(dsc_file)
@@ -739,7 +739,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        # Add two files: BinaryPackagesLocalArtifact is uploaded with them
+        # Add two files: BinaryPackages is uploaded with them
         (file1 := temp_directory / "hello_amd64.deb").write_text("deb")
         (file2 := temp_directory / "hello_amd64.udeb").write_text("udeb")
 
@@ -760,7 +760,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 work_request=self.task.work_request,
             ),
             call(
-                PackageBuildLogLocalArtifact.create(
+                PackageBuildLog.create(
                     file=log_file,
                     source=dsc_data["Source"],
                     version=dsc_data["Version"],

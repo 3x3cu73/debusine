@@ -15,10 +15,10 @@ from unittest import TestCase
 import debian.deb822 as deb822
 
 from debusine.client.local_artifact import (
-    BinaryPackagesLocalArtifact,
+    BinaryPackages,
     ChangesFileForBinaryUpload,
     LocalArtifact,
-    PackageBuildLogLocalArtifact,
+    PackageBuildLog,
     PackageConfigForBuildLog,
     ValidationFailedLog,
     deb822dict_to_dict,
@@ -176,12 +176,12 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         self.assertEqual(serialized["work_request"], work_request)
 
 
-class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
-    """Tests for PackageBuildLogLocalArtifact."""
+class PackageBuildLogTests(TestHelpersMixin, TestCase):
+    """Tests for PackageBuildLog."""
 
     def setUp(self):
         """Set up for the tests."""
-        self.artifact = PackageBuildLogLocalArtifact(category="Debian")
+        self.artifact = PackageBuildLog(category="Debian")
 
         self.file = FileModel(
             size=10, checksums={"sha256": "hash"}, type="file"
@@ -194,11 +194,11 @@ class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
         self.build_file.write_text("A line of log")
 
     def test_create(self):
-        """create() method return the expected PackageBuildLogLocalArtifact."""
+        """create() method return the expected PackageBuildLog."""
         source = "hello"
         version = "2.10-2"
 
-        artifact = PackageBuildLogLocalArtifact.create(
+        artifact = PackageBuildLog.create(
             file=self.directory / "log.build",
             source=source,
             version=version,
@@ -210,33 +210,33 @@ class PackageBuildLogLocalArtifactTests(TestHelpersMixin, TestCase):
         }
         expected_files = {self.build_filename: self.build_file}
 
-        expected = PackageBuildLogLocalArtifact(
-            category=PackageBuildLogLocalArtifact._category,
+        expected = PackageBuildLog(
+            category=PackageBuildLog._category,
             files=expected_files,
             data=expected_data,
         )
         self.assertEqual(artifact, expected)
-        self.assertIsInstance(artifact, PackageBuildLogLocalArtifact)
+        self.assertIsInstance(artifact, PackageBuildLog)
 
     def test_validate_files_must_be_one_raise(self):
         """Raise ValueError: unexpected number of files."""
         with self.assertRaisesRegex(
             ValueError, "^Expected number of files: 1 Actual: 0$"
         ):
-            PackageBuildLogLocalArtifact.validate_files_length_is_one({})
+            PackageBuildLog.validate_files_length_is_one({})
 
     def test_validate_files_number_success(self):
         """files_number_must_be_one() return files."""
         files = {"log.build": self.file}
 
         self.assertEqual(
-            PackageBuildLogLocalArtifact.validate_files_length_is_one(files),
+            PackageBuildLog.validate_files_length_is_one(files),
             files,
         )
 
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
-        artifact = PackageBuildLogLocalArtifact.create(
+        artifact = PackageBuildLog.create(
             file=self.build_file, source="hello", version="2.10-2"
         )
 
@@ -378,8 +378,8 @@ class Deb822DictToDictTests(TestCase):
         self.assert_deb822dict_return_correct_value(to_convert, expected)
 
 
-class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
-    """Tests for BinaryPackagesLocalArtifact."""
+class BinaryPackagesTests(TestHelpersMixin, TestCase):
+    """Tests for BinaryPackages."""
 
     def test_create(self):
         """create() return the expected package: correct data and files."""
@@ -397,7 +397,7 @@ class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
             ),
         ]
 
-        package = BinaryPackagesLocalArtifact.create(
+        package = BinaryPackages.create(
             srcpkg_name=srcpkg_name,
             srcpkg_version=srcpkg_version,
             version=version,
@@ -406,9 +406,7 @@ class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
             files=files,
         )
 
-        expected = BinaryPackagesLocalArtifact(
-            category=BinaryPackagesLocalArtifact._category
-        )
+        expected = BinaryPackages(category=BinaryPackages._category)
         expected.data = {
             "srcpkg-name": srcpkg_name,
             "srcpkg-version": srcpkg_version,
@@ -430,7 +428,7 @@ class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
             "hello_2.10-2_amd64.udeb": None,
         }
         self.assertEqual(
-            BinaryPackagesLocalArtifact.files_must_end_in_deb_or_udeb(files),
+            BinaryPackages.files_must_end_in_deb_or_udeb(files),
             files,
         )
 
@@ -443,25 +441,23 @@ class BinaryPackagesLocalArtifactTests(TestHelpersMixin, TestCase):
             rf"^Valid file suffixes: \['.deb', '.udeb'\]. "
             rf"Invalid filename: \"{filename}\"$",
         ):
-            BinaryPackagesLocalArtifact.files_must_end_in_deb_or_udeb(files)
+            BinaryPackages.files_must_end_in_deb_or_udeb(files)
 
     def test_files_more_than_zero(self):
         """files_more_than_zero() return the files."""
         files = {"hello.deb": None, "hello2.deb": None}
 
-        self.assertEqual(
-            BinaryPackagesLocalArtifact.files_more_than_zero(files), files
-        )
+        self.assertEqual(BinaryPackages.files_more_than_zero(files), files)
 
     def test_files_more_than_zero_raise_value_error(self):
         """files_more_than_zero() raise ValueError: zero files."""
         with self.assertRaisesRegex(ValueError, "Must have at least one file"):
-            BinaryPackagesLocalArtifact.files_more_than_zero({})
+            BinaryPackages.files_more_than_zero({})
 
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
         file = self.create_temporary_file(prefix="debusine-tests")
-        artifact = BinaryPackagesLocalArtifact.create(
+        artifact = BinaryPackages.create(
             srcpkg_name="hello",
             srcpkg_version="2.10-2",
             version="2.10-2",

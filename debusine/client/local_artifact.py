@@ -163,8 +163,8 @@ class PackageConfigForBuildLog(LocalArtifact):
         return package
 
 
-class PackageBuildLogLocalArtifact(LocalArtifact):
-    """PackageBuildLogLocalArtifact: represents a build log file."""
+class PackageBuildLog(LocalArtifact):
+    """PackageBuildLog: represents a build log file."""
 
     _category = "build-log"
 
@@ -175,8 +175,8 @@ class PackageBuildLogLocalArtifact(LocalArtifact):
         file: Path,
         source: str,
         version: str,
-    ) -> "PackageBuildLogLocalArtifact":
-        """Return a PackageBuildLogLocalArtifact."""
+    ) -> "PackageBuildLog":
+        """Return a PackageBuildLog."""
         package = super()._create()
 
         package.add_local_file(file)
@@ -232,7 +232,7 @@ class ChangesFileForBinaryUpload(LocalArtifact):
         file: Path,
     ) -> "ChangesFileForBinaryUpload":
         """
-        Return a PackageBuildLogLocalArtifact.
+        Return a PackageBuildLog.
 
         :param file: a .changes file. Parsed by deb822.Changes.
         """
@@ -272,8 +272,8 @@ class ChangesFileForBinaryUpload(LocalArtifact):
         return super()._validate_files_end_in(files, [".changes"])
 
 
-class BinaryPackagesLocalArtifact(LocalArtifact):
-    r"""BinaryPackagesLocalArtifact: encapsulates \*.deb / \*.udeb."""
+class BinaryPackages(LocalArtifact):
+    r"""BinaryPackages: encapsulates \*.deb / \*.udeb."""
 
     _category = "debian:binary-packages"
 
@@ -287,8 +287,8 @@ class BinaryPackagesLocalArtifact(LocalArtifact):
         architecture: str,
         packages: list[str],
         files: list[Path],
-    ) -> "BinaryPackagesLocalArtifact":
-        """Return a BinaryPackagesLocalArtifact setting files and data."""
+    ) -> "BinaryPackages":
+        """Return a BinaryPackages setting files and data."""
         package = super()._create()
 
         package.data = {

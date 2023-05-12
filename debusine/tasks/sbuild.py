@@ -21,9 +21,9 @@ import debian.deb822 as deb822
 
 from debusine.client import utils
 from debusine.client.local_artifact import (
-    BinaryPackagesLocalArtifact,
+    BinaryPackages,
     ChangesFileForBinaryUpload,
-    PackageBuildLogLocalArtifact,
+    PackageBuildLog,
     PackageConfigForBuildLog,
     ValidationFailedLog,
 )
@@ -256,7 +256,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
     ) -> RemoteArtifact:
-        package_build_log = PackageBuildLogLocalArtifact.create(
+        package_build_log = PackageBuildLog.create(
             source=source,
             version=version,
             file=utils.find_file_suffixes(build_directory, [".build"]),
@@ -284,10 +284,10 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
     @staticmethod
     def _create_binary_package_local_artifact(
         build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
-    ) -> Optional[BinaryPackagesLocalArtifact]:
+    ) -> Optional[BinaryPackages]:
         deb_paths = utils.find_files_suffixes(build_directory, suffixes)
 
-        return BinaryPackagesLocalArtifact.create(
+        return BinaryPackages.create(
             srcpkg_name=dsc["source"],
             srcpkg_version=dsc["version"],
             version=dsc["version"],
@@ -575,7 +575,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
 
         dsc = self._read_dsc(self._dsc_file)
 
-        # Upload the .build file (PackageBuildLogLocalArtifact)
+        # Upload the .build file (PackageBuildLog)
         remote_build_log = self._upload_package_build_log(
             build_directory, dsc["source"], dsc["version"]
         )
@@ -598,7 +598,7 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
                 build_directory
             )
 
-            # Upload the *.deb/*.udeb files (BinaryPackagesLocalArtifact)
+            # Upload the *.deb/*.udeb files (BinaryPackages)
             remote_binary_packages = self._upload_binary_packages(
                 build_directory, dsc
             )
