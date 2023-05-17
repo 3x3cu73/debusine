@@ -1,0 +1,31 @@
+{% extends "web/_base.html" %}
+{% block title %}Work request{% endblock %}
+
+{% block body %}
+    <h1>Work request information</h1>
+    <ul>
+        <li>Id: {{ work_request.id }}</li>
+        <li>Status: {{ work_request.status }}</li>
+        <li>Result: {{ work_request.result }}</li>
+        <li>Workspace: {{ work_request.workspace.name }}</li>
+        <li>Task name: {{ work_request.task_name }}</li>
+        <li>Artifacts:
+            <ul>
+                {% for artifact in artifacts %}
+                    <li>Id: <a href="{% url "download_artifacts:artifact" artifact_id=artifact.id %}">{{ artifact.id }}</a>
+                        (<a href="{% url "download_artifacts:artifact" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
+                        Category: {{ artifact.category }}</li>
+                {% endfor %}
+            </ul>
+        </li>
+        <li>Created at: {{ work_request.created_at }}</li>
+        <li>Started at: {{ work_request.started_at|default_if_none:"N/A" }}</li>
+        <li>Duration: {% if work_request.duration != None %}
+            {{ work_request.duration|floatformat:0 }} seconds
+        {% else %}
+            N/A
+        {% endif %}
+        </li>
+        <li>Task data: <pre>{{ task_data }}</pre></li>
+    </ul>
+{% endblock %}

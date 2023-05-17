@@ -1,1 +1,1 @@
-recursive-include debusine *.html
+recursive-include debusine *.html *.css

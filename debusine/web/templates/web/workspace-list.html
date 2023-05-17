@@ -1,0 +1,35 @@
+{% extends "web/_base.html" %}
+{% block title %}List of workspaces{% endblock %}
+
+{% block body %}
+    <h1>List of workspaces</h1>
+    {% if workspace_list %}
+        <table>
+            <tr>
+                <th>Name</th>
+                <th>Public</th>
+                <th></th>
+            </tr>
+            <tr>
+                <th colspan="4">
+                    <hr>
+                </th>
+            </tr>
+            {% for workspace in workspace_list %}
+
+                <tr>
+                    <td>{{ workspace.name }}</td>
+                    <td>{{ workspace.public }}</td>
+                    <td><a
+                            href="{% url "work-requests:list" %}?workspace={{ workspace.name }}">Work
+                        requests</a>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>
+            No workspaces in the server.
+        </p>
+    {% endif %}
+{% endblock %}

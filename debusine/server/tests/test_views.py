@@ -14,7 +14,7 @@ import io
 import secrets
 import shutil
 import tarfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from datetime import timezone as tz
 from pathlib import Path
 from typing import Optional
@@ -28,11 +28,14 @@ from django.http import HttpRequest, HttpResponse
 from django.test import TestCase, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.http import http_date, urlencode
 
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.test import APIClient
+
+import yaml
 
 from debusine.db.models import (
     Artifact,
@@ -2681,3 +2684,198 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertEqual(self.artifact.relations.all().count(), 0)
+
+
+class WorkspaceListViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkspaceListView class."""
+
+    def test_get_no_workspaces(self):
+        """No workspaces in the server: 'No workspace' in response."""
+        Workspace.objects.all().delete()
+        response = self.client.get(reverse("workspaces:list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "No workspaces in the server.", html=True)
+
+    def test_get_workspaces(self):
+        """Workspaces in the server: all are listed."""
+        Workspace.objects.create_with_name("Testing")
+        response = self.client.get(reverse("workspaces:list"))
+
+        for workspace in Workspace.objects.all():
+            wr_list_url = (
+                reverse("work-requests:list") + f"?workspace={workspace.name}"
+            )
+
+            self.assertContains(
+                response,
+                f'<tr>'
+                f'<td>{workspace.name}</td>'
+                f'<td>{workspace.public}</td>'
+                f'<td><a href="{wr_list_url}">Work requests</a></td>'
+                f'</tr>',
+                html=True,
+            )
+
+
+class WorkRequestListViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkRequestListView class."""
+
+    def test_get_no_work_request(self):
+        """No work requests in the server: 'No work requests' in response."""
+        response = self.client.get(reverse("work-requests:list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "No work requests.", html=True)
+
+    def test_get_work_requests(self):
+        """Two work requests: IDs appear in the response."""
+        work_request = self.create_work_request()
+        work_request.result = "success"
+        work_request.save()
+
+        self.create_work_request()
+
+        response = self.client.get(reverse("work-requests:list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # For all the workspaces does not display "Workspace: "
+        self.assertNotContains(response, "Workspace: ")
+
+        self.assertQuerysetEqual(
+            response.context_data["object_list"], WorkRequest.objects.all()
+        )
+
+        for work_request in WorkRequest.objects.all():
+            work_request_url = reverse(
+                "work-requests:detail", kwargs={"pk": work_request.id}
+            )
+
+            created_at = work_request.created_at.strftime("%Y-%m-%d %H:%M:%S")
+            # Link to the work request
+            self.assertContains(
+                response,
+                f'<tr>'
+                f'<td><a href="{work_request_url}">{work_request.id}</a></td>'
+                f"<td>{created_at}</td>"
+                f"<td>{work_request.status}</td>"
+                f"<td>{work_request.result}</td>"
+                f'</tr>',
+                html=True,
+            )
+
+    def test_get_work_requests_filter_by_workspace(self):
+        """Work request is created and filtered: not the requested workspace."""
+        self.create_work_request()
+
+        workspace_name = "Test"
+        response = self.client.get(
+            reverse("work-requests:list") + f"?workspace={workspace_name}"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertQuerysetEqual(
+            response.context_data["object_list"],
+            WorkRequest.objects.filter(workspace__name=workspace_name),
+        )
+
+        self.assertContains(
+            response, f"<p>Workspace: {workspace_name}</p>", html=True
+        )
+
+
+class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkRequestDetailView class."""
+
+    def test_get_work_request(self):
+        """View detail return work request information."""
+        workspace = Workspace.objects.first()
+        started_at = timezone.now()
+        duration = 73
+        task_data = {
+            "build_components": ["any", "all"],
+            "distribution": "stable",
+        }
+        completed_at = started_at + timedelta(seconds=duration)
+        work_request = self.create_work_request(
+            workspace=workspace,
+            started_at=timezone.now(),
+            completed_at=completed_at,
+            task_data=task_data,
+        )
+
+        artifact, _ = self.create_artifact()
+        artifact.created_by_work_request = work_request
+        artifact.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # Check some fields
+        self.assertContains(
+            response, f"<li>Id: {work_request.id}</li>", html=True
+        )
+        self.assertContains(
+            response, f"Status: {work_request.status}", html=True
+        )
+        self.assertContains(
+            response, f"Result: {work_request.result}", html=True
+        )
+        self.assertContains(
+            response, f"<li>Workspace: {workspace.name}</li>", html=True
+        )
+        self.assertContains(
+            response, f"<li>Task name: {work_request.task_name}</li>", html=True
+        )
+
+        for artifact in Artifact.objects.filter(
+            created_by_work_request=work_request
+        ):
+            artifact_url = reverse(
+                "download_artifacts:artifact",
+                kwargs={"artifact_id": artifact.id},
+            )
+
+            # Contains artifact's URL, download link and category
+            artifact_download_url = artifact_url + "?archive=tar.gz"
+            self.assertContains(
+                response,
+                f'<li>Id: <a href="{artifact_url}">{artifact.id}</a> '
+                f'(<a href="{artifact_download_url}">download</a>) '
+                f'Category: {artifact.category}</li>',
+                html=True,
+            )
+
+        # Contains started_at, completed_at and duration
+        created_at_fmt = date_format(work_request.created_at, "DATETIME_FORMAT")
+        started_at_fmt = date_format(started_at, "DATETIME_FORMAT")
+        self.assertContains(
+            response, f"Created at: {created_at_fmt}", html=True
+        )
+        self.assertContains(
+            response, f"Started at: {started_at_fmt}", html=True
+        )
+        self.assertContains(
+            response, f"Duration: {duration} seconds", html=True
+        )
+
+        task_data_fmt = yaml.safe_dump(task_data)
+        self.assertContains(
+            response,
+            f"<li>Task data:<pre>{task_data_fmt}</pre></li>",
+            html=True,
+        )
+
+    def test_get_work_request_na_if_none(self):
+        """View detail show N/A for fields without information."""
+        workspace = Workspace.objects.first()
+        work_request = self.create_work_request(workspace=workspace)
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "Started at: N/A", html=True)
+        self.assertContains(response, "Duration: N/A", html=True)

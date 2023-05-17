@@ -1,0 +1,13 @@
+body {
+    width: 90%;
+    margin: 0 auto;
+    font-family: Tahoma, Verdana, Arial, sans-serif;
+}
+
+table {
+    border-spacing: 3px;
+}
+
+td {
+    padding: 0 15px;
+}

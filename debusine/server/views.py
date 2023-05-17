@@ -31,13 +31,15 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import http_date
-from django.views.generic import ListView
+from django.views.generic import DetailView, ListView
 
 from rest_framework import status, views
 from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
+
+import yaml
 
 from debusine.db.models import (
     Artifact,
@@ -1090,3 +1092,60 @@ class ArtifactRelationsView(GetOrCreateAPIView, DestroyAPIView, ListAPIView):
         self.queryset = ArtifactRelation.objects.filter(**filter_kwargs)
 
         return super().get(request, *args, **kwargs)
+
+
+class WorkspaceListView(ListView):
+    """List workspaces."""
+
+    model = Workspace
+    template_name = "web/workspace-list.html"
+    context_object_name = "workspace_list"
+    ordering = "name"
+
+
+class WorkRequestListView(ListView):
+    """List work requests."""
+
+    model = WorkRequest
+    template_name = "web/work_request-list.html"
+    context_object_name = "work_request_list"
+    ordering = "id"
+
+    def get_queryset(self):
+        """Filter work requests displayed by the workspace GET parameter."""
+        queryset = super().get_queryset()
+
+        workspace_name = self.request.GET.get("workspace")
+        if workspace_name is not None:
+            queryset = queryset.filter(workspace__name=workspace_name)
+
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        """Add context to the default ListView data."""
+        context = super().get_context_data(**kwargs)
+        if workspace := self.request.GET.get("workspace"):
+            context["workspace"] = workspace
+
+        return context
+
+
+class WorkRequestDetailView(DetailView):
+    """List work requests."""
+
+    model = WorkRequest
+    template_name = "web/work_request-detail.html"
+    context_object_name = "work_request"
+
+    def get_context_data(self, **kwargs):
+        """
+        Add context to the default DetailView context.
+
+        Add the artifacts related to the work request.
+        """
+        context = super().get_context_data(**kwargs)
+        context["artifacts"] = Artifact.objects.filter(
+            created_by_work_request=self.object
+        )
+        context["task_data"] = yaml.safe_dump(self.object.task_data)
+        return context

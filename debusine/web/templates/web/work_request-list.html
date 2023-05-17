@@ -1,0 +1,40 @@
+{% extends "web/_base.html" %}
+{% block title %}List of work requests{% endblock %}
+
+{% block body %}
+    <h1>List of work requests</h1>
+    {% if workspace %}
+        <p>
+            Workspace: {{ workspace }}
+        </p>
+    {% endif %}
+
+    {% if work_request_list %}
+        <table>
+        <tr>
+            <th>Id</th>
+            <th>Created at</th>
+            <th>Status</th>
+            <th>Result</th>
+        </tr>
+        <tr>
+            <th colspan="4">
+                <hr>
+            </th>
+        </tr>
+        {% for work_request in work_request_list %}
+            <tr>
+                <td>
+                    <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
+                </td>
+                <td>{{ work_request.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td>{{ work_request.status }}</td>
+                <td>{{ work_request.result }}</td>
+            </tr>
+        {% endfor %}
+    {% else %}
+        <p>
+            No work requests.
+        </p>
+    {% endif %}
+{% endblock %}

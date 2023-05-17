@@ -29,6 +29,16 @@ urlpatterns = [
             namespace="download_artifacts",
         ),
     ),
+    path(
+        "work-request/",
+        include(
+            "debusine.server.urls.work_requests", namespace="work-requests"
+        ),
+    ),
+    path(
+        "workspace/",
+        include("debusine.server.urls.workspaces", namespace="workspaces"),
+    ),
     path("admin/", admin.site.urls),
     path(
         'api-auth/', include('rest_framework.urls', namespace='rest_framework')
