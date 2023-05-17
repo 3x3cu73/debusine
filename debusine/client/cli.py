@@ -92,6 +92,9 @@ class Cli:
             'task_name', type=str, help='Task name for the work request'
         )
         create_work_request.add_argument(
+            "--workspace", type=str, help="Workspace name"
+        )
+        create_work_request.add_argument(
             "--data",
             type=argparse.FileType("r"),
             help="File path (or - for stdin) to read the data "
@@ -182,7 +185,9 @@ class Cli:
             data = self.args.data.read()
             self.args.data.close()
 
-            self._create_work_request(debusine, self.args.task_name, data)
+            self._create_work_request(
+                debusine, self.args.task_name, self.args.workspace, data
+            )
         elif sub_command == "create-artifact":
             if self.args.data is not None:
                 data = self.args.data.read()
@@ -244,7 +249,9 @@ class Cli:
 
         self._print_yaml(result)
 
-    def _create_work_request(self, debusine, task_name, task_data):
+    def _create_work_request(
+        self, debusine: Debusine, task_name: str, workspace: str, task_data
+    ):
         try:
             task_data = yaml.safe_load(task_data)
         except YAMLError as err:
@@ -254,7 +261,7 @@ class Cli:
             )
 
         work_request = WorkRequestRequest(
-            task_name=task_name, task_data=task_data
+            task_name=task_name, workspace=workspace, task_data=task_data
         )
 
         try:

@@ -76,10 +76,18 @@ class Debusine:
         :return: WorkRequest returned by the server.
         :raises: see _api_request method documentation.
         """
+        data = work_request.dict()
+
+        # If workspace is None: the client does not want to specify
+        # a workspace. Do not send it to the server: the server will
+        # assign the default one
+        if data["workspace"] is None:
+            del data["workspace"]
+
         return self._debusine_http_client.post(
             "/work-request/",
             WorkRequestResponse,
-            data=work_request.dict(),
+            data=data,
         )
 
     def artifact_get(self, artifact_id: int) -> ArtifactResponse:

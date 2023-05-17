@@ -57,23 +57,31 @@ def date_time_to_isoformat_rest_framework(value: datetime):
 
 def create_artifact_response(**kwargs) -> ArtifactResponse:
     """Return an ArtifactResponse. Use defaults for certain fields."""
-    kwargs.setdefault("category", "Testing")
-    kwargs.setdefault("data", {})
-    kwargs.setdefault("files_to_upload", [])
-    kwargs.setdefault("created_at", datetime.utcnow())
-    kwargs.setdefault("workspace", "Testing")
-    kwargs.setdefault("download_tar_gz_url", "https://example.com/some-path")
+    defaults = {
+        "category": "Testing",
+        "data": {},
+        "files_to_upload": [],
+        "created_at": datetime.utcnow(),
+        "workspace": "Testing",
+        "download_tar_gz_url": "https://example.com/some-path",
+    }
+    defaults.update(kwargs)
 
-    return ArtifactResponse(**kwargs)
+    return ArtifactResponse(**defaults)
 
 
 def create_work_request_response(**kwargs) -> WorkRequestResponse:
     """Return a WorkRequestResponse. Use defaults for certain fields."""
-    kwargs.setdefault("created_at", datetime.utcnow())
-    kwargs.setdefault("status", "pending")
-    kwargs.setdefault("result", "")
-    kwargs.setdefault("task_name", "sbuild")
-    kwargs.setdefault("task_data", {})
-    kwargs.setdefault("artifacts", [])
+    defaults = {
+        "id": 11,
+        "created_at": datetime.utcnow(),
+        "status": "pending",
+        "result": "",
+        "task_name": "sbuild",
+        "task_data": {},
+        "artifacts": [],
+        "workspace": "Testing",
+    }
+    defaults.update(kwargs)
 
-    return WorkRequestResponse(**kwargs)
+    return WorkRequestResponse(**defaults)

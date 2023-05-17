@@ -29,6 +29,7 @@ from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
+    WorkRequestRequest,
     model_to_json_serializable_dict,
 )
 from debusine.test import TestHelpersMixin
@@ -813,15 +814,16 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
         self,
         cli: Cli,
         mocked_post_work_request: MagicMock,
-        work_request_id: int,
-        work_request_data: dict,
+        work_request_request: WorkRequestRequest,
     ):
         """
         Call cli.execute() and assert the work request is created.
 
-        Assert expected output and network call.
+        Assert expected stderr/stdout and network call.
         """
         stderr, stdout = self.capture_output(cli.execute)
+
+        work_request_id = mocked_post_work_request.return_value.id
 
         expected = yaml.safe_dump(
             {
@@ -835,57 +837,78 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout, expected)
         self.assertEqual(stderr, "")
 
-        # Verify task_data was passed correctly
-        self.assertEqual(
-            mocked_post_work_request.mock_calls[0][1][1].task_data,
-            work_request_data,
+        actual_work_request_request = mocked_post_work_request.mock_calls[0][1][
+            1
+        ]
+
+        # Verify WorkRequestRequest is as expected
+        self.assertEqual(actual_work_request_request, work_request_request)
+
+    def verify_create_work_request_scenario(
+        self,
+        cli_args: list[str],
+        workspace: Optional[str] = None,
+        use_stdin: bool = False,
+    ):
+        """
+        Test create-work-request using workspace/stdin/stdin-data.
+
+        :param cli_args: first parameter is task_name. create-work-request
+          is prepended to them.
+        :param workspace: workspace to use or None if not specified in the
+          cli_args
+        :param use_stdin: to pass the generated data: use_stdin or a file.
+        """
+        task_name = cli_args[0]
+
+        mocked_post_work_request = self.patch_work_request_create()
+        work_request_id = 11
+        data = {
+            "distribution": "jessie",
+            "package": "http://..../package_1.2-3.dsc",
+        }
+        mocked_post_work_request.return_value = create_work_request_response(
+            id=work_request_id
         )
+
+        serialized_data = yaml.dump(data)
+
+        if use_stdin:
+            mocked_sys_stdin_read = self.patch_sys_stdin_read()
+            mocked_sys_stdin_read.return_value = serialized_data
+            data_option = "-"
+        else:
+            data_file = self.create_temporary_file(
+                contents=serialized_data.encode("utf-8")
+            )
+            data_option = str(data_file)
+
+        cli = self.create_cli(
+            ["create-work-request"] + cli_args + (["--data", data_option])
+        )
+
+        expected_work_request_request = WorkRequestRequest(
+            task_name=task_name, workspace=workspace, task_data=data
+        )
+        self.assert_create_work_request(
+            cli, mocked_post_work_request, expected_work_request_request
+        )
+
+    def test_create_work_request_specific_workspace(self):
+        """Cli parse the command line and use workspace."""
+        workspace_name = "Testing"
+        args = ["sbuild", "--workspace", workspace_name]
+        self.verify_create_work_request_scenario(args, workspace=workspace_name)
 
     def test_create_work_request_success_data_from_file(self):
         """Cli parse the command line and read file to create a work request."""
-        mocked_post_work_request = self.patch_work_request_create()
-        work_request_id = 11
-        data = {
-            "distribution": "jessie",
-            "package": "http://..../package_1.2-3.dsc",
-        }
-        mocked_post_work_request.return_value = create_work_request_response(
-            id=work_request_id
-        )
-
-        data_file = self.create_temporary_file()
-        data_file.write_text(yaml.safe_dump(data))
-
-        cli = self.create_cli(
-            ["create-work-request", "sbuild", "--data", str(data_file)]
-        )
-
-        self.assert_create_work_request(
-            cli, mocked_post_work_request, work_request_id, data
-        )
+        args = ["sbuild"]
+        self.verify_create_work_request_scenario(args)
 
     def test_create_work_request_success_data_from_stdin(self):
         """Cli parse the command line and stdin to create a work request."""
-        mocked_post_work_request = self.patch_work_request_create()
-        work_request_id = 11
-        data = {
-            "distribution": "jessie",
-            "package": "http://..../package_1.2-3.dsc",
-        }
-        mocked_post_work_request.return_value = create_work_request_response(
-            id=work_request_id
-        )
-
-        mocked_sys_stdin_read = self.patch_sys_stdin_read()
-
-        # The user would input the data as YAML into stdin
-        mocked_sys_stdin_read.return_value = yaml.safe_dump(data)
-
-        cli = self.create_cli(['create-work-request', 'sbuild'])
-
-        self.assert_create_work_request(
-            cli, mocked_post_work_request, work_request_id, data
-        )
+        args = ["sbuild"]
+        self.verify_create_work_request_scenario(args, use_stdin=True)
 
     def test_create_work_request_yaml_errors_failed(self):
         """cli.execute() deal with different invalid task_data."""
@@ -996,6 +1019,7 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
                 'task_name': work_request_response.task_name,
                 'task_data': work_request_response.task_data,
                 "artifacts": expected_artifacts,
+                "workspace": work_request_response.workspace,
             },
             sort_keys=False,
         )

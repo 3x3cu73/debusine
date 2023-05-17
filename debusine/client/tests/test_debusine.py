@@ -15,6 +15,7 @@ import json
 import tarfile
 import urllib
 from pathlib import Path
+from typing import Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -67,30 +68,86 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
         self.assert_token_key_included_in_all_requests('token')
 
-    @responses.activate
-    def test_work_request_create_success(self):
-        """Post a new work request."""
-        post_work_request_response = create_work_request_response(id=11)
+    def verify_work_request_create_success(
+        self, workspace: Optional[str] = None
+    ):
+        """
+        Verify Debusine.work_request_create().
+
+        :param workspace: if it's None: assert that the client's request
+          does not contain "workspace" (it's assigned by the server). The
+          server response contains workspace="System".
+
+          If it's not None: the request contains "workspace" with the
+          correct value.
+        """
+        expected_work_request = workspace if workspace is not None else "System"
+
+        # response always contains "workspace". It's "system" if it was
+        # no in the request
+        expected_work_request_response = create_work_request_response(
+            workspace=expected_work_request
+        )
 
         responses.add(
             responses.POST,
             f'{self.debusine.api_url}/work-request/',
-            json=model_to_json_serializable_dict(post_work_request_response),
+            json=model_to_json_serializable_dict(
+                expected_work_request_response
+            ),
         )
 
-        work_request_to_post = WorkRequestRequest(
-            task_name='sbuild', task_data={}
-        )
-        actual_work_request = self.debusine.work_request_create(
+        work_request_fields = {
+            "task_name": "sbuild",
+            "task_data": {},
+            "workspace": workspace,
+        }
+        # "task_name" and "task_data" are always posted
+        fields_to_post = {"task_name", "task_data"}
+
+        # "workspace" is posted only if it's not None
+        if workspace is not None:
+            fields_to_post.add("workspace")
+
+        # work_request_to_post can contain "workspace=None". The method
+        # Debusine.work_request_create will remove this key if it's None
+        work_request_to_post = WorkRequestRequest(**work_request_fields)
+
+        actual_work_request_response = self.debusine.work_request_create(
             work_request_to_post
         )
-        self.assertEqual(actual_work_request, post_work_request_response)
+        self.assertEqual(
+            actual_work_request_response, expected_work_request_response
+        )
 
         self.assert_token_key_included_in_all_requests(self.token)
+
+        # The posted (over the wire) WorkRequestRequest does not contain
+        # "workspace" if it was None
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
-            work_request_to_post.dict(include={'task_name', 'task_data'}),
+            work_request_to_post.dict(include=fields_to_post),
         )
+
+    @responses.activate
+    def test_work_request_create_success(self):
+        """
+        Post a new work request for workspace "Testing".
+
+        The server will assign it to "Testing".
+        """
+        self.verify_work_request_create_success(workspace="Testing")
+
+    @responses.activate
+    def test_work_request_create_no_workspace_success(self):
+        """
+        Post a new work request without a workspace.
+
+        Assert that the request does not contain "workspace" (not even
+        None, as the server expects no workspace field and assigns it to the
+        default).
+        """
+        self.verify_work_request_create_success(workspace=None)
 
     def files_for_artifact(self) -> dict[str, Path]:
         """Return dictionary with files to upload in an artifact."""

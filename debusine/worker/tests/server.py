@@ -22,6 +22,11 @@ from aiohttp.web_exceptions import (
 
 from multidict import CIMultiDictProxy
 
+from debusine.client.models import (
+    WorkRequestResponse,
+    model_to_json_serializable_dict,
+)
+
 
 @dataclass
 class ServerConfig:
@@ -202,21 +207,24 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 ],
             }
 
-            next_work_request = {
-                'id': 52,
-                'task_name': 'sbuild',
-                'created_at': '2022-01-05T11:14:22.242178Z',
-                'started_at': None,
-                'completed_at': None,
-                'duration': None,
-                'worker': 58,
-                'task_data': task_data,
-                'status': 'running',
-                'result': '',
-                'artifacts': [],
-            }
+            next_work_request = WorkRequestResponse(
+                id=52,
+                task_name="sbuild",
+                created_at="2022-01-05T11:14:22.242178Z",
+                started_at=None,
+                completed_at=None,
+                duration=None,
+                worker=58,
+                task_data=task_data,
+                status="running",
+                result="",
+                artifacts=[],
+                workspace="System",
+            )
 
-            return web.json_response(next_work_request)
+            return web.json_response(
+                model_to_json_serializable_dict(next_work_request)
+            )
 
         async def get_next_for_worker(request):
             """Return next_work_request."""

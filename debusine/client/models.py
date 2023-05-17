@@ -32,6 +32,7 @@ class WorkRequestRequest(StrictBaseModel):
     """Client send a WorkRequest to the server."""
 
     task_name: str
+    workspace: Optional[str] = None
     task_data: dict
 
 
@@ -49,6 +50,7 @@ class WorkRequestResponse(StrictBaseModel):
     task_name: str
     task_data: dict
     artifacts: list[int]
+    workspace: str
 
     def __str__(self):
         """Return representation of the object."""
