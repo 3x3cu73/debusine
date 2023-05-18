@@ -350,6 +350,8 @@ LOGGING = {
     },
 }
 
+AUTH_USER_MODEL = "db.User"
+
 # === Debusine specific settings ===
 
 # The fully qualified domain name for the Debusine deployment

@@ -1,0 +1,47 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debusine-admin command to manage users."""
+from django.contrib.auth import get_user_model
+
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
+
+
+class Command(DebusineBaseCommand):
+    """Command to manage users."""
+
+    help = "Manage users"
+
+    def add_arguments(self, parser):
+        """Add CLI arguments for the create-token command."""
+        subparsers = parser.add_subparsers(dest="action")
+
+        # change email
+        change_email = subparsers.add_parser("change-email")
+        change_email.add_argument("username", help="Username to modify")
+        change_email.add_argument("email", help="New email to set")
+
+    def handle(self, *args, **options):
+        """Manage the user."""
+        if options["action"] == "change-email":
+            self._change_email(options["username"], options["email"])
+        else:  # pragma: no cover
+            pass  # pragma: no cover
+
+    def _change_email(self, username: str, email: str):
+        try:
+            user = get_user_model().objects.get(username=username)
+        except get_user_model().DoesNotExist:
+            self.stderr.write(f"Error: username {username} not found")
+            raise SystemExit(1)
+
+        user.email = email
+        user.save()
+
+        raise SystemExit(0)

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.core.validators import (
     MaxLengthValidator,
     MinLengthValidator,
@@ -902,3 +903,9 @@ class ArtifactRelation(models.Model):
                 name="ArtifactRelations_must_be_unique",
             )
         ]
+
+
+class User(AbstractUser):
+    """Debusine user."""
+
+    email = models.EmailField(unique=True)

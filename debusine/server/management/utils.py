@@ -88,6 +88,22 @@ def print_work_requests(output_file, work_requests):
     output_file.write(f'Number of work requests: {len(table)}')
 
 
+def print_users(output_file, users):
+    """Print users formatted as a table to output_file."""
+    headers = ["username", "email", "date_joined"]
+
+    table = []
+
+    for user in users.order_by("date_joined"):
+        table.append(
+            [user.username, user.email, datetime_to_isoformat(user.date_joined)]
+        )
+
+    output_file.write(tabulate(table, headers))
+    output_file.write()
+    output_file.write(f"Number of users: {len(table)}")
+
+
 def datetime_to_isoformat(date_time) -> str:
     """Return date_time.isoformat() or - if it was None."""
     if date_time is None:

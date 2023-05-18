@@ -14,7 +14,7 @@ from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
 class Command(DebusineBaseCommand):
-    """Command to aggregate other sub-commands from different applications."""
+    """Command to create an enabled token."""
 
     help = "Create a new, enabled token to be used by a Debusine client"
 
