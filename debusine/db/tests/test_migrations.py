@@ -10,7 +10,11 @@
 """Unit tests for the migrations."""
 from django.test import TestCase
 
-from debusine.db.models import FileStore, Workspace, _defaultFileStore
+from debusine.db.models import (
+    FileStore,
+    _defaultFileStore,
+    default_workspace,
+)
 
 
 class MigrationTests(TestCase):
@@ -28,5 +32,5 @@ class MigrationTests(TestCase):
 
     def test_system_workspace_created(self):
         """Assert System Workspace has been created."""
-        workspace = Workspace.objects.get(name="System")
+        workspace = default_workspace()
         self.assertEqual(workspace.default_file_store, _defaultFileStore())

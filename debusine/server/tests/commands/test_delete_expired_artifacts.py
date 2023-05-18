@@ -22,6 +22,7 @@ from django.utils import timezone
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileInStore,
@@ -442,7 +443,8 @@ class DeleteExpiredArtifactsTransactionTests(
             name=_defaultFileStoreName, backend=FileStore.BackendChoices.LOCAL
         )
         self.workspace, _ = Workspace.objects.get_or_create(
-            name="System", defaults={"default_file_store": file_store}
+            name=DEFAULT_WORKSPACE_NAME,
+            defaults={"default_file_store": file_store},
         )
 
         self.artifact_1, _ = self.create_artifact(

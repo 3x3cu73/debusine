@@ -44,6 +44,7 @@ import yaml
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileInStore,
@@ -224,12 +225,9 @@ class WorkRequestView(views.APIView):
         data = request.data.copy()
 
         # "workspace" might not be in data, but it is a mandatory field
-        # in the serializer.
-        # The view might change and use a different "workspace" depending on
-        # the user that is creating the WorkRequest. At the moment use "System"
-        # by default.
+        # in the serializer. If not sent by the client use the default workspace
         if "workspace" not in data:
-            data["workspace"] = "System"
+            data["workspace"] = DEFAULT_WORKSPACE_NAME
 
         token_key = request.headers["token"]
 
@@ -364,11 +362,11 @@ class ArtifactView(views.APIView):
 
         # "workspace" might not be in data, but it is a mandatory field
         # in the serializer.
-        # The view might change and use a different "workspace" depending on
-        # the user that is creating the Artifact. At the moment use "System"
-        # by default.
+        # This view might change in the future and use a different "workspace"
+        # depending on the user/token that is creating the Artifact.
+        # Currently, it uses the DEFAULT_WORKSPACE_NAME
         if "workspace" not in data:
-            data["workspace"] = "System"
+            data["workspace"] = DEFAULT_WORKSPACE_NAME
 
         artifact_deserialized = ArtifactSerializer(data=data)
 

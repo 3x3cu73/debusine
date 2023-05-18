@@ -240,7 +240,10 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
             file=self.build_file, source="hello", version="2.10-2"
         )
 
-        json.dumps(artifact.serialize_for_create_artifact(workspace="System"))
+        # No exception is raised
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some-workspace")
+        )
 
 
 class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
@@ -340,7 +343,9 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
         file = self.create_temporary_file(prefix="debusine-tests")
         artifact = ChangesFileForBinaryUpload.create(file=file)
 
-        json.dumps(artifact.serialize_for_create_artifact(workspace="System"))
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some workspace")
+        )
 
 
 class Deb822DictToDictTests(TestCase):
@@ -469,7 +474,9 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
         # This is to verity that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on
         # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
-        json.dumps(artifact.serialize_for_create_artifact(workspace="System"))
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some workspace")
+        )
 
 
 class PackageConfigForBuildLogTests(TestHelpersMixin, TestCase):

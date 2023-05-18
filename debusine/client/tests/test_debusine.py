@@ -296,7 +296,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
     def test_upload_artifact(self):
         """upload_artifact() uploads the artifact and associated files."""
         category = "test"
-        workspace = "System"
+        workspace = "the-workspace"
         work_request = 6
 
         data = {"a": "b"}

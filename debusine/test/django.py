@@ -19,6 +19,7 @@ from channels.layers import get_channel_layer
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileStore,
@@ -26,6 +27,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
     _defaultFileStoreName,
+    default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
@@ -116,10 +118,9 @@ class _DatabaseHelpersMixin:
                 "skip_add_files_in_store must be False if create_files is False"
             )
 
-        workspace = Workspace.objects.get(name="System")
         artifact = Artifact.objects.create(
             category="test",
-            workspace=workspace,
+            workspace=default_workspace(),
             expire_at=expire_at,
             created_by_work_request=work_request,
         )
@@ -170,7 +171,7 @@ class _DatabaseHelpersMixin:
             name=_defaultFileStoreName
         )
         workspace, _ = Workspace.objects.get_or_create(
-            name="System", default_file_store=file_store
+            name=DEFAULT_WORKSPACE_NAME, default_file_store=file_store
         )
 
         defaults = {"workspace": workspace}

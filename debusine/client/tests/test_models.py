@@ -143,13 +143,12 @@ class ArtifactResponseTests(TestCase):
     def setUp(self):
         """Set up objects."""
         self.artifact_id = 5
-        self.workspace = "System"
         self.files_to_upload = ["README", "src/.dirstamp"]
 
         self.artifact = create_artifact_response(
             id=self.artifact_id,
             category="Testing",
-            workspace=self.workspace,
+            workspace="some workspace",
             created_at=datetime.utcnow(),
             download_tar_gz_url="https://example.com/some/path/",
             files_to_upload=self.files_to_upload,

@@ -40,6 +40,7 @@ import yaml
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileInStore,
@@ -49,6 +50,7 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
     Workspace,
+    default_workspace,
 )
 from debusine.server.file_store.interface import FileStoreInterface
 from debusine.server.file_store.local import LocalFileStore
@@ -172,7 +174,7 @@ class WorkRequestMixin:
                 'status': work_request.status,
                 'result': work_request.result,
                 'artifacts': artifact_ids,
-                'workspace': "System",
+                'workspace': DEFAULT_WORKSPACE_NAME,
             },
         )
 
@@ -438,7 +440,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             response.json()['status'], WorkRequest.Statuses.RUNNING
         )
 
-        expected_workspace_name = workspace_name or "System"
+        expected_workspace_name = workspace_name or DEFAULT_WORKSPACE_NAME
         self.assertEqual(response.json()["workspace"], expected_workspace_name)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -962,7 +964,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_no_workspace(self):
-        """Assert artifact is serialized in the default workspace "System"."""
+        """Assert artifact is serialized in the default workspace."""
         artifact_serialized = {
             "category": "testing",
             "files": {},
@@ -975,7 +977,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         artifact = Artifact.objects.get(id=response.data["id"])
-        self.assertEqual(artifact.workspace.name, "System")
+        self.assertEqual(artifact.workspace.name, DEFAULT_WORKSPACE_NAME)
 
     def test_create_artifact_when_workspace_does_not_exist(self):
         """No artifact is created: workspace not found."""
@@ -2392,7 +2394,7 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Initialize object."""
-        workspace = Workspace.objects.get(name="System")
+        workspace = default_workspace()
         self.artifact = Artifact.objects.create(
             category="test", workspace=workspace
         )

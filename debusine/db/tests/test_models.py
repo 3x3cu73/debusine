@@ -32,6 +32,7 @@ from debusine.db.models import (
     Worker,
     WorkerManager,
     Workspace,
+    default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.test import TestHelpersMixin
@@ -1121,7 +1122,7 @@ class WorkspaceTests(FileHelpersMixin, TestCase):
         The file is added in the default FileStore.
         """
         fileobj = self.create_file()
-        workspace = Workspace.objects.get(name="System")
+        workspace = default_workspace()
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file in store
@@ -1138,7 +1139,7 @@ class WorkspaceTests(FileHelpersMixin, TestCase):
         The file is added in a FileStore that is the non-default.
         """
         fileobj = self.create_file()
-        workspace = Workspace.objects.get(name="System")
+        workspace = default_workspace()
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file in a store which is not the default one

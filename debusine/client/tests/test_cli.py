@@ -753,7 +753,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
         stderr, stdout, _ = self.create_artifact(
             "artifact-category",
-            workspace="System",
+            workspace="some-workspace",
             files_to_upload=paths_to_upload,
             assert_system_exit_code=3,
         )

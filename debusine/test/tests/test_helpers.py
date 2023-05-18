@@ -29,7 +29,7 @@ from debusine.db.models import (
     ArtifactRelation,
     FileStore,
     WorkRequest,
-    Workspace,
+    default_workspace,
 )
 from debusine.server.file_store.local import LocalFileStore
 from debusine.server.views import ProblemResponse
@@ -472,9 +472,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         work_request = self.create_work_request()
         work_request.refresh_from_db()
         self.assertIsInstance(work_request, WorkRequest)
-        self.assertEqual(
-            work_request.workspace, Workspace.objects.get(name="System")
-        )
+        self.assertEqual(work_request.workspace, default_workspace())
 
     @staticmethod
     def _process_json_response(response):

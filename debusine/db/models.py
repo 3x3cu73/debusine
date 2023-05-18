@@ -672,6 +672,14 @@ class WorkspaceManager(models.Manager):
         )
 
 
+DEFAULT_WORKSPACE_NAME = "System"
+
+
+def default_workspace() -> "Workspace":
+    """Return the default Workspace."""
+    return Workspace.objects.get(name=DEFAULT_WORKSPACE_NAME)
+
+
 class Workspace(models.Model):
     """Workspace model."""
 
