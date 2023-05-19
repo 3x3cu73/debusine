@@ -9,7 +9,7 @@ def create_default_store(apps, schema_editor):
     FileStore = apps.get_model("db", "FileStore")
 
     FileStore.objects.create(
-        name=models._defaultFileStoreName,
+        name=models.DEFAULT_FILE_STORE_NAME,
         backend=models._FileStoreBackendChoices.LOCAL,
         configuration={},
     )

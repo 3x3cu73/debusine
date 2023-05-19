@@ -22,14 +22,14 @@ from django.utils import timezone
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileInStore,
     FileStore,
     Workspace,
-    _defaultFileStore,
-    _defaultFileStoreName,
+    default_file_store,
 )
 from debusine.db.tests.utils import (
     RunInParallelTransaction,
@@ -384,7 +384,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             hash_digest=b"19acff6019bb9ce73083b9df3b7a838cf47df117", size=1024
         )
 
-        FileInStore.objects.create(store=_defaultFileStore(), file=fileobj)
+        FileInStore.objects.create(store=default_file_store(), file=fileobj)
 
         self.delete_expired_artifacts._delete_files_from_stores({fileobj})
 
@@ -396,8 +396,8 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             hash_digest=b"19acff6019bb9ce73083b9df3b7a838cf47df117", size=1024
         )
 
-        # Add the file in the _defaultFileStore()
-        FileInStore.objects.create(store=_defaultFileStore(), file=fileobj)
+        # Add the file in the default_file_store()
+        FileInStore.objects.create(store=default_file_store(), file=fileobj)
 
         # Add the same file in a secondary store
         secondary_store = FileStore.objects.create(
@@ -440,7 +440,7 @@ class DeleteExpiredArtifactsTransactionTests(
     def setUp(self):
         """Initialize test."""
         file_store, _ = FileStore.objects.get_or_create(
-            name=_defaultFileStoreName, backend=FileStore.BackendChoices.LOCAL
+            name=DEFAULT_FILE_STORE_NAME, backend=FileStore.BackendChoices.LOCAL
         )
         self.workspace, _ = Workspace.objects.get_or_create(
             name=DEFAULT_WORKSPACE_NAME,

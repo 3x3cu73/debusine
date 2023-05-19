@@ -19,6 +19,7 @@ from channels.layers import get_channel_layer
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
@@ -26,7 +27,6 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Workspace,
-    _defaultFileStoreName,
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -163,12 +163,12 @@ class _DatabaseHelpersMixin:
         # FileStore and Workspace are usually created by the migrations
         # When using a TransactionTestCase with async methods
         # the tests don't have access to the created FileStore / Workspace
-        # yet (need verification but they seeem to be in a non-committed
+        # yet (need verification, but they seem to be in a non-committed
         # transaction and the test code is in a different thread because
         # of the implementation of database_sync_to_async
 
         file_store, _ = FileStore.objects.get_or_create(
-            name=_defaultFileStoreName
+            name=DEFAULT_FILE_STORE_NAME
         )
         workspace, _ = Workspace.objects.get_or_create(
             name=DEFAULT_WORKSPACE_NAME, default_file_store=file_store

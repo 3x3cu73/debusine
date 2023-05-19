@@ -592,11 +592,12 @@ class _FileStoreBackendChoices(models.TextChoices):
     LOCAL = "Local", _("Local")
 
 
-_defaultFileStoreName = "Default"
+DEFAULT_FILE_STORE_NAME = "Default"
 
 
-def _defaultFileStore() -> "FileStore":
-    return FileStore.objects.get(name=_defaultFileStoreName)
+def default_file_store() -> "FileStore":
+    """Return the default file store."""
+    return FileStore.objects.get(name=DEFAULT_FILE_STORE_NAME)
 
 
 class FileStore(models.Model):
@@ -619,7 +620,7 @@ class FileStore(models.Model):
     @staticmethod
     def default() -> "FileStore":
         """Return the default FileStore."""
-        return _defaultFileStore()
+        return default_file_store()
 
     def __str__(self) -> str:
         """Return basic information of FileStore."""

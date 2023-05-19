@@ -12,7 +12,7 @@ from django.test import TestCase
 
 from debusine.db.models import (
     FileStore,
-    _defaultFileStore,
+    default_file_store,
     default_workspace,
 )
 
@@ -33,4 +33,4 @@ class MigrationTests(TestCase):
     def test_system_workspace_created(self):
         """Assert System Workspace has been created."""
         workspace = default_workspace()
-        self.assertEqual(workspace.default_file_store, _defaultFileStore())
+        self.assertEqual(workspace.default_file_store, default_file_store())
