@@ -47,7 +47,7 @@ class TokenManager(models.Manager):
     """Manager for Token model."""
 
     def get_tokens(
-        self, owner: Optional[str] = None, key: Optional[str] = None
+        self, username: Optional[str] = None, key: Optional[str] = None
     ) -> QuerySet["Token"]:
         """
         Return all the tokens filtered by a specific owner and/or token.
@@ -56,8 +56,8 @@ class TokenManager(models.Manager):
         """
         tokens = self.get_queryset()
 
-        if owner:
-            tokens = tokens.filter(owner=owner)
+        if username:
+            tokens = tokens.filter(user__username=username)
 
         if key:
             tokens = tokens.filter(key=key)
@@ -90,8 +90,11 @@ class Token(models.Model):
         verbose_name='Hexadecimal key, length is 64 chars',
         validators=[MaxLengthValidator(64), MinLengthValidator(64)],
     )
-    owner = models.CharField(
-        max_length=150, verbose_name='Owner, for traceability'
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
     )
     comment = models.CharField(
         max_length=100,
@@ -392,6 +395,7 @@ class WorkRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
+    created_by = models.ForeignKey(Token, on_delete=models.PROTECT)
     status = models.CharField(
         max_length=9,
         choices=Statuses.choices,
@@ -496,7 +500,7 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def assign_worker(self, worker: Worker) -> None:
+    def assign_worker(self, worker: Optional[Worker]) -> None:
         """Assign worker and save it."""
         self.worker = worker
         self.save()

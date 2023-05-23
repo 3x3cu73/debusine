@@ -15,6 +15,7 @@ from pathlib import Path
 
 import django.db.utils
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
@@ -43,9 +44,16 @@ from debusine.test.utils import data_generator, tomorrow, yesterday
 class TokenTests(ChannelsHelpersMixin, TestCase):
     """Unit tests of the ``Token`` model."""
 
+    @classmethod
+    def setUpTestData(cls):
+        """Set up common test data."""
+        cls.user = get_user_model().objects.create_user(
+            username="john", email="john@example.com"
+        )
+
     def test_save(self):
         """The model creates a Token.key on save or keeps it if it existed."""
-        token = Token.objects.create(owner='John')
+        token = Token.objects.create(user=self.user)
 
         self.assertIsNotNone(token.id)
         self.assertEqual(len(token.key), 64)
@@ -56,8 +64,13 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     def test_str(self):
         """Test Token.__str__."""
-        token = Token.objects.create(owner='John')
+        token = Token.objects.create(user=self.user)
         self.assertEqual(token.__str__(), token.key)
+
+    def test_user_field(self):
+        """Test User field is None by default."""
+        token = Token.objects.create()
+        self.assertIsNone(token.user)
 
     def test_get_token_or_none_found(self):
         """get_token_or_none looks up a token and returns it."""
@@ -102,25 +115,34 @@ class TokenManagerTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Test data used by all the tests."""
-        cls.token_john = Token.objects.create(owner='John')
-        cls.token_bev = Token.objects.create(owner='Bev')
+        cls.user_john = get_user_model().objects.create_user(
+            username="John", email="john@example.com"
+        )
+        cls.user_bev = get_user_model().objects.create_user(
+            username="Bev", email="bev@example.com"
+        )
+        cls.token_john = Token.objects.create(user=cls.user_john)
+        cls.token_bev = Token.objects.create(user=cls.user_bev)
 
     def test_get_tokens_all(self):
         """get_tokens returns all the tokens if no filter is applied."""
         self.assertQuerysetEqual(
-            Token.objects.get_tokens().order_by('owner'),
-            [self.token_bev, self.token_john],
+            Token.objects.get_tokens(),
+            {self.token_bev, self.token_john},
+            ordered=False,
         )
 
     def test_get_tokens_by_owner(self):
         """get_tokens returns the correct tokens when filtering by owner."""
         self.assertQuerysetEqual(
-            Token.objects.get_tokens(owner='John'), [self.token_john]
+            Token.objects.get_tokens(username='John'), [self.token_john]
         )
         self.assertQuerysetEqual(
-            Token.objects.get_tokens(owner='Bev'), [self.token_bev]
+            Token.objects.get_tokens(username='Bev'), [self.token_bev]
         )
-        self.assertQuerysetEqual(Token.objects.get_tokens(owner='Someone'), [])
+        self.assertQuerysetEqual(
+            Token.objects.get_tokens(username='Someone'), []
+        )
 
     def test_get_tokens_by_key(self):
         """get_tokens returns the correct tokens when filtering by key."""
@@ -134,14 +156,14 @@ class TokenManagerTests(TestCase):
 
     def test_get_tokens_by_key_owner_empty(self):
         """
-        get_tokens returns nothing if using a key and owner of different keys.
+        get_tokens returns nothing if using a key and username without matches.
 
-        Key for the key parameter or owner for the owner parameter exist
+        Key for the key parameter or username for the user parameter exist
         but are for different tokens.
         """
         self.assertQuerysetEqual(
             Token.objects.get_tokens(
-                key=self.token_john.key, owner=self.token_bev.owner
+                key=self.token_john.key, username=self.user_bev.username
             ),
             [],
         )

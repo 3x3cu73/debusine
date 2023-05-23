@@ -8,8 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command list_tokens."""
-
-
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from debusine.db.models import Token
@@ -21,22 +20,28 @@ class ListTokensCommandTests(TestCase):
 
     def test_list_tokens_no_filtering(self):
         """list_tokens print the token key."""
-        token = Token.objects.create(owner='John', comment='Test comment')
+        user = get_user_model().objects.create_user(
+            username="John", email="john@example.com"
+        )
+        token = Token.objects.create(user=user, comment='Test comment')
 
         stdout, stderr, _ = call_command('list_tokens')
 
         self.assertIn(token.key, stdout)
-        self.assertIn(token.owner, stdout)
+        self.assertIn(token.user.username, stdout)
         self.assertIn(token.created_at.isoformat(), stdout)
         self.assertEqual(stdout.count(str(token.enabled)), 1)
         self.assertIn(token.comment, stdout)
 
-    def test_list_tokens_filtered_by_owner(self):
+    def test_list_tokens_filtered_by_username(self):
         """list_tokens print the correct filtered owners."""
-        token_john = Token.objects.create(owner='John')
-        token_bev = Token.objects.create(owner='Bev')
+        user = get_user_model().objects.create_user(
+            username="John", email="john@example.com"
+        )
+        token_john = Token.objects.create(user=user)
+        token_no_john = Token.objects.create()
 
-        stdout, stderr, _ = call_command('list_tokens', '--owner', 'John')
+        stdout, stderr, _ = call_command('list_tokens', '--username', 'John')
 
         self.assertIn(token_john.key, stdout)
-        self.assertNotIn(token_bev.key, stdout)
+        self.assertNotIn(token_no_john.key, stdout)

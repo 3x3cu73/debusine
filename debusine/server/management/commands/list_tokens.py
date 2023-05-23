@@ -22,11 +22,11 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser):
         """Add CLI arguments for the list_tokens command."""
         parser.add_argument('--token', help='List only this token')
-        parser.add_argument('--owner', help='List tokens owner by {owner}')
+        parser.add_argument('--username', help='List tokens owner by USERNAME')
 
     def handle(self, *args, **options):
         """List the tokens."""
         tokens = Token.objects.get_tokens(
-            owner=options['owner'], key=options['token']
+            username=options['username'], key=options['token']
         )
         print_tokens(self.stdout, tokens=tokens)

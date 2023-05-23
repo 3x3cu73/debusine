@@ -39,12 +39,14 @@ class Command(DebusineBaseCommand):
             help='Does not fail if trying to delete nonexistent tokens',
         )
         parser.add_argument('--token', help='Deletes only this token')
-        parser.add_argument('--owner', help='Deletes tokens owner by {owner}')
+        parser.add_argument(
+            '--username', help='Deletes tokens owned by USERNAME'
+        )
 
     def handle(self, *args, **options):
         """Remove (if selected and confirmed) tokens."""
         tokens = Token.objects.get_tokens(
-            owner=options['owner'], key=options['token']
+            username=options['username'], key=options['token']
         )
 
         if not tokens:

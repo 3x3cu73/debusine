@@ -229,10 +229,12 @@ class WorkRequestView(views.APIView):
         if "workspace" not in data:
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
-        token_key = request.headers["token"]
+        token = Token.objects.get(key=request.headers["token"])
 
+        data["created_by"] = token
         work_request_deserialized = WorkRequestSerializer(
-            data=data, only_fields=['task_name', 'task_data', 'workspace']
+            data=data,
+            only_fields=['task_name', 'task_data', 'workspace', 'created_by'],
         )
 
         if not work_request_deserialized.is_valid():
@@ -241,7 +243,7 @@ class WorkRequestView(views.APIView):
             logger.debug(
                 "Error creating work request (token key: %s). "
                 "Could not be deserialized: %s",
-                token_key,
+                token.key,
                 errors,
             )
 
@@ -256,7 +258,7 @@ class WorkRequestView(views.APIView):
             logger.debug(
                 "Error creating work request (token key: %s). "
                 "Non-registered task name: %s",
-                token_key,
+                token.key,
                 task_name,
             )
             return ProblemResponse(

@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command create_token."""
-
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from debusine.db.models import Token
@@ -20,9 +20,25 @@ class CreateTokenCommandTests(TestCase):
 
     def test_create_token(self):
         """create_token creates a new token and prints the key on stdout."""
-        stdout, stderr, _ = call_command('create_token', 'james')
+        username = "james"
+        get_user_model().objects.create_user(username=username, password="1234")
+        stdout, stderr, exit_code = call_command('create_token', username)
 
         token = Token.objects.first()
 
         self.assertEqual(stdout, f'{token.key}\n')
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
         self.assertTrue(token.enabled)
+
+    def test_username_does_not_exist(self):
+        """create_token cannot create a token: username does not exist."""
+        username = "james"
+        stdout, stderr, exit_code = call_command("create_token", username)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(
+            stderr, f"Error: Cannot create token: {username} does not exist\n"
+        )
+        self.assertEqual(exit_code, 3)
+        self.assertEqual(Token.objects.all().count(), 0)

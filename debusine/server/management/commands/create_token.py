@@ -8,8 +8,9 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to create tokens."""
+from django.contrib.auth import get_user_model
 
-from debusine.db.models import Token
+from debusine.db.models import Token, User
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -20,7 +21,9 @@ class Command(DebusineBaseCommand):
 
     def add_arguments(self, parser):
         """Add CLI arguments for the create-token command."""
-        parser.add_argument('owner', help='Owner (free text)')
+        parser.add_argument(
+            "username", help="Username of the user associated to the token"
+        )
         parser.add_argument(
             '--comment',
             default='',
@@ -29,8 +32,17 @@ class Command(DebusineBaseCommand):
 
     def handle(self, *args, **options):
         """Create the token."""
+        username = options["username"]
+
+        try:
+            user = get_user_model().objects.get(username=username)
+        except User.DoesNotExist:
+            self.stderr.write(
+                f"Error: Cannot create token: {username} does not exist"
+            )
+            raise SystemExit(3)
         token = Token.objects.create(
-            owner=options['owner'], comment=options['comment']
+            user=user, comment=options["comment"], enabled=True
         )
-        token.enable()
         self.stdout.write(token.key)
+        raise SystemExit(0)

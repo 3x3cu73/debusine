@@ -20,7 +20,10 @@ class CreateUserCommandTests(TestCase):
     def test_create_user(self):
         """create_user creates a new token and prints the password to stdout."""
         username = "bob"
-        password, stderr, exit_code = call_command("create_user", username)
+        email = "bob@example.com"
+        password, stderr, exit_code = call_command(
+            "create_user", username, email
+        )
 
         password = password.rstrip()
         self.assertEqual(len(password), 16)
@@ -34,8 +37,9 @@ class CreateUserCommandTests(TestCase):
     def test_create_user_duplicated_username(self):
         """create_user return error message and exit_code=1."""
         username = "bob"
-        call_command("create_user", username)
-        stdout, stderr, exit_code = call_command("create_user", username)
+        email = "bob@example.com"
+        call_command("create_user", username, email)
+        stdout, stderr, exit_code = call_command("create_user", username, email)
 
         self.assertEqual(stdout, "")
         self.assertEqual(
@@ -47,10 +51,8 @@ class CreateUserCommandTests(TestCase):
     def test_create_user_duplicated_email(self):
         """create_user return error message and exit_code=1."""
         email = "email@example.com"
-        call_command("create_user", "bob", "--email", email)
-        stdout, stderr, exit_code = call_command(
-            "create_user", "bob2", "--email", email
-        )
+        call_command("create_user", "bob", email)
+        stdout, stderr, exit_code = call_command("create_user", "bob2", email)
 
         # self.assertEqual(stdout, "")
         self.assertEqual(
@@ -63,7 +65,7 @@ class CreateUserCommandTests(TestCase):
         """create_user set the user's email."""
         username = "bob"
         email = "bob@bob.com"
-        call_command("create_user", username, "--email", email)
+        call_command("create_user", username, email)
 
         user = get_user_model().objects.get(username=username)
         self.assertEqual(user.email, email)

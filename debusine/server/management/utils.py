@@ -14,14 +14,14 @@ from tabulate import tabulate
 
 def print_tokens(output_file, tokens):
     """Print tokens (table formatted) to output_file."""
-    headers = ['Token', 'Owner', 'Created', 'Enabled', 'Comment']
+    headers = ['Token', 'User', 'Created', 'Enabled', 'Comment']
     table = []
 
-    for token in tokens.order_by('owner'):
+    for token in tokens.order_by('user__username'):
         table.append(
             [
                 token.key,
-                token.owner,
+                token.user.username if token.user is not None else "-",
                 token.created_at.isoformat(),
                 token.enabled,
                 token.comment,

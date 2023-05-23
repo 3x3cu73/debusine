@@ -28,6 +28,7 @@ from rest_framework.response import Response
 from debusine.db.models import (
     ArtifactRelation,
     FileStore,
+    Token,
     WorkRequest,
     default_workspace,
 )
@@ -473,6 +474,13 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         work_request.refresh_from_db()
         self.assertIsInstance(work_request, WorkRequest)
         self.assertEqual(work_request.workspace, default_workspace())
+
+    def test_create_work_request_use_created_by_token(self):
+        """Test create_work_request use created_by Token."""
+        token = Token.objects.create()
+        work_request = self.create_work_request(created_by=token)
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.created_by, token)
 
     @staticmethod
     def _process_json_response(response):

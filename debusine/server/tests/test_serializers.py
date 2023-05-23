@@ -33,9 +33,9 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Initialize test."""
-        token = Token.objects.create()
+        self.token = Token.objects.create()
 
-        worker = Worker.objects.create_with_fqdn('worker.lan', token)
+        worker = Worker.objects.create_with_fqdn('worker.lan', self.token)
 
         self.work_request = self.create_work_request(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
@@ -59,6 +59,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
                 'artifacts',
                 'completed_at',
                 'created_at',
+                'created_by',
                 'duration',
                 'id',
                 'result',
@@ -100,6 +101,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'unwanted_field': 'for testing',
             'unwanted_field2': 'for testing',
             'workspace': self.workspace.name,
+            'created_by': self.token.key,
         }
         errors = {
             'non_field_errors': [
@@ -110,7 +112,10 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             ]
         }
         self.assert_is_valid(
-            data, ['task_name', 'task_data', 'workspace'], False, errors
+            data,
+            ['task_name', 'task_data', 'workspace', 'created_by'],
+            False,
+            errors,
         )
 
     def test_validate_only_fields_valid(self):
@@ -119,14 +124,19 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
             'workspace': self.workspace.name,
+            'created_by': self.token.key,
         }
         self.assert_is_valid(
-            data, ['task_name', 'task_data', 'workspace'], True
+            data, ['task_name', 'task_data', 'workspace', 'created_by'], True
         )
 
     def test_validate_without_only_fields(self):
         """is_valid() return True: not using only_fields."""
-        data = {'task_name': 'sbuild', 'workspace': self.workspace.name}
+        data = {
+            'task_name': 'sbuild',
+            'workspace': self.workspace.name,
+            'created_by': self.token.key,
+        }
         self.assert_is_valid(data, None, True)
 
     def test_serialized_workspace_name(self):

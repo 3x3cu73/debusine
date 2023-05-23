@@ -25,7 +25,7 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser):
         """Add CLI arguments for the create-token command."""
         parser.add_argument("username", help="Username")
-        parser.add_argument("--email", default="")
+        parser.add_argument("email", help="Email for the user")
 
     @staticmethod
     def _generate_password():

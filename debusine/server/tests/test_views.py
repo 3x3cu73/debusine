@@ -108,7 +108,7 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
         # Assert created token
         self.assertGreaterEqual(token.created_at, time_start)
         self.assertLessEqual(token.created_at, timezone.now())
-        self.assertEqual(token.owner, '')
+        self.assertIsNone(token.user)
         self.assertEqual(token.comment, '')
 
     def test_create_token_and_worker_duplicate_name(self):
@@ -175,6 +175,7 @@ class WorkRequestMixin:
                 'result': work_request.result,
                 'artifacts': artifact_ids,
                 'workspace': DEFAULT_WORKSPACE_NAME,
+                'created_by': work_request.created_by.key,
             },
         )
 

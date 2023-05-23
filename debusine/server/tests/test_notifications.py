@@ -51,7 +51,8 @@ class NotifyWorkRequestAssigned(
         workspace, _ = Workspace.objects.get_or_create(
             name="Tests", default_file_store=FileStore.default()
         )
-        self.work_request = WorkRequest(workspace=workspace)
+        token = Token.objects.create()
+        self.work_request = WorkRequest(workspace=workspace, created_by=token)
 
     def test_message_is_not_sent(self):
         """Test WorkRequest.assign_worker(None) is a no-operation."""

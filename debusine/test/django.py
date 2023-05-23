@@ -175,6 +175,9 @@ class _DatabaseHelpersMixin:
         )
 
         defaults = {"workspace": workspace}
+        if "created_by" not in kwargs:
+            defaults["created_by"] = Token.objects.create()
+
         defaults.update(kwargs)
 
         return WorkRequest.objects.create(**defaults)
