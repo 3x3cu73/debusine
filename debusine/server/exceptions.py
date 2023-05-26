@@ -9,6 +9,7 @@
 
 """Used by Django REST framework exception handling."""
 import logging
+import traceback
 
 from rest_framework import status
 from rest_framework.views import exception_handler
@@ -27,8 +28,13 @@ def debusine_exception_handler(exc, context):
     )
     detail = getattr(exc, "detail", None)
 
+    formatted_traceback = traceback.format_exc().replace("\n", "\\n")
+
     logger.error(
-        "Server exception. status_code: %s detail: %s", status_code, detail
+        "Server exception. status_code: %s detail: %s traceback: %s",
+        status_code,
+        detail,
+        formatted_traceback,
     )
 
     return ProblemResponse(

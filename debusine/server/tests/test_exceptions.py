@@ -83,11 +83,19 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
 
         exc_mock = MagicMock(spec=ProblemResponse, detail=expected_detail)
 
+        traceback_formatted = "This is the traceback"
+        patcher = mock.patch("traceback.format_exc")
+        format_exc_mock = patcher.start()
+        format_exc_mock.return_value = traceback_formatted
+
+        self.addCleanup(patcher.stop)
+
         debusine_exception_handler(exc_mock, None)
 
         with self.assertLogsContains(
             f"ERROR:debusine.server.exceptions:Server exception. "
-            f"status_code: 400 detail: {expected_detail}",
+            f"status_code: 400 detail: {expected_detail} "
+            f"traceback: {traceback_formatted}",
             logger="debusine",
             level=logging.ERROR,
         ):
