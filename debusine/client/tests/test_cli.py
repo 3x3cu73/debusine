@@ -658,7 +658,9 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             data=b"some-text", assert_system_exit_code=3
         )
 
-        self.assertEqual(stderr, "Data must be a dictionary. It is: str\n")
+        self.assertEqual(
+            stderr, "Error: data must be a dictionary. It is: str\n"
+        )
 
     def test_create_artifact_invalid_yaml_in_data_file(self):
         """Cli try to create an artifact, data file contains invalid YAML."""
@@ -667,7 +669,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         )
 
         self.assertRegex(stderr, "^Error parsing YAML:")
-        self.assertRegex(stderr, r"Artifact not created. Fix the data YAML\.$")
+        self.assertRegex(stderr, r"Fix the YAML data\n$")
 
     def test_create_artifact_cannot_read_data(self):
         """Cli try to create an artifact with a data file cannot be read."""
@@ -910,6 +912,22 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
         args = ["sbuild"]
         self.verify_create_work_request_scenario(args, use_stdin=True)
 
+    def test_create_work_request_data_is_empty(self):
+        """Cli parse command line to create a work request with empty data."""
+        empty_file = self.create_temporary_file()
+        cli = self.create_cli(
+            ["create-work-request", "sbuild", "--data", str(empty_file)]
+        )
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr, "Error: data must be a dictionary. It is empty\n"
+        )
+        self.assertEqual(stdout, "")
+
     def test_create_work_request_yaml_errors_failed(self):
         """cli.execute() deal with different invalid task_data."""
         work_requests = [
@@ -940,7 +958,7 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
                 self.assertRegex(stderr, "^Error parsing YAML:")
                 self.assertRegex(
                     stderr,
-                    "Work request not created. Fix the task data YAML.\n$",
+                    "Fix the YAML data\n$",
                 )
 
 

@@ -252,13 +252,7 @@ class Cli:
     def _create_work_request(
         self, debusine: Debusine, task_name: str, workspace: str, task_data
     ):
-        try:
-            task_data = yaml.safe_load(task_data)
-        except YAMLError as err:
-            self._fail(
-                f"Error parsing YAML: {err}",
-                summary="Work request not created. Fix the task data YAML.",
-            )
+        task_data = self._parse_yaml_data(task_data)
 
         work_request = WorkRequestRequest(
             task_name=task_name, workspace=workspace, task_data=task_data
@@ -303,6 +297,29 @@ class Cli:
 
         return result
 
+    @classmethod
+    def _parse_yaml_data(cls, data_yaml: Optional[str]) -> dict:
+        if data_yaml is not None:
+            if data_yaml.strip() == "":
+                cls._fail("Error: data must be a dictionary. It is empty")
+            try:
+                data = yaml.safe_load(data_yaml)
+            except YAMLError as err:
+                cls._fail(
+                    f"Error parsing YAML: {err}",
+                    summary="Fix the YAML data",
+                )
+
+            if (data_type := type(data)) != dict:
+                cls._fail(
+                    f"Error: data must be a dictionary. "
+                    f"It is: {data_type.__name__}"
+                )
+        else:
+            data = {}
+
+        return data
+
     def _create_artifact(
         self,
         debusine,
@@ -312,21 +329,7 @@ class Cli:
         upload_base_directory: Optional[str],
         data_yaml,
     ):
-        if data_yaml is not None:
-            try:
-                data = yaml.safe_load(data_yaml)
-            except YAMLError as err:
-                self._fail(
-                    f"Error parsing YAML: {err}",
-                    summary="Artifact not created. Fix the data YAML.",
-                )
-
-            if (data_type := type(data)) != dict:
-                self._fail(
-                    f"Data must be a dictionary. It is: {data_type.__name__}"
-                )
-        else:
-            data = {}
+        data = self._parse_yaml_data(data_yaml)
 
         local_artifact = LocalArtifact(category=artifact_type, data=data)
 
