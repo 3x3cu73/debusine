@@ -106,6 +106,15 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 task_data.pop(key, None)
         self.task.configure(task_data)
 
+    def test_configure_with_unknown_data(self):
+        """
+        Configure fails if a non-recognised key is in task_data.
+
+        Sbuild.TASK_DATA_SCHEMA has "additionalProperties": False.
+        """
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"extra_field": "extra_value"})
+
     def test_configure_fails_with_missing_required_data(self):
         """Configure fails with missing required keys in task_data."""
         for key in ("input", "distribution", "host_architecture"):

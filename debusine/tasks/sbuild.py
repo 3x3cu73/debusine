@@ -75,8 +75,13 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
                 },
                 "uniqueItems": True,
             },
+            "sbuild_options": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
         },
         "required": ["input", "distribution", "host_architecture"],
+        "additionalProperties": False,
     }
 
     _CONFIG_FOR_BUILD_LOG_NAME = "config_for_build.log"
