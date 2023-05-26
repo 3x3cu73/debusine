@@ -14,6 +14,8 @@ from typing import Optional, Tuple
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
+import debian.deb822 as deb822
+
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
@@ -23,7 +25,6 @@ from debusine.client.local_artifact import (
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
-from debusine.tasks._task import TaskMissingFilesError
 from debusine.tasks._task_mixins import FetchBuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -424,15 +425,6 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.assertFalse(self.task.can_run_on({"sbuild:version": 1}))
 
-    def test_upload_artifacts_raise_task_missing_files_error(self):
-        r"""upload_artifacts() raise TaskMissingFilesError: no \*.dsc file."""
-        temp_directory = self.create_temporary_directory()
-
-        with self.assertRaisesRegex(
-            TaskMissingFilesError, r"^\*.dsc not found$"
-        ):
-            self.task.upload_artifacts(temp_directory, build_success=True)
-
     def test_upload_artifacts_no_deb_files(self):
         """upload_artifacts() does not try to upload deb files."""
         temp_directory = self.create_temporary_directory()
@@ -545,14 +537,14 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         calls = [
             call(
-                PackageBuildLog.create(
-                    file=build_file, source=source, version=version
-                ),
+                ValidationFailedLog.create(file=validation_log_file),
                 workspace=self.task._workspace,
                 work_request=None,
             ),
             call(
-                ValidationFailedLog.create(file=validation_log_file),
+                PackageBuildLog.create(
+                    file=build_file, source=source, version=version
+                ),
                 workspace=self.task._workspace,
                 work_request=None,
             ),
@@ -718,6 +710,47 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         upload_package_build_log_mocked.assert_called_with(
             build_directory, dsc_data["Source"], dsc_data["Version"]
+        )
+
+    def test_upload_artifacts_no_dsc_file(self):
+        """
+        upload_artifacts() called without an existing .dsc file.
+
+        Assert it uploads configure_log and _VALIDATION_ERRORS_LOG_NAME.
+        """
+        build_directory = self.create_temporary_directory()
+
+        config_build_log = build_directory / Sbuild._CONFIG_FOR_BUILD_LOG_NAME
+        config_build_log.write_text("Config build log")
+
+        validation_errors = build_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME
+        validation_errors.write_text("Validation errors file")
+
+        debusine_mock = self.patch_sbuild_debusine()
+
+        self.task.upload_artifacts(build_directory, build_success=False)
+
+        workspace = self.task._workspace
+
+        expected_upload_artifact_calls = [
+            call(
+                PackageConfigForBuildLog.create(file=config_build_log),
+                workspace=workspace,
+                work_request=self.task.work_request,
+            ),
+            call(
+                ValidationFailedLog.create(file=validation_errors),
+                workspace=workspace,
+                work_request=self.task.work_request,
+            ),
+        ]
+
+        self.assertEqual(
+            debusine_mock.upload_artifact.call_count,
+            len(expected_upload_artifact_calls),
+        )
+        debusine_mock.upload_artifact.assert_has_calls(
+            expected_upload_artifact_calls
         )
 
     def test_upload_artifacts(self):
@@ -1224,7 +1257,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self, *, source_artifact_id: Optional[int]
     ) -> Tuple[Path, MagicMock]:
         """Set up self.task and mock for _upload_validation_errors_file()."""
-        log_file = self.create_temporary_file(contents=b"Log file")
+        build_directory = self.create_temporary_directory()
+        log_file = build_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME
+        log_file.write_text("Log file")
         source_artifact_id = source_artifact_id
 
         self.task._workspace = "Some workspace"
@@ -1246,7 +1281,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             debusine_mocked,
         ) = self.setup_upload_validation_errors_file_test(source_artifact_id=78)
 
-        self.task._upload_validation_errors_file(log_file)
+        self.task._upload_validation_errors_file(log_file.parent)
 
         debusine_mocked.upload_artifact.assert_called_with(
             ValidationFailedLog.create(file=log_file),
@@ -1268,7 +1303,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             source_artifact_id=None
         )
 
-        self.task._upload_validation_errors_file(log_file)
+        self.task._upload_validation_errors_file(log_file.parent)
 
         debusine_mocked.upload_artifact.assert_called_with(
             ValidationFailedLog.create(file=log_file),
@@ -1278,7 +1313,10 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def test_upload_validation_errors_file(self):
         """_upload_validation_errors_file(): upload and create relation."""
-        log_file = self.create_temporary_file(contents=b"Log file")
+        build_directory = self.create_temporary_directory()
+        log_file = build_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME
+        log_file.write_text("log file")
+
         workspace = "Some workspace"
         work_request = 78
         source_artifact_id = 12
@@ -1293,7 +1331,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             id=remote_artifact_id, workspace=workspace
         )
 
-        self.task._upload_validation_errors_file(log_file)
+        self.task._upload_validation_errors_file(build_directory)
 
         debusine_mocked.upload_artifact.assert_called_with(
             ValidationFailedLog.create(file=log_file),
@@ -1306,7 +1344,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
     def test_upload_validation_errors_file_no_relation(self):
         """_upload_validation_errors_file(): upload but no relation created."""
-        log_file = self.create_temporary_file(contents=b"Log file")
+        build_directory = self.create_temporary_directory()
+        log_file = build_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME
+        log_file.write_text("Test")
         workspace = "Some workspace"
         work_request = 78
         self.task._workspace = workspace
@@ -1319,7 +1359,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             id=remote_artifact_id, workspace=workspace
         )
 
-        self.task._upload_validation_errors_file(log_file)
+        self.task._upload_validation_errors_file(build_directory)
 
         debusine_mocked.upload_artifact.assert_called_with(
             ValidationFailedLog.create(file=log_file),
@@ -1327,6 +1367,23 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             work_request=work_request,
         )
         debusine_mocked.relation_create.assert_not_called()
+
+    def test_read_dsc_file(self):
+        """_read_dsc return a deb822.Dsc object: it was a valid Dsc file."""
+        dsc_file = self.create_temporary_file()
+        self.write_dsc_file(dsc_file)
+
+        dsc = Sbuild._read_dsc(dsc_file)
+
+        self.assertIsInstance(dsc, deb822.Dsc)
+
+    def test_read_dsc_file_invalid(self):
+        """_read_dsc return None: it was a not a valid Dsc file."""
+        dsc_file = self.create_temporary_file(contents=b"invalid dsc file")
+
+        dsc = Sbuild._read_dsc(dsc_file)
+
+        self.assertIsNone(dsc)
 
 
 class BuildUploadMixinTests(TestCase):

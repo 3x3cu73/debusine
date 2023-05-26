@@ -31,10 +31,6 @@ class TaskConfigError(Exception):
     """Halt the task due to invalid configuration."""
 
 
-class TaskMissingFilesError(Exception):
-    """Task did not generate the expected output files."""
-
-
 class Task:
     """
     Base class for tasks.

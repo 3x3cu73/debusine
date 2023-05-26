@@ -29,7 +29,6 @@ from debusine.client.local_artifact import (
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
-from debusine.tasks._task import TaskMissingFilesError
 from debusine.tasks._task_mixins import (
     FetchBuildUploadMixin,
     TaskRunCommandMixin,
@@ -251,7 +250,11 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
     def _read_dsc(dsc_path: Path) -> Optional[deb822.Dsc]:
         with open(dsc_path) as dsc_file:
             dsc = deb822.Dsc(dsc_file)
-            return dsc
+
+            if "source" in dsc and "version" in dsc:
+                # At least "source" and "version" must exist to be a valid
+                # dsc file in the context of Sbuild task.
+                return dsc
 
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
@@ -422,20 +425,22 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         """
         config_for_build_log = build_directory / self._CONFIG_FOR_BUILD_LOG_NAME
 
-        if config_for_build_log.exists():
-            config_for_build_log_package = PackageConfigForBuildLog.create(
-                file=config_for_build_log
-            )
-            remote_config_for_build_log_package = self.debusine.upload_artifact(
-                config_for_build_log_package,
-                workspace=self._workspace,
-                work_request=self.work_request,
-            )
-            self.debusine.relation_create(
-                remote_config_for_build_log_package.id,
-                self._source_artifact_id,
-                "relates-to",
-            )
+        if not config_for_build_log.exists():
+            return
+
+        config_for_build_log_package = PackageConfigForBuildLog.create(
+            file=config_for_build_log
+        )
+        remote_config_for_build_log_package = self.debusine.upload_artifact(
+            config_for_build_log_package,
+            workspace=self._workspace,
+            work_request=self.work_request,
+        )
+        self.debusine.relation_create(
+            remote_config_for_build_log_package.id,
+            self._source_artifact_id,
+            "relates-to",
+        )
 
     @classmethod
     def check_build_consistency(cls, build_directory: Path) -> bool:
@@ -540,7 +545,11 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
 
         return len(errors) == 0
 
-    def _upload_validation_errors_file(self, log_file: Path):
+    def _upload_validation_errors_file(self, build_directory: Path):
+        log_file = build_directory / self._VALIDATION_ERRORS_LOG_NAME
+        if not log_file.exists():
+            return
+
         validation_failed_package = ValidationFailedLog.create(file=log_file)
 
         remote_validation_failed_package = self.debusine.upload_artifact(
@@ -564,46 +573,43 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
           will be uploaded.
         :param build_success: if False skip uploading .changes and *.deb/*.udeb
         """
-        # Upload the configure log file if it exists
+        # Upload the configure log file (if it exists)
         self._upload_config_for_build_log(build_directory)
 
-        if self._dsc_file is None:
-            self._dsc_file = utils.find_file_suffixes(build_directory, [".dsc"])
-
-        if self._dsc_file is None:
-            raise TaskMissingFilesError("*.dsc not found")
-
-        dsc = self._read_dsc(self._dsc_file)
-
-        # Upload the .build file (PackageBuildLog)
-        remote_build_log = self._upload_package_build_log(
-            build_directory, dsc["source"], dsc["version"]
-        )
-
         # Upload the validation errors file (if it exists)
-        validation_errors_file = (
-            build_directory / self._VALIDATION_ERRORS_LOG_NAME
+        self._upload_validation_errors_file(build_directory)
+
+        self._dsc_file = self._dsc_file or utils.find_file_suffixes(
+            build_directory, [".dsc"]
         )
-        if validation_errors_file.exists():
-            self._upload_validation_errors_file(validation_errors_file)
 
-        if self._source_artifact_id:
-            self.debusine.relation_create(
-                remote_build_log.id, self._source_artifact_id, "relates-to"
+        dsc = self._read_dsc(self._dsc_file) if self._dsc_file else None
+
+        if dsc is not None:
+            # Upload the .build file (PackageBuildLog)
+            remote_build_log = self._upload_package_build_log(
+                build_directory, dsc["source"], dsc["version"]
             )
 
-        if build_success:
-            # Upload the .changes file (ChangesFileForBinaryUpload)
-            remote_binary_changes = self._upload_changes_file_for_binary_upload(
-                build_directory
-            )
+            if self._source_artifact_id:
+                self.debusine.relation_create(
+                    remote_build_log.id, self._source_artifact_id, "relates-to"
+                )
 
-            # Upload the *.deb/*.udeb files (BinaryPackages)
-            remote_binary_packages = self._upload_binary_packages(
-                build_directory, dsc
-            )
+            if build_success:
+                # Upload the .changes file (ChangesFileForBinaryUpload)
+                remote_binary_changes = (
+                    self._upload_changes_file_for_binary_upload(build_directory)
+                )
 
-            # Create the relations
-            self._create_remote_binary_packages_relations(
-                remote_build_log, remote_binary_changes, remote_binary_packages
-            )
+                # Upload the *.deb/*.udeb files (BinaryPackages)
+                remote_binary_packages = self._upload_binary_packages(
+                    build_directory, dsc
+                )
+
+                # Create the relations
+                self._create_remote_binary_packages_relations(
+                    remote_build_log,
+                    remote_binary_changes,
+                    remote_binary_packages,
+                )
