@@ -754,7 +754,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
 
     model = FileInArtifact
     template_name = "web/fileinartifact-list.html"
-    ordering = ["path"]
+    ordering = "path"
     paginate_by = 50
 
     permission_classes = [IsTokenAuthenticated | ArtifactInPublicWorkspace]
@@ -1109,7 +1109,7 @@ class WorkRequestListView(ListView):
     model = WorkRequest
     template_name = "web/work_request-list.html"
     context_object_name = "work_request_list"
-    ordering = "id"
+    paginate_by = 50
 
     def get_queryset(self):
         """Filter work requests displayed by the workspace GET parameter."""
@@ -1121,9 +1121,24 @@ class WorkRequestListView(ListView):
 
         return queryset
 
+    def get_ordering(self):
+        """Return field used for sorting."""
+        order = self.request.GET.get("order")
+        if order in ("id", "created_at", "status", "result"):
+            if self.request.GET["asc"] == "0":
+                return "-" + order
+            else:
+                return order
+
+        return "id"
+
     def get_context_data(self, **kwargs):
         """Add context to the default ListView data."""
         context = super().get_context_data(**kwargs)
+
+        context["order"] = self.get_ordering().removeprefix("-")
+        context["asc"] = self.request.GET.get("asc", "1")
+
         if workspace := self.request.GET.get("workspace"):
             context["workspace"] = workspace
 

@@ -11,30 +11,45 @@
 
     {% if work_request_list %}
         <table>
-        <tr>
-            <th>Id</th>
-            <th>Created at</th>
-            <th>Status</th>
-            <th>Result</th>
-        </tr>
-        <tr>
-            <th colspan="4">
-                <hr>
-            </th>
-        </tr>
-        {% for work_request in work_request_list %}
             <tr>
-                <td>
-                    <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
-                </td>
-                <td>{{ work_request.created_at|date:"Y-m-d H:i:s" }}</td>
-                <td>{{ work_request.status }}</td>
-                <td>{{ work_request.result }}</td>
+                <th>
+                    Id {% include "web/_order.html" with name="id" order=order asc=asc only %}
+                </th>
+                <th>Created
+                    at {% include "web/_order.html" with name="created_at" order=order asc=asc only %}
+                </th>
+                <th>
+                    Status {% include "web/_order.html" with name="status" order=order asc=asc only %}
+                </th>
+                <th>
+                    Result {% include "web/_order.html" with name="result" order=order asc=asc only %}
+                </th>
             </tr>
-        {% endfor %}
+            <tr>
+                <th colspan="4">
+                    <hr>
+                </th>
+            </tr>
+            {% for work_request in work_request_list %}
+                <tr>
+                    <td>
+                        <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
+                    </td>
+                    <td>{{ work_request.created_at|date:"Y-m-d H:i:s" }}</td>
+                    <td>{{ work_request.status }}</td>
+                    <td>{{ work_request.result }}</td>
+                </tr>
+            {% endfor %}
+            <tr>
+                <th colspan="4">
+                    <hr>
+                </th>
+            </tr>
+        </table>
     {% else %}
         <p>
             No work requests.
         </p>
     {% endif %}
+    {% include "web/_pagination.html" %}
 {% endblock %}

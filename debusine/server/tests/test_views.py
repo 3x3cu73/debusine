@@ -68,6 +68,7 @@ from debusine.server.views import (
     UpdateWorkerDynamicMetadataView,
     UploadFileView,
     ValidatePermissionsMixin,
+    WorkRequestListView,
     WorkRequestView,
 )
 from debusine.test import TestHelpersMixin
@@ -2352,6 +2353,14 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             parent_directory="src/..",
         )
 
+    def test_pagination(self):
+        """Pagination is set up and rendered by the template."""
+        artifact, _ = self.create_artifact([])
+        response = self.get_artifact(artifact.id)
+
+        self.assertGreaterEqual(DownloadPathView.paginate_by, 10)
+        self.assertContains(response, '<div class="pagination">')
+
 
 class ValidatePermissionsMixinTests(TestCase):
     """Tests for ValidatePermissionsMixin."""
@@ -2783,6 +2792,40 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         self.assertContains(
             response, f"<p>Workspace: {workspace_name}</p>", html=True
         )
+
+    def test_pagination(self):
+        """Pagination is set up and rendered by the template."""
+        self.assertGreaterEqual(WorkRequestListView.paginate_by, 10)
+        response = self.client.get(reverse("work-requests:list"))
+        self.assertContains(response, '<div class="pagination">')
+
+    def test_sorting(self):
+        """Test sorting."""
+        for field in ["id", "created_at", "status", "result"]:
+            for asc in ["0", "1"]:
+                response = self.client.get(
+                    reverse("work-requests:list") + f"?order={field}&asc={asc}"
+                )
+
+            self.assertEqual(response.context["order"], field)
+            self.assertEqual(response.context["asc"], asc)
+
+    def test_sorting_invalid_field(self):
+        """Test sorting by a non-valid field: sorted by id."""
+        response = self.client.get(
+            reverse("work-requests:list") + "?order=something"
+        )
+
+        self.assertEqual(response.context["order"], "id")
+        self.assertEqual(response.context["asc"], "1")
+
+    def test_sorting_field_is_valid(self):
+        """Test sorting with asc=0: valid order and asc."""
+        response = self.client.get(
+            reverse("work-requests:list") + "?order=id&asc=0"
+        )
+        self.assertEqual(response.context["order"], "id")
+        self.assertEqual(response.context["asc"], "0")
 
 
 class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):

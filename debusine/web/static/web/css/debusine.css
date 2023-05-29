@@ -11,3 +11,17 @@ table {
 td {
     padding: 0 15px;
 }
+
+.disabled {
+    color: grey;
+}
+
+.order-active {
+    color: inherit;
+    text-decoration: none; /* avoid link underline */
+}
+
+.order-inactive {
+    color: grey;
+    text-decoration: none; /* avoid link underline */
+}

@@ -1,0 +1,25 @@
+{% load override_query_parameters %}
+<div class="pagination">
+    <p class="step-links">
+        {% if page_obj.has_previous %}
+            <a href="?{% override_query_parameters page=1 %}">&laquo; first</a>
+            |
+            <a href="?{% override_query_parameters page=page_obj.previous_page_number %}">previous</a>
+        {% else %}
+            <span class="disabled">&laquo; first | previous</span>
+        {% endif %}
+
+        <span class="current">
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        </span>
+
+        {% if page_obj.has_next %}
+            <a href="?{% override_query_parameters page=page_obj.next_page_number %}">next</a>
+            |
+            <a href="?{% override_query_parameters page=page_obj.paginator.num_pages %}">last
+                &raquo;</a>
+        {% else %}
+            <span class="disabled">next | last &raquo;</span>
+        {% endif %}
+    </p>
+</div>
