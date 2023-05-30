@@ -8,11 +8,20 @@
 # contained in the LICENSE file.
 
 """debusine Web URL Configuration."""
-
+from django.contrib.auth import views as auth_views
+from django.urls import reverse
 from django.views.generic import TemplateView
 
 
-class Homepage(TemplateView):
+class HomepageView(TemplateView):
     """Class for the homepage view."""
 
     template_name = "web/homepage.html"
+
+
+class LoginView(auth_views.LoginView):
+    """Class for the login view."""
+
+    def get_success_url(self):
+        """Login succeeds: redirect to the homepage."""
+        return reverse("homepage")

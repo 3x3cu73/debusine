@@ -8,10 +8,22 @@
 # contained in the LICENSE file.
 
 """debusine Web URL Configuration."""
+from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from debusine.web.views import Homepage
+from debusine.web.views import HomepageView, LoginView
+
 
 urlpatterns = [
-    path("", Homepage.as_view(), name="homepage"),
+    path("", HomepageView.as_view(), name="homepage"),
+    path(
+        "accounts/login/",
+        LoginView.as_view(template_name="account/login.html"),
+        name="login",
+    ),
+    path(
+        "accounts/logout/",
+        auth_views.LogoutView.as_view(template_name="account/logged_out.html"),
+        name="logout",
+    ),
 ]

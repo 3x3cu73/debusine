@@ -108,7 +108,7 @@ class ProblemResponse(JsonResponse):
 
 
 class IsTokenAuthenticated(BasePermission):
-    """Allows access only to requests with a valid Token."""
+    """Allow access to requests with a valid token."""
 
     @lru_cache(1)
     def token(self, request):
@@ -129,8 +129,16 @@ class IsTokenAuthenticated(BasePermission):
         return token is not None and token.enabled
 
 
+class IsUserAuthenticated(BasePermission):
+    """Allow access to requests with an authenticated user."""
+
+    def has_permission(self, request, view):  # noqa: U100
+        """Return True if the request has an authenticated user."""
+        return request.user.is_authenticated
+
+
 class IsWorkerAuthenticated(IsTokenAuthenticated):
-    """Allows access only to requests with a valid Token and with a Worker."""
+    """Allow access to requests with a token assigned to a worker."""
 
     def has_permission(self, request, view):
         """
@@ -731,7 +739,8 @@ class ValidatePermissionsMixin:
         for permission_class in self.permission_classes:
             permission = permission_class()
             if not permission.has_permission(self.request, None):
-                raise PermissionDenied()
+                message = getattr(self, "permission_denied_message", None)
+                raise PermissionDenied(message)
 
 
 class ArtifactInPublicWorkspace(BasePermission):
@@ -756,8 +765,14 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
     template_name = "web/fileinartifact-list.html"
     ordering = "path"
     paginate_by = 50
+    permission_denied_message = (
+        "Non-public artifact: you might need to login "
+        "or make a request with a valid Token header"
+    )
 
-    permission_classes = [IsTokenAuthenticated | ArtifactInPublicWorkspace]
+    permission_classes = [
+        IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
+    ]
 
     def __init__(self, *args, **kwargs):
         """Initialize object."""

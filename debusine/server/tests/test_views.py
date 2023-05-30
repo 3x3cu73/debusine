@@ -22,6 +22,8 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import HttpRequest, HttpResponse
@@ -63,6 +65,7 @@ from debusine.server.views import (
     DownloadPathView,
     GetNextWorkRequestView,
     IsTokenAuthenticated,
+    IsUserAuthenticated,
     IsWorkerAuthenticated,
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
@@ -1154,6 +1157,37 @@ class IsTokenAuthenticatedTests(TestHelpersMixin, TestCase):
         )
 
 
+class IsUserAuthenticatedTests(TestHelpersMixin, TestCase):
+    """Tests for IsUserAuthenticated class."""
+
+    def setUp(self):
+        """Set up tests."""
+        self.is_user_authenticated = IsUserAuthenticated()
+        self.http_request = HttpRequest()
+
+    def test_user_is_not_authenticated(self):
+        """Request without authenticated user: has_permission is False."""
+        self.http_request.user = AnonymousUser()
+
+        self.assertFalse(
+            self.is_user_authenticated.has_permission(self.http_request, None)
+        )
+
+    def test_user_is_authenticated(self):
+        """Request without authenticated user: has_permission is True."""
+        user = get_user_model().objects.create_user(
+            username="user",
+            password="password",
+            email="email@example.com",
+        )
+
+        self.http_request.user = user
+
+        self.assertTrue(
+            self.is_user_authenticated.has_permission(self.http_request, None)
+        )
+
+
 class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):
     """Tests for ArtifactInPublicWorkspace class."""
 
@@ -1928,13 +1962,18 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         )
 
     def test_check_permissions_denied(self):
-        """Permission denied: not a valid token nor a public workspace."""
+        """Permission denied: no token, logged user or public workspace."""
         response = self.get_file(include_token=False)
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertContains(
+            response,
+            DownloadPathView.permission_denied_message,
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
 
     def test_check_permissions_valid_token_allowed(self):
         """Permission granted: valid token."""
-        response = self.get_file()
+        self.assertFalse(self.artifact.workspace.public)
+        response = self.get_file(artifact_id=self.artifact.id)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_check_permissions_public_workspace(self):
@@ -1944,6 +1983,30 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         workspace.save()
 
         response = self.get_file(include_token=False)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_permission_logged_user(self):
+        """Permission granted: user is logged in."""
+        self.assertFalse(self.artifact.workspace.public)
+
+        username = "testuser"
+        password = "testpassword"
+
+        self.user = get_user_model().objects.create_user(
+            username=username, password=password
+        )
+
+        self.client.login(username=username, password=password)
+
+        response = self.client.get(
+            reverse(
+                "download_artifacts:artifact",
+                kwargs={
+                    "artifact_id": self.artifact.id,
+                },
+            )
+        )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -2365,6 +2428,20 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 class ValidatePermissionsMixinTests(TestCase):
     """Tests for ValidatePermissionsMixin."""
 
+    class AllowedPermission:
+        """Class that has_permission() return True."""
+
+        def has_permission(self, request, view):  # noqa: U100
+            """Return True."""
+            return True
+
+    class DeniedPermission:
+        """Class that has_permission() return True."""
+
+        def has_permission(self, request, view):  # noqa: U100
+            """Return False."""
+            return False
+
     def setUp(self):
         """Set up test objects."""
         self.permissions_mixin = ValidatePermissionsMixin()
@@ -2377,26 +2454,24 @@ class ValidatePermissionsMixinTests(TestCase):
 
     def test_raise_permission_denied(self):
         """Raise PermissionDenied: permission is denied."""
-
-        class DeniedPermission:
-            def has_permission(self, request, view):  # noqa: U100
-                return False
-
-        self.permissions_mixin.permission_classes.append(DeniedPermission)
+        self.permissions_mixin.permission_classes.append(self.DeniedPermission)
 
         with self.assertRaises(PermissionDenied):
             self.permissions_mixin.check_permissions()
 
     def test_permission_allowed(self):
         """Do not raise PermissionDenied: permissions is not denied."""
-
-        class AllowedPermission:
-            def has_permission(self, request, view):  # noqa: U100
-                return True
-
-        self.permissions_mixin.permission_classes.append(AllowedPermission)
-
+        self.permissions_mixin.permission_classes.append(self.AllowedPermission)
         self.permissions_mixin.check_permissions()
+
+    def test_permission_denied_message(self):
+        """The message is included in the exception."""
+        message = "Cannot browse artifact"
+        self.permissions_mixin.permission_classes.append(self.DeniedPermission)
+        self.permissions_mixin.permission_denied_message = message
+
+        with self.assertRaisesRegex(PermissionDenied, message):
+            self.permissions_mixin.check_permissions()
 
 
 class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):

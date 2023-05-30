@@ -5,12 +5,14 @@
     <p>If you see this page, the debusine-server is installed.</p>
 
     <p>Documentation is available in the package debusine-doc.</p>
-
-    <p>
+    {% if user.is_authenticated %}
+        You are authenticated as: {{ user.username }}. <a href="{% url "logout" %}">Log out</a>.
+    {% else %}
+        <p><a href="{% url "login" %}">Log in</a> to browse artifacts in a private workspace.</p>
+    {% endif %}
     <ul>
         <li><a href="{% url "workspaces:list" %}">List of workspaces</a></li>
         <li><a href="{% url "work-requests:list" %}">List of work requests</a>
         </li>
     </ul>
-    </p>
 {% endblock %}

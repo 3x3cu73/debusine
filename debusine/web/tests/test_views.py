@@ -14,9 +14,11 @@ from django.urls import reverse
 
 from rest_framework import status
 
+from debusine.db.models import User
 
-class WebViewTests(TestCase):
-    """Tests for the RegisterView class."""
+
+class HomepageViewTests(TestCase):
+    """Tests for the Homepage class."""
 
     def test_slash(self):
         """
@@ -32,3 +34,50 @@ class WebViewTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "Welcome to debusine-server")
+
+        login_url = reverse("login")
+
+        expected_text = (
+            f'<a href="{login_url}">Log in</a> to '
+            f'browse artifacts in a private workspace.'
+        )
+
+        self.assertContains(response, expected_text)
+
+    def test_homepage_logged_in(self):
+        """User is logged in: contains "You are authenticated as: username"."""
+        username = "testuser"
+        password = "testpassword"
+
+        User.objects.create_user(username=username, password=password)
+
+        self.client.login(username=username, password=password)
+        response = self.client.get(reverse("homepage"))
+
+        logged_out_url = reverse("logout")
+
+        expected_text = (
+            f'You are authenticated as: {username}. '
+            f'<a href="{logged_out_url}">Log out</a>.'
+        )
+        self.assertContains(response, expected_text)
+
+
+class LoginViewTests(TestCase):
+    """Tests for the LoginView class."""
+
+    def test_successful_login(self):
+        """Successful login redirect to the homepage with authenticated user."""
+        username = "testuser"
+        password = "testpassword"
+
+        User.objects.create_user(username=username, password=password)
+
+        response = self.client.post(
+            reverse("login"), data={"username": username, "password": password}
+        )
+
+        self.assertRedirects(
+            response, reverse("homepage"), status_code=status.HTTP_302_FOUND
+        )
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
