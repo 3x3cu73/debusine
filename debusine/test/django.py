@@ -25,6 +25,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileStore,
     Token,
+    User,
     WorkRequest,
     Workspace,
     default_workspace,
@@ -46,9 +47,25 @@ class _DatabaseHelpersMixin:
     """
 
     @staticmethod
-    def create_token_enabled():
-        """Return an enabled Token."""
-        token = Token.objects.create()
+    def create_token_enabled(with_user: bool = False, **kwargs):
+        """
+        Return an enabled Token.
+
+        :param with_user: if True it assigns a User to this token.
+        """
+        if "enabled" in kwargs:
+            raise ValueError('"enabled" cannot be set in create_token_enabled')
+
+        if with_user:
+            user = User.objects.first()
+            if user is None:
+                user = User.objects.create_user(
+                    username="usertest", password="userpassword"
+                )
+
+            kwargs["user"] = user
+
+        token = Token.objects.create(**kwargs)
         token.enable()
         return token
 
@@ -153,10 +170,10 @@ class _DatabaseHelpersMixin:
 
         return artifact, files_contents
 
-    @staticmethod
-    def create_work_request(**kwargs) -> WorkRequest:
+    @classmethod
+    def create_work_request(cls, **kwargs) -> WorkRequest:
         """
-        Return a new instance of WorkSpace.
+        Return a new instance of WorkRequest.
 
         Use kwargs to override defaults.
         """
@@ -176,7 +193,8 @@ class _DatabaseHelpersMixin:
 
         defaults = {"workspace": workspace}
         if "created_by" not in kwargs:
-            defaults["created_by"] = Token.objects.create()
+            token = cls.create_token_enabled(with_user=True)
+            defaults["created_by"] = token.user
 
         defaults.update(kwargs)
 

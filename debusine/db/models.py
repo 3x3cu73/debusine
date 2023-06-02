@@ -395,7 +395,7 @@ class WorkRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
-    created_by = models.ForeignKey(Token, on_delete=models.PROTECT)
+    created_by = models.ForeignKey("User", on_delete=models.PROTECT)
     status = models.CharField(
         max_length=9,
         choices=Statuses.choices,

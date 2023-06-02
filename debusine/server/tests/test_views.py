@@ -49,6 +49,7 @@ from debusine.db.models import (
     FileStore,
     FileUpload,
     Token,
+    User,
     WorkRequest,
     Worker,
     Workspace,
@@ -64,7 +65,9 @@ from debusine.server.views import (
     ArtifactInPublicWorkspace,
     DownloadPathView,
     GetNextWorkRequestView,
+    IsGet,
     IsTokenAuthenticated,
+    IsTokenUserAuthenticated,
     IsUserAuthenticated,
     IsWorkerAuthenticated,
     UpdateWorkRequestAsCompletedView,
@@ -72,7 +75,6 @@ from debusine.server.views import (
     UploadFileView,
     ValidatePermissionsMixin,
     WorkRequestListView,
-    WorkRequestView,
 )
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
@@ -179,7 +181,7 @@ class WorkRequestMixin:
                 'result': work_request.result,
                 'artifacts': artifact_ids,
                 'workspace': DEFAULT_WORKSPACE_NAME,
-                'created_by': work_request.created_by.key,
+                'created_by': work_request.created_by.id,
             },
         )
 
@@ -350,9 +352,11 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         self.work_request_01.save()
 
         # This token would be used by a debusine client using the API
-        self.token = self.create_token_enabled()
+        self.token = self.create_token_enabled(with_user=True)
 
-    def post_work_request_create(self, work_request_serialized) -> Response:
+    def post_work_request_create(
+        self, work_request_serialized: dict
+    ) -> Response:
         """Post work_request to the endpoint api:work-request-create."""
         response = self.client.post(
             reverse('api:work-request-create'),
@@ -363,12 +367,39 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
         return response
 
-    def test_check_permissions(self):
-        """Only authenticated requests are processed by the view."""
-        self.assertIn(
-            IsTokenAuthenticated,
-            WorkRequestView.permission_classes,
+    def test_check_permissions_get_token_must_be_enabled(self):
+        """An enabled token is needed to request a WorkRequest."""
+        token = self.create_token_enabled()
+        token.disable()
+        token.save()
+
+        response = self.client.get(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            HTTP_TOKEN=token,
         )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_check_permissions_post_token_must_have_user_associated(self):
+        """The token must have a user associated for creating a WorkRequest."""
+        token = self.create_token_enabled()
+
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "task_data": {"foo": "bar"},
+        }
+
+        response = self.client.post(
+            reverse('api:work-request-create'),
+            data=work_request_serialized,
+            HTTP_TOKEN=token.key,
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_get_work_request_success(self):
         """Return HTTP 200 and the correct information for the WorkRequest."""
@@ -1011,13 +1042,6 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertResponseProblem(response, "Cannot deserialize artifact")
 
-    def test_check_permissions(self):
-        """Only authenticated requests are processed by the view."""
-        self.assertIn(
-            IsTokenAuthenticated,
-            WorkRequestView.permission_classes,
-        )
-
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_get_information(self):
         """Get information for the artifact."""
@@ -1157,6 +1181,60 @@ class IsTokenAuthenticatedTests(TestHelpersMixin, TestCase):
         )
 
 
+class IsTokenUserAuthenticatedTests(TestHelpersMixin, TestCase):
+    """Tests for IsTokenUserAuthenticated class."""
+
+    def setUp(self):
+        """Set up test."""
+        self.is_token_user_authenticated = IsTokenUserAuthenticated()
+        self.request = HttpRequest()
+
+    def test_request_without_a_token(self):
+        """Request without Token header: no permission."""
+        self.assertFalse(
+            self.is_token_user_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_disabled_token(self):
+        """Request with a Token header that is disabled: permission denied."""
+        token = Token.objects.create()
+        self.assertFalse(token.enabled)
+
+        self.request.META["HTTP_TOKEN"] = token.key
+        self.assertFalse(
+            self.is_token_user_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_non_existing_token(self):
+        """Request with a Token header that is not found: permission denied."""
+        self.request.META["HTTP_TOKEN"] = "something-does-not-exist"
+        self.assertFalse(
+            self.is_token_user_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_enabled_token_without_user(self):
+        """Request with a Token that does not have a user: permission denied."""
+        token = self.create_token_enabled()
+        self.request.META["HTTP_TOKEN"] = token.key
+        self.assertFalse(
+            self.is_token_user_authenticated.has_permission(self.request, None)
+        )
+
+    def test_request_enabled_token_with_user(self):
+        """Request with a Token that does have a user: permission granted.."""
+        token = self.create_token_enabled()
+        user = User.objects.create_user(
+            username="testuser", password="testpassword"
+        )
+        token.user = user
+        token.save()
+
+        self.request.META["HTTP_TOKEN"] = token.key
+        self.assertTrue(
+            self.is_token_user_authenticated.has_permission(self.request, None)
+        )
+
+
 class IsUserAuthenticatedTests(TestHelpersMixin, TestCase):
     """Tests for IsUserAuthenticated class."""
 
@@ -1186,6 +1264,27 @@ class IsUserAuthenticatedTests(TestHelpersMixin, TestCase):
         self.assertTrue(
             self.is_user_authenticated.has_permission(self.http_request, None)
         )
+
+
+class IsGetTests(TestCase):
+    """Tests for IsGet."""
+
+    def setUp(self):
+        """Set up tests."""
+        self.is_get = IsGet()
+        self.http_request = HttpRequest()
+
+    def test_request_is_get(self):
+        """Request method is GET. Return True."""
+        self.http_request.method = "GET"
+
+        self.assertTrue(self.is_get.has_permission(self.http_request, None))
+
+    def test_request_is_post(self):
+        """Request method is POST. Return False."""
+        self.http_request.method = "POST"
+
+        self.assertFalse(self.is_get.has_permission(self.http_request, None))
 
 
 class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):

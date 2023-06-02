@@ -18,7 +18,6 @@ from rest_framework.request import Request
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    Token,
     WorkRequest,
     Workspace,
 )
@@ -30,9 +29,6 @@ class WorkRequestSerializer(serializers.ModelSerializer):
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
     workspace = serializers.SlugRelatedField(
         queryset=Workspace.objects.all(), slug_field="name"
-    )
-    created_by = serializers.SlugRelatedField(
-        queryset=Token.objects.all(), slug_field="key"
     )
 
     def __init__(self, *args, **kwargs):

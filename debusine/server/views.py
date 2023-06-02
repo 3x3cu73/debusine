@@ -111,7 +111,7 @@ class IsTokenAuthenticated(BasePermission):
     """Allow access to requests with a valid token."""
 
     @lru_cache(1)
-    def token(self, request):
+    def token(self, request) -> Optional[Token]:
         """Return the token or None (if no token header or not found in DB)."""
         token_key = request.headers.get('token')
 
@@ -122,11 +122,25 @@ class IsTokenAuthenticated(BasePermission):
 
         return token
 
+    @staticmethod
+    def _enabled_token(token: Optional[Token]) -> bool:
+        return token is not None and token.enabled
+
     def has_permission(self, request, view):  # noqa: U100
         """Return True if the request is authenticated with a Token."""
         token = self.token(request)
 
-        return token is not None and token.enabled
+        return self._enabled_token(token)
+
+
+class IsTokenUserAuthenticated(IsTokenAuthenticated):
+    """Allow access if the request has an enabled Token with associated user."""
+
+    def has_permission(self, request, view):  # noqa: U100
+        """Return True if valid token has a User assigned."""
+        token = self.token(request)
+
+        return self._enabled_token(token) and token.user is not None
 
 
 class IsUserAuthenticated(BasePermission):
@@ -155,6 +169,14 @@ class IsWorkerAuthenticated(IsTokenAuthenticated):
             return False
 
         return True
+
+
+class IsGet(BasePermission):
+    """Allow access if the request's method is GET."""
+
+    def has_permission(self, request, view):  # noqa: U100
+        """Return True if request.method == "GET"."""
+        return request.method == "GET"
 
 
 class RegisterView(views.APIView):
@@ -212,7 +234,9 @@ class GetNextWorkRequestView(views.APIView):
 class WorkRequestView(views.APIView):
     """View used by the debusine client to get information of a WorkRequest."""
 
-    permission_classes = [IsTokenAuthenticated]
+    permission_classes = [
+        IsTokenUserAuthenticated | IsTokenAuthenticated & IsGet
+    ]
 
     def get(self, request, work_request_id: int):  # noqa: U100
         """Return status information for WorkRequest or not found."""
@@ -239,7 +263,7 @@ class WorkRequestView(views.APIView):
 
         token = Token.objects.get(key=request.headers["token"])
 
-        data["created_by"] = token
+        data["created_by"] = token.user.id
         work_request_deserialized = WorkRequestSerializer(
             data=data,
             only_fields=['task_name', 'task_data', 'workspace', 'created_by'],

@@ -29,6 +29,7 @@ from debusine.db.models import (
     ArtifactRelation,
     FileStore,
     Token,
+    User,
     WorkRequest,
     default_workspace,
 )
@@ -475,12 +476,50 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         self.assertIsInstance(work_request, WorkRequest)
         self.assertEqual(work_request.workspace, default_workspace())
 
-    def test_create_work_request_use_created_by_token(self):
+    def test_create_work_request_use_created_by_user(self):
         """Test create_work_request use created_by Token."""
-        token = Token.objects.create()
-        work_request = self.create_work_request(created_by=token)
+        user = User.objects.create_user(
+            username="testuser", password="testpassword"
+        )
+        work_request = self.create_work_request(created_by=user)
         work_request.refresh_from_db()
-        self.assertEqual(work_request.created_by, token)
+        self.assertEqual(work_request.created_by, user)
+
+    def test_create_token_enabled(self):
+        """Test create token enabled."""
+        comment = "A test"
+        token = self.create_token_enabled(comment=comment)
+
+        token.refresh_from_db()
+        self.assertEqual(token.comment, comment)
+        self.assertIsNone(token.user)
+        self.assertIsInstance(token, Token)
+
+    def test_create_token_enabled_disabled(self):
+        """Test create token enabled raise ValueError."""
+        with self.assertRaisesRegex(
+            ValueError, '"enabled" cannot be set in create_token_enabled'
+        ):
+            self.create_token_enabled(enabled=False)
+
+    def test_create_token_with_user(self):
+        """Test create token with a new user associated."""
+        token = self.create_token_enabled(with_user=True)
+        token.refresh_from_db()
+        self.assertIsInstance(token.user, User)
+
+    def test_create_token_existing_user(self):
+        """Test create_token_enabled with_user use the existing user."""
+        user = User.objects.create_user(
+            username="usertest", password="userpassword"
+        )
+        self.assertEqual(User.objects.count(), 1)
+
+        token = self.create_token_enabled(with_user=True)
+        token.refresh_from_db()
+        self.assertEqual(token.user, user)
+
+        self.assertEqual(User.objects.count(), 1)
 
     @staticmethod
     def _process_json_response(response):

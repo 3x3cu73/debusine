@@ -15,7 +15,7 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from rest_framework.exceptions import ErrorDetail
 
-from debusine.db.models import File, Token, WorkRequest, Worker
+from debusine.db.models import File, WorkRequest, Worker
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.serializers import (
     ArtifactSerializer,
@@ -33,9 +33,11 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Initialize test."""
-        self.token = Token.objects.create()
+        self.token = self.create_token_enabled(with_user=True)
 
-        worker = Worker.objects.create_with_fqdn('worker.lan', self.token)
+        worker = Worker.objects.create_with_fqdn(
+            'worker.lan', self.create_token_enabled()
+        )
 
         self.work_request = self.create_work_request(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
@@ -45,6 +47,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             worker=worker,
             task_name='sbuild',
             task_data={'arch': 'x64'},
+            created_by=self.token.user,
         )
 
         self.work_request_serializer = WorkRequestSerializer(self.work_request)
@@ -101,7 +104,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'unwanted_field': 'for testing',
             'unwanted_field2': 'for testing',
             'workspace': self.workspace.name,
-            'created_by': self.token.key,
+            'created_by': self.token.user.id,
         }
         errors = {
             'non_field_errors': [
@@ -124,7 +127,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
             'workspace': self.workspace.name,
-            'created_by': self.token.key,
+            'created_by': self.token.user.id,
         }
         self.assert_is_valid(
             data, ['task_name', 'task_data', 'workspace', 'created_by'], True
@@ -135,7 +138,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
         data = {
             'task_name': 'sbuild',
             'workspace': self.workspace.name,
-            'created_by': self.token.key,
+            'created_by': self.token.user.id,
         }
         self.assert_is_valid(data, None, True)
 
