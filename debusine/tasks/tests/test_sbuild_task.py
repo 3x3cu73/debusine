@@ -14,8 +14,6 @@ from typing import Optional, Tuple
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
-import debian.deb822 as deb822
-
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
@@ -24,12 +22,11 @@ from debusine.client.local_artifact import (
     ValidationFailedLog,
 )
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, sbuild_utils
 from debusine.tasks._task_mixins import FetchBuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import create_artifact_response
-from debusine.utils import calculate_hash
 
 
 class SbuildTaskTests(TestHelpersMixin, TestCase):
@@ -253,7 +250,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.mock_cmdline(cmdline)
 
         temporary_directory = self.patch_temporary_directory()
-        self.write_dsc_file(temporary_directory / "hello.dsc")
+        self.write_dsc_example_file(temporary_directory / "hello.dsc")
         (temporary_directory / "log.build").write_text("log file")
 
         self.patch_sbuild_upload_artifacts()
@@ -441,7 +438,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         debusine_mock = self.patch_sbuild_debusine()
 
         # Add log.build file: the PackageBuildLog is created
-        dsc = self.write_dsc_file(temp_directory / "hello.dsc")
+        dsc = self.write_dsc_example_file(temp_directory / "hello.dsc")
         (log_file := temp_directory / "log.build").write_text("log file")
 
         # Add .changes file: ChangesFileForBinaryUpload is created
@@ -481,7 +478,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         debusine_mock = self.patch_sbuild_debusine()
 
         # Add log.build file
-        dsc = self.write_dsc_file(temp_directory / "hello.dsc")
+        dsc = self.write_dsc_example_file(temp_directory / "hello.dsc")
         (log_file := temp_directory / "log.build").write_text("log file")
 
         self.task.work_request = 5
@@ -513,7 +510,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         debusine_mock = self.patch_sbuild_debusine()
 
         # Add log.build file: the PackageBuildLog is created
-        dsc_data = self.write_dsc_file(build_directory / "hello.dsc")
+        dsc_data = self.write_dsc_example_file(build_directory / "hello.dsc")
 
         (build_file := build_directory / "file.build").write_text("the build")
 
@@ -679,7 +676,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         temp_directory = self.create_temporary_directory()
 
         # Add log.build file
-        self.write_dsc_file(temp_directory / "hello.dsc")
+        self.write_dsc_example_file(temp_directory / "hello.dsc")
 
         self.task._source_artifact_id = 8
 
@@ -711,7 +708,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.task._dsc_file = dsc_file
 
-        dsc_data = self.write_dsc_file(dsc_file)
+        dsc_data = self.write_dsc_example_file(dsc_file)
 
         upload_package_build_log_mocked = self.patch_upload_package_build_log()
 
@@ -775,7 +772,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         # Add log.build file: the PackageBuildLog is uploaded
         dsc_file = temp_directory / "hello.dsc"
 
-        dsc_data = self.write_dsc_file(dsc_file)
+        dsc_data = self.write_dsc_example_file(dsc_file)
 
         (log_file := temp_directory / "log.build").write_text("the log file")
 
@@ -818,7 +815,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             call(
                 Sbuild._create_binary_package_local_artifact(
                     temp_directory,
-                    dsc=self.task._read_dsc(dsc_file),
+                    dsc=sbuild_utils.read_dsc(dsc_file),
                     suffixes=[".deb", ".udeb"],
                 ),
                 workspace=workspace,
@@ -961,7 +958,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         dsc_file = temp_directory / "file.dsc"
 
-        self.write_dsc_file(dsc_file)
+        self.write_dsc_example_file(dsc_file)
 
         for architecture in create_debs_for_architectures:
             self.create_deb_udeb_files(
@@ -972,7 +969,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             self.configuration(host_architecture, build_components)
         )
 
-        dsc = self.task._read_dsc(dsc_file)
+        dsc = sbuild_utils.read_dsc(dsc_file)
 
         debusine_mock = self.patch_sbuild_debusine()
 
@@ -1117,151 +1114,6 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             remote_artifact_id, source_artifact_id, "relates-to"
         )
 
-    def test_check_build_consistency_no_errors(self):
-        """check_build_consistency() return an empty list: no errors."""
-        sbuild_directory = self.create_temporary_directory()
-
-        (file1 := sbuild_directory / "file1.deb").write_text("First file")
-        (file2 := sbuild_directory / "file2.deb").write_text("Second file")
-
-        # build_file does not cause any error
-        (
-            build_file := sbuild_directory
-            / "hello_2.10-2_amd64-2023-05-08T10:04:40Z.build"
-        ).write_text("the build file")
-
-        # build_directory does not cause any error
-        (sbuild_directory / "hello_2.10-2_amd64.build").symlink_to(build_file)
-
-        changes_file = sbuild_directory / "hello.changes"
-
-        (sbuild_directory / "hello.dsc").write_text("")
-
-        # File named Sbuild._CONFIG_FOR_BUILD_LOG_NAME is ignored
-        # by Sbuild.check_build_consistency (the file can exist and is not
-        # expected to be in the hello.changes file)
-        (sbuild_directory / Sbuild._CONFIG_FOR_BUILD_LOG_NAME).write_text("t")
-
-        self.write_changes_file(changes_file, [file1, file2])
-
-        self.assertTrue(Sbuild.check_build_consistency(sbuild_directory))
-
-        self.assertFalse(
-            (sbuild_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).exists()
-        )
-
-    def test_check_build_consistency_missing_file(self):
-        """check_build_consistency() return an error: one file is missing."""
-        sbuild_directory = self.create_temporary_directory()
-
-        (file1 := sbuild_directory / "file1.deb").write_text("First file")
-        (file2 := sbuild_directory / "file2.deb").write_text("Second file")
-
-        changes_file = sbuild_directory / "hello.changes"
-
-        self.write_changes_file(changes_file, [file1, file2])
-
-        file2.unlink()
-
-        self.assertFalse(Sbuild.check_build_consistency(sbuild_directory))
-
-        self.assertEqual(
-            (sbuild_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).read_text(),
-            f'File in .changes does not exist: "{file2.name}"',
-        )
-
-    def test_check_build_consistency_invalid_hash(self):
-        """check_build_consistency() return an error: invalid hash."""
-        sbuild_directory = self.create_temporary_directory()
-
-        (file := sbuild_directory / "file1.deb").write_text("First file")
-        expected_size = file.stat().st_size
-        expected_sha256 = calculate_hash(file, "sha256").hex()
-        expected_sha1 = calculate_hash(file, "sha1").hex()
-        expected_md5 = calculate_hash(file, "md5").hex()
-
-        changes_file = sbuild_directory / "hello.changes"
-
-        self.write_changes_file(changes_file, [file])
-
-        file.write_text("Something else")
-
-        actual_size = file.stat().st_size
-        actual_sha256 = calculate_hash(file, "sha256").hex()
-        actual_sha1 = calculate_hash(file, "sha1").hex()
-        actual_md5 = calculate_hash(file, "md5").hex()
-
-        def format_error(
-            hash_algo: str,
-            filename: str,
-            expected_hash: str,
-            actual_hash: str,
-            expected_size: int,
-            actual_size: int,
-        ):
-            return (
-                f'{hash_algo} for file {filename} does not match: '
-                f'expected: {expected_hash} actual: {actual_hash}. '
-                f'Size expected: {expected_size} actual: {actual_size}'
-            )
-
-        self.assertFalse(Sbuild.check_build_consistency(sbuild_directory))
-
-        expected_errors = "\n".join(
-            sorted(
-                [
-                    format_error(
-                        "sha256",
-                        file.name,
-                        expected_sha256,
-                        actual_sha256,
-                        expected_size,
-                        actual_size,
-                    ),
-                    format_error(
-                        "sha1",
-                        file.name,
-                        expected_sha1,
-                        actual_sha1,
-                        expected_size,
-                        actual_size,
-                    ),
-                    format_error(
-                        "md5",
-                        file.name,
-                        expected_md5,
-                        actual_md5,
-                        expected_size,
-                        actual_size,
-                    ),
-                ]
-            )
-        )
-
-        self.assertEqual(
-            (sbuild_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).read_text(),
-            expected_errors,
-        )
-
-    def test_check_build_consistency_extra_file(self):
-        """check_build_consistency() return an error: extra file."""
-        build_directory = self.create_temporary_directory()
-        changes_file = build_directory / "file.changes"
-
-        (file1 := build_directory / "file1.deb").write_text("First file")
-
-        self.write_changes_file(changes_file, [file1])
-
-        (file2 := build_directory / "file2.deb").write_text("Second file")
-
-        self.assertFalse(Sbuild.check_build_consistency(build_directory))
-
-        self.assertEqual(
-            (build_directory / Sbuild._VALIDATION_ERRORS_LOG_NAME).read_text(),
-            f"Files in directory not referenced "
-            f"in .changes: [\'{str(file2)}\']",
-        )
-
     def setup_upload_validation_errors_file_test(
         self, *, source_artifact_id: Optional[int]
     ) -> Tuple[Path, MagicMock]:
@@ -1376,23 +1228,6 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             work_request=work_request,
         )
         debusine_mocked.relation_create.assert_not_called()
-
-    def test_read_dsc_file(self):
-        """_read_dsc return a deb822.Dsc object: it was a valid Dsc file."""
-        dsc_file = self.create_temporary_file()
-        self.write_dsc_file(dsc_file)
-
-        dsc = Sbuild._read_dsc(dsc_file)
-
-        self.assertIsInstance(dsc, deb822.Dsc)
-
-    def test_read_dsc_file_invalid(self):
-        """_read_dsc return None: it was a not a valid Dsc file."""
-        dsc_file = self.create_temporary_file(contents=b"invalid dsc file")
-
-        dsc = Sbuild._read_dsc(dsc_file)
-
-        self.assertIsNone(dsc)
 
 
 class BuildUploadMixinTests(TestCase):

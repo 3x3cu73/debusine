@@ -264,8 +264,8 @@ class _BaseTestHelpersMixin:
             self.assertNotIn("detail", data, '"detail" is in the response')
 
     @staticmethod
-    def write_dsc_file(path: Path) -> dict[str, str]:
-        """Write a DSC file into file."""
+    def write_dsc_example_file(path: Path) -> dict[str, str]:
+        """Write a DSC file into file. Files in .dsc are not created."""
         metadata = {
             "source": "hello",
             "version": "2.10-2",
@@ -306,8 +306,16 @@ class _BaseTestHelpersMixin:
 
         return deb822dict_to_dict(dsc)
 
+    @classmethod
+    def write_dsc_file(cls, path: Path, files: list[Path]) -> dict:
+        return cls.write_deb822_file(deb822.Dsc, path, files)
+
+    @classmethod
+    def write_changes_file(cls, path: Path, files: list[Path]) -> dict:
+        return cls.write_deb822_file(deb822.Changes, path, files)
+
     @staticmethod
-    def write_changes_file(path: Path, files: list[Path]):
+    def write_deb822_file(file_type, path: Path, files: list[Path]) -> dict:
         """Write changes file with files information."""
         sha1_lines: list[str] = []
         sha256_lines: list[str] = []
@@ -322,7 +330,12 @@ class _BaseTestHelpersMixin:
 
             sha1_lines.append(f" {sha1} {size} {name}")
             sha256_lines.append(f" {sha256} {size} {name}")
-            files_lines.append(f" {md5} {size} devel optional {name}")
+            if file_type == deb822.Dsc:
+                files_lines.append(f" {md5} {size} {name}")
+            elif file_type == deb822.Changes:  # pragma: no cover
+                files_lines.append(f" {md5} {size} devel optional {name}")
+            else:
+                raise NotImplementedError()  # pragma: no cover
 
         sha1_section = "\n".join(sha1_lines)
         sha256_section = "\n".join(sha256_lines)
@@ -349,9 +362,7 @@ class _BaseTestHelpersMixin:
 
         path.write_text(changes_contents)
 
-        changes = deb822.Changes(path.read_bytes())
-
-        return deb822dict_to_dict(changes)
+        return deb822dict_to_dict(file_type(path.read_bytes()))
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

@@ -10,7 +10,7 @@ debusine_client_config_directory=~/.config/debusine/client
 mkdir --parents "$debusine_client_config_directory"
 
 user="test-user"
-sudo -u debusine-server debusine-admin create_user "$user" email@example.com
+sudo -u debusine-server debusine-admin create_user "$user" email@example.com > /dev/null
 token_client=$(sudo -u debusine-server debusine-admin create_token "$user")
 
 cat << EOF > "$debusine_client_config_directory/config.ini"

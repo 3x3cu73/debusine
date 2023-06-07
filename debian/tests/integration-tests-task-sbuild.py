@@ -97,7 +97,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         # The worker should get the new work request and start executing it
         self.assertTrue(
-            Client.wait_for_work_request(work_request_id, 'status', 'completed')
+            Client.wait_for_work_request(work_request_id, "result", "success")
         )
 
         sbuild_changes_absolute_path = self.search_file_in_tmp(
@@ -177,7 +177,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         # The worker should get the new work request and start executing it
         self.assertTrue(
-            Client.wait_for_work_request(work_request_id, "status", "completed")
+            Client.wait_for_work_request(work_request_id, "result", "success")
         )
 
         # The output must be "success"

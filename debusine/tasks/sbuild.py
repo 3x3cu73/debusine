@@ -28,15 +28,17 @@ from debusine.client.local_artifact import (
     ValidationFailedLog,
 )
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import Task, TaskConfigError
+from debusine.tasks import Task, TaskConfigError, sbuild_utils
 from debusine.tasks._task_mixins import (
     FetchBuildUploadMixin,
     TaskRunCommandMixin,
 )
-from debusine.utils import calculate_hash
+from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 
 
-class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
+class Sbuild(
+    FetchBuildUploadMixin, TaskRunCommandMixin, SbuildValidatorMixin, Task
+):
     """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1
@@ -243,24 +245,6 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
 
         return super().execute()
 
-    @staticmethod
-    def _read_changes(build_directory: Path) -> deb822.Changes:
-        changes_path = utils.find_file_suffixes(build_directory, [".changes"])
-
-        with open(changes_path) as changes_file:
-            changes = deb822.Changes(changes_file)
-            return changes
-
-    @staticmethod
-    def _read_dsc(dsc_path: Path) -> Optional[deb822.Dsc]:
-        with open(dsc_path) as dsc_file:
-            dsc = deb822.Dsc(dsc_file)
-
-            if "source" in dsc and "version" in dsc:
-                # At least "source" and "version" must exist to be a valid
-                # dsc file in the context of Sbuild task.
-                return dsc
-
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
     ) -> RemoteArtifact:
@@ -447,109 +431,6 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
             "relates-to",
         )
 
-    @classmethod
-    def check_build_consistency(cls, build_directory: Path) -> bool:
-        """
-        Validate build_directory.
-
-        Verify that no unexpected files in the directory, all the files
-        in .changes exist in the directory and have the correct hash, etc.
-
-        If there are any error: write it to the file
-        build_directory / self._VALIDATION_ERRORS_LOG_NAME
-
-        :return: True if checks passed, False otherwise
-
-        """
-        errors = set()
-
-        changes = cls._read_changes(build_directory)
-
-        # Reading the .changes file: hash algorithm to section
-        hash_algorithm_to_section = {
-            "sha1": "Checksums-Sha1",
-            "sha256": "Checksums-Sha256",
-            "md5": "Files",
-        }
-        # Each algorithm has a different field name when reading from
-        # the .changes file
-        hash_algorithm_to_field = {
-            "sha1": "sha1",
-            "sha256": "sha256",
-            "md5": "md5sum",
-        }
-
-        files_in_directory: set[Path] = set(build_directory.glob("*"))
-
-        # The file cls._CONFIG_FOR_BUILD_LOG_NAME might exist but is not
-        # expected in the .changes file: remove it from
-        # files_in_directory
-        try:
-            files_in_directory.remove(
-                build_directory / cls._CONFIG_FOR_BUILD_LOG_NAME
-            )
-        except KeyError:
-            pass
-
-        # Files ending in .changes or .build: exist in the directory
-        # but are not taken in account for the checks: remove them from
-        # files_in_directory
-        for file in utils.find_files_suffixes(
-            build_directory,
-            [".dsc", ".changes", ".build"],
-            include_symlinks=True,
-        ):
-            files_in_directory.remove(file)
-
-        # It checks the file hashes for the given algorithms
-        for hash_algorithm in ["sha1", "sha256", "md5"]:
-            section_name = hash_algorithm_to_section[hash_algorithm]
-
-            for file_in_changes in changes[section_name]:
-                file = build_directory / file_in_changes["name"]
-
-                if not file.is_file():
-                    errors.add(
-                        f'File in .changes does not exist: "{file.name}"'
-                    )
-                    continue
-
-                field_name = hash_algorithm_to_field[hash_algorithm]
-                expected_hash = file_in_changes[field_name]
-                actual_hash = calculate_hash(file, hash_algorithm).hex()
-
-                if expected_hash != actual_hash:
-                    expected_size = file_in_changes["size"]
-                    actual_size = file.stat().st_size
-                    errors.add(
-                        f"{hash_algorithm} "
-                        f"for file {file.name} does not match: "
-                        f"expected: {expected_hash} actual: {actual_hash}. "
-                        f"Size expected: {expected_size} actual: {actual_size}"
-                    )
-
-                if file in files_in_directory:
-                    files_in_directory.remove(file)
-
-        # Check that no unexpected files exist in the directory
-        # but not listed in the .changes file
-        if len(files_in_directory) > 0:
-            files_in_directory_str = map(str, sorted(files_in_directory))
-            files_in_directory_str = list(files_in_directory_str)
-
-            errors.add(
-                f"Files in directory not referenced "
-                f"in .changes: {files_in_directory_str}"
-            )
-
-        if len(errors) > 0:
-            errors = "\n".join(sorted(errors))
-            (build_directory / cls._VALIDATION_ERRORS_LOG_NAME).write_text(
-                errors
-            )
-
-        return len(errors) == 0
-
     def _upload_validation_errors_file(self, build_directory: Path):
         log_file = build_directory / self._VALIDATION_ERRORS_LOG_NAME
         if not log_file.exists():
@@ -584,11 +465,9 @@ class Sbuild(FetchBuildUploadMixin, TaskRunCommandMixin, Task):
         # Upload the validation errors file (if it exists)
         self._upload_validation_errors_file(build_directory)
 
-        self._dsc_file = self._dsc_file or utils.find_file_suffixes(
-            build_directory, [".dsc"]
-        )
+        dsc_file = sbuild_utils.find_dsc(self._dsc_file, build_directory)
 
-        dsc = self._read_dsc(self._dsc_file) if self._dsc_file else None
+        dsc = sbuild_utils.read_dsc(dsc_file)
 
         if dsc is not None:
             # Upload the .build file (PackageBuildLog)
