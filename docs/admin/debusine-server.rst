@@ -189,3 +189,7 @@ What the package does on installation
 * Installs a systemd service (``debusine-server.service``) that uses Daphne to make the
   Debusine server available on ``/var/lib/debusine/server/daphne.sock``
 * Creates the directories ``/var/log/debusine/server`` and ``/var/lib/debusine-server``
+* Install a systemd timer unit to run monthly ``django-admin monthly_cleanup``.
+  (see it using ``systemctl list-timers``, disable it for the next boot via
+  ``systemctl disable debusine-server-monthly-cleanup.timer`` or stop it now
+  ``systemctl stop debusine-server-monthly-cleanup.timer``).

@@ -1,2 +1,4 @@
+debian/debusine-server-monthly-cleanup.service lib/systemd/system/
+debian/debusine-server-monthly-cleanup.timer lib/systemd/system/
 examples/nginx/snippets/debusine.conf etc/nginx/snippets/
 usr/bin/debusine-admin

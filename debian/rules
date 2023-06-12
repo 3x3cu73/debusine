@@ -43,3 +43,8 @@ override_dh_python3:
 	dh_python3 --package=python3-debusine-server --requires=debusine.egg-info/requires.txt --depends-section=server
 	dh_python3 --package=python3-debusine --requires=debusine.egg-info/requires.txt
 	dh_python3 --no-package=python3-debusine --no-package=python3-debusine-server
+
+override_dh_installsystemd:
+	dh_installsystemd
+	dh_installsystemd --package=debusine-server debusine-server-monthly-cleanup.timer
+	dh_installsystemd --package=debusine-server --no-start debusine-server-monthly-cleanup.service
