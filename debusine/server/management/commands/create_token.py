@@ -20,7 +20,7 @@ class Command(DebusineBaseCommand):
     help = "Create a new, enabled token to be used by a Debusine client"
 
     def add_arguments(self, parser):
-        """Add CLI arguments for the create-token command."""
+        """Add CLI arguments for the create_token command."""
         parser.add_argument(
             "username", help="Username of the user associated to the token"
         )

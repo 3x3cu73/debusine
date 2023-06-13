@@ -20,6 +20,6 @@ class Command(DebusineBaseCommand):
     help = "List all the workers"
 
     def handle(self, *args, **options):
-        """List the tokens."""
+        """List the workers."""
         workers = Worker.objects.all()
         print_workers(self.stdout, workers)

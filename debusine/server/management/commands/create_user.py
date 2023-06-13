@@ -23,7 +23,7 @@ class Command(DebusineBaseCommand):
     help = "Create a new user. Output generated password on the stdout"
 
     def add_arguments(self, parser):
-        """Add CLI arguments for the create-token command."""
+        """Add CLI arguments for the create_user command."""
         parser.add_argument("username", help="Username")
         parser.add_argument("email", help="Email for the user")
 

@@ -19,7 +19,7 @@ from debusine.server.management.utils import print_tokens
 
 
 class Command(DebusineBaseCommand):
-    """Command to aggregate other sub-commands from different applications."""
+    """Command to delete tokens."""
 
     help = (
         "Delete existing tokens. By default it requests confirmation "
@@ -29,7 +29,7 @@ class Command(DebusineBaseCommand):
     input_file = sys.stdin
 
     def add_arguments(self, parser):
-        """Add CLI arguments for the remove-tokens command."""
+        """Add CLI arguments for the remove_tokens command."""
         parser.add_argument(
             '--yes', action='store_true', help='Skips confirmation of deletion'
         )

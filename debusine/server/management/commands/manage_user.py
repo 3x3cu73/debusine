@@ -19,7 +19,7 @@ class Command(DebusineBaseCommand):
     help = "Manage users"
 
     def add_arguments(self, parser):
-        """Add CLI arguments for the create-token command."""
+        """Add CLI arguments for the manage_user command."""
         subparsers = parser.add_subparsers(dest="action")
 
         # change email
