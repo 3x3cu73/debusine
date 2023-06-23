@@ -36,7 +36,7 @@ class TestTask2(Task):
     }
 
 
-class BaseTaskTests(TestCase):
+class TaskTests(TestCase):
     """Unit tests for Task class."""
 
     def setUp(self) -> None:
@@ -62,9 +62,21 @@ class BaseTaskTests(TestCase):
     def test_configure_sets_data_attribute(self):
         """task.data is set with configure."""
         task_data = {"foo": "bar"}
-        self.task.configure(task_data)
+        task_data_notifications = {
+            "notifications": {"on_failure": [{"channel": "deblts-email"}]}
+        }
+
+        self.task.configure({**task_data, **task_data_notifications})
 
         self.assertEqual(self.task.data, task_data)
+
+    def test_configure_task_data_notification_drop(self):
+        """Raise TaskConfigError: "notifications" is not valid."""
+        task_data = {"foo": "bar"}
+        task_data_notification = {"notifications": 10}
+
+        with self.assertRaises(TaskConfigError):
+            self.task.configure({**task_data, **task_data_notification})
 
     def test_configure_fails_with_bad_schema(self):
         """configure() raises TaskConfigError if schema is not respected."""

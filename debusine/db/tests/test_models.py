@@ -28,6 +28,7 @@ from debusine.db.models import (
     FileInStore,
     FileStore,
     FileUpload,
+    NotificationChannel,
     Token,
     WorkRequest,
     Worker,
@@ -1323,3 +1324,65 @@ class ArtifactRelationTests(FileInArtifactTests, TestCase):
             f"{self.artifact_1.id} {ArtifactRelation.Relations.RELATES_TO} "
             f"{self.artifact_2.id}",
         )
+
+
+class NotificationChannelTests(TestCase):
+    """Tests for NotificationChannel class."""
+
+    def setUp(self):
+        """Set up test."""
+        self.email_data = {
+            "from": "sender@debusine",
+            "to": ["recipient@example.com"],
+        }
+
+    def test_create_email(self):
+        """Create email NotificationChannel."""
+        name = "deblts-email"
+        method = NotificationChannel.Methods.EMAIL
+
+        notification_channel = NotificationChannel.objects.create(
+            name=name, method=method, data=self.email_data
+        )
+
+        notification_channel.refresh_from_db()
+
+        self.assertEqual(notification_channel.name, name)
+        self.assertEqual(notification_channel.method, method)
+        self.assertEqual(notification_channel.data, self.email_data)
+
+    def test_create_email_invalid_data(self):
+        """Create email NotificationChannel: invalid data, failure."""
+        with self.assertRaises(ValidationError):
+            NotificationChannel.objects.create(
+                name="deblts-email",
+                method=NotificationChannel.Methods.EMAIL,
+                data={"something": "something"},
+            )
+
+    def test_name_unique(self):
+        """Field name is unique."""
+        name = "deblts-email"
+        NotificationChannel.objects.create(
+            name=name,
+            method=NotificationChannel.Methods.EMAIL,
+            data=self.email_data,
+        )
+
+        with self.assertRaises(ValidationError):
+            NotificationChannel.objects.create(
+                name=name,
+                method=NotificationChannel.Methods.EMAIL,
+                data=self.email_data,
+            )
+
+    def test_str(self):
+        """Assert __str__ return the expected string."""
+        name = "deblts-email"
+        notification_channel = NotificationChannel.objects.create(
+            name=name,
+            method=NotificationChannel.Methods.EMAIL,
+            data=self.email_data,
+        )
+
+        self.assertEqual(str(notification_channel), name)

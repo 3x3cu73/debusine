@@ -161,14 +161,12 @@ class Command(DebusineBaseCommand):
         """Edit the Worker based on the command options."""
         worker_name = options['worker_name']
 
-        try:
-            worker = Worker.objects.get(name=worker_name)
-        except Worker.DoesNotExist:
-            self.stderr.write(
-                f"Error: worker '{worker_name}' is not registered\n"
-                f"Use the command 'list_workers' to list the existing workers"
-            )
-            raise SystemExit(3)
+        error_message = (
+            'Error: worker "{name}" is not registered\n'
+            'Use the command "list_workers" to list the existing workers'
+        )
+
+        worker = self.get_model_or_exit(Worker, error_message, name=worker_name)
 
         worker_editor = WorkerStaticMetadataEditor(
             worker, options['set'], self.stdout, self.stderr

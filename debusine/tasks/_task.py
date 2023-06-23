@@ -19,6 +19,7 @@ all child classes.
 A child class must, at the very least, override the :py:meth:`Task.execute`
 method.
 """
+import copy
 import logging
 from typing import Optional, Type
 
@@ -53,6 +54,24 @@ class Task:
     #: parameter passed to :py:meth:`configure`.
     TASK_DATA_SCHEMA = {}
 
+    _TASK_DATA_NOTIFICATIONS_SCHEMA = {
+        "type": "object",
+        "properties": {
+            "on_failure": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "channel": {"type": "string"},
+                        "data": {"type": "object"},
+                    },
+                },
+                "required": ["channel"],
+            }
+        },
+        "required": ["on_failure"],
+    }
+
     _sub_tasks = {}
 
     def __init_subclass__(cls, **kwargs):
@@ -77,8 +96,10 @@ class Task:
 
     def __init__(self):
         """Initialize the task."""
-        #: Validated task data submitted through :py:meth:`configure`.
+        #: Validated task data submitted through :py:meth:`configure` without
+        # Task generic data (e.g. "notifications")
         self.data = None
+
         #: The name of the task. It is computed by :py:meth:`__init__` by
         #: converting the class name to lowercase.
         self.name = self.__class__.__name__.lower()
@@ -202,6 +223,18 @@ class Task:
         :param dict task_data: The supplied data describing the task.
         :raises TaskConfigError: if the JSON schema is not respected.
         """
+        task_data = copy.deepcopy(task_data)
+        data_notifications = task_data.pop("notifications", None)
+
+        if data_notifications is not None:
+            try:
+                jsonschema.validate(
+                    data_notifications,
+                    self._TASK_DATA_NOTIFICATIONS_SCHEMA,
+                )
+            except jsonschema.ValidationError as exc:
+                raise TaskConfigError(exc.message)
+
         try:
             jsonschema.validate(task_data, self.TASK_DATA_SCHEMA)
         except jsonschema.ValidationError as exc:

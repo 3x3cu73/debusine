@@ -9,9 +9,14 @@
 
 """DebusineBaseCommand extends BaseCommand with extra functionality."""
 import signal
+from typing import Type
 
-from django.core.management import BaseCommand
+from django.core.management import BaseCommand, CommandError
+from django.db import models
 from django.db.utils import DatabaseError
+
+import yaml
+from yaml import YAMLError
 
 
 class DebusineBaseCommand(BaseCommand):
@@ -54,3 +59,28 @@ class DebusineBaseCommand(BaseCommand):
         r"""Write msg + "\n" to self.stdout if self.verbosity > 1."""
         if self.verbosity > 1:
             self.stdout.write(msg)
+
+    def parse_yaml_data(self, data_yaml: str) -> any:
+        """Parse data_yaml. If not valid raise CommandError."""
+        try:
+            data = yaml.safe_load(data_yaml)
+        except YAMLError as err:
+            raise CommandError(f"Error parsing YAML: {err}", returncode=3)
+
+        return data
+
+    def get_model_or_exit(
+        self, model: Type[models.Model], error_message: str, **get_kwargs
+    ) -> models.Model:
+        r"""
+        Get and return model. If DoesNotExist raise CommandError.
+
+        :param error_message: CommandError exception text (uses .format()
+          with \*\*get_kwargs to substitute the variables.
+        :param get_kwargs: used by the model.objects.get() and substitute
+          in the error message.
+        """
+        try:
+            return model.objects.get(**get_kwargs)
+        except model.DoesNotExist:
+            raise CommandError(error_message.format(**get_kwargs), returncode=3)

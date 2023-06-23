@@ -20,6 +20,7 @@ from typing import Optional
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import (
     MaxLengthValidator,
     MinLengthValidator,
@@ -36,6 +37,8 @@ from django.db.models import (
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
+
+import jsonschema
 
 from debusine.server import notifications
 from debusine.utils import calculate_hash
@@ -482,6 +485,7 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.COMPLETED
         self.save()
         logger.debug("Marked WorkRequest %s as completed", self.pk)
+        notifications.notify_work_request_completed(self)
         return True
 
     def mark_aborted(self) -> bool:
@@ -914,3 +918,58 @@ class User(AbstractUser):
     """Debusine user."""
 
     email = models.EmailField(unique=True)
+
+
+class NotificationChannel(models.Model):
+    """Model to store notification configuration."""
+
+    class Methods(models.TextChoices):
+        EMAIL = "email", _("Email")
+
+    data_jsonschemas = {
+        Methods.EMAIL: {
+            "type": "object",
+            "properties": {
+                "from": {"type": "string", "format": "email"},
+                "to": {
+                    "type": "array",
+                    "items": {"type": "string", "format": "email"},
+                },
+                "cc": {
+                    "type": "array",
+                    "items": {"type": "string", "format": "email"},
+                },
+                "subject": {"type": "string"},
+            },
+            "additionalProperties": False,
+            "required": ["from", "to"],
+        }
+    }
+
+    name = models.CharField(max_length=20, unique=True)
+    method = models.CharField(max_length=10, choices=Methods.choices)
+    data = models.JSONField(default=dict, blank=True)
+
+    def clean(self):
+        """
+        Ensure that data is valid for the specific method.
+
+        :raise ValidationError: for invalid data.
+        """
+        try:
+            jsonschema.validate(self.data, self.data_jsonschemas[self.method])
+        except jsonschema.exceptions.ValidationError as exc:
+            raise ValidationError(
+                f"NotificationChannel data is not valid: {exc}"
+            )
+
+        return super().clean()
+
+    def save(self, *args, **kwargs):
+        """Run validators and save the instance."""
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        """Return name."""
+        return self.name

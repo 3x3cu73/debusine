@@ -1,0 +1,37 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debusine-admin command to delete a notification channel."""
+
+from debusine.db.models import NotificationChannel
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
+
+
+class Command(DebusineBaseCommand):
+    """Command to delete a notification channel."""
+
+    help = "Delete a notification channel"
+
+    def add_arguments(self, parser):
+        """Add CLI arguments for the create_notification_channel command."""
+        parser.add_argument("name", help="Notification channel name")
+
+    def handle(self, *args, **options):
+        """Create NotificationChannel."""
+        name = options["name"]
+
+        notification_channel = self.get_model_or_exit(
+            NotificationChannel,
+            'ChannelNotification "{name}" does not exist',
+            name=name,
+        )
+
+        notification_channel.delete()
+
+        raise SystemExit(0)

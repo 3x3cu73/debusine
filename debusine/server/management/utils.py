@@ -104,6 +104,26 @@ def print_users(output_file, users):
     output_file.write(f"Number of users: {len(table)}")
 
 
+def print_notification_channels(output_file, notification_channels):
+    """Print notification channels formatted as a table to output_file."""
+    headers = ["name", "method", "data"]
+
+    table = []
+
+    for notification_channel in notification_channels.order_by("name"):
+        table.append(
+            [
+                notification_channel.name,
+                notification_channel.method,
+                notification_channel.data,
+            ]
+        )
+
+    output_file.write(tabulate(table, headers))
+    output_file.write()
+    output_file.write(f"Number of notification channels: {len(table)}")
+
+
 def datetime_to_isoformat(date_time) -> str:
     """Return date_time.isoformat() or - if it was None."""
     if date_time is None:

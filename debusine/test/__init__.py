@@ -8,6 +8,7 @@
 #  contained in the LICENSE file.
 """Common test-helper code."""
 import contextlib
+import io
 import os
 import shutil
 import tempfile
@@ -15,6 +16,7 @@ import textwrap
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Optional, Union
+from unittest import mock
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
@@ -363,6 +365,14 @@ class _BaseTestHelpersMixin:
         path.write_text(changes_contents)
 
         return deb822dict_to_dict(file_type(path.read_bytes()))
+
+    def mock_stdin(self, contents: str) -> None:
+        """Mock stdin. Reading from stdin return content."""
+        patcher = mock.patch("sys.stdin", new_callable=io.StringIO)
+        mocked = patcher.start()
+        mocked.write(contents)
+        mocked.seek(0)
+        self.addCleanup(patcher.stop)
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

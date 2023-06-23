@@ -22,7 +22,7 @@ from debusine.server.management.debusine_base_command import DebusineBaseCommand
 class Command(DebusineBaseCommand):
     """Command to report and fix inconsistencies."""
 
-    help = "Report and fix inconsistencies in Debusine's DB and storage."
+    help = "Report and fix inconsistencies in Debusine's DB and storage"
 
     def add_arguments(self, parser):
         """Add CLI arguments for the monthly_cleanup command."""

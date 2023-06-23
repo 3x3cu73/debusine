@@ -1,0 +1,67 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debusine-admin command to manage a channel notification."""
+import argparse
+
+from django.core.exceptions import ValidationError
+from django.core.management import CommandError
+
+from debusine.db.models import NotificationChannel
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
+
+
+class Command(DebusineBaseCommand):
+    """Command to manage channel notifications."""
+
+    help = "Manage channel notification"
+
+    def add_arguments(self, parser):
+        """Add CLI arguments for manage_channel_notification."""
+        subparsers = parser.add_subparsers(dest="action")
+
+        # change name
+        change_name = subparsers.add_parser("change-name")
+        change_name.add_argument("name", help="Channel to modify")
+        change_name.add_argument("new_name", help="New name")
+
+        # change data
+        change_data = subparsers.add_parser("change-data")
+        change_data.add_argument("name", help="Channel to modify")
+        change_data.add_argument(
+            "--data",
+            type=argparse.FileType("r"),
+            help="New data. File path (or - for stdin) to read the data for "
+            "the notification. YAML format. Defaults to stdin.",
+            default="-",
+        )
+
+    def handle(self, *args, **options):
+        """Manage the notification."""
+        name = options["name"]
+        notification_channel = self.get_model_or_exit(
+            NotificationChannel,
+            'ChannelNotification "{name}" does not exist',
+            name=name,
+        )
+
+        action = options["action"]
+
+        if action == "change-name":
+            notification_channel.name = options["new_name"]
+            notification_channel.save()
+        elif action == "change-data":  # pragma: no cover
+            data = options["data"].read()
+            notification_channel.data = self.parse_yaml_data(data)
+            try:
+                notification_channel.save()
+            except ValidationError as exc:
+                raise CommandError(f"Invalid data: {exc}", returncode=3)
+
+        raise SystemExit(0)

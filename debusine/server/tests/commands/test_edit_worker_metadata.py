@@ -14,6 +14,7 @@ import os
 import re
 from unittest.mock import patch
 
+from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import Token, Worker
@@ -63,21 +64,21 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
     def test_set_worker_metadata_worker_does_not_exist(self):
         """Error message in stderr if the worker name does not exist."""
         worker_name = 'name-of-the-worker-does-not-exist.lan'
-
-        stdout, stderr, exit_code = call_command(
-            'edit_worker_metadata',
-            '--set',
-            '/tmp/some_file_not_accessed_because_worker_does_not_exist.yaml',
-            worker_name,
+        expected_error = (
+            f'Error: worker "{worker_name}" is not registered\n'
+            f'Use the command "list_workers" to list the '
+            f'existing workers'
         )
 
-        self.assertEqual(
-            stderr,
-            f"Error: worker '{worker_name}' is not registered\n"
-            f"Use the command 'list_workers' to list the "
-            f"existing workers\n",
-        )
-        self.assertEqual(exit_code, 3)
+        with self.assertRaisesMessage(CommandError, expected_error) as exc:
+            call_command(
+                'edit_worker_metadata',
+                '--set',
+                '/tmp/some_file_not_accessed_worker_does_not_exist.yaml',
+                worker_name,
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
 
     def test_set_worker_metadata_file_not_found(self):
         """Error message stderr if the YAML file is not found."""

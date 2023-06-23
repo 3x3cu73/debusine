@@ -24,4 +24,4 @@ class Command(DebusineBaseCommand):
         """List users."""
         users = get_user_model().objects.all()
         print_users(self.stdout, users)
-        raise SystemExit(1)
+        raise SystemExit(0)

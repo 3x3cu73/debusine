@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command list_usrs."""
+"""Tests for the management command list_users."""
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -34,4 +34,4 @@ class ListUsersCommandTests(TestCase):
         self.assertIn("Number of users: 1\n", stdout)
 
         self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 1)
+        self.assertEqual(exit_code, 0)
