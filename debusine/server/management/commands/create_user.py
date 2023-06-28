@@ -12,6 +12,7 @@ import secrets
 import string
 
 from django.contrib.auth import get_user_model
+from django.core.management import CommandError
 from django.db import IntegrityError
 
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
@@ -43,10 +44,10 @@ class Command(DebusineBaseCommand):
                 password=password,
             )
         except IntegrityError:
-            self.stderr.write(
-                "Error: A user with this username or email already exists."
+            raise CommandError(
+                "A user with this username or email already exists",
+                returncode=3,
             )
-            raise SystemExit(1)
 
         self.stdout.write(password)
         raise SystemExit(0)

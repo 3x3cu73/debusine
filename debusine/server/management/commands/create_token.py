@@ -9,6 +9,7 @@
 
 """debusine-admin command to create tokens."""
 from django.contrib.auth import get_user_model
+from django.core.management import CommandError
 
 from debusine.db.models import Token, User
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
@@ -37,10 +38,8 @@ class Command(DebusineBaseCommand):
         try:
             user = get_user_model().objects.get(username=username)
         except User.DoesNotExist:
-            self.stderr.write(
-                f"Error: Cannot create token: {username} does not exist"
-            )
-            raise SystemExit(3)
+            error = f'Cannot create token: "{username}" does not exist'
+            raise CommandError(error, returncode=3)
         token = Token.objects.create(
             user=user, comment=options["comment"], enabled=True
         )

@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command remove_tokens."""
+"""Tests for the management command delete_tokens."""
 
 
 import io
@@ -16,65 +16,67 @@ from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import Token
-from debusine.server.management.commands.remove_tokens import (
-    Command as RemoveTokensCommand,
+from debusine.server.management.commands.delete_tokens import (
+    Command as DeleteTokensCommand,
 )
 from debusine.server.tests.commands import call_command
 from debusine.test import TestHelpersMixin
 
 
-class RemoveTokensCommandTests(TestHelpersMixin, TestCase):
-    """Tests for the remove_tokens command."""
+class DeleteTokensCommandTests(TestHelpersMixin, TestCase):
+    """Tests for the delete_tokens command."""
 
-    def test_remove_tokens(self):
-        """remove_tokens deletes the token and prints the deleted key."""
+    def test_delete_tokens(self):
+        """delete_tokens deletes the token and prints the deleted key."""
         token = Token.objects.create()
 
         stdout, stderr, _ = call_command(
-            'remove_tokens', '--yes', '--token', token.key
+            'delete_tokens', '--yes', '--token', token.key
         )
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
         self.assertIn(token.key, stdout)
 
-    def test_remove_tokens_no_tokens(self):
-        """remove_tokens returns exit code 1 and prints error message."""
+    def test_delete_tokens_no_tokens(self):
+        """delete_tokens does not exist: raise CommandError."""
         with self.assertRaisesRegex(
-            CommandError, "^There are no tokens to be removed$"
-        ), self.assertRaisesSystemExit(3):
-            stdout, stderr, _ = call_command(
-                'remove_tokens',
+            CommandError, "^There are no tokens to be deleted$"
+        ) as exc:
+            call_command(
+                'delete_tokens',
                 '--token',
                 '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc9',
             )
 
-    def test_remove_tokens_no_tokens_force(self):
-        """remove_tokens returns exit code 0 and prints error message."""
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_delete_tokens_no_tokens_force(self):
+        """delete_tokens returns exit code 0 and prints error message."""
         stdout, stderr, _ = call_command(
-            'remove_tokens',
+            'delete_tokens',
             '--force',
             '--token',
             '9deefd915ecd1009bf7598c1d4acf9a3bbfb8bd9e0c08b4bdc93d099b9a38aa2',
         )
 
-        self.assertEqual('There are no tokens to be removed\n', stdout)
+        self.assertEqual('There are no tokens to be deleted\n', stdout)
 
-    def test_remove_tokens_confirmation(self):
-        """remove_tokens doesn't delete the token (user does not confirm)."""
+    def test_delete_tokens_confirmation(self):
+        """delete_tokens doesn't delete the token (user does not confirm)."""
         token = Token.objects.create()
 
-        cmd = RemoveTokensCommand()
+        cmd = DeleteTokensCommand()
         cmd.input_file = io.StringIO('N\n')
 
         call_command(cmd, '--token', token.key)
 
         self.assertQuerysetEqual(Token.objects.filter(key=token.key), [token])
 
-    def test_remove_tokens_confirmed(self):
-        """remove_tokens delete the token (confirmed by the user)."""
+    def test_delete_tokens_confirmed(self):
+        """delete_tokens delete the token (confirmed by the user)."""
         token = Token.objects.create()
 
-        cmd = RemoveTokensCommand()
+        cmd = DeleteTokensCommand()
         cmd.input_file = io.StringIO('y\n')
 
         call_command(cmd, '--token', token.key)

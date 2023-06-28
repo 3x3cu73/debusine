@@ -9,6 +9,7 @@
 
 """Tests for the management command create_token."""
 from django.contrib.auth import get_user_model
+from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import Token
@@ -34,11 +35,9 @@ class CreateTokenCommandTests(TestCase):
     def test_username_does_not_exist(self):
         """create_token cannot create a token: username does not exist."""
         username = "james"
-        stdout, stderr, exit_code = call_command("create_token", username)
+        expected_error = f'Cannot create token: "{username}" does not exist'
+        with self.assertRaisesRegex(CommandError, expected_error) as exc:
+            call_command("create_token", username)
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(
-            stderr, f"Error: Cannot create token: {username} does not exist\n"
-        )
-        self.assertEqual(exit_code, 3)
+        self.assertEqual(exc.exception.returncode, 3)
         self.assertEqual(Token.objects.all().count(), 0)

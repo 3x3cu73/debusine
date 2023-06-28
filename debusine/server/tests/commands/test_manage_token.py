@@ -42,6 +42,6 @@ class ManageTokenCommandTests(TestCase):
         self.assertFalse(self.token.enabled)
 
     def test_enable_token_not_found(self):
-        """Token not found raises CommandError."""
+        """Token not found raise CommandError."""
         with self.assertRaisesRegex(CommandError, "^Token not found$"):
             call_command('manage_token', 'enable', 'token-key-does-not-exist')

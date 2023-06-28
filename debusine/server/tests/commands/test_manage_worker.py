@@ -50,6 +50,6 @@ class ManageWorkerCommandTests(TestCase):
         self.assertFalse(self.worker.token.enabled)
 
     def test_enable_worker_not_found(self):
-        """Worker not found raises CommandError."""
+        """Worker not found raise CommandError."""
         with self.assertRaisesRegex(CommandError, "^Worker not found$"):
             call_command('manage_worker', 'enable', 'worker-does-not-exist')

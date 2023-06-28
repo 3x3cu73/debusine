@@ -12,6 +12,7 @@ import signal
 from io import StringIO
 from unittest import mock
 
+from django.core.management import CommandError
 from django.db import connections
 from django.db.utils import DatabaseError
 from django.test import TestCase, TransactionTestCase
@@ -153,10 +154,10 @@ class DebusineBaseCommandTests(
         err = StringIO()
         command = DebusineBaseCommand(stderr=err)
 
-        with self.assertRaisesSystemExit(3):
+        with self.assertRaisesRegex(CommandError, "^Database error: ") as exc:
             command.execute(verbosity="1")
 
-        self.assertRegex(err.getvalue(), "^Database error: ")
+        self.assertEqual(exc.exception.returncode, 3)
 
     def test_print_verbose(self):
         """Test print_verbose() when used with different verbosity levels."""

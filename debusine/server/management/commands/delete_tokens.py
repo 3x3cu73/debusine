@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine-admin command to remove tokens. Allows filtering."""
+"""debusine-admin command to delete tokens. Allows filtering."""
 
 import sys
 
@@ -44,13 +44,13 @@ class Command(DebusineBaseCommand):
         )
 
     def handle(self, *args, **options):
-        """Remove (if selected and confirmed) tokens."""
+        """Delete (if selected and confirmed) tokens."""
         tokens = Token.objects.get_tokens(
             username=options['username'], key=options['token']
         )
 
         if not tokens:
-            error_message = 'There are no tokens to be removed'
+            error_message = 'There are no tokens to be deleted'
             if options['force']:
                 self.stdout.write(error_message)
                 return

@@ -9,6 +9,7 @@
 
 """Tests for the management command manage_token."""
 from django.contrib.auth import get_user_model
+from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.server.tests.commands import call_command
@@ -39,15 +40,15 @@ class ManageUserCommandTests(TestCase):
 
     def test_change_email_username_not_found(self):
         """manage_user change-email user not found."""
-        stdout, stderr, exit_code = call_command(
-            "manage_user",
-            "change-email",
-            "non-existing-user",
-            "email@example.com",
-        )
+        username = "non-existing-user"
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(
-            stderr, "Error: username non-existing-user not found\n"
-        )
-        self.assertEqual(exit_code, 1)
+        expected_error = f'Username "{username}" not found'
+        with self.assertRaisesRegex(CommandError, expected_error) as exc:
+            call_command(
+                "manage_user",
+                "change-email",
+                username,
+                "email@example.com",
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)

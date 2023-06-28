@@ -101,15 +101,15 @@ or ``--token``, for example:
 
 The command ``list_workers`` does not have filtering options.
 
-Remove tokens
+Delete tokens
 -------------
 
-Tokens can be removed using the ``remove_tokens`` command. By default, it asks
+Tokens can be removed using the ``delete_tokens`` command. By default, it asks
 for interactive confirmation unless ``--yes`` is used. See the options using:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin remove_tokens --help
+  $ sudo -u debusine-server debusine-admin delete_tokens --help
 
 Other commands
 --------------

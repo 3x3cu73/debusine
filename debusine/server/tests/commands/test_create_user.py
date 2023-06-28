@@ -9,6 +9,7 @@
 
 """Tests for the management command create_user."""
 from django.contrib.auth import authenticate, get_user_model
+from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.server.tests.commands import call_command
@@ -35,31 +36,27 @@ class CreateUserCommandTests(TestCase):
         self.assertIsInstance(user, get_user_model())
 
     def test_create_user_duplicated_username(self):
-        """create_user return error message and exit_code=1."""
+        """create_user raise CommandError."""
         username = "bob"
         email = "bob@example.com"
         call_command("create_user", username, email)
-        stdout, stderr, exit_code = call_command("create_user", username, email)
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(
-            stderr,
-            "Error: A user with this username or email already exists.\n",
-        )
-        self.assertEqual(exit_code, 1)
+        expected_error = "A user with this username or email already exists"
+        with self.assertRaisesRegex(CommandError, expected_error) as exc:
+            call_command("create_user", username, email)
+
+        self.assertEqual(exc.exception.returncode, 3)
 
     def test_create_user_duplicated_email(self):
-        """create_user return error message and exit_code=1."""
+        """create_user raise CommandError."""
         email = "email@example.com"
         call_command("create_user", "bob", email)
-        stdout, stderr, exit_code = call_command("create_user", "bob2", email)
 
-        # self.assertEqual(stdout, "")
-        self.assertEqual(
-            stderr,
-            "Error: A user with this username or email already exists.\n",
-        )
-        self.assertEqual(exit_code, 1)
+        expected_error = "A user with this username or email already exists"
+        with self.assertRaisesRegex(CommandError, expected_error) as exc:
+            call_command("create_user", "bob2", email)
+
+        self.assertEqual(exc.exception.returncode, 3)
 
     def test_create_user_with_email(self):
         """create_user set the user's email."""

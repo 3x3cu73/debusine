@@ -62,7 +62,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         )
 
     def test_set_worker_metadata_worker_does_not_exist(self):
-        """Error message in stderr if the worker name does not exist."""
+        """Name of the worker does not exist: raise CommandError."""
         worker_name = 'name-of-the-worker-does-not-exist.lan'
         expected_error = (
             f'Error: worker "{worker_name}" is not registered\n'

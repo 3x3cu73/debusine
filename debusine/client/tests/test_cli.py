@@ -176,7 +176,7 @@ class CliTests(TestHelpersMixin, BaseCliTests):
 
         with contextlib.redirect_stderr(stderr):
             with self.assertRaisesSystemExit(2):
-                # Argparse prints help and exits with exit_code=3
+                # Argparse prints help and exits with exit_code=2
                 cli.execute()
 
         self.assertTrue(len(stderr.getvalue()) > 80)

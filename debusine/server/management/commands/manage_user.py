@@ -9,6 +9,7 @@
 
 """debusine-admin command to manage users."""
 from django.contrib.auth import get_user_model
+from django.core.management import CommandError
 
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
@@ -38,8 +39,7 @@ class Command(DebusineBaseCommand):
         try:
             user = get_user_model().objects.get(username=username)
         except get_user_model().DoesNotExist:
-            self.stderr.write(f"Error: username {username} not found")
-            raise SystemExit(1)
+            raise CommandError(f'Username "{username}" not found', returncode=3)
 
         user.email = email
         user.save()

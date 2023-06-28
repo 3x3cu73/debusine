@@ -52,8 +52,7 @@ class DebusineBaseCommand(BaseCommand):
 
             super().execute(*args, **options)
         except DatabaseError as exc:
-            self.stderr.write(f"Database error: {exc}")
-            raise SystemExit(3)
+            raise CommandError(f"Database error: {exc}", returncode=3)
 
     def print_verbose(self, msg: str):
         r"""Write msg + "\n" to self.stdout if self.verbosity > 1."""
