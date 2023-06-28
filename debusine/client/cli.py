@@ -154,6 +154,33 @@ class Cli:
             "id", type=int, help="Show information of the artifact"
         )
 
+        on_work_request_completed = subparsers.add_parser(
+            "on-work-request-completed",
+            help="Execute a command when a work request is completed. "
+            "Arguments to the command: WorkRequest.id and "
+            "WorkRequest.result",
+        )
+        on_work_request_completed.add_argument(
+            "--workspace",
+            nargs="+",
+            type=str,
+            help="Workspace names to monitor. If not specified: receive "
+            "notifications from all the workspaces that the user "
+            "has access to",
+        )
+        on_work_request_completed.add_argument(
+            "--last-completed-at",
+            type=Path,
+            help="If not passed: does not get any past notifications. "
+            "If passed: write into it the WorkRequest.completed_at "
+            "and when running again retrieve missed notifications",
+        )
+        on_work_request_completed.add_argument(
+            "command",
+            type=Path,
+            help="Path to the command to execute",
+        )
+
         self.args = parser.parse_args(self._argv)
 
     def _build_debusine_object(self):
@@ -213,6 +240,14 @@ class Cli:
             )
         elif sub_command == "show-artifact":
             self._show_artifact(debusine, self.args.id)
+        elif sub_command == "on-work-request-completed":
+            self._on_work_request_completed(
+                debusine,
+                workspaces=self.args.workspace,
+                last_completed_at=self.args.last_completed_at,
+                command=self.args.command,
+                silent=self.args.silent,
+            )
         else:  # pragma: no cover
             pass  # Can never be reached
 
@@ -397,3 +432,45 @@ class Cli:
     def _show_artifact(self, debusine: Debusine, artifact_id: int):
         artifact = self._api_call_or_fail(debusine.artifact_get, artifact_id)
         self._print_yaml(model_to_json_serializable_dict(artifact))
+
+    def _on_work_request_completed(
+        self,
+        debusine: Debusine,
+        *,
+        workspaces: list[str],
+        last_completed_at: Path,
+        command: Path,
+        silent: bool,
+    ):
+        if not (os.path.isfile(command) and os.access(command, os.X_OK)):
+            self._fail(
+                f'Error: "{command}" does not exist or is not executable'
+            )
+
+        if last_completed_at is not None:
+            # Check that the file can be written or created
+            if not os.access(last_completed_at.parent, os.W_OK):
+                self._fail(
+                    f'Error: write access '
+                    f'denied for directory "{last_completed_at.parent}"'
+                )
+
+            if last_completed_at.exists() and (
+                not os.access(last_completed_at, os.W_OK)
+                or not os.access(last_completed_at, os.R_OK)
+            ):
+                self._fail(
+                    'Error: write or read access '
+                    f'denied for "{last_completed_at}"'
+                )
+
+            if not last_completed_at.exists():
+                # Create it now. If it fails better now than later
+                Debusine.write_last_completed_at(last_completed_at, None)
+
+        debusine.on_work_request_completed(
+            workspaces=workspaces,
+            last_completed_at=last_completed_at,
+            command=command,
+            silent=silent,
+        )

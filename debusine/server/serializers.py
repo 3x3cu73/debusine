@@ -35,7 +35,7 @@ class WorkRequestSerializer(serializers.ModelSerializer):
         """
         Initialize object.
 
-        :param kwargs['only_fields']: it not None: any field in .data that does
+        :param kwargs['only_fields']: if not None: any field in .data that does
           not will make validate() raise a ValidationError.
         """
         self._only_fields = kwargs.pop('only_fields', None)
@@ -105,6 +105,16 @@ class WorkRequestCompletedSerializer(serializers.ModelSerializer):
     class Meta:
         model = WorkRequest
         fields = ['result']
+
+
+class OnWorkRequestCompleted(serializers.Serializer):
+    """Serializer used by the OnWorkRequestCompletedConsumer."""
+
+    type = serializers.CharField()
+    text = serializers.CharField()
+    work_request_id = serializers.IntegerField()
+    completed_at = serializers.DateTimeField()
+    result = serializers.ChoiceField(choices=WorkRequest.Results)
 
 
 class FileSerializer(serializers.Serializer):

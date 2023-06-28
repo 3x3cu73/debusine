@@ -57,6 +57,18 @@ class WorkRequestResponse(StrictBaseModel):
         return f'WorkRequest: {self.id}'
 
 
+class OnWorkRequestCompleted(StrictBaseModel):
+    """
+    Server return an OnWorkRequestCompleted to the client.
+
+    Returned via websocket consumer endpoint.
+    """
+
+    work_request_id: int
+    completed_at: datetime
+    result: str
+
+
 class FileModel(StrictBaseModel):
     """Declare a File."""
 

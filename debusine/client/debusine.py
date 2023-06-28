@@ -14,21 +14,30 @@ Debusine: Interacts with debusine server.
 
 Debusine fetches information, submit work requests and other operations.
 """
+import asyncio
+import datetime
 import io
+import json
 import shutil
 import subprocess
 import tempfile
 import urllib
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlencode
+
+import aiohttp
 
 import requests
+
+import tenacity
 
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.file_uploader import FileUploader
 from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
+    OnWorkRequestCompleted,
     RelationCreateRequest,
     RelationResponse,
     RemoteArtifact,
@@ -314,3 +323,123 @@ class Debusine:
                     f"Error untarring {url}. "
                     f"Returncode: {returncode} stderr:\n{stderr_contents}"
                 )
+
+    async def _wait_and_execute(
+        self,
+        *,
+        url: str,
+        command: Path,
+        silent: bool,
+        last_completed_at: Optional[Path],
+    ):
+        """
+        Connect using websockets to URL and wait for msg. Execute command.
+
+        When a message is received (with "work_request_id" and "success")
+        calls self._execute_command.
+        """
+
+        @tenacity.retry(
+            sleep=self._tenacity_sleep, wait=tenacity.wait_random(min=1, max=6)
+        )
+        async def do_wait_for_messages(session: aiohttp.ClientSession):
+            headers = {"token": self.token}
+
+            self._print(f"Requesting {url}", silent)
+
+            async with session.ws_connect(
+                url, headers=headers, heartbeat=60
+            ) as ws:
+                self._print("Connected! Waiting for notifications", silent)
+                async for msg in ws:  # pragma: no branch
+                    on_work_request_completed = (
+                        OnWorkRequestCompleted.parse_obj(msg.json())
+                    )
+
+                    # Execute the command
+                    cmd = [
+                        str(command),
+                        str(on_work_request_completed.work_request_id),
+                        on_work_request_completed.result,
+                    ]
+                    self._print(f"Executing {cmd}", silent)
+                    p = subprocess.Popen(cmd)
+                    p.wait()
+
+                    self.write_last_completed_at(
+                        last_completed_at,
+                        on_work_request_completed.completed_at,
+                    )
+
+        async with aiohttp.ClientSession() as session:
+            await do_wait_for_messages(session)
+
+    @staticmethod
+    def write_last_completed_at(
+        completed_at_file: Optional[Path],
+        completed_at: Optional[datetime.datetime],
+    ) -> None:
+        """Write to completed_at_file the completed_at datetime."""
+        if completed_at_file is None:
+            return
+
+        completed_at = completed_at.isoformat() if completed_at else None
+
+        completed_at_file.write_text(
+            json.dumps({"last_completed_at": completed_at}, indent=2) + "\n"
+        )
+
+    @staticmethod
+    def _read_last_completed_at(
+        last_completed_at: Optional[Path],
+    ) -> Optional[str]:
+        if last_completed_at is None:
+            return None
+
+        if not last_completed_at.exists():
+            # The file does not exist, it will be created if a WorkRequest
+            # is completed
+            return None
+
+        last_completed_at_json = json.loads(last_completed_at.read_bytes())
+        return last_completed_at_json.get("last_completed_at")
+
+    def on_work_request_completed(
+        self,
+        *,
+        workspaces: Optional[list[str]] = None,
+        last_completed_at: Optional[Path] = None,
+        command: Path,
+        silent: bool,
+    ):
+        """Execute command when a work request is completed."""
+        debusine_ws_url = self.base_api_url.replace("http", "ws", 1)
+        url_work_request_completed = (
+            f"{debusine_ws_url}/ws/1.0/work-request/on-completed/"
+        )
+
+        params = {}
+
+        if workspaces:
+            params["workspaces"] = ",".join(workspaces)
+
+        completed_at_since = self._read_last_completed_at(last_completed_at)
+
+        if completed_at_since:
+            params["completed_at_since"] = completed_at_since
+
+        if params:
+            url_work_request_completed += "?" + urlencode(params)
+
+        asyncio.run(
+            self._wait_and_execute(
+                url=url_work_request_completed,
+                command=command,
+                last_completed_at=last_completed_at,
+                silent=silent,
+            )
+        )
+
+    async def _tenacity_sleep(self, delay: float):
+        # Used for the unit tests
+        await asyncio.sleep(delay)

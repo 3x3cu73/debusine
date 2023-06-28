@@ -9,8 +9,11 @@
 
 """Tests for consumers."""
 import asyncio
+from datetime import timedelta
+from typing import Optional
 from unittest import mock
 from unittest.mock import PropertyMock
+from urllib.parse import urlencode
 
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
@@ -19,11 +22,19 @@ from channels.testing import WebsocketCommunicator
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
-from debusine.db.models import Token, WorkRequest, Worker
+from rest_framework.fields import DateTimeField
+
+from debusine.db.models import (
+    DEFAULT_WORKSPACE_NAME,
+    Token,
+    WorkRequest,
+    Worker,
+)
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
 from debusine.server.routing import websocket_urlpatterns
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import date_time_to_isoformat_rest_framework
 
 
 class WebSocketURLTests(TestCase):
@@ -85,7 +96,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
         return worker
 
-    async def connect(self, *, token_key):
+    async def connect(self, *, token_key: Optional[str] = None):
         """Return WebsocketCommunicator to api/ws/1.0/worker/connect/."""
         headers = [(b'User-Agent', b'A user agent')]
 
@@ -153,7 +164,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
         return sleep_until_dynamic_metadata_request_mock
 
     async def assert_client_rejected(
-        self, token_key, reason, *, reason_code=None
+        self, token_key: Optional[str], reason: str
     ):
         """Assert that the client is rejected with a reason."""
         communicator = await self.connect(token_key=token_key)
@@ -162,9 +173,6 @@ class WorkerConsumerMixin(TestHelpersMixin):
             'type': 'connection_rejected',
             'reason': reason,
         }
-
-        if reason_code is not None:
-            msg['reason_code'] = reason_code
 
         self.assertEqual(await communicator.receive_json_from(), msg)
 
@@ -271,7 +279,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # Assert that the server returns that the token does not exist
         await self.assert_client_rejected(
             token.key,
-            f'Token without associated worker (token: "{token.key}")',
+            "No token header, token not associated to a worker or not enabled",
         )
 
     async def test_connected_token_not_enabled(self):
@@ -287,8 +295,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await self.assert_client_rejected(
             token.key,
-            f'Token is not enabled (token: "{token.key}")',
-            reason_code='TOKEN_DISABLED',
+            "No token header, token not associated to a worker or not enabled",
         )
 
     async def test_disconnect_cancel_request_dynamic_metadata(self):
@@ -430,7 +437,8 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         Reason of disconnection: The token does not exist in the database
         """
         await self.assert_client_rejected(
-            'does-not-exist', 'Token not found: "does-not-exist"'
+            "does-not-exist",
+            "No token header, token not associated to a worker or not enabled",
         )
 
     async def test_connect_without_token(self):
@@ -440,26 +448,27 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         Reason of disconnection: missing 'token' header.
         """
         await self.assert_client_rejected(
-            None, 'Missing required header: "token"'
+            None,
+            "No token header, token not associated to a worker or not enabled",
         )
 
     def test_get_header_value_key_found(self):
-        """WorkerConsumer._get_header_value return the key (str)."""
+        """WorkerConsumer.get_header_value return the key (str)."""
         worker = WorkerConsumer()
 
         token = '1fb371ea69dca7b'
 
         worker.scope = {'headers': [(b'token', token.encode('utf-8'))]}
 
-        self.assertEqual(worker._get_header_value('token'), token)
+        self.assertEqual(worker.get_header_value('token'), token)
 
     def test_get_header_value_key_not_found(self):
-        """WorkerConsumer._get_header_value return None when key not found."""
+        """WorkerConsumer.get_header_value return None when key not found."""
         worker = WorkerConsumer()
 
         worker.scope = {'headers': []}
 
-        self.assertIsNone(worker._get_header_value('token'))
+        self.assertIsNone(worker.get_header_value('token'))
 
     async def test_disconnect_while_not_connected(self):
         """
@@ -470,3 +479,322 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         """
         worker = WorkerConsumer()
         await worker.disconnect(0)
+
+
+class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
+    """Tests for OnWorkRequestCompletedConsumer class."""
+
+    def setUp(self):
+        """Initialize test."""
+        self.token = self.create_token_enabled(with_user=True)
+
+    async def connect(
+        self,
+        *,
+        token_key: Optional[str] = None,
+        query_params: dict[str, str] = {},
+    ):
+        """Connect to the WorkRequestCompleted endpoint."""
+        headers = [(b"User-Agent", b"A user agent")]
+
+        if token_key is not None:
+            headers.append((b"token", token_key.encode("utf-8")))
+
+        query_params_formatted = urlencode(query_params)
+
+        communicator = WebsocketCommunicator(
+            consumers.OnWorkRequestCompletedConsumer.as_asgi(),
+            "api/ws/1.0/work-request/on-completed/?" + query_params_formatted,
+            headers=headers,
+        )
+
+        connected, subprotocol = await communicator.connect()
+
+        self.assertTrue(connected)
+
+        return communicator
+
+    async def test_connect(self):
+        """Connect to receive notifications that a Work Request completed."""
+        communicator = await self.connect(token_key=self.token.key)
+
+        self.assertTrue(await communicator.receive_nothing())
+
+    async def test_connect_rejected_no_token_header(self):
+        """Connect is rejected: no token was provided."""
+        communicator = await self.connect()
+
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                "reason": "No token header, token not associated to a user or "
+                "not enabled",
+                "type": "connection_rejected",
+            },
+        )
+
+    async def test_connect_rejected_workspace_not_found(self):
+        """Connect is rejected: workspace is not found."""
+        communicator = await self.connect(
+            token_key=self.token.key,
+            query_params={"workspaces": "does-not-exist"},
+        )
+
+        self.assertEqual(
+            await communicator.receive_json_from(),
+            {
+                "reason": 'Workspace "does-not-exist" not found',
+                "type": "connection_rejected",
+            },
+        )
+
+    async def test_connect_receive_greater_than_last_modified(self):
+        """
+        Consumer filter out WorkRequest that completed_at < completed_at_since.
+
+        There are two work requests:
+        -WorkRequest work_request_notified completed_at = now() - 1 minute
+        -WorkRequest work_request_to_notify completed at after now()
+
+        Client connects and passes now. Only the work_request_to_notify
+        is returned.
+        """
+        result = WorkRequest.Results.SUCCESS
+
+        now = timezone.now()
+
+        work_request_notified = await database_sync_to_async(
+            self.create_work_request
+        )(
+            task_name="sbuild",
+            assign_new_worker=True,
+            mark_running=True,
+            result=result,
+        )
+
+        work_request_notified.completed_at = now - timedelta(minutes=1)
+        await database_sync_to_async(work_request_notified.save)()
+
+        work_request_to_notify = await database_sync_to_async(
+            self.create_work_request
+        )(
+            task_name="sbuild",
+            assign_new_worker=True,
+            mark_running=True,
+            result=result,
+        )
+
+        communicator = await self.connect(
+            token_key=self.token.key, query_params={"completed_at_since": now}
+        )
+
+        actual = await communicator.receive_json_from()
+
+        self.assertEqual(
+            actual,
+            {
+                "completed_at": DateTimeField().to_representation(
+                    work_request_to_notify.completed_at
+                ),
+                "result": str(work_request_to_notify.result),
+                "text": "work_request_completed",
+                "type": "websocket.send",
+                "work_request_id": work_request_to_notify.id,
+            },
+        )
+
+        # Received only one WorkRequest
+        self.assertTrue(await communicator.receive_nothing())
+
+    async def test_connect_receive_no_include_last_modified(self):
+        """
+        Consumer filter out WorkRequest that completed_at == completed_at_since.
+
+        Only one WorkRequest and completed_at == last_completed. Consumer
+        does not return it: the client was already aware of this one.
+        """
+        result = WorkRequest.Results.SUCCESS
+
+        now = timezone.now()
+
+        work_request_last_created_1 = await database_sync_to_async(
+            self.create_work_request
+        )(
+            task_name="sbuild",
+            assign_new_worker=True,
+            mark_running=True,
+            result=result,
+        )
+
+        work_request_last_created_1.completed_at = now
+        await database_sync_to_async(work_request_last_created_1.save)()
+
+        communicator = await self.connect(
+            token_key=self.token.key, query_params={"completed_at_since": now}
+        )
+
+        self.assertTrue(await communicator.receive_nothing())
+
+    async def test_connect_receive_include_last_modified(self):
+        """
+        Consumer return 2 WorkRequests with completed_at == completed_at_since.
+
+        There are two WorkRequests where completed_at == last_completed. The
+        client might have processed either one or two of them. The server
+        returns both of them to avoid any risk of the client
+        processing one of them.
+
+        This case is very unusual: the server marked two WorkRequests
+        with the same completed_at to the milliseconds.
+        """
+        result = WorkRequest.Results.SUCCESS
+
+        now = timezone.now()
+
+        work_request_last_created_1 = await database_sync_to_async(
+            self.create_work_request
+        )(
+            task_name="sbuild",
+            assign_new_worker=True,
+            mark_running=True,
+            result=result,
+        )
+
+        work_request_last_created_1.completed_at = now
+        await database_sync_to_async(work_request_last_created_1.save)()
+
+        work_request_last_created_2 = await database_sync_to_async(
+            self.create_work_request
+        )(
+            task_name="sbuild",
+            assign_new_worker=True,
+            mark_running=True,
+            result=result,
+        )
+
+        work_request_last_created_2.completed_at = now
+        await database_sync_to_async(work_request_last_created_2.save)()
+
+        communicator = await self.connect(
+            token_key=self.token.key, query_params={"completed_at_since": now}
+        )
+
+        actual = await communicator.receive_json_from()
+
+        work_request_completed_at = DateTimeField().to_representation(
+            work_request_last_created_1.completed_at
+        )
+
+        self.assertEqual(
+            actual,
+            {
+                "completed_at": work_request_completed_at,
+                "result": str(work_request_last_created_1.result),
+                "text": "work_request_completed",
+                "type": "websocket.send",
+                "work_request_id": work_request_last_created_1.id,
+            },
+        )
+
+        actual = await communicator.receive_json_from()
+        self.assertEqual(
+            actual,
+            {
+                "completed_at": work_request_completed_at,
+                "result": str(work_request_last_created_2.result),
+                "text": "work_request_completed",
+                "type": "websocket.send",
+                "work_request_id": work_request_last_created_2.id,
+            },
+        )
+
+        self.assertTrue(await communicator.receive_nothing())
+
+    async def test_work_request_completed_selected_workspace(self):
+        """Notification is received: from a monitored workspace."""
+        workspace_name = "lts"
+        workspace = await database_sync_to_async(self.create_workspace)(
+            name=workspace_name
+        )
+
+        workspace_names = f"{workspace_name},{workspace_name}"
+        communicator = await self.connect(
+            token_key=self.token.key,
+            query_params={"workspaces": workspace_names},
+        )
+
+        result = WorkRequest.Results.SUCCESS
+        work_request = await database_sync_to_async(self.create_work_request)(
+            task_name="sbuild",
+            workspace=workspace,
+            assign_new_worker=True,
+            mark_running=True,
+            result=result,
+        )
+
+        actual = await communicator.receive_json_from()
+        self.assertEqual(
+            actual,
+            {
+                "type": "websocket.send",
+                "text": "work_request_completed",
+                "work_request_id": work_request.id,
+                "completed_at": date_time_to_isoformat_rest_framework(
+                    work_request.completed_at
+                ),
+                "result": result,
+            },
+        )
+
+    async def test_work_request_completed_workspace_not_monitored(self):
+        """Notification not received: from a non-monitored workspace."""
+        # Need to exist when connecting
+        await database_sync_to_async(self.create_workspace)(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+
+        workspace = await database_sync_to_async(self.create_workspace)(
+            name="lts"
+        )
+
+        communicator = await self.connect(
+            token_key=self.token.key,
+            query_params={"workspaces": DEFAULT_WORKSPACE_NAME},
+        )
+
+        result = WorkRequest.Results.SUCCESS
+
+        await database_sync_to_async(self.create_work_request)(
+            task_name="sbuild",
+            workspace=workspace,
+            assign_new_worker=True,
+            mark_running=True,
+            result=result,
+        )
+        self.assertTrue(await communicator.receive_nothing())
+
+    async def test_work_request_completed_no_workspace_specified(self):
+        """Notification is received: all workspaces are monitored."""
+        communicator = await self.connect(token_key=self.token.key)
+
+        result = WorkRequest.Results.SUCCESS
+
+        work_request = await database_sync_to_async(self.create_work_request)(
+            task_name="sbuild",
+            mark_running=True,
+            assign_new_worker=True,
+            result=result,
+        )
+        actual = await communicator.receive_json_from()
+        self.assertEqual(
+            actual,
+            {
+                "type": "websocket.send",
+                "text": "work_request_completed",
+                "work_request_id": work_request.id,
+                "completed_at": date_time_to_isoformat_rest_framework(
+                    work_request.completed_at
+                ),
+                "result": result,
+            },
+        )

@@ -10,9 +10,11 @@
 """Tests for the debusine Cli class."""
 import contextlib
 import io
+import json
 import math
 import os
 import signal
+import stat
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Literal, Optional, Union
@@ -1155,3 +1157,176 @@ class CliShowArtifactTests(TestHelpersMixin, BaseCliTests):
         )
 
         self.assertEqual(stdout, expected_output)
+
+
+class CliOnWorkRequestTests(TestHelpersMixin, BaseCliTests):
+    """Tests for Cli on-work-request-completed."""
+
+    def test_command_does_not_exist(self):
+        """Cli report that command does not exist."""
+        command = "/some/file/does/not/exist"
+        cli = self.create_cli(["on-work-request-completed", command])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr, f'Error: "{command}" does not exist or is not executable\n'
+        )
+        self.assertEqual(stdout, "")
+
+    def test_command_is_not_executable(self):
+        """Cli report that command is not executable."""
+        command = self.create_temporary_file()
+        cli = self.create_cli(["on-work-request-completed", str(command)])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr, f'Error: "{command}" does not exist or is not executable\n'
+        )
+        self.assertEqual(stdout, "")
+
+    def debusine_on_work_request_completed_is_called(
+        self,
+        *,
+        workspaces: Optional[list[str]] = None,
+        last_completed_at: Optional[Path] = None,
+        silent: Optional[bool] = False,
+    ):
+        """Cli call debusine.on_work_request_completed."""
+        command = self.create_temporary_file()
+        command.chmod(stat.S_IXUSR | stat.S_IRUSR)
+
+        debusine = self.patch_build_debusine_object()
+
+        cli_args = []
+
+        if silent:
+            cli_args.extend(["--silent"])
+
+        cli_args.extend(["on-work-request-completed", str(command)])
+
+        if workspaces:
+            cli_args.extend(["--workspace", *workspaces])
+
+        if last_completed_at:
+            cli_args.extend(["--last-completed-at", str(last_completed_at)])
+
+        cli = self.create_cli(cli_args)
+
+        stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+
+        debusine.return_value.on_work_request_completed.assert_called_with(
+            workspaces=workspaces,
+            last_completed_at=last_completed_at,
+            command=command,
+            silent=silent,
+        )
+
+    def test_debusine_on_work_request_completed(self):
+        """Cli call debusine.on_work_request_completed."""
+        self.debusine_on_work_request_completed_is_called(silent=True)
+
+    def test_debusine_on_work_request_completed_with_workspace(self):
+        """Cli call debusine.on_work_request_completed."""
+        self.debusine_on_work_request_completed_is_called(workspaces=["System"])
+
+    def test_debusine_on_work_request_completed_create_last_completed(self):
+        """
+        Cli call debusine.on_work_request_completed.
+
+        File last_completed_at is created.
+        """
+        last_completed_at = self.create_temporary_file()
+        last_completed_at.unlink()
+
+        self.debusine_on_work_request_completed_is_called(
+            last_completed_at=last_completed_at
+        )
+
+        expected = json.dumps({"last_completed_at": None}, indent=2) + "\n"
+        self.assertEqual(last_completed_at.read_text(), expected)
+
+    def test_debusine_on_work_request_completed_last_completed_existed(self):
+        """Cli call debusine.on_work_request_completed."""
+        contents = json.dumps({"last_completed_at": None}).encode("utf-8")
+        last_completed_at = self.create_temporary_file(contents=contents)
+
+        self.debusine_on_work_request_completed_is_called(
+            last_completed_at=last_completed_at
+        )
+
+    def test_debusine_on_work_request_last_completed_no_write_permission(self):
+        """Cli cannot write to last-completed-at file."""
+        cannot_write = self.create_temporary_file()
+        cannot_write.chmod(0o444)
+        cli = self.create_cli(
+            [
+                "on-work-request-completed",
+                "/bin/echo",
+                "--last-completed-at",
+                str(cannot_write),
+            ]
+        )
+
+        stderr, stdout = self.capture_output(
+            cli.execute,
+            assert_system_exit_code=3,
+        )
+        self.assertEqual(
+            stderr,
+            'Error: write or read access '
+            f'denied for "{str(cannot_write)}"\n',
+        )
+
+    def test_debusine_on_work_request_last_completed_no_read_permission(self):
+        """Cli cannot write to last-completed-at file."""
+        cannot_write = self.create_temporary_file()
+        cannot_write.chmod(0o333)
+        cli = self.create_cli(
+            [
+                "on-work-request-completed",
+                "/bin/echo",
+                "--last-completed-at",
+                str(cannot_write),
+            ]
+        )
+
+        stderr, stdout = self.capture_output(
+            cli.execute,
+            assert_system_exit_code=3,
+        )
+        self.assertEqual(
+            stderr,
+            'Error: write or read access '
+            f'denied for "{str(cannot_write)}"\n',
+        )
+
+    def test_debusine_on_work_request_dir_last_completed_no_permission(self):
+        """Cli cannot write to last-completed-at directory."""
+        directory = self.create_temporary_directory()
+        directory.chmod(0o000)
+        cli = self.create_cli(
+            [
+                "on-work-request-completed",
+                "/bin/echo",
+                "--last-completed-at",
+                str(directory / "file.json"),
+            ]
+        )
+
+        stderr, stdout = self.capture_output(
+            cli.execute,
+            assert_system_exit_code=3,
+        )
+        self.assertEqual(
+            stderr,
+            f'Error: write access denied for directory "{str(directory)}"\n',
+        )

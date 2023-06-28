@@ -15,8 +15,13 @@ from . import consumers
 
 websocket_urlpatterns = [
     path(
-        r'api/ws/1.0/worker/connect/',
+        "api/ws/1.0/worker/connect/",
         consumers.WorkerConsumer.as_asgi(),
         name='ws-connect',
-    )
+    ),
+    path(
+        "api/ws/1.0/work-request/on-completed/",
+        consumers.OnWorkRequestCompletedConsumer.as_asgi(),
+        name="ws-work-request-on-completed",
+    ),
 ]

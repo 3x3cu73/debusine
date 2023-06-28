@@ -12,12 +12,18 @@ import contextlib
 import datetime
 import io
 import json
+import os
+import stat
 import tarfile
+import textwrap
 import urllib
 from pathlib import Path
 from typing import Optional
 from unittest import TestCase, mock
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
+from urllib.parse import urlencode
+
+from aiohttp.test_utils import unittest_run_loop
 
 import requests
 
@@ -33,6 +39,8 @@ from debusine.client.models import (
     WorkRequestRequest,
     model_to_json_serializable_dict,
 )
+from debusine.client.tests import server
+from debusine.client.tests.server import DebusineAioHTTPTestCase
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
     create_artifact_response,
@@ -40,7 +48,18 @@ from debusine.test.utils import (
 )
 
 
-class DebusineTests(TestHelpersMixin, TestCase):
+class DebusineTestsMixin:
+    """Utility classes for the synchronous and asynchronous Debusine tests."""
+
+    def patch_print(self) -> MagicMock:
+        """Patch self.debusine._print, return its mock."""
+        patcher = mock.patch.object(self.debusine, "_print", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+
+class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
     """Tests for the Debusine class."""
 
     def setUp(self):
@@ -532,13 +551,6 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         mocker.assert_called_with(url, headers=headers, stream=True)
 
-    def patch_print(self) -> MagicMock:
-        """Patch self.debusine._print and return its mock."""
-        patcher = mock.patch.object(self.debusine, "_print", autospec=True)
-        mocked = patcher.start()
-        self.addCleanup(patcher.stop)
-        return mocked
-
     def test_print_no_silent(self):
         """Debusine._print() print the string: verbosity=1."""
         stdout = io.StringIO()
@@ -560,3 +572,274 @@ class DebusineTests(TestHelpersMixin, TestCase):
             Debusine._print(msg, silent=True)
 
         self.assertEqual(stdout.getvalue(), "")
+
+
+class DebusineAsyncTests(
+    DebusineTestsMixin, TestHelpersMixin, server.DebusineAioHTTPTestCase
+):
+    """
+    Tests for Debusine client asynchronous functionality.
+
+    Use server.DebusineAioHTTPTestCase to mock the server (instead of the
+    responses library used by DebusineTests).
+    """
+
+    def setUp(self):
+        """Set up tests."""
+        super().setUp()
+
+        self.api_url = str(self.server.make_url("/api"))
+
+        self.token = "token"
+        self.debusine = Debusine(self.api_url, self.token)
+
+    def on_complete_url(self, *, params: Optional[dict] = None) -> str:
+        """Return the WebSocket on-completed-url."""
+        url = self.api_url + "/ws/1.0/work-request/on-completed/"
+        url = url.replace("http", "ws", 1)
+
+        if params is not None:
+            url += "?" + urlencode(params)
+
+        return url
+
+    def script_write_parameters_to_file(self) -> [Path, Path]:
+        """
+        Create a script that save its parameters into a file.
+
+        :return: tuple with Path to the script and Path to the output file.
+
+        """
+        output_file = self.create_temporary_file()
+
+        command = self.create_temporary_file(
+            contents=textwrap.dedent(
+                f"""\
+            #!/bin/bash
+            echo $* > {str(output_file)}
+            """
+            ).encode("utf-8")
+        )
+
+        os.chmod(command, stat.S_IXUSR | stat.S_IRUSR)
+
+        return command, output_file
+
+    @unittest_run_loop
+    async def test_wait_and_execute_command(self):
+        """A WorkRequest finished and command is executed."""
+        url = self.on_complete_url()
+
+        command, output_file = self.script_write_parameters_to_file()
+
+        print_mocked = self.patch_print()
+
+        silent = False
+        await self.debusine._wait_and_execute(
+            url=url,
+            last_completed_at=None,
+            command=command,
+            silent=silent,
+        )
+
+        expected = (
+            f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_ID} "
+            f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT}\n"
+        )
+
+        self.assertEqual(output_file.read_text(), expected)
+
+        cmd = [
+            str(command),
+            str(server.DebusineAioHTTPTestCase.WORK_REQUEST_ID),
+            str(server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT),
+        ]
+
+        print_mocked.assert_has_calls(
+            [
+                call(f"Requesting {url}", silent),
+                call("Connected! Waiting for notifications", silent),
+                call(f"Executing {cmd}", silent),
+            ]
+        )
+
+    @unittest_run_loop
+    async def test_wait_and_execute_command_write_last_completed_file(self):
+        """wait_and_execute_command update last_completed_at file."""
+        last_completed_at = self.create_temporary_file()
+
+        command, _ = self.script_write_parameters_to_file()
+
+        url = self.on_complete_url()
+
+        await self.debusine._wait_and_execute(
+            url=url,
+            last_completed_at=last_completed_at,
+            command=command,
+            silent=True,
+        )
+
+        completed_at = DebusineAioHTTPTestCase.COMPLETED_AT.isoformat()
+        expected = (
+            json.dumps({"last_completed_at": completed_at}, indent=2) + "\n"
+        )
+
+        self.assertEqual(last_completed_at.read_text(), expected)
+
+    def patch_tenacity_sleep(self, attempts: int = 1) -> MagicMock:
+        """Patch self.debusine._tenacity_sleep and return its mock."""
+        patcher = mock.patch.object(
+            self.debusine, "_tenacity_sleep", autospec=True
+        )
+        mocked = patcher.start()
+        mocked.side_effect = [None] * attempts
+        self.addCleanup(patcher.stop)
+
+        return mocked
+
+    @unittest_run_loop
+    async def test_wait_and_execute_command_retry(self):
+        """Client get disconnected: try again."""
+        self.server_config.connect_succeeds = False
+        attempts = 2
+        tenacity_sleep_mocked = self.patch_tenacity_sleep(attempts)
+
+        with self.assertRaises(StopAsyncIteration):
+            await self.debusine._wait_and_execute(
+                url=self.on_complete_url(),
+                command=Path("/bin/echo"),
+                last_completed_at=None,
+                silent=True,
+            )
+
+        # Called three times: twice returned None and once StopAsyncIteration
+        self.assertEqual(tenacity_sleep_mocked.call_count, attempts + 1)
+
+    @unittest_run_loop
+    async def test_tenacity_sleep(self):
+        """Debusine._tenacity_sleep call asyncio.sleep."""
+        patched = mock.patch("asyncio.sleep", autospec=True)
+        mocked = patched.start()
+        self.addCleanup(patched.stop)
+
+        delay = 1.5
+        await self.debusine._tenacity_sleep(delay)
+
+        mocked.assert_called_with(delay)
+
+    def patch_wait_and_execute(self) -> MagicMock:
+        """Patch self.debusine._wait_and_execute, return its mock."""
+        patcher = mock.patch.object(
+            self.debusine, "_wait_and_execute", return_value=None
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        return mocked
+
+    def test_on_work_request_completed(self):
+        """on_work_request_completed call _wait_and_executed. No workspaces."""
+        command = Path("this-is-the-command")
+
+        wait_and_executed_mocked = self.patch_wait_and_execute()
+
+        self.debusine.on_work_request_completed(
+            workspaces=None,
+            command=command,
+            last_completed_at=None,
+            silent=True,
+        )
+
+        url = self.on_complete_url()
+
+        wait_and_executed_mocked.assert_awaited_with(
+            url=url,
+            command=command,
+            last_completed_at=None,
+            silent=True,
+        )
+
+    def test_on_work_request_completed_with_workspaces(self):
+        """on_work_request_completed call _wait_and_execute with workspaces."""
+        workspace = "lts"
+        command = Path("this-is-the-command")
+
+        wait_and_executed_mocked = self.patch_wait_and_execute()
+
+        self.debusine.on_work_request_completed(
+            workspaces=[workspace],
+            last_completed_at=None,
+            command=command,
+            silent=True,
+        )
+
+        url = self.on_complete_url(params={"workspaces": workspace})
+
+        wait_and_executed_mocked.assert_awaited_with(
+            url=url,
+            command=command,
+            last_completed_at=None,
+            silent=True,
+        )
+
+    def test_on_work_request_completed_last_completed_at(self):
+        """
+        on_work_request_completed call _wait_and_execute with last_completed.
+
+        The file in last_completed_at existed and its contents is read.
+        """
+        command = Path("this-is-the-command")
+        last_completed_at = datetime.datetime.utcnow().isoformat()
+
+        last_completed_at_file = self.create_temporary_file(
+            contents=json.dumps(
+                {"last_completed_at": last_completed_at}
+            ).encode("utf-8")
+        )
+
+        wait_and_executed_mocked = self.patch_wait_and_execute()
+
+        self.debusine.on_work_request_completed(
+            last_completed_at=last_completed_at_file,
+            command=command,
+            silent=True,
+        )
+
+        url = self.on_complete_url(
+            params={"completed_at_since": last_completed_at}
+        )
+
+        wait_and_executed_mocked.assert_called_with(
+            url=url,
+            command=command,
+            last_completed_at=last_completed_at_file,
+            silent=True,
+        )
+
+    def test_on_work_request_completed_last_completed_at_does_not_exist(self):
+        """
+        on_work_request_completed call _wait_and_execute with last_completed.
+
+        The file in last_completed_at did not exist.
+        """
+        last_completed_at_file = self.create_temporary_file()
+        last_completed_at_file.unlink()
+
+        command = Path("this-is-the-command")
+
+        wait_and_executed_mocked = self.patch_wait_and_execute()
+
+        self.debusine.on_work_request_completed(
+            last_completed_at=last_completed_at_file,
+            command=command,
+            silent=True,
+        )
+
+        url = self.on_complete_url()
+
+        wait_and_executed_mocked.assert_called_with(
+            url=url,
+            command=command,
+            last_completed_at=last_completed_at_file,
+            silent=True,
+        )

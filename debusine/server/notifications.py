@@ -42,6 +42,21 @@ def notify_worker_token_disabled(token: "Token"):  # noqa: F821
 
 def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
     """Notify to the interested parties that work_request is completed."""
+    # Send to the channel_layer (Websockets) that the work request has completed
+    async_to_sync(get_channel_layer().group_send)(
+        "work_request_completed",
+        {
+            "type": "work_request_completed",
+            "work_request_id": work_request.id,
+            "workspace_id": work_request.workspace.id,
+            "completed_at": work_request.completed_at.isoformat(),
+            "result": work_request.result,
+        },
+    )
+
+    # Prepare the notifications to the Notification channel based on the
+    # WorkRequest "notifications" section in task_data (e.g. email
+    # notifications)
     work_request_notifications = work_request.task_data.get("notifications")
 
     if work_request_notifications is None:

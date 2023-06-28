@@ -27,6 +27,7 @@ from debusine.db.models import (
     Token,
     User,
     WorkRequest,
+    Worker,
     Workspace,
     default_workspace,
 )
@@ -171,11 +172,21 @@ class _DatabaseHelpersMixin:
         return artifact, files_contents
 
     @classmethod
-    def create_work_request(cls, **kwargs) -> WorkRequest:
+    def create_work_request(
+        cls,
+        mark_running: bool = False,
+        assign_new_worker: bool = False,
+        result: Optional[WorkRequest.Results] = None,
+        **kwargs,
+    ) -> WorkRequest:
         """
         Return a new instance of WorkRequest.
 
-        Use kwargs to override defaults.
+        :param mark_running: if True call mark_running() method
+        :param assign_new_worker: if not None assign worker to the work request
+        :param result: if not None call mark_completed(result)
+        :param kwargs: use them when creating the WorkRequest model
+
         """
         # FileStore and Workspace are usually created by the migrations
         # When using a TransactionTestCase with async methods
@@ -183,10 +194,10 @@ class _DatabaseHelpersMixin:
         # yet (need verification, but they seem to be in a non-committed
         # transaction and the test code is in a different thread because
         # of the implementation of database_sync_to_async
-
         file_store, _ = FileStore.objects.get_or_create(
             name=DEFAULT_FILE_STORE_NAME
         )
+
         workspace, _ = Workspace.objects.get_or_create(
             name=DEFAULT_WORKSPACE_NAME, default_file_store=file_store
         )
@@ -198,7 +209,50 @@ class _DatabaseHelpersMixin:
 
         defaults.update(kwargs)
 
-        return WorkRequest.objects.create(**defaults)
+        work_request = WorkRequest.objects.create(**defaults)
+
+        if assign_new_worker:
+            work_request.assign_worker(cls.create_worker())
+
+        if mark_running:
+            work_request.mark_running()
+
+        if result is not None:
+            work_request.mark_completed(result)
+
+        return work_request
+
+    @classmethod
+    def create_worker(cls):
+        """Return a new Worker."""
+        token = cls.create_token_enabled()
+
+        worker = Worker.objects.create_with_fqdn("computer.lan", token)
+
+        worker.set_dynamic_metadata(
+            {
+                "cpu_cores": 4,
+                "sbuild:version": 1,
+                "sbuild:chroots": "bullseye-amd64",
+            }
+        )
+
+        return worker
+
+    @staticmethod
+    def create_workspace(**kwargs) -> Workspace:
+        """Create a Workspace and return it."""
+        file_store, _ = FileStore.objects.get_or_create(
+            name=DEFAULT_FILE_STORE_NAME
+        )
+
+        workspace_name = kwargs.pop("name", DEFAULT_WORKSPACE_NAME)
+        workspace, _ = Workspace.objects.get_or_create(
+            name=workspace_name,
+            defaults={**{"default_file_store": file_store, **kwargs}},
+        )
+
+        return workspace
 
 
 class ChannelsHelpersMixin:
