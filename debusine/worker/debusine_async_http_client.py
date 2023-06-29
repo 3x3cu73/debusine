@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """DebusineAsyncHttpClient: interact with the debusine server."""
+
 from typing import Optional
 
 import aiohttp

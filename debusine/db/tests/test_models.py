@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the models."""
+
 import binascii
 import hashlib
 from datetime import datetime, timedelta
@@ -603,8 +604,8 @@ class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         )
 
     def test_str(self):
-        """Test WorkerRequest.__str__ return WorkRequest.task_name."""
-        self.assertEqual(self.work_request.__str__(), 'request-01')
+        """Test WorkerRequest.__str__ return WorkRequest.id."""
+        self.assertEqual(self.work_request.__str__(), str(self.work_request.id))
 
     def test_mark_running_from_aborted(self):
         """Test WorkRequest.mark_running() doesn't change (was aborted)."""

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Mapping database models to REST Api support."""
+
 from typing import Optional
 
 from django.urls import reverse

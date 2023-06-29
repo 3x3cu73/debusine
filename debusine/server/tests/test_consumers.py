@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for consumers."""
+
 import asyncio
 from datetime import timedelta
 from typing import Optional

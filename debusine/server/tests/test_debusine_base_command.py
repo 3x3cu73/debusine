@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for DebusineBaseCommand class."""
+
 import signal
 from io import StringIO
 from unittest import mock

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the Worker."""
+
 import asyncio
 import functools
 import logging

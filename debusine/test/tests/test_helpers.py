@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for debusine.tests.TestHelpersMixin."""
+
 import json
 import logging
 import os

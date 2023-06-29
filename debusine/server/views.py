@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Views for the server application."""
+
 import binascii
 import copy
 import logging

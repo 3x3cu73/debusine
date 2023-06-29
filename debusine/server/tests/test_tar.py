@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for tar related classes."""
+
 import io
 import tarfile
 from pathlib import Path

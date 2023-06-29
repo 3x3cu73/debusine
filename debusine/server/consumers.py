@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Consumers for the server application."""
+
 import asyncio
 import json
 import logging

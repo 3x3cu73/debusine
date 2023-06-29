@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tar-related classes: generate tar.gz for artifacts, etc."""
+
 import logging
 import os
 import shutil

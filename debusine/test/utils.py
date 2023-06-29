@@ -1,12 +1,14 @@
-#  Copyright 2022 The Debusine developers
-#  See the AUTHORS file at the top-level directory of this distribution
+# Copyright 2022 The Debusine developers
+# See the AUTHORS file at the top-level directory of this distribution
 #
-#  This file is part of Debusine. It is subject to the license terms
-#  in the LICENSE file found in the top-level directory of this
-#  distribution. No part of Debusine, including this file, may be copied,
-#  modified, propagated, or distributed except according to the terms
-#  contained in the LICENSE file.
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
 """Utility functions for tests."""
+
 from datetime import datetime, timedelta, timezone
 from typing import Iterator
 
@@ -45,7 +47,9 @@ def date_time_to_isoformat_rest_framework(value: datetime):
     """
     Django REST serialize datetime in a specific way.
 
-    It is reimplemented (simplified) here for Debusine tests.
+    It is reimplemented (simplified) here for Debusine client tests (which
+    do not use Django REST).
+
     See rest_framework/fields.py, DateTimeField.to_representation.
     """
     value = value.isoformat()

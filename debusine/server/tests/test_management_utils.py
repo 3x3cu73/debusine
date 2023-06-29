@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for management/utils.py."""
+
 import datetime
 
 from django.test import TestCase

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Utility Functions used by debusine client."""
+
 from pathlib import Path
 from typing import Optional, Sequence
 

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for override_query_parameters."""
+
 from unittest.mock import MagicMock
 
 from django.http import QueryDict

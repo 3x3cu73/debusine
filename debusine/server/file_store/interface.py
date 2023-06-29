@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Define interface of the file store."""
+
 import contextlib
 import logging
 from abc import ABC, abstractmethod

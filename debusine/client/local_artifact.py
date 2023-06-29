@@ -12,6 +12,7 @@ Local artifact's representation.
 
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
+
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -232,7 +233,7 @@ class ChangesFileForBinaryUpload(LocalArtifact):
         file: Path,
     ) -> "ChangesFileForBinaryUpload":
         """
-        Return a PackageBuildLog.
+        Return a ChangesFileForBinaryUpload.
 
         :param file: a .changes file. Parsed by deb822.Changes.
         """

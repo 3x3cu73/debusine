@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to create a notification channel."""
+
 import argparse
 
 from debusine.db.models import NotificationChannel

@@ -6,6 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
+
 """
 Collection of tasks.
 
@@ -19,6 +20,7 @@ all child classes.
 A child class must, at the very least, override the :py:meth:`Task.execute`
 method.
 """
+
 import copy
 import logging
 from typing import Optional, Type

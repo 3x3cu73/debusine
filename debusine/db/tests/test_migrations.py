@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the migrations."""
+
 from django.test import TestCase
 
 from debusine.db.models import (

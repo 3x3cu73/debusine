@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to manage a channel notification."""
+
 import argparse
 
 from django.core.exceptions import ValidationError

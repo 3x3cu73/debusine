@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the sbuild task support on the worker client."""
+
 import itertools
 from pathlib import Path
 from typing import Optional, Tuple

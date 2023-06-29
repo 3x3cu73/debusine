@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Config reader for the debusine workers."""
+
 import logging
 import os
 from configparser import ConfigParser, NoOptionError, NoSectionError

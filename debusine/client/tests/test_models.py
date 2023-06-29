@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Test for the main entry point of debusine."""
+
 from datetime import datetime, timezone
 from unittest import TestCase
 

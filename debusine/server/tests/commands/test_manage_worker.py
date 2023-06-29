@@ -9,7 +9,6 @@
 
 """Tests for the management command manage_worker."""
 
-
 from django.core.management import CommandError
 from django.test import TestCase
 from django.utils import timezone

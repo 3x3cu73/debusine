@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the views."""
+
 import binascii
 import hashlib
 import io

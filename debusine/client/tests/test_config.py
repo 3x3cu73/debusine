@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Test for the Config class."""
+
 import io
 from configparser import ConfigParser
 from pathlib import Path

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Implementation of local file store."""
+
 import logging
 import os
 import shutil

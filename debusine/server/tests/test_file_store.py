@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for file stores."""
+
 import logging
 from pathlib import Path
 from typing import Optional

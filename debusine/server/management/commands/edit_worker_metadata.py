@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to edit workers metadata."""
+
 import os
 import shutil
 import subprocess

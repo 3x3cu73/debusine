@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Mixin to validate a sbuild build."""
+
 from pathlib import Path
 
 from debusine.client import utils

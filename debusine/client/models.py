@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Models used by debusine client."""
+
 import json
 from datetime import datetime
 from pathlib import Path

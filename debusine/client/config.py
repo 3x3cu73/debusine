@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Config reader for the debusine clients."""
+
 import sys
 from configparser import ConfigParser
 from pathlib import Path

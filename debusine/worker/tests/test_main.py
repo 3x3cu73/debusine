@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the __main__ (Worker's CLI launcher)."""
+
 import signal
 from unittest import TestCase, mock
 from unittest.mock import AsyncMock

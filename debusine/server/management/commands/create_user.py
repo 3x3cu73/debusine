@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to create tokens."""
+
 import secrets
 import string
 

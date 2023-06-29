@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Schedule WorkRequests to Workers."""
+
 import logging
 from typing import Optional
 

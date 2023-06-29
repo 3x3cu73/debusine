@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for exceptions."""
+
 import json
 import logging
 from unittest import mock

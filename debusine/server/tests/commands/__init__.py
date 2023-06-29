@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the management commands."""
+
 import io
 from typing import Tuple, Union
 

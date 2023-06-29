@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to create tokens."""
+
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError
 

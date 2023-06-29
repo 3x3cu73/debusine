@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for generic notifications."""
+
 import logging
 from typing import Optional
 from unittest import mock

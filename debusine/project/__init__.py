@@ -6,6 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
+
 """Django project files for debusine."""
 
 from .checks import *  # noqa: F401, F403

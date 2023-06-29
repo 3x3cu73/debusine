@@ -7,7 +7,8 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command create_channel_notification."""
+"""Tests for the management command manage_channel_notification."""
+
 import copy
 
 from django.core.management import CommandError

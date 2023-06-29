@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """DebusineBaseCommand extends BaseCommand with extra functionality."""
+
 import signal
 from typing import Type
 

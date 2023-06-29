@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command monthly_cleanup."""
+
 import os
 from datetime import datetime, timedelta
 from pathlib import Path

@@ -6,12 +6,14 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
+
 """
 debusine URL Configuration.
 
 The `urlpatterns` list routes URLs to views. For more information please see:
 https://docs.djangoproject.com/en/3.2/topics/http/urls/
 """
+
 from django.contrib import admin
 from django.urls import include, path
 

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Notifications using channels or NotificationChannels."""
+
 import logging
 
 from asgiref.sync import async_to_sync

@@ -13,6 +13,7 @@ Task to build Debian packages with sbuild.
 This task module implements the PackageBuild ontology for its task_data:
 https://freexian-team.pages.debian.net/debusine/design/ontology.html#task-packagebuild
 """
+
 import subprocess
 from pathlib import Path
 from typing import Optional

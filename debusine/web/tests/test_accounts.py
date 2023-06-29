@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for account (log in, log out)."""
+
 from django.test import TestCase
 from django.urls import reverse
 

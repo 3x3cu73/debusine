@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Test for the Config class."""
+
 import contextlib
 import os
 import tempfile

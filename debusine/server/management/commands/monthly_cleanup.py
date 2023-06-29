@@ -7,7 +7,8 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine-admin command to manage workers."""
+"""debusine-admin for the monthly_cleanup."""
+
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Union

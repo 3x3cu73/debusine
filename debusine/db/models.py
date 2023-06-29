@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Data models for the db application."""
+
 import copy
 import hashlib
 import logging
@@ -425,8 +426,8 @@ class WorkRequest(models.Model):
     task_data = JSONField(default=dict, blank=True)
 
     def __str__(self) -> str:
-        """Return the name of the WorkRequest."""
-        return self.task_name
+        """Return the id of the WorkRequest."""
+        return str(self.id)
 
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""

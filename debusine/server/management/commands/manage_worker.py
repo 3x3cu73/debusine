@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to manage workers."""
+
 from django.core.management.base import CommandError
 
 from debusine.db.models import Worker

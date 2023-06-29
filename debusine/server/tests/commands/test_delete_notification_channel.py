@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command delete_channel_notification."""
+
 from django.core.management import CommandError
 from django.test import TestCase
 

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command list_users."""
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 

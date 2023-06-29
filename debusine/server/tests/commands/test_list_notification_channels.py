@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command list_notification_channels."""
+
 from django.test import TestCase
 
 from debusine.db.models import NotificationChannel

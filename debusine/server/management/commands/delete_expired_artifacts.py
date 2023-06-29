@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine-admin command to delete expired artifacts."""
+
 import contextlib
 from datetime import datetime
 from io import TextIOWrapper

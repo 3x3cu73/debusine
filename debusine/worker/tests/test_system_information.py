@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the system_information."""
+
 from unittest import TestCase
 
 import psutil

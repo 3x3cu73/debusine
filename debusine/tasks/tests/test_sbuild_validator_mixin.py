@@ -9,7 +9,6 @@
 
 """Unit tests for the SbuildValidatorMixin class."""
 
-
 from unittest import TestCase
 
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin

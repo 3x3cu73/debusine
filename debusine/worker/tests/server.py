@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Test utility classes to help to test the Worker."""
+
 import asyncio
 from dataclasses import dataclass, field
 from enum import Enum, auto

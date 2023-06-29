@@ -9,7 +9,6 @@
 
 """Tests for the management command delete_tokens."""
 
-
 import io
 
 from django.core.management import CommandError
