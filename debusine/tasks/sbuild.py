@@ -25,8 +25,6 @@ from debusine.client.local_artifact import (
     BinaryPackages,
     ChangesFileForBinaryUpload,
     PackageBuildLog,
-    PackageConfigForBuildLog,
-    ValidationFailedLog,
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError, sbuild_utils
@@ -86,9 +84,6 @@ class Sbuild(
         "required": ["input", "distribution", "host_architecture"],
         "additionalProperties": False,
     }
-
-    _CONFIG_FOR_BUILD_LOG_NAME = "config_for_build.log"
-    _VALIDATION_ERRORS_LOG_NAME = "validation_errors.log"
 
     def __init__(self):
         """Initialize the sbuild task."""
@@ -372,15 +367,13 @@ class Sbuild(
             )
             self._source_workspace = artifact_response.workspace
 
-    def configure_for_build(
-        self, build_directory: Path, download_directory: Path
-    ) -> bool:
+    def configure_for_build(self, download_directory: Path) -> bool:
         """
         Configure Task: set variables needed for the build() step.
 
         Return True if configuration worked, False, if there was a problem.
 
-        Write to a log file if a problem happen to be uploaded.
+        Write to a log file if a problem happened.
         """
         data_input = self.data["input"]
 
@@ -391,14 +384,16 @@ class Sbuild(
             dsc_files = utils.find_files_suffixes(download_directory, [".dsc"])
 
             if len(dsc_files) != 1:
-                config_for_build_file = (
-                    build_directory / self._CONFIG_FOR_BUILD_LOG_NAME
+                config_for_build_file = self.create_debug_log_file(
+                    "configure_for_build.log"
                 )
                 list_of_files = sorted(map(str, download_directory.glob("*")))
-                config_for_build_file.write_text(
+                config_for_build_file.write(
                     f"There must be one *.dsc file. "
                     f"Current files: {list_of_files}"
                 )
+                config_for_build_file.close()
+
                 return False
 
             self._workspace = self._source_workspace
@@ -406,51 +401,6 @@ class Sbuild(
             self._sbuild_package = str(self._dsc_file)
 
         return True
-
-    def _upload_config_for_build_log(self, build_directory: Path):
-        """
-        Upload (if it exists) config_for_build_log file.
-
-        Create relation to the source artifact.
-        """
-        config_for_build_log = build_directory / self._CONFIG_FOR_BUILD_LOG_NAME
-
-        if not config_for_build_log.exists():
-            return
-
-        config_for_build_log_package = PackageConfigForBuildLog.create(
-            file=config_for_build_log
-        )
-        remote_config_for_build_log_package = self.debusine.upload_artifact(
-            config_for_build_log_package,
-            workspace=self._workspace,
-            work_request=self.work_request,
-        )
-        self.debusine.relation_create(
-            remote_config_for_build_log_package.id,
-            self._source_artifact_id,
-            "relates-to",
-        )
-
-    def _upload_validation_errors_file(self, build_directory: Path):
-        log_file = build_directory / self._VALIDATION_ERRORS_LOG_NAME
-        if not log_file.exists():
-            return
-
-        validation_failed_package = ValidationFailedLog.create(file=log_file)
-
-        remote_validation_failed_package = self.debusine.upload_artifact(
-            validation_failed_package,
-            workspace=self._workspace,
-            work_request=self.work_request,
-        )
-
-        if self._source_artifact_id is not None:
-            self.debusine.relation_create(
-                remote_validation_failed_package.id,
-                self._source_artifact_id,
-                "relates-to",
-            )
 
     def upload_artifacts(self, build_directory: Path, *, build_success: bool):
         """
@@ -460,12 +410,6 @@ class Sbuild(
           will be uploaded.
         :param build_success: if False skip uploading .changes and *.deb/*.udeb
         """
-        # Upload the configure log file (if it exists)
-        self._upload_config_for_build_log(build_directory)
-
-        # Upload the validation errors file (if it exists)
-        self._upload_validation_errors_file(build_directory)
-
         dsc_file = sbuild_utils.find_dsc(self._dsc_file, build_directory)
 
         dsc = sbuild_utils.read_dsc(dsc_file)

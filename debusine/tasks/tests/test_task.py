@@ -8,11 +8,16 @@
 # contained in the LICENSE file.
 
 """Unit tests for the base Task class."""
-
+from pathlib import Path
+from typing import Optional
 from unittest import TestCase, mock
+from unittest.mock import MagicMock
 
+from debusine.client.debusine import Debusine
+from debusine.client.local_artifact import WorkRequestDebugLogs
 from debusine.tasks import Task, TaskConfigError
 from debusine.tasks.sbuild import Sbuild
+from debusine.test import TestHelpersMixin
 
 
 class TestTask(Task):
@@ -38,7 +43,7 @@ class TestTask2(Task):
     }
 
 
-class TaskTests(TestCase):
+class TaskTests(TestHelpersMixin, TestCase):
     """Unit tests for Task class."""
 
     def setUp(self) -> None:
@@ -193,3 +198,133 @@ class TaskTests(TestCase):
 
         with self.assertRaises(ValueError), self.assertLogs(self.task.logger):
             self.task.execute_logging_exceptions()
+
+    def test_create_debug_log_file(self):
+        """
+        Task.create_debug_log_file() return a file in a temporary directory.
+
+        self.task._debug_log_files_directory is set to the temporary directory.
+        """
+        filename = "test.log"
+        file = self.task.create_debug_log_file(filename)
+        file.write("test")
+        file.close()
+
+        directory = Path(self.task._debug_log_files_directory.name)
+
+        self.assertTrue(directory.exists())
+        log_file = Path(self.task._debug_log_files_directory.name) / filename
+
+        self.assertEqual(log_file, directory / filename)
+
+        self.task._debug_log_files_directory.cleanup()
+
+    def patch_task__execute(self) -> MagicMock:
+        """Return mocked object of self.task._execute()."""
+        patcher = mock.patch.object(self.task, "_execute", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def patch_task__upload_work_request_debug_logs(self):
+        """Return mocked object of self.task.upload_work_request_debug_logs."""
+        patcher = mock.patch.object(
+            self.task, "_upload_work_request_debug_logs", autospec=True
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def task_execute_and_assert(self, expected_value: bool):
+        """
+        Call task.execute() and assert return value is expected_value.
+
+        Set up mocks and ensure that mocks are used as expected.
+        """
+        _execute_mocked = self.patch_task__execute()
+        _execute_mocked.return_value = expected_value
+        upload_work_request_debug_logs = (
+            self.patch_task__upload_work_request_debug_logs()
+        )
+
+        self.assertEqual(self.task.execute(), expected_value)
+
+        _execute_mocked.assert_called_with()
+        upload_work_request_debug_logs.assert_called_with()
+
+    def test_execute_return_true(self):
+        """Task.execute() return True and call method upload logs."""
+        self.task_execute_and_assert(True)
+
+    def test_execute_return_false(self):
+        """Task.execute() return False and call method upload logs."""
+        self.task_execute_and_assert(False)
+
+    def setup_upload_work_request_debug_logs(
+        self, source_artifact_id: Optional[int] = None
+    ):
+        """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
+        self.task.debusine = mock.MagicMock(spec=Debusine)
+
+        # Add a file to be uploaded
+        file = self.task.create_debug_log_file("test.log")
+        file.write("log")
+        file.close()
+
+        self.task._workspace = "System"
+        self.task.work_request = 5
+        self.task._source_artifact_id = source_artifact_id
+
+    def test_upload_work_request_debug_logs_with_relation(self):
+        """
+        Artifact is created and uploaded. Relation is created.
+
+        The relation is from the debug logs artifact to the source_artifact_id.
+        """
+        remote_artifact_id = 10
+        source_artifact_id = 2
+
+        self.setup_upload_work_request_debug_logs(source_artifact_id)
+
+        self.task.debusine.upload_artifact.return_value = MagicMock(
+            id=remote_artifact_id
+        )
+
+        work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
+            files=Path(self.task._debug_log_files_directory.name).glob("*")
+        )
+        self.task._upload_work_request_debug_logs()
+
+        self.task.debusine.upload_artifact.assert_called_with(
+            work_request_debug_logs_artifact,
+            workspace=self.task._workspace,
+            work_request=self.task.work_request,
+        )
+
+        self.task.debusine.relation_create.assert_called_with(
+            remote_artifact_id, source_artifact_id, "relates-to"
+        )
+
+    def test_upload_work_request_debug_logs(self):
+        """Artifact is created and uploaded."""
+        self.setup_upload_work_request_debug_logs()
+
+        work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
+            files=Path(self.task._debug_log_files_directory.name).glob("*")
+        )
+
+        self.task._upload_work_request_debug_logs()
+
+        self.task.debusine.upload_artifact.assert_called_with(
+            work_request_debug_logs_artifact,
+            workspace=self.task._workspace,
+            work_request=self.task.work_request,
+        )
+
+    def test_upload_work_request_no_log_files(self):
+        """No log files: no artifact created."""
+        self.task.debusine = mock.MagicMock(spec=Debusine)
+
+        self.task._upload_work_request_debug_logs()
+
+        self.task.debusine.upload_artifact.assert_not_called()

@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
+from typing import BinaryIO
 
 
 class FetchBuildUploadMixin:
@@ -25,7 +26,7 @@ class FetchBuildUploadMixin:
     in order to use this mixin.
     """
 
-    def execute(self) -> bool:
+    def _execute(self) -> bool:
         """Call self.build() and task's self.upload_artifacts(build_dir)."""
         with (
             self._temporary_directory() as execute_directory,
@@ -33,9 +34,7 @@ class FetchBuildUploadMixin:
         ):
             self.fetch(download_directory)
 
-            configured = self.configure_for_build(
-                execute_directory, download_directory
-            )
+            configured = self.configure_for_build(download_directory)
 
             build_success = False
 
@@ -43,7 +42,19 @@ class FetchBuildUploadMixin:
                 build_success = self.build(execute_directory)
 
             if build_success:
-                build_success = self.check_build_consistency(execute_directory)
+                build_consistency_errors = self.build_consistency_errors(
+                    execute_directory
+                )
+
+                if len(build_consistency_errors) > 0:
+                    build_success = False
+                    build_consistency_file = self.create_debug_log_file(
+                        "consistency.log"
+                    )
+                    build_consistency_file.write(
+                        "\n".join(sorted(build_consistency_errors))
+                    )
+                    build_consistency_file.close()
 
             self.upload_artifacts(
                 execute_directory, build_success=build_success
@@ -61,9 +72,7 @@ class FetchBuildUploadMixin:
         self.logger.info("Executing: %s", " ".join(cmd))
         return self.run_cmd(cmd, execute_directory)
 
-    def configure_for_build(
-        self, build_directory: Path, download_directory: Path
-    ) -> bool:
+    def configure_for_build(self, download_directory: Path) -> bool:
         """
         Configure Task: set variables needed for the build() step.
 
@@ -89,15 +98,45 @@ class TaskRunCommandMixin:
     execution of the command.
     """
 
+    @staticmethod
+    def _write_utf8(file: BinaryIO, text: str) -> None:
+        file.write(text.encode("utf-8", errors="replace") + b"\n")
+
+    def _write_popen_result(
+        self, file: BinaryIO, success: bool, p: subprocess.Popen
+    ):
+        self._write_utf8(file, f"\naborted: {self.aborted}")
+        self._write_utf8(file, f"returncode: {p.returncode}")
+        self._write_utf8(file, f"success: {success}")
+
     def run_cmd(self, cmd: list[str], working_directory: Path) -> bool:
         """
         Execute cmd. If Task.cancelled == True terminates the process.
 
+        Call self.create_debug_log_file("cmd-output.log") and write
+        the output of the command (cmd, stdout, stderr and other information)
+        in it.
+
         :param cmd: command to execute with its arguments.
         :param working_directory: working directory where the command
           is executed.
+        :return: success.
         """
-        p = subprocess.Popen(cmd, start_new_session=True, cwd=working_directory)
+        cmd_output = self.create_debug_log_file("cmd-output.log", mode="wb")
+        cmd_str = [str(arg) for arg in cmd]
+
+        self._write_utf8(cmd_output, f"cmd: {cmd_str}")
+        self._write_utf8(cmd_output, "output (contains stdout and stderr):")
+
+        cmd_output.seek(0, os.SEEK_END)
+
+        p = subprocess.Popen(
+            cmd,
+            start_new_session=True,
+            cwd=working_directory,
+            stderr=cmd_output.fileno(),
+            stdout=cmd_output.fileno(),
+        )
         process_group = os.getpgid(p.pid)
 
         while True:
@@ -124,7 +163,11 @@ class TaskRunCommandMixin:
                     # Kill possible processes launched by cmd
                     self._send_signal_group(process_group, signal.SIGKILL)
                     self.logger.debug("Could not send SIGTERM to %s", p.pid)
-                    return False
+
+                    success = False
+                    self._write_popen_result(cmd_output, success, p)
+                    cmd_output.close()
+                    return success
 
                 # _wait_popen with a timeout=5 to leave 5 seconds of grace
                 # for the cmd to finish after sending SIGTERM
@@ -165,7 +208,8 @@ class TaskRunCommandMixin:
             # the possible shut down of debusine worker
             p.poll()
             self.logger.debug("Returncode for PID %s: %s", p.pid, p.returncode)
-            return False
+
+            success = False
         else:
             # The cmd has finished. The cmd might have spawned
             # other processes. debusine will kill any alive processes.
@@ -179,9 +223,13 @@ class TaskRunCommandMixin:
             # group: if this is the case they will be left running)
             self._send_signal_group(process_group, signal.SIGKILL)
 
-            return p.returncode == 0
+            success = p.returncode == 0
 
-    def _wait_popen(self, popen, timeout):
+        self._write_popen_result(cmd_output, success, p)
+        cmd_output.close()
+        return success
+
+    def _wait_popen(self, popen: subprocess.Popen, timeout: float):
         return popen.wait(timeout)
 
     @staticmethod

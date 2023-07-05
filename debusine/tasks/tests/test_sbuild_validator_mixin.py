@@ -9,25 +9,28 @@
 
 """Unit tests for the SbuildValidatorMixin class."""
 
+
 from unittest import TestCase
 
+from debusine.tasks import Task
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.test import TestHelpersMixin
 from debusine.utils import calculate_hash
 
 
-class TaskWithSbuildValidatorMixin(SbuildValidatorMixin):
+class TaskWithSbuildValidatorMixin(SbuildValidatorMixin, Task):
     """Minimum class to test SbuildValidatorMixin."""
-
-    _CONFIG_FOR_BUILD_LOG_NAME = "config_for_build.log"
-    _VALIDATION_ERRORS_LOG_NAME = "validation_errors.log"
 
 
 class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
     """Tests for SbuildValidatorMixin class."""
 
-    def test_check_build_consistency_no_errors(self):
-        """check_build_consistency() return an empty list: no errors."""
+    def setUp(self):
+        """Set up test."""
+        self.sbuild_validator_mixin = TaskWithSbuildValidatorMixin()
+
+    def test_build_consistency_errors_no_errors(self):
+        """build_consistency_errors() return an empty list: no errors."""
         sbuild_directory = self.create_temporary_directory()
 
         (file1 := sbuild_directory / "file1.deb").write_text("First file")
@@ -46,32 +49,17 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
 
         (sbuild_directory / "hello.dsc").write_text("")
 
-        # File named TaskWithSbuildValidatorMixin._CONFIG_FOR_BUILD_LOG_NAME
-        # is ignored by SbuildValidatorMixin.check_build_consistency
-        # (the file can exist and is not expected to be in the
-        # hello.changes file)
-        (
-            sbuild_directory
-            / TaskWithSbuildValidatorMixin._CONFIG_FOR_BUILD_LOG_NAME
-        ).write_text("t")
-
         self.write_changes_file(changes_file, [file1, file2])
 
-        self.assertTrue(
-            TaskWithSbuildValidatorMixin.check_build_consistency(
+        self.assertEqual(
+            self.sbuild_validator_mixin.build_consistency_errors(
                 sbuild_directory
-            )
+            ),
+            [],
         )
 
-        self.assertFalse(
-            (
-                sbuild_directory
-                / TaskWithSbuildValidatorMixin._VALIDATION_ERRORS_LOG_NAME
-            ).exists()
-        )
-
-    def test_check_build_consistency_missing_file(self):
-        """check_build_consistency() return an error: one file is missing."""
+    def test_build_consistency_errors_missing_file(self):
+        """build_consistency_errors() return an error: one file is missing."""
         sbuild_directory = self.create_temporary_directory()
 
         (file1 := sbuild_directory / "file1.deb").write_text("First file")
@@ -83,22 +71,23 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
 
         file2.unlink()
 
-        self.assertFalse(
-            TaskWithSbuildValidatorMixin.check_build_consistency(
-                sbuild_directory
-            )
-        )
+        expected_errors = [
+            'File in .changes section Checksums-Sha1 '
+            'does not exist: "file2.deb"',
+            'File in .changes section Checksums-Sha256 '
+            'does not exist: "file2.deb"',
+            'File in .changes section Files does not exist: "file2.deb"',
+        ]
 
         self.assertEqual(
-            (
+            self.sbuild_validator_mixin.build_consistency_errors(
                 sbuild_directory
-                / TaskWithSbuildValidatorMixin._VALIDATION_ERRORS_LOG_NAME
-            ).read_text(),
-            f'File in .changes does not exist: "{file2.name}"',
+            ),
+            expected_errors,
         )
 
-    def test_check_consistency_files_in_dsc(self):
-        """File in .dsc and in dir: check_build_consistency() return True."""
+    def test_build_consistency_errors_files_in_dsc_no_error(self):
+        """File in .dsc and in dir: build_consistency_errors(): no error."""
         sbuild_directory = self.create_temporary_directory()
 
         (file_in_dsc := sbuild_directory / "a_file.txt").write_text("Some file")
@@ -108,14 +97,15 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         changes_file = sbuild_directory / "hello.changes"
         self.write_changes_file(changes_file, [dsc_file])
 
-        self.assertTrue(
-            TaskWithSbuildValidatorMixin.check_build_consistency(
+        self.assertEqual(
+            self.sbuild_validator_mixin.build_consistency_errors(
                 sbuild_directory
-            )
+            ),
+            [],
         )
 
-    def test_check_build_consistency_invalid_hash(self):
-        """check_build_consistency() return an error: invalid hash."""
+    def test_build_consistency_errors_invalid_hash(self):
+        """build_consistency_errors() return an error: invalid hash."""
         sbuild_directory = self.create_temporary_directory()
 
         (file := sbuild_directory / "file1.deb").write_text("First file")
@@ -149,53 +139,42 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
                 f'Size expected: {expected_size} actual: {actual_size}'
             )
 
-        self.assertFalse(
-            TaskWithSbuildValidatorMixin.check_build_consistency(
-                sbuild_directory
-            )
-        )
-
-        expected_errors = "\n".join(
-            sorted(
-                [
-                    format_error(
-                        "sha256",
-                        file.name,
-                        expected_sha256,
-                        actual_sha256,
-                        expected_size,
-                        actual_size,
-                    ),
-                    format_error(
-                        "sha1",
-                        file.name,
-                        expected_sha1,
-                        actual_sha1,
-                        expected_size,
-                        actual_size,
-                    ),
-                    format_error(
-                        "md5",
-                        file.name,
-                        expected_md5,
-                        actual_md5,
-                        expected_size,
-                        actual_size,
-                    ),
-                ]
-            )
-        )
+        expected_errors = [
+            format_error(
+                "sha1",
+                file.name,
+                expected_sha1,
+                actual_sha1,
+                expected_size,
+                actual_size,
+            ),
+            format_error(
+                "sha256",
+                file.name,
+                expected_sha256,
+                actual_sha256,
+                expected_size,
+                actual_size,
+            ),
+            format_error(
+                "md5",
+                file.name,
+                expected_md5,
+                actual_md5,
+                expected_size,
+                actual_size,
+            ),
+        ]
 
         self.assertEqual(
-            (
+            self.sbuild_validator_mixin.build_consistency_errors(
                 sbuild_directory
-                / TaskWithSbuildValidatorMixin._VALIDATION_ERRORS_LOG_NAME
-            ).read_text(),
+            ),
             expected_errors,
         )
 
-    def test_check_build_consistency_extra_file(self):
-        """check_build_consistency() return an error: extra file."""
+    def test_build_consistency_errors_extra_file(self):
+        """build_consistency_errors() return an error: extra file."""
         build_directory = self.create_temporary_directory()
         changes_file = build_directory / "file.changes"
 
@@ -205,17 +184,12 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
 
         (file2 := build_directory / "file2.deb").write_text("Second file")
 
-        self.assertFalse(
-            TaskWithSbuildValidatorMixin.check_build_consistency(
-                build_directory
-            )
-        )
-
         self.assertEqual(
-            (
+            self.sbuild_validator_mixin.build_consistency_errors(
                 build_directory
-                / TaskWithSbuildValidatorMixin._VALIDATION_ERRORS_LOG_NAME
-            ).read_text(),
-            f"Files in directory not referenced "
-            f"in .changes or .dsc: [\'{str(file2)}\']",
+            ),
+            [
+                "Files in directory not referenced in "
+                f".changes or .dsc: [\'{str(file2)}\']"
+            ],
         )

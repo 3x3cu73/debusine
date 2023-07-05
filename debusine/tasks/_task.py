@@ -6,7 +6,6 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-
 """
 Collection of tasks.
 
@@ -20,14 +19,16 @@ all child classes.
 A child class must, at the very least, override the :py:meth:`Task.execute`
 method.
 """
-
 import copy
 import logging
-from typing import Optional, Type
+import tempfile
+from pathlib import Path
+from typing import BinaryIO, Optional, TextIO, Type, Union
 
 import jsonschema
 
 from debusine.client.debusine import Debusine
+from debusine.client.local_artifact import WorkRequestDebugLogs
 
 
 class TaskConfigError(Exception):
@@ -117,9 +118,29 @@ class Task:
 
         self.debusine: Optional[Debusine] = None
 
+        self._debug_log_files_directory: Optional[
+            tempfile.TemporaryDirectory
+        ] = None
+
     def configure_server_access(self, debusine: Debusine):
         """Set the object to access the server."""
         self.debusine = debusine
+
+    def create_debug_log_file(
+        self, filename: str, *, mode="w"
+    ) -> Union[TextIO, BinaryIO]:
+        """
+        Create a temporary file, open and return writer.
+
+        The caller must call .close() when finished writing.
+        """
+        if self._debug_log_files_directory is None:
+            self._debug_log_files_directory = tempfile.TemporaryDirectory(
+                prefix="debusine-task-debug-log-files-"
+            )
+
+        debug_file = Path(self._debug_log_files_directory.name) / filename
+        return debug_file.open(mode)
 
     def prefix_with_task_name(self, text: str) -> str:
         """:return: the ``text`` prefixed with the task name and a colon."""
@@ -254,6 +275,20 @@ class Task:
 
     def execute(self) -> bool:
         """
+        Call the _execute() method, upload debug artifacts.
+
+        See _execute() for more information.
+
+        :return: result of the _execute() method.
+        """  # noqa: D402
+        result = self._execute()
+
+        self._upload_work_request_debug_logs()
+
+        return result
+
+    def _execute(self) -> bool:
+        """
         Execute the requested task.
 
         The task must first have been configured. It is allowed to take
@@ -309,3 +344,36 @@ class Task:
     def task_names() -> list[str]:
         """Return list of sub-task names."""
         return sorted(Task._sub_tasks)
+
+    def _upload_work_request_debug_logs(self):
+        """
+        Create a WorkRequestDebugLogs artifact and upload the logs.
+
+        The logs might exist in self._debug_log_files_directory and were
+        added via self.create_debug_log_file().
+
+        If self._source_artifact_id is not None: create a relation from the
+        created WorkRequestDebugLogs to it.
+        """
+        if self._debug_log_files_directory is None:
+            return
+
+        work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
+            files=Path(self._debug_log_files_directory.name).glob("*")
+        )
+
+        remote_artifact = self.debusine.upload_artifact(
+            work_request_debug_logs_artifact,
+            workspace=self._workspace,
+            work_request=self.work_request,
+        )
+
+        if self._source_artifact_id is not None:
+            self.debusine.relation_create(
+                remote_artifact.id,
+                self._source_artifact_id,
+                "relates-to",
+            )
+
+        self._debug_log_files_directory.cleanup()
+        self._debug_log_files_directory = None

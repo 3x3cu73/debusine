@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Mixin to validate a sbuild build."""
-
 from pathlib import Path
 
 from debusine.client import utils
@@ -17,51 +16,38 @@ from debusine.utils import calculate_hash
 
 
 class SbuildValidatorMixin:
-    """Class to implement check_build_consistency for a Sbuild build."""
+    """Class to implement build_consistency_errors for a Sbuild build."""
 
-    @classmethod
-    def check_build_consistency(cls, build_directory: Path) -> bool:
+    def build_consistency_errors(self, build_directory: Path) -> list[str]:
         """
         Validate build_directory.
 
         Verify that no unexpected files in the directory, all the files
         in .changes exist in the directory and have the correct hash, etc.
 
-        If there are any error: write it to the file
-        build_directory / self._VALIDATION_ERRORS_LOG_NAME
-
-        :return: True if checks passed, False otherwise
-
+        :return: list of errors (empty if no errors).
         """
-        errors = set()
+        errors = []
 
         files_in_directory: set[Path] = set(build_directory.glob("*"))
 
-        # The file cls._CONFIG_FOR_BUILD_LOG_NAME might exist but is not
-        # expected in the .changes file: remove it from
-        # files_in_directory
-        try:
-            files_in_directory.remove(
-                build_directory / cls._CONFIG_FOR_BUILD_LOG_NAME
-            )
-        except KeyError:
-            pass
-
-        # Files ending in .changes or .build: exist in the directory
+        # Files ending in .dsc, .changes or .build: exist in the directory
         # but are not taken in account for the checks: remove them from
         # files_in_directory
-        for file in utils.find_files_suffixes(
+        remove_from_files_in_directory = utils.find_files_suffixes(
             build_directory,
             [".dsc", ".changes", ".build"],
             include_symlinks=True,
-        ):
-            files_in_directory.remove(file)
+        )
 
-        cls._validate_changes_file_contents(
+        for file in remove_from_files_in_directory:
+            files_in_directory.discard(file)
+
+        self._validate_changes_file_contents(
             build_directory, errors, files_in_directory
         )
 
-        cls._validate_dsc_file_contents(
+        self._validate_dsc_file_contents(
             build_directory, errors, files_in_directory
         )
 
@@ -71,24 +57,18 @@ class SbuildValidatorMixin:
             files_in_directory_str = map(str, sorted(files_in_directory))
             files_in_directory_str = list(files_in_directory_str)
 
-            errors.add(
+            errors.append(
                 f"Files in directory not referenced "
                 f"in .changes or .dsc: {files_in_directory_str}"
             )
 
-        if len(errors) > 0:
-            errors = "\n".join(sorted(errors))
-            (build_directory / cls._VALIDATION_ERRORS_LOG_NAME).write_text(
-                errors
-            )
-
-        return len(errors) == 0
+        return errors
 
     @classmethod
     def _validate_dsc_file_contents(
         cls,
         build_directory: Path,
-        errors: set[str],
+        errors: list[str],
         files_in_directory: set[Path],
     ):
         dsc_file = sbuild_utils.find_dsc(None, build_directory)
@@ -106,7 +86,7 @@ class SbuildValidatorMixin:
     def _validate_changes_file_contents(
         cls,
         build_directory: Path,
-        errors: set[str],
+        errors: list[str],
         files_in_directory: set[Path],
     ):
         changes = sbuild_utils.read_changes(build_directory)
@@ -118,7 +98,7 @@ class SbuildValidatorMixin:
     def _validate_deb822_file(
         contents,
         build_directory: Path,
-        errors: set[str],
+        errors: list[str],
         files_in_directory: set[Path],
     ):
         # hash algorithm to section
@@ -143,8 +123,9 @@ class SbuildValidatorMixin:
                 file = build_directory / file_in_changes["name"]
 
                 if not file.is_file():
-                    errors.add(
-                        f'File in .changes does not exist: "{file.name}"'
+                    errors.append(
+                        f'File in .changes section {section_name} '
+                        f'does not exist: "{file.name}"'
                     )
                     continue
 
@@ -155,7 +136,7 @@ class SbuildValidatorMixin:
                 if expected_hash != actual_hash:
                     expected_size = file_in_changes["size"]
                     actual_size = file.stat().st_size
-                    errors.add(
+                    errors.append(
                         f"{hash_algorithm} "
                         f"for file {file.name} does not match: "
                         f"expected: {expected_hash} actual: {actual_hash}. "

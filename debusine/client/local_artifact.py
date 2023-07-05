@@ -14,7 +14,7 @@ See docs/design/ontology.html for the semantics of the Artifacts.
 """
 
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Iterable, Optional, Sequence
 
 import debian.deb822 as deb822
 
@@ -147,19 +147,25 @@ class LocalArtifact(StrictBaseModel):
         return files
 
 
-class PackageConfigForBuildLog(LocalArtifact):
-    """PackageConfigLog: represents a debusine config for build log file."""
+class WorkRequestDebugLogs(LocalArtifact):
+    """
+    WorkRequestDebugLogs: help debugging issues executing the task.
 
-    _category = "config-for-build-log"
+    Log files for debusine users in order to debug possible problems in their
+    WorkRequests.
+    """
+
+    _category = "work-request-debug-logs"
 
     category: str
 
     @classmethod
-    def create(cls, *, file: Path) -> "PackageConfigForBuildLog":
-        """Return a PackageConfigForBuildLog."""
+    def create(cls, *, files: Iterable[Path]) -> "WorkRequestDebugLogs":
+        """Return a WorkRequestDebugLogs."""
         package = super()._create()
 
-        package.add_local_file(file)
+        for file in files:
+            package.add_local_file(file)
 
         return package
 
@@ -320,20 +326,3 @@ class BinaryPackages(LocalArtifact):
             raise ValueError("Must have at least one file")
 
         return files
-
-
-class ValidationFailedLog(LocalArtifact):
-    """ValidationFailed: add logs of a failed validation."""
-
-    _category = "validation-failed-log"
-
-    category: str
-
-    @classmethod
-    def create(cls, *, file: Path) -> "ValidationFailedLog":
-        """Return a ValidationFailedLog."""
-        package = super()._create()
-
-        package.add_local_file(file)
-
-        return package

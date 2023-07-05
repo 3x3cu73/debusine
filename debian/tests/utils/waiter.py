@@ -17,13 +17,14 @@ class Waiter:
     """Waits for a function to return True or fails."""
 
     @staticmethod
-    def _wait_for(expected, timeout, func):
+    def _wait_for(expected: any, timeout: float, func: callable) -> bool:
         """
         Execute func until it returns expected, or fails on timeout.
 
+        :param expected: expected output of the func
         :param timeout: maximum number of seconds to wait
         :param func: function that gets executed
-        :return: True if it succeeded, False if not
+        :return: True if it succeeded, False if it timed out
         """
         start_at = datetime.now()
 

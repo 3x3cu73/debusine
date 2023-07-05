@@ -20,8 +20,7 @@ from debusine.client.local_artifact import (
     ChangesFileForBinaryUpload,
     LocalArtifact,
     PackageBuildLog,
-    PackageConfigForBuildLog,
-    ValidationFailedLog,
+    WorkRequestDebugLogs,
     deb822dict_to_dict,
 )
 from debusine.client.models import FileModel
@@ -480,31 +479,19 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
         )
 
 
-class PackageConfigForBuildLogTests(TestHelpersMixin, TestCase):
-    """Tests for PackageConfigForBuildLog class."""
+class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
+    """Tests for WorkRequestDebugLogs class."""
 
     def test_create(self):
-        """Test create()."""
-        log_file = self.create_temporary_file()
-        package = PackageConfigForBuildLog.create(file=log_file)
+        """Test create(): return instance with expected files and category."""
+        log_file_1 = self.create_temporary_file()
+        log_file_2 = self.create_temporary_file()
+        package = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
 
-        expected = PackageConfigForBuildLog(
-            category=PackageConfigForBuildLog._category
-        )
-        expected.files = {log_file.name: log_file}
-
-        self.assertEqual(package, expected)
-
-
-class ValidationFailedLogTests(TestHelpersMixin, TestCase):
-    """Tests for PackageConfigForBuildLog class."""
-
-    def test_create(self):
-        """Test create()."""
-        log_file = self.create_temporary_file()
-        package = ValidationFailedLog.create(file=log_file)
-
-        expected = ValidationFailedLog(category=ValidationFailedLog._category)
-        expected.files = {log_file.name: log_file}
+        expected = WorkRequestDebugLogs(category=WorkRequestDebugLogs._category)
+        expected.files = {
+            log_file_1.name: log_file_1,
+            log_file_2.name: log_file_2,
+        }
 
         self.assertEqual(package, expected)

@@ -16,7 +16,7 @@ import subprocess
 import textwrap
 import time
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 from unittest import TestCase
 
 import psutil
@@ -31,7 +31,7 @@ class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
 
     def __init__(
         self,
-        abort_after_aborted_calls: Union[int, float],
+        abort_after_aborted_calls: Union[int, float] = math.inf,
         wait_popen_sigkill=False,
         pids_directory=None,
         wait_for_sigusr1=True,
@@ -131,7 +131,7 @@ class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
             result = exc
 
         if self._wait_popen_sigkill:
-            pid = int(next(self._pids_directory.glob("*.log")).stem)
+            pid = int(next(self._pids_directory.glob("*.pid")).stem)
 
             process_group = os.getpgid(pid)
 
@@ -149,11 +149,24 @@ class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
 class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
     """Test the TaskRunCommandMixin class."""
 
+    stdout_output = "Something written to stdout"
+    stderr_output = "Something written to stderr"
+
     def setUp(self):
         """Set up test object."""
         self.temp_directory = self.create_temporary_directory()
+        self.task: Optional[Task] = None
 
-    def run_signal_logger(self, task, options):
+    def tearDown(self):
+        """
+        If self.task._debug_log_files_directory is set: clenaup.
+
+        Avoid ResourceWarning when self.task is destroyed.
+        """
+        if self.task and self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
+    def run_signal_logger(self, task, options) -> bool:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _wait_for_children_initialized collects it
@@ -176,7 +189,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             self.temp_directory,
         )
 
-    def run_success_failure(self, task) -> bool:
+    def run_success_failure(self, task: Task) -> bool:
         """Run success/failure script in task."""
         script_path = self.write_success_failure()
 
@@ -193,7 +206,9 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         except psutil.NoSuchProcess:
             return False
 
-    def assert_processes_are_terminated(self, expected_number_files_to_check):
+    def assert_processes_are_terminated(
+        self, expected_number_files_to_check: int
+    ):
         """
         Assert that the PIDs in self.temp_directory don't exist or a zombie.
 
@@ -203,7 +218,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         start_time = time.time()
         time_out = 2
 
-        files_to_check = list(self.temp_directory.glob("*.log"))
+        files_to_check = list(self.temp_directory.glob("*.pid"))
         number_of_files_to_check = len(files_to_check)
 
         self.assertEqual(
@@ -251,80 +266,109 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_execute_cmd_cancelled_killed_with_sigterm(self):
         """Execute script, kills with SIGTERM. No processes running after."""
-        task = TaskWithRunCommandMixin(abort_after_aborted_calls=2)
+        self.task = TaskWithRunCommandMixin(abort_after_aborted_calls=2)
 
         # Create three processes
-        success = self.run_signal_logger(task, ["3"])
+        result = self.run_signal_logger(self.task, ["3"])
 
         # The processes were killed in Task.run_cmd (the task
         # was aborted after two aborted calls)
         self.assert_processes_are_terminated(3)
 
-        self.assertFalse(success)
+        self.assertFalse(result)
 
     def test_execute_cmd_cancelled_killed_with_sigkill(self):
         """Execute script, two children, killed by SIGKILL (not by SIGTERM)."""
-        task = TaskWithRunCommandMixin(abort_after_aborted_calls=1)
+        self.task = TaskWithRunCommandMixin(abort_after_aborted_calls=1)
 
-        success = self.run_signal_logger(task, ["2", "TERM"])
+        result = self.run_signal_logger(self.task, ["2", "TERM"])
 
         self.assert_processes_are_terminated(2)
 
-        self.assertFalse(success)
+        self.assertFalse(result)
 
-        task.wait_cmd_zombie_process()
+        self.task.wait_cmd_zombie_process()
 
     def test_execute_cmd_finished_before_killpg_sigterm(self):
         """Execute script. SIGTERM is called but processes were already dead."""
-        task = TaskWithRunCommandMixin(
+        self.task = TaskWithRunCommandMixin(
             abort_after_aborted_calls=1,
             wait_popen_sigkill=True,
             pids_directory=self.temp_directory,
         )
 
-        success = self.run_signal_logger(task, ["2"])
+        result = self.run_signal_logger(self.task, ["2"])
 
         self.assert_processes_are_terminated(2)
 
-        self.assertFalse(success)
+        self.assertFalse(result)
 
     def test_execute_cmd_finished_before_killpg_sigkill(self):
         """Execute script. SIGKILL is called but processes were already dead."""
-        task = TaskWithRunCommandMixin(
+        self.task = TaskWithRunCommandMixin(
             abort_after_aborted_calls=2,
             wait_popen_sigkill=True,
             pids_directory=self.temp_directory,
         )
 
-        success = self.run_signal_logger(task, ["2", "TERM"])
+        result = self.run_signal_logger(self.task, ["2", "TERM"])
 
         self.assert_processes_are_terminated(2)
 
-        self.assertFalse(success)
+        self.assertFalse(result)
+
+        output_text = (
+            Path(self.task._debug_log_files_directory.name) / "cmd-output.log"
+        ).read_text()
+
+        self.assertTrue(
+            output_text.endswith(
+                textwrap.dedent(
+                    """\
+            output (contains stdout and stderr):
+
+            aborted: True
+            returncode: -9
+            success: False
+            """
+                )
+            )
+        )
+        self.assertTrue(output_text.startswith("cmd: "))
 
     def test_command_finish_with_success(self):
         """Execute script. No abort, cmd return code is 0 (success)."""
-        task = TaskWithRunCommandMixin(
+        self.task = TaskWithRunCommandMixin(
             abort_after_aborted_calls=math.inf,
             wait_for_sigusr1=False,
             send_signal_to_cmd=signal.SIGUSR1,
         )
 
-        success = self.run_success_failure(task)
+        result = self.run_success_failure(self.task)
 
-        self.assertTrue(success)
+        self.assertTrue(result)
+        self.assertTrue(
+            (Path(self.task._debug_log_files_directory.name) / "cmd-output.log")
+            .read_text()
+            .startswith("cmd: ")
+        )
 
     def test_command_finish_with_failure(self):
-        """Execute script. No abort, cmd return code is 0 (success)."""
-        task = TaskWithRunCommandMixin(
+        """Execute script. No abort, result and log file existance."""
+        self.task = TaskWithRunCommandMixin(
             abort_after_aborted_calls=math.inf,
             wait_for_sigusr1=False,
             send_signal_to_cmd=signal.SIGUSR2,
         )
 
-        success = self.run_success_failure(task)
+        result = self.run_success_failure(self.task)
 
-        self.assertFalse(success)
+        self.assertFalse(result)
+        self.assertTrue(
+            (Path(self.task._debug_log_files_directory.name) / "cmd-output.log")
+            .read_text()
+            .startswith("cmd: ")
+        )
 
     def write_success_failure(self):
         """
@@ -339,11 +383,14 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         with script_file.open("w") as f:
             f.write(
                 textwrap.dedent(
-                    """\
+                    f"""\
                 #!/bin/sh
 
                 trap "exit 0" USR1
                 trap "exit 1" USR2
+
+                echo "{self.stdout_output}"
+                echo "{self.stderr_output}" >&2
 
                 while true
                 do
@@ -382,7 +429,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             #                die
 
             log() {
-                echo "$1" >> "$output_directory/$$.log"
+                echo "$1" >> "$output_directory/$$.pid"
             }
 
             output_directory="$1"
@@ -418,3 +465,26 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         script_file.chmod(0o700)
 
         return script_file
+
+    def test_run_cmd_large_stdout_stderr(self):
+        """
+        Ensure that a command generating large output is handled correctly.
+
+        Generating more than 65536 bytes can be problematic depending on
+        how subprocess.Popen's stdout/stderr is handed.
+        """
+        max_bytes = 70_000
+        command = [
+            "bash",
+            "-c",
+            f"for ((i=0;i<{max_bytes};i++))\n"
+            "do echo -n 'o' && echo -n 'e' 1>&2; done",
+        ]
+
+        task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
+
+        command_result = task.run_cmd(command, self.temp_directory)
+
+        self.assertEqual(command_result, True)
+        log_file = Path(task._debug_log_files_directory.name) / "cmd-output.log"
+        self.assertGreater(log_file.stat().st_size, max_bytes * 2)

@@ -41,4 +41,4 @@ class Client:
 
             return result[field] == expected
 
-        return Waiter.wait_for_success(3600, finished)
+        return Waiter.wait_for_success(1200, finished)
