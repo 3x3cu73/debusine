@@ -3010,7 +3010,8 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         self.assertNotContains(response, "Workspace: ")
 
         self.assertQuerysetEqual(
-            response.context_data["object_list"], WorkRequest.objects.all()
+            response.context_data["object_list"],
+            WorkRequest.objects.all().order_by("-created_at"),
         )
 
         for work_request in WorkRequest.objects.all():
@@ -3073,8 +3074,8 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
             reverse("work-requests:list") + "?order=something"
         )
 
-        self.assertEqual(response.context["order"], "id")
-        self.assertEqual(response.context["asc"], "1")
+        self.assertEqual(response.context["order"], "created_at")
+        self.assertEqual(response.context["asc"], "0")
 
     def test_sorting_field_is_valid(self):
         """Test sorting with asc=0: valid order and asc."""

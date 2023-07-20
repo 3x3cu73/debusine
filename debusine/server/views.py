@@ -1193,14 +1193,14 @@ class WorkRequestListView(ListView):
             else:
                 return order
 
-        return "id"
+        return "-created_at"
 
     def get_context_data(self, **kwargs):
         """Add context to the default ListView data."""
         context = super().get_context_data(**kwargs)
 
         context["order"] = self.get_ordering().removeprefix("-")
-        context["asc"] = self.request.GET.get("asc", "1")
+        context["asc"] = self.request.GET.get("asc", "0")
 
         if workspace := self.request.GET.get("workspace"):
             context["workspace"] = workspace
