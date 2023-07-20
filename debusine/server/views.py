@@ -51,6 +51,7 @@ from debusine.db.models import (
     FileInStore,
     FileStore,
     FileUpload,
+    NotificationChannel,
     Token,
     WorkRequest,
     Worker,
@@ -284,6 +285,11 @@ class WorkRequestView(views.APIView):
                 "Cannot deserialize work request", validation_errors=errors
             )
 
+        if len(non_existing_channels := self._non_existing_channels(data)) > 0:
+            return ProblemResponse(
+                f"Non-existing channels: {sorted(non_existing_channels)}"
+            )
+
         task_name = data['task_name']
 
         if not Task.is_valid_task_name(task_name):
@@ -309,6 +315,23 @@ class WorkRequestView(views.APIView):
         return Response(
             WorkRequestSerializer(w).data, status=status.HTTP_200_OK
         )
+
+    @staticmethod
+    def _non_existing_channels(task_data: dict) -> set[str]:
+        """Return non existing channels from task_data."""
+        non_existing_channels: set[str] = set()
+
+        for event, notification in (
+            task_data.get("task_data", {}).get("notifications", {}).items()
+        ):
+            for channel in notification:
+                channel_name = channel["channel"]
+                try:
+                    NotificationChannel.objects.get(name=channel_name)
+                except NotificationChannel.DoesNotExist:
+                    non_existing_channels.add(channel_name)
+
+        return non_existing_channels
 
 
 class UpdateWorkRequestAsCompletedView(views.APIView):

@@ -516,6 +516,21 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         self.assertResponseProblem(response, "Cannot deserialize work request")
         self.assertIsInstance(response.json()["validation_errors"], dict)
 
+    def test_post_work_request_invalid_channel(self):
+        """Post request with an invalid channel: returns HTTP 400 and error."""
+        channel = "non-existing"
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "task_data": {
+                "notifications": {"on_failure": [{"channel": channel}]}
+            },
+        }
+        response = self.post_work_request_create(work_request_serialized)
+
+        self.assertResponseProblem(
+            response, f"Non-existing channels: ['{channel}']"
+        )
+
 
 class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
     """Tests for UpdateWorkRequestAsCompleted class."""
