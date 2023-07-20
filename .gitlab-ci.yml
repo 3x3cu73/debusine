@@ -75,13 +75,21 @@ unit-tests:
 
 pages:
   stage: deploy
-  dependencies:  # To retrieve .coverage artifact
-    - unit-tests
+  dependencies:
+    - unit-tests  # To retrieve .coverage artifact
+    - build       # To retrieve debian/output with the .deb files
   script:
     - *before-test
+    # Generate documentation
     - make -C docs html
     - mv docs/_build/html/ public/
+    # Generate coverage HTML report
     - python3 -m coverage html -d public/coverage
+    # Generate repository (available on https://freexian-team.pages.debian.net/debusine/repository/)
+    - apt-get -y install dpkg-dev apt-utils
+    - (cd debian/output && dpkg-scanpackages --multiversion . > Packages && gzip --keep Packages  && apt-ftparchive release . > Release)
+    - (mkdir public/repository && cd debian/output && cp -v *.deb Packages.gz Release ../../public/repository)
+    - (cd public/repository && ls -l > index.txt)
   when: always
   artifacts:
     paths:
