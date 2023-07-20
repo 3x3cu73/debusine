@@ -393,7 +393,7 @@ class UpdateWorkerDynamicMetadataView(views.APIView):
 
 
 class ArtifactView(views.APIView):
-    """View used to create artifacts."""
+    """View used to get or create artifacts."""
 
     permission_classes = [IsTokenAuthenticated]
 
@@ -825,6 +825,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
     def __init__(self, *args, **kwargs):
         """Initialize object."""
         self._subdirectory: Optional[str] = None
+        self._artifact: Optional[Artifact] = None
         super().__init__(*args, **kwargs)
 
     def get(self, request, artifact_id: int, path=None):
@@ -840,7 +841,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
             )
 
         try:
-            artifact = Artifact.objects.get(id=artifact_id)
+            self._artifact = Artifact.objects.get(id=artifact_id)
         except Artifact.DoesNotExist:
             return ProblemResponse(
                 f"Artifact {artifact_id} does not exist",
@@ -849,11 +850,11 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
 
         if path is None:
             # List files or download .tar.gz of the whole artifact
-            return self._get_directory(artifact, path, archive)
+            return self._get_directory(self._artifact, path, archive)
 
         try:
             # Try to return a file
-            file_in_artifact = artifact.fileinartifact_set.get(path=path)
+            file_in_artifact = self._artifact.fileinartifact_set.get(path=path)
             return self._get_file(request.headers, file_in_artifact)
         except FileInArtifact.DoesNotExist:
             # No file exist
@@ -861,15 +862,15 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
 
         self._subdirectory = path + "/"
         # Try to return a .tar.gz / list of files for the directory
-        directory_exists = artifact.fileinartifact_set.filter(
+        directory_exists = self._artifact.fileinartifact_set.filter(
             path__startswith=self._subdirectory
         ).exists()
         if directory_exists:
-            return self._get_directory(artifact, path, archive)
+            return self._get_directory(self._artifact, path, archive)
 
         # Neither a file nor directory existed, HTTP 404
         return ProblemResponse(
-            f'Artifact {artifact.id} does not have any file '
+            f'Artifact {self._artifact.id} does not have any file '
             f'or directory for "{original_path}"',
             status_code=status.HTTP_404_NOT_FOUND,
         )
@@ -1059,15 +1060,14 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
     def get_context_data(self, *args, **kwargs):
         """Return context for this view."""
         context = super().get_context_data(*args, **kwargs)
-        artifact_id = self.kwargs["artifact_id"]
-        context["artifact_id"] = artifact_id
+        context["artifact"] = self._artifact
         context["hash_algorithm"] = File.current_hash_algorithm
         context["subdirectory"] = self._subdirectory
 
         context["download_artifact_tar_gz_url"] = (
             reverse(
                 "download_artifacts:artifact",
-                kwargs={"artifact_id": artifact_id},
+                kwargs={"artifact_id": self._artifact.id},
             )
             + "?archive=tar.gz"
         )
@@ -1077,7 +1077,7 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
                 reverse(
                     "download_artifacts:path",
                     kwargs={
-                        "artifact_id": artifact_id,
+                        "artifact_id": self._artifact.id,
                         "path": self._subdirectory.rstrip("/"),
                     },
                 )

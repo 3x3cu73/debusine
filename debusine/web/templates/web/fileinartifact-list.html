@@ -1,9 +1,9 @@
 {% extends "web/_base.html" %}
-{% block title %}Files in artifact {{ artifact_id }}
+{% block title %}Files in artifact {{ artifact.id }}
 {% endblock %}
 
 {% block body %}
-    <h1>Files in artifact {{ artifact_id }}</h1>
+    <h1>Files in artifact {{ artifact.id }}</h1>
     Download: <a href="{{ download_artifact_tar_gz_url }}">artifact</a>
     {% if download_directory_tar_gz_url %}
          || <a href="{{ download_directory_tar_gz_url }}">current directory</a>
@@ -11,6 +11,14 @@
     <p>
         Subdirectory: {{ subdirectory|default:"/" }}
     </p>
+    <ul>
+        <li>Id: {{ artifact.id }}</li>
+        <li>Category: {{ artifact.category }}</li>
+        <li>Workspace: {{ artifact.workspace.name }}</li>
+        <li>Created: {{ artifact.created_at }}</li>
+        <li>Expire: {{ artifact.expire_at | default:"-"}}</li>
+        <li>Created by work request: {% if artifact.created_by_work_request %}<a href="{% url "work_requests:detail" pk=artifact.created_by_work_request %}">{{ artifact.created_by_work_request }}</a>{% else %}-{% endif %}</li>
+    </ul>
     {% if object_list %}
         <table>
             <tr>
@@ -26,7 +34,7 @@
             {% for fileinartifact in object_list %}
                 <tr>
                     <td>
-                        <a href="{% url "download_artifacts:path" artifact_id=artifact_id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
+                        <a href="{% url "download_artifacts:path" artifact_id=artifact.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
                     </td>
                     <td>
                         {{ fileinartifact.size }}

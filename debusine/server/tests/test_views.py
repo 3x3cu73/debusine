@@ -31,7 +31,7 @@ from django.http import HttpRequest, HttpResponse
 from django.test import TestCase, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
-from django.utils.formats import date_format
+from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date, urlencode
 
 from rest_framework import status
@@ -2375,7 +2375,14 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         """View returns HTML with list of files."""
         paths = ["README", "AUTHORS"]
 
-        artifact, _ = self.create_artifact(paths, create_files=True)
+        work_request = self.create_work_request()
+
+        artifact, _ = self.create_artifact(
+            paths,
+            create_files=True,
+            expire_at=timezone.now() + timedelta(seconds=10),
+            work_request=work_request,
+        )
 
         response = self.get_artifact(artifact.id)
 
@@ -2398,6 +2405,42 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self.assertContains(response, f"Files in artifact {artifact.id}")
         self.assertContains(response, "Subdirectory: /")
 
+        self.assertContains(response, f"<li>Id: {artifact.id}</li>", html=True)
+
+        self.assertContains(
+            response, f"<li>Category: {artifact.category}</li>", html=True
+        )
+        self.assertContains(
+            response,
+            f"<li>Workspace: {artifact.workspace.name}</li>",
+            html=True,
+        )
+        self.assertContains(
+            response,
+            f"<li>Created: {_date_format(artifact.created_at)}</li>",
+            html=True,
+        )
+
+        self.assertContains(
+            response,
+            f"<li>Expire: {_date_format(artifact.expire_at)}</li>",
+            html=True,
+        )
+
+        url_work_request = reverse(
+            "work_requests:detail",
+            kwargs={"pk": artifact.created_by_work_request_id},
+        )
+
+        self.assertContains(
+            response,
+            f"<li>Created by work request: "
+            f'<a href="{url_work_request}">'
+            f'{artifact.created_by_work_request_id}'
+            f'</a></li>',
+            html=True,
+        )
+
         url_download_artifact = (
             reverse(
                 "download_artifacts:artifact",
@@ -2406,6 +2449,30 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             + "?archive=tar.gz"
         )
         self.assertContains(response, url_download_artifact)
+
+    def test_get_success_expire_at_work_request_dash(self):
+        """
+        Artifact does not expire and not created by a work request.
+
+        View display "Expire: -" and "Created by by work request: -".
+        """
+        artifact, _ = self.create_artifact([])
+
+        response = self.get_artifact(artifact.id)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertContains(
+            response,
+            "<li>Expire: -</li>",
+            html=True,
+        )
+
+        self.assertContains(
+            response,
+            "<li>Created by work request: -</li>",
+            html=True,
+        )
 
     def test_get_success_html_list_subdirectory(self):
         """View returns HTML with a subdirectory link."""
@@ -3084,8 +3151,8 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             )
 
         # Contains started_at, completed_at and duration
-        created_at_fmt = date_format(work_request.created_at, "DATETIME_FORMAT")
-        started_at_fmt = date_format(started_at, "DATETIME_FORMAT")
+        created_at_fmt = _date_format(work_request.created_at)
+        started_at_fmt = _date_format(started_at)
         self.assertContains(
             response, f"Created at: {created_at_fmt}", html=True
         )
@@ -3115,3 +3182,8 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "Started at: N/A", html=True)
         self.assertContains(response, "Duration: N/A", html=True)
+
+
+def _date_format(dt: datetime) -> str:
+    """Return dt datetime formatted with the Django template format."""
+    return django_date_format(dt, "DATETIME_FORMAT")
