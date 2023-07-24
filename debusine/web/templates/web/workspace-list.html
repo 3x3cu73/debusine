@@ -34,7 +34,10 @@
         </table>
     {% else %}
         <p>
-            No workspaces in the server.
+            No workspaces.
         </p>
+    {% endif %}
+    {% if not user.is_authenticated %}
+        Not authenticated. Only public workspaces are listed.
     {% endif %}
 {% endblock %}

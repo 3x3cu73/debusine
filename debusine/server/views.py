@@ -1165,6 +1165,13 @@ class WorkspaceListView(ListView):
     context_object_name = "workspace_list"
     ordering = "name"
 
+    def get_queryset(self):
+        """All workspaces for authenticated users or only public ones."""
+        if self.request.user.is_authenticated:
+            return Workspace.objects.all()
+        else:
+            return Workspace.objects.filter(public=True)
+
 
 class WorkRequestListView(ListView):
     """List work requests."""
@@ -1181,6 +1188,11 @@ class WorkRequestListView(ListView):
         workspace_name = self.request.GET.get("workspace")
         if workspace_name is not None:
             queryset = queryset.filter(workspace__name=workspace_name)
+
+        if not self.request.user.is_authenticated:
+            # Non-authenticated users can only list WorkRequests in
+            # a public workspace
+            queryset = queryset.filter(workspace__public=True)
 
         return queryset
 

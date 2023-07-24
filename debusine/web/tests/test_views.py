@@ -47,11 +47,10 @@ class HomepageViewTests(TestCase):
     def test_homepage_logged_in(self):
         """User is logged in: contains "You are authenticated as: username"."""
         username = "testuser"
-        password = "testpassword"
 
-        User.objects.create_user(username=username, password=password)
+        user = User.objects.create_user(username=username, password="password")
 
-        self.client.login(username=username, password=password)
+        self.client.force_login(user)
         response = self.client.get(reverse("homepage"))
 
         logged_out_url = reverse("logout")

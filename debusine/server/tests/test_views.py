@@ -710,7 +710,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         """Set up common objects."""
         self.token = self.create_token_enabled()
         self.default_workspace_name = "test"
-        Workspace.objects.create_with_name(name=self.default_workspace_name)
+        self.create_workspace(name=self.default_workspace_name)
 
     @staticmethod
     def empty_store_directory():
@@ -2105,14 +2105,11 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         """Permission granted: user is logged in."""
         self.assertFalse(self.artifact.workspace.public)
 
-        username = "testuser"
-        password = "testpassword"
-
-        self.user = get_user_model().objects.create_user(
-            username=username, password=password
+        user = get_user_model().objects.create_user(
+            username="testuser", password="testpassword"
         )
 
-        self.client.login(username=username, password=password)
+        self.client.force_login(user)
 
         response = self.client.get(
             reverse(
@@ -2958,50 +2955,123 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
 class WorkspaceListViewTests(TestHelpersMixin, TestCase):
     """Tests for WorkspaceListView class."""
 
+    only_public_workspaces_message = (
+        "Not authenticated. " "Only public workspaces are listed."
+    )
+
+    def setUp(self):
+        """Create two workspaces: public and private."""
+        self.workspace_public = self.create_workspace(
+            name="Public", public=True
+        )
+        self.workspace_private = self.create_workspace(name="Private")
+
     def test_get_no_workspaces(self):
-        """No workspaces in the server: 'No workspace' in response."""
+        """No workspaces: 'No workspaces' in response."""
         Workspace.objects.all().delete()
         response = self.client.get(reverse("workspaces:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "No workspaces in the server.", html=True)
+        self.assertContains(response, "No workspaces.", html=True)
 
-    def test_get_workspaces(self):
-        """Workspaces in the server: all are listed."""
-        Workspace.objects.create_with_name("Testing")
+    @staticmethod
+    def workspace_html_row(workspace: Workspace) -> str:
+        """Return HTML for a row containing workspace information."""
+        workrequest_list_url = (
+            reverse("work-requests:list") + f"?workspace={workspace.name}"
+        )
+
+        return (
+            f'<tr>'
+            f'<td>{workspace.name}</td>'
+            f'<td>{workspace.public}</td>'
+            f'<td><a href="{workrequest_list_url}">Work requests</a></td>'
+            f'</tr>'
+        )
+
+    def test_get_authenticated_all_workspaces(self):
+        """All Workspaces are listed (request without a user)."""
+        user = get_user_model().objects.create_user(
+            username="username", password="password"
+        )
+        self.client.force_login(user)
+
         response = self.client.get(reverse("workspaces:list"))
 
-        for workspace in Workspace.objects.all():
-            wr_list_url = (
-                reverse("work-requests:list") + f"?workspace={workspace.name}"
-            )
+        self.assertContains(
+            response, self.workspace_html_row(self.workspace_public), html=True
+        )
+        self.assertContains(
+            response, self.workspace_html_row(self.workspace_private), html=True
+        )
 
-            self.assertContains(
-                response,
-                f'<tr>'
-                f'<td>{workspace.name}</td>'
-                f'<td>{workspace.public}</td>'
-                f'<td><a href="{wr_list_url}">Work requests</a></td>'
-                f'</tr>',
-                html=True,
-            )
+        self.assertNotContains(response, self.only_public_workspaces_message)
+
+    def test_get_not_authenticated_only_public_workspaces(self):
+        """Only public Workspaces are listed (request without a user)."""
+        response = self.client.get(reverse("workspaces:list"))
+
+        self.assertContains(
+            response, self.workspace_html_row(self.workspace_public), html=True
+        )
+        self.assertNotContains(
+            response, self.workspace_html_row(self.workspace_private), html=True
+        )
+
+        self.assertContains(response, self.only_public_workspaces_message)
 
 
 class WorkRequestListViewTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestListView class."""
 
+    only_public_work_requests_message = (
+        "Not authenticated. Only work requests "
+        "in public workspaces are listed."
+    )
+
+    def setUp(self):
+        """Create workspaces used in the tests."""
+        self.private_workspace = self.create_workspace(name="Private")
+        self.public_workspace = self.create_workspace(
+            name="Public", public=True
+        )
+
     def test_get_no_work_request(self):
         """No work requests in the server: 'No work requests' in response."""
         response = self.client.get(reverse("work-requests:list"))
+
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "No work requests.", html=True)
 
-    def test_get_work_requests(self):
-        """Two work requests: IDs appear in the response."""
-        work_request = self.create_work_request()
-        work_request.result = "success"
-        work_request.save()
+    @staticmethod
+    def work_request_html_row(work_request: WorkRequest) -> str:
+        """Return HTML for a row containing work request information."""
+        work_request_url = reverse(
+            "work-requests:detail", kwargs={"pk": work_request.id}
+        )
+        created_at = work_request.created_at.strftime("%Y-%m-%d %H:%M:%S")
 
-        self.create_work_request()
+        return (
+            f'<tr>'
+            f'<td><a href="{work_request_url}">{work_request.id}</a></td>'
+            f"<td>{created_at}</td>"
+            f"<td>{work_request.status}</td>"
+            f"<td>{work_request.result}</td>"
+            f'</tr>'
+        )
+
+    def test_get_work_requests_all_authenticated_request(self):
+        """Two work requests: all information appear in the response."""
+        public_work_request = self.create_work_request(
+            result=WorkRequest.Results.SUCCESS, workspace=self.public_workspace
+        )
+        private_work_request = self.create_work_request(
+            workspace=self.private_workspace
+        )
+
+        user = User.objects.create_user(
+            username="testuser", password="testpassword", email="testemail"
+        )
+        self.client.force_login(user)
 
         response = self.client.get(reverse("work-requests:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -3014,23 +3084,38 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
             WorkRequest.objects.all().order_by("-created_at"),
         )
 
-        for work_request in WorkRequest.objects.all():
-            work_request_url = reverse(
-                "work-requests:detail", kwargs={"pk": work_request.id}
-            )
+        self.assertContains(
+            response, self.work_request_html_row(public_work_request), html=True
+        )
+        self.assertContains(
+            response,
+            self.work_request_html_row(private_work_request),
+            html=True,
+        )
 
-            created_at = work_request.created_at.strftime("%Y-%m-%d %H:%M:%S")
-            # Link to the work request
-            self.assertContains(
-                response,
-                f'<tr>'
-                f'<td><a href="{work_request_url}">{work_request.id}</a></td>'
-                f"<td>{created_at}</td>"
-                f"<td>{work_request.status}</td>"
-                f"<td>{work_request.result}</td>"
-                f'</tr>',
-                html=True,
-            )
+        self.assertNotContains(response, self.only_public_work_requests_message)
+
+    def test_get_work_requests_public_not_authenticated(self):
+        """One work request: public one only."""
+        public_work_request = self.create_work_request(
+            result=WorkRequest.Results.SUCCESS, workspace=self.public_workspace
+        )
+        private_work_request = self.create_work_request(
+            workspace=self.private_workspace
+        )
+
+        response = self.client.get(reverse("work-requests:list"))
+
+        self.assertContains(
+            response, self.work_request_html_row(public_work_request), html=True
+        )
+        self.assertNotContains(
+            response,
+            self.work_request_html_row(private_work_request),
+            html=True,
+        )
+
+        self.assertContains(response, self.only_public_work_requests_message)
 
     def test_get_work_requests_filter_by_workspace(self):
         """Work request is created and filtered: not the requested workspace."""
