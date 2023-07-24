@@ -17,7 +17,7 @@ import debian.deb822 as deb822
 
 from debusine.client.local_artifact import (
     BinaryPackages,
-    ChangesFileForBinaryUpload,
+    BinaryUpload,
     LocalArtifact,
     PackageBuildLog,
     WorkRequestDebugLogs,
@@ -175,6 +175,22 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(serialized["work_request"], work_request)
 
+    def test_validate_files_length(self):
+        """_validate_files_length return the files."""
+        files = {"package1.deb": Path(), "package2.deb": Path()}
+        self.assertEqual(
+            LocalArtifact._validate_files_length(files, len(files)), files
+        )
+
+    def test_validate_files_length_raise_error(self):
+        """_validate_files_length raise ValueError."""
+        files = {}
+        expected = 1
+        with self.assertRaisesRegex(
+            ValueError, f"Expected number of files: {expected} Actual: 0"
+        ):
+            LocalArtifact._validate_files_length(files, expected)
+
 
 class PackageBuildLogTests(TestHelpersMixin, TestCase):
     """Tests for PackageBuildLog."""
@@ -246,16 +262,14 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
         )
 
 
-class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
-    """Tests for ChangesFileForBinaryUpload."""
+class BinaryUploadTests(TestHelpersMixin, TestCase):
+    """Tests for BinaryUpload."""
 
     def setUp(self):
         """Set up test."""
         self.workspace = "workspace"
 
-        self.artifact = ChangesFileForBinaryUpload(
-            category=ChangesFileForBinaryUpload._category
-        )
+        self.artifact = BinaryUpload(category=BinaryUpload._category)
 
         self.file = FileModel(
             size=10, checksums={"sha256": "hash"}, type="file"
@@ -267,85 +281,210 @@ class ChangesFileForBinaryUploadTests(TestHelpersMixin, TestCase):
 
         changes_filename = "python-network.changes"
         changes_file = directory / changes_filename
-        changes = self.write_changes_file(changes_file, [])
 
-        artifact = ChangesFileForBinaryUpload.create(file=changes_file)
+        # deb_file is not included in the BinaryUpload.files
+        self.create_temporary_file(directory=directory)
 
-        files = {changes_filename: changes_file}
+        # output_file is included in the BinaryUpload.files
+        output_file = self.create_temporary_file(directory=directory)
+        changes = self.write_changes_file(changes_file, [output_file])
+
+        artifact = BinaryUpload.create(
+            changes_file=changes_file, exclude_files=set()
+        )
+
+        files = {changes_filename: changes_file, output_file.name: output_file}
         data = {
             "changes-fields": changes,
-            "type": ChangesFileForBinaryUpload._type,
+            "type": BinaryUpload._type,
         }
 
-        expected = ChangesFileForBinaryUpload(
-            category=ChangesFileForBinaryUpload._category,
+        expected = BinaryUpload(
+            category=BinaryUpload._category,
             files=files,
             data=data,
         )
 
         self.assertEqual(artifact, expected)
 
-    def test_validate_files_must_be_one_raise(self):
-        """Raise ValueError: unexpected number of files."""
-        with self.assertRaisesRegex(
-            ValueError, "^Expected number of files: 1 Actual: 0$"
-        ):
-            ChangesFileForBinaryUpload.files_number_must_be_one({})
+    def test_create_skip_excluded_files(self):
+        """BinaryUpload.create() does not add the excluded file."""
+        changes_file = self.create_temporary_file(suffix=".changes")
 
-    def test_validate_files_number_success(self):
-        """files_number_must_be_one() return files."""
-        files = {"python-network.changes": self.file}
+        extra_file = self.create_temporary_file()
 
-        self.assertEqual(
-            ChangesFileForBinaryUpload.files_number_must_be_one(files),
-            files,
+        self.write_changes_file(changes_file, files=[extra_file])
+
+        binary_upload = BinaryUpload.create(
+            changes_file=changes_file, exclude_files={extra_file}
         )
+
+        files = {changes_file.name: changes_file}
+
+        self.assertEqual(binary_upload.files, files)
+
+    def test_create_no_files_in_changes(self):
+        """BinaryUpload.create() return a package, .changes has no files."""
+        changes_file = self.create_temporary_file(suffix=".changes")
+
+        self.write_changes_file(changes_file, files=[])
+
+        binary_upload = BinaryUpload.create(
+            changes_file=changes_file, exclude_files=set()
+        )
+
+        files = {changes_file.name: changes_file}
+
+        self.assertEqual(binary_upload.files, files)
 
     def test_type_must_be_in_data_raise(self):
         """type_must_be_in_data() raise ValueError."""
         with self.assertRaisesRegex(
             ValueError, '^Missing mandatory field in data: "type"$'
         ):
-            ChangesFileForBinaryUpload.type_must_be_in_data({})
+            BinaryUpload.type_must_be_in_data({})
 
     def test_type_must_be_in_data(self):
         """type_must_be_in_data() return the data."""
         data = {"type": "dpkg"}
 
-        self.assertEqual(
-            ChangesFileForBinaryUpload.type_must_be_in_data(data), data
-        )
-
-    def test_file_must_end_in_changes_raise(self):
-        """file_must_end_in_changes() raise ValueError."""
-        filename = "a.log"
-
-        files = {filename: self.file}
-
-        with self.assertRaisesRegex(
-            ValueError,
-            rf"^Valid file suffixes: \['.changes'\]. "
-            f'Invalid filename: "{filename}"$',
-        ):
-            ChangesFileForBinaryUpload.file_must_end_in_changes(files)
-
-    def test_file_must_end_in_changes(self):
-        """file_must_end_in_changes() return the files."""
-        files = {"python-network.changes": self.file}
-
-        self.assertEqual(
-            ChangesFileForBinaryUpload.file_must_end_in_changes(files),
-            files,
-        )
+        self.assertEqual(BinaryUpload.type_must_be_in_data(data), data)
 
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
-        file = self.create_temporary_file(prefix="debusine-tests")
-        artifact = ChangesFileForBinaryUpload.create(file=file)
+        directory = self.create_temporary_directory()
+        output_file = self.create_temporary_file(directory=directory)
+        changes = directory / "package.changes"
+        self.write_changes_file(changes, files=[output_file])
+        artifact = BinaryUpload.create(
+            changes_file=changes, exclude_files=set()
+        )
 
         json.dumps(
             artifact.serialize_for_create_artifact(workspace="some workspace")
         )
+
+    def test_files_contain_changes_raise_value_error(self):
+        """Raise ValueError: missing expected .changes file."""
+        file = self.create_temporary_file()
+
+        files = {file.name: file}
+
+        expected_message = fr"No .changes in \['{file.name}'\]"
+        with self.assertRaisesRegex(ValueError, expected_message):
+            BinaryUpload.files_contain_changes(files)
+
+    def test_files_contain_changes_return_files(self):
+        """Return files: .changes found."""
+        changes_file = self.create_temporary_file(suffix=".changes")
+
+        self.write_changes_file(changes_file, files=[changes_file])
+
+        files = {changes_file.name: changes_file}
+
+        self.assertEqual(BinaryUpload.files_contain_changes(files), files)
+
+    def test_file_contains_files_in_changes_return_files(self):
+        """Return files: expected files match actual files."""
+        buildlog_file = self.create_temporary_file()
+
+        changes_file = self.create_temporary_file(suffix=".changes")
+
+        self.write_changes_file(changes_file, files=[buildlog_file])
+
+        files = {
+            changes_file.name: changes_file,
+            buildlog_file.name: buildlog_file,
+        }
+
+        self.assertEqual(
+            BinaryUpload.files_contains_files_in_changes(files), files
+        )
+
+    def test_file_contains_file_in_changes_raise_error_no_changes(self):
+        """BinaryUpload.files does not contain a .changes file."""
+        temp_file = self.create_temporary_file()
+
+        files = {temp_file.name: temp_file}
+
+        with self.assertRaisesRegex(
+            ValueError, r"Missing mandatory \.changes file"
+        ):
+            BinaryUpload.files_contains_files_in_changes(files)
+
+    def test_files_contains_files_in_changes_raise_error_extra_file(self):
+        """BinaryUpload.files contain a file not listed in .changes file."""
+        changes_file = self.create_temporary_file(suffix=".changes", prefix="a")
+
+        some_file_1 = self.create_temporary_file(prefix="b")
+        some_file_2 = self.create_temporary_file(prefix="c")
+
+        self.write_changes_file(changes_file, files=[some_file_2])
+
+        files = {changes_file.name: changes_file, some_file_1.name: some_file_1}
+
+        files_str = f"'{changes_file.name}', '{some_file_1.name}'"
+
+        message = (
+            fr"Files in BinaryUpload must be in .changes "
+            fr"\(excluding .changes\). Files: \[{files_str}\] "
+            fr".changes: \['{some_file_2.name}'\]"
+        )
+
+        with self.assertRaisesRegex(ValueError, message):
+            BinaryUpload.files_contains_files_in_changes(files)
+
+    def test_file_contains_file_in_changes_no_files(self):
+        """BinaryUpload.files contain only .changes with no extra files."""
+        changes_file = self.create_temporary_file(suffix=".changes")
+
+        self.write_changes_file(changes_file, files=[])
+
+        files = {changes_file.name: changes_file}
+
+        self.assertEqual(
+            BinaryUpload.files_contains_files_in_changes(files), files
+        )
+
+    def test_files_contains_files_in_changes_no_files_but_file_packaged(self):
+        """BinaryUpload.files .changes does not list any files, a file exist."""
+        changes_file = self.create_temporary_file(suffix=".changes", prefix="a")
+
+        self.write_changes_file(changes_file, files=[])
+
+        file = self.create_temporary_file(prefix="b")
+
+        files = {changes_file.name: changes_file, file.name: file}
+
+        files_str = fr"'{changes_file.name}', '{file.name}'"
+
+        message = (
+            fr"Files in BinaryUpload must be in .changes "
+            fr"\(excluding .changes\). "
+            fr"Files: \[{files_str}\] .changes: \[\]"
+        )
+        with self.assertRaisesRegex(ValueError, message):
+            BinaryUpload.files_contains_files_in_changes(files)
+
+    def test_files_does_not_contain_file_in_changes(self):
+        """BinaryUpload.files does not have a file listed in .changes."""
+        changes_file = self.create_temporary_file(suffix=".changes")
+
+        file = self.create_temporary_file()
+
+        self.write_changes_file(changes_file, files=[file])
+
+        files = {changes_file.name: changes_file}
+
+        message = (
+            "Files in BinaryUpload must be in .changes "
+            fr"\(excluding .changes\). Files: \['{changes_file.name}'\] "
+            fr".changes: \['{file.name}'\]"
+            ""
+        )
+
+        with self.assertRaisesRegex(ValueError, message):
+            BinaryUpload.files_contains_files_in_changes(files)
 
 
 class Deb822DictToDictTests(TestCase):

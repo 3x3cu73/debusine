@@ -23,7 +23,7 @@ import debian.deb822 as deb822
 from debusine.client import utils
 from debusine.client.local_artifact import (
     BinaryPackages,
-    ChangesFileForBinaryUpload,
+    BinaryUpload,
     PackageBuildLog,
 )
 from debusine.client.models import RemoteArtifact
@@ -113,6 +113,14 @@ class Sbuild(
         # input.source_package_url it is downloaded by "sbuild" and found
         # in the upload step.
         self._dsc_file: Optional[Path] = None
+
+        # Files that might appear in .changes that have been already
+        # uploaded.
+        # When the BinaryUpload is created: it contains .changes file and
+        # all the files listed in .changes excluding the files that were
+        # already uploaded. Add the files that might be in .changes
+        # and are uploaded in some other artifact other than BinaryUpload
+        self._packaged_files: set[Path] = set()
 
     @property
     def chroot_name(self) -> str:
@@ -255,13 +263,13 @@ class Sbuild(
             work_request=self.work_request,
         )
 
-    def _upload_changes_file_for_binary_upload(
+    def _upload_binary_upload(
         self, build_directory: Path
     ) -> Optional[RemoteArtifact]:
         changes_path = utils.find_file_suffixes(build_directory, [".changes"])
 
-        artifact_binary_upload = ChangesFileForBinaryUpload.create(
-            file=changes_path,
+        artifact_binary_upload = BinaryUpload.create(
+            changes_file=changes_path, exclude_files=self._packaged_files
         )
         return self.debusine.upload_artifact(
             artifact_binary_upload,
@@ -269,11 +277,14 @@ class Sbuild(
             work_request=self.work_request,
         )
 
-    @staticmethod
     def _create_binary_package_local_artifact(
-        build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
+        self, build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
     ) -> Optional[BinaryPackages]:
         deb_paths = utils.find_files_suffixes(build_directory, suffixes)
+
+        # Add files in self._packaged_files. When creating the BinaryUpload
+        # these files will not be uploaded
+        self._packaged_files.update(deb_paths)
 
         return BinaryPackages.create(
             srcpkg_name=dsc["source"],
@@ -426,14 +437,14 @@ class Sbuild(
                 )
 
             if build_success:
-                # Upload the .changes file (ChangesFileForBinaryUpload)
-                remote_binary_changes = (
-                    self._upload_changes_file_for_binary_upload(build_directory)
-                )
-
                 # Upload the *.deb/*.udeb files (BinaryPackages)
                 remote_binary_packages = self._upload_binary_packages(
                     build_directory, dsc
+                )
+
+                # Upload the .changes and the rest of the files
+                remote_binary_changes = self._upload_binary_upload(
+                    build_directory
                 )
 
                 # Create the relations

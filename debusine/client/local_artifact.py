@@ -125,8 +125,8 @@ class LocalArtifact(StrictBaseModel):
     def _validate_files_length(
         cls, files: FilesType, number_of_files: int
     ) -> FilesType:  # noqa: U100
-        """Raise ValueError if number of files is not 1."""
-        if (actual_number_files := len(files)) != 1:
+        """Raise ValueError if number of files is not number_of_files."""
+        if (actual_number_files := len(files)) != number_of_files:
             raise ValueError(
                 f"Expected number of files: {number_of_files} "
                 f"Actual: {actual_number_files}"
@@ -226,8 +226,8 @@ def deb822dict_to_dict(element):
     return result
 
 
-class ChangesFileForBinaryUpload(LocalArtifact):
-    """ChangesFileForBinaryUpload: encapsulates a .changes file."""
+class BinaryUpload(LocalArtifact):
+    """BinaryUpload: encapsulate a .changes and files listed in it."""
 
     _category = "binary-upload"
     _type = "dpkg-buildpackage"
@@ -236,23 +236,34 @@ class ChangesFileForBinaryUpload(LocalArtifact):
     def create(
         cls,
         *,
-        file: Path,
-    ) -> "ChangesFileForBinaryUpload":
+        changes_file: Path,
+        exclude_files: set[Path],
+    ) -> "BinaryUpload":
         """
-        Return a ChangesFileForBinaryUpload.
+        Return a BinaryUpload. Add the changes_files and files listed in it.
 
-        :param file: a .changes file. Parsed by deb822.Changes.
+        :param changes_file: a .changes file. Parsed by deb822.Changes.
+        :param exclude_files: do not add them in files even if listed in the
+          Files section in the changes_file.
         """
         package = super()._create()
 
-        package.add_local_file(file)
+        package.add_local_file(changes_file)
 
         package.data["type"] = cls._type
 
-        with open(file) as changes_file:
+        with changes_file.open() as changes_obj:
             package.data["changes-fields"] = deb822dict_to_dict(
-                deb822.Changes(changes_file)
+                deb822.Changes(changes_obj)
             )
+
+        # Add any files referenced by .changes (excluding the exclude_files)
+        base_directory = changes_file.parent
+        for file in package.data["changes-fields"].get("Files", []):
+            file = base_directory / file["name"]
+
+            if file not in exclude_files:
+                package.add_local_file(file)
 
         return package
 
@@ -265,18 +276,45 @@ class ChangesFileForBinaryUpload(LocalArtifact):
         return data
 
     @pydantic.validator("files")
-    def files_number_must_be_one(
-        cls, files: FilesType  # noqa: U100
-    ) -> FilesType:
-        """Raise ValueError if the number of files is not one."""
-        return super()._validate_files_length(files, 1)
+    def files_contain_changes(cls, files):  # noqa: U100
+        """Raise ValueError files does not have a .changes file."""
+        for file in files.keys():
+            if Path(file).suffix == ".changes":
+                return files
+
+        raise ValueError(f"No .changes in {sorted(files.keys())}")
 
     @pydantic.validator("files")
-    def file_must_end_in_changes(
-        cls, files: FilesType  # noqa: U100
-    ) -> FilesType:
-        """Raise ValueError if file has the wrong extension."""
-        return super()._validate_files_end_in(files, [".changes"])
+    def files_contains_files_in_changes(cls, files):  # noqa: U100
+        """Raise ValueError if a file is in .changes but it is not packaged."""
+        changes_file: Optional[Path] = None
+
+        for file_name, file_path in files.items():
+            if file_name.endswith(".changes"):
+                changes_file = file_path
+                break
+        else:
+            raise ValueError("Missing mandatory .changes file")
+
+        with changes_file.open() as changes_obj:
+            changes = deb822.Changes(changes_obj)
+
+        files_in_changes: set[str] = set()
+
+        for file in changes.get("Files", []):
+            files_in_changes.add(file["name"])
+
+        files_names = filter(lambda f: not f.endswith(".changes"), files.keys())
+
+        if set(files_names) != files_in_changes:
+            raise ValueError(
+                f"Files in BinaryUpload must be in .changes "
+                f"(excluding .changes). "
+                f"Files: {sorted(files.keys())} "
+                f".changes: {sorted(files_in_changes)}"
+            )
+
+        return files
 
 
 class BinaryPackages(LocalArtifact):

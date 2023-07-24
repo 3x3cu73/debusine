@@ -18,7 +18,8 @@ from unittest.mock import MagicMock, call
 
 from debusine.client.debusine import Debusine
 from debusine.client.local_artifact import (
-    ChangesFileForBinaryUpload,
+    BinaryPackages,
+    BinaryUpload,
     PackageBuildLog,
 )
 from debusine.client.models import RemoteArtifact
@@ -500,7 +501,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         dsc = self.write_dsc_example_file(temp_directory / "hello.dsc")
         (log_file := temp_directory / "log.build").write_text("log file")
 
-        # Add .changes file: ChangesFileForBinaryUpload is created
+        # Add .changes file: BinaryUpload is created
         changes_file = temp_directory / "python-network.changes"
 
         (file1 := temp_directory / "package.deb").write_text("test")
@@ -523,7 +524,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                     work_request=None,
                 ),
                 call(
-                    ChangesFileForBinaryUpload.create(file=changes_file),
+                    BinaryUpload.create(
+                        changes_file=changes_file, exclude_files=set()
+                    ),
                     workspace=self.task._workspace,
                     work_request=None,
                 ),
@@ -573,7 +576,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         (build_file := build_directory / "file.build").write_text("the build")
 
-        # Add .changes file: ChangesFileForBinaryUpload is created
+        # Add .changes file: BinaryUpload is created
         changes_file = build_directory / "python-network.changes"
 
         # Add *.deb file
@@ -602,7 +605,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 work_request=None,
             ),
             call(
-                ChangesFileForBinaryUpload.create(file=changes_file),
+                BinaryUpload.create(
+                    changes_file=changes_file, exclude_files=set()
+                ),
                 workspace=self.task._workspace,
                 work_request=None,
             ),
@@ -787,7 +792,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         (file1 := temp_directory / "hello_amd64.deb").write_text("deb")
         (file2 := temp_directory / "hello_amd64.udeb").write_text("udeb")
 
-        # Add .changes file: ChangesFileForBinaryUpload is uploaded
+        # Add .changes file: BinaryUpload is uploaded
         changes_file = temp_directory / "python-network.changes"
         self.write_changes_file(changes_file, [file1, file2])
 
@@ -808,15 +813,19 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 work_request=self.task.work_request,
             ),
             call(
-                ChangesFileForBinaryUpload.create(file=changes_file),
+                Sbuild._create_binary_package_local_artifact(
+                    self.task,
+                    temp_directory,
+                    dsc=sbuild_utils.read_dsc(dsc_file),
+                    suffixes=[".deb", ".udeb"],
+                ),
                 workspace=workspace,
                 work_request=self.task.work_request,
             ),
             call(
-                Sbuild._create_binary_package_local_artifact(
-                    temp_directory,
-                    dsc=sbuild_utils.read_dsc(dsc_file),
-                    suffixes=[".deb", ".udeb"],
+                BinaryUpload.create(
+                    changes_file=changes_file,
+                    exclude_files=self.task._packaged_files,
                 ),
                 workspace=workspace,
                 work_request=self.task.work_request,
@@ -1068,6 +1077,39 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64]
         )
+
+    def test_create_binary_package_local_artifact(self):
+        """
+        _create_binary_package_local_artifact(): return BinaryPackage.
+
+        Assert that return the expected BinaryPackages, and add the
+        files in self.task.packaged_files.
+        """
+        build_directory = self.create_temporary_directory()
+
+        dsc_file = build_directory / "package.dsc"
+
+        dsc_data = self.write_dsc_example_file(dsc_file)
+
+        (package_file := build_directory / "package.deb").write_text("")
+
+        binary_package = self.task._create_binary_package_local_artifact(
+            build_directory, sbuild_utils.read_dsc(dsc_file), suffixes=[".deb"]
+        )
+
+        self.assertEqual(
+            binary_package,
+            BinaryPackages.create(
+                srcpkg_name=dsc_data["Source"],
+                srcpkg_version=dsc_data["Version"],
+                version=dsc_data["Version"],
+                architecture=dsc_data["Architecture"],
+                packages=[],
+                files=[package_file],
+            ),
+        )
+
+        self.assertEqual(self.task._packaged_files, {package_file})
 
 
 class BuildUploadMixinTests(TestHelpersMixin, TestCase):
