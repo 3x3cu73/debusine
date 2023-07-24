@@ -3048,7 +3048,7 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         work_request_url = reverse(
             "work-requests:detail", kwargs={"pk": work_request.id}
         )
-        created_at = work_request.created_at.strftime("%Y-%m-%d %H:%M:%S")
+        created_at = _date_format(work_request.created_at)
 
         return (
             f'<tr>'

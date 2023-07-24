@@ -35,7 +35,7 @@
                     <td>
                         <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
                     </td>
-                    <td>{{ work_request.created_at|date:"Y-m-d H:i:s" }}</td>
+                    <td>{{ work_request.created_at }}</td>
                     <td>{{ work_request.status }}</td>
                     <td>{{ work_request.result }}</td>
                 </tr>
