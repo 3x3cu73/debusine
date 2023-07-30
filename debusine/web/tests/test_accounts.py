@@ -20,7 +20,7 @@ class LoginTests(TestCase):
 
     def test_view(self):
         """Generic test of the view."""
-        response = self.client.get(reverse("login"))
+        response = self.client.get(reverse("accounts:login"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -34,7 +34,7 @@ class LoginTests(TestCase):
     def test_login_form_errors(self):
         """If the form has errors: template renders them."""
         response = self.client.post(
-            reverse("login"), {"username": "", "password": ""}
+            reverse("accounts:login"), {"username": "", "password": ""}
         )
 
         self.assertContains(

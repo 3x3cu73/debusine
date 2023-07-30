@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright 2023 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,16 +7,15 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine Web URL Configuration."""
-
+"""debusine Homepage URL Configuration."""
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from debusine.web.views import HomepageView, LoginView
+from debusine.web.views import LoginView
 
+app_name = "accounts"
 
 urlpatterns = [
-    path("", HomepageView.as_view(), name="homepage"),
     path(
         "accounts/login/",
         LoginView.as_view(template_name="account/login.html"),

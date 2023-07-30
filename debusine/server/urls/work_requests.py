@@ -11,7 +11,7 @@
 
 from django.urls import path
 
-from debusine.server.views import WorkRequestDetailView, WorkRequestListView
+from debusine.web.views import WorkRequestDetailView, WorkRequestListView
 
 app_name = "work_requests"
 

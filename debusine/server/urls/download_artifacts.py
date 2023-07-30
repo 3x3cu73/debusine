@@ -11,7 +11,7 @@
 
 from django.urls import path
 
-from debusine.server.views import DownloadPathView
+from debusine.web.views import DownloadPathView
 
 app_name = "download_artifacts"
 

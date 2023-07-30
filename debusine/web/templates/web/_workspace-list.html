@@ -1,0 +1,39 @@
+{% if workspace_list %}
+    <table>
+        <tr>
+            <th>Name</th>
+            <th>Public</th>
+            <th></th>
+        </tr>
+        <tr>
+            <th colspan="4">
+                <hr>
+            </th>
+        </tr>
+        {% for workspace in workspace_list %}
+
+            <tr>
+                <td>{{ workspace.name }}</td>
+                <td>{{ workspace.public }}</td>
+                <td><a
+                        href="{% url "work-requests:list" %}?workspace={{ workspace.name }}">Work
+                    requests</a>
+                </td>
+            </tr>
+        {% endfor %}
+        <tr>
+            <th colspan="4">
+                <hr>
+            </th>
+        </tr>
+    </table>
+{% else %}
+    <p>
+        No workspaces.
+    </p>
+{% endif %}
+{% if not user.is_authenticated %}
+    <p>
+        Not authenticated. Only public workspaces are listed.
+    </p>
+{% endif %}

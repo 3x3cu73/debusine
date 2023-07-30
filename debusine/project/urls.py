@@ -45,5 +45,8 @@ urlpatterns = [
     path(
         'api-auth/', include('rest_framework.urls', namespace='rest_framework')
     ),
-    path("", include("debusine.web.urls")),
+    path(
+        "accounts/", include("debusine.web.urls.accounts", namespace="accounts")
+    ),
+    path("", include("debusine.web.urls.homepage", namespace="homepage")),
 ]

@@ -6,13 +6,30 @@
 
     <p>Documentation is available in the package debusine-doc.</p>
     {% if user.is_authenticated %}
-        You are authenticated as: {{ user.username }}. <a href="{% url "logout" %}">Log out</a>.
+        <p>
+            You are authenticated as: {{ user.username }}. <a href="{% url "accounts:logout" %}">Log out</a>.
+        </p>
     {% else %}
-        <p><a href="{% url "login" %}">Log in</a> to browse artifacts in a private workspace.</p>
+        <p>
+            <a href="{% url "accounts:login" %}">Log in</a> to browse artifacts in private workspaces.
+        </p>
     {% endif %}
     <ul>
         <li><a href="{% url "workspaces:list" %}">List of workspaces</a></li>
         <li><a href="{% url "work-requests:list" %}">List of work requests</a>
         </li>
     </ul>
+    {% if user.is_authenticated %}
+        <h2>Your latest work requests</h2>
+        {% if work_request_list %}
+            {% include "web/_work_request-list.html" with work_request_list=work_request_list user=user only %}
+        {% else %}
+            <p>
+                No work requests created by {{ user.username }}.
+            </p>
+        {% endif %}
+    {% endif %}
+
+    <h2>Workspaces</h2>
+    {% include "web/_workspace-list.html" with workspace_list=workspace_list user=user only %}
 {% endblock %}

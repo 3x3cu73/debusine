@@ -11,7 +11,7 @@
 
 from django.urls import path
 
-from debusine.server.views import WorkspaceListView
+from debusine.web.views import WorkspaceListView
 
 app_name = "workspaces"
 

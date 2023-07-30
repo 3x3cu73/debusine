@@ -12,7 +12,6 @@
 import binascii
 import copy
 import logging
-import mmap
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -21,26 +20,16 @@ from typing import Optional
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models.functions import Lower
 from django.http import (
-    FileResponse,
     JsonResponse,
-    StreamingHttpResponse,
 )
-from django.http.response import HttpResponseBase
-from django.shortcuts import redirect
-from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import http_date
-from django.views.generic import DetailView, ListView
 
 from rest_framework import status, views
 from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
-
-import yaml
 
 from debusine.db.models import (
     Artifact,
@@ -67,9 +56,8 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
-from debusine.server.tar import TarArtifact
 from debusine.tasks import Task
-from debusine.utils import parse_content_range_header, parse_range_header
+from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
 
@@ -806,287 +794,6 @@ class ArtifactInPublicWorkspace(BasePermission):
         return artifact.workspace.public
 
 
-class DownloadPathView(ValidatePermissionsMixin, ListView):
-    """View to download an artifact (in .tar.gz or list its files)."""
-
-    model = FileInArtifact
-    template_name = "web/fileinartifact-list.html"
-    ordering = "path"
-    paginate_by = 50
-    permission_denied_message = (
-        "Non-public artifact: you might need to login "
-        "or make a request with a valid Token header"
-    )
-
-    permission_classes = [
-        IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
-    ]
-
-    def __init__(self, *args, **kwargs):
-        """Initialize object."""
-        self._subdirectory: Optional[str] = None
-        self._artifact: Optional[Artifact] = None
-        super().__init__(*args, **kwargs)
-
-    def get(self, request, artifact_id: int, path=None):
-        """Download files from the artifact in .tar.gz."""
-        self.check_permissions()
-
-        archive = request.GET.get("archive", None)
-        original_path = path
-
-        if archive is not None and archive != "tar.gz":
-            return ProblemResponse(
-                f'Invalid archive parameter: "{archive}". Supported: tar.gz'
-            )
-
-        try:
-            self._artifact = Artifact.objects.get(id=artifact_id)
-        except Artifact.DoesNotExist:
-            return ProblemResponse(
-                f"Artifact {artifact_id} does not exist",
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
-
-        if path is None:
-            # List files or download .tar.gz of the whole artifact
-            return self._get_directory(self._artifact, path, archive)
-
-        try:
-            # Try to return a file
-            file_in_artifact = self._artifact.fileinartifact_set.get(path=path)
-            return self._get_file(request.headers, file_in_artifact)
-        except FileInArtifact.DoesNotExist:
-            # No file exist
-            pass
-
-        self._subdirectory = path + "/"
-        # Try to return a .tar.gz / list of files for the directory
-        directory_exists = self._artifact.fileinartifact_set.filter(
-            path__startswith=self._subdirectory
-        ).exists()
-        if directory_exists:
-            return self._get_directory(self._artifact, path, archive)
-
-        # Neither a file nor directory existed, HTTP 404
-        return ProblemResponse(
-            f'Artifact {self._artifact.id} does not have any file '
-            f'or directory for "{original_path}"',
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-
-    def _get_directory(
-        self,
-        artifact: Artifact,
-        subdirectory: Optional[str],
-        archive: Optional[str],
-    ):
-        if archive == "tar.gz":
-            return self._get_directory_tar_gz(artifact, subdirectory)
-        else:
-            return super().get(self.request, self.args, self.kwargs)
-
-    def _get_directory_tar_gz(
-        self, artifact: Artifact, subdirectory: Optional[str]
-    ):
-        # Currently due to https://code.djangoproject.com/ticket/33735
-        # the .tar.gz file is kept in memory by Django (asgi) and the
-        # first byte to be sent to the client happens when the .tar.gz has
-        # been all generated. When the Django ticket is fixed the .tar.gz
-        # will be served as soon as a file is added and the memory usage will
-        # be reduced to TarArtifact._chunk_size_mb
-
-        response = StreamingHttpResponse(
-            TarArtifact(artifact, subdirectory), status=status.HTTP_200_OK
-        )
-        response["Content-Type"] = "application/octet-stream"
-
-        directory_name = ""
-        if subdirectory is not None:
-            directory_name = subdirectory.removesuffix("/")
-            directory_name = directory_name.replace("/", "_")
-            directory_name = f"-{directory_name}"
-
-        filename = f"artifact-{artifact.id}{directory_name}.tar.gz"
-        disposition = f'attachment; filename="{filename}"'
-        response["Content-Disposition"] = disposition
-        response["Last-Modified"] = http_date(artifact.created_at.timestamp())
-
-        return response
-
-    def _get_file(self, headers, file_in_artifact: FileInArtifact):
-        """Download path_file from artifact_id."""
-        try:
-            content_range = parse_range_header(headers)
-        except ValueError as exc:
-            return ProblemResponse(str(exc))
-
-        workspace = file_in_artifact.artifact.workspace
-        file_store = workspace.default_file_store.get_backend_object()
-
-        if (url := file_store.get_url(file_in_artifact.file)) is not None:
-            # The client can download the file from the backend
-            return redirect(url)
-
-        with open(
-            file_store.get_local_path(file_in_artifact.file), "rb"
-        ) as file:
-            file_size = file_in_artifact.file.size
-            if content_range is None:
-                # Whole file
-                status_code = status.HTTP_200_OK
-                start = 0
-                end = file_size - 1
-            else:
-                # Part of a file
-                status_code = status.HTTP_206_PARTIAL_CONTENT
-                start = content_range["start"]
-                end = content_range["end"]
-
-                if start > file_size:
-                    return ProblemResponse(
-                        f"Invalid Content-Range start: {start}. "
-                        f"File size: {file_size}"
-                    )
-
-                elif end >= file_size:
-                    return ProblemResponse(
-                        f"Invalid Content-Range end: {end}. "
-                        f"File size: {file_size}"
-                    )
-
-            file_partitioned = mmap.mmap(
-                file.fileno(), end + 1, prot=mmap.PROT_READ
-            )
-            file_partitioned.seek(start)
-
-            filename = Path(file_in_artifact.path)
-
-            response = FileResponse(
-                file_partitioned,
-                filename=filename.name,
-                status=status_code,
-            )
-
-            response["Accept-Ranges"] = "bytes"
-            response["Content-Length"] = end - start + 1
-            response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
-
-            self._set_content_type(filename, response)
-
-            return response
-
-    @staticmethod
-    def _set_content_type(filename: Path, response: HttpResponseBase):
-        """
-        If filename could be viewed in the browser: change content-type.
-
-        Set Content-Type = text/plain for .log, .build or .changes files.
-        By default, (Django implementation use Python's mimetypes.guess_type)
-        these files' Content-Type is application/octet-stream, but it is
-        preferred to view them in the browser (so text/plain).
-        """
-        if filename.suffix in (".log", ".build", ".changes"):
-            response["Content-Type"] = "text/plain"
-
-    def get_queryset(self) -> list[dict]:
-        """Return list containing only files/dirs for self._subdirectory."""
-        qs = (
-            super()
-            .get_queryset()
-            .filter(artifact_id=self.kwargs["artifact_id"])
-            .select_related("file")
-            .order_by(Lower("path"))
-        )
-
-        if self._subdirectory is not None:
-            qs = qs.filter(path__startswith=self._subdirectory)
-            subdirectory_level = self._subdirectory.count("/")
-        else:
-            subdirectory_level = 0
-
-        added_subdirectories = set()
-
-        files_dirs = []
-
-        if self._subdirectory is not None:
-            # Add link to the parent directory
-            files_dirs.append(
-                {
-                    "path": self._subdirectory + "..",
-                    "name": "..",
-                    "size": "-",
-                    "hash": "-",
-                }
-            )
-
-        for fileinartifact_obj in qs:
-            if fileinartifact_obj.path.count("/") == subdirectory_level:
-                # File is in the directory that is being listed (not in a
-                # subdirectory) of the directory that is being listed
-                fileinartifact = {
-                    "path": fileinartifact_obj.path,
-                    "name": Path(fileinartifact_obj.path).name,
-                    "size": fileinartifact_obj.file.size,
-                    "hash": fileinartifact_obj.file.hash_digest.hex(),
-                }
-
-                files_dirs.append(fileinartifact)
-                continue
-
-            # This is a file in a subdirectory of the one being listed.
-            # If the directory where the file is has not been added: add it
-            split_subdirectory = fileinartifact_obj.path.split("/")
-            subdirectory_name = split_subdirectory[subdirectory_level]
-
-            if subdirectory_name not in added_subdirectories:
-                if self._subdirectory is None:
-                    path = subdirectory_name
-                else:
-                    path = self._subdirectory + subdirectory_name
-
-                fileinartifact = {
-                    "path": path,
-                    "name": subdirectory_name + "/",
-                    "size": "-",
-                    "hash": "-",
-                }
-
-                files_dirs.append(fileinartifact)
-                added_subdirectories.add(subdirectory_name)
-
-        return files_dirs
-
-    def get_context_data(self, *args, **kwargs):
-        """Return context for this view."""
-        context = super().get_context_data(*args, **kwargs)
-        context["artifact"] = self._artifact
-        context["hash_algorithm"] = File.current_hash_algorithm
-        context["subdirectory"] = self._subdirectory
-
-        context["download_artifact_tar_gz_url"] = (
-            reverse(
-                "download_artifacts:artifact",
-                kwargs={"artifact_id": self._artifact.id},
-            )
-            + "?archive=tar.gz"
-        )
-
-        if self._subdirectory is not None:
-            context["download_directory_tar_gz_url"] = (
-                reverse(
-                    "download_artifacts:path",
-                    kwargs={
-                        "artifact_id": self._artifact.id,
-                        "path": self._subdirectory.rstrip("/"),
-                    },
-                )
-                + "?archive=tar.gz"
-            )
-
-        return context
-
-
 class GetOrCreateAPIView(CreateAPIView):
     """Class to create a new object (return 201 created) or return 200."""
 
@@ -1155,87 +862,3 @@ class ArtifactRelationsView(GetOrCreateAPIView, DestroyAPIView, ListAPIView):
         self.queryset = ArtifactRelation.objects.filter(**filter_kwargs)
 
         return super().get(request, *args, **kwargs)
-
-
-class WorkspaceListView(ListView):
-    """List workspaces."""
-
-    model = Workspace
-    template_name = "web/workspace-list.html"
-    context_object_name = "workspace_list"
-    ordering = "name"
-
-    def get_queryset(self):
-        """All workspaces for authenticated users or only public ones."""
-        if self.request.user.is_authenticated:
-            return Workspace.objects.all()
-        else:
-            return Workspace.objects.filter(public=True)
-
-
-class WorkRequestListView(ListView):
-    """List work requests."""
-
-    model = WorkRequest
-    template_name = "web/work_request-list.html"
-    context_object_name = "work_request_list"
-    paginate_by = 50
-
-    def get_queryset(self):
-        """Filter work requests displayed by the workspace GET parameter."""
-        queryset = super().get_queryset()
-
-        workspace_name = self.request.GET.get("workspace")
-        if workspace_name is not None:
-            queryset = queryset.filter(workspace__name=workspace_name)
-
-        if not self.request.user.is_authenticated:
-            # Non-authenticated users can only list WorkRequests in
-            # a public workspace
-            queryset = queryset.filter(workspace__public=True)
-
-        return queryset
-
-    def get_ordering(self):
-        """Return field used for sorting."""
-        order = self.request.GET.get("order")
-        if order in ("id", "created_at", "status", "result"):
-            if self.request.GET["asc"] == "0":
-                return "-" + order
-            else:
-                return order
-
-        return "-created_at"
-
-    def get_context_data(self, **kwargs):
-        """Add context to the default ListView data."""
-        context = super().get_context_data(**kwargs)
-
-        context["order"] = self.get_ordering().removeprefix("-")
-        context["asc"] = self.request.GET.get("asc", "0")
-
-        if workspace := self.request.GET.get("workspace"):
-            context["workspace"] = workspace
-
-        return context
-
-
-class WorkRequestDetailView(DetailView):
-    """List work requests."""
-
-    model = WorkRequest
-    template_name = "web/work_request-detail.html"
-    context_object_name = "work_request"
-
-    def get_context_data(self, **kwargs):
-        """
-        Add context to the default DetailView context.
-
-        Add the artifacts related to the work request.
-        """
-        context = super().get_context_data(**kwargs)
-        context["artifacts"] = Artifact.objects.filter(
-            created_by_work_request=self.object
-        )
-        context["task_data"] = yaml.safe_dump(self.object.task_data)
-        return context
