@@ -269,14 +269,41 @@ Follow the `Code Review Doctor model method order <https://codereview.doctor/fea
  #. Field choice tuples
  #. Database fields
  #. Custom manager attributes
- #. class Meta
- #. def __str__()
- #. def save()
- #. def delete
- #. def get_absolute_url()
+ #. ``class Meta``
+ #. ``def __str__()``
+ #. ``def save()``
+ #. ``def delete``
+ #. ``def get_absolute_url()``
  #. Any custom methods
 
 The Code Review Doctor method order is compatible with order in the `Django documentation <https://docs.djangoproject.com/en/dev/internals/contributing/writing-code/coding-style/#model-style>`_ making the choice tuples and delete order explicit.
+
+Templates
+~~~~~~~~~
+
+Naming templates
+****************
+
+If a Django template file is used to render a full page (including the HTML
+header, footer, etc.) it should follow a similar structure to
+``work_request-list.html``.
+
+If a template file is meant to be included from another template, add a ``_``.
+For example: ``_work_request-list.html`` is meant to be included from
+another template.
+
+Include templates: specify the context explicitly
+*************************************************
+
+When including a template, specify the context made available to it:
+
+.. code-block::
+
+  {% include "web/_workspace-list.html" with workspace_list=workspace_list user=user only %}
+
+It helps the reader to know which context is used by the template and
+also avoids using context that might be available from one
+``{% include ... %}`` but not from another ``{% include ... %}``.
 
 Tests
 ~~~~~

@@ -158,6 +158,31 @@ development:
      seen in the merge request (and in the commits pushed in your own
      repository).
 
+
+Test latest ``devel`` branch code
+-------------------------------
+
+To test the code in ``devel`` branch it is possible to use an automatic
+generated repository.
+
+For example, create the file in your system
+``/etc/apt/sources.list.d/debusine.list`` and write:
+
+.. code-block::
+
+  deb [trusted=yes] https://freexian-team.pages.debian.net/debusine/repository/ ./
+
+
+Then:
+
+.. code-block:: console
+
+   $ apt update
+   $ apt install debusine-server debusine-worker debusine-client
+
+And follow the instructions to set up :ref:`setting-up-debusine-server`,
+:ref:`setting-up-debusine-worker` or :ref:`setting-up-debusine-client`.
+
 Write access to the git repository
 ----------------------------------
 

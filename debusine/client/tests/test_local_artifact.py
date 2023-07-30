@@ -250,6 +250,24 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
             files,
         )
 
+    def test_validate_file_ends_with_build(self):
+        """File ends with .build: files_must_end_in_build return files."""
+        files = {"log.build": self.file}
+
+        self.assertEqual(PackageBuildLog.file_must_end_in_build(files), files)
+
+    def test_validate_file_ends_with_build_raise_value_error(self):
+        """Raise ValueError: file does not end in .build."""
+        file = self.create_temporary_file(suffix=".txt")
+
+        expected_message = (
+            fr"""^Valid file suffixes: \['\.build'\]. """
+            fr"""Invalid filename: "{file.name}"$"""
+        )
+
+        with self.assertRaisesRegex(ValueError, expected_message):
+            PackageBuildLog.file_must_end_in_build({file.name: file})
+
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
         artifact = PackageBuildLog.create(

@@ -140,6 +140,20 @@ Type ``package-build-log``
   * relates-to: the corresponding ``source-package`` (if built from a source
     package)
 
+Type ``work-request-debug-logs``
+================================
+
+* Files:
+
+  * any number of files containing logs and information to help a debusine user
+    understand the WorkRequest output: commands executed, output of the
+    commands, etc.
+
+* Relationships:
+
+  * relates-to: the corresponding ``source-package`` (if built from a source
+    package)
+
 ---------
 For Tasks
 ---------

@@ -173,7 +173,7 @@ class WorkRequestDebugLogs(LocalArtifact):
 class PackageBuildLog(LocalArtifact):
     """PackageBuildLog: represents a build log file."""
 
-    _category = "build-log"
+    _category = "package-build-log"
 
     @classmethod
     def create(
@@ -199,6 +199,13 @@ class PackageBuildLog(LocalArtifact):
     ) -> FilesType:
         """Validate that artifact has only one file."""
         return super()._validate_files_length(files, 1)
+
+    @pydantic.validator("files")
+    def file_must_end_in_build(
+        cls, files: FilesType  # noqa: U100
+    ) -> FilesType:
+        """Raise ValueError if the file does not end in .build."""
+        return super()._validate_files_end_in(files, [".build"])
 
 
 def deb822dict_to_dict(element):
@@ -230,7 +237,7 @@ class BinaryUpload(LocalArtifact):
     """BinaryUpload: encapsulate a .changes and files listed in it."""
 
     _category = "binary-upload"
-    _type = "dpkg-buildpackage"
+    _type = "dpkg"
 
     @classmethod
     def create(

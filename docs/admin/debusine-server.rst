@@ -107,6 +107,42 @@ You can see the command specific help using ``--help``, for example:
 
   $ sudo -u debusine-server debusine-admin create_token --help
 
+Testing sending emails
+----------------------
+
+``debusine-server`` can send emails when certain events happen. For example,
+if a work request fails, it can send an email to notify the user that there is
+a problem.
+
+By default, ``debusine-server`` uses the local MTA. To test if it can send,
+execute the command:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin sendtestemail destination@example.com
+
+If the email is not delivered, ``/var/log/debusine/server/`` files
+and the next section for the email settings.
+
+Configuration for sending emails
+--------------------------------
+
+Use Django's ``EMAIL_*`` settings as specified in the
+`Django documentation email settings`_.
+
+For example:
+
+.. code-block:: python3
+
+  DEFAULT_FROM_EMAIL = "noreply@example.com"
+  EMAIL_HOST = "smtp.example.com"
+  EMAIL_PORT = 587
+  EMAIL_HOST_USER = "user"
+  EMAIL_HOST_PASSWORD = "the_password"
+  EMAIL_USE_TLS = True
+
+More settings are available in the `Django documentation email settings`_.
+
 Configuration with Nginx
 ------------------------
 
@@ -164,6 +200,12 @@ file to make it available.
      (for testing, ``ALLOWED_HOSTS = ["*"]`` could be used, but do not use it
      in production)
 
+  #. Specify the default from email in the configuration:
+
+     .. code-block:: console
+
+       $ echo 'DEFAULT_FROM_EMAIL = "noreply@example.com"'
+
   #. Restart to apply the new settings:
 
      .. code-block:: console
@@ -193,3 +235,5 @@ What the package does on installation
   (see it using ``systemctl list-timers``, disable it for the next boot via
   ``systemctl disable debusine-server-monthly-cleanup.timer`` or stop it now
   ``systemctl stop debusine-server-monthly-cleanup.timer``).
+
+.. _Django documentation email settings: https://docs.djangoproject.com/en/3.2/ref/settings/#email-host
