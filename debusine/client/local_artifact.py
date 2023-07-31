@@ -19,6 +19,7 @@ from typing import Any, Iterable, Optional, Sequence
 import debian.deb822 as deb822
 
 import pydantic
+from pydantic import validate_model
 
 from debusine.client.models import (
     ArtifactCreateRequest,
@@ -105,6 +106,11 @@ class LocalArtifact(StrictBaseModel):
         files: [str, FileModel] = {}
         for artifact_path, local_path in self.files.items():
             files[artifact_path] = FileModel.create_from(local_path)
+
+        *_, error = validate_model(self.__class__, self.__dict__)
+
+        if error is not None:
+            raise ValueError(f"Model validation failed: {error}")
 
         serialized = ArtifactCreateRequest(
             workspace=workspace,
@@ -293,15 +299,20 @@ class BinaryUpload(LocalArtifact):
 
     @pydantic.validator("files")
     def files_contains_files_in_changes(cls, files):  # noqa: U100
-        """Raise ValueError if a file is in .changes but it is not packaged."""
+        """
+        Raise ValueError if a file is in .files but not in .changes.
+
+        (exception: the .changes file is not self-referenced).
+        """
         changes_file: Optional[Path] = None
 
+        # Find the .changes file. Is always available because the validator
+        # files_contain_changes() was already executed and did not
+        # raise ValueError
         for file_name, file_path in files.items():
             if file_name.endswith(".changes"):
                 changes_file = file_path
                 break
-        else:
-            raise ValueError("Missing mandatory .changes file")
 
         with changes_file.open() as changes_obj:
             changes = deb822.Changes(changes_obj)
@@ -313,7 +324,7 @@ class BinaryUpload(LocalArtifact):
 
         files_names = filter(lambda f: not f.endswith(".changes"), files.keys())
 
-        if set(files_names) != files_in_changes:
+        if set(files_names) - files_in_changes:
             raise ValueError(
                 f"Files in BinaryUpload must be in .changes "
                 f"(excluding .changes). "

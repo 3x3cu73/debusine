@@ -164,6 +164,17 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             self.local_artifact.serialize_for_create_artifact(workspace=None),
         )
 
+    def test_validate_model_on_serialization(self):
+        """serialize_for_create_artifact raise ValueError: invalid artifact."""
+        file = self.create_temporary_file(suffix=".changes")
+        artifact = BinaryUpload(files={file.name: file}, category="Test")
+
+        # Remove the only file. The "artifact" object will not validate
+        artifact.files.popitem()
+
+        with self.assertRaisesRegex(ValueError, "^Model validation failed:"):
+            artifact.serialize_for_create_artifact(workspace="System")
+
     def test_serialize_for_create_with_work_request(self):
         """serialize_for_create_artifact include the work_request."""
         workspace = "workspace"
@@ -419,17 +430,6 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
             BinaryUpload.files_contains_files_in_changes(files), files
         )
 
-    def test_file_contains_file_in_changes_raise_error_no_changes(self):
-        """BinaryUpload.files does not contain a .changes file."""
-        temp_file = self.create_temporary_file()
-
-        files = {temp_file.name: temp_file}
-
-        with self.assertRaisesRegex(
-            ValueError, r"Missing mandatory \.changes file"
-        ):
-            BinaryUpload.files_contains_files_in_changes(files)
-
     def test_files_contains_files_in_changes_raise_error_extra_file(self):
         """BinaryUpload.files contain a file not listed in .changes file."""
         changes_file = self.create_temporary_file(suffix=".changes", prefix="a")
@@ -439,7 +439,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         self.write_changes_file(changes_file, files=[some_file_2])
 
-        files = {changes_file.name: changes_file, some_file_1.name: some_file_1}
+        files = {some_file_1.name: some_file_1, changes_file.name: changes_file}
 
         files_str = f"'{changes_file.name}', '{some_file_1.name}'"
 
@@ -451,6 +451,19 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         with self.assertRaisesRegex(ValueError, message):
             BinaryUpload.files_contains_files_in_changes(files)
+
+    def test_file_contains_file_in_changes_make_loop_complete(self):
+        """
+        BinaryUpload.files does not contain .changes.
+
+        This cannot happen during the normal execution:
+        BinaryUpload.files_contain_changes would have failed.
+
+        This test exist to make coverage 100% (making the
+        "for file_name, file_path in files.items():" loop complete.
+        """
+        with self.assertRaises(AttributeError):
+            BinaryUpload.files_contains_files_in_changes({})
 
     def test_file_contains_file_in_changes_no_files(self):
         """BinaryUpload.files contain only .changes with no extra files."""
@@ -485,24 +498,29 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
             BinaryUpload.files_contains_files_in_changes(files)
 
     def test_files_does_not_contain_file_in_changes(self):
-        """BinaryUpload.files does not have a file listed in .changes."""
+        """
+        BinaryUpload.files does not have a file referenced in .changes.
+
+        Any file in BinaryUpload.files must be in changes (tested in other
+        tests). But .changes might reference a file not attached in
+        BinaryUpload.files. This is a common case: .changes contain
+        the .deb files which are not in BinaryUpload but in a different
+        artifact.
+
+        BinaryUpload.files_contains_files_in_changes() must raise only
+        if there is an attached file not referenced in .changes.
+        """
         changes_file = self.create_temporary_file(suffix=".changes")
 
-        file = self.create_temporary_file()
+        deb_file = self.create_temporary_file(suffix=".deb")
 
-        self.write_changes_file(changes_file, files=[file])
+        self.write_changes_file(changes_file, files=[deb_file])
 
         files = {changes_file.name: changes_file}
 
-        message = (
-            "Files in BinaryUpload must be in .changes "
-            fr"\(excluding .changes\). Files: \['{changes_file.name}'\] "
-            fr".changes: \['{file.name}'\]"
-            ""
+        self.assertEqual(
+            BinaryUpload.files_contains_files_in_changes(files), files
         )
-
-        with self.assertRaisesRegex(ValueError, message):
-            BinaryUpload.files_contains_files_in_changes(files)
 
 
 class Deb822DictToDictTests(TestCase):
@@ -618,7 +636,7 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
 
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
-        file = self.create_temporary_file(prefix="debusine-tests")
+        file = self.create_temporary_file(suffix=".deb")
         artifact = BinaryPackages.create(
             srcpkg_name="hello",
             srcpkg_version="2.10-2",
