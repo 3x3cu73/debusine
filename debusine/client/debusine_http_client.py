@@ -63,6 +63,7 @@ class DebusineHttpClient:
             self._session = requests.Session()
 
     def _method(self, method: str) -> Callable:
+        assert self._session
         method_to_func = {
             'GET': self._session.get,
             'POST': self._session.post,

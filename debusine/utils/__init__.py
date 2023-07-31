@@ -14,6 +14,8 @@ import re
 from pathlib import Path
 from typing import Optional
 
+from requests.structures import CaseInsensitiveDict
+
 CALCULATE_HASH_CHUNK_SIZE = 1 * 1024 * 1024
 
 
@@ -32,7 +34,7 @@ def _error_message_invalid_header(header_name, header_value):
     return f'Invalid {header_name} header: "{header_value}"'
 
 
-def parse_range_header(headers: dict[str, str]) -> Optional[dict]:
+def parse_range_header(headers: CaseInsensitiveDict[str]) -> Optional[dict]:
     """Parse headers["Range"]. Return dictionary with information."""
     header_name = "Range"
     header_value = headers.get(header_name)

@@ -114,7 +114,7 @@ class Debusine:
         self,
         artifact: LocalArtifact,
         *,
-        workspace: str,
+        workspace: Optional[str],
         work_request: Optional[int] = None,
     ) -> ArtifactResponse:
         """Create artifact in the debusine server."""
@@ -172,7 +172,7 @@ class Debusine:
         self,
         local_artifact: LocalArtifact,
         *,
-        workspace: str,
+        workspace: Optional[str],
         work_request: Optional[int],
     ) -> RemoteArtifact:
         """Upload (create and upload files) the local_artifact to the server."""
@@ -383,10 +383,13 @@ class Debusine:
         if completed_at_file is None:
             return
 
-        completed_at = completed_at.isoformat() if completed_at else None
+        completed_at_formatted = (
+            completed_at.isoformat() if completed_at else None
+        )
 
         completed_at_file.write_text(
-            json.dumps({"last_completed_at": completed_at}, indent=2) + "\n"
+            json.dumps({"last_completed_at": completed_at_formatted}, indent=2)
+            + "\n"
         )
 
     @staticmethod

@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Iterator
 
 
 class FetchBuildUploadMixin:
@@ -82,7 +82,7 @@ class FetchBuildUploadMixin:
 
     @staticmethod
     @contextmanager
-    def _temporary_directory() -> Path:
+    def _temporary_directory() -> Iterator[Path]:
         with tempfile.TemporaryDirectory(
             prefix="debusine-fetch-build-upload-"
         ) as directory:

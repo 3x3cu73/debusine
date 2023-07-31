@@ -252,6 +252,8 @@ class Sbuild(
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
     ) -> RemoteArtifact:
+        assert self.debusine
+
         package_build_log = PackageBuildLog.create(
             source=source,
             version=version,
@@ -263,9 +265,9 @@ class Sbuild(
             work_request=self.work_request,
         )
 
-    def _upload_binary_upload(
-        self, build_directory: Path
-    ) -> Optional[RemoteArtifact]:
+    def _upload_binary_upload(self, build_directory: Path) -> RemoteArtifact:
+        assert self.debusine
+
         changes_path = utils.find_file_suffixes(build_directory, [".changes"])
 
         artifact_binary_upload = BinaryUpload.create(
@@ -279,7 +281,7 @@ class Sbuild(
 
     def _create_binary_package_local_artifact(
         self, build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
-    ) -> Optional[BinaryPackages]:
+    ) -> BinaryPackages:
         deb_paths = utils.find_files_suffixes(build_directory, suffixes)
 
         # Add files in self._packaged_files. When creating the BinaryUpload
@@ -299,6 +301,8 @@ class Sbuild(
         self, build_directory: Path, dsc: deb822.Dsc
     ) -> list[RemoteArtifact]:
         r"""Upload \*.deb and \*.udeb files."""
+        assert self.debusine
+
         host_arch = self.data["host_architecture"]
 
         packages = []
@@ -338,6 +342,8 @@ class Sbuild(
         remote_binary_upload: RemoteArtifact,
         remote_binary_packages: list[RemoteArtifact],
     ):
+        assert self.debusine
+
         for remote_binary_package in remote_binary_packages:
             if self._source_artifact_id is not None:
                 self.debusine.relation_create(
@@ -370,6 +376,8 @@ class Sbuild(
 
         Save it into build_directory.
         """
+        assert self.debusine
+
         data_input = self.data["input"]
 
         if (artifact_id := data_input.get("artifact_id")) is not None:
@@ -421,6 +429,8 @@ class Sbuild(
           will be uploaded.
         :param build_success: if False skip uploading .changes and *.deb/*.udeb
         """
+        assert self.debusine
+
         dsc_file = sbuild_utils.find_dsc(self._dsc_file, build_directory)
 
         dsc = sbuild_utils.read_dsc(dsc_file)

@@ -103,7 +103,7 @@ class LocalArtifact(StrictBaseModel):
         self, *, workspace: Optional[str], work_request: Optional[int] = None
     ) -> dict:
         """Return dictionary to be used by the API to create an artifact."""
-        files: [str, FileModel] = {}
+        files: dict[str, FileModel] = {}
         for artifact_path, local_path in self.files.items():
             files[artifact_path] = FileModel.create_from(local_path)
 

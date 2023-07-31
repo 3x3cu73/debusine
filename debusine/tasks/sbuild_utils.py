@@ -33,7 +33,7 @@ def read_dsc(dsc_path: Optional[Path]) -> Optional[deb822.Dsc]:
     If the dsc does not have at least "source" and "version" return None.
     """
     if dsc_path is None:
-        return
+        return None
 
     with open(dsc_path) as dsc_file:
         dsc = deb822.Dsc(dsc_file)
@@ -42,6 +42,8 @@ def read_dsc(dsc_path: Optional[Path]) -> Optional[deb822.Dsc]:
             # At least "source" and "version" must exist to be a valid
             # dsc file in the context of Sbuild task.
             return dsc
+
+    return None
 
 
 def find_dsc(dsc_path: Optional[Path], directory: Path) -> Path:

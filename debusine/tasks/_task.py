@@ -23,7 +23,7 @@ import copy
 import logging
 import tempfile
 from pathlib import Path
-from typing import BinaryIO, Optional, TextIO, Type, Union
+from typing import Any, BinaryIO, Optional, TextIO, Type, Union
 
 import jsonschema
 
@@ -52,10 +52,10 @@ class Task:
     #: Must be overridden by child classes to document the current version of
     #: the task's code. A task will only be scheduled on a worker if its task
     #: version is the same as the one running on the scheduler.
-    TASK_VERSION = None
+    TASK_VERSION: Optional[int] = None
     #: Can be overridden to enable jsonschema validation of the ``task_data``
     #: parameter passed to :py:meth:`configure`.
-    TASK_DATA_SCHEMA = {}
+    TASK_DATA_SCHEMA: dict[str, Any] = {}
 
     _TASK_DATA_NOTIFICATIONS_SCHEMA = {
         "type": "object",
@@ -75,7 +75,7 @@ class Task:
         "required": ["on_failure"],
     }
 
-    _sub_tasks = {}
+    _sub_tasks: dict[str, Type["Task"]] = {}
 
     def __init_subclass__(cls, **kwargs):
         """

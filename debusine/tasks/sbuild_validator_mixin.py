@@ -27,7 +27,7 @@ class SbuildValidatorMixin:
 
         :return: list of errors (empty if no errors).
         """
-        errors = []
+        errors: list[str] = []
 
         files_in_directory: set[Path] = set(build_directory.glob("*"))
 
@@ -54,8 +54,7 @@ class SbuildValidatorMixin:
         # Check that no unexpected files exist in the directory
         # but not listed in the .changes or .dsc files
         if len(files_in_directory) > 0:
-            files_in_directory_str = map(str, sorted(files_in_directory))
-            files_in_directory_str = list(files_in_directory_str)
+            files_in_directory_str = list(map(str, sorted(files_in_directory)))
 
             errors.append(
                 f"Files in directory not referenced "

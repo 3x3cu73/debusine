@@ -274,6 +274,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         Assert that EXECUTE_LOG file is created.
         """
+        self.patch_sbuild_debusine()
+
         build_consistency_errors_mocked = (
             self.patch_sbuild_build_consistency_errors()
         )
@@ -314,6 +316,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         Assert check_build_consistency() was called.
         """
+        self.patch_sbuild_debusine()
+
         build_consistency_errors_mocked = (
             self.patch_sbuild_build_consistency_errors()
         )
@@ -332,6 +336,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         check_build_consistency_mocked = (
             self.patch_sbuild_build_consistency_errors()
         )
+
+        self.patch_sbuild_debusine()
 
         self.assertFalse(self.run_execute(["false"]))
 
@@ -383,6 +389,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         """
         self.mock_cmdline(["true"])
 
+        self.patch_sbuild_debusine()
+
         self.configure_task()
 
         execute_directory = self.create_temporary_directory()
@@ -423,6 +431,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
     def test_execute_does_not_call_build(self):
         """execute() not call build(): configure_for_build() returned False."""
         self.configure_task()
+
+        self.patch_sbuild_debusine()
 
         temporary_directory = self.patch_temporary_directory()
 
@@ -750,6 +760,8 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         """
         build_directory = self.create_temporary_directory()
         dsc_file = build_directory / "hello.dsc"
+
+        self.patch_sbuild_debusine()
 
         self.task._dsc_file = dsc_file
 

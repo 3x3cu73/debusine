@@ -42,12 +42,12 @@ class WorkRequestResponse(StrictBaseModel):
 
     id: int
     created_at: datetime
-    started_at: datetime = None
-    completed_at: datetime = None
-    duration: int = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    duration: Optional[int] = None
     status: str
     result: str
-    worker: int = None
+    worker: Optional[int] = None
     task_name: str
     task_data: dict
     artifacts: list[int]
@@ -95,7 +95,7 @@ class ArtifactCreateRequest(StrictBaseModel):
 
     category: str
     workspace: Optional[str] = None
-    files: FilesType = {}
+    files: FilesType = FilesType({})
     data: dict = {}
     work_request: Optional[int] = None
 
@@ -111,7 +111,7 @@ class ArtifactResponse(StrictBaseModel):
     data: dict
     download_tar_gz_url: AnyUrl
     files_to_upload: list[str]
-    files: FilesType = {}
+    files: FilesType = FilesType({})
 
 
 class RemoteArtifact(StrictBaseModel):
