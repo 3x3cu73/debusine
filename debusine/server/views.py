@@ -42,6 +42,7 @@ from debusine.db.models import (
     FileUpload,
     NotificationChannel,
     Token,
+    User,
     WorkRequest,
     Worker,
     Workspace,
@@ -430,9 +431,10 @@ class ArtifactView(views.APIView):
                 f'Workspace "{workspace_name}" cannot be found'
             )
 
-        work_request_id = artifact_deserialized.validated_data.get(
-            "work_request"
-        )
+        work_request_id: Optional[
+            int
+        ] = artifact_deserialized.validated_data.get("work_request")
+        created_by: Optional[User] = None
 
         if work_request_id is not None:
             if not IsWorkerAuthenticated().has_permission(request, self):
@@ -448,12 +450,23 @@ class ArtifactView(views.APIView):
                 return ProblemResponse(
                     f"WorkRequest {work_request_id} does not exist"
                 )
+        else:
+            if not IsTokenUserAuthenticated().has_permission(request, self):
+                return ProblemResponse(
+                    "If work_request field is empty the WorkRequest must be "
+                    "created using a Token associated to a user",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+            created_by = Token.objects.get(
+                key=request.headers.get("token")
+            ).user
 
         artifact = Artifact.objects.create(
             category=artifact_deserialized["category"].value,
             workspace=workspace,
             data=artifact_deserialized["data"].value,
             created_by_work_request_id=work_request_id,
+            created_by=created_by,
         )
 
         for path, file_deserialized in artifact_deserialized[

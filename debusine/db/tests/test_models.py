@@ -1036,11 +1036,14 @@ class ArtifactTests(TestCase):
         self.assertLessEqual(date_time_before_save, artifact.created_at)
         self.assertLessEqual(artifact.created_at, timezone.now())
 
-        # By default the artifacts do not expire
+        # By default, the expire_at is None
         self.assertIsNone(artifact.expire_at)
 
-        # By default the created_by_work_request is None
+        # By default, the created_by_work_request is None
         self.assertIsNone(artifact.created_by_work_request)
+
+        # By default, the created_by is None
+        self.assertIsNone(artifact.created_by)
 
     def test_expired(self):
         """Test Artifact.expired() method."""

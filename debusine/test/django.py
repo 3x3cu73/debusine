@@ -115,6 +115,7 @@ class _DatabaseHelpersMixin:
         *,
         expire_at: Optional[datetime] = None,
         work_request: Optional[WorkRequest] = None,
+        created_by: Optional[User] = None,
         create_files: bool = False,
         skip_add_files_in_store: bool = False,
     ) -> tuple[Artifact, dict[str, bytes]]:
@@ -125,6 +126,7 @@ class _DatabaseHelpersMixin:
         :param files_size: size of the test data
         :param expire_at: set expire_at field
         :param work_request: work request that created this artifact
+        :param created_by: set Artifact.created_by to it
         :param create_files: create a file and add it into the LocalFileStore
         :param skip_add_files_in_store: do not add the files in the store
           (only create the File object in the database)
@@ -143,6 +145,7 @@ class _DatabaseHelpersMixin:
             workspace=default_workspace(),
             expire_at=expire_at,
             created_by_work_request=work_request,
+            created_by=created_by,
         )
 
         data_gen = data_generator(files_size)

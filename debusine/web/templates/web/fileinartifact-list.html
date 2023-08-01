@@ -18,6 +18,7 @@
         <li>Created: {{ artifact.created_at }}</li>
         <li>Expire: {{ artifact.expire_at | default:"-"}}</li>
         <li>Created by work request: {% if artifact.created_by_work_request %}<a href="{% url "work_requests:detail" pk=artifact.created_by_work_request %}">{{ artifact.created_by_work_request }}</a>{% else %}-{% endif %}</li>
+        <li>Created by user: {{ artifact.created_by | default:"-" }}</li>
     </ul>
     {% if object_list %}
         <table>

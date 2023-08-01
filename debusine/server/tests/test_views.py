@@ -699,9 +699,20 @@ class ArtifactTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up common objects."""
-        self.token = self.create_token_enabled()
         self.default_workspace_name = "test"
         self.create_workspace(name=self.default_workspace_name)
+
+    @classmethod
+    def create_token_user(cls) -> Token:
+        """Return a Token with a user associated to it."""
+        return cls.create_token_enabled(with_user=True)
+
+    @classmethod
+    def create_token_worker(cls) -> Token:
+        """Return a Token with a WorkRequest associated to it."""
+        token = cls.create_token_enabled()
+        Worker.objects.create_with_fqdn("worker.lan", token)
+        return token
 
     @staticmethod
     def empty_store_directory():
@@ -724,13 +735,14 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         return fileobj
 
     def post_artifact_create(
-        self, *, data: dict, hostname: Optional[str] = None
+        self, *, token_key: str, data: dict, hostname: Optional[str] = None
     ) -> HttpResponse:
         """
         Call self.client.post() to api-artifact-create.
 
-        Pass the token self.token.key and content_type="application/json".
+        Pass the token.key and content_type="application/json".
 
+        :param token_key: value of the Token header for the request
         :param data: data to post
         :param hostname: if not None, use it for HTTP_HOST
         """
@@ -741,7 +753,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         return self.client.post(
             reverse("api:artifact-create"),
             data=data,
-            HTTP_TOKEN=self.token.key,
+            HTTP_TOKEN=token_key,
             content_type="application/json",
             **kwargs,
         )
@@ -832,7 +844,9 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         hostname = "example.com"
 
         response = self.post_artifact_create(
-            data=artifact_serialized, hostname=hostname
+            token_key=self.create_token_user().key,
+            data=artifact_serialized,
+            hostname=hostname,
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -935,10 +949,10 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         """Request include a work request id. Artifact get created with it."""
         work_request = self.create_work_request()
 
-        # Associated a Worker to the token
-        Worker.objects.create_with_fqdn("worker.lan", self.token)
+        token = self.create_token_worker()
 
         response = self.post_artifact_create(
+            token_key=token.key,
             data=self.artifact_as_dict_request(work_request.id),
             hostname="example.com",
         )
@@ -956,7 +970,8 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         work_request = self.create_work_request()
 
         response = self.post_artifact_create(
-            data=self.artifact_as_dict_request(work_request.id)
+            token_key=self.create_token_user().key,
+            data=self.artifact_as_dict_request(work_request.id),
         )
 
         self.assertResponseProblem(
@@ -976,11 +991,11 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         Assert that the view return HTTP 400 error.
         """
         # Associated a Worker to the token
-        Worker.objects.create_with_fqdn("worker.lan", self.token)
         work_request_id = -1
 
         response = self.post_artifact_create(
-            data=self.artifact_as_dict_request(work_request_id)
+            token_key=self.create_token_worker().key,
+            data=self.artifact_as_dict_request(work_request_id),
         )
         self.assertResponseProblem(
             response, f"WorkRequest {work_request_id} does not exist"
@@ -996,14 +1011,50 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             "data": {},
         }
 
+        token = self.create_token_user()
+
         response = self.post_artifact_create(
-            data=artifact_serialized, hostname="example.com"
+            token_key=token.key,
+            data=artifact_serialized,
+            hostname="example.com",
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         artifact = Artifact.objects.get(id=response.data["id"])
         self.assertIsNone(artifact.created_by_work_request)
+        self.assertEqual(artifact.created_by, token.user)
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_fails_no_work_request_id_no_user_token(self):
+        """
+        Artifact cannot be created.
+
+        The data does not contain a work_request_id and the token is not
+        associated to a user.
+        """
+        artifact_serialized = {
+            "workspace": self.default_workspace_name,
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            token_key=self.create_token_enabled().key,
+            data=artifact_serialized,
+            hostname="example.com",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.assertEqual(
+            response.json(),
+            {
+                "title": "If work_request field is empty the WorkRequest "
+                "must be created using a Token associated to a user"
+            },
+        )
 
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_no_workspace(self):
@@ -1015,7 +1066,9 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         }
 
         response = self.post_artifact_create(
-            data=artifact_serialized, hostname="example.com"
+            token_key=self.create_token_user().key,
+            data=artifact_serialized,
+            hostname="example.com",
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -1033,7 +1086,9 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             "data": {},
         }
 
-        response = self.post_artifact_create(data=artifact_serialized)
+        response = self.post_artifact_create(
+            token_key=self.create_token_user().key, data=artifact_serialized
+        )
 
         self.assertResponseProblem(
             response,
@@ -1045,7 +1100,9 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         """Send invalid artifact (missing fields)."""
         artifact_serialized = {}
 
-        response = self.post_artifact_create(data=artifact_serialized)
+        response = self.post_artifact_create(
+            token_key=self.create_token_user(), data=artifact_serialized
+        )
 
         self.assertResponseProblem(response, "Cannot deserialize artifact")
 
@@ -1053,6 +1110,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
     def test_get_information(self):
         """Get information for the artifact."""
         artifact, _ = self.create_artifact()
+        token_key = self.create_token_user().key
 
         # Add a file (without "uploading" it) to test that files_to_upload
         # returns it.
@@ -1068,7 +1126,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         hostname = "example.com"
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
-            HTTP_TOKEN=self.token.key,
+            HTTP_TOKEN=token_key,
             HTTP_HOST=hostname,
         )
         # HTTP_HOST must be a real hostname. By default, it is "testserver",
@@ -1088,7 +1146,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         artifact_id = 0
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact_id}),
-            HTTP_TOKEN=self.token.key,
+            HTTP_TOKEN=self.create_token_user().key,
         )
 
         self.assertResponseProblem(

@@ -623,11 +623,12 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         )
         self.assertContains(response, url_download_artifact)
 
-    def test_get_success_expire_at_work_request_dash(self):
+    def test_get_success_default_values(self):
         """
-        Artifact does not expire and not created by a work request.
+        Artifact have some default values.
 
-        View display "Expire: -" and "Created by by work request: -".
+        View display "Expire: -", "Created by by work request: -" and
+        "Created by: -".
         """
         artifact, _ = self.create_artifact([])
 
@@ -644,6 +645,25 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self.assertContains(
             response,
             "<li>Created by work request: -</li>",
+            html=True,
+        )
+
+        self.assertContains(
+            response,
+            "<li>Created by user: -</li>",
+            html=True,
+        )
+
+    def test_get_success_created_by_user(self):
+        """View render "created by user: username"."""
+        user = get_user_model().objects.create_user(username="test")
+        artifact, _ = self.create_artifact(created_by=user)
+
+        response = self.get_artifact(artifact.id)
+
+        self.assertContains(
+            response,
+            f"<li>Created by user: {user.username}</li>",
             html=True,
         )
 

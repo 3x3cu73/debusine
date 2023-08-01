@@ -754,6 +754,9 @@ class Artifact(models.Model):
     data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     expire_at = models.DateTimeField(blank=True, null=True)
+    created_by = models.ForeignKey(
+        "User", blank=True, null=True, on_delete=models.PROTECT
+    )
     created_by_work_request = models.ForeignKey(
         WorkRequest, blank=True, null=True, on_delete=models.PROTECT
     )
