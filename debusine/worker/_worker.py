@@ -212,6 +212,11 @@ class Worker:
         except aiohttp.client_exceptions.ClientResponseError as err:
             self._log_server_error(err.status, 'Not available')
             return False
+        except aiohttp.client_exceptions.ClientConnectorError as err:
+            logging.error(  # noqa: G200
+                'Could not register. Server unreachable: %s', err
+            )
+            return False
 
         status, body = (
             response.status,

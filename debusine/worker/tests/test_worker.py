@@ -20,8 +20,8 @@ from typing import Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
-from aiohttp import ClientResponseError, RequestInfo, WSMessage, WSMsgType
-from aiohttp.client_exceptions import ClientResponse
+import aiohttp
+from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.test_utils import unittest_run_loop
 from aiohttp.web_exceptions import (
     HTTPForbidden,
@@ -265,14 +265,34 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.setup_worker()
         mock_post = self.patch_http_method(
             "post",
-            side_effect=ClientResponseError(
-                RequestInfo(URL('https://test.com'), '', {}), ClientResponse
+            side_effect=aiohttp.client_exceptions.ClientResponseError(
+                RequestInfo(URL('https://test.com'), '', {}),
+                aiohttp.ClientResponse,
             ),
         )
         log_message = (
             'Could not register. Server HTTP status code: 0 '
             'Body: Not available'
         )
+        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
+            3
+        ):
+            await self.worker.connect()
+
+        self.assertTrue(mock_post.called)
+
+    @unittest_run_loop
+    async def test_client_connector_error(self):
+        """Worker cannot connect to the server: server unreachable."""
+        self.setup_worker()
+        connection_key = MagicMock(spec=aiohttp.client_exceptions.ConnectionKey)
+        mock_post = self.patch_http_method(
+            "post",
+            side_effect=aiohttp.client_exceptions.ClientConnectorError(
+                connection_key, OSError("Unreachable")
+            ),
+        )
+        log_message = "Could not register. Server unreachable: "
         with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
             3
         ):
