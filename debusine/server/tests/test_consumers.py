@@ -618,17 +618,13 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
 
         now = timezone.now()
 
-        work_request_last_created_1 = await database_sync_to_async(
-            self.create_work_request
-        )(
+        await database_sync_to_async(self.create_work_request)(
             task_name="sbuild",
             assign_new_worker=True,
             mark_running=True,
             result=result,
+            completed_at=now,
         )
-
-        work_request_last_created_1.completed_at = now
-        await database_sync_to_async(work_request_last_created_1.save)()
 
         communicator = await self.connect(
             token_key=self.token.key, query_params={"completed_at_since": now}
@@ -671,10 +667,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             assign_new_worker=True,
             mark_running=True,
             result=result,
+            completed_at=now,
         )
-
-        work_request_last_created_2.completed_at = now
-        await database_sync_to_async(work_request_last_created_2.save)()
 
         communicator = await self.connect(
             token_key=self.token.key, query_params={"completed_at_since": now}

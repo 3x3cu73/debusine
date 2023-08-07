@@ -1018,10 +1018,14 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         }
         completed_at = started_at + timedelta(seconds=duration)
         work_request = self.create_work_request(
+            mark_running=True,
             workspace=workspace,
             started_at=timezone.now(),
             completed_at=completed_at,
             task_data=task_data,
+            assign_new_worker=True,
+            task_name="sbuild",
+            result=WorkRequest.Results.SUCCESS,
         )
 
         artifact, _ = self.create_artifact()
@@ -1039,10 +1043,13 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             response, f"<li>Id: {work_request.id}</li>", html=True
         )
         self.assertContains(
-            response, f"Status: {work_request.status}", html=True
+            response, f"<li>Status: {work_request.status}</li>", html=True
         )
         self.assertContains(
-            response, f"Result: {work_request.result}", html=True
+            response, f"<li>Result: {work_request.result}</li>", html=True
+        )
+        self.assertContains(
+            response, f"<li>Worker: {work_request.worker.name}</li>", html=True
         )
         self.assertContains(
             response, f"<li>Workspace: {workspace.name}</li>", html=True
@@ -1068,6 +1075,10 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                 f'Category: {artifact.category}</li>',
                 html=True,
             )
+
+        self.assertEqual(
+            response.context["artifacts"].query.order_by, ("category",)
+        )
 
         # Contains started_at, completed_at and duration
         created_at_fmt = _date_format(work_request.created_at)
@@ -1099,6 +1110,8 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "Result: N/A", html=True)
+        self.assertContains(response, "Worker: N/A", html=True)
         self.assertContains(response, "Started at: N/A", html=True)
         self.assertContains(response, "Duration: N/A", html=True)
 

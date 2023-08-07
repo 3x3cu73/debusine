@@ -156,7 +156,7 @@ class WorkRequestDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         context["artifacts"] = Artifact.objects.filter(
             created_by_work_request=self.object
-        )
+        ).order_by("category")
         context["task_data"] = yaml.safe_dump(self.object.task_data)
         return context
 

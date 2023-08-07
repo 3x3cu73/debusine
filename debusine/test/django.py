@@ -225,6 +225,10 @@ class _DatabaseHelpersMixin:
         if result is not None:
             work_request.mark_completed(result)
 
+        if completed_at := kwargs.get("completed_at"):
+            work_request.completed_at = completed_at
+            work_request.save()
+
         return work_request
 
     @classmethod

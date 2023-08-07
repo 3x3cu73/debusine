@@ -6,7 +6,8 @@
     <ul>
         <li>Id: {{ work_request.id }}</li>
         <li>Status: {{ work_request.status }}</li>
-        <li>Result: {{ work_request.result }}</li>
+        <li>Result: {{ work_request.result|default:"N/A" }}</li>
+        <li>Worker: {% if work_request.worker %}{{ work_request.worker.name }}{% else %}N/A{% endif %}</li>
         <li>Workspace: {{ work_request.workspace.name }}</li>
         <li>Task name: {{ work_request.task_name }}</li>
         <li>Artifacts:
