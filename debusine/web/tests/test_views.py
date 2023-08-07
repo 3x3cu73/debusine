@@ -252,6 +252,19 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             b"".join(response.streaming_content), response_contents
         )
 
+    def test_path_url_does_not_end_in_slash(self):
+        """
+        URL to download a file does not end in /.
+
+        If ending in / wget or curl -O save the file as index.html
+        instead of using Content-Disposition filename.
+        """
+        url = reverse(
+            "download_artifacts:path",
+            kwargs={"artifact_id": 10, "path": "package.deb"},
+        )
+        self.assertFalse(url.endswith("/"))
+
     def test_check_permissions_denied(self):
         """Permission denied: no token, logged user or public workspace."""
         response = self.get_file(include_token=False)

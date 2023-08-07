@@ -17,7 +17,7 @@ app_name = "download_artifacts"
 
 urlpatterns = [
     path(
-        "<int:artifact_id>/<path:path>/",
+        "<int:artifact_id>/<path:path>",
         DownloadPathView.as_view(),
         name="path",
     ),
