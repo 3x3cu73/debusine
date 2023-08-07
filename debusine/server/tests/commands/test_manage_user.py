@@ -8,10 +8,12 @@
 # contained in the LICENSE file.
 
 """Tests for the management command manage_token."""
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.core.management import CommandError
+from django.core.management import BaseCommand, CommandError
 from django.test import TestCase
+
 
 from debusine.server.tests.commands import call_command
 
@@ -24,6 +26,27 @@ class ManageUserCommandTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="bob", password="123456"
         )
+
+    def test_no_action_raise_error(self):
+        """Assert manage_user raise CommandError if no action is passed."""
+        with self.assertRaises(CommandError):
+            call_command("manage_user")
+
+    def test_change_email_no_username_email_raise_error(self):
+        """
+        Assert manage_user change-email return an error message.
+
+        Without the workaround in change_email.called_from_command_line
+        it raises CommandError.
+        """
+        patcher = mock.patch.object(BaseCommand, "_called_from_command_line")
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        mocked.return_value = True
+
+        stdout, stderr, exit_code = call_command("manage_user", "change-email")
+
+        self.assertEqual(exit_code, 2)
 
     def test_change_email(self):
         """manage_user change-email changes the email."""
