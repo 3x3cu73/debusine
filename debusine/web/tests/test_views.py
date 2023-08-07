@@ -314,6 +314,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             ("build.changes", "text/plain"),
             ("file.log", "text/plain"),
             ("hello.build", "text/plain"),
+            ("hello.buildinfo", "text/plain"),
             ("readme.md", "text/markdown"),
             ("a.out", "application/octet-stream"),
         ]
