@@ -9,8 +9,6 @@
 
 """debusine-admin command to delete tokens. Allows filtering."""
 
-import sys
-
 from django.core.management.base import CommandError
 
 from debusine.db.models import Token
@@ -25,8 +23,6 @@ class Command(DebusineBaseCommand):
         "Delete existing tokens. By default it requests confirmation "
         "before deletion"
     )
-
-    input_file = sys.stdin
 
     def add_arguments(self, parser):
         """Add CLI arguments for the remove_tokens command."""
@@ -63,9 +59,8 @@ class Command(DebusineBaseCommand):
         deletion_confirmed = False
         deletion_forced = options['yes']
         if not deletion_forced:
-            self.stdout.write('Would you like to delete them? [yN] ')
-            deletion_answer = self.input_file.readline().strip()
-            deletion_confirmed = deletion_answer in ('y', 'Y')
+            deletion_answer = input("Would you like to delete them? [yN] ")
+            deletion_confirmed = deletion_answer.strip() in ('y', 'Y')
 
         if deletion_forced or deletion_confirmed:
             tokens.delete()

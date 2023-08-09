@@ -10,13 +10,18 @@
 """Unit tests for the management commands."""
 
 import io
-from typing import Tuple, Union
+import sys
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from typing import IO, Tuple, Union
 
 from django.core.management import call_command as django_call_command
 
 
 def call_command(
-    cmd: str, *args: str, verbosity: int = 0
+    cmd: str,
+    *args: str,
+    verbosity: int = 0,
+    stdin: IO[str] = sys.stdin,
 ) -> Tuple[str, str, Union[int, str]]:
     """
     Call command cmd with arguments.
@@ -34,10 +39,22 @@ def call_command(
     exit_code = "command did not raise SystemExit or call sys.exit"
 
     try:
-        django_call_command(
-            cmd, *args, verbosity=verbosity, stdout=stdout, stderr=stderr
-        )
+        with redirect_stderr(stderr), redirect_stdout(stdout), _redirect_stdin(
+            stdin
+        ):
+            django_call_command(cmd, *args, verbosity=verbosity)
     except SystemExit as exc:
         exit_code = exc.code
 
     return stdout.getvalue(), stderr.getvalue(), exit_code
+
+
+@contextmanager
+def _redirect_stdin(new_stdin: IO[str]):
+    """Context manager to temporarily redirect stdin."""
+    old_stdin = sys.stdin
+    sys.stdin = new_stdin
+    try:
+        yield
+    finally:
+        sys.stdin = old_stdin

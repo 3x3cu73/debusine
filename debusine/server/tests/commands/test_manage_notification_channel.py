@@ -10,6 +10,7 @@
 """Tests for the management command manage_channel_notification."""
 
 import copy
+import io
 
 from django.core.management import CommandError
 from django.test import TestCase
@@ -103,12 +104,11 @@ class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
             data=self.email_data,
         )
 
-        self.mock_stdin(yaml.safe_dump(new_data))
-
         stdout, stderr, exit_code = call_command(
             "manage_notification_channel",
             "change-data",
             name,
+            stdin=io.StringIO(yaml.safe_dump(new_data)),
         )
 
         self.assertEqual(stdout, "")

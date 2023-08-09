@@ -15,9 +15,6 @@ from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import Token
-from debusine.server.management.commands.delete_tokens import (
-    Command as DeleteTokensCommand,
-)
 from debusine.server.tests.commands import call_command
 from debusine.test import TestHelpersMixin
 
@@ -64,10 +61,9 @@ class DeleteTokensCommandTests(TestHelpersMixin, TestCase):
         """delete_tokens doesn't delete the token (user does not confirm)."""
         token = Token.objects.create()
 
-        cmd = DeleteTokensCommand()
-        cmd.input_file = io.StringIO('N\n')
-
-        call_command(cmd, '--token', token.key)
+        call_command(
+            "delete_tokens", '--token', token.key, stdin=io.StringIO("N\n")
+        )
 
         self.assertQuerysetEqual(Token.objects.filter(key=token.key), [token])
 
@@ -75,9 +71,8 @@ class DeleteTokensCommandTests(TestHelpersMixin, TestCase):
         """delete_tokens delete the token (confirmed by the user)."""
         token = Token.objects.create()
 
-        cmd = DeleteTokensCommand()
-        cmd.input_file = io.StringIO('y\n')
-
-        call_command(cmd, '--token', token.key)
+        call_command(
+            "delete_tokens", '--token', token.key, stdin=io.StringIO("y\n")
+        )
 
         self.assertEqual(Token.objects.filter(key=token.key).count(), 0)

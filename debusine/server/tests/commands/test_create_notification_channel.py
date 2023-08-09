@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command create_notification_channel."""
+import io
 
 from django.core.management import CommandError
 from django.test import TestCase
@@ -58,10 +59,11 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
         name = "lts"
         method = NotificationChannel.Methods.EMAIL
 
-        self.mock_stdin(self.yaml_data)
-
         stdout, stderr, exit_code = call_command(
-            "create_notification_channel", name, method
+            "create_notification_channel",
+            name,
+            method,
+            stdin=io.StringIO(self.yaml_data),
         )
 
         self.assertEqual(stdout, "")
