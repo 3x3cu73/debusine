@@ -12,6 +12,7 @@
 import argparse
 import math
 import os
+import shutil
 import signal
 import sys
 from pathlib import Path
@@ -177,7 +178,7 @@ class Cli:
         )
         on_work_request_completed.add_argument(
             "command",
-            type=Path,
+            type=str,
             help="Path to the command to execute",
         )
 
@@ -438,11 +439,11 @@ class Cli:
         debusine: Debusine,
         *,
         workspaces: list[str],
-        last_completed_at: Path,
-        command: Path,
+        last_completed_at: Optional[Path],
+        command: str,
         silent: bool,
     ):
-        if not (os.path.isfile(command) and os.access(command, os.X_OK)):
+        if shutil.which(command) is None:
             self._fail(
                 f'Error: "{command}" does not exist or is not executable'
             )
@@ -472,5 +473,6 @@ class Cli:
             workspaces=workspaces,
             last_completed_at=last_completed_at,
             command=command,
+            working_directory=Path.cwd(),
             silent=silent,
         )

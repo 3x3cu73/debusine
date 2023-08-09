@@ -19,7 +19,7 @@ import tarfile
 import textwrap
 import urllib
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional, Tuple
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
@@ -604,7 +604,7 @@ class DebusineAsyncTests(
 
         return url
 
-    def script_write_parameters_to_file(self) -> [Path, Path]:
+    def script_write_parameters_to_file(self) -> Tuple[Path, Path]:
         """
         Create a script that save its parameters into a file.
 
@@ -629,17 +629,45 @@ class DebusineAsyncTests(
     @unittest_run_loop
     async def test_wait_and_execute_command(self):
         """A WorkRequest finished and command is executed."""
+        await self.execute_wait_and_execute(
+            command_modifier=lambda cmd: cmd,
+            working_directory=lambda _: Path.cwd(),  # noqa: U101
+        )
+
+    @unittest_run_loop
+    async def test_wait_and_execute_command_relative_to_working_directory(self):
+        """A WorkRequest finished and command is executed."""
+        await self.execute_wait_and_execute(
+            command_modifier=lambda cmd: f"./{cmd.name}",
+            working_directory=lambda cmd: cmd.parent,
+        )
+
+    async def execute_wait_and_execute(
+        self, command_modifier: Callable, working_directory: Callable
+    ):
+        """
+        Test self.debusine._wait_and_execute().
+
+        Create a script that use as a command. Execute and assert that
+        it was executed.
+
+        :param command_modifier: how to modify the Path to the script before
+          executing it (e.g. to convert it to a relative path)
+        :param working_directory: which working directory to use (e.g.
+          to use the script's working directory or Path.cwd().
+        """
         url = self.on_complete_url()
-
         command, output_file = self.script_write_parameters_to_file()
-
         print_mocked = self.patch_print()
-
         silent = False
+
+        modified_command = command_modifier(command)
+
         await self.debusine._wait_and_execute(
             url=url,
             last_completed_at=None,
-            command=command,
+            command=modified_command,
+            working_directory=working_directory(command),
             silent=silent,
         )
 
@@ -647,11 +675,10 @@ class DebusineAsyncTests(
             f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_ID} "
             f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT}\n"
         )
-
         self.assertEqual(output_file.read_text(), expected)
 
         cmd = [
-            str(command),
+            str(modified_command),
             str(server.DebusineAioHTTPTestCase.WORK_REQUEST_ID),
             str(server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT),
         ]
@@ -676,7 +703,8 @@ class DebusineAsyncTests(
         await self.debusine._wait_and_execute(
             url=url,
             last_completed_at=last_completed_at,
-            command=command,
+            command=str(command),
+            working_directory=Path.cwd(),
             silent=True,
         )
 
@@ -708,13 +736,26 @@ class DebusineAsyncTests(
         with self.assertRaises(StopAsyncIteration):
             await self.debusine._wait_and_execute(
                 url=self.on_complete_url(),
-                command=Path("/bin/echo"),
+                command="/bin/echo",
+                working_directory=Path.cwd(),
                 last_completed_at=None,
                 silent=True,
             )
 
         # Called three times: twice returned None and once StopAsyncIteration
         self.assertEqual(tenacity_sleep_mocked.call_count, attempts + 1)
+
+    @unittest_run_loop
+    async def test_wait_and_execute_command_fail(self):
+        """Command cannot be executed: raise FileNotFoundError."""
+        with self.assertRaises(FileNotFoundError):
+            await self.debusine._wait_and_execute(
+                url=self.on_complete_url(),
+                command="file-does-not-exist",
+                working_directory=Path.cwd(),
+                last_completed_at=None,
+                silent=True,
+            )
 
     @unittest_run_loop
     async def test_tenacity_sleep(self):
@@ -740,13 +781,14 @@ class DebusineAsyncTests(
 
     def test_on_work_request_completed(self):
         """on_work_request_completed call _wait_and_executed. No workspaces."""
-        command = Path("this-is-the-command")
+        command = "this-is-the-command"
 
         wait_and_executed_mocked = self.patch_wait_and_execute()
 
         self.debusine.on_work_request_completed(
             workspaces=None,
             command=command,
+            working_directory=Path.cwd(),
             last_completed_at=None,
             silent=True,
         )
@@ -756,6 +798,7 @@ class DebusineAsyncTests(
         wait_and_executed_mocked.assert_awaited_with(
             url=url,
             command=command,
+            working_directory=Path.cwd(),
             last_completed_at=None,
             silent=True,
         )
@@ -763,7 +806,7 @@ class DebusineAsyncTests(
     def test_on_work_request_completed_with_workspaces(self):
         """on_work_request_completed call _wait_and_execute with workspaces."""
         workspace = "lts"
-        command = Path("this-is-the-command")
+        command = "this-is-the-command"
 
         wait_and_executed_mocked = self.patch_wait_and_execute()
 
@@ -771,6 +814,7 @@ class DebusineAsyncTests(
             workspaces=[workspace],
             last_completed_at=None,
             command=command,
+            working_directory=Path.cwd(),
             silent=True,
         )
 
@@ -779,6 +823,7 @@ class DebusineAsyncTests(
         wait_and_executed_mocked.assert_awaited_with(
             url=url,
             command=command,
+            working_directory=Path.cwd(),
             last_completed_at=None,
             silent=True,
         )
@@ -789,7 +834,7 @@ class DebusineAsyncTests(
 
         The file in last_completed_at existed and its contents is read.
         """
-        command = Path("this-is-the-command")
+        command = "this-is-the-command"
         last_completed_at = datetime.datetime.utcnow().isoformat()
 
         last_completed_at_file = self.create_temporary_file(
@@ -803,6 +848,7 @@ class DebusineAsyncTests(
         self.debusine.on_work_request_completed(
             last_completed_at=last_completed_at_file,
             command=command,
+            working_directory=Path.cwd(),
             silent=True,
         )
 
@@ -813,6 +859,7 @@ class DebusineAsyncTests(
         wait_and_executed_mocked.assert_called_with(
             url=url,
             command=command,
+            working_directory=Path.cwd(),
             last_completed_at=last_completed_at_file,
             silent=True,
         )
@@ -826,13 +873,14 @@ class DebusineAsyncTests(
         last_completed_at_file = self.create_temporary_file()
         last_completed_at_file.unlink()
 
-        command = Path("this-is-the-command")
+        command = "this-is-the-command"
 
         wait_and_executed_mocked = self.patch_wait_and_execute()
 
         self.debusine.on_work_request_completed(
             last_completed_at=last_completed_at_file,
             command=command,
+            working_directory=Path.cwd(),
             silent=True,
         )
 
@@ -841,6 +889,7 @@ class DebusineAsyncTests(
         wait_and_executed_mocked.assert_called_with(
             url=url,
             command=command,
+            working_directory=Path.cwd(),
             last_completed_at=last_completed_at_file,
             silent=True,
         )

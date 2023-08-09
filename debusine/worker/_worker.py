@@ -254,6 +254,11 @@ class Worker:
             sleep=self._tenacity_sleep,
             wait=tenacity.wait_random(min=1, max=6),
             before=self._log_trying_to_reconnect,
+            retry=tenacity.retry_if_exception_type(
+                aiohttp.client_exceptions.ClientError
+            )
+            | tenacity.retry_if_exception_type(TokenDisabledError)
+            | tenacity.retry_if_exception_type(ConnectionError),
         )
         async def _do_wait_for_messages():
             """Connect to the server and waits for commands."""

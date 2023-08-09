@@ -1227,7 +1227,8 @@ class CliOnWorkRequestTests(TestHelpersMixin, BaseCliTests):
         debusine.return_value.on_work_request_completed.assert_called_with(
             workspaces=workspaces,
             last_completed_at=last_completed_at,
-            command=command,
+            command=str(command),
+            working_directory=Path.cwd(),
             silent=silent,
         )
 

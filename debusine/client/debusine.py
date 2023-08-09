@@ -328,7 +328,8 @@ class Debusine:
         self,
         *,
         url: str,
-        command: Path,
+        command: str,
+        working_directory: Path,
         silent: bool,
         last_completed_at: Optional[Path],
     ):
@@ -340,7 +341,11 @@ class Debusine:
         """
 
         @tenacity.retry(
-            sleep=self._tenacity_sleep, wait=tenacity.wait_random(min=1, max=6)
+            sleep=self._tenacity_sleep,
+            wait=tenacity.wait_random(min=1, max=6),
+            retry=tenacity.retry_if_exception_type(
+                aiohttp.client_exceptions.ClientError
+            ),
         )
         async def do_wait_for_messages(session: aiohttp.ClientSession):
             headers = {"token": self.token}
@@ -363,7 +368,7 @@ class Debusine:
                         on_work_request_completed.result,
                     ]
                     self._print(f"Executing {cmd}", silent)
-                    p = subprocess.Popen(cmd)
+                    p = subprocess.Popen(cmd, cwd=working_directory)
                     p.wait()
 
                     self.write_last_completed_at(
@@ -412,7 +417,8 @@ class Debusine:
         *,
         workspaces: Optional[list[str]] = None,
         last_completed_at: Optional[Path] = None,
-        command: Path,
+        command: str,
+        working_directory: Path,
         silent: bool,
     ):
         """Execute command when a work request is completed."""
@@ -438,6 +444,7 @@ class Debusine:
             self._wait_and_execute(
                 url=url_work_request_completed,
                 command=command,
+                working_directory=working_directory,
                 last_completed_at=last_completed_at,
                 silent=silent,
             )

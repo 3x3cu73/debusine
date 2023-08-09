@@ -348,6 +348,22 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertEqual(mocked_sleep.call_count, 3)
 
     @unittest_run_loop
+    async def test_do_wait_for_messages_raise_value_error(self):
+        """Exception ValueError is raised (not retried via tenacity)."""
+        self.setup_valid_token()
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['token_disabled_error']
+        ]
+
+        self.setup_worker()
+
+        exception = ValueError
+        self.patch_worker("_process_message", side_effect=exception)
+
+        with self.assertRaises(exception):
+            await self.worker.connect()
+
+    @unittest_run_loop
     async def test_connection_error_token_disabled_try_again(self):
         """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
         self.setup_valid_token()
