@@ -212,6 +212,15 @@ class _BaseTestHelpersMixin:
 
         failure_exception_if_needed(logs, message, expected_count)
 
+    def assertResponse400(self, response, contents: str):
+        """Assert that response is Http400 and contents is in response."""
+        self.assertContains(
+            response,
+            contents,
+            status_code=400,
+            html=True,
+        )
+
     def assertResponseProblem(
         self,
         response: "ProblemResponse",  # noqa: F821

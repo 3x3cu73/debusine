@@ -17,6 +17,7 @@ from django.db.models.functions import Lower
 from django.http import FileResponse, StreamingHttpResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.http import http_date
 from django.views.generic import DetailView, ListView, TemplateView
@@ -191,16 +192,20 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
         original_path = path
 
         if archive is not None and archive != "tar.gz":
-            return ProblemResponse(
-                f'Invalid archive parameter: "{archive}". Supported: tar.gz'
+            context = {
+                "error": f'Invalid archive parameter: "{archive}". '
+                f'Supported: "tar.gz"'
+            }
+            return TemplateResponse(
+                request, "400.html", context, status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
             self._artifact = Artifact.objects.get(id=artifact_id)
         except Artifact.DoesNotExist:
-            return ProblemResponse(
-                f"Artifact {artifact_id} does not exist",
-                status_code=status.HTTP_404_NOT_FOUND,
+            context = {"error": f"Artifact {artifact_id} does not exist"}
+            return TemplateResponse(
+                request, "404.html", context, status=status.HTTP_404_NOT_FOUND
             )
 
         if path is None:
@@ -224,10 +229,12 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
             return self._get_directory(self._artifact, path, archive)
 
         # Neither a file nor directory existed, HTTP 404
-        return ProblemResponse(
-            f'Artifact {self._artifact.id} does not have any file '
-            f'or directory for "{original_path}"',
-            status_code=status.HTTP_404_NOT_FOUND,
+        context = {
+            "error": f'Artifact {self._artifact.id} does not have any file '
+            f'or directory for "{original_path}"'
+        }
+        return TemplateResponse(
+            request, "404.html", context, status=status.HTTP_404_NOT_FOUND
         )
 
     def _get_directory(
@@ -274,6 +281,8 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
         try:
             content_range = parse_range_header(headers)
         except ValueError as exc:
+            # It returns ProblemResponse because ranges are not used
+            # by end users directly
             return ProblemResponse(str(exc))
 
         workspace = file_in_artifact.artifact.workspace
@@ -298,6 +307,8 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
                 start = content_range["start"]
                 end = content_range["end"]
 
+                # It returns ProblemResponse because ranges are not used
+                # by end users directly
                 if start > file_size:
                     return ProblemResponse(
                         f"Invalid Content-Range start: {start}. "

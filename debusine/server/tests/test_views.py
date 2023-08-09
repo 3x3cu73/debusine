@@ -24,7 +24,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.test import TestCase, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
@@ -1375,13 +1375,15 @@ class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):
         )
 
     def test_permission_denied_artifact_does_not_exist(self):
-        """Permission denied: artifact does not exist."""
+        """Raise Http404: artifact does not exist."""
+        artifact_id = 0
         self.request.resolver_match = ResolverMatch(
-            func=None, args=[], kwargs={"artifact_id": 0}
+            func=None, args=[], kwargs={"artifact_id": artifact_id}
         )
-        self.assertFalse(
+        with self.assertRaisesRegexp(
+            Http404, f"Artifact {artifact_id} does not exist"
+        ):
             self.artifact_in_public_workspace.has_permission(self.request, None)
-        )
 
     def test_permission_denied_private_workspace(self):
         """Permission denied: artifact's workspace is private."""

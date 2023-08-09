@@ -21,6 +21,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import (
+    Http404,
     JsonResponse,
 )
 from django.utils import timezone
@@ -796,13 +797,17 @@ class ArtifactInPublicWorkspace(BasePermission):
     """Allows access for Artifacts with public workspace."""
 
     def has_permission(self, request, view):  # noqa: U100
-        """Return True if request's artifact's workspace is public."""
+        """
+        Return True if request's artifact's workspace is public.
+
+        :raise Http404: if the artifact_id does not exist.
+        """
         artifact_id = request.resolver_match.kwargs.get("artifact_id")
 
         try:
             artifact = Artifact.objects.get(id=artifact_id)
         except Artifact.DoesNotExist:
-            return False
+            raise Http404(f"Artifact {artifact_id} does not exist")
 
         return artifact.workspace.public
 

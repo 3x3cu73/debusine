@@ -17,8 +17,10 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 from django.contrib.auth import get_user_model
+from django.core.handlers import exception
+from django.template.loader import get_template
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import Resolver404, reverse
 from django.utils import timezone
 from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date
@@ -377,7 +379,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         response = self.get_file(artifact_id=non_existing_artifact_id)
 
-        self.assertResponseProblem(
+        self.assertContains(
             response,
             f"Artifact {non_existing_artifact_id} does not exist",
             status_code=status.HTTP_404_NOT_FOUND,
@@ -389,11 +391,12 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         response = self.get_file(path_file=file_path_no_exist)
 
-        self.assertResponseProblem(
+        self.assertContains(
             response,
             f'Artifact {self.artifact.id} does not have '
             f'any file or directory for "{file_path_no_exist}"',
             status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
         )
 
     def test_get_file_range_start_greater_file_size(self):
@@ -482,11 +485,13 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         subdirectory = "does-not-exist"
         response = self.get_artifact(artifact.id, "tar.gz", subdirectory)
-        self.assertResponseProblem(
+
+        self.assertContains(
             response,
             f'Artifact {artifact.id} does not have any file or '
             f'directory for "{subdirectory}"',
             status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
         )
 
     def test_get_subdirectory_only_tar_gz(self):
@@ -522,10 +527,10 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         artifact, _ = self.create_artifact([])
 
         response = self.get_artifact(artifact.id, archive_format)
-        self.assertResponseProblem(
+        self.assertResponse400(
             response,
             f'Invalid archive parameter: "{archive_format}". '
-            'Supported: tar.gz',
+            'Supported: "tar.gz"',
         )
 
     def test_get_success_tar_gz(self):
@@ -1114,6 +1119,40 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         self.assertContains(response, "Worker: N/A", html=True)
         self.assertContains(response, "Started at: N/A", html=True)
         self.assertContains(response, "Duration: N/A", html=True)
+
+
+class TemplateTests(TestCase):
+    """Tests for the project level templates."""
+
+    def test_404_render_exception(self):
+        """404.html template renders the exception message."""
+        template = get_template("404.html")
+        exception_msg = "This is an exception message"
+        context = {"exception": exception_msg}
+
+        rendered_template = template.render(context)
+
+        self.assertIn(exception_msg, rendered_template)
+
+    def test_404_render_error(self):
+        """404.html render error."""
+        template = get_template("404.html")
+        error = "This is an error message"
+        context = {"error": error}
+
+        self.assertIn(error, template.render(context))
+
+    def test_404_no_error_no_useful_exception(self):
+        """
+        Template 404.html does not render exception.__class__.__name.__.
+
+        In 404.html it's hardcoded as "Resolver404".
+        """
+        template = get_template("404.html")
+        context = {"exception": Resolver404()}
+        rendered_templated = template.render(context)
+
+        self.assertNotIn(str(exception.__class__.__name__), rendered_templated)
 
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'
