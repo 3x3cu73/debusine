@@ -398,7 +398,10 @@ class WorkerTests(TestCase):
 
     def test_str(self):
         """Test WorkerTests.__str__."""
-        self.assertEqual(self.worker.__str__(), 'computer-lan')
+        self.assertEqual(
+            self.worker.__str__(),
+            f"Id: {self.worker.id} Name: {self.worker.name}",
+        )
 
 
 class WorkRequestManagerTests(TestHelpersMixin, TestCase):

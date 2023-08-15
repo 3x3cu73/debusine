@@ -271,8 +271,8 @@ class Worker(models.Model):
         self.save()
 
     def __str__(self) -> str:
-        """Return the name of the Worker."""
-        return self.name
+        """Return the id and name of the Worker."""
+        return f"Id: {self.id} Name: {self.name}"
 
     objects = WorkerManager()
 
