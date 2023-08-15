@@ -8,12 +8,10 @@
 # contained in the LICENSE file.
 
 """Tests DebusineAsyncHttpClient."""
-
+import asyncio
 import itertools
 import logging
 from typing import Optional
-
-from aiohttp.test_utils import unittest_run_loop
 
 from . import server
 from ..config import ConfigHandler
@@ -26,9 +24,16 @@ class TestDebusineAsyncHttpClient(
 ):
     """Tests for DebusineAsyncHttpClient."""
 
-    def setUp(self):
+    async def setUpAsync(self):
         """Set up tests."""
-        super().setUp()
+        # asyncio/base_events.py print "<some information> is serving" in the
+        # debug log. Unit tests can be executed with environment variables:
+        # PYTHONASYNCDEBUG=1 PYTHONDEBUG=1 (which has been useful in the past)
+        # but the "<some information> is serving" message can be discarded.
+        logger = logging.getLogger(asyncio.log.logger.name)
+        logger.addFilter(lambda record: not record.msg.endswith("is serving"))
+
+        await super().setUpAsync()
         self.debusine_url = str(self.server.make_url(''))
 
         self.config = self.build_basic_config()
@@ -70,7 +75,6 @@ class TestDebusineAsyncHttpClient(
 
         self.debusine_async_http_client._config = self.config
 
-    @unittest_run_loop
     async def test_make_http_request_raise_path_must_be_absolute(self):
         """Worker._make_http_request raise exception for relative paths."""
         with self.assertRaisesRegex(ValueError, 'Path must be absolute'):
@@ -78,7 +82,6 @@ class TestDebusineAsyncHttpClient(
                 'PUT', 'api/endpoint'
             )
 
-    @unittest_run_loop
     async def test_make_http_request_raise_invalid_method(self):
         """Worker._make_http_request raise exception for unknown HTTP method."""
         with self.assertRaisesRegex(
@@ -131,7 +134,6 @@ class TestDebusineAsyncHttpClient(
         # Path that the request was made is the path that it was received
         self.assertEqual(self.server_latest_request.path, path)
 
-    @unittest_run_loop
     async def test_make_http_request(self):
         """Worker._make_http_request makes the request without token."""
         path = '/collect_request_information/'
@@ -146,7 +148,6 @@ class TestDebusineAsyncHttpClient(
                     method, path, include_token=include_token, data=data
                 )
 
-    @unittest_run_loop
     async def test_make_http_request_get_with_data_raises_value_error(self):
         """_make_http_request raises ValueError if data passed in HTTP GET."""
         with self.assertRaisesRegex(

@@ -114,8 +114,7 @@ class FileStoreInterfaceTests(TestHelpersMixin, TestCase):
             NotImplementedError,
             "^get_stream supports only files with a local path$",
         ):
-            with self.file_store.get_stream(file):
-                pass
+            self.file_store.get_stream(file).__enter__()
 
 
 class LocalFileStoreTests(TestHelpersMixin, TestCase):

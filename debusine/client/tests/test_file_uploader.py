@@ -30,16 +30,23 @@ from debusine.utils import parse_range_header
 def body_matcher(expected_body):
     """Matcher for the body's content of a request. Used by responses.add."""
 
-    def match(request_body):
+    def match(request):
         """Return True if request_body matches expected_body."""
-        if isinstance(request_body, mmap.mmap):
-            position = request_body.tell()
-            contents = request_body.read()
-            request_body.seek(position)
+        if isinstance(request.body, mmap.mmap):
+            position = request.body.tell()
+            contents = request.body.read()
+            request.body.seek(position)
+        else:
+            contents = request.body
 
-            request_body = contents
+        matched = expected_body == contents
 
-        return expected_body == request_body
+        if matched:
+            reason = "Bodies matched"
+        else:
+            reason = "Bodies are different"
+
+        return matched, reason
 
     return match
 

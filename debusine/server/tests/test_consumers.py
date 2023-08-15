@@ -427,10 +427,6 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             {"text": "work_request_available", "type": "websocket.send"},
         )
 
-
-class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
-    """Tests for the WorkerConsumer class."""
-
     async def test_connect_invalid_token(self):
         """
         Connect succeeds and an error message is returned.
@@ -441,6 +437,10 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
             "does-not-exist",
             "No token header, token not associated to a worker or not enabled",
         )
+
+
+class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
+    """Tests for the WorkerConsumer class."""
 
     async def test_connect_without_token(self):
         """
@@ -534,6 +534,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             },
         )
 
+        await communicator.disconnect()
+
     async def test_connect_rejected_workspace_not_found(self):
         """Connect is rejected: workspace is not found."""
         communicator = await self.connect(
@@ -548,6 +550,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
                 "type": "connection_rejected",
             },
         )
+
+        await communicator.disconnect()
 
     async def test_connect_receive_greater_than_last_modified(self):
         """
@@ -607,6 +611,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
         # Received only one WorkRequest
         self.assertTrue(await communicator.receive_nothing())
 
+        await communicator.disconnect()
+
     async def test_connect_receive_no_include_last_modified(self):
         """
         Consumer filter out WorkRequest that completed_at == completed_at_since.
@@ -631,6 +637,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
         )
 
         self.assertTrue(await communicator.receive_nothing())
+
+        await communicator.disconnect()
 
     async def test_connect_receive_include_last_modified(self):
         """
@@ -705,6 +713,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
 
         self.assertTrue(await communicator.receive_nothing())
 
+        await communicator.disconnect()
+
     async def test_work_request_completed_selected_workspace(self):
         """Notification is received: from a monitored workspace."""
         workspace_name = "lts"
@@ -717,6 +727,10 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             token_key=self.token.key,
             query_params={"workspaces": workspace_names},
         )
+
+        # Wait that the communicator is fully connected before creating
+        # the work request
+        self.assertTrue(await communicator.receive_nothing())
 
         result = WorkRequest.Results.SUCCESS
         work_request = await database_sync_to_async(self.create_work_request)(
@@ -741,6 +755,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             },
         )
 
+        await communicator.disconnect()
+
     async def test_work_request_completed_workspace_not_monitored(self):
         """Notification not received: from a non-monitored workspace."""
         # Need to exist when connecting
@@ -757,6 +773,10 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             query_params={"workspaces": DEFAULT_WORKSPACE_NAME},
         )
 
+        # Wait that the communicator is fully connected before creating
+        # the work request
+        self.assertTrue(await communicator.receive_nothing())
+
         result = WorkRequest.Results.SUCCESS
 
         await database_sync_to_async(self.create_work_request)(
@@ -767,6 +787,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             result=result,
         )
         self.assertTrue(await communicator.receive_nothing())
+
+        await communicator.disconnect()
 
     async def test_work_request_completed_no_workspace_specified(self):
         """Notification is received: all workspaces are monitored."""
@@ -793,3 +815,5 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
                 "result": result,
             },
         )
+
+        await communicator.disconnect()

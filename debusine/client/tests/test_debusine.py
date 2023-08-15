@@ -24,7 +24,7 @@ from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
 
-from aiohttp.test_utils import unittest_run_loop
+import aiohttp
 
 import requests
 
@@ -585,9 +585,9 @@ class DebusineAsyncTests(
     responses library used by DebusineTests).
     """
 
-    def setUp(self):
+    async def setUpAsync(self):
         """Set up tests."""
-        super().setUp()
+        await super().setUpAsync()
 
         self.api_url = str(self.server.make_url("/api"))
 
@@ -626,7 +626,6 @@ class DebusineAsyncTests(
 
         return command, output_file
 
-    @unittest_run_loop
     async def test_wait_and_execute_command(self):
         """A WorkRequest finished and command is executed."""
         await self.execute_wait_and_execute(
@@ -634,7 +633,6 @@ class DebusineAsyncTests(
             working_directory=lambda _: Path.cwd(),  # noqa: U101
         )
 
-    @unittest_run_loop
     async def test_wait_and_execute_command_relative_to_working_directory(self):
         """A WorkRequest finished and command is executed."""
         await self.execute_wait_and_execute(
@@ -691,7 +689,6 @@ class DebusineAsyncTests(
             ]
         )
 
-    @unittest_run_loop
     async def test_wait_and_execute_command_write_last_completed_file(self):
         """wait_and_execute_command update last_completed_at file."""
         last_completed_at = self.create_temporary_file()
@@ -726,12 +723,27 @@ class DebusineAsyncTests(
 
         return mocked
 
-    @unittest_run_loop
     async def test_wait_and_execute_command_retry(self):
         """Client get disconnected: try again."""
-        self.server_config.connect_succeeds = False
         attempts = 2
         tenacity_sleep_mocked = self.patch_tenacity_sleep(attempts)
+
+        # Mock ws_connect to raise the ClientError exception
+        def mock_ws_connect(*args, **kwargs):
+            class MockWebSocketResponse:
+                async def __aenter__(self):
+                    raise aiohttp.client_exceptions.ClientError
+
+                async def __aexit__(self, exc_type, exc_val, exc_tb):
+                    pass  # pragma: no cover
+
+            return MockWebSocketResponse()
+
+        patcher = mock.patch.object(
+            aiohttp.ClientSession, 'ws_connect', new=mock_ws_connect
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
         with self.assertRaises(StopAsyncIteration):
             await self.debusine._wait_and_execute(
@@ -745,7 +757,6 @@ class DebusineAsyncTests(
         # Called three times: twice returned None and once StopAsyncIteration
         self.assertEqual(tenacity_sleep_mocked.call_count, attempts + 1)
 
-    @unittest_run_loop
     async def test_wait_and_execute_command_fail(self):
         """Command cannot be executed: raise FileNotFoundError."""
         with self.assertRaises(FileNotFoundError):
@@ -757,7 +768,6 @@ class DebusineAsyncTests(
                 silent=True,
             )
 
-    @unittest_run_loop
     async def test_tenacity_sleep(self):
         """Debusine._tenacity_sleep call asyncio.sleep."""
         patched = mock.patch("asyncio.sleep", autospec=True)

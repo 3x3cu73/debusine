@@ -24,9 +24,6 @@ from debusine.client.models import (
 class ServerConfig:
     """Settings that define server's behaviour when receiving requests."""
 
-    # On connection: succeeds or not
-    connect_succeeds: bool = True
-
 
 class DebusineAioHTTPTestCase(AioHTTPTestCase):
     """Test server for the debusine client websocket functionality."""
@@ -49,9 +46,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         """
 
         async def connect(request):
-            if not self.server_config.connect_succeeds:
-                return
-
             ws = web.WebSocketResponse()
             await ws.prepare(request)
 

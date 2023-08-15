@@ -238,24 +238,44 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.task.execute()
 
-    def patch_temporary_directory(self) -> Path:
-        """Patch sbuild.tempfile.TemporaryDirectory to return a temp dir."""
-        temporary_directory = self.create_temporary_directory()
+    def patch_temporary_directory(self, directories=1) -> list[Path]:
+        """
+        Patch sbuild.tempfile.TemporaryDirectory to return fixed directories.
+
+        :param directories: number of directories that will be returned.
+        :return: list with the Paths that have been created and will be
+          returned.
+        """
+        temporary_directories = []
+        for _ in range(0, directories):
+            temporary_directories.append(self.create_temporary_directory())
+
+        class MockedPathContextManager:
+            def __init__(self, directory_paths: list[Path]):
+                self.paths = iter(directory_paths)
+
+            def __enter__(self):
+                return next(self.paths)
+
+            def __exit__(self, exc_type, exc_val, exc_tb):
+                pass
 
         patcher = mock.patch.object(
             self.task, "_temporary_directory", autospec=True
         )
         temporary_directory_mock = patcher.start()
-        temporary_directory_mock.return_value = temporary_directory
+        temporary_directory_mock.return_value = MockedPathContextManager(
+            temporary_directories
+        )
         self.addCleanup(patcher.stop)
 
-        return temporary_directory
+        return temporary_directories
 
     def run_execute(self, cmdline: list[str]) -> bool:
         """Run Sbuild.execute() mocking cmdline. Return execute()."""
         self.mock_cmdline(cmdline)
 
-        temporary_directory = self.patch_temporary_directory()
+        temporary_directory, *_ = self.patch_temporary_directory(3)
         self.write_dsc_example_file(temporary_directory / "hello.dsc")
         (temporary_directory / "log.build").write_text("log file")
 
@@ -393,18 +413,9 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.configure_task()
 
-        execute_directory = self.create_temporary_directory()
-        download_directory = self.create_temporary_directory()
-
-        patcher = mock.patch.object(
-            self.task, "_temporary_directory", autospec=True
+        execute_directory, download_directory = self.patch_temporary_directory(
+            2
         )
-        temporary_directory_mock = patcher.start()
-        temporary_directory_mock.return_value.__enter__.side_effect = [
-            execute_directory,
-            download_directory,
-        ]
-        self.addCleanup(patcher.stop)
 
         upload_artifacts_mocked = self.patch_sbuild_upload_artifacts()
         self.patch_sbuild_build_consistency_errors().return_value = []
@@ -434,7 +445,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
 
         self.patch_sbuild_debusine()
 
-        temporary_directory = self.patch_temporary_directory()
+        temporary_directory, *_ = self.patch_temporary_directory(3)
 
         patcher_configure = mock.patch.object(self.task, "configure_for_build")
         configure_for_build_mocked = patcher_configure.start()

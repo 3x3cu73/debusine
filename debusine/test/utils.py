@@ -21,16 +21,16 @@ def data_generator(size: int) -> Iterator[bytes]:
 
     Each time generates different data.
     """
-    data = ""
     number = 0
-
     while True:
-        data += str(number)
-        number += 1
+        chunk = bytearray()
 
-        if len(data) >= size:
-            yield data.encode("ascii")[0:size]
-            data = ""
+        while len(chunk) < size:
+            s = str(number).encode("ascii")
+            remaining_space = size - len(chunk)
+            chunk.extend(s[:remaining_space])
+            number += 1
+        yield bytes(chunk)
 
 
 def yesterday() -> datetime:

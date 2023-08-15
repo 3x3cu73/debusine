@@ -13,19 +13,16 @@ stages:
   - deploy  # Added to deploy the pages
 
 variables:
-  RELEASE: 'bullseye-backports'
+  RELEASE: 'bookworm'
   SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
-  SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh'
-  SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: 'ci/pin-django-from-backports.sh'
 
 ## Traditional upstream tests on top of salsa-ci
-image: 'debian:bullseye-backports'
+image: 'debian:bookworm'
 
 .before-test: &before-test
   - export LANG=C.UTF-8
   - apt-get update
   # Runtime dependencies
-  - apt-get -y install python3-django/bullseye-backports
   - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
   - useradd debusine-test
   - su - debusine-test -c "NON_INTERACTIVE=1 bin/quick-setup.sh create_directories"
@@ -46,7 +43,7 @@ migrations:
     - *before-test
     - service postgresql start || true
     - su - postgres -c "createuser -d root" || true
-    - su - postgres -c "createdb debusine"
+    - su - postgres -c "createdb --owner root debusine"
     - python3 manage.py migrate
     - python3 manage.py makemigrations --check --dry-run
 
