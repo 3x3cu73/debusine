@@ -1380,7 +1380,7 @@ class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):
         self.request.resolver_match = ResolverMatch(
             func=None, args=[], kwargs={"artifact_id": artifact_id}
         )
-        with self.assertRaisesRegexp(
+        with self.assertRaisesRegex(
             Http404, f"Artifact {artifact_id} does not exist"
         ):
             self.artifact_in_public_workspace.has_permission(self.request, None)
