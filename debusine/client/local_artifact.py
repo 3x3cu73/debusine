@@ -14,7 +14,7 @@ See docs/design/ontology.html for the semantics of the Artifacts.
 """
 
 from pathlib import Path
-from typing import Iterable, Optional, Self, Sequence
+from typing import Any, Iterable, Optional, Sequence
 
 import debian.deb822 as deb822
 
@@ -39,7 +39,8 @@ class LocalArtifact(StrictBaseModel):
     data: dict = {}
 
     @classmethod
-    def _create(cls) -> Self:
+    def _create(cls) -> Any:
+        # Python 3.11: use typing.Self instead of Any
         return cls(category=cls._category)
 
     def add_local_file(
