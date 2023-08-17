@@ -47,7 +47,7 @@ migrations:
     - python3 manage.py migrate
     - python3 manage.py makemigrations --check --dry-run
 
-unit-tests:
+.unit-tests-shared: &unit-tests-shared
   stage: upstream-tests
   dependencies: []
   script:
@@ -70,11 +70,20 @@ unit-tests:
   except:
     - schedules
 
+unit-tests-bullseye:
+  <<: *unit-tests-shared
+  image: "debian:bullseye-backports"
+  variables:
+    RELEASE: "bullseye-backports"
+
+unit-tests-bookworm:
+  <<: *unit-tests-shared
+
 pages:
   stage: deploy
   dependencies:
-    - unit-tests  # To retrieve .coverage artifact
-    - build       # To retrieve debian/output with the .deb files
+    - unit-tests-bookworm  # To retrieve .coverage artifact
+    - build                # To retrieve debian/output with the .deb files
   script:
     - *before-test
     # Generate documentation
