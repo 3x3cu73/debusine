@@ -22,6 +22,8 @@ image: 'debian:bookworm'
 .before-test: &before-test
   - export LANG=C.UTF-8
   - apt-get update
+  # On Bullseye: install python3-django from bullseye-backports repository
+  - "[ $RELEASE == bullseye-backports ] && apt-get -y install python3-django/bullseye-backports"
   # Runtime dependencies
   - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
   - useradd debusine-test
