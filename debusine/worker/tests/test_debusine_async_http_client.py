@@ -13,6 +13,8 @@ import itertools
 import logging
 from typing import Optional
 
+from aiohttp.test_utils import unittest_run_loop
+
 from . import server
 from ..config import ConfigHandler
 from ..debusine_async_http_client import DebusineAsyncHttpClient
@@ -75,6 +77,7 @@ class TestDebusineAsyncHttpClient(
 
         self.debusine_async_http_client._config = self.config
 
+    @unittest_run_loop
     async def test_make_http_request_raise_path_must_be_absolute(self):
         """Worker._make_http_request raise exception for relative paths."""
         with self.assertRaisesRegex(ValueError, 'Path must be absolute'):
@@ -82,6 +85,7 @@ class TestDebusineAsyncHttpClient(
                 'PUT', 'api/endpoint'
             )
 
+    @unittest_run_loop
     async def test_make_http_request_raise_invalid_method(self):
         """Worker._make_http_request raise exception for unknown HTTP method."""
         with self.assertRaisesRegex(
@@ -134,6 +138,7 @@ class TestDebusineAsyncHttpClient(
         # Path that the request was made is the path that it was received
         self.assertEqual(self.server_latest_request.path, path)
 
+    @unittest_run_loop
     async def test_make_http_request(self):
         """Worker._make_http_request makes the request without token."""
         path = '/collect_request_information/'
@@ -148,6 +153,7 @@ class TestDebusineAsyncHttpClient(
                     method, path, include_token=include_token, data=data
                 )
 
+    @unittest_run_loop
     async def test_make_http_request_get_with_data_raises_value_error(self):
         """_make_http_request raises ValueError if data passed in HTTP GET."""
         with self.assertRaisesRegex(
