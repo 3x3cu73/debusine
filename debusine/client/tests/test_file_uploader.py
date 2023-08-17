@@ -13,6 +13,8 @@ import mmap
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
+import pkg_resources
+
 import requests
 
 import responses
@@ -27,26 +29,41 @@ from debusine.test import TestHelpersMixin
 from debusine.utils import parse_range_header
 
 
-def body_matcher(expected_body):
+def body_matcher(expected_body):  # pragma: no cover
     """Matcher for the body's content of a request. Used by responses.add."""
 
     def match(request):
         """Return True if request_body matches expected_body."""
-        if isinstance(request.body, mmap.mmap):
-            position = request.body.tell()
-            contents = request.body.read()
-            request.body.seek(position)
+        responses_version = pkg_resources.get_distribution("responses").version
+
+        if responses_version >= "0.18.0":
+            # bookworm
+            if isinstance(request.body, mmap.mmap):
+                position = request.body.tell()
+                contents = request.body.read()
+                request.body.seek(position)
+            else:
+                contents = request.body
+
+            matched = expected_body == contents
+
+            if matched:
+                reason = "Bodies matched"
+            else:
+                reason = "Bodies are different"
+
+            return matched, reason
+
         else:
-            contents = request.body
+            # bullseye
+            if isinstance(request, mmap.mmap):
+                position = request.tell()
+                contents = request.read()
+                request.seek(position)
+            else:
+                contents = request
 
-        matched = expected_body == contents
-
-        if matched:
-            reason = "Bodies matched"
-        else:
-            reason = "Bodies are different"
-
-        return matched, reason
+            return expected_body == contents
 
     return match
 
