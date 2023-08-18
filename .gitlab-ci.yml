@@ -81,6 +81,12 @@ unit-tests-bullseye:
 unit-tests:
   <<: *unit-tests-shared
 
+autopkgtest-bullseye:
+  extends: .test-autopkgtest
+  variables:
+    RELEASE: "bullseye-backports"
+    SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh'
+
 pages:
   stage: deploy
   dependencies:
