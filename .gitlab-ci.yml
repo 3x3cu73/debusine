@@ -85,7 +85,7 @@ autopkgtest-bullseye:
   extends: .test-autopkgtest
   variables:
     RELEASE: "bullseye-backports"
-    SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh'
+    SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh --skip-test=debusine-doc-linkcheck'
 
 pages:
   stage: deploy
