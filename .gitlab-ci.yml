@@ -15,6 +15,7 @@ stages:
 variables:
   RELEASE: 'bookworm'
   SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
+  SALSA_CI_DISABLE_APTLY: 0
 
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bookworm'
@@ -91,7 +92,7 @@ pages:
   stage: deploy
   dependencies:
     - unit-tests           # To retrieve .coverage artifact
-    - build                # To retrieve debian/output with the .deb files
+    - aptly                # To retrieve the apt repository
   script:
     - *before-test
     # Generate documentation
@@ -99,11 +100,8 @@ pages:
     - mv docs/_build/html/ public/
     # Generate coverage HTML report
     - python3 -m coverage html -d public/coverage
-    # Generate repository (available on https://freexian-team.pages.debian.net/debusine/repository/)
-    - apt-get -y install dpkg-dev apt-utils
-    - (cd debian/output && dpkg-scanpackages --multiversion . > Packages && gzip --keep Packages  && apt-ftparchive release . > Release)
-    - (mkdir public/repository && cd debian/output && cp -v *.deb Packages.gz Release ../../public/repository)
-    - (cd public/repository && echo -e "This repository can be used adding the source:\ndeb [trusted=yes] https://freexian-team.pages.debian.net/debusine/repository/ ./\nContains:\n" > index.html && ls -l >> index.txt)
+    # Copy the repository created by aptly
+    - (mkdir public/repository && cd aptly && cp -rfv . ../public/repository)
   when: always
   artifacts:
     paths:
