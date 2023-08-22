@@ -124,7 +124,7 @@ class IntegrationGenericTests(unittest.TestCase):
         self.connect_worker()
 
         self.assert_create_work_request(
-            task_data='foo: bar', expected_status='aborted'
+            task_data='foo: bar', expected_status="aborted", expected_result=""
         )
 
     def test_create_work_request_valid(self):
@@ -138,7 +138,9 @@ class IntegrationGenericTests(unittest.TestCase):
                 '''
         )
         self.assert_create_work_request(
-            task_data=task_data, expected_status='completed'
+            task_data=task_data,
+            expected_status="completed",
+            expected_result="success",
         )
 
     def test_debusine_admin_print_permission_error_message(self):
@@ -162,11 +164,14 @@ class IntegrationGenericTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 3)
 
-    def assert_create_work_request(self, *, task_data, expected_status):
+    def assert_create_work_request(
+        self, *, task_data, expected_status: str, expected_result: str
+    ):
         """
         Submit via debusine client a work request to the server.
 
-        Assert the creation in the server and the expected_status
+        Create work request, assert creation and wait for the work request
+        to be completed. Assert expected_status and expected_result.
         """
         create_work_request_output = Client.execute_command(
             'create-work-request', self.TASK_NAME, stdin=task_data
@@ -178,7 +183,7 @@ class IntegrationGenericTests(unittest.TestCase):
 
         work_request_id = create_work_request_output['work_request_id']
 
-        # The client will check the status of the invalid request
+        # The client will check the status of the created request
         show_work_request_output = Client.execute_command(
             'show-work-request', work_request_id
         )
@@ -192,11 +197,15 @@ class IntegrationGenericTests(unittest.TestCase):
         )
 
         # The worker should get the new work request and start executing it
-        self.assertTrue(
-            Client.wait_for_work_request(
-                work_request_id, 'status', expected_status
-            )
+        Client.wait_for_work_request_completed(work_request_id, expected_result)
+
+        # Assert expected_result and expected_status
+        show_work_request_output = Client.execute_command(
+            "show-work-request", work_request_id
         )
+
+        self.assertEqual(show_work_request_output["status"], expected_status)
+        self.assertEqual(show_work_request_output["result"], expected_result)
 
 
 if __name__ == '__main__':

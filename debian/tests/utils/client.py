@@ -7,12 +7,16 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """Debusine client controller."""
-
+import json
 import logging
+import os
+import stat
+import tempfile
+import textwrap
+from pathlib import Path
 
 from . import common
 from .common import RunResult
-from .waiter import Waiter
 
 logger = logging.getLogger(__name__)
 
@@ -21,24 +25,96 @@ class Client:
     """Manage debusine Client."""
 
     @staticmethod
-    def execute_command(command: str, *args: any, stdin=None) -> RunResult:
+    def execute_command(
+        command: str, *args: any, stdin=None, timeout=None
+    ) -> RunResult:
         """
         Execute a debusine client command.
 
         :return: dictionary with the YAML-parsed standard output of the command
         """
         cmd = ['debusine'] + [command] + list(map(str, args))
-        result = common.run(cmd, stdin=stdin)
+        result = common.run(cmd, stdin=stdin, timeout=timeout)
 
         return result
 
     @classmethod
-    def wait_for_work_request(cls, work_request_id, field, expected):
-        """Wait for a work request to have expected in field."""
+    def wait_for_work_request_completed(
+        cls, work_request_id: int, expected_result: str, timeout: int = 1800
+    ) -> bool:
+        """
+        Wait for a work request to finish and have the expected result.
 
-        def finished():
-            result = cls.execute_command('show-work-request', work_request_id)
+        It uses debusine on-work-request-completed to wait for the work
+        request to finish.
 
-            return result[field] == expected
+        :timeout: seconds before raising TimeoutExpired
+        :return: True if it completed with "success", False if completed
+          with something else. If it not completed before timeout it
+          raises TimeoutExpired.
+        """
+        # The method create a shell script that will kill its parent.
+        # The parent of the shell script is "debusine on-work-request-completed"
+        # which waits until the children kills it.
 
-        return Waiter.wait_for_success(1200, finished)
+        # delete=False and close the file: because if the file is open
+        # bash does not execute it:
+        # bash: /tmp/tmpmkgu_i0w: bin/bash: bad interpreter: Text file busy
+        on_work_request_completed_command = tempfile.NamedTemporaryFile(
+            delete=False, prefix="debusine-integration-tests-"
+        )
+        on_work_request_completed_command.close()
+
+        on_work_request_completed_command = Path(
+            on_work_request_completed_command.name
+        )
+
+        # Result file to check that the work request was the correct one
+        # and was completed.
+        result_file = tempfile.NamedTemporaryFile(mode="w+")
+
+        on_work_request_completed_command.write_text(
+            textwrap.dedent(
+                f"""\
+            #!/bin/sh
+
+            if [ "$1" = "{work_request_id}" ]
+            then
+                echo -n $1,$2 > {result_file.name}
+                kill $PPID  # Kill debusine.client on-work-request-completed
+            fi
+            """
+            )
+        )
+
+        os.chmod(on_work_request_completed_command, stat.S_IXUSR | stat.S_IRUSR)
+
+        last_completed_at = tempfile.NamedTemporaryFile(mode="w")
+        json.dump(
+            {"last_completed_at": "1970-01-01T00:00:00.00000"},
+            last_completed_at,
+        )
+        last_completed_at.flush()
+
+        # Wait for a work request to finish
+        cls.execute_command(
+            "on-work-request-completed",
+            "--last-completed-at",
+            last_completed_at.name,
+            on_work_request_completed_command,
+            timeout=timeout,
+        )
+
+        # The work request completed, delete the script
+        on_work_request_completed_command.unlink()
+
+        # Verify that the work request is the expected one
+        work_request_completed_id, result = (
+            Path(result_file.name).read_text().split(",")
+        )
+
+        assert (
+            int(work_request_completed_id) == work_request_id
+        ), "Unexpected work request finished"
+
+        return result == expected_result

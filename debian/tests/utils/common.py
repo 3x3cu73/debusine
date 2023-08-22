@@ -85,7 +85,7 @@ def run_as(user: str, cmd: list[str], *, stdin=None) -> RunResult:
     return run(cmd, stdin=stdin)
 
 
-def run(cmd: list[str], *, stdin=None) -> RunResult:
+def run(cmd: list[str], *, stdin=None, timeout=None) -> RunResult:
     """Run cmd with stdin, return subprocess.CompletedProcess."""
     kwargs = {}
     if stdin is not None:
@@ -98,6 +98,7 @@ def run(cmd: list[str], *, stdin=None) -> RunResult:
         universal_newlines=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+        timeout=timeout,
         **kwargs,
     )
 

@@ -97,7 +97,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         # The worker should get the new work request and start executing it
         self.assertTrue(
-            Client.wait_for_work_request(work_request_id, "result", "success")
+            Client.wait_for_work_request_completed(work_request_id, "success")
         )
 
         sbuild_changes_absolute_path = self.search_file_in_tmp(
@@ -177,15 +177,8 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         # The worker should get the new work request and start executing it
         self.assertTrue(
-            Client.wait_for_work_request(work_request_id, "result", "success")
+            Client.wait_for_work_request_completed(work_request_id, "success")
         )
-
-        # The output must be "success"
-        work_request_result = Client.execute_command(
-            "show-work-request", work_request_id
-        )["result"]
-
-        self.assertEqual(work_request_result, "success")
 
     def test_create_sbuild_schroot_not_found(self):
         """Create a sbuild job, schroot does not exist. Status is pending."""
