@@ -74,9 +74,23 @@ The debusine-server admin could then enable the token using the command:
 Creating a token for a Debusine client
 --------------------------------------
 
-To create a token for a debusine client, the name of the token owner is needed.
-This is a free text to keep track of the owners of the tokens. An optional
-comment can be added. For example:
+Tokens have an associated user. The first step is to create a debusine user:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin create_user john-smith john@example.com
+
+The password for this user will be printed on the stdout.
+
+The email is required and used to send notifications (e.g. when a job fails)
+if the debusine server is configured to send emails, a channel is created
+on the server and the work request include the notification settings.
+
+The command ``manage_user`` can be used to change the email. To Django native
+command ``changepassword`` can be used to change the password of the user.
+
+Once the user is created, it is possible to create a token for the user. An
+optional comment can be added. For example:
 
 .. code-block:: console
 
@@ -96,8 +110,8 @@ or ``--token``, for example:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list-tokens --owner OWNER
-  $ sudo -u debusine-server debusine-admin list-tokens --token TOKEN
+  $ sudo -u debusine-server debusine-admin list_tokens --owner OWNER
+  $ sudo -u debusine-server debusine-admin list_tokens --token TOKEN
 
 The command ``list_workers`` does not have filtering options.
 

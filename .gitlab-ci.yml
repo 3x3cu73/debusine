@@ -103,7 +103,7 @@ pages:
     - apt-get -y install dpkg-dev apt-utils
     - (cd debian/output && dpkg-scanpackages --multiversion . > Packages && gzip --keep Packages  && apt-ftparchive release . > Release)
     - (mkdir public/repository && cd debian/output && cp -v *.deb Packages.gz Release ../../public/repository)
-    - (cd public/repository && ls -l > index.txt)
+    - (cd public/repository && echo -e "This repository can be used adding the source:\ndeb [trusted=yes] https://freexian-team.pages.debian.net/debusine/repository/ ./\nContains:\n" > index.html && ls -l >> index.txt)
   when: always
   artifacts:
     paths:

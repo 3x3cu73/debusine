@@ -11,17 +11,28 @@ Debusine server waits for workers to connect and receives work requests
 from the clients. When a work request is received by the server it tries
 to match a worker for it and sends the work request to the worker.
 
+.. _initial-setup-debusine-server:
 Initial setup
 -------------
 
-Install the ``debusine-server`` package. It depends on packages available
-on Bullseye with the exception of the ``python3-django`` which is available on
-``bullseye-backports``.
+Install the ``debusine-server`` package. All its dependencies are available
+on Debian 12 'bookworm' or Debian 11 'bullseye' (using bullseye-backports).
 
-To set up bullseye-backports if needed:
+The latest development packages can be installed via ``apt`` using the debusine
+repository intended for testing and development, containing the latest
+build from devel branch.
 
 .. code-block:: console
 
+  $ echo "deb [trusted=yes] https://freexian-team.pages.debian.net/debusine/repository/ ./" | sudo tee /etc/apt/sources.list.d/debusine.list
+  $ sudo apt update
+  $ sudo apt install debusine-server
+
+To set up ``bullseye-backports`` if needed:
+
+.. code-block:: console
+
+  # Only needed on Bullseye
   $ echo "deb http://deb.debian.org/debian bullseye-backports main" | sudo tee /etc/apt/sources.list.d/bullseye-backports.list
   $ sudo apt update
   $ sudo apt install python3-django/bullseye-backports
@@ -47,7 +58,7 @@ Follow the steps below to finalize the set-up:
      The database configuration can be edited in
      ``/etc/debusine/server/db_postgresql.py`` .
 
-  #. The Debusine Server has many configuration options. Review
+  #. Debusine server has many configuration options. Review
      the documentation in ``/etc/debusine/server/*`` and update
      ``/etc/debusine/server/local.py`` if needed.
 
@@ -89,17 +100,27 @@ To see the list of commands:
 
   $ sudo -u debusine-server debusine-admin
 
-It will list all the django-admin commands and the Debusine specific ones. The
+It will list all the ``debusine-admin`` commands and the Debusine specific ones. The
 Debusine specific commands are under the ``[server]`` section::
 
   [server]
+    create_notification_channel
     create_token
+    create_user
+    delete_expired_artifacts
+    delete_notification_channel
+    delete_tokens
     edit_worker_metadata
+    list_notification_channels
     list_tokens
+    list_users
+    list_work_requests
     list_workers
+    manage_notification_channel
     manage_token
+    manage_user
     manage_worker
-    remove_tokens
+    monthly_cleanup
 
 You can see the command specific help using ``--help``, for example:
 
@@ -142,6 +163,30 @@ For example:
   EMAIL_USE_TLS = True
 
 More settings are available in the `Django documentation email settings`_.
+
+.. _creating-channel-to-send-emails:
+Creating channel to send emails
+-------------------------------
+
+Channels are created by the debusine admin and can be used by debusine
+clients to set up email notifications.
+
+To create a notification channel with the name ``lts`` and type ``email`` (the
+only supported channel type at the moment) to send emails to ``lts@example.com``
+and subject ``Debusine work request {work_request_id}: {work_request_result}``.
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin create_notification_channel lts email <<
+
+
+Related commands of ``create_notification_channel`` are
+``delete_notification_channel``, ``list_notification_channels`` or
+``manage_notification_channel``.
+
+Refer to the debusine-client documentation to :ref:`create a work request with
+notifications <creating-work-request-with-notification>` to create a work
+request using a channel.
 
 Configuration with Nginx
 ------------------------
@@ -231,7 +276,7 @@ What the package does on installation
 * Installs a systemd service (``debusine-server.service``) that uses Daphne to make the
   Debusine server available on ``/var/lib/debusine/server/daphne.sock``
 * Creates the directories ``/var/log/debusine/server`` and ``/var/lib/debusine-server``
-* Install a systemd timer unit to run monthly ``django-admin monthly_cleanup``.
+* Install a systemd timer unit to run monthly ``debusine-admin monthly_cleanup``.
   (see it using ``systemctl list-timers``, disable it for the next boot via
   ``systemctl disable debusine-server-monthly-cleanup.timer`` or stop it now
   ``systemctl stop debusine-server-monthly-cleanup.timer``).

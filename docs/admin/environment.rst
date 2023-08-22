@@ -4,10 +4,11 @@
 Runtime environment
 ===================
 
-debusine is primarily developed to run on Debian 11 'bullseye'
+debusine is primarily developed to run on Debian 12 'Bookworm'
 with all the dependencies coming from the standard Debian
-repositories except for Django which is usually installed
-from the backports repository to be able to use the latest
-Django LTS release.
+repositories.
 
-To run debusine please use the packages.
+debusine is compatible with Debian 11 'Bullseye': use bullseye-backports
+repository to be able to use the required Django version (3.2).
+
+To run debusine please use the provided packages.

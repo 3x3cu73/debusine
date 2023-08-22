@@ -7,9 +7,12 @@ Setting up debusine-client
 Introduction
 ------------
 
-The ``debusine-client`` package provides the command ``debusine``. This command
-is used to submit work requests to the Debusine server and to look into the status
-of the requests.
+The ``debusine-client`` package provides the command ``debusine``. Install the
+``debusine-client`` package. The :ref:`Initial setup using debusine server<initial-setup-debusine-server>`
+has the instructions how to add the debusine repository.
+
+``debusine-client`` command is used to submit work requests to the
+Debusine server and to look into the status of the requests.
 
 Initial setup
 -------------
@@ -200,6 +203,39 @@ the .dsc (and other required files) from the artifact.
    .. code-block:: console
 
     $ debusine show-work-request 53
+
+.. _creating-work-request-with-notification:
+Creating a work request with a notification
+-------------------------------------------
+
+For the following example to work, the Debusine administrator should
+have created a channel notification `lts`. Refer to the
+:ref:`creating channel to send emails section <creating-channel-to-send-emails>`.
+
+   .. code-block:: console
+
+    $ debusine create-work-request sbuild << END
+    build_components:
+    - any
+    - all
+    distribution: stable
+    host_architecture: amd64
+    input:
+        source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
+    notifications:
+        on_failure:
+            - channel: lts
+              to: ["lts@example.com"]
+              subject: "Work request {work_request_id}: result: {work_request_result}"
+    END
+
+In this case, the notification channel default To: email is replaced by
+"lts@example.com" (it could contain multiple emails) and the subject
+will be "Build result".
+
+In the subject, the strings ``{work_request_id}`` and ``{work_request_result}``
+are replaced by their values.
+
 
 Output of the ``debusine`` command
 ----------------------------------

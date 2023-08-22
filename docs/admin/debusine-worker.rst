@@ -14,7 +14,10 @@ Currently it supports ``sbuild`` tasks.
 Initial setup
 -------------
 
-Install the ``debusine-worker`` package. To know what the package does
+Install the ``debusine-worker`` package. The :ref:`Initial setup using debusine server<initial-setup-debusine-server>`
+has the instructions how to add the debusine repository.
+
+To know what the package does
 during installation see the :ref:`What does the package does on installation
 <what-debusine-worker-package-does-on-installation>` section. Follow
 the steps below to finalize the set-up.
