@@ -1,7 +1,7 @@
 [run]
 branch = True
 source = debusine
-omit = debusine/project/*
+omit = debusine/project/*,*/debusine/debusine/db/migrations/*_debusine_test_temporary_migration.py
 
 [report]
 # Regexes for lines to exclude from consideration
