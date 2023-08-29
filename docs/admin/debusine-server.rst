@@ -177,8 +177,18 @@ and subject ``Debusine work request {work_request_id}: {work_request_result}``.
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_notification_channel lts email <<
+  $ sudo -u debusine-server debusine-admin create_notification_channel lts email << EOF
+  {
+    "from": "admin@example.com",
+    "to": ["lts@example.com"]
+  }
+  EOF
 
+``from`` and ``to`` are required fields. ``cc`` (list of emails) and ``subject``
+are optional fields. The default subject is ``WorkRequest {work_request_id}
+completed in {work_request_result}``, and the ``{work_request_id}``
+and ``{work_request_result}`` are replaced by the id and result (success,
+failure or error)
 
 Related commands of ``create_notification_channel`` are
 ``delete_notification_channel``, ``list_notification_channels`` or

@@ -950,7 +950,10 @@ class NotificationChannel(models.Model):
         }
     }
 
-    name = models.CharField(max_length=20, unique=True)
+    name = models.CharField(
+        max_length=20,
+        unique=True,
+    )
     method = models.CharField(max_length=10, choices=Methods.choices)
     data = models.JSONField(default=dict, blank=True)
 

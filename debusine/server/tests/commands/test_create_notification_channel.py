@@ -76,8 +76,8 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
             ).exists()
         )
 
-    def test_creat_notification_channel_invalid_data_yaml(self):
-        """create_notification_channel return error: invalid YAML data."""
+    def test_create_notification_channel_invalid_data_yaml(self):
+        """create_notification_channel return error: cannot parse YAML data."""
         data_file = self.create_temporary_file(contents=b":")
         with self.assertRaisesRegex(
             CommandError, "^Error parsing YAML:"
@@ -86,6 +86,48 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
                 "create_notification_channel",
                 "test",
                 "email",
+                "--data",
+                str(data_file),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_create_notification_invalid_data(self):
+        """create_notification_channel return error: data is invalid."""
+        # it is invalid because does not have the required fields
+        data_file = self.create_temporary_file(contents=b"")
+        with self.assertRaisesRegex(CommandError, "^Error creating:") as exc:
+            call_command(
+                "create_notification_channel",
+                "test",
+                "email",
+                "--data",
+                str(data_file),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_create_duplicated_notification_raise_command_error(self):
+        """create_notification_channel raise CommandError: duplicated name."""
+        name = "lts"
+        method = NotificationChannel.Methods.EMAIL
+        data_file = self.create_temporary_file(
+            contents=self.yaml_data.encode("utf-8")
+        )
+
+        call_command(
+            "create_notification_channel",
+            name,
+            method,
+            "--data",
+            str(data_file),
+        )
+
+        with self.assertRaisesRegex(CommandError, "^Error creating: ") as exc:
+            call_command(
+                "create_notification_channel",
+                name,
+                method,
                 "--data",
                 str(data_file),
             )

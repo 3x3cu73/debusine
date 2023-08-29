@@ -11,9 +11,6 @@
 
 import argparse
 
-from django.core.exceptions import ValidationError
-from django.core.management import CommandError
-
 from debusine.db.models import NotificationChannel
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
@@ -60,9 +57,6 @@ class Command(DebusineBaseCommand):
         elif action == "change-data":  # pragma: no cover
             data = options["data"].read()
             notification_channel.data = self.parse_yaml_data(data)
-            try:
-                notification_channel.save()
-            except ValidationError as exc:
-                raise CommandError(f"Invalid data: {exc}", returncode=3)
+            self.save_model_or_exit(notification_channel)
 
         raise SystemExit(0)

@@ -213,6 +213,7 @@ have created a channel notification `lts`. Refer to the
 :ref:`creating channel to send emails section <creating-channel-to-send-emails>`.
 
    .. code-block:: console
+    :emphasize-lines: 9-13
 
     $ debusine create-work-request sbuild << END
     build_components:
@@ -231,10 +232,17 @@ have created a channel notification `lts`. Refer to the
 
 In this case, the notification channel default To: email is replaced by
 "lts@example.com" (it could contain multiple emails) and the subject
-will be "Build result".
+will be "Work request {work_request_id}: result: {work_request_result}".
 
 In the subject, the strings ``{work_request_id}`` and ``{work_request_result}``
 are replaced by their values.
+
+The possible fields for email notifications are:
+
+- `from`: a default is provided by the debusine admin
+- `to`: a default is provided by the debusine admin
+- `subject`: a default is provided by the debusine admin
+- `cc`: list of emails
 
 
 Output of the ``debusine`` command

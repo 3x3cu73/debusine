@@ -41,6 +41,8 @@ class Command(DebusineBaseCommand):
         method = options["method"]
         data = self.parse_yaml_data(options["data"].read())
 
-        NotificationChannel.objects.create(name=name, method=method, data=data)
+        self.create_model_or_exit(
+            NotificationChannel, name=name, method=method, data=data
+        )
 
         raise SystemExit(0)
