@@ -159,17 +159,22 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
         self.assertEqual(sent_mail.cc, expected_cc)
 
     def test_send_notification_on_failure(self):
-        """One notification email is sent."""
+        """
+        One notification email is sent.
+
+        The subject {invalid_variable} is not replaced
+        """
         to = ["a@example.com"]
         self.assert_send_notification(
             WorkRequest.Results.FAILURE,
             notification_data={
                 "to": to,
-                "subject": "Bad news: {work_request_id} completed "
-                "in {work_request_result}",
+                "subject": "Bad news: $work_request_id completed "
+                "in $work_request_result $invalid_variable",
             },
             expected_to=to,
-            expected_subject="Bad news: {work_request_id} completed in failure",
+            expected_subject="Bad news: {work_request_id} completed in failure "
+            "$invalid_variable",
         )
 
     def test_send_notification_on_error(self):

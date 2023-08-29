@@ -10,6 +10,7 @@
 """Notifications using channels or NotificationChannels."""
 
 import logging
+import string
 
 from asgiref.sync import async_to_sync
 
@@ -113,9 +114,9 @@ def _send_work_request_completed_notification(
 
     subject = email_data.get(
         "subject",
-        "WorkRequest {work_request_id} completed in {work_request_result}",
+        "WorkRequest $work_request_id completed in $work_request_result",
     )
-    subject = subject.format(
+    subject = string.Template(subject).safe_substitute(
         work_request_id=work_request.id, work_request_result=work_request.result
     )
 
