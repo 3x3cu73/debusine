@@ -193,6 +193,7 @@ WSGI_APPLICATION = 'debusine.project.wsgi.application'
 ASGI_APPLICATION = "debusine.project.asgi.application"
 
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',

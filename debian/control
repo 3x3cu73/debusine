@@ -18,6 +18,7 @@ Build-Depends:
  python3-sphinx-rtd-theme,
  postgresql,
  redis-server,
+ python3-daphne,
  python3-jsonschema,
  python3-responses,
  python3-yaml,
@@ -56,6 +57,7 @@ Depends:
  ${python3:Depends},
  python3-debusine (= ${source:Version}),
  python3-django (>= 2:3.2),
+ python3-daphne,
  ${misc:Depends},
 Description: Server part of the Python library for debusine
  Debusine is a general purpose software factory tailored to the needs of a
