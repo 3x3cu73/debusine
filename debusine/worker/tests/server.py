@@ -9,7 +9,6 @@
 
 """Test utility classes to help to test the Worker."""
 
-import asyncio
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Optional
@@ -118,11 +117,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         # to assert that request were done correctly
         self.server_requests: list[RequestStorage] = []
 
-        # If set when receiving a new work request the server will
-        # call self.new_request_event.set() . Can be used to wait,
-        # in tests, for requests to arrive and verify them.
-        self.new_request_event: Optional[asyncio.Event] = None
-
     @property
     def server_latest_request(self) -> Optional[RequestStorage]:
         """Return the latest request done to the server or None."""
@@ -148,9 +142,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         request_storage.headers = request.headers
 
         self.server_requests.append(request_storage)
-
-        if self.new_request_event:
-            self.new_request_event.set()
 
     async def get_application(self):
         """
@@ -248,12 +239,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             return responses[self.server_config.get_next_for_worker]()
 
-        async def work_request_completed(request):
-            """Receive the success/failure of the execution of a WorkRequest."""
-            await self._update_latest_request_information(request)
-
-            return web.json_response({})
-
         async def collect_request_information(request):
             """Save the request to be tested."""
             await self._update_latest_request_information(request)
@@ -271,10 +256,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             '/api/1.0/work-request/get-next-for-worker/', get_next_for_worker
         )
 
-        debusine.router.add_put(
-            r'/api/1.0/work-request/{work_request_id:\d+}/completed/',
-            work_request_completed,
-        )
         debusine.router.add_get(
             '/collect_request_information/', collect_request_information
         )

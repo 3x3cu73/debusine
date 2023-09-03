@@ -76,6 +76,19 @@ class Debusine:
             f"/work-request/{work_request_id}/", WorkRequestResponse
         )
 
+    @staticmethod
+    def work_request_completed_path(work_request_id: int) -> str:
+        """Return path to update the completed result for work_request_id."""
+        return f"/work-request/{work_request_id}/completed/"
+
+    def work_request_completed_update(self, work_request_id: int, result: str):
+        """Update work_request_id as completed with result."""
+        return self._debusine_http_client.put(
+            path=self.work_request_completed_path(work_request_id),
+            data={"result": result},
+            expected_class=None,
+        )
+
     def work_request_create(
         self, work_request: WorkRequestRequest
     ) -> WorkRequestResponse:

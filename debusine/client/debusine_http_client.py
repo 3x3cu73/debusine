@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """DebusineHttpClient interact with the debusine server API."""
-
 from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -58,15 +57,33 @@ class DebusineHttpClient:
             expected_statuses=expected_statuses,
         )
 
-    def _ensure_session(self):
-        if self._session is None:
-            self._session = requests.Session()
+    def put(
+        self,
+        path: str,
+        expected_class: Optional[Type[ClientModel]],
+        data: Optional[dict],
+        *,
+        expected_statuses: Optional[list[int]] = None,
+    ) -> ClientModel:
+        """
+        Make an HTTP PUT request to path.
+
+        Send data and return an object of expected_class.
+        """
+        return self._api_request(
+            "PUT",
+            path,
+            expected_class,
+            data,
+            expected_statuses=expected_statuses,
+        )
 
     def _method(self, method: str) -> Callable:
         assert self._session
         method_to_func = {
             'GET': self._session.get,
             'POST': self._session.post,
+            'PUT': self._session.put,
         }
 
         if method not in method_to_func:
@@ -75,22 +92,45 @@ class DebusineHttpClient:
 
         return method_to_func[method]
 
+    @staticmethod
+    def _handle_response_content(
+        response: requests.Response,
+        expected_class: Optional[Type[ClientModel]],
+        url: str,
+    ) -> Optional[ClientModel]:
+        if expected_class is None and response.content != b"":
+            raise exceptions.UnexpectedResponseError(
+                f"Server ({url}) expected to return an empty body. "
+                f"Returned:\n{response.content}"
+            )
+        elif expected_class is None and response.content == b"":
+            return None
+        else:
+            try:
+                return expected_class.parse_raw(response.content)
+            except ValidationError as exc:
+                raise exceptions.UnexpectedResponseError(
+                    f"Server ({url}) did not return valid object. "
+                    f"Error: {str(exc)}"
+                ) from exc
+
     def _api_request(
         self,
         method: str,
         path: str,
-        expected_class: Type[ClientModel],
+        expected_class: Optional[Type[ClientModel]],
         data: Optional[dict] = None,
         *,
         expected_statuses: Optional[list[int]] = None,
-    ) -> ClientModel:
+    ) -> Optional[ClientModel]:
         """
         Request to the server.
 
         :param method: HTTP method (GET, POST, ...).
         :param path: self._api_url + path is the URL to request.
         :param expected_class: expected object class that the server.
-          will return. Used to deserialize the response and return an object
+          will return. Used to deserialize the response and return an object.
+          If None expects an empty response body.
         :param expected_statuses: defaults to expect HTTP 200. List of HTTP
           status codes that might be return by the call. If it receives
           an unexpected one it raises UnexpectedResponseError.
@@ -104,7 +144,8 @@ class DebusineHttpClient:
         :raises exceptions.ClientForbiddenError: the server returned HTTP 403.
         :raises DebusineError: the server returned HTTP 400. Contains the
           detail message.
-        :return: an object of the expected_class.
+        :return: an object of the expected_class or None if expected_class
+          was None.
         """
         self._ensure_session()
 
@@ -131,13 +172,7 @@ class DebusineHttpClient:
             ) from exc
 
         if response.status_code in expected_statuses:
-            try:
-                return expected_class.parse_raw(response.content)
-            except ValidationError as exc:
-                raise exceptions.UnexpectedResponseError(
-                    f"Server ({url}) did not return valid object. "
-                    f"Error: {str(exc)}"
-                ) from exc
+            return self._handle_response_content(response, expected_class, url)
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')
         elif response.status_code == requests.codes.forbidden:
@@ -151,6 +186,10 @@ class DebusineHttpClient:
                 f'Server returned unexpected status '
                 f'code: {response.status_code} ({url})'
             )
+
+    def _ensure_session(self):
+        if self._session is None:
+            self._session = requests.Session()
 
     @staticmethod
     def _debusine_problem(response) -> Optional[dict]:

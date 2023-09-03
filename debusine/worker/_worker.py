@@ -107,6 +107,8 @@ class Worker:
 
         self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
 
+        self._debusine = Debusine(self._config.api_url, self._config.token)
+
         # ThreadPool for Task.execute (e.g. Sbuild.exec)
         self._task_executor = ThreadPoolExecutor()
 
@@ -438,10 +440,6 @@ class Worker:
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequestResponse
     ):
-        update_work_completed_path = (
-            f'/1.0/work-request/{work_request.id}/completed/'
-        )
-
         self._task_running = Task.class_from_name(work_request.task_name)()
 
         self._task_running.configure_server_access(
@@ -455,9 +453,8 @@ class Worker:
             logging.error(  # noqa: G200
                 'Task: %s Error configure: %s', self._task_running.name, exc
             )
-            body = {'result': 'error'}
-            await self._async_http_client.put(
-                update_work_completed_path, json=body
+            self._debusine.work_request_completed_update(
+                work_request.id, "error"
             )
             return
 
@@ -470,7 +467,7 @@ class Worker:
         self._task_exec_future.add_done_callback(
             functools.partial(
                 self._send_task_result,
-                update_work_completed_path,
+                work_request.id,
             )
         )
 
@@ -482,13 +479,11 @@ class Worker:
         self._task_exec_future = None
         self._task_running = None
 
-    def _send_task_result(
-        self, update_work_path: str, task_exec_future
-    ) -> None:
+    def _send_task_result(self, work_request_id: int, task_exec_future) -> None:
         """
         Send the result of the task to the debusine server.
 
-        :param update_work_path: path to update the WorkRequest status
+        :param work_request_id: WorkRequest.id
         :param task_exec_future: task_exec that executed the Task. This method
           check the result via .result() or .exception() of this object
         """
@@ -506,23 +501,7 @@ class Worker:
         else:
             result = 'success' if task_exec_future.result() else 'failure'
 
-        task_result_body = {'result': result}
-
-        if self._main_event_loop.is_running() is False:
-            logging.info(
-                "Could not send Task.execute() result for %s. Event loop is "
-                "not running",
-                update_work_path,
-            )
-            return
-
-        # Update WorkRequest status
-        asyncio.run_coroutine_threadsafe(
-            self._async_http_client.put(
-                update_work_path, json=task_result_body
-            ),
-            self._main_event_loop,
-        )
+        self._debusine.work_request_completed_update(work_request_id, result)
 
     @staticmethod
     def log_forced_exit(signum):

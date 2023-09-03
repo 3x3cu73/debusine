@@ -75,11 +75,31 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         ):
             debusine_client._api_request("GET", "", WorkRequestRequest, data={})
 
+    @responses.activate
+    def test_api_request_expected_class_none_response_content_raise_error(self):
+        """Raise UnexpectedResponseError: response was not empty."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+
+        method = "PUT"
+        content = "test"
+
+        responses.add(method, self.api_url, body=content)
+
+        expected_regexp = (
+            fr"^Server \({self.api_url}\) expected to return "
+            f"an empty body. Returned:\nb'{content}'$"
+        )
+
+        with self.assertRaisesRegex(
+            exceptions.UnexpectedResponseError, expected_regexp
+        ):
+            debusine_client._api_request(method, "", None, data=None)
+
     def test_api_request_only_valid_methods(self):
         """Raise ValueError if the method is not recognized."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
-            ValueError, "^Method must be one of: GET, POST$"
+            ValueError, "^Method must be one of: GET, POST, PUT$"
         ):
             debusine_client._api_request("BAD-METHOD", "", WorkRequestRequest)
 

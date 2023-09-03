@@ -12,7 +12,6 @@
 import asyncio
 import functools
 import logging
-import re
 import signal
 import socket
 import time
@@ -449,47 +448,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertEqual(count, times)
 
-    async def assert_request_is_done(self, method, regexp_path):
-        """
-        Assert that a request with method and regexp_path is done.
-
-        Timeouts in 1 second.
-        """
-        self.assertTrue(
-            await self.request_is_done(method, regexp_path, timeout=1)
-        )
-
-    async def assert_request_is_not_done(self, method, regexp_path):
-        """
-        Assert that a request with method and regexp_path is not done.
-
-        Waits 1 second before asserting it.
-        """
-        self.assertFalse(
-            await self.request_is_done(method, regexp_path, timeout=1)
-        )
-
-    async def request_is_done(self, method, regexp_path, *, timeout) -> bool:
-        """
-        Return True if the request to method and regexp is done.
-
-        Timeout: 1 second.
-        """
-        self.new_request_event = asyncio.Event()
-        while True:
-            self.new_request_event.clear()
-            try:
-                await asyncio.wait_for(
-                    self.new_request_event.wait(), timeout=timeout
-                )
-            except asyncio.TimeoutError:
-                return False
-
-            if self.server_latest_request.method == method and re.match(
-                regexp_path, self.server_latest_request.path
-            ):
-                return True
-
     async def receive_task_submit_result(self, execute_result, json_result):
         """Worker fetches the task and validates submitted JSON."""
         # Mock Sbuild.execute()
@@ -513,6 +471,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertIsNone(self.server_latest_request)
 
         self.setup_worker()
+
+        work_request_completed_mocked = (
+            self.patch_debusine_work_request_completed_update()
+        )
+
         await self.worker.connect()
 
         # The WorkRequest is executed...
@@ -524,11 +487,16 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertEqual(debusine_server.token, self.config.token)
         self.assertEqual(debusine_server.base_api_url, self.config.api_url)
 
-        await self.assert_request_is_done(
-            "PUT", r'^/api/1.0/work-request/(\d+)/completed/$'
+        work_request_completed_mocked.assert_called_once()
+
+        # The first argument of the call: work_request_id
+        self.assertRegex(
+            str(work_request_completed_mocked.mock_calls[0][1][0]), r"^\d+$"
         )
+
+        # Second argument of the call: result
         self.assertEqual(
-            self.server_latest_request.json_content, {'result': json_result}
+            work_request_completed_mocked.mock_calls[0][1][1], json_result
         )
 
     @unittest_run_loop
@@ -653,17 +621,25 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
 
-        with self.assertLogsContains(error_msg):
-            await asyncio.gather(
-                self.worker.connect(),
-                self.assert_request_is_done(
-                    "PUT", r"/api/1.0/work-request/(\d+)/completed/"
-                ),
-            )
-
-        self.assertEqual(
-            self.server_latest_request.json_content, {'result': 'error'}
+        work_request_completed_mocked = (
+            self.patch_debusine_work_request_completed_update()
         )
+
+        mock_called_event = asyncio.Event()
+
+        work_request_completed_mocked.side_effect = (
+            lambda request_id, result: mock_called_event.set()  # noqa: U100
+        )
+
+        with self.assertLogsContains(error_msg):
+            await self.worker.connect()
+            await asyncio.wait_for(mock_called_event.wait(), timeout=1)
+
+        self.assertEqual(work_request_completed_mocked.call_count, 1)
+        self.assertRegex(
+            str(work_request_completed_mocked.call_args[0][0]), r"^\d+$"
+        )
+        self.assertEqual(work_request_completed_mocked.call_args[0][1], "error")
 
     @unittest_run_loop
     async def test_task_configure_error_submit_error(self):
@@ -676,6 +652,17 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         await self.assert_execute_work_request_send_and_log_error(
             'Task: sbuild Error configure: Invalid schema'
         )
+
+    def patch_debusine_work_request_completed_update(self) -> MagicMock:
+        """Patch self.worker._debusine. Return its mock."""
+        patcher = mock.patch.object(
+            self.worker._debusine,
+            "work_request_completed_update",
+            autospec=True,
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
 
     @unittest_run_loop
     async def test_task_execution_error_submit_error(self):
@@ -1043,48 +1030,25 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         mocked.assert_called_with(1.5)
 
-    def test_send_task_result_no_loop_running(self):
-        """
-        Assert that "Could not send Task.execute() result" is logged.
-
-        This might happen when debusine is shutting down and a Task is
-        finished executing.
-        """
-        self.setup_worker()
-        self.worker._task_name = "Sbuild"
-
-        self.worker._task_running = Sbuild()
-
-        self.worker._main_event_loop = MagicMock()
-        self.worker._main_event_loop.is_running.return_value = False
-
-        task_exec_future = MagicMock()
-        task_exec_future.exception.return_value = None
-
-        with self.assertLogsContains(
-            'Could not send Task.execute() result', level=logging.INFO
-        ):
-            self.worker._send_task_result(
-                "/api/1.0/work-request/", task_exec_future
-            )
-
     @unittest_run_loop
     async def test_send_task_result_do_not_send_aborted_task(self):
         """Assert that _send_task_result does not send the result (aborted)."""
         self.setup_worker()
-        self.worker._task_name = "Sbuild"
 
+        work_request_completed_update = (
+            self.patch_debusine_work_request_completed_update()
+        )
+
+        self.worker._task_name = "Sbuild"
         self.worker._task_running = Sbuild()
         self.worker._task_running.abort()
 
         with self.assertLogsContains(
             "Task: Sbuild has been aborted", level=logging.INFO
         ):
-            self.worker._send_task_result("/api/1.0/work-request/", None)
+            self.worker._send_task_result(11, None)
 
-        await self.assert_request_is_not_done(
-            "PUT", r"^/api/1.0/work-request/(\d+)/completed/$"
-        )
+        work_request_completed_update.assert_not_called()
 
     @unittest_run_loop
     async def test_signal_int_term_handler(self):

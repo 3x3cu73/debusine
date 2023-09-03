@@ -159,6 +159,28 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
         """
         self.verify_work_request_create_success(workspace="Testing")
 
+    def test_work_request_completed_path(self):
+        """Debusine.work_request_completed_path() return expected path."""
+        work_request_id = 67
+        self.assertEqual(
+            Debusine.work_request_completed_path(work_request_id),
+            f"/work-request/{work_request_id}/completed/",
+        )
+
+    @responses.activate
+    def test_work_request_completed_update(self):
+        """work_request_completed_path() make the expected HTTP request."""
+        work_request_id = 68
+
+        responses.add(
+            responses.PUT,
+            f"{self.api_url}/1.0"
+            + self.debusine.work_request_completed_path(work_request_id),
+            "",
+        )
+
+        self.debusine.work_request_completed_update(work_request_id, "success")
+
     @responses.activate
     def test_work_request_create_no_workspace_success(self):
         """
