@@ -216,7 +216,8 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         work_request.refresh_from_db()
 
         self.assertIsNone(result)
-        self.assertEqual(work_request.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_skips_tasks_in_deny_list(self):

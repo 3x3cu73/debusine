@@ -81,7 +81,7 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
                 work_request.task_data,
                 exc,
             )
-            work_request.mark_aborted()
+            work_request.mark_completed(WorkRequest.Results.ERROR)
             continue
 
         if task.can_run_on(worker_metadata):

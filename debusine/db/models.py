@@ -371,6 +371,7 @@ class WorkRequest(models.Model):
 
        digraph {
           Statuses_PENDING -> Statuses_RUNNING -> Statuses_COMPLETED;
+          Statuses_PENDING -> Statuses_COMPLETED;
           Statuses_PENDING -> Statuses_ABORTED;
           Statuses_PENDING -> Statuses_RUNNING -> Statuses_ABORTED;
        }
@@ -472,9 +473,9 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
 
-    def mark_completed(self, result: str) -> bool:
+    def mark_completed(self, result: "WorkRequest.Results") -> bool:
         """Worker has finished executing the task."""
-        if self.status != self.Statuses.RUNNING:
+        if self.status not in (self.Statuses.PENDING, self.Statuses.RUNNING):
             logger.debug(
                 "Cannot mark WorkRequest %s as completed: current status is %s",
                 self.pk,

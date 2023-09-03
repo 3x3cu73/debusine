@@ -118,13 +118,15 @@ class IntegrationGenericTests(unittest.TestCase):
 
     def test_create_work_requests_invalid(self):
         """Create an invalid work request."""
-        # Client submits an invalid work-request (status will be 'aborted')
+        # Client submits an invalid work-request (status will be 'error')
         # It is not valid because task_data is not valid
 
         self.connect_worker()
 
         self.assert_create_work_request(
-            task_data='foo: bar', expected_status="aborted", expected_result=""
+            task_data='foo: bar',
+            expected_status="completed",
+            expected_result="error",
         )
 
     def test_create_work_request_valid(self):

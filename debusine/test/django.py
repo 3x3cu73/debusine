@@ -191,7 +191,6 @@ class _DatabaseHelpersMixin:
         :param assign_new_worker: if not None assign worker to the work request
         :param result: if not None call mark_completed(result)
         :param kwargs: use them when creating the WorkRequest model
-
         """
         # FileStore and Workspace are usually created by the migrations
         # When using a TransactionTestCase with async methods

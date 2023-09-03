@@ -30,6 +30,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Worker,
+    Workspace,
 )
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
@@ -715,6 +716,24 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
+    async def create_sbuild_work_request(self, workspace: Workspace):
+        """."""
+        return await database_sync_to_async(self.create_work_request)(
+            task_name="sbuild",
+            workspace=workspace,
+            assign_new_worker=True,
+            mark_running=True,
+            result=WorkRequest.Results.SUCCESS,
+            task_data={
+                "input": {
+                    "source_package_url": "http:///hello-traditional_2.10-6.dsc"
+                },
+                "distribution": "stable",
+                "host_architecture": "amd64",
+                "build_components": ["any", "all"],
+            },
+        )
+
     async def test_work_request_completed_selected_workspace(self):
         """Notification is received: from a monitored workspace."""
         workspace_name = "lts"
@@ -732,14 +751,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
         # the work request
         self.assertTrue(await communicator.receive_nothing())
 
-        result = WorkRequest.Results.SUCCESS
-        work_request = await database_sync_to_async(self.create_work_request)(
-            task_name="sbuild",
-            workspace=workspace,
-            assign_new_worker=True,
-            mark_running=True,
-            result=result,
-        )
+        work_request = await self.create_sbuild_work_request(workspace)
 
         actual = await communicator.receive_json_from()
         self.assertEqual(
@@ -751,7 +763,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
                 "completed_at": date_time_to_isoformat_rest_framework(
                     work_request.completed_at
                 ),
-                "result": result,
+                "result": work_request.result,
             },
         )
 
@@ -796,12 +808,10 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
 
         result = WorkRequest.Results.SUCCESS
 
-        work_request = await database_sync_to_async(self.create_work_request)(
-            task_name="sbuild",
-            mark_running=True,
-            assign_new_worker=True,
-            result=result,
-        )
+        workspace = await database_sync_to_async(self.create_workspace)()
+
+        work_request = await self.create_sbuild_work_request(workspace)
+
         actual = await communicator.receive_json_from()
         self.assertEqual(
             actual,
