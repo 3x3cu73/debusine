@@ -706,7 +706,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         msg = WSMessage(WSMsgType.TEXT, '{"foo": "bar"}', None)
         self.setup_worker()
 
-        log_message = "Could not connect. Reason: 'unknown'"
+        log_message = "Disconnected. Reason: 'unknown'"
 
         with self.assertLogsContains(log_message):
             message_processed = await self.worker._process_message(msg)

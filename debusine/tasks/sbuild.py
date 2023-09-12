@@ -382,7 +382,7 @@ class Sbuild(
 
         if (artifact_id := data_input.get("artifact_id")) is not None:
             artifact_response = self.debusine.download_artifact(
-                artifact_id, build_directory, tarball=False, silent=True
+                artifact_id, build_directory, tarball=False
             )
             self._source_workspace = artifact_response.workspace
 

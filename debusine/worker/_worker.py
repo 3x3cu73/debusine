@@ -43,7 +43,6 @@ Objects documentation
 """
 import asyncio
 import functools
-import json
 import logging
 import secrets
 import signal
@@ -52,7 +51,6 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
 import aiohttp
-from aiohttp import WSMessage, WSMsgType
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
 
 from pydantic import ValidationError
@@ -107,7 +105,11 @@ class Worker:
 
         self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
 
-        self._debusine = Debusine(self._config.api_url, self._config.token)
+        logger = logging.getLogger()
+
+        self._debusine = Debusine(
+            self._config.api_url, self._config.token, logger=logger
+        )
 
         # ThreadPool for Task.execute (e.g. Sbuild.exec)
         self._task_executor = ThreadPoolExecutor()
@@ -272,7 +274,7 @@ class Worker:
                 ) as ws:
                     logging.info("Connected to %s", self._config.api_url)
                     async for msg in ws:  # pragma: no branch
-                        msg: WSMessage
+                        msg: aiohttp.WSMessage
                         await self._process_message(msg)
 
                     return True
@@ -332,58 +334,24 @@ class Worker:
         Return True for processed messages; False for non-processed messages
          and it logs the reason.
         """
-        if not isinstance(msg, aiohttp.http_websocket.WSMessage):
-            logging.debug(
-                'Worker._process_message: unexpected type: %s '
-                'is not an instance of %s',
-                type(msg),
-                aiohttp.http_websocket.WSMessage,
-            )
-            return False
 
-        if msg.type == WSMsgType.TEXT:
-            try:
-                msg_content = json.loads(msg.data)
-                logging.debug("Received from the server: '%s'", msg_content)
-            except json.JSONDecodeError as exc:
-                logging.info(  # noqa: G200
-                    'Worker._process_message: JSONDecodeError on a message '
-                    'received from the server: Received: "%s" Error: "%s"',
-                    msg.data,
-                    exc,
+        async def work_request_available(msg_content: dict):  # noqa: U100
+            if self._task_exec_future:
+                logging.info(
+                    "Work request available but ignored: "
+                    "currently running a Task"
                 )
-                return False
-
-            if (text := msg_content.get('text')) is not None:
-                if text == 'request_dynamic_metadata':
-                    await self._send_dynamic_metadata()
-                elif text == 'work_request_available':
-                    if self._task_exec_future:
-                        logging.info(
-                            "Work request available but ignored: "
-                            "currently running a Task"
-                        )
-                    else:
-                        await self._request_and_execute_work_request()
-                else:
-                    logging.debug(
-                        'Worker._process_message: invalid msg_content received '
-                        'from the server: %s',
-                        msg_content['text'],
-                    )
-            elif (reason_code := msg_content.get('reason_code')) is not None:
-                if reason_code == 'TOKEN_DISABLED':
-                    reason = msg_content.get("reason", "Unknown")
-                    raise TokenDisabledError(reason)
-                else:
-                    logging.error(
-                        'Unknown reason code (ignoring it): "%s"', reason_code
-                    )
             else:
-                reason = msg_content.get('reason', 'unknown')
-                logging.info("Could not connect. Reason: '%s'", reason)
+                await self._request_and_execute_work_request()
 
-        return False
+        return await Debusine.process_async_message(
+            msg,
+            {
+                "request_dynamic_metadata": self._send_dynamic_metadata,
+                "work_request_available": work_request_available,
+            },
+            logger=logging,
+        )
 
     async def _request_work_request(self) -> Optional[WorkRequestResponse]:
         """Request a work request and returns it."""
@@ -420,7 +388,7 @@ class Worker:
         }
         return data
 
-    async def _send_dynamic_metadata(self):
+    async def _send_dynamic_metadata(self, msg_content: dict):  # noqa: U100
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
         metadata = {}
@@ -442,8 +410,10 @@ class Worker:
     ):
         self._task_running = Task.class_from_name(work_request.task_name)()
 
+        logger = logging.getLogger()
+
         self._task_running.configure_server_access(
-            Debusine(self._config.api_url, self._config.token)
+            Debusine(self._config.api_url, self._config.token, logger=logger)
         )
         self._task_running.work_request = work_request.id
 

@@ -13,6 +13,7 @@ import contextlib
 import datetime
 import io
 import json
+import logging
 import os
 import stat
 import tarfile
@@ -50,18 +51,7 @@ from debusine.test.utils import (
 )
 
 
-class DebusineTestsMixin:
-    """Utility classes for the synchronous and asynchronous Debusine tests."""
-
-    def patch_print(self) -> MagicMock:
-        """Patch self.debusine._print, return its mock."""
-        patcher = mock.patch.object(self.debusine, "_print", autospec=True)
-        mocked = patcher.start()
-        self.addCleanup(patcher.stop)
-        return mocked
-
-
-class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
+class DebusineTests(TestHelpersMixin, TestCase):
     """Tests for the Debusine class."""
 
     def setUp(self):
@@ -69,7 +59,8 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
         self.api_url = "https://debusine.debian.org/api"
 
         self.token = "token"
-        self.debusine = Debusine(self.api_url, self.token)
+        self.logger = MagicMock(spec=logging.Logger)
+        self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
     @responses.activate
     def test_work_request_get(self):
@@ -444,7 +435,6 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
         artifact_id: int,
         destination: Path,
         *,
-        silent: bool,
         tarball: bool,
     ):
         """Mock _get_fileobj_streaming, call self.debusine.download_artifact."""
@@ -456,7 +446,7 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
 
         return self.debusine.download_artifact(
-            artifact_id, destination, silent=silent, tarball=tarball
+            artifact_id, destination, tarball=tarball
         )
 
     @responses.activate
@@ -471,7 +461,6 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
                 io.BytesIO(b"Invalid tar"),
                 artifact_response.id,
                 self.create_temporary_directory(),
-                silent=True,
                 tarball=False,
             )
 
@@ -499,8 +488,6 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
         downloaded_directory = self.create_temporary_directory()
         expected_artifact_response = self.add_get_download_artifact_response()
 
-        silent = False
-
         stdout = io.StringIO()
 
         with contextlib.redirect_stdout(stdout):
@@ -508,7 +495,6 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
                 compressed,
                 expected_artifact_response.id,
                 downloaded_directory,
-                silent=silent,
                 tarball=False,
             )
 
@@ -519,10 +505,14 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
 
         self.assertEqual(actual_artifact_response, expected_artifact_response)
 
-        self.assertEqual(
-            stdout.getvalue(),
-            f"Downloading artifact and uncompressing into "
-            f"{downloaded_directory}. Files:\n{file.name}\n",
+        self.logger.info.assert_has_calls(
+            [
+                call(
+                    "Downloading artifact and uncompressing into %s",
+                    downloaded_directory,
+                ),
+                call(file.name),
+            ]
         )
 
     @responses.activate
@@ -534,25 +524,19 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
         expected_artifact_response = self.add_get_download_artifact_response()
         artifact_id = expected_artifact_response.id
 
-        print_mocked = self.patch_print()
-
-        silent = True
-
         self.download_artifact(
             compressed,
             expected_artifact_response.id,
             downloaded_directory,
             tarball=True,
-            silent=silent,
         )
 
         artifact_file = downloaded_directory / f"artifact-{artifact_id}.tar.gz"
 
         self.assertEqual(compressed.getvalue(), artifact_file.read_bytes())
 
-        print_mocked.assert_called_with(
-            f"Artifact downloaded: {artifact_file}",
-            silent=silent,
+        self.logger.info.assert_called_with(
+            "Artifact downloaded: %s", artifact_file
         )
 
     def test_get_fileobj_streaming(self):
@@ -575,32 +559,8 @@ class DebusineTests(DebusineTestsMixin, TestHelpersMixin, TestCase):
 
         mocker.assert_called_with(url, headers=headers, stream=True)
 
-    def test_print_no_silent(self):
-        """Debusine._print() print the string: verbosity=1."""
-        stdout = io.StringIO()
 
-        msg = "Test"
-
-        with contextlib.redirect_stdout(stdout):
-            Debusine._print(msg, silent=False)
-
-        self.assertEqual(stdout.getvalue(), msg + "\n")
-
-    def test_print_silent(self):
-        """Debusine._print() do not print the string: silent=True."""
-        stdout = io.StringIO()
-
-        msg = "Test"
-
-        with contextlib.redirect_stdout(stdout):
-            Debusine._print(msg, silent=True)
-
-        self.assertEqual(stdout.getvalue(), "")
-
-
-class DebusineAsyncTests(
-    DebusineTestsMixin, TestHelpersMixin, server.DebusineAioHTTPTestCase
-):
+class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     """
     Tests for Debusine client asynchronous functionality.
 
@@ -615,7 +575,8 @@ class DebusineAsyncTests(
         self.api_url = str(self.server.make_url("/api"))
 
         self.token = "token"
-        self.debusine = Debusine(self.api_url, self.token)
+        self.logger = MagicMock(spec=logging.Logger)
+        self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
     def on_complete_url(self, *, params: Optional[dict] = None) -> str:
         """Return the WebSocket on-completed-url."""
@@ -640,7 +601,7 @@ class DebusineAsyncTests(
             contents=textwrap.dedent(
                 f"""\
             #!/bin/bash
-            echo $* > {str(output_file)}
+            echo $* >> {str(output_file)}
             """
             ).encode("utf-8")
         )
@@ -655,6 +616,16 @@ class DebusineAsyncTests(
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
             working_directory=lambda _: Path.cwd(),  # noqa: U101
+            on_completed_work_requests=1,
+        )
+
+    @unittest_run_loop
+    async def test_wait_and_execute_two_commands(self):
+        """Two WorkRequests finished: two commands are executed."""
+        await self.execute_wait_and_execute(
+            command_modifier=lambda cmd: cmd,
+            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            on_completed_work_requests=2,
         )
 
     @unittest_run_loop
@@ -663,10 +634,14 @@ class DebusineAsyncTests(
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: f"./{cmd.name}",
             working_directory=lambda cmd: cmd.parent,
+            on_completed_work_requests=1,
         )
 
     async def execute_wait_and_execute(
-        self, command_modifier: Callable, working_directory: Callable
+        self,
+        command_modifier: Callable,
+        working_directory: Callable,
+        on_completed_work_requests: int,
     ):
         """
         Test self.debusine._wait_and_execute().
@@ -678,40 +653,48 @@ class DebusineAsyncTests(
           executing it (e.g. to convert it to a relative path)
         :param working_directory: which working directory to use (e.g.
           to use the script's working directory or Path.cwd().
+        :param on_completed_work_requests: number of on completed work requests
+          expected. The IDs will increment by one on each finished work request.
         """
         url = self.on_complete_url()
         command, output_file = self.script_write_parameters_to_file()
-        print_mocked = self.patch_print()
-        silent = False
 
         modified_command = command_modifier(command)
+
+        self.ON_COMPLETED_WORK_REQUESTS = on_completed_work_requests
 
         await self.debusine._wait_and_execute(
             url=url,
             last_completed_at=None,
             command=modified_command,
             working_directory=working_directory(command),
-            silent=silent,
         )
 
-        expected = (
-            f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_ID} "
-            f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT}\n"
-        )
-        self.assertEqual(output_file.read_text(), expected)
+        expected_in_file = ""
+        expected_log_executing_calls = []
 
-        cmd = [
-            str(modified_command),
-            str(server.DebusineAioHTTPTestCase.WORK_REQUEST_ID),
-            str(server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT),
-        ]
+        for number in range(0, on_completed_work_requests):
+            expected_in_file += (
+                f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_ID+number} "
+                f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT}\n"
+            )
 
-        print_mocked.assert_has_calls(
-            [
-                call(f"Requesting {url}", silent),
-                call("Connected! Waiting for notifications", silent),
-                call(f"Executing {cmd}", silent),
+            cmd = [
+                str(modified_command),
+                str(server.DebusineAioHTTPTestCase.WORK_REQUEST_ID + number),
+                str(server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT),
             ]
+
+            expected_log_executing_calls.append(call("Executing %s", cmd))
+
+        self.assertEqual(output_file.read_text(), expected_in_file)
+
+        self.logger.info.assert_has_calls(
+            [
+                call("Requesting %s", url),
+                call("Connected!"),
+                *expected_log_executing_calls,
+            ],
         )
 
     @unittest_run_loop
@@ -728,7 +711,6 @@ class DebusineAsyncTests(
             last_completed_at=last_completed_at,
             command=str(command),
             working_directory=Path.cwd(),
-            silent=True,
         )
 
         completed_at = DebusineAioHTTPTestCase.COMPLETED_AT.isoformat()
@@ -755,11 +737,15 @@ class DebusineAsyncTests(
         attempts = 2
         tenacity_sleep_mocked = self.patch_tenacity_sleep(attempts)
 
+        exc_message = "SSL error"
+
+        exc = aiohttp.client_exceptions.ClientError(exc_message)
+
         # Mock ws_connect to raise the ClientError exception
         def mock_ws_connect(*args, **kwargs):
             class MockWebSocketResponse:
                 async def __aenter__(self):
-                    raise aiohttp.client_exceptions.ClientError
+                    raise exc
 
                 async def __aexit__(self, exc_type, exc_val, exc_tb):
                     pass  # pragma: no cover
@@ -778,11 +764,12 @@ class DebusineAsyncTests(
                 command="/bin/echo",
                 working_directory=Path.cwd(),
                 last_completed_at=None,
-                silent=True,
             )
 
         # Called three times: twice returned None and once StopAsyncIteration
         self.assertEqual(tenacity_sleep_mocked.call_count, attempts + 1)
+
+        self.logger.error.assert_has_calls([call("  Error: %s", exc)] * 3)
 
     @unittest_run_loop
     async def test_wait_and_execute_command_fail(self):
@@ -793,7 +780,6 @@ class DebusineAsyncTests(
                 command="file-does-not-exist",
                 working_directory=Path.cwd(),
                 last_completed_at=None,
-                silent=True,
             )
 
     @unittest_run_loop
@@ -829,7 +815,6 @@ class DebusineAsyncTests(
             command=command,
             working_directory=Path.cwd(),
             last_completed_at=None,
-            silent=True,
         )
 
         url = self.on_complete_url()
@@ -839,7 +824,6 @@ class DebusineAsyncTests(
             command=command,
             working_directory=Path.cwd(),
             last_completed_at=None,
-            silent=True,
         )
 
     def test_on_work_request_completed_with_workspaces(self):
@@ -854,7 +838,6 @@ class DebusineAsyncTests(
             last_completed_at=None,
             command=command,
             working_directory=Path.cwd(),
-            silent=True,
         )
 
         url = self.on_complete_url(params={"workspaces": workspace})
@@ -864,7 +847,6 @@ class DebusineAsyncTests(
             command=command,
             working_directory=Path.cwd(),
             last_completed_at=None,
-            silent=True,
         )
 
     def test_on_work_request_completed_last_completed_at(self):
@@ -888,7 +870,6 @@ class DebusineAsyncTests(
             last_completed_at=last_completed_at_file,
             command=command,
             working_directory=Path.cwd(),
-            silent=True,
         )
 
         url = self.on_complete_url(
@@ -900,7 +881,6 @@ class DebusineAsyncTests(
             command=command,
             working_directory=Path.cwd(),
             last_completed_at=last_completed_at_file,
-            silent=True,
         )
 
     def test_on_work_request_completed_last_completed_at_does_not_exist(self):
@@ -920,7 +900,6 @@ class DebusineAsyncTests(
             last_completed_at=last_completed_at_file,
             command=command,
             working_directory=Path.cwd(),
-            silent=True,
         )
 
         url = self.on_complete_url()
@@ -930,5 +909,4 @@ class DebusineAsyncTests(
             command=command,
             working_directory=Path.cwd(),
             last_completed_at=last_completed_at_file,
-            silent=True,
         )

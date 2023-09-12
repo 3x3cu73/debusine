@@ -16,14 +16,16 @@ Debusine fetches information, submit work requests and other operations.
 """
 import asyncio
 import datetime
+import functools
 import io
 import json
+import logging
 import shutil
 import subprocess
 import tempfile
 import urllib
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 from urllib.parse import urlencode
 
 import aiohttp
@@ -33,6 +35,7 @@ import requests
 import tenacity
 
 from debusine.client.debusine_http_client import DebusineHttpClient
+from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
@@ -51,7 +54,13 @@ class Debusine:
 
     API_VERSION = '1.0'
 
-    def __init__(self, base_api_url: str, api_token: Optional[str] = None):
+    def __init__(
+        self,
+        base_api_url: str,
+        api_token: Optional[str] = None,
+        *,
+        logger: logging.Logger,
+    ):
         """
         Initialize client.
 
@@ -61,6 +70,9 @@ class Debusine:
         self.base_api_url: str = base_api_url
         self.token: Optional[str] = api_token
         self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
+
+        self._logger = logger
+
         self._debusine_http_client: DebusineHttpClient = DebusineHttpClient(
             self.api_url, api_token
         )
@@ -237,18 +249,11 @@ class Debusine:
         # mocking when stream=True)
         return requests.get(url, headers=headers, stream=True).raw
 
-    @staticmethod
-    def _print(msg: str, silent: bool):
-        """Print to stdout if silent == False."""
-        if not silent:
-            print(msg)
-
     def download_artifact(
         self,
         artifact_id: int,
         destination: Path,
         *,
-        silent: bool,
         tarball: bool = False,
     ) -> ArtifactResponse:
         """
@@ -281,29 +286,22 @@ class Debusine:
             with open(destination_file, "wb") as fileobj:
                 shutil.copyfileobj(raw_response, fileobj)
 
-            self._print(
-                f"Artifact downloaded: {destination_file}",
-                silent=silent,
-            )
+            self._logger.info("Artifact downloaded: %s", destination_file)
+
         else:
-            self._print(
-                f"Downloading artifact and uncompressing "
-                f"into {destination}. Files:",
-                silent=silent,
+            self._logger.info(
+                "Downloading artifact and uncompressing into %s", destination
             )
 
-            self._uncompress(raw_response, destination, url, silent=silent)
+            self._uncompress(raw_response, destination, url)
 
         return artifact
 
-    @classmethod
     def _uncompress(
-        cls,
+        self,
         raw_response: io.BytesIO,
         destination: Path,
         url: str,
-        *,
-        silent: bool = True,
     ) -> None:
         with (
             tempfile.TemporaryFile() as stderr_file,
@@ -324,9 +322,8 @@ class Debusine:
             returncode = proc.wait()
 
             list_file.seek(0)
-            cls._print(
-                list_file.read().decode(errors="ignore").rstrip("\n"),
-                silent=silent,
+            self._logger.info(
+                list_file.read().decode(errors="ignore").rstrip("\n")
             )
 
             if returncode != 0:
@@ -337,13 +334,43 @@ class Debusine:
                     f"Returncode: {returncode} stderr:\n{stderr_contents}"
                 )
 
+    def _log_tenacity_exception(self, retry_state: tenacity.RetryCallState):
+        exception = retry_state.outcome.exception()
+        self._logger.error("  Error: %s", exception)
+
+    def _on_work_request_completed(
+        self,
+        *,
+        command: str,
+        working_directory: Path,
+        last_completed_at: Optional[datetime.datetime],
+        msg_content,
+    ):
+        on_work_request_completed = OnWorkRequestCompleted.parse_obj(
+            msg_content
+        )
+
+        # Execute the command
+        cmd = [
+            str(command),
+            str(on_work_request_completed.work_request_id),
+            on_work_request_completed.result,
+        ]
+        self._logger.info("Executing %s", cmd)
+        p = subprocess.Popen(cmd, cwd=working_directory)
+        p.wait()
+
+        self.write_last_completed_at(
+            last_completed_at,
+            on_work_request_completed.completed_at,
+        )
+
     async def _wait_and_execute(
         self,
         *,
         url: str,
         command: str,
         working_directory: Path,
-        silent: bool,
         last_completed_at: Optional[Path],
     ):
         """
@@ -359,34 +386,29 @@ class Debusine:
             retry=tenacity.retry_if_exception_type(
                 aiohttp.client_exceptions.ClientError
             ),
+            after=self._log_tenacity_exception,
         )
         async def do_wait_for_messages(session: aiohttp.ClientSession):
             headers = {"token": self.token}
 
-            self._print(f"Requesting {url}", silent)
+            self._logger.info("Requesting %s", url)
 
             async with session.ws_connect(
                 url, headers=headers, heartbeat=60
             ) as ws:
-                self._print("Connected! Waiting for notifications", silent)
+                self._logger.info("Connected!")
                 async for msg in ws:  # pragma: no branch
-                    on_work_request_completed = (
-                        OnWorkRequestCompleted.parse_obj(msg.json())
-                    )
-
-                    # Execute the command
-                    cmd = [
-                        str(command),
-                        str(on_work_request_completed.work_request_id),
-                        on_work_request_completed.result,
-                    ]
-                    self._print(f"Executing {cmd}", silent)
-                    p = subprocess.Popen(cmd, cwd=working_directory)
-                    p.wait()
-
-                    self.write_last_completed_at(
-                        last_completed_at,
-                        on_work_request_completed.completed_at,
+                    await Debusine.process_async_message(
+                        msg,
+                        {
+                            "work_request_completed": functools.partial(
+                                self._on_work_request_completed,
+                                command=command,
+                                working_directory=working_directory,
+                                last_completed_at=last_completed_at,
+                            ),
+                        },
+                        logger=self._logger,
                     )
 
         async with aiohttp.ClientSession() as session:
@@ -432,7 +454,6 @@ class Debusine:
         last_completed_at: Optional[Path] = None,
         command: str,
         working_directory: Path,
-        silent: bool,
     ):
         """Execute command when a work request is completed."""
         debusine_ws_url = self.base_api_url.replace("http", "ws", 1)
@@ -459,10 +480,75 @@ class Debusine:
                 command=command,
                 working_directory=working_directory,
                 last_completed_at=last_completed_at,
-                silent=silent,
             )
         )
 
     async def _tenacity_sleep(self, delay: float):
         # Used for the unit tests
         await asyncio.sleep(delay)
+
+    @staticmethod
+    async def process_async_message(
+        msg: aiohttp.http_websocket.WSMessage,
+        msg_text_to_callable: dict["str", Callable],
+        logger: logging.Logger,
+    ) -> bool:
+        """
+        Process "msg": logs possible error, raise errors.
+
+        If msg.type is aiohttp.WSMsgType.TEXT: decode msg.data (contains JSON),
+        call callable msg_text_to_callable[msg.data["text"]](msg_content: dict).
+
+        Return True a callable from msg_to_callable is called or False if not
+        (invalid messages, etc.).
+
+        :raise TokenDisabledError: if reason_code is TOKEN_DISABLED.
+        """
+        if not isinstance(msg, aiohttp.http_websocket.WSMessage):
+            logger.debug(
+                'Worker._process_message: unexpected type: %s '
+                'is not an instance of %s',
+                type(msg),
+                aiohttp.http_websocket.WSMessage,
+            )
+            return False
+
+        if msg.type == aiohttp.WSMsgType.TEXT:
+            try:
+                msg_content = json.loads(msg.data)
+                logging.debug("Received from the server: '%s'", msg_content)
+            except json.JSONDecodeError as exc:
+                logger.info(  # noqa: G200
+                    'Worker._process_message: JSONDecodeError on a message '
+                    'received from the server: Received: "%s" Error: "%s"',
+                    msg.data,
+                    exc,
+                )
+                return False
+
+            if (text := msg_content.get('text')) is not None:
+                if (functor := msg_text_to_callable.get(text)) is not None:
+                    if asyncio.iscoroutinefunction(functor):
+                        await functor(msg_content=msg_content)
+                    else:
+                        functor(msg_content=msg_content)
+                    return True
+                else:
+                    logging.debug(
+                        'Debusine._process_async_message: invalid text in '
+                        'msg_content received from the server: %s ',
+                        text,
+                    )
+            elif (reason_code := msg_content.get('reason_code')) is not None:
+                if reason_code == 'TOKEN_DISABLED':
+                    reason = msg_content.get("reason", "Unknown")
+                    raise TokenDisabledError(reason)
+                else:
+                    logger.error(
+                        'Unknown reason code (ignoring it): "%s"', reason_code
+                    )
+            else:
+                reason = msg_content.get('reason', 'unknown')
+                logger.info("Disconnected. Reason: '%s'", reason)
+
+        return False

@@ -12,6 +12,7 @@
 import contextlib
 import io
 import json
+import logging
 import math
 import os
 import signal
@@ -140,6 +141,14 @@ class BaseCliTests(TestCase):
 
         return mocked_sys_stdin
 
+    def patch_sys_stderr_write(self) -> MagicMock:
+        """Patch sys.stderr.write to check what was written."""
+        patcher_sys_stderr = mock.patch("sys.stderr.write")
+        mocked_sys_stderr = patcher_sys_stderr.start()
+        self.addCleanup(patcher_sys_stderr.stop)
+
+        return mocked_sys_stderr
+
     def patch_build_debusine_object(self) -> MagicMock:
         """
         Patch _build_debusine_object. Return mock.
@@ -227,6 +236,35 @@ class CliTests(TestHelpersMixin, BaseCliTests):
             ['--server', 'kali', 'show-work-request', '10'],
             self.servers["kali"],
         )
+
+    def test_build_debusine_object_logging_warning(self):
+        """Cli with --silent create and pass logger level WARNING."""
+        cli = self.create_cli(["--silent", "show-work-request", "10"])
+
+        cli._parse_args()
+
+        mocked_sys_stderr = self.patch_sys_stderr_write()
+
+        debusine = cli._build_debusine_object()
+
+        self.assertEqual(debusine._logger.level, logging.WARNING)
+        self.assertFalse(debusine._logger.propagate)
+
+        msg = "This is a test"
+
+        # Test the logger
+        debusine._logger.warning(msg)
+        mocked_sys_stderr.assert_called_with(msg + "\n")
+
+    def test_build_debusine_object_logging_info(self):
+        """Cli without --silent create and pass logger level INFO."""
+        cli = self.create_cli(["show-work-request", "10"])
+
+        cli._parse_args()
+
+        debusine = cli._build_debusine_object()
+
+        self.assertEqual(debusine._logger.level, logging.INFO)
 
     def test_api_call_or_fail_not_found(self):
         """_api_call_or_fail print error message for not found ane exit."""
@@ -1229,7 +1267,6 @@ class CliOnWorkRequestTests(TestHelpersMixin, BaseCliTests):
             last_completed_at=last_completed_at,
             command=str(command),
             working_directory=Path.cwd(),
-            silent=silent,
         )
 
     def test_debusine_on_work_request_completed(self):

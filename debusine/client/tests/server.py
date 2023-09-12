@@ -31,6 +31,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
     WORK_REQUEST_ID = 10
     WORK_REQUEST_RESULT = "success"
     COMPLETED_AT = datetime.utcnow()
+    ON_COMPLETED_WORK_REQUESTS = 1
 
     def __init__(self, *args, **kwargs):
         """Initialise configuration of the server."""
@@ -49,15 +50,19 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             ws = web.WebSocketResponse()
             await ws.prepare(request)
 
-            await ws.send_json(
-                model_to_json_serializable_dict(
-                    OnWorkRequestCompleted(
-                        work_request_id=self.WORK_REQUEST_ID,
-                        result=self.WORK_REQUEST_RESULT,
-                        completed_at=self.COMPLETED_AT,
-                    )
+            for loop in range(0, self.ON_COMPLETED_WORK_REQUESTS):
+                await ws.send_json(
+                    {
+                        "text": "work_request_completed",
+                        **model_to_json_serializable_dict(
+                            OnWorkRequestCompleted(
+                                work_request_id=self.WORK_REQUEST_ID + loop,
+                                result=self.WORK_REQUEST_RESULT,
+                                completed_at=self.COMPLETED_AT,
+                            )
+                        ),
+                    }
                 )
-            )
 
             return ws
 

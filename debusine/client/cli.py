@@ -10,6 +10,7 @@
 """Debusine command line interface."""
 
 import argparse
+import logging
 import math
 import os
 import shutil
@@ -192,9 +193,23 @@ class Cli:
         )
 
         server_configuration = configuration.server_configuration()
+
+        logging_level = logging.WARNING if self.args.silent else logging.INFO
+
+        logger = logging.getLogger("debusine")
+        logger.propagate = False
+        logger.setLevel(logging_level)
+
+        handler = logging.StreamHandler(sys.stderr)
+        formatter = logging.Formatter('%(message)s')
+        handler.setFormatter(formatter)
+
+        logger.addHandler(handler)
+
         return Debusine(
             base_api_url=server_configuration['api-url'],
             api_token=server_configuration['token'],
+            logger=logger,
         )
 
     def execute(self):
@@ -247,7 +262,6 @@ class Cli:
                 workspaces=self.args.workspace,
                 last_completed_at=self.args.last_completed_at,
                 command=self.args.command,
-                silent=self.args.silent,
             )
         else:  # pragma: no cover
             pass  # Can never be reached
@@ -441,7 +455,6 @@ class Cli:
         workspaces: list[str],
         last_completed_at: Optional[Path],
         command: str,
-        silent: bool,
     ):
         if shutil.which(command) is None:
             self._fail(
@@ -474,5 +487,4 @@ class Cli:
             last_completed_at=last_completed_at,
             command=command,
             working_directory=Path.cwd(),
-            silent=silent,
         )

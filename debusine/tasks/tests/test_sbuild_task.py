@@ -656,7 +656,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         self.task.fetch(build_directory)
 
         download_artifact_mock.assert_called_with(
-            artifact_id, build_directory, tarball=False, silent=True
+            artifact_id, build_directory, tarball=False
         )
 
         self.assertEqual(self.task._source_workspace, workspace)
