@@ -24,7 +24,10 @@ build from devel branch.
 
 .. code-block:: console
 
-  $ echo "deb [trusted=yes] https://freexian-team.pages.debian.net/debusine/repository/ ./" | sudo tee /etc/apt/sources.list.d/debusine.list
+  $ curl -s https://freexian-team.pages.debian.net/debusine/repository/public-key.asc \
+    | sudo tee /etc/apt/trusted.gpg.d/debusine.asc
+  $ echo "deb [arch=all] https://freexian-team.pages.debian.net/debusine/repository/ bookworm main" \
+    | sudo tee /etc/apt/sources.list.d/debusine.list
   $ sudo apt update
   $ sudo apt install debusine-server
 
@@ -59,8 +62,20 @@ Follow the steps below to finalize the set-up:
      ``/etc/debusine/server/db_postgresql.py`` .
 
   #. Debusine server has many configuration options. Review
-     the documentation in ``/etc/debusine/server/*`` and update
-     ``/etc/debusine/server/local.py`` if needed.
+     the documentation in ``/etc/debusine/server/*``. If you need
+     to use your own local settings instead of the default ones create
+     a ``local.py`` file:
+
+     .. code-block:: console
+
+       $ sudo cp -i /etc/debusine/server/local.py.sample \
+          /etc/debusine/server/local.py
+
+     And edit the file ``/etc/debusine/server/local.py``.
+
+     Note that you can choose which type of settings are running. By default,
+     ``selected.py`` is a symbolic link to ``production.py``, but this can be
+     changed to ``development.py``.
 
   #. Initialize the database:
 
@@ -128,6 +143,7 @@ You can see the command specific help using ``--help``, for example:
 
   $ sudo -u debusine-server debusine-admin create_token --help
 
+.. _testing-sending-emails:
 Testing sending emails
 ----------------------
 
@@ -142,16 +158,21 @@ execute the command:
 
   $ sudo -u debusine-server debusine-admin sendtestemail destination@example.com
 
-If the email is not delivered, ``/var/log/debusine/server/`` files
-and the next section for the email settings.
+If the email is not delivered: check ``/var/log/debusine/server/`` files
+and read the next section for the email settings.
 
 Configuration for sending emails
 --------------------------------
 
-Use Django's ``EMAIL_*`` settings as specified in the
-`Django documentation email settings`_.
+Enable the ``local.py`` settings file if not done before:
 
-For example:
+.. code-block:: console
+
+  $ # if you have not enabled using local.py before:
+  $ cp -i /etc/debusine/server/local.py.sample /etc/debusine/server/local.py
+
+By default, Django, sends emails using the local MTA. You can use any
+SMTP server. For example, edit ``/etc/debusine/server/local.py`` and add:
 
 .. code-block:: python3
 
@@ -163,6 +184,17 @@ For example:
   EMAIL_USE_TLS = True
 
 More settings are available in the `Django documentation email settings`_.
+
+See the section :ref:`testing sending emails <testing-sending-emails>` to send
+a test email.
+
+When the test email works: restart debusine-server so the new settings
+are applied:
+
+.. code-block: console
+
+  $ sudo systemctl restart debusine-server
+
 
 .. _creating-channel-to-send-emails:
 Creating channel to send emails
@@ -245,21 +277,20 @@ file to make it available.
 
        $ sudo systemctl restart nginx
 
-  #. If the server's hostname does not match the HTTP VirtualHost, add
-     ALLOWED_HOSTS in debusine settings:
+  #. If the server's hostname does not match the HTTP VirtualHost, set
+     DEBUSINE_FQDN in debusine settings:
 
      .. code-block:: console
 
-       $ echo 'ALLOWED_HOSTS = ["your_virtual_host"]' | sudo tee -a /etc/debusine/server/selected.py
+       $ # if you have not enabled using local.py before:
+       $ cp -i /etc/debusine/server/local.py.sample /etc/debusine/server/local.py
+       $ # Then edit the file
+       $ sudo editor /etc/debusine/server/local.py
 
-     (for testing, ``ALLOWED_HOSTS = ["*"]`` could be used, but do not use it
-     in production)
+     Set the ``DEBUSINE_FQDN`` to your VirtualHost.
 
-  #. Specify the default from email in the configuration:
-
-     .. code-block:: console
-
-       $ echo 'DEFAULT_FROM_EMAIL = "noreply@example.com"'
+     (for testing, you could have a line such as: ``ALLOWED_HOSTS = ["*"]``, but
+     do not use it in production)
 
   #. Restart to apply the new settings:
 

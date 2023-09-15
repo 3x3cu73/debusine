@@ -1,1 +1,2 @@
 recursive-include debusine *.html *.css
+include debusine/project/settings/local.py.sample
