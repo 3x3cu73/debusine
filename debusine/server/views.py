@@ -775,7 +775,17 @@ def _get_file_in_artifact_or_raise_value_error(
 
 
 class ValidatePermissionsMixin:
-    """Mixin implementing check_permissions for the Views."""
+    """
+    Mixin implementing check_permissions() for the Views.
+
+    To use it:
+        class YourView(ValidatePermissionsMixin, View):
+            permission_denied_message = "Message explaining the problem"
+            permission_classes = [IsUserAuthenticated | IsTokenAuthenticated]
+
+    It overrides dispatch() and raise PermissionDenied if the request cannot
+    proceed.
+    """
 
     def check_permissions(self):
         """
@@ -791,6 +801,12 @@ class ValidatePermissionsMixin:
             if not permission.has_permission(self.request, None):
                 message = getattr(self, "permission_denied_message", None)
                 raise PermissionDenied(message)
+
+    def dispatch(self, request, *args, **kwargs):
+        """Check permissions for any request method (GET, POST, PUT, etc.)."""
+        self.check_permissions()
+
+        return super().dispatch(request, *args, **kwargs)
 
 
 class ArtifactInPublicWorkspace(BasePermission):

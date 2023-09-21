@@ -104,6 +104,7 @@ class Token(models.Model):
         max_length=100,
         default='',
         verbose_name='Reason that this token was created',
+        blank=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

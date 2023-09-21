@@ -17,7 +17,7 @@ def print_tokens(output_file, tokens):
     headers = ['Token', 'User', 'Created', 'Enabled', 'Comment']
     table = []
 
-    for token in tokens.order_by('user__username'):
+    for token in tokens.order_by('user__username', 'created_at'):
         table.append(
             [
                 token.key,

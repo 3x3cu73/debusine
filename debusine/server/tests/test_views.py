@@ -25,10 +25,11 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import Http404, HttpRequest, HttpResponse
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.http import urlencode
+from django.views import View
 
 from rest_framework import status
 from rest_framework.response import Response
@@ -44,7 +45,6 @@ from debusine.db.models import (
     FileStore,
     FileUpload,
     Token,
-    User,
     WorkRequest,
     Worker,
     Workspace,
@@ -1288,7 +1288,7 @@ class IsTokenUserAuthenticatedTests(TestHelpersMixin, TestCase):
     def test_request_enabled_token_with_user(self):
         """Request with a Token that does have a user: permission granted.."""
         token = self.create_token_enabled()
-        user = User.objects.create_user(
+        user = get_user_model().objects.create_user(
             username="testuser", password="testpassword"
         )
         token.user = user
@@ -2062,7 +2062,11 @@ class ValidatePermissionsMixinTests(TestCase):
 
     def setUp(self):
         """Set up test objects."""
-        self.permissions_mixin = ValidatePermissionsMixin()
+
+        class ValidatePermissionView(ValidatePermissionsMixin, View):
+            pass
+
+        self.permissions_mixin = ValidatePermissionView()
         self.permissions_mixin.permission_classes = []
         self.permissions_mixin.request = None
 
@@ -2090,6 +2094,14 @@ class ValidatePermissionsMixinTests(TestCase):
 
         with self.assertRaisesRegex(PermissionDenied, message):
             self.permissions_mixin.check_permissions()
+
+    def test_dispatch_raise_permission_denied(self):
+        """dispatch() raise PermissionDenied()."""
+        self.permissions_mixin.permission_classes.append(self.DeniedPermission)
+
+        request = RequestFactory().get("/url/")
+        with self.assertRaises(PermissionDenied):
+            self.permissions_mixin.dispatch(request)
 
 
 class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):

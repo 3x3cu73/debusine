@@ -5,7 +5,8 @@
 {% endif %}
 
 {% if work_request_list %}
-    <table>
+    <table class="table table-sm">
+        <thead>
         <tr>
             <th>
                 Id {% include "web/_order.html" with name="id" order=order asc=asc only %}
@@ -20,26 +21,19 @@
                 Result {% include "web/_order.html" with name="result" order=order asc=asc only %}
             </th>
         </tr>
-        <tr>
-            <th colspan="4">
-                <hr>
-            </th>
-        </tr>
+        </thead>
+        <tbody>
         {% for work_request in work_request_list %}
             <tr>
                 <td>
                     <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
                 </td>
                 <td>{{ work_request.created_at }}</td>
-                <td>{{ work_request.status }}</td>
-                <td>{{ work_request.result }}</td>
+                <td>{% include "web/_work_request-status.html" with status=work_request.status only %}</td>
+                <td>{% include "web/_work_request-result.html" with result=work_request.result only %}</td>
             </tr>
         {% endfor %}
-        <tr>
-            <th colspan="4">
-                <hr>
-            </th>
-        </tr>
+        </tbody>
     </table>
 {% else %}
     <p>

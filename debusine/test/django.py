@@ -18,6 +18,8 @@ from asgiref.sync import async_to_sync
 
 from channels.layers import get_channel_layer
 
+from django.contrib.auth import get_user_model
+
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -60,9 +62,9 @@ class _DatabaseHelpersMixin:
             raise ValueError('"enabled" cannot be set in create_token_enabled')
 
         if with_user:
-            user = User.objects.first()
+            user = get_user_model().objects.first()
             if user is None:
-                user = User.objects.create_user(
+                user = get_user_model().objects.create_user(
                     username="usertest", password="userpassword"
                 )
 

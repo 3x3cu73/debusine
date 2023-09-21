@@ -1,7 +1,7 @@
 {% extends "web/_base.html" %}
 {% block title %}List of workspaces{% endblock %}
 
-{% block body %}
+{% block content %}
     <h1>List of workspaces</h1>
     {% include "web/_workspace-list.html" with workspace_list=workspace_list user=user only %}
 {% endblock %}

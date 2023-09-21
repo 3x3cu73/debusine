@@ -16,6 +16,7 @@ from configparser import ConfigParser
 
 from asgiref.sync import async_to_sync
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
@@ -479,7 +480,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_create_work_request_use_created_by_user(self):
         """Test create_work_request use created_by Token."""
-        user = User.objects.create_user(
+        user = get_user_model().objects.create_user(
             username="testuser", password="testpassword"
         )
         work_request = self.create_work_request(created_by=user)
@@ -511,16 +512,16 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_create_token_existing_user(self):
         """Test create_token_enabled with_user use the existing user."""
-        user = User.objects.create_user(
+        user = get_user_model().objects.create_user(
             username="usertest", password="userpassword"
         )
-        self.assertEqual(User.objects.count(), 1)
+        self.assertEqual(get_user_model().objects.count(), 1)
 
         token = self.create_token_enabled(with_user=True)
         token.refresh_from_db()
         self.assertEqual(token.user, user)
 
-        self.assertEqual(User.objects.count(), 1)
+        self.assertEqual(get_user_model().objects.count(), 1)
 
     @staticmethod
     def _process_json_response(response):

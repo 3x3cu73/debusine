@@ -1,31 +1,24 @@
 {% if workspace_list %}
-    <table>
+    <table class="table table-sm">
+        <thead>
         <tr>
             <th>Name</th>
             <th>Public</th>
             <th></th>
         </tr>
-        <tr>
-            <th colspan="4">
-                <hr>
-            </th>
-        </tr>
+        </thead>
+        <tbody>
         {% for workspace in workspace_list %}
-
             <tr>
                 <td>{{ workspace.name }}</td>
-                <td>{{ workspace.public }}</td>
+                <td>{% include "web/_check_icon.html" with value=workspace.public only %}</td>
                 <td><a
                         href="{% url "work-requests:list" %}?workspace={{ workspace.name }}">Work
                     requests</a>
                 </td>
             </tr>
         {% endfor %}
-        <tr>
-            <th colspan="4">
-                <hr>
-            </th>
-        </tr>
+        </tbody>
     </table>
 {% else %}
     <p>

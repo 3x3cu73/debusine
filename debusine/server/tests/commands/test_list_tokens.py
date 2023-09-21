@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command list_tokens."""
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -46,3 +47,25 @@ class ListTokensCommandTests(TestCase):
 
         self.assertIn(token_john.key, stdout)
         self.assertNotIn(token_no_john.key, stdout)
+
+    def test_list_tokens_sorted_by_created_at(self):
+        """Tokens are sorted by created_at."""
+        user = get_user_model().objects.create_user(
+            username="John", email="john@example.com"
+        )
+        token_1 = Token.objects.create(user=user)
+        token_2 = Token.objects.create(user=user)
+
+        stdout, _, _ = call_command('list_tokens')
+
+        # token_1 is displayed before token2 (ordered by created_at)
+        self.assertLess(stdout.index(token_1.key), stdout.index(token_2.key))
+
+        # Make token_1.created_at later than token_2
+        token_1.created_at = token_2.created_at + timedelta(minutes=1)
+        token_1.save()
+
+        stdout, _, _ = call_command('list_tokens')
+
+        # Now token_1 appear after token_2
+        self.assertGreater(stdout.index(token_1.key), stdout.index(token_2.key))

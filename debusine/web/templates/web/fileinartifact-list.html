@@ -2,11 +2,11 @@
 {% block title %}Files in artifact {{ artifact.id }}
 {% endblock %}
 
-{% block body %}
+{% block content %}
     <h1>Files in artifact {{ artifact.id }}</h1>
     Download: <a href="{{ download_artifact_tar_gz_url }}">artifact</a>
     {% if download_directory_tar_gz_url %}
-         || <a href="{{ download_directory_tar_gz_url }}">current directory</a>
+        || <a href="{{ download_directory_tar_gz_url }}">current directory</a>
     {% endif %}
     <p>
         Subdirectory: {{ subdirectory|default:"/" }}
@@ -16,22 +16,22 @@
         <li>Category: {{ artifact.category }}</li>
         <li>Workspace: {{ artifact.workspace.name }}</li>
         <li>Created: {{ artifact.created_at }}</li>
-        <li>Expire: {{ artifact.expire_at | default:"-"}}</li>
-        <li>Created by work request: {% if artifact.created_by_work_request %}<a href="{% url "work_requests:detail" pk=artifact.created_by_work_request %}">{{ artifact.created_by_work_request }}</a>{% else %}-{% endif %}</li>
+        <li>Expire: {{ artifact.expire_at | default:"-" }}</li>
+        <li>Created by work request: {% if artifact.created_by_work_request %}
+            <a href="{% url "work_requests:detail" pk=artifact.created_by_work_request %}">{{ artifact.created_by_work_request }}</a>{% else %}
+            -{% endif %}</li>
         <li>Created by user: {{ artifact.created_by | default:"-" }}</li>
     </ul>
     {% if object_list %}
-        <table>
+        <table class="table table-sm">
+            <thead>
             <tr>
                 <th>Name</th>
                 <th>Size (bytes)</th>
                 <th>Hash ({{ hash_algorithm }})</th>
             </tr>
-            <tr>
-                <th colspan="4">
-                    <hr>
-                </th>
-            </tr>
+            </thead>
+            <tbody>
             {% for fileinartifact in object_list %}
                 <tr>
                     <td>
@@ -47,11 +47,7 @@
                     </td>
                 </tr>
             {% endfor %}
-            <tr>
-                <th colspan="4">
-                    <hr>
-                </th>
-            </tr>
+            </tbody>
         </table>
     {% else %}
         <p>

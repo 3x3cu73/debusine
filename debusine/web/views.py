@@ -18,9 +18,16 @@ from django.http import FileResponse, StreamingHttpResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils.http import http_date
-from django.views.generic import DetailView, ListView, TemplateView
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    DetailView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
 
 from rest_framework import status
 
@@ -30,6 +37,7 @@ from debusine.db.models import (
     Artifact,
     File,
     FileInArtifact,
+    Token,
     WorkRequest,
     Workspace,
 )
@@ -42,6 +50,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
 )
 from debusine.utils import parse_range_header
+from debusine.web.forms import TokenForm
 
 
 class HomepageView(TemplateView):
@@ -70,6 +79,21 @@ class HomepageView(TemplateView):
         return context
 
 
+class PaginationMixin:
+    """Add elided_page_range in "context" via get_context_data()."""
+
+    def get_context_data(self, *args, **kwargs):
+        """Return super().get_context_data with elided_page_range."""
+        context = super().get_context_data(*args, **kwargs)
+
+        page_obj = context["page_obj"]
+        context["elided_page_range"] = page_obj.paginator.get_elided_page_range(
+            page_obj.number
+        )
+
+        return context
+
+
 class LoginView(auth_views.LoginView):
     """Class for the login view."""
 
@@ -94,7 +118,7 @@ class WorkspaceListView(ListView):
             return Workspace.objects.filter(public=True)
 
 
-class WorkRequestListView(ListView):
+class WorkRequestListView(PaginationMixin, ListView):
     """List work requests."""
 
     model = WorkRequest
@@ -162,7 +186,7 @@ class WorkRequestDetailView(DetailView):
         return context
 
 
-class DownloadPathView(ValidatePermissionsMixin, ListView):
+class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
     """View to download an artifact (in .tar.gz or list its files)."""
 
     model = FileInArtifact
@@ -186,8 +210,6 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
 
     def get(self, request, artifact_id: int, path=None):
         """Download files from the artifact in .tar.gz."""
-        self.check_permissions()
-
         archive = request.GET.get("archive", None)
         original_path = path
 
@@ -451,3 +473,87 @@ class DownloadPathView(ValidatePermissionsMixin, ListView):
             )
 
         return context
+
+
+class UserTokenListView(ValidatePermissionsMixin, ListView):
+    """List tokens for the user."""
+
+    model = Token
+    template_name = "web/user_token-list.html"
+    context_object_name = "token_list"
+    ordering = "name"
+
+    permission_denied_message = "You need to be authenticated to list tokens"
+    permission_classes = [IsUserAuthenticated]
+
+    def get_queryset(self):
+        """All tokens for the authenticated user."""
+        return Token.objects.filter(user=self.request.user).order_by(
+            'created_at'
+        )
+
+
+class UserTokenCreateView(ValidatePermissionsMixin, CreateView):
+    """Form view for creating tokens."""
+
+    template_name = "web/user_token-form.html"
+    form_class = TokenForm
+    success_url = reverse_lazy("user:token-list")
+
+    permission_denied_message = "You need to be authenticated to create a token"
+    permission_classes = [IsUserAuthenticated]
+
+    def get_form_kwargs(self) -> dict:
+        """Extend the default kwarg arguments: add "user"."""
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        """Extend the default context: add action."""
+        context = super().get_context_data(**kwargs)
+        context['action'] = 'Create'
+        return context
+
+
+class UserTokenUpdateView(ValidatePermissionsMixin, UpdateView):
+    """Form view for creating tokens."""
+
+    model = Token
+    template_name = "web/user_token-form.html"
+    form_class = TokenForm
+    success_url = reverse_lazy("user:token-list")
+
+    permission_denied_message = "You need to be authenticated to edit tokens"
+    permission_classes = [IsUserAuthenticated]
+
+    def get_form_kwargs(self) -> dict:
+        """Extend the default kwarg arguments: add "user"."""
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_queryset(self):
+        """Only include tokens for the current user."""
+        return super().get_queryset().filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        """Extend the default context: add action."""
+        context = super().get_context_data(**kwargs)
+        context['action'] = 'Edit'
+        return context
+
+
+class UserTokenDeleteView(ValidatePermissionsMixin, DeleteView):
+    """View for deleting tokens."""
+
+    model = Token
+    template_name = "web/user_token-confirm_delete.html"
+    success_url = reverse_lazy("user:token-list")
+
+    permission_denied_message = "You need to be authenticated to delete tokens"
+    permission_classes = [IsUserAuthenticated]
+
+    def get_queryset(self):
+        """Only include tokens for the current user."""
+        return super().get_queryset().filter(user=self.request.user)

@@ -1,6 +1,6 @@
 {% extends "web/_base.html" %}
 {% block title %}Welcome to debusine-server!{% endblock %}
-{% block body %}
+{% block content %}
     <h1>Welcome to debusine-server!</h1>
     <p>If you see this page, the debusine-server is installed.</p>
 
@@ -17,7 +17,9 @@
     <ul>
         <li><a href="{% url "workspaces:list" %}">List of workspaces</a></li>
         <li><a href="{% url "work-requests:list" %}">List of work requests</a>
-        </li>
+            {% if user.is_authenticated %}
+                <li><a href="{% url "user:token-list" %}">List your tokens</a></li>
+            {% endif %}
     </ul>
     {% if user.is_authenticated %}
         <h2>Your latest work requests</h2>

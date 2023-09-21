@@ -7,3 +7,34 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """Django pages URL's for Debusine."""
+from django.urls import include, path
+
+urlpatterns = [
+    path("", include("debusine.web.urls.homepage", namespace="homepage")),
+    path(
+        "accounts/",
+        include("debusine.web.urls.accounts", namespace="accounts"),
+    ),
+    path(
+        "work-request/",
+        include("debusine.web.urls.work_requests", namespace="work-requests"),
+    ),
+    path(
+        "workspace/",
+        include("debusine.web.urls.workspaces", namespace="workspaces"),
+    ),
+    path(
+        "artifact/",
+        include(
+            "debusine.web.urls.download_artifacts",
+            namespace="download_artifacts",
+        ),
+    ),
+    path(
+        "user/",
+        include(
+            "debusine.web.urls.user",
+            namespace="user",
+        ),
+    ),
+]

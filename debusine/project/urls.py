@@ -23,30 +23,10 @@ from django.urls import include, path
 #     import debug_toolbar
 
 urlpatterns = [
-    path('api/', include('debusine.server.urls.api', namespace='api')),
-    path(
-        "artifact/",
-        include(
-            "debusine.server.urls.download_artifacts",
-            namespace="download_artifacts",
-        ),
-    ),
-    path(
-        "work-request/",
-        include(
-            "debusine.server.urls.work_requests", namespace="work-requests"
-        ),
-    ),
-    path(
-        "workspace/",
-        include("debusine.server.urls.workspaces", namespace="workspaces"),
-    ),
+    path('api/', include('debusine.server.urls', namespace='api')),
+    path('', include('debusine.web.urls')),
     path("admin/", admin.site.urls),
     path(
         'api-auth/', include('rest_framework.urls', namespace='rest_framework')
     ),
-    path(
-        "accounts/", include("debusine.web.urls.accounts", namespace="accounts")
-    ),
-    path("", include("debusine.web.urls.homepage", namespace="homepage")),
 ]

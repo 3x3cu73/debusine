@@ -12,15 +12,14 @@ import io
 import tarfile
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import GeneratorType
 from typing import Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
 from django.contrib.auth import get_user_model
-from django.core.handlers import exception
-from django.template.loader import get_template
 from django.test import TestCase
-from django.urls import Resolver404, reverse
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date
@@ -34,13 +33,17 @@ from debusine.db.models import (
     Artifact,
     FileInArtifact,
     FileStore,
-    User,
+    Token,
     WorkRequest,
     Workspace,
 )
 from debusine.server.file_store.interface import FileStoreInterface
 from debusine.test import TestHelpersMixin
-from debusine.web.views import DownloadPathView, WorkRequestListView
+from debusine.web.views import (
+    DownloadPathView,
+    UserTokenDeleteView,
+    WorkRequestListView,
+)
 
 
 class HomepageViewTests(TestHelpersMixin, TestCase):
@@ -49,6 +52,10 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
     no_workspaces_msg = "No workspaces."
     no_workspaces_not_authenticated = (
         "Not authenticated. Only public workspaces are listed."
+    )
+    list_your_tokens_url = reverse("user:token-list")
+    list_your_tokens_text = (
+        f'<li><a href="{list_your_tokens_url}">List your tokens</a></li>'
     )
 
     def test_slash(self):
@@ -75,6 +82,8 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
 
         self.assertContains(response, expected_text)
 
+        self.assertNotContains(response, self.list_your_tokens_text, html=True)
+
         self.assertContains(response, self.no_workspaces_msg, html=True)
 
         self.assertContains(
@@ -85,7 +94,9 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         """User is logged in: contains "You are authenticated as: username"."""
         username = "testuser"
 
-        user = User.objects.create_user(username=username, password="password")
+        user = get_user_model().objects.create_user(
+            username=username, password="password"
+        )
 
         self.client.force_login(user)
         response = self.client.get(reverse("homepage:homepage"))
@@ -97,6 +108,8 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
             f'<a href="{logged_out_url}">Log out</a>.'
         )
         self.assertContains(response, expected_text, html=True)
+
+        self.assertContains(response, self.list_your_tokens_text, html=True)
 
         self.assertContains(
             response, f"No work requests created by {username}."
@@ -115,7 +128,9 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         """User is logged in and contain user's work requests."""
         username = "testuser"
 
-        user = User.objects.create_user(username=username, password="password")
+        user = get_user_model().objects.create_user(
+            username=username, password="password"
+        )
 
         self.client.force_login(user)
 
@@ -127,7 +142,7 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         self.assertNotContains(response, _sort_table_handle, html=True)
 
         self.assertContains(
-            response, _work_request_html_row(work_request), html=True
+            response, _html_work_request_row(work_request), html=True
         )
 
 
@@ -139,7 +154,9 @@ class LoginViewTests(TestCase):
         username = "testuser"
         password = "testpassword"
 
-        User.objects.create_user(username=username, password=password)
+        get_user_model().objects.create_user(
+            username=username, password=password
+        )
 
         response = self.client.post(
             reverse("accounts:login"),
@@ -642,6 +659,10 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         )
         self.assertContains(response, url_download_artifact)
 
+        self.assertIsInstance(
+            response.context["elided_page_range"], GeneratorType
+        )
+
     def test_get_success_default_values(self):
         """
         Artifact have some default values.
@@ -816,7 +837,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         response = self.get_artifact(artifact.id)
 
         self.assertGreaterEqual(DownloadPathView.paginate_by, 10)
-        self.assertContains(response, '<div class="pagination">')
+        self.assertContains(response, '<nav aria-label="pagination">')
 
 
 class WorkspaceListViewTests(TestHelpersMixin, TestCase):
@@ -903,7 +924,7 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
             workspace=self.private_workspace
         )
 
-        user = User.objects.create_user(
+        user = get_user_model().objects.create_user(
             username="testuser", password="testpassword", email="testemail"
         )
         self.client.force_login(user)
@@ -920,11 +941,11 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         )
 
         self.assertContains(
-            response, _work_request_html_row(public_work_request), html=True
+            response, _html_work_request_row(public_work_request), html=True
         )
         self.assertContains(
             response,
-            _work_request_html_row(private_work_request),
+            _html_work_request_row(private_work_request),
             html=True,
         )
 
@@ -945,11 +966,11 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         response = self.client.get(reverse("work-requests:list"))
 
         self.assertContains(
-            response, _work_request_html_row(public_work_request), html=True
+            response, _html_work_request_row(public_work_request), html=True
         )
         self.assertNotContains(
             response,
-            _work_request_html_row(private_work_request),
+            _html_work_request_row(private_work_request),
             html=True,
         )
 
@@ -978,7 +999,10 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         """Pagination is set up and rendered by the template."""
         self.assertGreaterEqual(WorkRequestListView.paginate_by, 10)
         response = self.client.get(reverse("work-requests:list"))
-        self.assertContains(response, '<div class="pagination">')
+        self.assertContains(response, '<nav aria-label="pagination">')
+        self.assertIsInstance(
+            response.context["elided_page_range"], GeneratorType
+        )
 
     def test_sorting(self):
         """Test sorting."""
@@ -1048,10 +1072,15 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             response, f"<li>Id: {work_request.id}</li>", html=True
         )
         self.assertContains(
-            response, f"<li>Status: {work_request.status}</li>", html=True
+            response,
+            f"<li>Status: {_html_work_request_status(work_request.status)}",
+            html=True,
         )
         self.assertContains(
-            response, f"<li>Result: {work_request.result}</li>", html=True
+            response,
+            "<li>Result: "
+            f"{_html_work_request_result(work_request.result)}</li>",
+            html=True,
         )
         self.assertContains(
             response, f"<li>Worker: {work_request.worker.name}</li>", html=True
@@ -1105,60 +1134,369 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
 
-    def test_get_work_request_na_if_none(self):
-        """View detail show N/A for fields without information."""
-        workspace = Workspace.objects.first()
-        work_request = self.create_work_request(workspace=workspace)
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+class UserTokenListViewTests(TestHelpersMixin, TestCase):
+    """Tests for UserTokenListView class."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up common data."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser",
+            password="testpassword",
+            email="test1@example.com",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "Result: N/A", html=True)
-        self.assertContains(response, "Worker: N/A", html=True)
-        self.assertContains(response, "Started at: N/A", html=True)
-        self.assertContains(response, "Duration: N/A", html=True)
+    def test_logged_no_tokens(self):
+        """Logged in user with no tokens."""
+        another_user = get_user_model().objects.create_user(
+            username="notme", password="testpassword", email="test2@example.com"
+        )
+        another_token = Token.objects.create(user=another_user)
 
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("user:token-list"))
 
-class TemplateTests(TestCase):
-    """Tests for the project level templates."""
+        self.assertContains(
+            response, f"<p>Logged user: {self.user.username}</p>", html=True
+        )
+        self.assertContains(
+            response, "<p>No tokens for this user.</p>", html=True
+        )
 
-    def test_404_render_exception(self):
-        """404.html template renders the exception message."""
-        template = get_template("404.html")
-        exception_msg = "This is an exception message"
-        context = {"exception": exception_msg}
+        create_token_url = reverse("user:token-create")
+        self.assertContains(
+            response,
+            f'<p><a href="{create_token_url}">Create token.</a></p>',
+            html=True,
+        )
 
-        rendered_template = template.render(context)
+        # Ensure that a token for another user is not displayed
+        self.assertNotContains(response, another_token.key)
 
-        self.assertIn(exception_msg, rendered_template)
+    @staticmethod
+    def row_for_token(token: Token) -> str:
+        """Return HTML for the row of the table for token."""
+        edit_url = reverse("user:token-edit", kwargs={"pk": token.pk})
+        delete_url = reverse("user:token-delete", kwargs={"pk": token.pk})
 
-    def test_404_render_error(self):
-        """404.html render error."""
-        template = get_template("404.html")
-        error = "This is an error message"
-        context = {"error": error}
+        return (
+            "<tr>"
+            f"<td>{_html_collapse_token(token.key)}</td>"
+            f"<td>{_html_check_icon(token.enabled)}</td>"
+            f"<td>{_date_format(token.created_at)}</td>"
+            f"<td>{token.comment}</td>"
+            f'<td><a href="{delete_url}">Delete</a>&nbsp;|&nbsp;'
+            f'<a href="{edit_url}">Edit</a></td>'
+            "</tr>"
+        )
 
-        self.assertIn(error, template.render(context))
-
-    def test_404_no_error_no_useful_exception(self):
+    def test_logged_two_tokens(self):
         """
-        Template 404.html does not render exception.__class__.__name.__.
+        Logged user with two tokens: both are displayed.
 
-        In 404.html it's hardcoded as "Resolver404".
+        Assert tokens are ordered by created_at.
         """
-        template = get_template("404.html")
-        context = {"exception": Resolver404()}
-        rendered_templated = template.render(context)
+        token1 = Token.objects.create(user=self.user)
+        token2 = Token.objects.create(user=self.user)
 
-        self.assertNotIn(str(exception.__class__.__name__), rendered_templated)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("user:token-list"))
+
+        self.assertContains(response, self.row_for_token(token1), html=True)
+        self.assertContains(response, self.row_for_token(token2), html=True)
+
+        # Check tokens are ordered_by created_
+
+        # token1 is displayed earlier than token2 (was created before)
+        self.assertLess(
+            response.content.index(token1.key.encode("utf-8")),
+            response.content.index(token2.key.encode("utf-8")),
+        )
+
+        # Make token1 to be created_at after token2 created_at
+        token1.created_at = token2.created_at + timedelta(minutes=1)
+        token1.save()
+
+        response = self.client.get(reverse("user:token-list"))
+
+        # Tokens appear in the opposite order than before
+        self.assertGreater(
+            response.content.index(token1.key.encode("utf-8")),
+            response.content.index(token2.key.encode("utf-8")),
+        )
+
+    def test_no_logged(self):
+        """Request with a non-logged user: does not return any token."""
+        response = self.client.get(reverse("user:token-list"))
+
+        self.assertContains(
+            response,
+            "You need to be authenticated to list tokens",
+            status_code=status.HTTP_403_FORBIDDEN,
+            html=True,
+        )
+
+
+class UserTokenCreateViewTests(TestCase):
+    """Tests for UserTokenCreateView."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Initialize class data."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpass"
+        )
+
+    def test_create_token(self):
+        """Post to "user:token-create" to create a token."""
+        self.client.force_login(self.user)
+        comment = "Test 1"
+        response = self.client.post(
+            reverse("user:token-create"), {"comment": comment}
+        )
+
+        # The token got created...
+        token = Token.objects.get(comment=comment)
+
+        # and has the user assigned
+        self.assertEqual(token.user, self.user)
+
+        self.assertRedirects(response, reverse("user:token-list"))
+
+    def test_no_logged(self):
+        """Request with a non-logged user: cannot create a token."""
+        response = self.client.get(reverse("user:token-create"))
+
+        self.assertContains(
+            response,
+            "You need to be authenticated to create a token",
+            status_code=status.HTTP_403_FORBIDDEN,
+            html=True,
+        )
+
+    def test_initial_form(self):
+        """Get request to ensure the form is displayed."""
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("user:token-create"))
+
+        self.assertContains(
+            response, "<title>Debusine - Create a token</title>", html=True
+        )
+        self.assertContains(response, "<h1>Create token</h1>", html=True)
+        self.assertContains(
+            response,
+            '<input class="btn btn-primary btn-sm" '
+            'type="submit" value="Create">',
+            html=True,
+        )
+
+
+class UserTokenUpdateViewTests(TestCase):
+    """Tests for UserTokenCreateView when editing a token."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Initialize class data."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpass", email="user@example.com"
+        )
+        cls.token = Token.objects.create(user=cls.user, comment="A comment")
+
+    def test_edit_token(self):
+        """Get "user:token-edit" to edit a token."""
+        self.client.force_login(self.user)
+
+        enabled = True
+        comment = "This is a token"
+
+        response = self.client.post(
+            reverse("user:token-edit", kwargs={"pk": self.token.pk}),
+            {"comment": comment, "enabled": enabled},
+        )
+
+        self.assertRedirects(response, reverse("user:token-list"))
+
+        self.token.refresh_from_db()
+
+        self.assertEqual(self.token.comment, comment)
+        self.assertEqual(self.token.enabled, enabled)
+
+    def test_get_404_not_found(self):
+        """Get of token/PK/ that exist but belongs to another user: 404."""
+        user2 = get_user_model().objects.create(
+            username="testuser2",
+            password="testpass2",
+            email="user2@example.com",
+        )
+
+        self.client.force_login(user2)
+        response = self.client.get(
+            reverse("user:token-edit", kwargs={"pk": self.token.pk})
+        )
+
+        self.assertNotContains(
+            response, self.token.key, status_code=status.HTTP_404_NOT_FOUND
+        )
+
+    def test_put_404_not_found(self):
+        """Put of token/PK/ that exist but belongs to another user: 404."""
+        user2 = get_user_model().objects.create(
+            username="testuser2",
+            password="testpass2",
+            email="user2@example.com",
+        )
+
+        self.client.force_login(user2)
+        comment = "This is the new comment"
+        enabled = False
+        response = self.client.put(
+            reverse("user:token-edit", kwargs={"pk": self.token.pk}),
+            {"comment": comment, "enabled": enabled},
+        )
+
+        self.assertNotContains(
+            response, self.token.key, status_code=status.HTTP_404_NOT_FOUND
+        )
+
+    def test_initial_form(self):
+        """Get request to ensure the form is displayed."""
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("user:token-edit", kwargs={"pk": self.token.pk})
+        )
+
+        self.assertContains(
+            response, "<title>Debusine - Edit a token</title>", html=True
+        )
+        self.assertContains(response, "<h1>Edit token</h1>", html=True)
+        self.assertContains(
+            response,
+            '<input class="btn btn-primary btn-sm" type="submit" value="Edit">',
+            html=True,
+        )
+        self.assertEqual(
+            response.context_data["form"]["comment"].initial, self.token.comment
+        )
+
+
+class UserTokenDeleteViewTests(TestCase):
+    """Tests for UserTokenDeleteView."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up objects used in the tests."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpass"
+        )
+
+        cls.token = Token.objects.create(user=cls.user)
+
+    def test_get_delete_token_authenticated_user(self):
+        """Get request to delete a token. Token information is returned."""
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+        )
+
+        expected_contents = (
+            "<ul>"
+            f"<li>Token: {_html_collapse_token(self.token.key)}</li>"
+            f"<li>Comment: {self.token.comment}</li>"
+            f"<li>Enabled: {_html_check_icon(self.token.enabled)}</li>"
+            f"<li>Created at: {_date_format(self.token.created_at)}</li>"
+            "</ul>"
+        )
+
+        self.assertContains(response, expected_contents, html=True)
+
+    def test_post_delete_token_authenticated_user(self):
+        """Post request to delete a token. The token is deleted."""
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+        )
+
+        self.assertRedirects(response, reverse("user:token-list"))
+
+        # The token was deleted
+        self.assertEqual(Token.objects.filter(pk=self.token.pk).count(), 0)
+
+    def test_get_delete_token_non_authenticated(self):
+        """
+        Non authenticated Get and Post request. Return 403.
+
+        The token is not displayed.
+        """
+        response = self.client.get(
+            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+        )
+
+        self.assertContains(
+            response,
+            UserTokenDeleteView.permission_denied_message,
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+        self.assertNotContains(
+            response, self.token.key, status_code=status.HTTP_403_FORBIDDEN
+        )
+
+        response = self.client.post(
+            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+        )
+
+        self.assertContains(
+            response,
+            UserTokenDeleteView.permission_denied_message,
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+        self.assertNotContains(
+            response, self.token.key, status_code=status.HTTP_403_FORBIDDEN
+        )
+
+    def test_get_post_delete_token_another_user(self):
+        """
+        Get and Post request delete token from another user. Return 404.
+
+        The token is not deleted neither displayed.
+        """
+        user2 = get_user_model().objects.create_user(
+            username="testuser2",
+            password="testpass2",
+            email="user2@example.com",
+        )
+
+        self.client.force_login(user2)
+
+        response = self.client.get(
+            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotContains(
+            response, self.token.key, status_code=status.HTTP_404_NOT_FOUND
+        )
+
+        response = self.client.get(
+            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotContains(
+            response, self.token.key, status_code=status.HTTP_404_NOT_FOUND
+        )
+
+        self.assertEqual(Token.objects.filter(pk=self.token.pk).count(), 1)
 
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'
 
 
-def _work_request_html_row(work_request: WorkRequest) -> str:
+def _html_work_request_row(work_request: WorkRequest) -> str:
     """Return HTML for a row containing work request information."""
     work_request_url = reverse(
         "work-requests:detail", kwargs={"pk": work_request.id}
@@ -1168,10 +1506,66 @@ def _work_request_html_row(work_request: WorkRequest) -> str:
         f'<tr>'
         f'<td><a href="{work_request_url}">{work_request.id}</a></td>'
         f"<td>{_date_format(work_request.created_at)}</td>"
-        f"<td>{work_request.status}</td>"
-        f"<td>{work_request.result}</td>"
+        f"<td>{_html_work_request_status(work_request.status)}</td>"
+        f"<td>{_html_work_request_result(work_request.result)}</td>"
         f'</tr>'
     )
+
+
+def _html_collapse_token(key: str) -> str:
+    """Return HTML for a show/hide button for token key."""
+    return f'''<button class="btn btn-primary btn-sm" type="button"
+        data-bs-toggle="collapse"
+            data-bs-target="#{key}Div">
+        Show / Hide Token
+        </button>
+        <div class="collapse" id="{key}Div">
+            <code>{key}</code>
+        </div>
+    '''
+
+
+def _html_work_request_result(result: str) -> str:
+    if result == "success":
+        text_bg = "text-bg-success"
+        text = "Success"
+    elif result == "failure":
+        text_bg = "text-bg-warning"
+        text = "Failure"
+    elif result == "error":
+        text_bg = "text-bg-error"
+        text = "Error"
+    else:
+        return ""
+
+    return f'<span class="badge {text_bg}">{text}</span>'
+
+
+def _html_work_request_status(status: str) -> str:
+    if status == "pending":
+        text_bg = "text-bg-secondary"
+        text = "Pending"
+    elif status == "running":
+        text_bg = "text-bg-secondary"
+        text = "Running"
+    elif status == "completed":
+        text_bg = "text-bg-primary"
+        text = "Completed"
+    elif status == "aborted":
+        text_bg = "text-bg-dark"
+        text = "Aborted"
+    else:
+        assert False
+
+    return f'<span class="badge {text_bg}">{text}</span>'
+
+
+def _html_check_icon(value: bool) -> str:
+    """Return HTML for check icon."""
+    if value:
+        return '<i style="color:green;" class="bi bi-check2"></i>'
+    else:
+        return '<i style="color: red;" class="bi bi-x"></i>'
 
 
 def _workspace_html_row(workspace: Workspace) -> str:
@@ -1183,7 +1577,7 @@ def _workspace_html_row(workspace: Workspace) -> str:
     return (
         f'<tr>'
         f'<td>{workspace.name}</td>'
-        f'<td>{workspace.public}</td>'
+        f'<td>{_html_check_icon(workspace.public)}</td>'
         f'<td><a href="{workrequest_list_url}">Work requests</a></td>'
         f'</tr>'
     )

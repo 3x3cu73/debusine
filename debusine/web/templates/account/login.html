@@ -1,7 +1,7 @@
 {% extends "web/_base.html" %}
 
 {% block title %}Log in{% endblock %}
-{% block body %}
+{% block content %}
     <h1>Login</h1>
     {% if form.errors %}
         <p>Your username and password didn't match. Please try again.</p>
@@ -9,7 +9,7 @@
 
     <form method="post" action="{% url "accounts:login" %}">
         {% csrf_token %}
-        <table>
+        <table class="table table-sm">
             <tr>
                 <td>{{ form.username.label_tag }}</td>
                 <td>{{ form.username }}</td>
@@ -21,7 +21,7 @@
         </table>
 
         <p>
-            <input type="submit" value="Login">
+            <input class="btn btn-primary btn-sm" type="submit" value="Login">
         </p>
     </form>
 {% endblock %}
