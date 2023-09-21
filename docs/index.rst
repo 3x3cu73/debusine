@@ -27,6 +27,7 @@ of a Debian-based distribution. It brings together:
    devel/why
    design/index
    devel/contributing
+   devel/team-practices
    devel/coding-practices
 
 Indices and tables

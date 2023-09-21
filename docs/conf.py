@@ -205,3 +205,8 @@ autodoc_default_options = {
     'undoc-members': True,
     'exclude-members': '__weakref__',
 }
+
+# -- Options for linkcheck extension -----------------------------------------
+linkcheck_ignore = [
+    r'https://matrix\.to',
+]
