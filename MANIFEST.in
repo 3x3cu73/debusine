@@ -1,2 +1,2 @@
-recursive-include debusine *.html *.css *.js
+recursive-include debusine *.html *.css *.js *.woff2
 include debusine/project/settings/local.py.sample
