@@ -11,7 +11,11 @@
 
 from django.urls import path
 
-from debusine.web.views import WorkRequestDetailView, WorkRequestListView
+from debusine.web.views import (
+    WorkRequestCreateView,
+    WorkRequestDetailView,
+    WorkRequestListView,
+)
 
 app_name = "work_requests"
 
@@ -25,5 +29,10 @@ urlpatterns = [
         "<int:pk>/",
         WorkRequestDetailView.as_view(),
         name="detail",
+    ),
+    path(
+        "create/",
+        WorkRequestCreateView.as_view(),
+        name="create",
     ),
 ]

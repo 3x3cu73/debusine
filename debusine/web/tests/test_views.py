@@ -10,6 +10,7 @@
 """Tests for the views."""
 import io
 import tarfile
+import textwrap
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import GeneratorType
@@ -1491,6 +1492,69 @@ class UserTokenDeleteViewTests(TestCase):
         )
 
         self.assertEqual(Token.objects.filter(pk=self.token.pk).count(), 1)
+
+
+class WorkRequestCreateViewTests(TestCase):
+    """Tests for WorkRequestCreateView."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Initialize class data."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpass"
+        )
+
+    def test_create_work_request_permission_denied(self):
+        """A non-authenticated request cannot get the form (or post)."""
+        for method in [self.client.get, self.client.post]:
+            with self.subTest(method):
+                response = method(reverse("work_requests:create"))
+                self.assertContains(
+                    response,
+                    "You need to be authenticated to create a Work Request",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+    def test_create_work_request(self):
+        """Post to "work_requests:create" to create a work request."""
+        self.client.force_login(self.user)
+        workspace = Workspace.objects.first()
+        name = "sbuild"
+        task_data_yaml = textwrap.dedent(
+            """
+        build_components:
+        - any
+        - all
+        distribution: stable
+        host_architecture: amd64
+        input:
+          source_package_url: http://deb.debian.org/debian/pool/main/h/hello-traditional/hello-traditional_2.10-6.dsc
+        """  # noqa: E501
+        )
+
+        self.assertEqual(WorkRequest.objects.count(), 0)
+
+        response = self.client.post(
+            reverse("work_requests:create"),
+            {
+                "workspace": workspace.id,
+                "task_name": name,
+                "task_data_yaml": task_data_yaml,
+            },
+        )
+
+        # The work request got created
+        work_request = WorkRequest.objects.first()
+        self.assertIsNotNone(work_request.id)
+
+        # and has the user assigned
+        self.assertEqual(work_request.created_by, self.user)
+
+        # the browser got redirected to the work_requests:detail
+        self.assertRedirects(
+            response,
+            reverse("work_requests:detail", kwargs={"pk": work_request.id}),
+        )
 
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'

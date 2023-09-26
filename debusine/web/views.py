@@ -50,7 +50,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
 )
 from debusine.utils import parse_range_header
-from debusine.web.forms import TokenForm
+from debusine.web.forms import TokenForm, WorkRequestForm
 
 
 class HomepageView(TemplateView):
@@ -557,3 +557,26 @@ class UserTokenDeleteView(ValidatePermissionsMixin, DeleteView):
     def get_queryset(self):
         """Only include tokens for the current user."""
         return super().get_queryset().filter(user=self.request.user)
+
+
+class WorkRequestCreateView(ValidatePermissionsMixin, CreateView):
+    """Form view for creating a work request."""
+
+    model = WorkRequest
+    template_name = "web/work_request-create.html"
+    form_class = WorkRequestForm
+
+    permission_denied_message = [
+        "You need to be authenticated to create a Work Request"
+    ]
+    permission_classes = [IsUserAuthenticated]
+
+    def get_form_kwargs(self) -> dict:
+        """Extend the default kwarg arguments: add "user"."""
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_success_url(self):
+        """Redirect to work_requests:detail for the created WorkRequest."""
+        return reverse("work_requests:detail", kwargs={"pk": self.object.id})
