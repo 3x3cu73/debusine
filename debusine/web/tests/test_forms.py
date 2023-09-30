@@ -12,13 +12,23 @@ import textwrap
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.utils.datastructures import MultiValueDict
 
 import yaml
 
-from debusine.db.models import Token, Workspace
+from debusine.db.models import Artifact, Token, Workspace
+from debusine.db.tests.test_models import FileHelpersMixin
 from debusine.tasks import Task
-from debusine.web.forms import BootstrapMixin, TokenForm, WorkRequestForm
+from debusine.test import TestHelpersMixin
+from debusine.web.forms import (
+    ArtifactForm,
+    BootstrapMixin,
+    TokenForm,
+    WorkRequestForm,
+    WorkspaceChoiceField,
+)
 
 
 class BootstrapMixinForm(BootstrapMixin, forms.Form):
@@ -36,9 +46,10 @@ class BootstrapMixinForm(BootstrapMixin, forms.Form):
     date_field = forms.DateField(
         widget=forms.DateInput(attrs={"class": existing_class})
     )
+    file_field = forms.FileField()
 
 
-class BootstrapMixinTestCase(TestCase):
+class BootstrapMixinTests(TestCase):
     """Tests for BootstrapMixin."""
 
     @classmethod
@@ -80,6 +91,13 @@ class BootstrapMixinTestCase(TestCase):
             f"{BootstrapMixinForm.existing_class} form-select",
         )
 
+    def test_filefield_bootstrap_class(self):
+        """FileField has the correct Bootstrap class."""  # noqa: D403
+        file_widget_class = self.form.fields["file_field"].widget.attrs.get(
+            "class"
+        )
+        self.assertEqual(file_widget_class, "form-control")
+
     def test_datefield_retain_existing_class(self):
         """Test DateField retains its original class."""  # noqa: D403
         date_widget_class = self.form.fields['date_field'].widget.attrs.get(
@@ -90,7 +108,7 @@ class BootstrapMixinTestCase(TestCase):
         )
 
 
-class TokenFormTest(TestCase):
+class TokenFormTests(TestCase):
     """Tests for TokenForm."""
 
     @classmethod
@@ -163,7 +181,7 @@ class WorkRequestFormTests(TestCase):
     def test_form_save_no_commit(self):
         """Save method is called without commiting to the DB."""
         task_name = "sbuild"
-        task_data_yaml = textwrap.dedent(
+        task_data = textwrap.dedent(
             """
         build_components:
         - any
@@ -179,7 +197,7 @@ class WorkRequestFormTests(TestCase):
             {
                 "workspace": self.workspace,
                 "task_name": task_name,
-                "task_data_yaml": task_data_yaml,
+                "task_data": task_data,
             },
             user=self.user,
         )
@@ -190,7 +208,7 @@ class WorkRequestFormTests(TestCase):
         self.assertEqual(work_request.workspace, self.workspace)
         self.assertEqual(work_request.created_by, self.user)
         self.assertEqual(work_request.task_name, task_name)
-        self.assertEqual(work_request.task_data, yaml.safe_load(task_data_yaml))
+        self.assertEqual(work_request.task_data, yaml.safe_load(task_data))
         self.assertIsNone(work_request.id)
 
     def test_form_save_invalid_yaml(self):
@@ -198,29 +216,29 @@ class WorkRequestFormTests(TestCase):
         form = WorkRequestForm(
             {
                 "workspace": self.workspace,
-                "task_name": "sbuild",
-                "task_data_yaml": ":",
+                "task_data": "sbuild",
+                "data_yaml": ":",
             },
             user=self.user,
         )
 
         with self.assertRaises(ValueError):
-            # The WorkRequest could not be created: task_data_yaml is invalid
+            # The WorkRequest could not be created: data_yaml is invalid
             form.save(commit=False)
 
-    def test_clean_task_data_yaml_raise_validation_error(self):
+    def test_clean_data_yaml_raise_validation_error(self):
         """Raise forms.ValidationError: invalid data."""
-        form = WorkRequestForm({"task_data_yaml": ":"}, user=self.user)
+        form = WorkRequestForm({"task_data": ":"}, user=self.user)
 
         self.assertFalse(form.is_valid())
-        self.assertRegex(form.errors["task_data_yaml"][0], "^Invalid YAML")
+        self.assertRegex(form.errors["task_data"][0], "^Invalid YAML")
 
-    def test_clean_task_data_yaml_return_dictionary(self):
-        """clean_task_data_yaml return parsed YAML in a dictionary."""
+    def test_clean_data_yaml_return_dictionary(self):
+        """clean_data_yaml return parsed YAML in a dictionary."""
         task_data = {"a": "b"}
         form = WorkRequestForm(
             {
-                "task_data_yaml": yaml.safe_dump(task_data),
+                "task_data": yaml.safe_dump(task_data),
                 "task_name": "sbuild",
             },
             user=self.user,
@@ -228,41 +246,26 @@ class WorkRequestFormTests(TestCase):
 
         form.is_valid()
 
-        self.assertNotIn("task_data_yaml", form.errors)
+        self.assertNotIn("task_data", form.errors)
 
-        self.assertEqual(form.cleaned_data["task_data_yaml"], task_data)
+        self.assertEqual(form.cleaned_data["task_data"], task_data)
 
     def test_clean_task_data_return_empty_dictionary(self):
-        """clean_task_data_yaml return empty dictionary."""
+        """clean_data_yaml return empty dictionary."""
         task_data = ""
-        form = WorkRequestForm({"task_data_yaml": task_data}, user=self.user)
+        form = WorkRequestForm({"task_data": task_data}, user=self.user)
 
         form.is_valid()
-        self.assertEqual(form.cleaned_data["task_data_yaml"], {})
+        self.assertEqual(form.cleaned_data["task_data"], {})
 
-    def test_workspace_field_queryset_ordering(self):
-        """The field "workspace" is ordered by name."""
-        form = WorkRequestForm(user=self.user)
+    def test_form_use_workspace_choice_field(self):
+        """
+        Workspace field is of instance WorkspaceChoiceField.
 
-        self.assertEqual(
-            form.fields["workspace"].queryset.query.order_by, ("name",)
-        )
-
-    def test_workspace_label(self):
-        """The field "workspace" has the name as labels."""
-        form = WorkRequestForm(user=self.user)
-
-        labels = [
-            label for value, label in form.fields["workspace"].widget.choices
-        ]
-
-        self.assertEqual(
-            labels,
-            [
-                form.fields["workspace"].empty_label,
-                Workspace.objects.first().name,
-            ],
-        )
+        Sorting, label, etc. are tested in WorkspaceChoiceFieldTests.
+        """
+        form = ArtifactForm(user=self.user)
+        self.assertIsInstance(form.fields["workspace"], WorkspaceChoiceField)
 
     def test_task_name(self):
         """The field "task_name" is a choice field with the expected names."""
@@ -272,4 +275,178 @@ class WorkRequestFormTests(TestCase):
 
         self.assertEqual(
             list(form.fields["task_name"].widget.choices), task_names
+        )
+
+
+class ArtifactFormTests(FileHelpersMixin, TestCase):
+    """Tests for ArtifactForm."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Initialize test objects."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpass"
+        )
+        cls.form_data = {
+            "category": "test",
+            "workspace": Workspace.objects.first(),
+        }
+
+    def test_form_initialization(self):
+        """Form initialization set form.user."""
+        form = ArtifactForm(user=self.user)
+        self.assertEqual(form.user, self.user)
+
+    def test_form_save_set_created_by(self):
+        """Form save(commit=False) set created_by."""
+        form = ArtifactForm(data=self.form_data, user=self.user)
+        form.is_valid()
+        instance = form.save(commit=False)
+
+        self.assertEqual(instance.created_by, self.user)
+
+    def test_form_save_commit(self):
+        """Form save(commit=True) set created_by and saves into the DB."""
+        category = "Test category"
+        workspace = Workspace.objects.first()
+        files = [
+            SimpleUploadedFile("file1.txt", b"contents1"),
+            SimpleUploadedFile("file2.txt", b"contents2"),
+        ]
+        form_data = {
+            "data": {
+                "category": category,
+                "workspace": workspace.id,
+                "data": {"a": "b"},
+            },
+            "files": MultiValueDict({"files": files}),
+        }
+
+        form = ArtifactForm(**form_data, user=self.user)
+
+        self.assertTrue(form.is_valid())
+
+        artifact = form.save(commit=True)
+
+        self.assertEqual(Artifact.objects.get(id=artifact.id), artifact)
+
+        self.assertEqual(artifact.category, category)
+        self.assertEqual(artifact.workspace, workspace)
+
+        self.assertEqual(artifact.fileinartifact_set.count(), len(files))
+
+        file_store = workspace.default_file_store.get_backend_object()
+
+        for file_in_artifact, file_uploaded in zip(
+            artifact.fileinartifact_set.order_by("id"), files
+        ):
+            self.assertEqual(file_in_artifact.path, file_uploaded.name)
+
+            with file_store.get_stream(file_in_artifact.file) as file:
+                file_uploaded.file.seek(0)
+                content = file_uploaded.file.read()
+
+                self.assertEqual(file.read(), content)
+
+    def test_form_save_no_commit(self):
+        """Form save(commit=False): not saved to the DB."""
+        workspace = Workspace.objects.first()
+        form_data = {
+            "data": {
+                "category": "test_category",
+                "workspace": workspace.id,
+                "data": {"a": "b"},
+            },
+            "files": {"files": SimpleUploadedFile("file.txt", b"content.txt")},
+        }
+
+        form = ArtifactForm(**form_data, user=self.user)
+
+        self.assertTrue(form.is_valid())
+
+        artifact = form.save(commit=False)
+
+        # Returned artifact is not saved
+        self.assertIsNone(artifact.id)
+
+        # Nothing is saved
+        self.assertEqual(Artifact.objects.count(), 0)
+
+    def test_form_use_workspace_choice_field(self):
+        """
+        Workspace field is of instance WorkspaceChoiceField.
+
+        Sorting, label, etc. are tested in WorkspaceChoiceFieldTests.
+        """
+        form = ArtifactForm(user=self.user)
+        self.assertIsInstance(form.fields["workspace"], WorkspaceChoiceField)
+
+
+class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
+    """Tests for WorkspaceChoiceField."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Initialize test objects."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpass"
+        )
+
+    def test_label(self):
+        """The label is the workspace name."""
+        workspace_choice_field = WorkspaceChoiceField(user=self.user)
+
+        labels = [
+            label for value, label in workspace_choice_field.widget.choices
+        ]
+
+        self.assertEqual(
+            labels,
+            [
+                workspace_choice_field.empty_label,
+                Workspace.objects.first().name,
+            ],
+        )
+
+    def test_order_by(self):
+        """The field's queryset is ordered by name."""
+        workspace_choice_field = WorkspaceChoiceField(user=None)
+
+        self.assertEqual(
+            workspace_choice_field.queryset.query.order_by, ("name",)
+        )
+
+    def test_choices_no_user(self):
+        """Choices for if no user: only the public workspaces."""
+        default_workspace = Workspace.objects.first()
+        default_workspace.public = False
+        default_workspace.save()
+
+        workspace = self.create_workspace(name="It is public", public=True)
+
+        workspace_choice_field = WorkspaceChoiceField(user=None)
+
+        # Blank choice and public workspace
+        self.assertEqual(
+            list(workspace_choice_field.choices),
+            [
+                ("", workspace_choice_field.empty_label),
+                (workspace.id, workspace.name),
+            ],
+        )
+
+    def test_choices_with_user(self):
+        """Private workspace included in the choices: user has access."""
+        workspace = Workspace.objects.first()
+        workspace.public = False
+        workspace.save()
+
+        workspace_choice_field = WorkspaceChoiceField(user=self.user)
+
+        self.assertEqual(
+            list(workspace_choice_field.choices),
+            [
+                ("", workspace_choice_field.empty_label),
+                (workspace.pk, workspace.name),
+            ],
         )

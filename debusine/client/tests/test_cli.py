@@ -914,7 +914,7 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
             id=work_request_id
         )
 
-        serialized_data = yaml.dump(data)
+        serialized_data = yaml.safe_dump(data)
 
         if use_stdin:
             mocked_sys_stdin_read = self.patch_sys_stdin_read()

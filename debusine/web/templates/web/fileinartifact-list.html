@@ -21,6 +21,7 @@
             <a href="{% url "work_requests:detail" pk=artifact.created_by_work_request %}">{{ artifact.created_by_work_request }}</a>{% else %}
             -{% endif %}</li>
         <li>Created by user: {{ artifact.created_by | default:"-" }}</li>
+        <li>Data: <pre><code>{{ data_yaml }}</code></pre></li>
     </ul>
     {% if object_list %}
         <table class="table table-sm">
@@ -35,7 +36,7 @@
             {% for fileinartifact in object_list %}
                 <tr>
                     <td>
-                        <a href="{% url "download_artifacts:path" artifact_id=artifact.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
+                        <a href="{% url "artifacts:detail-path" artifact_id=artifact.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
                     </td>
                     <td>
                         {{ fileinartifact.size }}

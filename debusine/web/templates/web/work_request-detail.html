@@ -13,8 +13,8 @@
         <li>Artifacts:
             <ul>
                 {% for artifact in artifacts %}
-                    <li>Id: <a href="{% url "download_artifacts:artifact" artifact_id=artifact.id %}">{{ artifact.id }}</a>
-                        (<a href="{% url "download_artifacts:artifact" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
+                    <li>Id: <a href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.id }}</a>
+                        (<a href="{% url "artifacts:detail" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
                         Category: {{ artifact.category }}</li>
                 {% endfor %}
             </ul>
@@ -27,6 +27,6 @@
             N/A
         {% endif %}
         </li>
-        <li>Task data: <pre>{{ task_data }}</pre></li>
+        <li>Task data: <pre><code>{{ task_data }}</code></pre></li>
     </ul>
 {% endblock %}

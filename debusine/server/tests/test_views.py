@@ -925,9 +925,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         artifact: Artifact, hostname: str
     ) -> dict[str, any]:
         """Return dict: server return to the client."""
-        path = reverse(
-            "download_artifacts:artifact", kwargs={"artifact_id": artifact.id}
-        )
+        path = reverse("artifacts:detail", kwargs={"artifact_id": artifact.id})
         download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
 
         serialized = ArtifactSerializerResponse(artifact).data

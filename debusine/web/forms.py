@@ -8,12 +8,62 @@
 # contained in the LICENSE file.
 
 """debusine Web forms."""
-from django.forms import CharField, ChoiceField, ModelForm, Textarea, forms
+import functools
+import shutil
+import tempfile
+from pathlib import Path
+
+from django.db import transaction
+from django.forms import (
+    CharField,
+    ChoiceField,
+    ClearableFileInput,
+    Field,
+    FileField,
+    ModelChoiceField,
+    ModelForm,
+    Textarea,
+    forms,
+)
 
 import yaml
 
-from debusine.db.models import Token, WorkRequest, Workspace
+from debusine.db.models import (
+    Artifact,
+    File,
+    FileInArtifact,
+    Token,
+    WorkRequest,
+    Workspace,
+)
 from debusine.tasks import Task
+
+
+class DictWithCallback(dict):
+    r"""
+    Dictionary that when setting a value it calls a method to process it.
+
+    Usage: d = DictWithCallback(callback, \*dict_args, \*\*dict_kwargs)
+
+    when doing:
+    d["key"] = value
+
+    Before setting the value it calls "callback" which can change, in place,
+    the value. Then sets the value to the dictionary.
+
+    When accessing the value (d["key"]) it return the value as it was modified
+    by the callback.
+    """
+
+    def __init__(self, callback, *args, **kwargs):
+        """Create the object."""
+        self._callback = callback
+        super().__init__(*args, **kwargs)
+
+    def __setitem__(self, key, value):
+        """Call self._callback(value) and set the value."""
+        self._callback(value)
+        super().__setitem__(key, value)
 
 
 class BootstrapMixin:
@@ -26,23 +76,33 @@ class BootstrapMixin:
     def __init__(self, *args, **kwargs):
         """Initialize the mixin."""
         super().__init__(*args, **kwargs)
-        self._adjust_bootstrap_classes()
 
-    def _adjust_bootstrap_classes(self):
+        self._adjust_bootstrap_classes_all_fields()
+
+        self.fields = DictWithCallback(
+            self._adjust_bootstrap_class_for_field, self.fields
+        )
+
+    @staticmethod
+    def _adjust_bootstrap_class_for_field(field: Field):
+        """Adjust the CSS class for a field."""
+        existing_class = field.widget.attrs.get("class", "")
+        bootstrap_class = None
+
+        if isinstance(field, ChoiceField):
+            bootstrap_class = "form-select"
+        elif isinstance(field, (CharField, FileField)):
+            bootstrap_class = "form-control"
+
+        if bootstrap_class and bootstrap_class not in existing_class.split():
+            field.widget.attrs[
+                "class"
+            ] = f"{existing_class} {bootstrap_class}".strip()
+
+    def _adjust_bootstrap_classes_all_fields(self):
         """Adjust the CSS classes of form fields to be Bootstrap-compatible."""
-        for field_name, field in self.fields.items():
-            existing_class = field.widget.attrs.get("class", "")
-            bootstrap_class = None
-
-            if isinstance(field, ChoiceField):
-                bootstrap_class = "form-select"
-            elif isinstance(field, CharField):
-                bootstrap_class = "form-control"
-
-            if bootstrap_class:
-                field.widget.attrs[
-                    "class"
-                ] = f"{existing_class} {bootstrap_class}".strip()
+        for field in self.fields.values():
+            self._adjust_bootstrap_class_for_field(field)
 
 
 class TokenForm(BootstrapMixin, ModelForm):
@@ -77,40 +137,82 @@ class TokenForm(BootstrapMixin, ModelForm):
         }
 
 
-class WorkRequestForm(BootstrapMixin, ModelForm):
-    """Form for creating a Work Request."""
+class WorkspaceChoiceField(ModelChoiceField):
+    """ChoiceField for the workspaces: set the label and order by name."""
 
-    task_data_yaml = CharField(widget=Textarea, required=False)
-    task_name = ChoiceField(
-        choices=lambda: [[name, name] for name in sorted(Task.task_names())]
-    )
+    def __init__(self, user, *args, **kwargs):
+        """Set the queryset."""
+        kwargs["queryset"] = Workspace.objects.order_by("name")
 
-    def __init__(self, *args, **kwargs):
-        """Initialize WorkRequestForm."""
-        self.user = kwargs.pop("user")
+        if user is None:
+            # Non-authenticated users can list only public workspaces
+            kwargs["queryset"] = kwargs["queryset"].filter(public=True)
 
         super().__init__(*args, **kwargs)
 
-        self.fields["workspace"].queryset = Workspace.objects.all().order_by(
-            "name"
-        )
-        self.fields["workspace"].label_from_instance = lambda obj: obj.name
+    def label_from_instance(self, workspace: Workspace) -> str:
+        """Return name of the workspace."""
+        return workspace.name
 
-    def clean_task_data_yaml(self) -> dict:
-        """Convert YAML input to JSON."""
-        task_data_yaml = self.cleaned_data.get("task_data_yaml")
+
+class YamlMixin:
+    """
+    Mixin that that handles fields and validate/convert from YAML to a dict.
+
+    Usage:
+    In the class inheriting from YamlMixin:
+
+    yaml_fields = ["task_data", "some_other_field"]
+    """
+
+    def __init__(self, *args, **kwargs):
+        """For each self.yaml_fields: create the CharField."""
+        super().__init__(*args, **kwargs)
+
+        for name in self.yaml_fields:
+            self.fields[name] = CharField(widget=Textarea, required=False)
+
+            # This might need to change if it's possible to edit
+            # a form loading data from the database
+            self.fields[name].value = ""
+
+            self.__setattr__(
+                f"clean_{name}", functools.partial(self._clean_data_yaml, name)
+            )
+
+    def _clean_data_yaml(self, field_name: str) -> dict:
+        """Return dictionary representing the YAML input."""
+        data_yaml = self.cleaned_data[field_name]
 
         try:
-            task_data = yaml.safe_load(task_data_yaml)
+            task_data = yaml.safe_load(data_yaml)
         except yaml.YAMLError as exc:
             raise forms.ValidationError(f"Invalid YAML: {exc}")
 
         return {} if task_data is None else task_data
 
+
+class WorkRequestForm(YamlMixin, BootstrapMixin, ModelForm):
+    """Form for creating a Work Request."""
+
+    yaml_fields = ["task_data"]
+
+    def __init__(self, *args, **kwargs):
+        """Initialize WorkRequestForm."""
+        self.user = kwargs.pop("user")
+
+        # self.field_order = ["workspace", "task_name", "data"]
+
+        super().__init__(*args, **kwargs)
+
+        self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
+        self.fields["task_name"] = ChoiceField(
+            choices=lambda: [[name, name] for name in sorted(Task.task_names())]
+        )
+
     def save(self, commit=True):
         """Save the work request."""
         instance = super().save(commit=False)
-        instance.task_data = self.cleaned_data["task_data_yaml"]
         instance.created_by = self.user
 
         if commit:
@@ -120,4 +222,84 @@ class WorkRequestForm(BootstrapMixin, ModelForm):
 
     class Meta:
         model = WorkRequest
-        fields = ["workspace", "task_name", "task_data_yaml"]
+        fields = ["workspace", "task_name", "task_data"]
+
+
+class MultipleFileInput(ClearableFileInput):
+    """ClearableFileInput allowing to select multiple files."""
+
+    allow_multiple_selected = True
+
+
+class MultipleFileField(FileField):
+    """
+    FileField using the widget MultipleFileInput.
+
+    Implementation as suggested by Django documentation:
+    https://docs.djangoproject.com/en/4.2/topics/http/file-uploads/#uploading-multiple-files
+    """
+
+    def __init__(self, *args, **kwargs):
+        """Initialize object: use MultipleFileInput() as a widget."""
+        kwargs.setdefault("widget", MultipleFileInput())
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        """Call super().clean() for each file."""  # noqa: D402
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            result = [single_file_clean(d, initial) for d in data]
+        else:
+            result = single_file_clean(data, initial)
+        return result
+
+
+class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
+    """Form for creating artifacts."""
+
+    files = MultipleFileField()
+
+    yaml_fields = ["data"]
+
+    def __init__(self, *args, **kwargs):
+        """Initialize object."""
+        self.user = kwargs.pop("user")
+
+        super().__init__(*args, **kwargs)
+
+        self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
+
+    @transaction.atomic
+    def save(self, commit=True):
+        """Create the artifact."""
+        instance = super().save(commit=False)
+        instance.created_by = self.user
+
+        if commit:
+            instance.save()
+
+            for file in self.cleaned_data["files"]:
+                # Write file to disk
+                uploading_file = tempfile.NamedTemporaryFile(prefix="")
+                shutil.copyfileobj(file.file, uploading_file)
+                uploading_file.flush()
+
+                # Add file to the store
+                file_obj = File.from_local_path(Path(uploading_file.name))
+
+                file_store = (
+                    instance.workspace.default_file_store.get_backend_object()
+                )
+                file_store.add_file(Path(uploading_file.name), fileobj=file_obj)
+
+                # Add file to the artifact
+                FileInArtifact.objects.create(
+                    artifact=instance, path=file.name, file=file_obj
+                )
+                instance.files.add(file_obj)
+
+        return instance
+
+    class Meta:
+        model = Artifact
+        fields = ["category", "workspace", "files", "data"]

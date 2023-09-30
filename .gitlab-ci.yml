@@ -78,6 +78,7 @@ unit-tests-bullseye:
   image: "debian:bullseye-backports"
   variables:
     RELEASE: "bullseye-backports"
+  allow_failure: true # uploading files need Django 3.2.19 backported
 
 unit-tests:
   <<: *unit-tests-shared
@@ -87,6 +88,7 @@ autopkgtest-bullseye:
   variables:
     RELEASE: "bullseye-backports"
     SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh --skip-test=debusine-doc-linkcheck'
+  allow_failure: true # uploading files need Django 3.2.19 backported
 
 pages:
   stage: deploy

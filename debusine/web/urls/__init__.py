@@ -26,8 +26,8 @@ urlpatterns = [
     path(
         "artifact/",
         include(
-            "debusine.web.urls.download_artifacts",
-            namespace="download_artifacts",
+            "debusine.web.urls.artifacts",
+            namespace="artifacts",
         ),
     ),
     path(

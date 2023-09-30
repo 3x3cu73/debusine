@@ -19,6 +19,7 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -39,6 +40,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.server.file_store.interface import FileStoreInterface
+from debusine.server.file_store.local import LocalFileStore
 from debusine.test import TestHelpersMixin
 from debusine.web.views import (
     DownloadPathView,
@@ -55,8 +57,17 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         "Not authenticated. Only public workspaces are listed."
     )
     list_your_tokens_url = reverse("user:token-list")
-    list_your_tokens_text = (
+    list_your_tokens_html = (
         f'<li><a href="{list_your_tokens_url}">List your tokens</a></li>'
+    )
+    create_work_request_url = reverse("work-requests:create")
+    create_work_request_html = (
+        f'<li><a href="{create_work_request_url}">Create work request</li>'
+    )
+
+    create_artifact_url = reverse("artifacts:create")
+    create_artifact_html = (
+        f'<li><a href="{create_artifact_url}">Create artifact</li>'
     )
 
     def test_slash(self):
@@ -76,14 +87,25 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
 
         login_url = reverse("accounts:login")
 
-        expected_text = (
-            f'<a href="{login_url}">Log in</a> to '
-            f'browse artifacts in private workspaces.'
+        expected_login_html = f'<a href="{login_url}">Log in</a>.'
+        self.assertContains(response, expected_login_html, html=True)
+
+        workspace_list_url = reverse("workspaces:list")
+        self.assertContains(
+            response,
+            f'<a href="{workspace_list_url}">List workspaces</a>',
+            html=True,
         )
 
-        self.assertContains(response, expected_text)
+        work_request_list_url = reverse("work-requests:list")
+        self.assertContains(
+            response,
+            f'<a href="{work_request_list_url}">List work requests</a>',
+            html=True,
+        )
 
-        self.assertNotContains(response, self.list_your_tokens_text, html=True)
+        self.assertNotContains(response, self.list_your_tokens_html, html=True)
+        self.assertNotContains(response, self.create_work_request_html)
 
         self.assertContains(response, self.no_workspaces_msg, html=True)
 
@@ -110,7 +132,8 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         )
         self.assertContains(response, expected_text, html=True)
 
-        self.assertContains(response, self.list_your_tokens_text, html=True)
+        self.assertContains(response, self.list_your_tokens_html, html=True)
+        self.assertNotContains(response, self.create_work_request_html)
 
         self.assertContains(
             response, f"No work requests created by {username}."
@@ -164,11 +187,7 @@ class LoginViewTests(TestCase):
             data={"username": username, "password": password},
         )
 
-        self.assertRedirects(
-            response,
-            reverse("homepage:homepage"),
-            status_code=status.HTTP_302_FOUND,
-        )
+        self.assertRedirects(response, reverse("homepage:homepage"))
         self.assertTrue(response.wsgi_request.user.is_authenticated)
 
 
@@ -237,7 +256,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         return self.client.get(
             reverse(
-                "download_artifacts:path",
+                "artifacts:detail-path",
                 kwargs={
                     "artifact_id": artifact_id,
                     "path": path_file,
@@ -280,7 +299,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         instead of using Content-Disposition filename.
         """
         url = reverse(
-            "download_artifacts:path",
+            "artifacts:detail-path",
             kwargs={"artifact_id": 10, "path": "package.deb"},
         )
         self.assertFalse(url.endswith("/"))
@@ -322,7 +341,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         response = self.client.get(
             reverse(
-                "download_artifacts:artifact",
+                "artifacts:detail",
                 kwargs={
                     "artifact_id": self.artifact.id,
                 },
@@ -481,10 +500,10 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
     ) -> Response:
         """Request to download an artifact_id."""
         reverse_kwargs = {"artifact_id": artifact_id}
-        viewname = "download_artifacts:artifact"
+        viewname = "artifacts:detail"
 
         if subdirectory is not None:
-            viewname = "download_artifacts:path"
+            viewname = "artifacts:detail-path"
             reverse_kwargs["path"] = subdirectory
 
         if archive is not None:
@@ -604,7 +623,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             self.assertContains(
                 response,
                 reverse(
-                    "download_artifacts:path",
+                    "artifacts:detail-path",
                     kwargs={
                         "artifact_id": artifact.id,
                         "path": fileinartifact.path,
@@ -651,9 +670,15 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
 
+        self.assertContains(
+            response,
+            f"<li>Data: <pre><code>{artifact.data}</code></pre></li>",
+            html=True,
+        )
+
         url_download_artifact = (
             reverse(
-                "download_artifacts:artifact",
+                "artifacts:detail",
                 kwargs={"artifact_id": artifact.id},
             )
             + "?archive=tar.gz"
@@ -721,7 +746,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         url_download_subdirectory = reverse(
-            "download_artifacts:path",
+            "artifacts:detail-path",
             kwargs={
                 "artifact_id": artifact.id,
                 "path": subdirectory,
@@ -1097,7 +1122,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             created_by_work_request=work_request
         ):
             artifact_url = reverse(
-                "download_artifacts:artifact",
+                "artifacts:detail",
                 kwargs={"artifact_id": artifact.id},
             )
 
@@ -1131,7 +1156,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         task_data_fmt = yaml.safe_dump(task_data)
         self.assertContains(
             response,
-            f"<li>Task data:<pre>{task_data_fmt}</pre></li>",
+            f"<li>Task data:<pre><code>{task_data_fmt}</code></pre></li>",
             html=True,
         )
 
@@ -1555,6 +1580,103 @@ class WorkRequestCreateViewTests(TestCase):
             response,
             reverse("work_requests:detail", kwargs={"pk": work_request.id}),
         )
+
+
+class CreateArtifactViewTests(TestCase):
+    """Tests for CreateArtifactView."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up test data."""
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpassword"
+        )
+
+    def verify_create_artifact_with_files(
+        self, files: list[SimpleUploadedFile]
+    ):
+        """
+        Test CreateArtifactView via POST to downloads_artifact:create.
+
+        Post the files to create an artifact and verify the created artifact
+        and file upload.
+        """
+        self.client.force_login(self.user)
+
+        # Create a dummy file for testing
+        workspace = Workspace.objects.first()
+        category = "Test category"
+        data = {"key": "value"}
+
+        if len(files) == 1:
+            files_to_upload = files[0]
+        else:
+            files_to_upload = files
+
+        post_data = {
+            "category": category,
+            "workspace": workspace.id,
+            "files": files_to_upload,
+            "data": yaml.safe_dump(data),
+        }
+
+        response = self.client.post(reverse("artifacts:create"), post_data)
+
+        artifact = Artifact.objects.first()
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "artifacts:detail",
+                kwargs={"artifact_id": artifact.id},
+            ),
+        )
+
+        # Verify artifact
+        self.assertEqual(artifact.created_by, self.user)
+        self.assertEqual(artifact.workspace, workspace)
+        self.assertEqual(artifact.category, category)
+        self.assertEqual(artifact.data, data)
+
+        # Verify uploaded files
+        self.assertEqual(artifact.fileinartifact_set.count(), len(files))
+
+        local_file_store = LocalFileStore(workspace.default_file_store)
+
+        for file_in_artifact, file_to_upload in zip(
+            artifact.fileinartifact_set.all().order_by("id"), files
+        ):
+            with local_file_store.get_stream(file_in_artifact.file) as file:
+                file_to_upload.file.seek(0)
+                content = file_to_upload.file.read()
+                self.assertEqual(file.read(), content)
+                self.assertEqual(file_in_artifact.path, file_to_upload.name)
+
+            self.assertEqual(file_in_artifact.path, file_to_upload.name)
+
+    def test_create_artifact_one_file(self):
+        """Post to "user:artifact-create" to create an artifact: one file."""
+        file = SimpleUploadedFile("testfile.txt", b"some_file_content")
+        self.verify_create_artifact_with_files([file])
+
+    def test_create_artifact_two_files(self):
+        """Post to "user:artifact-create" to create an artifact: two files."""
+        files = [
+            SimpleUploadedFile("testfile.txt", b"some_file_content"),
+            SimpleUploadedFile("testfile2.txt", b"another_file_content"),
+        ]
+        self.verify_create_artifact_with_files(files)
+
+    def test_create_work_request_permission_denied(self):
+        """A non-authenticated request cannot get the form (or post)."""
+        for method in [self.client.get, self.client.post]:
+            with self.subTest(method):
+                response = method(reverse("artifacts:create"))
+                self.assertContains(
+                    response,
+                    "You need to be authenticated to create an Artifact",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
 
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'

@@ -11,14 +11,16 @@
         </p>
     {% else %}
         <p>
-            <a href="{% url "accounts:login" %}">Log in</a> to browse artifacts in private workspaces.
+            <a href="{% url "accounts:login" %}">Log in</a>.
         </p>
     {% endif %}
     <ul>
-        <li><a href="{% url "workspaces:list" %}">List of workspaces</a></li>
-        <li><a href="{% url "work-requests:list" %}">List of work requests</a>
+        <li><a href="{% url "workspaces:list" %}">List workspaces</a></li>
+        <li><a href="{% url "work-requests:list" %}">List work requests</a>
             {% if user.is_authenticated %}
                 <li><a href="{% url "user:token-list" %}">List your tokens</a></li>
+                <li><a href="{% url "artifacts:create" %}">Create artifact</a></li>
+                <li><a href="{% url "work-requests:create" %}">Create work request</a></li>
             {% endif %}
     </ul>
     {% if user.is_authenticated %}

@@ -24,7 +24,7 @@ class UtilsTest(TestCase):
     """Tests for functions in the utils module."""
 
     def test_data_generator(self):
-        """Test utils.generate_data: assert type and properties of the data."""
+        """Test utils.data_generator: assert type and properties of the data."""
         size = 100
 
         data_generator = utils.data_generator(size)

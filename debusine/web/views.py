@@ -50,7 +50,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
 )
 from debusine.utils import parse_range_header
-from debusine.web.forms import TokenForm, WorkRequestForm
+from debusine.web.forms import ArtifactForm, TokenForm, WorkRequestForm
 
 
 class HomepageView(TemplateView):
@@ -451,10 +451,11 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
         context["artifact"] = self._artifact
         context["hash_algorithm"] = File.current_hash_algorithm
         context["subdirectory"] = self._subdirectory
+        context["data_yaml"] = yaml.safe_dump(self._artifact.data)
 
         context["download_artifact_tar_gz_url"] = (
             reverse(
-                "download_artifacts:artifact",
+                "artifacts:detail",
                 kwargs={"artifact_id": self._artifact.id},
             )
             + "?archive=tar.gz"
@@ -463,7 +464,7 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
         if self._subdirectory is not None:
             context["download_directory_tar_gz_url"] = (
                 reverse(
-                    "download_artifacts:path",
+                    "artifacts:detail-path",
                     kwargs={
                         "artifact_id": self._artifact.id,
                         "path": self._subdirectory.rstrip("/"),
@@ -566,9 +567,9 @@ class WorkRequestCreateView(ValidatePermissionsMixin, CreateView):
     template_name = "web/work_request-create.html"
     form_class = WorkRequestForm
 
-    permission_denied_message = [
+    permission_denied_message = (
         "You need to be authenticated to create a Work Request"
-    ]
+    )
     permission_classes = [IsUserAuthenticated]
 
     def get_form_kwargs(self) -> dict:
@@ -580,3 +581,28 @@ class WorkRequestCreateView(ValidatePermissionsMixin, CreateView):
     def get_success_url(self):
         """Redirect to work_requests:detail for the created WorkRequest."""
         return reverse("work_requests:detail", kwargs={"pk": self.object.id})
+
+
+class CreateArtifactView(ValidatePermissionsMixin, CreateView):
+    """View to create an artifact (uploading files)."""
+
+    template_name = "web/artifact-create.html"
+    form_class = ArtifactForm
+
+    permission_denied_message = (
+        "You need to be authenticated to create an Artifact"
+    )
+    permission_classes = [IsUserAuthenticated]
+
+    def get_form_kwargs(self) -> dict:
+        """Extend the default kwarg arguments: add "user"."""
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_success_url(self):
+        """Redirect to the view to see the created artifact."""
+        return reverse(
+            "artifacts:detail",
+            kwargs={"artifact_id": self.object.id},
+        )

@@ -231,7 +231,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer):
         """Return URL to download the artifact (without the archive format)."""
         return request.build_absolute_uri(
             reverse(
-                "download_artifacts:artifact",
+                "artifacts:detail",
                 kwargs={"artifact_id": artifact_id},
             )
         )
