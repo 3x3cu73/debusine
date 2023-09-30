@@ -17,7 +17,6 @@ import tempfile
 from typing import Optional
 
 from debusine.db.models import Artifact
-from debusine.server.file_store.local import LocalFileStore
 
 
 class TarArtifact:
@@ -49,8 +48,8 @@ class TarArtifact:
         self._block_size = os.stat(tar_file).st_blksize
         self._bytes_deleted = 0
 
-        self._local_file_store = LocalFileStore(
-            self._artifact.workspace.default_file_store
+        self._file_store = (
+            self._artifact.workspace.default_file_store.get_backend_object()
         )
 
     @staticmethod
@@ -107,7 +106,7 @@ class TarArtifact:
             # No data read and there are new files to add
             path, fileobj = self._files.popitem()
 
-            with self._local_file_store.get_stream(fileobj) as file:
+            with self._file_store.get_stream(fileobj) as file:
                 tarinfo = tarfile.TarInfo(path)
                 tarinfo.size = fileobj.size
                 tarinfo.mtime = self._artifact.created_at.timestamp()

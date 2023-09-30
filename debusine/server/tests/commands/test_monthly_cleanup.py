@@ -24,7 +24,6 @@ from debusine.db.models import (
     FileUpload,
 )
 from debusine.project import settings
-from debusine.server.file_store.local import LocalFileStore
 from debusine.server.management.commands.monthly_cleanup import Command
 from debusine.server.tests.commands import call_command
 from debusine.test import TestHelpersMixin
@@ -99,8 +98,8 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
     def get_local_file_path(artifact: Artifact, path_in_artifact: str) -> Path:
         """Return the local file path for the path_in_artifact in Artifact."""
         fileobj = artifact.fileinartifact_set.get(path=path_in_artifact).file
-        local_file_store = LocalFileStore(file_store=FileStore.default())
-        return local_file_store.get_local_path(fileobj)
+        file_store = FileStore.default().get_backend_object()
+        return file_store.get_local_path(fileobj)
 
     def test_delete_file_in_disk_not_in_db(self):
         """

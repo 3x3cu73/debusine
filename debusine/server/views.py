@@ -48,7 +48,6 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.server.file_store.local import LocalFileStore
 from debusine.server.scheduler import schedule
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
@@ -737,10 +736,10 @@ class UploadFileView(views.APIView):
                 status_code=status.HTTP_409_CONFLICT,
             )
 
-        local_file_store = LocalFileStore(
-            file_upload.file_in_artifact.artifact.workspace.default_file_store
-        )
-        local_file_store.add_file(file_path, fileobj=file_in_artifact.file)
+        workspace = file_in_artifact.artifact.workspace
+        file_store = workspace.default_file_store.get_backend_object()
+
+        file_store.add_file(file_path, fileobj=file_in_artifact.file)
 
         return Response(status=status.HTTP_201_CREATED)
 

@@ -50,7 +50,6 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.server.file_store.local import LocalFileStore
 from debusine.server.serializers import (
     ArtifactSerializerResponse,
     WorkRequestSerializer,
@@ -881,7 +880,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             artifact.files.all().count(), len(artifact_serialized["files"])
         )
 
-        file_store = LocalFileStore(file_store=FileStore.default())
+        file_store = FileStore.default().get_backend_object()
 
         # Assert that files have the correct size and hash_digest
         for path, file_data in artifact_serialized["files"].items():

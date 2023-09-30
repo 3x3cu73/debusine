@@ -37,7 +37,6 @@ from debusine.db.models import (
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
-from debusine.server.file_store.local import LocalFileStore
 from debusine.test.utils import data_generator
 
 
@@ -159,9 +158,7 @@ class _DatabaseHelpersMixin:
                 files_contents[path] = next(data_gen)
 
         if create_files:
-            local_file_store = LocalFileStore(
-                file_store=FileStore.objects.get(name="Default")
-            )
+            file_store = FileStore.default().get_backend_object()
 
             for path, data in files_contents.items():
                 if skip_add_files_in_store:
@@ -170,7 +167,7 @@ class _DatabaseHelpersMixin:
                         size=len(data),
                     )
                 else:
-                    fileobj = self.create_file_in_store(local_file_store, data)
+                    fileobj = self.create_file_in_store(file_store, data)
 
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=fileobj

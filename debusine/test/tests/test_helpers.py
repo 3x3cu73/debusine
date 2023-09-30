@@ -35,7 +35,6 @@ from debusine.db.models import (
     WorkRequest,
     default_workspace,
 )
-from debusine.server.file_store.local import LocalFileStore
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
@@ -283,16 +282,16 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_create_file_in_store(self):
         """create_file_in_store() returns a File and write contents to it."""
-        local_file_store = LocalFileStore(FileStore.default())
+        file_store = FileStore.default().get_backend_object()
         contents = b"some-test-data"
 
         fileobj = self.create_file_in_store(
-            local_file_store, contents, remove_file_from_store=False
+            file_store, contents, remove_file_from_store=False
         )
 
         self.assertIsInstance(fileobj.id, int)
         self.assertEqual(
-            local_file_store.get_local_path(fileobj).read_bytes(), contents
+            file_store.get_local_path(fileobj).read_bytes(), contents
         )
 
     def test_create_artifact_default_expire_date(self):
