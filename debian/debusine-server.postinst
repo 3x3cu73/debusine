@@ -32,7 +32,13 @@ case "$1" in
 	fi
 
 	# Collect the static files
-	runuser -u "$user" -- debusine-admin collectstatic -v 0 --no-input
+	# --clear has two advantages:
+	# - Ensure that if in Debusine a static file was deleted (or renamed)
+	#   it is deleted from the static target folder
+	# - If a new Debusine package is built but no new changelog entry is written
+	#   the files modified timestamp didn't change and were not copied. With --clear
+	#   all files are copied across
+	runuser -u "$user" -- debusine-admin collectstatic -v 0 --no-input --clear
 
 	# Apply the migrations only on package upgrade.
 	# If the package is being installed for first time: the documentation explains
