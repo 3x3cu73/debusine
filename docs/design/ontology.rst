@@ -14,8 +14,8 @@ structure of the associated files and key-value data. However, there must
 be some consistency and rules to be able to a make a meaningful use of the
 system.
 
-This document presents the various types that we use to manage a
-Debian-based distribution. For each type, we explain:
+This document presents the various categories that we use to manage a
+Debian-based distribution. For each category, we explain:
 
 * what associated files you can find
 * what key-value data you can expect
@@ -35,7 +35,7 @@ into ``debian:binary-packages`` artifact(s).
 
   * name: the name of the source package
   * version: the version of the source package
-  * type: the type of the source package
+  * category: the category of the source package
 
     * ``dpkg`` for a source package that can be extracted with ``dpkg-source -x`` on the ``.dsc`` file
 
@@ -45,8 +45,8 @@ into ``debian:binary-packages`` artifact(s).
   referenced in that file
 * Relationships: none
 
-Type ``debian:binary-packages``
-===============================
+Category ``debian:binary-packages``
+===================================
 
 This artifact represents the set of binary packages (``.deb`` files and
 similar) produced during the build of a source package for a given
@@ -76,12 +76,12 @@ architecture, listing only the binary packages for that architecture.
   * built-using: other ``debian:source-package`` (general case of Debian's
     ``Built-Using`` field)
 
-Type ``debian:source-upload``
-=============================
+Category ``debian:source-upload``
+=================================
 
 * Data:
 
-  * type: the type of the source upload
+  * category: the category of the source upload
 
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
@@ -97,12 +97,12 @@ Type ``debian:source-upload``
 
   * extends: one ``debian:source-package``
 
-Type ``debian:binary-upload``
-=============================
+Category ``debian:binary-upload``
+=================================
 
 * Data:
 
-  * type: the type of the binary upload
+  * category: the category of the binary upload
 
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
@@ -119,8 +119,8 @@ Type ``debian:binary-upload``
   * extends: one (or more) ``debian:binary-packages``
   * relates-to: one (or more) ``debian:binary-packages``
 
-Type ``debian:package-build-log``
-=================================
+Category ``debian:package-build-log``
+=====================================
 
 * Data:
 
@@ -140,8 +140,8 @@ Type ``debian:package-build-log``
   * relates-to: the corresponding ``debian:source-package`` (if built from a
     source package)
 
-Type ``debusine:work-request-debug-logs``
-=========================================
+Category ``debusine:work-request-debug-logs``
+=============================================
 
 * Files:
 
