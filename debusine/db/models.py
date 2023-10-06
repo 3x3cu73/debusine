@@ -775,6 +775,12 @@ class Artifact(models.Model):
         """
         return self.expire_at is not None and self.expire_at <= at
 
+    @staticmethod
+    def validate_expire_at(expire_at: datetime):
+        """Field expire_at must be in the future."""
+        if expire_at and expire_at <= timezone.now():
+            raise ValidationError("expire_at must be in the future")
+
     def __str__(self) -> str:
         """Return basic information of Artifact."""
         return (

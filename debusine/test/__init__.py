@@ -25,7 +25,7 @@ import requests
 
 import responses
 
-from debusine.client.local_artifact import deb822dict_to_dict
+from debusine.artifacts.local_artifact import deb822dict_to_dict
 from debusine.utils import calculate_hash
 
 

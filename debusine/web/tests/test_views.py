@@ -1605,7 +1605,7 @@ class CreateArtifactViewTests(TestCase):
 
         # Create a dummy file for testing
         workspace = Workspace.objects.first()
-        category = "Test category"
+        category = "debusine:work-request-debug-logs"
         data = {"key": "value"}
 
         if len(files) == 1:

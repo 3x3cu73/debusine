@@ -27,8 +27,8 @@ from typing import Any, BinaryIO, Optional, TextIO, Type, Union
 
 import jsonschema
 
+from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
-from debusine.client.local_artifact import WorkRequestDebugLogs
 
 
 class TaskConfigError(Exception):

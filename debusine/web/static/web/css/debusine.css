@@ -7,3 +7,7 @@
     color: grey;
     text-decoration: none; /* avoid link underline */
 }
+
+.errorlist {
+    color:red;
+}

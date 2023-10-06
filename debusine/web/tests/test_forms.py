@@ -8,16 +8,22 @@
 # contained in the LICENSE file.
 
 """Tests for the forms."""
+import datetime
 import textwrap
+from pathlib import Path
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
+
+import pydantic
 
 import yaml
 
+from debusine.artifacts import PackageBuildLog
 from debusine.db.models import Artifact, Token, Workspace
 from debusine.db.tests.test_models import FileHelpersMixin
 from debusine.tasks import Task
@@ -36,6 +42,10 @@ class BootstrapMixinForm(BootstrapMixin, forms.Form):
 
     existing_class = "class1"
     char_field = forms.CharField()
+    char_field_required = forms.CharField(required=True)
+    char_field_required_with_suffix = forms.CharField(
+        required=True, label_suffix="something"
+    )
     char_field_extra_class = forms.CharField(
         widget=forms.TextInput(attrs={"class": existing_class})
     )
@@ -43,10 +53,14 @@ class BootstrapMixinForm(BootstrapMixin, forms.Form):
     choice_field_extra_class = forms.ChoiceField(
         choices=[], widget=forms.Select(attrs={"class": existing_class})
     )
+    datetime_field = forms.DateTimeField(
+        widget=forms.DateTimeInput(attrs={"class": existing_class})
+    )
+    file_field = forms.FileField()
+
     date_field = forms.DateField(
         widget=forms.DateInput(attrs={"class": existing_class})
     )
-    file_field = forms.FileField()
 
 
 class BootstrapMixinTests(TestCase):
@@ -98,14 +112,40 @@ class BootstrapMixinTests(TestCase):
         )
         self.assertEqual(file_widget_class, "form-control")
 
-    def test_datefield_retain_existing_class(self):
+    def test_datetimefield_bootstrap_class(self):
         """Test DateField retains its original class."""  # noqa: D403
-        date_widget_class = self.form.fields['date_field'].widget.attrs.get(
+        date_widget_class = self.form.fields["datetime_field"].widget.attrs.get(
+            "class"
+        )
+        self.assertEqual(
+            date_widget_class,
+            f"{BootstrapMixinForm.existing_class} form-control",
+        )
+
+    def test_datefield_retain_existing_class(self):
+        """
+        Test DateField retains its original class.
+
+        DateField is not modified: nothing is added.
+        """  # noqa: D403
+        date_widget_class = self.form.fields["date_field"].widget.attrs.get(
             "class"
         )
         self.assertEqual(
             date_widget_class, f"{BootstrapMixinForm.existing_class}"
         )
+
+    def test_asterisk_set_if_required(self):
+        """Test asterisk is set if field is required."""
+        char_field_required = self.form.fields["char_field_required"]
+        self.assertEqual(char_field_required.label_suffix, " *")
+
+    def test_asterisk_added_if_required(self):
+        """Test asterisk is added if field is required."""
+        char_field_required = self.form.fields[
+            "char_field_required_with_suffix"
+        ]
+        self.assertEqual(char_field_required.label_suffix, "something *")
 
 
 class TokenFormTests(TestCase):
@@ -287,8 +327,9 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
+        cls.artifact_category = "debusine:work-request-debug-logs"
         cls.form_data = {
-            "category": "test",
+            "category": cls.artifact_category,
             "workspace": Workspace.objects.first(),
         }
 
@@ -307,19 +348,25 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
 
     def test_form_save_commit(self):
         """Form save(commit=True) set created_by and saves into the DB."""
-        category = "Test category"
+        category = self.artifact_category
         workspace = Workspace.objects.first()
-        files = [
-            SimpleUploadedFile("file1.txt", b"contents1"),
-            SimpleUploadedFile("file2.txt", b"contents2"),
-        ]
+
+        files_to_upload = {"file1.txt": b"contents1", "file2.txt": b"contents2"}
+
+        simple_uploaded_files = []
+        for name, contents in files_to_upload.items():
+            simple_uploaded_files.append(SimpleUploadedFile(name, contents))
+
+        tomorrow = timezone.now() + datetime.timedelta(days=1)
+
         form_data = {
             "data": {
                 "category": category,
                 "workspace": workspace.id,
                 "data": {"a": "b"},
+                "expire_at": tomorrow,
             },
-            "files": MultiValueDict({"files": files}),
+            "files": MultiValueDict({"files": simple_uploaded_files}),
         }
 
         form = ArtifactForm(**form_data, user=self.user)
@@ -333,31 +380,38 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         self.assertEqual(artifact.category, category)
         self.assertEqual(artifact.workspace, workspace)
 
-        self.assertEqual(artifact.fileinartifact_set.count(), len(files))
+        self.assertEqual(
+            artifact.fileinartifact_set.count(), len(files_to_upload)
+        )
+        self.assertEqual(artifact.expire_at, tomorrow)
 
         file_store = workspace.default_file_store.get_backend_object()
 
         for file_in_artifact, file_uploaded in zip(
-            artifact.fileinartifact_set.order_by("id"), files
+            artifact.fileinartifact_set.order_by("id"), files_to_upload
         ):
-            self.assertEqual(file_in_artifact.path, file_uploaded.name)
+            self.assertEqual(file_in_artifact.path, file_uploaded)
 
             with file_store.get_stream(file_in_artifact.file) as file:
-                file_uploaded.file.seek(0)
-                content = file_uploaded.file.read()
-
-                self.assertEqual(file.read(), content)
+                self.assertEqual(file.read(), files_to_upload[file_uploaded])
 
     def test_form_save_no_commit(self):
         """Form save(commit=False): not saved to the DB."""
         workspace = Workspace.objects.first()
+
+        files_to_upload = {"file1.txt": b"contents1", "file2.txt": b"contents2"}
+
+        simple_uploaded_files = []
+        for name, contents in files_to_upload.items():
+            simple_uploaded_files.append(SimpleUploadedFile(name, contents))
+
         form_data = {
             "data": {
-                "category": "test_category",
+                "category": self.artifact_category,
                 "workspace": workspace.id,
                 "data": {"a": "b"},
             },
-            "files": {"files": SimpleUploadedFile("file.txt", b"content.txt")},
+            "files": MultiValueDict({"files": simple_uploaded_files}),
         }
 
         form = ArtifactForm(**form_data, user=self.user)
@@ -380,6 +434,80 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         """
         form = ArtifactForm(user=self.user)
         self.assertIsInstance(form.fields["workspace"], WorkspaceChoiceField)
+
+    def test_form_expire_at_past_error(self):
+        """Field expire_at is in the past: return an error."""
+        yesterday = datetime.datetime.now() - datetime.timedelta(days=1)
+        form_data = {
+            "data": {
+                "category": self.artifact_category,
+                "workspace": Workspace.objects.first().id,
+                "data": {"a": "b"},
+                "expire_at": yesterday,
+            },
+            "files": {
+                "files": [SimpleUploadedFile("file.txt", b"content.txt")]
+            },
+        }
+
+        form = ArtifactForm(**form_data, user=self.user)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form.errors, {"expire_at": ["expire_at must be in the future"]}
+        )
+
+    def test_categories(self):
+        """Check expected category choices."""
+        form = ArtifactForm(user=self.user)
+        choices = []
+        for category in sorted(
+            [
+                "debian:binary-upload",
+                "debian:binary-packages",
+                "debusine:work-request-debug-logs",
+                "debian:package-build-log",
+            ]
+        ):
+            choices.append((category, category))
+
+        self.assertEqual(form.fields["category"].choices, choices)
+
+    def test_data_invalid(self):
+        """
+        User tries to create an Artifact with invalid data.
+
+        The data is YAML valid but the LocalArtifact does not validate.
+        LocalArtifact checks the data with the contents of the files.
+        """
+        category = "debian:package-build-log"
+        data = {}
+        file_name = "build.txt"
+
+        # Try to create a PackageBuildLog. The file should end in .build
+        # but it ends in .txt: invalid.
+        form_data = {
+            "data": {
+                "category": category,
+                "workspace": Workspace.objects.first().id,
+                "data": {},
+                "expire_at": None,
+            },
+            "files": {"files": [SimpleUploadedFile(file_name, b"content.txt")]},
+        }
+
+        form = ArtifactForm(**form_data, user=self.user)
+        self.assertFalse(form.is_valid())
+
+        try:
+            PackageBuildLog(
+                category=category,
+                data=data,
+                files={file_name: Path("not-used.txt")},
+            )
+        except pydantic.ValidationError as exc:
+            expected_error = f"Error validating: {exc}"
+
+        self.assertEqual(form.errors, {"__all__": [expected_error]})
 
 
 class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):

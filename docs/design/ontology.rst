@@ -24,12 +24,12 @@ Debian-based distribution. For each type, we explain:
 All the "types" listed on this page are in fact prefixed with "debian"
 when referenced in the Artifact's "category" field.
 
-Type ``source-package``
-=======================
+Type ``debian:source-package``
+==============================
 
 This artifact represents a set of files that can be extracted in some
 way to provide a file hierarchy containing source code that can be built
-into ``binary-packages`` artifact(s).
+into ``debian:binary-packages`` artifact(s).
 
 * Data:
 
@@ -45,15 +45,15 @@ into ``binary-packages`` artifact(s).
   referenced in that file
 * Relationships: none
 
-Type ``binary-packages``
-========================
+Type ``debian:binary-packages``
+===============================
 
 This artifact represents the set of binary packages (``.deb`` files and
 similar) produced during the build of a source package for a given
 architecture.
 
 If the build of a source-package produces binaries of more than one
-architecture, one ``binary-packages`` artifact is created for each
+architecture, one ``debian:binary-packages`` artifact is created for each
 architecture, listing only the binary packages for that architecture.
 
 * Data:
@@ -70,14 +70,14 @@ architecture, listing only the binary packages for that architecture.
 * Files: one or more ``.deb`` files
 * Relationships:
 
-  * built-using: the corresponding ``source-package``
-  * built-using: other ``binary-packages`` (for example in the case of
+  * built-using: the corresponding ``debian:source-package``
+  * built-using: other ``debian:binary-packages`` (for example in the case of
     signed packages duplicating the content of an unsigned package)
-  * built-using: other ``source-package`` (general case of Debian's
+  * built-using: other ``debian:source-package`` (general case of Debian's
     ``Built-Using`` field)
 
-Type ``source-upload``
-======================
+Type ``debian:source-upload``
+=============================
 
 * Data:
 
@@ -95,10 +95,10 @@ Type ``source-upload``
 
 * Relationships:
 
-  * extends: one ``source-package``
+  * extends: one ``debian:source-package``
 
-Type ``binary-upload``
-======================
+Type ``debian:binary-upload``
+=============================
 
 * Data:
 
@@ -116,11 +116,11 @@ Type ``binary-upload``
 
 * Relationships:
 
-  * extends: one (or more) ``binary-packages``
-  * relates-to: one (or more) ``binary-packages``
+  * extends: one (or more) ``debian:binary-packages``
+  * relates-to: one (or more) ``debian:binary-packages``
 
-Type ``package-build-log``
-==========================
+Type ``debian:package-build-log``
+=================================
 
 * Data:
 
@@ -136,12 +136,12 @@ Type ``package-build-log``
 
 * Relationships:
 
-  * relates-to: one (or more) ``binary-packages`` built
-  * relates-to: the corresponding ``source-package`` (if built from a source
-    package)
+  * relates-to: one (or more) ``debian:binary-packages`` built
+  * relates-to: the corresponding ``debian:source-package`` (if built from a
+    source package)
 
-Type ``work-request-debug-logs``
-================================
+Type ``debusine:work-request-debug-logs``
+=========================================
 
 * Files:
 
@@ -151,8 +151,8 @@ Type ``work-request-debug-logs``
 
 * Relationships:
 
-  * relates-to: the corresponding ``source-package`` (if built from a source
-    package)
+  * relates-to: the corresponding ``debian:source-package`` (if built from a
+    source package)
 
 ---------
 For Tasks

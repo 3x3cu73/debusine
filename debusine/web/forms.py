@@ -12,12 +12,14 @@ import functools
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Union
 
 from django.db import transaction
 from django.forms import (
     CharField,
     ChoiceField,
     ClearableFileInput,
+    DateTimeField,
     Field,
     FileField,
     ModelChoiceField,
@@ -26,8 +28,12 @@ from django.forms import (
     forms,
 )
 
+import pydantic
+
 import yaml
 
+# from debusine.client import LocalArtifact
+from debusine.artifacts import LocalArtifact
 from debusine.db.models import (
     Artifact,
     File,
@@ -80,18 +86,23 @@ class BootstrapMixin:
         self._adjust_bootstrap_classes_all_fields()
 
         self.fields = DictWithCallback(
-            self._adjust_bootstrap_class_for_field, self.fields
+            self._adjust_bootstrap_for_field, self.fields
         )
 
     @staticmethod
-    def _adjust_bootstrap_class_for_field(field: Field):
+    def _adjust_bootstrap_for_field(field: Field):
         """Adjust the CSS class for a field."""
         existing_class = field.widget.attrs.get("class", "")
         bootstrap_class = None
 
+        if field.required:
+            suffix = " *"
+            if not (field.label_suffix or "").endswith(suffix):
+                field.label_suffix = (field.label_suffix or "") + suffix
+
         if isinstance(field, ChoiceField):
             bootstrap_class = "form-select"
-        elif isinstance(field, (CharField, FileField)):
+        elif isinstance(field, (CharField, FileField, DateTimeField)):
             bootstrap_class = "form-control"
 
         if bootstrap_class and bootstrap_class not in existing_class.split():
@@ -102,7 +113,7 @@ class BootstrapMixin:
     def _adjust_bootstrap_classes_all_fields(self):
         """Adjust the CSS classes of form fields to be Bootstrap-compatible."""
         for field in self.fields.values():
-            self._adjust_bootstrap_class_for_field(field)
+            self._adjust_bootstrap_for_field(field)
 
 
 class TokenForm(BootstrapMixin, ModelForm):
@@ -244,20 +255,17 @@ class MultipleFileField(FileField):
         kwargs.setdefault("widget", MultipleFileInput())
         super().__init__(*args, **kwargs)
 
-    def clean(self, data, initial=None):
+    def clean(self, data: Union[list, tuple], initial=None):
         """Call super().clean() for each file."""  # noqa: D402
         single_file_clean = super().clean
-        if isinstance(data, (list, tuple)):
-            result = [single_file_clean(d, initial) for d in data]
-        else:
-            result = single_file_clean(data, initial)
-        return result
+        return [single_file_clean(file, initial) for file in data]
 
 
 class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
     """Form for creating artifacts."""
 
     files = MultipleFileField()
+    category = ChoiceField()
 
     yaml_fields = ["data"]
 
@@ -269,6 +277,15 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
 
         self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
 
+        self.fields["category"].choices = [
+            (artifact_category, artifact_category)
+            for artifact_category in sorted(LocalArtifact.artifact_categories())
+        ]
+
+        # Populated on clean(), used on save()
+        self._local_files: dict[str, Path] = {}
+        self._temporary_directory = None
+
     @transaction.atomic
     def save(self, commit=True):
         """Create the artifact."""
@@ -279,18 +296,14 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
             instance.save()
 
             for file in self.cleaned_data["files"]:
-                # Write file to disk
-                uploading_file = tempfile.NamedTemporaryFile(prefix="")
-                shutil.copyfileobj(file.file, uploading_file)
-                uploading_file.flush()
-
+                local_file_path = self._local_files[file.name]
                 # Add file to the store
-                file_obj = File.from_local_path(Path(uploading_file.name))
+                file_obj = File.from_local_path(local_file_path)
 
                 file_store = (
                     instance.workspace.default_file_store.get_backend_object()
                 )
-                file_store.add_file(Path(uploading_file.name), fileobj=file_obj)
+                file_store.add_file(local_file_path, fileobj=file_obj)
 
                 # Add file to the artifact
                 FileInArtifact.objects.create(
@@ -300,6 +313,48 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
 
         return instance
 
+    def clean_expire_at(self):
+        """Validate expire_at field."""
+        expire_at = self.cleaned_data.get("expire_at")
+        Artifact.validate_expire_at(expire_at)
+        return expire_at
+
+    def clean(self):
+        """
+        Create a LocalArtifact model and validate it.
+
+        :raise forms.ValidationError: if the LocalArtifact model is not valid.
+        """
+        cleaned_data = super().clean()
+
+        artifact_category = cleaned_data["category"]
+
+        SubLocalArtifact = LocalArtifact.class_from_category(artifact_category)
+
+        self._temporary_directory = tempfile.TemporaryDirectory(
+            prefix="debusine-form-artifact"
+        )
+        self._local_files = {}
+        for file in cleaned_data["files"]:
+            file_path = Path(self._temporary_directory.name) / file.name
+
+            with file_path.open("wb") as local_file:
+                shutil.copyfileobj(file.file, local_file)
+            file.file.close()
+
+            self._local_files[file.name] = file_path
+
+        try:
+            SubLocalArtifact(
+                category=artifact_category,
+                data=cleaned_data.get("data"),
+                files=self._local_files,
+            )
+        except pydantic.ValidationError as exc:
+            raise forms.ValidationError(f"Error validating: {exc}")
+
+        return cleaned_data
+
     class Meta:
         model = Artifact
-        fields = ["category", "workspace", "files", "data"]
+        fields = ["category", "workspace", "files", "data", "expire_at"]

@@ -15,14 +15,14 @@ from unittest import TestCase
 
 import debian.deb822 as deb822
 
-from debusine.client.local_artifact import (
+from debusine.artifacts import (
     BinaryPackages,
     BinaryUpload,
     LocalArtifact,
     PackageBuildLog,
     WorkRequestDebugLogs,
-    deb822dict_to_dict,
 )
+from debusine.artifacts.local_artifact import deb822dict_to_dict
 from debusine.client.models import FileModel
 from debusine.test import TestHelpersMixin
 

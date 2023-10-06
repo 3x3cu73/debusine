@@ -32,8 +32,8 @@ import requests
 
 import responses
 
+from debusine.artifacts import LocalArtifact
 from debusine.client.debusine import Debusine
-from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
     RelationCreateRequest,

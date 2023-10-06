@@ -34,10 +34,10 @@ import requests
 
 import tenacity
 
+from debusine.artifacts import LocalArtifact
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
-from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
     OnWorkRequestCompleted,

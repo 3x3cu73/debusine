@@ -13,8 +13,8 @@ from typing import Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
+from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
-from debusine.client.local_artifact import WorkRequestDebugLogs
 from debusine.tasks import Task, TaskConfigError
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin

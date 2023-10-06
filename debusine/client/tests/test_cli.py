@@ -25,12 +25,12 @@ from unittest.mock import MagicMock
 
 import yaml
 
+from debusine.artifacts import LocalArtifact
 from debusine.client import exceptions
 from debusine.client.cli import Cli
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError, NotFoundError
-from debusine.client.local_artifact import LocalArtifact
 from debusine.client.models import (
     ArtifactResponse,
     WorkRequestRequest,

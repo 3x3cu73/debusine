@@ -14,7 +14,7 @@ See docs/design/ontology.html for the semantics of the Artifacts.
 """
 
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence
+from typing import Any, Iterable, Optional, Sequence, Type
 
 import debian.deb822 as deb822
 
@@ -37,6 +37,28 @@ class LocalArtifact(StrictBaseModel):
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = {}
     data: dict = {}
+
+    _local_artifacts_category_to_class: dict[str, Type["LocalArtifact"]] = {}
+
+    def __init_subclass__(cls, **kwargs):
+        """
+        Register subclass into LocalArtifact._local_artifacts_category_to_class.
+
+        Allow to list possible valid options (in the client or server).
+        """
+        super().__init_subclass__(**kwargs)
+
+        LocalArtifact._local_artifacts_category_to_class[cls._category] = cls
+
+    @staticmethod
+    def artifact_categories() -> list[str]:
+        """Return list of artifact categories."""
+        return list(LocalArtifact._local_artifacts_category_to_class.keys())
+
+    @staticmethod
+    def class_from_category(category: str) -> Type["LocalArtifact"]:
+        """Return class sub_local_artifact."""
+        return LocalArtifact._local_artifacts_category_to_class[category]
 
     @classmethod
     def _create(cls) -> Any:
@@ -99,6 +121,13 @@ class LocalArtifact(StrictBaseModel):
 
         self.files[path_in_artifact] = file_absolute
 
+    def validate_model(self):
+        """Raise ValueError with an error if the model is not valid."""
+        *_, error = validate_model(self.__class__, self.__dict__)
+
+        if error is not None:
+            raise ValueError(f"Model validation failed: {error}")
+
     def serialize_for_create_artifact(
         self, *, workspace: Optional[str], work_request: Optional[int] = None
     ) -> dict:
@@ -107,10 +136,7 @@ class LocalArtifact(StrictBaseModel):
         for artifact_path, local_path in self.files.items():
             files[artifact_path] = FileModel.create_from(local_path)
 
-        *_, error = validate_model(self.__class__, self.__dict__)
-
-        if error is not None:
-            raise ValueError(f"Model validation failed: {error}")
+        self.validate_model()
 
         serialized = ArtifactCreateRequest(
             workspace=workspace,
@@ -161,7 +187,7 @@ class WorkRequestDebugLogs(LocalArtifact):
     WorkRequests.
     """
 
-    _category = "work-request-debug-logs"
+    _category = "debusine:work-request-debug-logs"
 
     category: str
 
@@ -179,7 +205,7 @@ class WorkRequestDebugLogs(LocalArtifact):
 class PackageBuildLog(LocalArtifact):
     """PackageBuildLog: represents a build log file."""
 
-    _category = "package-build-log"
+    _category = "debian:package-build-log"
 
     @classmethod
     def create(
@@ -242,7 +268,7 @@ def deb822dict_to_dict(element):
 class BinaryUpload(LocalArtifact):
     """BinaryUpload: encapsulate a .changes and files listed in it."""
 
-    _category = "binary-upload"
+    _category = "debian:binary-upload"
     _type = "dpkg"
 
     @classmethod

@@ -20,12 +20,12 @@ from typing import Optional
 
 import debian.deb822 as deb822
 
-from debusine.client import utils
-from debusine.client.local_artifact import (
+from debusine.artifacts import (
     BinaryPackages,
     BinaryUpload,
     PackageBuildLog,
 )
+from debusine.client import utils
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError, sbuild_utils
 from debusine.tasks._task_mixins import (
