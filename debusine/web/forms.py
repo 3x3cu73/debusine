@@ -253,7 +253,7 @@ class MultipleFileField(FileField):
     def __init__(self, *args, **kwargs):
         """Initialize object: use MultipleFileInput() as a widget."""
         kwargs.setdefault("widget", MultipleFileInput())
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs, allow_empty_file=True)
 
     def clean(self, data: Union[list, tuple], initial=None):
         """Call super().clean() for each file."""  # noqa: D402

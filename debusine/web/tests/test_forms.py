@@ -472,6 +472,26 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
 
         self.assertEqual(form.fields["category"].choices, choices)
 
+    def test_file_zero_bytes(self):
+        """The form is valid with a file of zero bytes."""
+        category = "debian:package-build-log"
+        file_name = "build.txt"
+
+        # Try to create a PackageBuildLog. The file should end in .build
+        # but it ends in .txt: invalid.
+        form_data = {
+            "data": {
+                "category": category,
+                "workspace": Workspace.objects.first().id,
+                "data": {},
+                "expire_at": None,
+            },
+            "files": {"files": [SimpleUploadedFile(file_name, b"")]},
+        }
+
+        form = ArtifactForm(**form_data, user=self.user)
+        self.assertFalse(form.is_valid())
+
     def test_data_invalid(self):
         """
         User tries to create an Artifact with invalid data.
@@ -489,7 +509,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
             "data": {
                 "category": category,
                 "workspace": Workspace.objects.first().id,
-                "data": {},
+                "data": data,
                 "expire_at": None,
             },
             "files": {"files": [SimpleUploadedFile(file_name, b"content.txt")]},
