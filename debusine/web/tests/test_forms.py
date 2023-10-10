@@ -493,6 +493,46 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         form = ArtifactForm(**form_data, user=self.user)
         self.assertFalse(form.is_valid())
 
+    def test_files_invalid(self):
+        """
+        User tries to create an Artifact with invalid data.
+
+        The data is YAML valid but the LocalArtifact does not validate.
+        LocalArtifact checks the data with the contents of the files.
+        """
+        category = "debian:package-build-log"
+        data = {}
+        file_name = "build.txt"
+
+        # Try to create a PackageBuildLog. The file should end in .build
+        # but it ends in .txt: invalid.
+        form_data = {
+            "data": {
+                "category": category,
+                "workspace": Workspace.objects.first().id,
+                "data": {},
+                "expire_at": None,
+            },
+            "files": {"files": [SimpleUploadedFile(file_name, b"content.txt")]},
+        }
+
+        form = ArtifactForm(**form_data, user=self.user)
+        self.assertFalse(form.is_valid())
+
+        expected_error = None
+        try:
+            PackageBuildLog(
+                category=category,
+                data=data,
+                files={file_name: Path("not-used.txt")},
+            )
+        except pydantic.ValidationError as exc:
+            expected_error = exc
+
+        self.assertEqual(
+            form.errors, {"files": [str(expected_error.args[0][0].exc)]}
+        )
+
     def test_data_invalid(self):
         """
         User tries to create an Artifact with invalid data.
@@ -519,6 +559,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         form = ArtifactForm(**form_data, user=self.user)
         self.assertFalse(form.is_valid())
 
+        expected_error = None
         try:
             PackageBuildLog(
                 category=category,
@@ -526,9 +567,11 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
                 files={file_name: Path("not-used.txt")},
             )
         except pydantic.ValidationError as exc:
-            expected_error = f"Error validating: {exc}"
+            expected_error = exc
 
-        self.assertEqual(form.errors, {"__all__": [expected_error]})
+        self.assertEqual(
+            form.errors, {"files": [str(expected_error.args[0][0].exc)]}
+        )
 
 
 class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):

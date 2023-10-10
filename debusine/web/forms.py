@@ -344,14 +344,27 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
 
             self._local_files[file.name] = file_path
 
+        # If adding any new fields in this LocalArtifact fields,
+        # make sure that the form has a field with the same name.
+        # If not, adjust the code handling the ValidationError.
+        sub_local_artifact_kwargs = {
+            "category": artifact_category,
+            "data": cleaned_data.get("data"),
+            "files": self._local_files,
+        }
+
         try:
-            SubLocalArtifact(
-                category=artifact_category,
-                data=cleaned_data.get("data"),
-                files=self._local_files,
-            )
+            SubLocalArtifact(**sub_local_artifact_kwargs)
         except pydantic.ValidationError as exc:
-            raise forms.ValidationError(f"Error validating: {exc}")
+            for error in exc.errors():
+                field_name = error["loc"][0]
+                # This assumes that the fields that can raise ValidationErrors
+                # in the LocalArtifact have a field in the form with the same
+                # name. If some day there are fields with different names
+                # need to add a mapping or add errors via
+                # self.add_error(None, ...) which adds the errors on the
+                # top of the form.
+                self.add_error(field_name, error["msg"])
 
         return cleaned_data
 
