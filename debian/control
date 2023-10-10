@@ -31,6 +31,7 @@ Build-Depends:
  libjs-jquery-isonscreen,
  libjs-jquery-tablesorter,
  python3-doc,
+ python3-debian,
  graphviz,
 Standards-Version: 4.6.1
 Homepage: https://salsa.debian.org/freexian-team/debusine

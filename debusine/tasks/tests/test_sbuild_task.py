@@ -16,6 +16,7 @@ from typing import Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
+from debusine import utils
 from debusine.artifacts import (
     BinaryPackages,
     BinaryUpload,
@@ -23,7 +24,7 @@ from debusine.artifacts import (
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import TaskConfigError, sbuild_utils
+from debusine.tasks import TaskConfigError
 from debusine.tasks._task_mixins import FetchBuildUploadMixin
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -839,7 +840,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
                 Sbuild._create_binary_package_local_artifact(
                     self.task,
                     temp_directory,
-                    dsc=sbuild_utils.read_dsc(dsc_file),
+                    dsc=utils.read_dsc(dsc_file),
                     suffixes=[".deb", ".udeb"],
                 ),
                 workspace=workspace,
@@ -1001,7 +1002,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
             self.configuration(host_architecture, build_components)
         )
 
-        dsc = sbuild_utils.read_dsc(dsc_file)
+        dsc = utils.read_dsc(dsc_file)
 
         debusine_mock = self.patch_sbuild_debusine()
 
@@ -1117,7 +1118,7 @@ class SbuildTaskTests(TestHelpersMixin, TestCase):
         (package_file := build_directory / "package.deb").write_text("")
 
         binary_package = self.task._create_binary_package_local_artifact(
-            build_directory, sbuild_utils.read_dsc(dsc_file), suffixes=[".deb"]
+            build_directory, utils.read_dsc(dsc_file), suffixes=[".deb"]
         )
 
         self.assertEqual(

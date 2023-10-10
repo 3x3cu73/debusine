@@ -20,19 +20,20 @@ from typing import Optional
 
 import debian.deb822 as deb822
 
+import debusine.utils
 from debusine.artifacts import (
     BinaryPackages,
     BinaryUpload,
     PackageBuildLog,
 )
-from debusine.client import utils
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import Task, TaskConfigError, sbuild_utils
+from debusine.tasks import Task, TaskConfigError
 from debusine.tasks._task_mixins import (
     FetchBuildUploadMixin,
     TaskRunCommandMixin,
 )
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
+from debusine.utils import read_dsc
 
 
 class Sbuild(
@@ -257,7 +258,7 @@ class Sbuild(
         package_build_log = PackageBuildLog.create(
             source=source,
             version=version,
-            file=utils.find_file_suffixes(build_directory, [".build"]),
+            file=debusine.utils.find_file_suffixes(build_directory, [".build"]),
         )
         return self.debusine.upload_artifact(
             package_build_log,
@@ -268,7 +269,9 @@ class Sbuild(
     def _upload_binary_upload(self, build_directory: Path) -> RemoteArtifact:
         assert self.debusine
 
-        changes_path = utils.find_file_suffixes(build_directory, [".changes"])
+        changes_path = debusine.utils.find_file_suffixes(
+            build_directory, [".changes"]
+        )
 
         artifact_binary_upload = BinaryUpload.create(
             changes_file=changes_path, exclude_files=self._packaged_files
@@ -282,7 +285,9 @@ class Sbuild(
     def _create_binary_package_local_artifact(
         self, build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
     ) -> BinaryPackages:
-        deb_paths = utils.find_files_suffixes(build_directory, suffixes)
+        deb_paths = debusine.utils.find_files_suffixes(
+            build_directory, suffixes
+        )
 
         # Add files in self._packaged_files. When creating the BinaryUpload
         # these files will not be uploaded
@@ -400,7 +405,9 @@ class Sbuild(
             self._sbuild_package = url
         else:
             self._source_artifact_id = data_input["artifact_id"]
-            dsc_files = utils.find_files_suffixes(download_directory, [".dsc"])
+            dsc_files = debusine.utils.find_files_suffixes(
+                download_directory, [".dsc"]
+            )
 
             if len(dsc_files) != 1:
                 config_for_build_file = self.create_debug_log_file(
@@ -431,9 +438,9 @@ class Sbuild(
         """
         assert self.debusine
 
-        dsc_file = sbuild_utils.find_dsc(self._dsc_file, build_directory)
+        dsc_file = debusine.utils.find_dsc(self._dsc_file, build_directory)
 
-        dsc = sbuild_utils.read_dsc(dsc_file)
+        dsc = read_dsc(dsc_file)
 
         if dsc is not None:
             # Upload the .build file (PackageBuildLog)

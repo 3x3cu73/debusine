@@ -13,5 +13,6 @@ from .local_artifact import (  # noqa: F401
     BinaryUpload,
     LocalArtifact,
     PackageBuildLog,
+    SourcePackage,
     WorkRequestDebugLogs,
 )

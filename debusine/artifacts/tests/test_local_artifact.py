@@ -11,7 +11,7 @@
 
 import json
 from pathlib import Path
-from unittest import TestCase
+from unittest import TestCase, mock
 
 import debian.deb822 as deb822
 
@@ -20,6 +20,7 @@ from debusine.artifacts import (
     BinaryUpload,
     LocalArtifact,
     PackageBuildLog,
+    SourcePackage,
     WorkRequestDebugLogs,
 )
 from debusine.artifacts.local_artifact import deb822dict_to_dict
@@ -393,7 +394,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
             artifact.serialize_for_create_artifact(workspace="some workspace")
         )
 
-    def test_files_contain_changes_raise_value_error(self):
+    def test_files_no_contain_changes_raise_value_error(self):
         """Raise ValueError: missing expected .changes file."""
         file = self.create_temporary_file()
 
@@ -413,113 +414,27 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(BinaryUpload.files_contain_changes(files), files)
 
-    def test_file_contains_files_in_changes_return_files(self):
-        """Return files: expected files match actual files."""
-        buildlog_file = self.create_temporary_file()
+    def test_files_contains_files_in_changes_call_implementation(self):
+        """Test files_contains_files_in_dsc call the utils method."""
+        result = {"a": "b"}
+        patcher = mock.patch(
+            "debusine.artifacts.local_artifact.files_in_meta_file_match_files"
+        )
+        mocked = patcher.start()
+        mocked.return_value = result
+        self.addCleanup(patcher.stop)
 
-        changes_file = self.create_temporary_file(suffix=".changes")
-
-        self.write_changes_file(changes_file, files=[buildlog_file])
-
-        files = {
-            changes_file.name: changes_file,
-            buildlog_file.name: buildlog_file,
-        }
+        files = {}
 
         self.assertEqual(
-            BinaryUpload.files_contains_files_in_changes(files), files
+            BinaryUpload.files_contains_files_in_changes(files), result
         )
 
-    def test_files_contains_files_in_changes_raise_error_extra_file(self):
-        """BinaryUpload.files contain a file not listed in .changes file."""
-        changes_file = self.create_temporary_file(suffix=".changes", prefix="a")
-
-        some_file_1 = self.create_temporary_file(prefix="b")
-        some_file_2 = self.create_temporary_file(prefix="c")
-
-        self.write_changes_file(changes_file, files=[some_file_2])
-
-        files = {some_file_1.name: some_file_1, changes_file.name: changes_file}
-
-        files_str = f"'{changes_file.name}', '{some_file_1.name}'"
-
-        message = (
-            fr"Files in BinaryUpload must be in .changes "
-            fr"\(excluding .changes\). Files: \[{files_str}\] "
-            fr".changes: \['{some_file_2.name}'\]"
-        )
-
-        with self.assertRaisesRegex(ValueError, message):
-            BinaryUpload.files_contains_files_in_changes(files)
-
-    def test_file_contains_file_in_changes_make_loop_complete(self):
-        """
-        BinaryUpload.files does not contain .changes.
-
-        This cannot happen during the normal execution:
-        BinaryUpload.files_contain_changes would have failed.
-
-        This test exist to make coverage 100% (making the
-        "for file_name, file_path in files.items():" loop complete.
-        """
-        with self.assertRaises(AttributeError):
-            BinaryUpload.files_contains_files_in_changes({})
-
-    def test_file_contains_file_in_changes_no_files(self):
-        """BinaryUpload.files contain only .changes with no extra files."""
-        changes_file = self.create_temporary_file(suffix=".changes")
-
-        self.write_changes_file(changes_file, files=[])
-
-        files = {changes_file.name: changes_file}
-
-        self.assertEqual(
-            BinaryUpload.files_contains_files_in_changes(files), files
-        )
-
-    def test_files_contains_files_in_changes_no_files_but_file_packaged(self):
-        """BinaryUpload.files .changes does not list any files, a file exist."""
-        changes_file = self.create_temporary_file(suffix=".changes", prefix="a")
-
-        self.write_changes_file(changes_file, files=[])
-
-        file = self.create_temporary_file(prefix="b")
-
-        files = {changes_file.name: changes_file, file.name: file}
-
-        files_str = fr"'{changes_file.name}', '{file.name}'"
-
-        message = (
-            fr"Files in BinaryUpload must be in .changes "
-            fr"\(excluding .changes\). "
-            fr"Files: \[{files_str}\] .changes: \[\]"
-        )
-        with self.assertRaisesRegex(ValueError, message):
-            BinaryUpload.files_contains_files_in_changes(files)
-
-    def test_files_does_not_contain_file_in_changes(self):
-        """
-        BinaryUpload.files does not have a file referenced in .changes.
-
-        Any file in BinaryUpload.files must be in changes (tested in other
-        tests). But .changes might reference a file not attached in
-        BinaryUpload.files. This is a common case: .changes contain
-        the .deb files which are not in BinaryUpload but in a different
-        artifact.
-
-        BinaryUpload.files_contains_files_in_changes() must raise only
-        if there is an attached file not referenced in .changes.
-        """
-        changes_file = self.create_temporary_file(suffix=".changes")
-
-        deb_file = self.create_temporary_file(suffix=".deb")
-
-        self.write_changes_file(changes_file, files=[deb_file])
-
-        files = {changes_file.name: changes_file}
-
-        self.assertEqual(
-            BinaryUpload.files_contains_files_in_changes(files), files
+        mocked.assert_called_with(
+            ".changes",
+            deb822.Changes,
+            files,
+            ignore_suffixes_metadata=(".deb", ".udeb"),
         )
 
 
@@ -663,10 +578,82 @@ class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
         log_file_2 = self.create_temporary_file()
         package = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
 
-        expected = WorkRequestDebugLogs(category=WorkRequestDebugLogs._category)
+        expected = LocalArtifact(category=WorkRequestDebugLogs._category)
         expected.files = {
             log_file_1.name: log_file_1,
             log_file_2.name: log_file_2,
         }
 
         self.assertEqual(package, expected)
+
+
+class SourcePackageTests(TestHelpersMixin, TestCase):
+    """Tests for SourcePackage class."""
+
+    def test_create(self):
+        """Test create(): return expected instance."""
+        file = self.create_temporary_file()
+        dsc_file = self.create_temporary_file(suffix=".dsc")
+
+        dsc_fields = self.write_dsc_example_file(dsc_file)
+
+        name = dsc_fields["Source"]
+        version = dsc_fields["Version"]
+
+        expected = LocalArtifact(category=SourcePackage._category)
+        expected.files = {file.name: file, dsc_file.name: dsc_file}
+        expected.data = {
+            "name": name,
+            "version": version,
+            "type": "dpkg",
+            "dsc-fields": dsc_fields,
+        }
+
+        package = SourcePackage.create(
+            name=name, version=version, files=[file, dsc_file]
+        )
+
+        self.assertEqual(package, expected)
+
+    def test_files_no_contain_dsc_raise_value_error(self):
+        """Raise ValueError: missing expected .dsc file."""
+        file = self.create_temporary_file()
+
+        files = {file.name: file}
+
+        expected_message = "^Must be one .dsc file. There are: 0$"
+        with self.assertRaisesRegex(ValueError, expected_message):
+            SourcePackage.files_contain_one_dsc(
+                files,
+            )
+
+    def test_files_contains_dsc_return_files(self):
+        """Return all files: .dsc is in the files."""
+        file = self.create_temporary_file(suffix=".dsc")
+
+        files = {file.name: file}
+
+        self.assertEqual(
+            SourcePackage.files_contain_one_dsc(
+                files,
+            ),
+            files,
+        )
+
+    def test_files_contains_files_in_dsc_call_implementation(self):
+        """Test files_contains_files_in_dsc call the utils method."""
+        result = {"a": "b"}
+        patcher = mock.patch(
+            "debusine.artifacts.local_artifact.files_in_meta_file_match_files"
+        )
+        mocked = patcher.start()
+        mocked.return_value = result
+        self.addCleanup(patcher.stop)
+
+        files = {}
+
+        self.assertEqual(
+            SourcePackage.files_contains_files_in_dsc(files), result
+        )
+
+        mocked.assert_called_with(".dsc", deb822.Dsc, files)

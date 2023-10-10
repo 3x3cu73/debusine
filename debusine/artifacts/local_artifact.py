@@ -12,7 +12,6 @@ Local artifact's representation.
 
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
-
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence, Type
 
@@ -21,6 +20,8 @@ import debian.deb822 as deb822
 import pydantic
 from pydantic import validate_model
 
+from debusine import utils
+from debusine.artifacts.utils import files_in_meta_file_match_files
 from debusine.client.models import (
     ArtifactCreateRequest,
     FileModel,
@@ -324,41 +325,72 @@ class BinaryUpload(LocalArtifact):
         raise ValueError(f"No .changes in {sorted(files.keys())}")
 
     @pydantic.validator("files")
-    def files_contains_files_in_changes(cls, files):  # noqa: U100
+    def files_contains_files_in_changes(
+        cls, files: dict[str, Path]  # noqa: U100
+    ):
         """
-        Raise ValueError if a file is in .files but not in .changes.
+        Validate that set(files) == set(files_in_dsc_file).
 
-        (exception: the .changes file is not self-referenced).
+        Exception: The .dsc file must be in files but not in the .dsc file.
         """
-        changes_file: Optional[Path] = None
+        return files_in_meta_file_match_files(
+            ".changes",
+            deb822.Changes,
+            files,
+            ignore_suffixes_metadata=(".deb", ".udeb"),
+        )
 
-        # Find the .changes file. Is always available because the validator
-        # files_contain_changes() was already executed and did not
-        # raise ValueError
-        for file_name, file_path in files.items():
-            if file_name.endswith(".changes"):
-                changes_file = file_path
-                break
 
-        with changes_file.open() as changes_obj:
-            changes = deb822.Changes(changes_obj)
+class SourcePackage(LocalArtifact):
+    """SourcePackage: contains source code to be built into BinaryPackages."""
 
-        files_in_changes: set[str] = set()
+    _category = "debian:source-package"
 
-        for file in changes.get("Files", []):
-            files_in_changes.add(file["name"])
+    @classmethod
+    def create(
+        cls, *, name: str, version: str, files: list[Path]
+    ) -> "SourcePackage":
+        """Return a SourcePackage setting files and data."""
+        package = super()._create()
 
-        files_names = filter(lambda f: not f.endswith(".changes"), files.keys())
+        dsc_fields = {}
+        for file in files:
+            if file.suffix == ".dsc":
+                dsc_fields = utils.read_dsc(file)
 
-        if set(files_names) - files_in_changes:
-            raise ValueError(
-                f"Files in BinaryUpload must be in .changes "
-                f"(excluding .changes). "
-                f"Files: {sorted(files.keys())} "
-                f".changes: {sorted(files_in_changes)}"
-            )
+        package.data = {
+            "name": name,
+            "version": version,
+            "type": "dpkg",
+            "dsc-fields": dsc_fields,
+        }
+
+        for file in files:
+            package.add_local_file(file)
+
+        return package
+
+    @pydantic.validator("files")
+    def files_contain_one_dsc(cls, files: dict[str, Path]):  # noqa: U100
+        """Raise ValueError files does not have a .dsc file."""
+        dsc_count = 0
+        for file in files.keys():
+            if Path(file).suffix == ".dsc":
+                dsc_count += 1
+
+        if dsc_count != 1:
+            raise ValueError(f"Must be one .dsc file. There are: {dsc_count}")
 
         return files
+
+    @pydantic.validator("files")
+    def files_contains_files_in_dsc(cls, files: dict[str, Path]):  # noqa: U100
+        """
+        Validate that set(files) == set(files_in_dsc_file).
+
+        Exception: The .dsc file must be in files but not in the .dsc file.
+        """
+        return files_in_meta_file_match_files(".dsc", deb822.Dsc, files)
 
 
 class BinaryPackages(LocalArtifact):

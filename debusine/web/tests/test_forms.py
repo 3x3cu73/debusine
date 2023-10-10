@@ -466,6 +466,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
                 "debian:binary-packages",
                 "debusine:work-request-debug-logs",
                 "debian:package-build-log",
+                "debian:source-package",
             ]
         ):
             choices.append((category, category))

@@ -13,12 +13,15 @@ import hashlib
 from pathlib import Path
 from unittest import TestCase
 
+from debian import deb822
+
 from debusine.test import TestHelpersMixin
 from debusine.utils import (
     CALCULATE_HASH_CHUNK_SIZE,
     calculate_hash,
     parse_content_range_header,
     parse_range_header,
+    read_dsc,
 )
 
 
@@ -115,3 +118,20 @@ class UtilsTests(TestHelpersMixin, TestCase):
         error = f'Invalid Content-Range header: "{invalid_header}"'
         with self.assertRaisesRegex(ValueError, error):
             parse_content_range_header({"Content-Range": invalid_header})
+
+    def test_read_dsc_file(self):
+        """_read_dsc return a deb822.Dsc object: it was a valid Dsc file."""
+        dsc_file = self.create_temporary_file()
+        self.write_dsc_example_file(dsc_file)
+
+        dsc = read_dsc(dsc_file)
+
+        self.assertIsInstance(dsc, deb822.Dsc)
+
+    def test_read_dsc_file_invalid(self):
+        """_read_dsc return None: it was a not a valid Dsc file."""
+        dsc_file = self.create_temporary_file(contents=b"invalid dsc file")
+
+        dsc = read_dsc(dsc_file)
+
+        self.assertIsNone(dsc)

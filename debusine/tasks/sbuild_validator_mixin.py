@@ -10,9 +10,9 @@
 """Mixin to validate a sbuild build."""
 from pathlib import Path
 
-from debusine.client import utils
-from debusine.tasks import sbuild_utils
+import debusine.utils
 from debusine.utils import calculate_hash
+from debusine.utils import read_dsc
 
 
 class SbuildValidatorMixin:
@@ -34,7 +34,7 @@ class SbuildValidatorMixin:
         # Files ending in .dsc, .changes or .build: exist in the directory
         # but are not taken in account for the checks: remove them from
         # files_in_directory
-        remove_from_files_in_directory = utils.find_files_suffixes(
+        remove_from_files_in_directory = debusine.utils.find_files_suffixes(
             build_directory,
             [".dsc", ".changes", ".build"],
             include_symlinks=True,
@@ -70,9 +70,9 @@ class SbuildValidatorMixin:
         errors: list[str],
         files_in_directory: set[Path],
     ):
-        dsc_file = sbuild_utils.find_dsc(None, build_directory)
+        dsc_file = debusine.utils.find_dsc(None, build_directory)
 
-        dsc = sbuild_utils.read_dsc(dsc_file)
+        dsc = read_dsc(dsc_file)
 
         if dsc is None:
             return
@@ -88,7 +88,7 @@ class SbuildValidatorMixin:
         errors: list[str],
         files_in_directory: set[Path],
     ):
-        changes = sbuild_utils.read_changes(build_directory)
+        changes = debusine.utils.read_changes(build_directory)
         cls._validate_deb822_file(
             changes, build_directory, errors, files_in_directory
         )

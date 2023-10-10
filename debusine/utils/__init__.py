@@ -12,7 +12,9 @@
 import hashlib
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
+
+from debian import deb822
 
 from requests.structures import CaseInsensitiveDict
 
@@ -75,3 +77,94 @@ def parse_content_range_header(headers: dict[str, str]) -> Optional[dict]:
             "size": "*",
         }
     raise ValueError(_error_message_invalid_header(header_name, header_value))
+
+
+def read_dsc(dsc_path: Optional[Path]) -> Optional[deb822.Dsc]:
+    """
+    If dsc_path is not None: read the file and return the contents.
+
+    If the dsc does not have at least "source" and "version" return None.
+    """
+    if dsc_path is None:
+        return None
+
+    with open(dsc_path) as dsc_file:
+        dsc = deb822.Dsc(dsc_file)
+
+        if "source" in dsc and "version" in dsc:
+            # At least "source" and "version" must exist to be a valid
+            # dsc file in the context of Sbuild task.
+            return dsc
+
+    return None
+
+
+def read_changes(build_directory: Path) -> deb822.Changes:
+    """Find the file .changes in build_directory, read and return it."""
+    changes_path = find_file_suffixes(build_directory, [".changes"])
+
+    with open(changes_path) as changes_file:
+        changes = deb822.Changes(changes_file)
+        return changes
+
+
+def find_dsc(dsc_path: Optional[Path], directory: Path) -> Path:
+    """
+    Find dsc file and return Path to it.
+
+    :param dsc_path: If it's not None: returns it
+    :param directory: If dsc_path was None: find a .dsc file and return it
+    :return: path to the dsc file
+    """
+    return dsc_path or find_file_suffixes(directory, [".dsc"])
+
+
+def find_files_suffixes(
+    directory: Path, endswith: Sequence[str], *, include_symlinks: bool = False
+) -> list[Path]:
+    """
+    Return files (sorted) ending with any of the endswith in directory.
+
+    :param include_symlinks: if False (default): does not return symbolic links,
+      if True return symbolic links
+
+    Find only regular files (no symbolic links, directories, etc.).
+    """
+    found_files: list[Path] = []
+
+    for file in directory.iterdir():
+        if not include_symlinks:
+            if file.is_symlink():
+                continue
+
+        if not file.is_file():
+            continue
+
+        if file.name.endswith(tuple(endswith)):
+            found_files.append(file)
+
+    return sorted(found_files)
+
+
+def find_file_suffixes(
+    directory: Path, endswith: Sequence[str]
+) -> Optional[Path]:
+    """
+    Find and return file ending with any of the endswith in directory.
+
+    Finds regular files (no symbolic links, directories, etc.).
+
+    Raise RuntimeError if more than one file could be returned.
+    """
+    found_files = find_files_suffixes(directory, endswith)
+
+    number_of_files = len(found_files)
+
+    if number_of_files == 1:
+        return found_files[0]
+    elif number_of_files == 0:
+        return None
+    else:
+        found_files.sort()
+        found_files = list(map(str, found_files))
+        raise RuntimeError(f"More than one {endswith} file: {found_files}")

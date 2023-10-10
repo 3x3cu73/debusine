@@ -11,7 +11,7 @@
 
 from unittest import TestCase
 
-from debusine.client import utils
+import debusine.utils
 from debusine.test import TestHelpersMixin
 
 
@@ -33,7 +33,9 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
         # Check deb and udeb files
         self.assertEqual(
-            utils.find_files_suffixes(temporary_directory, [".deb", ".udeb"]),
+            debusine.utils.find_files_suffixes(
+                temporary_directory, [".deb", ".udeb"]
+            ),
             sorted([deb, udeb]),
         )
 
@@ -54,7 +56,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             RuntimeError, rf"^More than one \['{suffix}'\] file: \[{files}\]$"
         ):
-            utils.find_file_suffixes(temporary_directory, [suffix])
+            debusine.utils.find_file_suffixes(temporary_directory, [suffix])
 
     def test_find_files_suffix(self):
         """find_files_suffix() return multiple files."""
@@ -74,7 +76,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
         (temporary_directory / "debian.deb").mkdir()
 
         self.assertEqual(
-            utils.find_files_suffixes(temporary_directory, [".deb"]),
+            debusine.utils.find_files_suffixes(temporary_directory, [".deb"]),
             sorted([deb1_file, deb2_file]),
         )
 
@@ -95,7 +97,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(
-            utils.find_files_suffixes(
+            debusine.utils.find_files_suffixes(
                 temporary_directory, [".txt"], include_symlinks=True
             ),
             [file, symbolic_link],
@@ -113,6 +115,6 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
         # Check return the correct log file
         self.assertEqual(
-            utils.find_file_suffixes(temporary_directory, [".build"]),
+            debusine.utils.find_file_suffixes(temporary_directory, [".build"]),
             log_file,
         )
