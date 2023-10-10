@@ -21,11 +21,8 @@ Debian-based distribution. For each category, we explain:
 * what key-value data you can expect
 * what relationships with other artifacts are likely to exist
 
-All the "types" listed on this page are in fact prefixed with "debian"
-when referenced in the Artifact's "category" field.
-
-Type ``debian:source-package``
-==============================
+Category ``debian:source-package``
+==================================
 
 This artifact represents a set of files that can be extracted in some
 way to provide a file hierarchy containing source code that can be built
@@ -35,7 +32,7 @@ into ``debian:binary-packages`` artifact(s).
 
   * name: the name of the source package
   * version: the version of the source package
-  * category: the category of the source package
+  * type: the type of the source package
 
     * ``dpkg`` for a source package that can be extracted with ``dpkg-source -x`` on the ``.dsc`` file
 
@@ -81,7 +78,7 @@ Category ``debian:source-upload``
 
 * Data:
 
-  * category: the category of the source upload
+  * type: the type of the source upload
 
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
@@ -102,7 +99,7 @@ Category ``debian:binary-upload``
 
 * Data:
 
-  * category: the category of the binary upload
+  * type: the type of the binary upload
 
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
