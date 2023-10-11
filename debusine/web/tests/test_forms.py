@@ -475,11 +475,9 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
 
     def test_file_zero_bytes(self):
         """The form is valid with a file of zero bytes."""
-        category = "debian:package-build-log"
+        category = "debusine:work-request-debug-logs"
         file_name = "build.txt"
 
-        # Try to create a PackageBuildLog. The file should end in .build
-        # but it ends in .txt: invalid.
         form_data = {
             "data": {
                 "category": category,
@@ -491,7 +489,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         }
 
         form = ArtifactForm(**form_data, user=self.user)
-        self.assertFalse(form.is_valid())
+        self.assertTrue(form.is_valid())
 
     def test_files_invalid(self):
         """
