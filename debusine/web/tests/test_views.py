@@ -1719,7 +1719,7 @@ def _html_work_request_result(result: str) -> str:
         text_bg = "text-bg-warning"
         text = "Failure"
     elif result == "error":
-        text_bg = "text-bg-error"
+        text_bg = "text-bg-danger"
         text = "Error"
     else:
         return ""
