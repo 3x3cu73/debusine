@@ -86,7 +86,7 @@ The email is required and used to send notifications (e.g. when a job fails)
 if the debusine server is configured to send emails, a channel is created
 on the server and the work request include the notification settings.
 
-The command ``manage_user`` can be used to change the email. To Django native
+The command ``manage_user`` can be used to change the email. The Django native
 command ``changepassword`` can be used to change the password of the user.
 
 Once the user is created, it is possible to create a token for the user. An
