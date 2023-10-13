@@ -99,6 +99,12 @@ development:
      so that it can connect to the newly created databases without any
      other authentication.
 
+     Populate the database with:
+
+     .. code-block:: console
+
+       $ ./manage.py migrate
+
   #. Start a local test server:
 
      .. code-block:: console
