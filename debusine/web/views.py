@@ -65,7 +65,7 @@ class HomepageView(TemplateView):
         if self.request.user.is_authenticated:
             context["work_request_list"] = WorkRequest.objects.filter(
                 created_by=self.request.user
-            ).order_by("created_at")[0:5]
+            ).order_by("-created_at")[0:5]
 
             # Access to public and not public workspaces
             context["workspace_list"] = Workspace.objects.order_by("name")

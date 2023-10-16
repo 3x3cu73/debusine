@@ -158,7 +158,8 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
 
         self.client.force_login(user)
 
-        work_request = self.create_work_request(created_by=user)
+        work_request = self.create_work_request(created_by=user, id=11)
+        work_request = self.create_work_request(created_by=user, id=12)
 
         response = self.client.get(reverse("homepage:homepage"))
 
@@ -168,6 +169,9 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         self.assertContains(
             response, _html_work_request_row(work_request), html=True
         )
+
+        # latest first
+        self.assertEquals(response.context["work_request_list"][0].id, 12)
 
 
 class LoginViewTests(TestCase):
