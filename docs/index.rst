@@ -19,6 +19,7 @@ of a Debian-based distribution. It brings together:
 .. toctree::
    :caption: Documentation for Users:
 
+   user/overview
    user/debusine-client
 
 .. toctree::

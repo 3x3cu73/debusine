@@ -1,3 +1,5 @@
+.. _admin_first_steps:
+
 ==========================
 First steps using debusine
 ==========================
