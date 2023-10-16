@@ -84,7 +84,7 @@ To submit a work request:
       input:
         source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
       sbuild_options:
-      - --post-build-commands=/bin/cp %SBUILD_CHANGES "{changes_path}"
+      - --post-build-commands=/bin/cp %SBUILD_CHANGES /tmp/
       END
 
   #. Submit the work request of type sbuild:
