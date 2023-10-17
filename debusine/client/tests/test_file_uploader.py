@@ -10,10 +10,9 @@
 """Unit tests for the FileUploader class."""
 
 import mmap
+from importlib.metadata import version
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
-
-import pkg_resources
 
 import requests
 
@@ -34,7 +33,7 @@ def body_matcher(expected_body):  # pragma: no cover
 
     def match(request):
         """Return True if request_body matches expected_body."""
-        responses_version = pkg_resources.get_distribution("responses").version
+        responses_version = version("responses")
 
         if responses_version >= "0.18.0":
             # bookworm
