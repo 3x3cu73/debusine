@@ -1696,6 +1696,7 @@ def _html_work_request_row(work_request: WorkRequest) -> str:
         f'<tr>'
         f'<td><a href="{work_request_url}">{work_request.id}</a></td>'
         f"<td>{_date_format(work_request.created_at)}</td>"
+        f"<td>{work_request.task_name}</td>"
         f"<td>{_html_work_request_status(work_request.status)}</td>"
         f"<td>{_html_work_request_result(work_request.result)}</td>"
         f'</tr>'

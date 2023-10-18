@@ -11,8 +11,11 @@
             <th>
                 Id {% include "web/_order.html" with name="id" order=order asc=asc only %}
             </th>
-            <th>Created
-                at {% include "web/_order.html" with name="created_at" order=order asc=asc only %}
+            <th>
+                Created at {% include "web/_order.html" with name="created_at" order=order asc=asc only %}
+            </th>
+            <th>
+                Task name {% include "web/_order.html" with name="task_name" order=order asc=asc only %}
             </th>
             <th>
                 Status {% include "web/_order.html" with name="status" order=order asc=asc only %}
@@ -29,6 +32,7 @@
                     <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
                 </td>
                 <td>{{ work_request.created_at }}</td>
+                <td>{{ work_request.task_name }}</td>
                 <td>{% include "web/_work_request-status.html" with status=work_request.status only %}</td>
                 <td>{% include "web/_work_request-result.html" with result=work_request.result only %}</td>
             </tr>
