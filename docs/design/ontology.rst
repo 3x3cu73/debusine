@@ -167,6 +167,8 @@ implementations that can run on one of the available workers.
 
 This section documents those generic tasks and their interface.
 
+.. _package-build-task:
+
 Task ``PackageBuild``
 =====================
 
