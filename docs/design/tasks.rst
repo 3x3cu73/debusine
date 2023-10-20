@@ -241,7 +241,10 @@ artifact. It is a dictionary with the following keys:
   binary or source package to its associated filename (will be a single
   key dictionary for the case of a source package lintian analysis, and a
   multiple keys one for the case of an analysis of binary packages)
-* ``tags_found``: the list of tags that have been found during the analysis
+* ``tags_found``: the list of non-overriden tags that have been found
+  during the analysis
+* ``overridden_tags_found``: the list of overriden tags that have been
+  found during the analysis
 * ``lintian_version``: the lintian version used for the analysis
 * ``distribution``: the distribution in which lintian has been run
 
@@ -262,10 +265,16 @@ Each tag is represented with the following fields:
   of confusion between a source and a binary of the same name as the artifact
   with the analysis is dedicated either to a source packages or to a set
   of binary packages, but not to both at the same time)
-* ``details``: the details associated to the tag (those are printed after
+* ``note``: the details associated to the tag (those are printed after
   the tag name in the lintian output)
-* ``explanation``: the long description shown with ``--info``, aka the
-  lines prefixed with ``N:``
+* ``pointer``: the optional part shown between angle brackets that gives a
+  specific location for the issue (often a filename and a line number)
+* ``explanation``: the long description shown after a tag with ``--info``,
+  aka the lines prefixed with ``N:`` (they always start and end with an
+  empty line)
+* ``comment``: the maintainer's comment shown on lines prefixed with ``N:``
+  just before a given overridden tag (those lines can be identified by the
+  lack of an empty line between them and the tag)
 
 .. note::
 
