@@ -70,8 +70,10 @@ To submit a work request:
         source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
       END
 
-     It is possible to add sbuild options. For example, to add
-     ``post-build-commands`` include the ``sbuild_options`` section:
+     It is possible to add sbuild options.
+     Note: this is a temporary feature. To avoid arbitrary command execution on the worker,
+     we will prevent that in the long term.
+     For example, to add ``post-build-commands`` include the ``sbuild_options`` section:
 
      .. code-block:: console
 
