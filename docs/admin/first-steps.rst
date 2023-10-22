@@ -135,7 +135,7 @@ for example:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server edit_worker_metadata --help
+  $ sudo -u debusine-server debusine-admin edit_worker_metadata --help
 
 
 Submit a work request
