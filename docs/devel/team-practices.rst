@@ -25,24 +25,37 @@ Each team member can have multiple roles.
 Project management
 ------------------
 
+Work is planned in GitLab issues on the debusine repo.
+
+The features of each milestone that are the focus of funding are tagged `"STF"
+<https://salsa.debian.org/freexian-team/debusine/-/issues?label_name[]=STF>`_,
+grouped by milestone, and assigned a priority label (from P1 to P3).
+Supporting, related, and blocking issues are placed in milestones and
+prioritized the same way.
+
+The project managers triage incoming issues, prioritising them as
+necessary.
+Issues will be selected into the current milestone by urgency,
+complexity and team capacity.
+
 The project managers ensure that the backlog (aka `issues labelled
 "next"
-<https://salsa.debian.org/freexian-team/debusine/-/issues?label_name%5B%5D=Next>`_)
-always contains issues that can be picked up by developers. They select
-the issues in a way that follows the milestones laid out by Freexian.
+<https://salsa.debian.org/freexian-team/debusine/-/issues?label_name[]=Next>`_)
+always contains issues that can be picked up by developers.
 
-The project managers also schedule design work for the architects when the
-next features to develop do require such preliminary work.
+Issues that need design work before development are tagged `"Design required"
+<https://salsa.debian.org/freexian-team/debusine/-/issues/?label_name[]=Design%20required>`_,
+queuing them up for the architects to do preliminary work on.
 
-They also share regular status updates to the team.
+The project managers share regular status updates to the team.
 
 Development workflow
 --------------------
 
-The developers can self-assign issues from the "Next" columm in the main
+The developers can self-assign issues from the "Next" column in the main
 `development board
-<https://salsa.debian.org/freexian-team/debusine/-/boards>`_ and move them
-to the "In progress" column.
+<https://salsa.debian.org/freexian-team/debusine/-/boards/2917?milestone_title=Started>`_
+and move them to the "In progress" column.
 
 Other guidelines relative to development can be found in the sections
 :ref:`contributing` and :ref:`coding-practices`.

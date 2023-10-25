@@ -163,9 +163,7 @@ the .dsc (and other required files) from the artifact.
 
     $ mkdir temp_directory/
     $ cd temp_directory/
-    $ wget http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc \
-           http://deb.debian.org/debian/pool/main/h/hello/hello_2.10.orig.tar.gz \
-           http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.debian.tar.xz
+    $ dget -d http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
 
 #. Create the artifact
 

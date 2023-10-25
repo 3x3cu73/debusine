@@ -21,8 +21,8 @@ Debian-based distribution.
 Artifacts can have relations with other artifacts:
 
 * *built-using*: indicates that the build of the artifact used the target
-  artifact (ex: "binary-packages" artefacts are built using
-  "source-package" artefacts)
+  artifact (ex: "binary-packages" artifacts are built using
+  "source-package" artifacts)
 * *extends*: indicates that the artifact is extending the target artifact
   in some way (ex: a "source-upload" artifact extends a "source-package"
   artifact with target distribution information)
@@ -55,6 +55,10 @@ The following operations are possible on artifacts:
 * attach/remove a file
 * add/remove a relationship
 * delete an artifact
+
+Files in artifacts are content-addressed (stored by hash) in the
+database, so a single file can be referenced in multiple places without
+unnecessary data duplication.
 
 Workspaces
 ==========
