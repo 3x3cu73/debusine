@@ -192,6 +192,10 @@ WSGI_APPLICATION = 'debusine.project.wsgi.application'
 # Python dotted path to the ASGI application used by Django's runserver.
 ASGI_APPLICATION = "debusine.project.asgi.application"
 
+# This is required to make request.is_secure() work behind a TLS-terminating
+# proxy.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 INSTALLED_APPS = [
     'daphne',
     'django.contrib.admin',
