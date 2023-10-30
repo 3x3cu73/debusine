@@ -159,7 +159,7 @@ class BaseCliTests(TestCase):
             Cli, "_build_debusine_object", autospec=True
         )
         mocked = patcher.start()
-        mocked.return_value = MagicMock(spec=Debusine)
+        mocked.return_value = mock.create_autospec(spec=Debusine)
         self.addCleanup(patcher.stop)
 
         return mocked
@@ -1098,25 +1098,21 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
             {
                 "args": ["download-artifact", artifact_id, "--tarball"],
                 "tarball": True,
-                "silent": False,
                 "destination": Path.cwd(),
             },
             {
                 "args": ["download-artifact", artifact_id],
                 "tarball": False,
-                "silent": False,
                 "destination": Path.cwd(),
             },
             {
                 "args": ["-s", "download-artifact", artifact_id, "--tarball"],
                 "tarball": True,
-                "silent": True,
                 "destination": Path.cwd(),
             },
             {
                 "args": ["-s", "download-artifact", artifact_id],
                 "tarball": False,
-                "silent": True,
                 "destination": Path.cwd(),
             },
         ]
@@ -1125,15 +1121,11 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
             with self.subTest(test=test):
                 cli = self.create_cli(test["args"])
 
-                api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-
                 cli.execute()
 
-                api_call_or_fail_mocked.assert_called_with(
-                    debusine.return_value.download_artifact,
+                debusine.return_value.download_artifact.assert_called_with(
                     int(artifact_id),
                     destination=test["destination"],
-                    silent=test["silent"],
                     tarball=test["tarball"],
                 )
 

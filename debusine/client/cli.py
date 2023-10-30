@@ -250,7 +250,6 @@ class Cli:
             self._download_artifact(
                 debusine,
                 self.args.id,
-                silent=self.args.silent,
                 tarball=self.args.tarball,
                 target_directory=self.args.target_directory,
             )
@@ -430,7 +429,6 @@ class Cli:
         artifact_id: int,
         *,
         target_directory: Path,
-        silent: bool,
         tarball: bool,
     ):
         if not os.access(target_directory, os.W_OK):
@@ -440,7 +438,6 @@ class Cli:
             debusine.download_artifact,
             artifact_id,
             destination=target_directory,
-            silent=silent,
             tarball=tarball,
         )
 
