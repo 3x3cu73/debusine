@@ -94,11 +94,11 @@ case "$1" in
         install_packages
         setup_settings
         setup_database
-	create_directories
+        create_directories
         ;;
     create_directories)
         create_directories
-	;;
+        ;;
     install_packages)
         install_packages
         ;;
