@@ -267,7 +267,7 @@ class CliTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(debusine._logger.level, logging.INFO)
 
     def test_api_call_or_fail_not_found(self):
-        """_api_call_or_fail print error message for not found ane exit."""
+        """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
         def raiseNotFound():
@@ -282,7 +282,7 @@ class CliTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stderr, "Not found\n")
 
     def test_api_call_or_fail_unexpected_error(self):
-        """_api_call_or_fail print error message for not found ane exit."""
+        """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
         def raiseUnexpectedResponseError():

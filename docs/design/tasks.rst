@@ -69,7 +69,7 @@ The ``task_data`` associated to this task can contain the following keys:
   of the base distribution given in the ``distribution`` key.
 
 * ``environment`` (optional): a dictionary listing environment variables
-  to inject in the build and test enviroment. Translates into
+  to inject in the build and test environment. Translates into
   (multiple) ``--env=VAR=VALUE`` command line options.
 
 * ``needs_internet`` (optional, defaults to "run"): Translates directly
@@ -127,7 +127,7 @@ The ``data`` field of the artifact has the following structure:
   * ``details``: more details when available
 
 * ``cmdline``: the complete command line that has been used for the run
-* ``source_package``: a dictionnary with some information about the source
+* ``source_package``: a dictionary with some information about the source
   package hosting the tests that have been run. It has the following
   sub-keys:
 
@@ -200,7 +200,7 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``fail_on_severity`` (optional, defaults to ``none``): if the analysis emits
   tags of that severity or higher, then the task will return a "failure"
   instead of a "success". Valid values are (in decreasing severity)
-  "error", "warning", "info", "pedantic", "experimental", "overriden".
+  "error", "warning", "info", "pedantic", "experimental", "overridden".
   "none" is a special value indicating that we should never fail.
 
 The lintian runs will always use the options ``--display-level
@@ -243,7 +243,7 @@ artifact. It is a dictionary with the following keys:
   multiple keys one for the case of an analysis of binary packages)
 * ``tags_found``: the list of non-overriden tags that have been found
   during the analysis
-* ``overridden_tags_found``: the list of overriden tags that have been
+* ``overridden_tags_found``: the list of overridden tags that have been
   found during the analysis
 * ``lintian_version``: the lintian version used for the analysis
 * ``distribution``: the distribution in which lintian has been run

@@ -4,7 +4,7 @@
 Team practices
 ==============
 
-This page documents how we intend to work as a team. It's particulary
+This page documents how we intend to work as a team. It's particularly
 relevant for developers paid by Freexian towards the achievement of the
 Freexian defined milestones, but can be useful for others too.
 
@@ -71,7 +71,7 @@ Code reviews are mandatory to get any significant code contribution
 merged. Developers should thus always submit merge requests for any non-trivial
 change.
 
-Developers should priorize code reviews over development work so as to not
+Developers should prioritize code reviews over development work so as to not
 stall development work for others, and ensure timely and regular merge of
 new code.
 

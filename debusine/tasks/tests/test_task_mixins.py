@@ -354,7 +354,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         )
 
     def test_command_finish_with_failure(self):
-        """Execute script. No abort, result and log file existance."""
+        """Execute script. No abort, result and log file existence."""
         self.task = TaskWithRunCommandMixin(
             abort_after_aborted_calls=math.inf,
             wait_for_sigusr1=False,

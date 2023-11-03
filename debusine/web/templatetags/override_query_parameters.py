@@ -17,7 +17,7 @@ register = template.Library()
 @register.simple_tag(takes_context=True)
 def override_query_parameters(context, **kwargs) -> str:
     """
-    Return query with overriden query parameters.
+    Return query with overridden query parameters.
 
     If a query parameter is:
     page=1&order=id&asc=1

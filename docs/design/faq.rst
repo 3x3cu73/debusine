@@ -25,5 +25,5 @@ Why not...
 ... Another existing CI/CD system?
     Debian likes to be in control of its core infrastructure: the plan for
     Debusine is to be primarily controlled by Debian's community and needs, and
-    to be extended to accomodate current and future Debian workflows, rather
-    than have Debian accomodate the peculiarities of an existing system.
+    to be extended to accommodate current and future Debian workflows, rather
+    than have Debian accommodate the peculiarities of an existing system.

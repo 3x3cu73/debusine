@@ -35,7 +35,7 @@ code-linting:
   dependencies: []
   script:
     - *before-test
-    - tox -q -e black -e flake8
+    - tox -q -e black -e codespell -e flake8
   except:
     - schedules
 

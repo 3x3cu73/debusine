@@ -451,7 +451,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
     @responses.activate
     def test_download_artifact_failed(self):
-        """download_artifact() download an invalid tar file Raise exeption."""
+        """download_artifact() download an invalid tar file Raise exception."""
         artifact_response = self.add_get_download_artifact_response()
 
         with self.assertRaisesRegex(

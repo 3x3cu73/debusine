@@ -8,3 +8,7 @@ packages = ["debusine.client", "debusine.tasks", "debusine.utils", "debusine.wor
 follow_imports = "silent"
 # Occasionally uncomment this to check what is actually being skipped
 # follow_imports = "error"
+
+[tool.codespell]
+skip = '.git,*.pdf,*.svg,*.min.js,coverage.html,_build'
+ignore-words-list = 'buildd,bu,filetests'

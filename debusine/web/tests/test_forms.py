@@ -219,7 +219,7 @@ class WorkRequestFormTests(TestCase):
         self.assertEqual(form.user, self.user)
 
     def test_form_save_no_commit(self):
-        """Save method is called without commiting to the DB."""
+        """Save method is called without committing to the DB."""
         task_name = "sbuild"
         task_data = textwrap.dedent(
             """

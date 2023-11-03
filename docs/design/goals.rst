@@ -31,7 +31,7 @@ Easy to extend
 
 New workflows and new ideas will continue to pop up in the Debian
 community and it should be easy to extend debusine to implement and
-try out those new worflows.
+try out those new workflows.
 
 Permissions
 ===========

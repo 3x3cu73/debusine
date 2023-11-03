@@ -1431,7 +1431,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
     @staticmethod
     def hash_data(data):
-        """Return hax digest in hex of data."""
+        """Return hex digest in hex of data."""
         hasher = hashlib.new(File.current_hash_algorithm)
         hasher.update(data)
         return hasher.digest().hex()
