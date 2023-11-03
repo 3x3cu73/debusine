@@ -8,9 +8,10 @@
 # contained in the LICENSE file.
 
 """Unit tests for the Task Mixins."""
-
+import datetime
 import math
 import os
+import shlex
 import signal
 import subprocess
 import textwrap
@@ -18,12 +19,120 @@ import time
 from pathlib import Path
 from typing import Optional, Union
 from unittest import TestCase
+from unittest.mock import MagicMock
 
 import psutil
 
+from debusine.client.debusine import Debusine
+from debusine.client.models import ArtifactResponse
 from debusine.tasks import Task
-from debusine.tasks._task_mixins import TaskRunCommandMixin
+from debusine.tasks._task_mixins import (
+    FetchExecUploadMixin,
+    TaskRunCommandMixin,
+)
+from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
+
+
+class FetchExecUploadForTesting(Task, FetchExecUploadMixin):
+    """Class implementing Task and FetchExecUploadMixin."""
+
+    pass
+
+
+class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+    """Tests for FetchExecUploadMixin methods in isolation."""
+
+    def setUp(self):
+        """Set up tests."""
+        self.task = FetchExecUploadForTesting()
+
+        self.task.data = {}
+
+    def test_temporary_directory(self):
+        """
+        _temporary_directory() return a directory.
+
+        The directory is deleted when the context finishes.
+        """
+        with FetchExecUploadMixin._temporary_directory() as temp_dir:
+            self.assertIsInstance(temp_dir, Path)
+            self.assertTrue(temp_dir.is_dir())
+            self.assertTrue(
+                temp_dir.name.startswith("debusine-fetch-exec-upload-")
+            )
+
+        # Ensure the temporary directory is deleted after the context is exited
+        self.assertFalse(temp_dir.exists())
+
+    def test_fetch_artifact(self):
+        """
+        fetch_artifact() download the artifact id and update variables.
+
+        Update: self._source_artifacts_ids and self.workspace.
+
+        self.workspace while #186 is not implemented.
+        """
+        directory = self.create_temporary_directory()
+
+        artifact_id = 5
+        artifact_workspace = "test"
+
+        self.task.debusine = MagicMock(spec=Debusine)
+
+        artifact_response = ArtifactResponse(
+            workspace=artifact_workspace,
+            id=5,
+            category="debusine:test",
+            created_at=datetime.datetime.now(),
+            data={},
+            download_tar_gz_url="https://example.com",
+            files_to_upload=[],
+        )
+
+        self.task.debusine.download_artifact.return_value = artifact_response
+
+        self.assertEqual(
+            self.task.fetch_artifact(artifact_id, directory), artifact_response
+        )
+
+        self.task.debusine.download_artifact.assert_called_with(
+            artifact_id, directory, tarball=False
+        )
+
+        self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
+        self.assertEqual(self.task.workspace, artifact_workspace)
+
+    def test_task_succeeded(self):
+        """task_succeeded() in the Mixin return True by default."""
+        directory = self.create_temporary_directory()
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    def test_check_directory_for_consistency(self):
+        """Default implementation return an empty list."""
+        self.assertEqual(
+            self.task.check_directory_for_consistency_errors(
+                self.create_temporary_directory()
+            ),
+            [],
+        )
+
+    def test_upload_artifacts_raise_not_implemented(self):
+        """Mixin raise NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task.upload_artifacts(
+                self.create_temporary_directory(), execution_success=True
+            )
+
+    def test_cmdline_raise_not_implemented(self):
+        """Mixin raise NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task._cmdline()
+
+    def test_fetch_input_raise_not_implemented(self):
+        """Mixin raise NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task.fetch_input(self.create_temporary_directory())
 
 
 class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
@@ -159,12 +268,11 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def tearDown(self):
         """
-        If self.task._debug_log_files_directory is set: clenaup.
+        Cleanup self.task._debug_log_files_directory.
 
         Avoid ResourceWarning when self.task is destroyed.
         """
-        if self.task and self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
+        self.task._debug_log_files_directory.cleanup()
 
     def run_signal_logger(self, task, options) -> bool:
         """Run signal logger in task with options."""
@@ -318,18 +426,20 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         self.assertFalse(result)
 
         output_text = (
-            Path(self.task._debug_log_files_directory.name) / "cmd-output.log"
+            Path(self.task._debug_log_files_directory.name)
+            / self.task.CMD_LOG_FILENAME
         ).read_text()
 
         self.assertTrue(
             output_text.endswith(
                 textwrap.dedent(
-                    """\
+                    f"""\
             output (contains stdout and stderr):
 
             aborted: True
             returncode: -9
             success: False
+            {TaskRunCommandMixin.CMD_LOG_SEPARATOR}
             """
                 )
             )
@@ -348,7 +458,10 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(result)
         self.assertTrue(
-            (Path(self.task._debug_log_files_directory.name) / "cmd-output.log")
+            (
+                Path(self.task._debug_log_files_directory.name)
+                / self.task.CMD_LOG_FILENAME
+            )
             .read_text()
             .startswith("cmd: ")
         )
@@ -365,7 +478,10 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
         self.assertFalse(result)
         self.assertTrue(
-            (Path(self.task._debug_log_files_directory.name) / "cmd-output.log")
+            (
+                Path(self.task._debug_log_files_directory.name)
+                / self.task.CMD_LOG_FILENAME
+            )
             .read_text()
             .startswith("cmd: ")
         )
@@ -478,13 +594,76 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             "bash",
             "-c",
             f"for ((i=0;i<{max_bytes};i++))\n"
-            "do echo -n 'o' && echo -n 'e' 1>&2; done",
+            "do echo -n 'o' && echo -n 'e' >&2; done",
         ]
 
-        task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
+        self.task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
 
-        command_result = task.run_cmd(command, self.temp_directory)
+        command_result = self.task.run_cmd(command, self.temp_directory)
 
-        self.assertEqual(command_result, True)
-        log_file = Path(task._debug_log_files_directory.name) / "cmd-output.log"
+        self.assertTrue(command_result)
+        log_file = (
+            Path(self.task._debug_log_files_directory.name)
+            / self.task.CMD_LOG_FILENAME
+        )
         self.assertGreater(log_file.stat().st_size, max_bytes * 2)
+
+    def test_run_cmd_output_appended(self):
+        """If two run commands are used: output log is appended."""
+        self.task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
+
+        self.task.run_cmd(["true"], self.temp_directory)
+        self.task.run_cmd(["false"], self.temp_directory)
+
+        log_file = (
+            Path(self.task._debug_log_files_directory.name)
+            / self.task.CMD_LOG_FILENAME
+        )
+        contents = log_file.read_text()
+
+        self.assertIn("cmd: true", contents)
+        self.assertIn("cmd: false", contents)
+
+    def test_run_cmd_capture_output(self):
+        """When the parameter capture_output=True: stdout is in result.out."""
+        stdout_output = "this is the output\nsecond line"
+        stderr_output = "this is stderr\nsecond line"
+        command = [
+            "bash",
+            "-c",
+            f"echo -e '{stdout_output}'; echo -e '{stderr_output}' >&2",
+        ]
+        self.task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
+
+        stdout_filename = "stdout.txt"
+
+        command_result = self.task.run_cmd(
+            command,
+            self.temp_directory,
+            capture_stdout_filename=stdout_filename,
+        )
+
+        self.assertTrue(command_result)
+
+        stdout_file = self.temp_directory / stdout_filename
+
+        self.assertEqual(stdout_file.read_text(), stdout_output + "\n")
+
+        command_quoted = " ".join(shlex.quote(c) for c in command)
+
+        expected_log = (
+            f"cmd: {command_quoted}\n"
+            f"output (contains stderr only, stdout was captured):\n"
+            f"{stderr_output}\n\n"
+            f"aborted: False\n"
+            f"returncode: 0\n"
+            f"success: True\n"
+            f"{TaskRunCommandMixin.CMD_LOG_SEPARATOR}\n"
+        )
+
+        log_file = (
+            Path(self.task._debug_log_files_directory.name)
+            / self.task.CMD_LOG_FILENAME
+        )
+
+        self.assertEqual(log_file.read_text(), expected_log)

@@ -1,0 +1,43 @@
+# Copyright 2022 The Debusine developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Common test-helper code involving django usage."""
+from typing import Optional
+
+
+class TaskHelperMixin:
+    """Helper mixin for Task tests."""
+
+    def configure_task(
+        self,
+        task_data: Optional[dict[str, any]] = None,
+        override: Optional[dict[str, any]] = None,
+        remove: Optional[list[str]] = None,
+    ):
+        """
+        Run self.task.configure(task_data) with different inputs.
+
+        Copy self.SAMPLE_TASK_DATA or task_data and modify it, call
+        self.task.configure(modified_SAMPLE_TASK_DATA).
+
+        :param task_data: if provided use this as a base dictionary. If None,
+          use self.SAMPLE_TASK_DATA.
+        :param override: dictionary with the keys to modify (only root keys,
+          not recursive search) by its values. Modify or add them.
+        :param remove: list of keys to remove.
+        """
+        if task_data is None:  # pragma: no cover
+            task_data = self.SAMPLE_TASK_DATA.copy()
+        if override:
+            for key, value in override.items():
+                task_data[key] = value
+        if remove:
+            for key in remove:
+                task_data.pop(key, None)
+        self.task.configure(task_data)

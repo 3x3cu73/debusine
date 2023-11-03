@@ -27,6 +27,7 @@ from typing import Any, BinaryIO, Optional, TextIO, Type, Union
 
 import jsonschema
 
+from debusine import utils
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 
@@ -116,6 +117,17 @@ class Task:
 
         self.work_request: Optional[int] = None
 
+        # Workspace is used when uploading artifacts.
+        # If it's None: the artifacts are created in the default workspace.
+        # When the worker instantiates the Task it should set self.workspace
+        # (see issue #186).
+        self.workspace: Optional[str] = None
+
+        # fetch_input() add the downloaded artifacts. Used by
+        # `Task._upload_work_request_debug_logs()` and maybe by
+        # required method `upload_artifacts()`.
+        self._source_artifacts_ids: list[int] = []
+
         self.debusine: Optional[Debusine] = None
 
         self._debug_log_files_directory: Optional[
@@ -126,11 +138,24 @@ class Task:
         """Set the object to access the server."""
         self.debusine = debusine
 
-    def create_debug_log_file(
-        self, filename: str, *, mode="w"
+    def append_to_log_file(self, filename: str, lines: list[str]) -> None:
+        """
+        Open log file and write contents into it.
+
+        :param filename: use self.open_debug_log_file(filename)
+        :param lines: write contents to the logfile
+        """
+        with self.open_debug_log_file(filename) as file:
+            file.writelines([line + "\n" for line in lines])
+
+    def open_debug_log_file(
+        self, filename: str, *, mode="a"
     ) -> Union[TextIO, BinaryIO]:
         """
-        Create a temporary file, open and return writer.
+        Open a temporary file and return it.
+
+        The files are always for the same temporary directory, calling it twice
+        with the same file name will open the same file.
 
         The caller must call .close() when finished writing.
         """
@@ -350,10 +375,10 @@ class Task:
         Create a WorkRequestDebugLogs artifact and upload the logs.
 
         The logs might exist in self._debug_log_files_directory and were
-        added via self.create_debug_log_file().
+        added via self.open_debug_log_file() or self.create_debug_log_file().
 
-        If self._source_artifact_id is not None: create a relation from the
-        created WorkRequestDebugLogs to it.
+        For each self._source_artifacts_ids: create a relation from
+        WorkRequestDebugLogs to source_artifact_id.
         """
         if self._debug_log_files_directory is None:
             return
@@ -364,16 +389,46 @@ class Task:
 
         remote_artifact = self.debusine.upload_artifact(
             work_request_debug_logs_artifact,
-            workspace=self._workspace,
+            workspace=self.workspace,
             work_request=self.work_request,
         )
 
-        if self._source_artifact_id is not None:
+        for source_artifact_id in self._source_artifacts_ids:
             self.debusine.relation_create(
                 remote_artifact.id,
-                self._source_artifact_id,
+                source_artifact_id,
                 "relates-to",
             )
 
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
+
+    def find_file_by_suffix(
+        self, directory: Path, suffix: str
+    ) -> Optional[Path]:
+        """
+        Find file in directory with the specified suffix.
+
+        If there is no file ending with suffix or there is more than one file:
+        return None and write a log in the directory.
+
+        :param directory: directory to find the file. Not recursive.
+        :param suffix: suffix to find.
+        :return: file path or None
+        """
+        dsc_files = utils.find_files_suffixes(directory, [suffix])
+
+        if len(dsc_files) == 1:
+            return dsc_files[0]
+
+        else:
+            with self.open_debug_log_file(
+                "configure_for_execution.log"
+            ) as config_for_build_file:
+                list_of_files = sorted(map(str, directory.iterdir()))
+                config_for_build_file.write(
+                    f"There must be one *{suffix} file. "
+                    f"Current files: {list_of_files}"
+                )
+
+            return None

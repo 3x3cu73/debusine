@@ -53,6 +53,15 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             {file.name: file},
         )
 
+    def test_add_local_file_in_override_name(self):
+        """add_local_file() with override_name."""
+        file = self.create_temporary_file()
+
+        name = "new_name.txt"
+        self.local_artifact.add_local_file(file, override_name=name)
+
+        self.assertEqual(self.local_artifact.files, {name: file})
+
     def test_add_local_file_artifact_base_dir_does_not_exist(self):
         """add_local_file() raise ValueError: directory does not exist."""
         file = self.create_temporary_file()

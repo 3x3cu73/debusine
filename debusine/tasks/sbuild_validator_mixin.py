@@ -16,9 +16,15 @@ from debusine.utils import read_dsc
 
 
 class SbuildValidatorMixin:
-    """Class to implement build_consistency_errors for a Sbuild build."""
+    """
+    Implement check_directory_for_consistency_errors for a Sbuild build.
 
-    def build_consistency_errors(self, build_directory: Path) -> list[str]:
+    Encapsulate related methods.
+    """
+
+    def check_directory_for_consistency_errors(
+        self, build_directory: Path
+    ) -> list[str]:
         """
         Validate build_directory.
 
@@ -70,7 +76,7 @@ class SbuildValidatorMixin:
         errors: list[str],
         files_in_directory: set[Path],
     ):
-        dsc_file = debusine.utils.find_dsc(None, build_directory)
+        dsc_file = debusine.utils.find_file_suffixes(build_directory, [".dsc"])
 
         dsc = read_dsc(dsc_file)
 

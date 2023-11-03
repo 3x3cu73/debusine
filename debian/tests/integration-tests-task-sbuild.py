@@ -17,7 +17,6 @@ Test sbuild related code.
 import argparse
 import glob
 import logging
-import shlex
 import sys
 import tempfile
 import textwrap
@@ -25,8 +24,6 @@ import time
 import unittest
 from pathlib import Path
 from typing import Optional
-
-from debian import deb822
 
 import requests
 
@@ -80,42 +77,6 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         )
 
         self._worker = Worker()
-
-    def test_work_request_sbuild_from_dsc(self):
-        """Create a valid sbuild job, assert output."""
-        package = 'hello'
-        version = '2.10-2'
-
-        task_data = self.create_task_data_from_dsc(
-            self.distribution, self.architecture, package, version
-        )
-
-        # Client submits a work-request
-        work_request_id = Client.execute_command(
-            'create-work-request', self.TASK_NAME, stdin=task_data
-        )['work_request_id']
-
-        # The worker should get the new work request and start executing it
-        self.assertTrue(
-            Client.wait_for_work_request_completed(work_request_id, "success")
-        )
-
-        sbuild_changes_absolute_path = self.search_file_in_tmp(
-            self.sbuild_changes_file_name().name
-        )
-
-        with open(sbuild_changes_absolute_path) as f:
-            changes = deb822.Changes(f)
-
-        self.assertDictContainsSubset(
-            dict(changes),
-            {
-                'Distribution': self.distribution,
-                'Architecture': self.architecture,
-                'Source': package,
-                'Version': version,
-            },
-        )
 
     def download_url(self, url: str, directory: Path):
         """
@@ -186,8 +147,10 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         architecture = 'amd64'
         self.assertFalse(self.schroot_available(distribution, architecture))
 
-        task_data = self.create_task_data_from_dsc(
-            distribution, architecture, 'hello', '2.10-2'
+        artifact_id = self.create_artifact_to_build_hello()
+
+        task_data = self.create_task_data_from_artifact(
+            distribution, architecture, artifact_id
         )
 
         # Client submits a work-request
@@ -252,35 +215,6 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         return None
 
-    def create_task_data_from_dsc(
-        self, distribution: str, architecture: str, package: str, version: str
-    ) -> str:
-        """
-        Return valid task_data to create an sbuild work request from a .dsc.
-
-        Only packages in debian/pool/main
-        """
-        changes_path = shlex.quote(self.sbuild_changes_file_name().as_posix())
-
-        url = (
-            'https://deb.debian.org/debian/pool/main/'
-            f'{package[0]}/{package}/{package}_{version}.dsc'
-        )
-
-        return textwrap.dedent(
-            f'''\
-            build_components:
-            - any
-            - all
-            distribution: {distribution}
-            host_architecture: {architecture}
-            input:
-              source_package_url: {url}
-            sbuild_options:
-            - --post-build-commands=/bin/cp %SBUILD_CHANGES "{changes_path}"
-        '''
-        )
-
     @staticmethod
     def create_task_data_from_artifact(
         distribution: str, architecture: str, artifact_id: int
@@ -294,7 +228,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
             distribution: {distribution}
             host_architecture: {architecture}
             input:
-              artifact_id: {artifact_id}
+              source_artifact_id: {artifact_id}
         '''
         )
 

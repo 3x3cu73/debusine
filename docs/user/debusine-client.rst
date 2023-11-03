@@ -67,7 +67,7 @@ To submit a work request:
       distribution: stable
       host_architecture: amd64
       input:
-        source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
+        source_artifact_id: 5
       END
 
      It is possible to add sbuild options.
@@ -84,7 +84,7 @@ To submit a work request:
       distribution: stable
       host_architecture: amd64
       input:
-        source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
+        source_artifact_id: 5
       sbuild_options:
       - --post-build-commands=/bin/cp %SBUILD_CHANGES /tmp/
       END
@@ -129,7 +129,7 @@ To create an artifact for the category ``Test`` uploading ``FILE1`` and ``FILE2`
  $ debusine create-artifact Test --workspace System --upload FILE1 FILE2
  result: success
  message: New artifact created in http://localhost:8011/api in workspace System with id 61.
- artifact_id: 61
+ source_artifact_id: 61
  files_to_upload: 2
 
 The artifact is creating and the file are uploaded automatically.
@@ -186,7 +186,7 @@ the .dsc (and other required files) from the artifact.
     distribution: stable
     host_architecture: amd64
     input:
-      artifact_id: 62
+      source_artifact_id: 62
     END
 
 #. Create the work-request
@@ -222,7 +222,7 @@ have created a channel notification `lts`. Refer to the
     distribution: stable
     host_architecture: amd64
     input:
-        source_package_url: https://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc
+        source_artifact_id: 5
     notifications:
         on_failure:
             - channel: lts

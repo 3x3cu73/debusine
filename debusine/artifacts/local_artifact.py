@@ -71,6 +71,7 @@ class LocalArtifact(StrictBaseModel):
         file: Path,
         *,
         artifact_base_dir: Optional[Path] = None,
+        override_name: Optional[str] = None,
     ):
         """
         Add a local file in the artifact.
@@ -85,6 +86,7 @@ class LocalArtifact(StrictBaseModel):
            file=/tmp/artifact/dir1/file1
            artifact_base_dir=/tmp/artifact
            Path of this file in the artifact: dir1/file1
+        :param override_name: if not None: use it instead of file.name
         :raises ValueError: artifact_base_dir is not absolute or is not
           a directory; file does not exist; the path in the artifact already
           had a file.
@@ -104,6 +106,9 @@ class LocalArtifact(StrictBaseModel):
             path_in_artifact = file.relative_to(artifact_base_dir).as_posix()
         else:
             path_in_artifact = file.name
+
+        if override_name is not None:
+            path_in_artifact = override_name
 
         if not file.exists():
             raise ValueError(f'"{file}" does not exist')
@@ -325,9 +330,7 @@ class BinaryUpload(LocalArtifact):
         raise ValueError(f"No .changes in {sorted(files.keys())}")
 
     @pydantic.validator("files")
-    def files_contains_files_in_changes(
-        cls, files: dict[str, Path]  # noqa: U100
-    ):
+    def files_contains_files_in_changes(cls, files: FilesType):  # noqa: U100
         """
         Validate that set(files) == set(files_in_dsc_file).
 
@@ -371,7 +374,7 @@ class SourcePackage(LocalArtifact):
         return package
 
     @pydantic.validator("files")
-    def files_contain_one_dsc(cls, files: dict[str, Path]):  # noqa: U100
+    def files_contain_one_dsc(cls, files: FilesType):  # noqa: U100
         """Raise ValueError files does not have a .dsc file."""
         dsc_count = 0
         for file in files.keys():

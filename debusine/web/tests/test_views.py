@@ -1557,7 +1557,7 @@ class WorkRequestCreateViewTests(TestCase):
         distribution: stable
         host_architecture: amd64
         input:
-          source_package_url: http://deb.debian.org/debian/pool/main/h/hello-traditional/hello-traditional_2.10-6.dsc
+          source_artifact_id: 5
         """  # noqa: E501
         )
 

@@ -34,9 +34,7 @@ class HelperMixin:
 
     SAMPLE_TASK_DATA = {
         "input": {
-            "source_package_url": (
-                "http://deb.debian.org/pool/pillow_8.1.2+dfsg-0.3.dsc"
-            )
+            "source_artifact_id": 10,
         },
         "distribution": "unstable",
         "host_architecture": "amd64",

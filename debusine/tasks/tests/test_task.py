@@ -9,7 +9,6 @@
 
 """Unit tests for the base Task class."""
 from pathlib import Path
-from typing import Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -50,6 +49,16 @@ class TaskTests(TestHelpersMixin, TestCase):
         """Create the shared attributes."""
         self.task = TestTask()
         self.task2 = TestTask2()
+
+    def tearDown(self):
+        """Delete directory to avoid ResourceWarning."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
+    def test_task_initialize_member_variables(self):
+        """Member variables expected used in other methods are initialized."""
+        self.assertIsNone(self.task.workspace)
+        self.assertEqual(self.task._source_artifacts_ids, [])
 
     def test_name_is_set(self):
         """task.name is built from class name."""
@@ -199,25 +208,68 @@ class TaskTests(TestHelpersMixin, TestCase):
         with self.assertRaises(ValueError), self.assertLogs(self.task.logger):
             self.task.execute_logging_exceptions()
 
-    def test_create_debug_log_file(self):
+    def test_append_to_log_file(self):
+        """Task.append_to_lot_file() appends data to a log file."""
+        contents = ["a 1", "b 2"]
+        contents_str = "\n".join(contents) + "\n"
+
+        filename = "log.txt"
+
+        # Add data into the file
+        self.task.append_to_log_file(filename, contents)
+
+        file = Path(self.task._debug_log_files_directory.name) / filename
+
+        self.assertEqual(file.read_text(), contents_str)
+
+        # Add more data
+        self.task.append_to_log_file(filename, contents)
+        self.assertEqual(file.read_text(), contents_str * 2)
+
+    def test_open_debug_log_file_default_is_append_mode(self):
         """
-        Task.create_debug_log_file() return a file in a temporary directory.
+        Task.open_debug_log_file() return a file in a temporary directory.
 
         self.task._debug_log_files_directory is set to the temporary directory.
-        """
-        filename = "test.log"
-        file = self.task.create_debug_log_file(filename)
-        file.write("test")
-        file.close()
 
+        Calling it again: return the same file (append mode by default).
+        """
+        line1 = "First line\n"
+        filename = "test.log"
+        with self.task.open_debug_log_file(filename) as file:
+            file.write(line1)
+
+        # Verify Task._debug_log_files_directory contains the file
         directory = Path(self.task._debug_log_files_directory.name)
 
         self.assertTrue(directory.exists())
         log_file = Path(self.task._debug_log_files_directory.name) / filename
 
         self.assertEqual(log_file, directory / filename)
+        self.assertEqual(log_file.read_text(), line1)
+
+        # Verify by default is in append mode: we are adding to it
+        line2 = "Second line\n"
+        with self.task.open_debug_log_file(filename) as file:
+            file.write(line2)
+
+        self.assertEqual(log_file.read_text(), f"{line1}{line2}")
 
         self.task._debug_log_files_directory.cleanup()
+
+    def test_open_debug_log_file_mode_is_used(self):
+        """Task.open_debug_log_file() use the specified mode."""
+        filename = "test.log"
+
+        with self.task.open_debug_log_file(filename) as file:
+            file.write("something")
+
+        line = "new line"
+        with self.task.open_debug_log_file(filename, mode="w") as file:
+            file.write(line)
+
+        file = Path(self.task._debug_log_files_directory.name) / filename
+        self.assertEqual(file.read_text(), line)
 
     def patch_task__execute(self) -> MagicMock:
         """Return mocked object of self.task._execute()."""
@@ -261,19 +313,22 @@ class TaskTests(TestHelpersMixin, TestCase):
         self.task_execute_and_assert(False)
 
     def setup_upload_work_request_debug_logs(
-        self, source_artifact_id: Optional[int] = None
+        self, source_artifacts_ids: list[int] = None
     ):
         """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
         self.task.debusine = mock.MagicMock(spec=Debusine)
 
         # Add a file to be uploaded
-        file = self.task.create_debug_log_file("test.log")
-        file.write("log")
-        file.close()
+        with self.task.open_debug_log_file("test.log") as file:
+            file.write("log")
 
         self.task._workspace = "System"
         self.task.work_request = 5
-        self.task._source_artifact_id = source_artifact_id
+
+        if source_artifacts_ids is None:
+            self.task._source_artifacts_ids = []
+        else:
+            self.task._source_artifacts_ids = source_artifacts_ids
 
     def test_upload_work_request_debug_logs_with_relation(self):
         """
@@ -284,7 +339,7 @@ class TaskTests(TestHelpersMixin, TestCase):
         remote_artifact_id = 10
         source_artifact_id = 2
 
-        self.setup_upload_work_request_debug_logs(source_artifact_id)
+        self.setup_upload_work_request_debug_logs([source_artifact_id])
 
         self.task.debusine.upload_artifact.return_value = MagicMock(
             id=remote_artifact_id
@@ -297,7 +352,7 @@ class TaskTests(TestHelpersMixin, TestCase):
 
         self.task.debusine.upload_artifact.assert_called_with(
             work_request_debug_logs_artifact,
-            workspace=self.task._workspace,
+            workspace=self.task.workspace,
             work_request=self.task.work_request,
         )
 
@@ -317,7 +372,7 @@ class TaskTests(TestHelpersMixin, TestCase):
 
         self.task.debusine.upload_artifact.assert_called_with(
             work_request_debug_logs_artifact,
-            workspace=self.task._workspace,
+            workspace=self.task.workspace,
             work_request=self.task.work_request,
         )
 

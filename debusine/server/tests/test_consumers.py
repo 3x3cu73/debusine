@@ -52,9 +52,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
     SAMPLE_SBUILD_DATA = {
         "input": {
-            "source_package_url": (
-                "http://deb.debian.org/pool/pillow_8.1.2+dfsg-0.3.dsc"
-            )
+            "source_artifact_id": 5,
         },
         "distribution": "bullseye",
         "host_architecture": "amd64",
@@ -726,7 +724,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             result=WorkRequest.Results.SUCCESS,
             task_data={
                 "input": {
-                    "source_package_url": "http:///hello-traditional_2.10-6.dsc"
+                    "source_artifact_id": 5,
                 },
                 "distribution": "stable",
                 "host_architecture": "amd64",

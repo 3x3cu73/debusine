@@ -108,23 +108,14 @@ def read_changes(build_directory: Path) -> deb822.Changes:
         return changes
 
 
-def find_dsc(dsc_path: Optional[Path], directory: Path) -> Path:
-    """
-    Find dsc file and return Path to it.
-
-    :param dsc_path: If it's not None: returns it
-    :param directory: If dsc_path was None: find a .dsc file and return it
-    :return: path to the dsc file
-    """
-    return dsc_path or find_file_suffixes(directory, [".dsc"])
-
-
 def find_files_suffixes(
     directory: Path, endswith: Sequence[str], *, include_symlinks: bool = False
 ) -> list[Path]:
     """
     Return files (sorted) ending with any of the endswith in directory.
 
+    :param directory: directory where to search the files
+    :param endswith: suffix to return the files from the directory
     :param include_symlinks: if False (default): does not return symbolic links,
       if True return symbolic links
 

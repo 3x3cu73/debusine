@@ -260,8 +260,6 @@ class Debusine:
         Download artifact_id into destination directory.
 
         :param artifact_id: artifact id to download
-        :param silent: if silent is False: print download information, if True
-          does not print anything
         :param destination: destination directory to download/uncompress
         :param tarball: True to only download the tarball (artifact-id.tar.gz),
           False to uncompress it

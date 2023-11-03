@@ -177,15 +177,10 @@ a source package (.dsc) into binary packages (.deb).
 
 The ``task_data`` associated to this task can contain the following keys:
 
-* ``input`` (required): a dictionary of values describing the input data
+* ``input`` (required): a dictionary describing the input data
 
-  * ``source_package_url`` (required): an URL pointing to a source package
-    (.dsc file), it is used to retrieve the source package to build, it can
-    be a publicly accessible URL or a debusine artifact (that might be
-    private but accessible with a token).
-  * ``checksums`` (optional): a dictionary of checksum data.
-
-    * ``sha256sum``: SHA256 checksum of the file at ``source_package_url``.
+  * ``source_artifact_id`` (required): source_artifact_id pointing to a source
+    package, it is used to retrieve the source package to build.
 
 * ``distribution`` (required): name of the target distribution
 * ``extra_repositories`` (optional): a list of extra repositories to enable.

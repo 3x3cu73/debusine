@@ -90,9 +90,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
     SAMPLE_SBUILD_DATA = {
         "input": {
-            "source_package_url": (
-                "http://deb.debian.org/pool/pillow_8.1.2+dfsg-0.3.dsc"
-            )
+            "source_artifact_id": 5,
         },
         "distribution": "bullseye",
         "host_architecture": "amd64",
@@ -182,10 +180,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         def _create_valid_work_request():
             task_data = {
                 "input": {
-                    "source_package_url": (
-                        "http://deb.debian.org/pool/"
-                        "pillow_8.1.2+dfsg-0.3.dsc"
-                    )
+                    "source_artifact_id": 5,
                 },
                 "distribution": "bullseye",
                 "host_architecture": "amd64",

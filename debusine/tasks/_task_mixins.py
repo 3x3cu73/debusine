@@ -10,81 +10,177 @@
 """Mixins for the Task class."""
 
 import os
+import shlex
 import signal
 import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
-from typing import BinaryIO, Iterator
+from typing import BinaryIO, Iterator, Optional
+
+from debusine.client.models import ArtifactResponse
 
 
-class FetchBuildUploadMixin:
-    """
-    Execute task's self._cmdline() and call self.upload_artifacts(build_dir).
+class FetchExecUploadMixin:
+    r"""
+    Fetch data for the tasks, execute self._cmdline() and upload artifacts.
 
-    Task must implement self._cmdline() and self.upload_artifacts(dir:Path)
-    in order to use this mixin.
-    """
+    In order to use this mixin, tasks must implement:
+    - ``configure_for_execution(self, download_directory: Path) -> bool``
+    - ``_cmdline(self) -> list[str]``
+    - ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
+      The member variable self._source_artifacts_ids is set by
+      ``fetch_input()`` and can be used to create the relations between
+      uploaded artifacts and downloaded artifacts.
+    - ``fetch_input(self, destination) -> bool`` . Download the needed artifacts
+      into destination. Suggestion: can use fetch_artifact(artifact_id, dir)
+      to download them.
+
+    - ``check_directory_for_consistency_errors(self, build_directory: Path)
+      -> list[str]`` (defaults return an empty list: no-errors)
+    - ``task_succeeded(self, execute_directory: Path) -> bool`` (defaults to
+        True)
+
+    Use `self.append_to_log_file()` / `self.open_debug_log_file()` to provide
+    information for the user (it will be available as artifact to the user).
+
+    See the main entry point `_execute()` for the details in the
+    FetchExecUploadMixin flow.
+    """  # noqa: RST301, RST201
+
+    # If CAPTURE_OUTPUT_FILENAME is not None: self._execute() create a file
+    # in the cwd of the command to save the stdout. The file is available
+    # in the self.upload_artifacts().
+    CAPTURE_OUTPUT_FILENAME: Optional[str] = None
 
     def _execute(self) -> bool:
-        """Call self.build() and task's self.upload_artifacts(build_dir)."""
+        """
+        Fetch the required input, execute the command and upload artifacts.
+
+        Flow is:
+
+        - Call ``self.fetch_input():`` download the artifacts
+        - Call ``self.configure_for_execution()``: to set any member variables
+          that might be used in ``self._cmdline()``
+        - Run the command, capturing the stdout (see CAPTURE_OUTPUT_FILENAME)
+          in the newly created execute_directory
+        - Call ``check_directory_for_consistency_errors()``. If any errors are
+          returned save them into consistency.log.
+        - Call ``self.task_succeeded()``.
+        - Call ``self.upload_artifacts(exec_dir, execution_success=succeeded)``.
+        - Return ``execution_succeeded`` (the Worker will set the result as
+          "Success" or "Failure")
+
+        .. note::
+
+          If the member variable CAPTURE_OUTPUT_FILENAME is set:
+          create a file with its name with the stdout of the command. Otherwise,
+          the stdout of the command is saved in self.CMD_LOG_FILENAME).
+        """
         with (
             self._temporary_directory() as execute_directory,
             self._temporary_directory() as download_directory,
         ):
-            self.fetch(download_directory)
+            if not self.fetch_input(download_directory):
+                return False
 
-            configured = self.configure_for_build(download_directory)
+            if not self.configure_for_execution(download_directory):
+                return False
 
-            build_success = False
+            cmd = self._cmdline()
+            self.logger.info("Executing: %s", " ".join(cmd))
 
-            if configured:
-                build_success = self.build(execute_directory)
+            if not self.run_cmd(
+                cmd,
+                execute_directory,
+                capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
+            ):
+                return False
 
-            if build_success:
-                build_consistency_errors = self.build_consistency_errors(
-                    execute_directory
-                )
+            if errors := self.check_directory_for_consistency_errors(
+                execute_directory
+            ):
+                self.append_to_log_file("consistency.log", sorted(errors))
+                return False
 
-                if len(build_consistency_errors) > 0:
-                    build_success = False
-                    build_consistency_file = self.create_debug_log_file(
-                        "consistency.log"
-                    )
-                    build_consistency_file.write(
-                        "\n".join(sorted(build_consistency_errors))
-                    )
-                    build_consistency_file.close()
+            execution_succeeded = self.task_succeeded(execute_directory)
 
             self.upload_artifacts(
-                execute_directory, build_success=build_success
+                execute_directory, execution_success=execution_succeeded
             )
 
-        return build_success
+            return execution_succeeded
 
-    def build(self, execute_directory: Path) -> bool:
+    def task_succeeded(self, execute_directory: Path) -> bool:  # noqa: U100
         """
-        Run the command returned by self._cmdline().
+        Sub-tasks can evaluate if the task was a success or failure.
 
-        :return: True if the command succeeded.
+        By default, return True (success). Sub-classes can re-implement it.
+
+        :param execute_directory: directory with the output of the task
+        :return: True (if success) or False (if failure).
         """
-        cmd = self._cmdline()
-        self.logger.info("Executing: %s", " ".join(cmd))
-        return self.run_cmd(cmd, execute_directory)
+        return True
 
-    def configure_for_build(self, download_directory: Path) -> bool:
+    def configure_for_execution(self, download_directory: Path) -> bool:
         """
-        Configure Task: set variables needed for the build() step.
+        Configure task: set variables needed for the self._cmdline().
 
-        Raise TaskConfigForBuildError() if it cannot be configured.
+        Called after the files are downloaded via `fetch_input()`.
         """
         raise NotImplementedError()
+
+    def check_directory_for_consistency_errors(
+        self, build_directory: Path  # noqa: U100
+    ) -> list[str]:
+        """Return list of errors after executing the command."""
+        return []
+
+    def _cmdline(self) -> list[str]:
+        raise NotImplementedError()
+
+    def fetch_input(self, destination: Path) -> bool:
+        """
+        Download artifacts needed by the Task, update self.source_artifacts_ids.
+
+        Task might use self.data["input"] to download the relevant artifacts.
+
+        The method self.download_artifact(artifact_id, destination) might be
+        used to download the relevant artifacts and update
+        self.source_artifacts_ids.
+        """
+        raise NotImplementedError()
+
+    def upload_artifacts(
+        self, execute_directory: Path, *, execution_success: bool
+    ):
+        """Upload the artifacts for the task."""
+        raise NotImplementedError()
+
+    def fetch_artifact(
+        self, artifact_id: int, destination: Path
+    ) -> ArtifactResponse:
+        """
+        Download artifact_id to destination.
+
+        Add artifact_id to self._source_artifacts_ids.
+        """
+        artifact_response = self.debusine.download_artifact(
+            artifact_id, destination, tarball=False
+        )
+        # TODO: remove self.workspace assignment. This Task
+        # workspace should be assigned by the Worker based on the
+        # workspace of the WorkRequest, not the downloaded
+        # artifacts workspace (issue #186)
+        self.workspace = artifact_response.workspace
+        self._source_artifacts_ids.append(artifact_id)
+        return artifact_response
 
     @staticmethod
     @contextmanager
     def _temporary_directory() -> Iterator[Path]:
         with tempfile.TemporaryDirectory(
-            prefix="debusine-fetch-build-upload-"
+            prefix="debusine-fetch-exec-upload-"
         ) as directory:
             yield Path(directory)
 
@@ -98,6 +194,9 @@ class TaskRunCommandMixin:
     execution of the command.
     """
 
+    CMD_LOG_SEPARATOR = "--------------------"
+    CMD_LOG_FILENAME = "cmd-output.log"
+
     @staticmethod
     def _write_utf8(file: BinaryIO, text: str) -> None:
         file.write(text.encode("utf-8", errors="replace") + b"\n")
@@ -109,33 +208,85 @@ class TaskRunCommandMixin:
         self._write_utf8(file, f"returncode: {p.returncode}")
         self._write_utf8(file, f"success: {success}")
 
-    def run_cmd(self, cmd: list[str], working_directory: Path) -> bool:
+    def run_cmd(
+        self,
+        cmd: list[str],
+        working_directory: Path,
+        *,
+        capture_stdout_filename: Optional[str] = None,
+    ) -> bool:
         """
-        Execute cmd. If Task.cancelled == True terminates the process.
+        Run cmd in working_directory. Create self.CMD_OUTPUT_FILE log file.
 
-        Call self.create_debug_log_file("cmd-output.log") and write
-        the output of the command (cmd, stdout, stderr and other information)
-        in it.
+        If Task.cancelled == True terminates the process.
 
         :param cmd: command to execute with its arguments.
         :param working_directory: working directory where the command
           is executed.
+        :param capture_stdout_filename: for some commands the output of the
+          command is the output of stdout (e.g. lintian) and not a set of files
+          generated by the command (e.g. sbuild). If capture_stdout is not None,
+          save the stdout into this file. The caller can then use it.
         :return: success.
         """
-        cmd_output = self.create_debug_log_file("cmd-output.log", mode="wb")
-        cmd_str = [str(arg) for arg in cmd]
+        with self.open_debug_log_file(
+            self.CMD_LOG_FILENAME, mode="ab"
+        ) as cmd_log:
+            cmd_str = [str(arg) for arg in cmd]
 
-        self._write_utf8(cmd_output, f"cmd: {cmd_str}")
-        self._write_utf8(cmd_output, "output (contains stdout and stderr):")
+            cmd_quoted = " ".join(shlex.quote(c) for c in cmd_str)
+            self._write_utf8(cmd_log, f"cmd: {cmd_quoted}")
 
-        cmd_output.seek(0, os.SEEK_END)
+            if capture_stdout_filename:
+                self._write_utf8(
+                    cmd_log,
+                    "output (contains stderr only, stdout was captured):",
+                )
+                capture_stdout = working_directory / capture_stdout_filename
+                out_file = capture_stdout.open(mode="wb")
+            else:
+                out_file = None
+                self._write_utf8(
+                    cmd_log, "output (contains stdout and stderr):"
+                )
+                out_file = cmd_log
+
+            try:
+                return self._run_cmd(
+                    cmd, working_directory, cmd_log=cmd_log, out_file=out_file
+                )
+            finally:
+                self._write_utf8(cmd_log, self.CMD_LOG_SEPARATOR)
+                out_file.close()
+
+    def _run_cmd(
+        self,
+        cmd: list[str],
+        working_directory: Path,
+        *,
+        cmd_log: BinaryIO,
+        out_file: BinaryIO,
+    ) -> bool:
+        """
+        Execute cmd.
+
+        :param cmd_log: save the command log (parameters, stderr, return code,
+          stdout)
+        :param out_file: save the command stdout (might be the same as
+          cmd_log or a different file)
+
+        :return: success
+        """
+        # Need to flush ro subprocess.Popen() overwrites part of it
+        cmd_log.flush()
+        out_file.flush()
 
         p = subprocess.Popen(
             cmd,
             start_new_session=True,
             cwd=working_directory,
-            stderr=cmd_output.fileno(),
-            stdout=cmd_output.fileno(),
+            stderr=cmd_log.fileno(),
+            stdout=out_file.fileno(),
         )
         process_group = os.getpgid(p.pid)
 
@@ -165,8 +316,7 @@ class TaskRunCommandMixin:
                     self.logger.debug("Could not send SIGTERM to %s", p.pid)
 
                     success = False
-                    self._write_popen_result(cmd_output, success, p)
-                    cmd_output.close()
+                    self._write_popen_result(cmd_log, success, p)
                     return success
 
                 # _wait_popen with a timeout=5 to leave 5 seconds of grace
@@ -225,8 +375,8 @@ class TaskRunCommandMixin:
 
             success = p.returncode == 0
 
-        self._write_popen_result(cmd_output, success, p)
-        cmd_output.close()
+        self._write_popen_result(cmd_log, success, p)
+
         return success
 
     def _wait_popen(self, popen: subprocess.Popen, timeout: float):

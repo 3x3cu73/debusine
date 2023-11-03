@@ -29,7 +29,7 @@ from debusine.artifacts import (
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
 from debusine.tasks._task_mixins import (
-    FetchBuildUploadMixin,
+    FetchExecUploadMixin,
     TaskRunCommandMixin,
 )
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
@@ -37,7 +37,7 @@ from debusine.utils import read_dsc
 
 
 class Sbuild(
-    FetchBuildUploadMixin, TaskRunCommandMixin, SbuildValidatorMixin, Task
+    FetchExecUploadMixin, TaskRunCommandMixin, SbuildValidatorMixin, Task
 ):
     """Task implementing a Debian package build with sbuild."""
 
@@ -48,21 +48,12 @@ class Sbuild(
             "input": {
                 "type": "object",
                 "properties": {
-                    "source_package_url": {
-                        "type": "string",
-                    },
-                    "artifact_id": {
+                    "source_artifact_id": {
                         "type": "integer",
                     },
                 },
-                "oneOf": [
-                    {
-                        "required": ["source_package_url"],
-                    },
-                    {
-                        "required": ["artifact_id"],
-                    },
-                ],
+                "required": ["source_artifact_id"],
+                "additionalProperties": False,
             },
             "distribution": {
                 "type": "string",
@@ -92,27 +83,10 @@ class Sbuild(
         self.chroots = None
         self.builder = "sbuild"
 
-        # sbuild package to build (PACKAGE.dsc parameter in sbuild command)
-        # It can be a http(s) URL or a .dsc local file (POSIX path).
-        self._sbuild_package: Optional[str] = None
+        # If Task downloads source artifacts: the ids of the source artifacts
+        self._source_artifacts_ids: list[int] = []
 
-        # if Task downloads a source artifact: the id of the source artifact
-        # (task might use source_package_url or artifact_id)
-        self._source_artifact_id: Optional[int] = None
-
-        # if Task downloads a source artifact: the workspace of the artifact
-        self._source_workspace: Optional[str] = None
-
-        # Workspace is used when uploading artifacts.
-        # If Sbuild.input is artifact_id: self._workspace will be set
-        # to the workspace of the input artifact. If it's None:
-        # it is not sent to the server, the server assigns it dynamically.
-        self._workspace: Optional[str] = None
-
-        # dsc_file Path. It might be set from self.configure_for_build
-        # if using input.source_artifact_id. If it's using
-        # input.source_package_url it is downloaded by "sbuild" and found
-        # in the upload step.
+        # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Optional[Path] = None
 
         # Files that might appear in .changes that have been already
@@ -211,7 +185,15 @@ class Sbuild(
         self.data.setdefault("build_components", ["any"])
         self.data.setdefault("sbuild_options", [])
 
-    def _cmdline(self):
+    def fetch_input(self, destination: Path) -> bool:
+        """Download the source artifact."""
+        artifact_id = self.data["input"]["source_artifact_id"]
+
+        self.fetch_artifact(artifact_id, destination)
+
+        return True
+
+    def _cmdline(self) -> list[str]:
         """Build the sbuild command line (idempotent)."""
         cmd = [
             self.builder,
@@ -232,7 +214,7 @@ class Sbuild(
         cmd.append("--dist=" + self.data["distribution"])
         cmd.append("--arch=" + self.data["host_architecture"])
         cmd.extend(self.data["sbuild_options"])
-        cmd.append(self._sbuild_package)
+        cmd.append(str(self._dsc_file))
 
         return cmd
 
@@ -262,7 +244,7 @@ class Sbuild(
         )
         return self.debusine.upload_artifact(
             package_build_log,
-            workspace=self._workspace,
+            workspace=self.workspace,
             work_request=self.work_request,
         )
 
@@ -278,7 +260,7 @@ class Sbuild(
         )
         return self.debusine.upload_artifact(
             artifact_binary_upload,
-            workspace=self._workspace,
+            workspace=self.workspace,
             work_request=self.work_request,
         )
 
@@ -334,7 +316,7 @@ class Sbuild(
                 remote_artifacts.append(
                     self.debusine.upload_artifact(
                         package,
-                        workspace=self._workspace,
+                        workspace=self.workspace,
                         work_request=self.work_request,
                     )
                 )
@@ -350,10 +332,10 @@ class Sbuild(
         assert self.debusine
 
         for remote_binary_package in remote_binary_packages:
-            if self._source_artifact_id is not None:
+            for source_artifact_id in self._source_artifacts_ids:
                 self.debusine.relation_create(
                     remote_binary_package.id,
-                    self._source_artifact_id,
+                    source_artifact_id,
                     "built-using",
                 )
 
@@ -372,97 +354,53 @@ class Sbuild(
                 "relates-to",
             )
 
-    def fetch(self, build_directory: Path):
-        """
-        Fetch the required (if any) artifact for the build.
-
-        If self.data["input"]["artifact_id"] contains the artifact_id:
-        downloads it and set self._source_workspace to the artifact's workspace.
-
-        Save it into build_directory.
-        """
-        assert self.debusine
-
-        data_input = self.data["input"]
-
-        if (artifact_id := data_input.get("artifact_id")) is not None:
-            artifact_response = self.debusine.download_artifact(
-                artifact_id, build_directory, tarball=False
-            )
-            self._source_workspace = artifact_response.workspace
-
-    def configure_for_build(self, download_directory: Path) -> bool:
+    def configure_for_execution(self, download_directory: Path) -> bool:
         """
         Configure Task: set variables needed for the build() step.
 
         Return True if configuration worked, False, if there was a problem.
 
-        Write to a log file if a problem happened.
+        Note: self.find_file_by_suffix() write to a log file to be uploaded as
+        artifact.
         """
-        data_input = self.data["input"]
+        self._dsc_file = self.find_file_by_suffix(download_directory, ".dsc")
 
-        if (url := data_input.get("source_package_url")) is not None:
-            self._sbuild_package = url
-        else:
-            self._source_artifact_id = data_input["artifact_id"]
-            dsc_files = debusine.utils.find_files_suffixes(
-                download_directory, [".dsc"]
-            )
+        return self._dsc_file is not None
 
-            if len(dsc_files) != 1:
-                config_for_build_file = self.create_debug_log_file(
-                    "configure_for_build.log"
-                )
-                list_of_files = sorted(map(str, download_directory.glob("*")))
-                config_for_build_file.write(
-                    f"There must be one *.dsc file. "
-                    f"Current files: {list_of_files}"
-                )
-                config_for_build_file.close()
-
-                return False
-
-            self._workspace = self._source_workspace
-            self._dsc_file = dsc_files[0]
-            self._sbuild_package = str(self._dsc_file)
-
-        return True
-
-    def upload_artifacts(self, build_directory: Path, *, build_success: bool):
+    def upload_artifacts(self, directory: Path, *, execution_success: bool):
         """
-        Upload the artifacts from build_directory.
+        Upload the artifacts from directory.
 
-        :param build_directory: build directory containing the files that
+        :param directory: directory containing the files that
           will be uploaded.
-        :param build_success: if False skip uploading .changes and *.deb/*.udeb
+        :param execution_success: if False skip uploading .changes and
+          *.deb/*.udeb
         """
         assert self.debusine
 
-        dsc_file = debusine.utils.find_dsc(self._dsc_file, build_directory)
-
-        dsc = read_dsc(dsc_file)
+        dsc = read_dsc(self._dsc_file)
 
         if dsc is not None:
             # Upload the .build file (PackageBuildLog)
             remote_build_log = self._upload_package_build_log(
-                build_directory, dsc["source"], dsc["version"]
+                directory, dsc["source"], dsc["version"]
             )
 
-            if self._source_artifact_id:
+            for source_artifact_id in self._source_artifacts_ids:
                 self.debusine.relation_create(
-                    remote_build_log.id, self._source_artifact_id, "relates-to"
+                    remote_build_log.id,
+                    source_artifact_id,
+                    "relates-to",
                 )
 
-            if build_success:
+            if execution_success:
                 # Upload the *.deb/*.udeb files (BinaryPackages)
                 remote_binary_packages = self._upload_binary_packages(
-                    build_directory, dsc
+                    directory, dsc
                 )
 
                 # Upload the .changes and the rest of the files
-                remote_binary_changes = self._upload_binary_upload(
-                    build_directory
-                )
+                remote_binary_changes = self._upload_binary_upload(directory)
 
                 # Create the relations
                 self._create_remote_binary_packages_relations(

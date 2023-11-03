@@ -29,8 +29,8 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         """Set up test."""
         self.sbuild_validator_mixin = TaskWithSbuildValidatorMixin()
 
-    def test_build_consistency_errors_no_errors(self):
-        """build_consistency_errors() return an empty list: no errors."""
+    def test_check_directory_for_consistency_errors_no_errors(self):
+        """check_directory_for_consistency_errors() return no errors."""
         sbuild_directory = self.create_temporary_directory()
 
         (file1 := sbuild_directory / "file1.deb").write_text("First file")
@@ -52,14 +52,14 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         self.write_changes_file(changes_file, [file1, file2])
 
         self.assertEqual(
-            self.sbuild_validator_mixin.build_consistency_errors(
+            self.sbuild_validator_mixin.check_directory_for_consistency_errors(
                 sbuild_directory
             ),
             [],
         )
 
-    def test_build_consistency_errors_missing_file(self):
-        """build_consistency_errors() return an error: one file is missing."""
+    def test_check_directory_for_consistency_errors_missing_file(self):
+        """check_directory_for_consistency_errors() return one file missing."""
         sbuild_directory = self.create_temporary_directory()
 
         (file1 := sbuild_directory / "file1.deb").write_text("First file")
@@ -80,14 +80,18 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         ]
 
         self.assertEqual(
-            self.sbuild_validator_mixin.build_consistency_errors(
+            self.sbuild_validator_mixin.check_directory_for_consistency_errors(
                 sbuild_directory
             ),
             expected_errors,
         )
 
-    def test_build_consistency_errors_files_in_dsc_no_error(self):
-        """File in .dsc and in dir: build_consistency_errors(): no error."""
+    def test_check_directory_for_consistency_errors_files_in_dsc_no_error(self):
+        """
+        check_directory_for_consistency_errors(): no error.
+
+        File is in .dsc and in the directory.
+        """
         sbuild_directory = self.create_temporary_directory()
 
         (file_in_dsc := sbuild_directory / "a_file.txt").write_text("Some file")
@@ -98,14 +102,18 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         self.write_changes_file(changes_file, [dsc_file])
 
         self.assertEqual(
-            self.sbuild_validator_mixin.build_consistency_errors(
+            self.sbuild_validator_mixin.check_directory_for_consistency_errors(
                 sbuild_directory
             ),
             [],
         )
 
-    def test_build_consistency_errors_invalid_hash(self):
-        """build_consistency_errors() return an error: invalid hash."""
+    def test_check_directory_for_consistency_errors_invalid_hash(self):
+        """
+        check_directory_for_consistency_errors() return an error.
+
+        A file has an invalid hash.
+        """
         sbuild_directory = self.create_temporary_directory()
 
         (file := sbuild_directory / "file1.deb").write_text("First file")
@@ -167,14 +175,18 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         ]
 
         self.assertEqual(
-            self.sbuild_validator_mixin.build_consistency_errors(
+            self.sbuild_validator_mixin.check_directory_for_consistency_errors(
                 sbuild_directory
             ),
             expected_errors,
         )
 
-    def test_build_consistency_errors_extra_file(self):
-        """build_consistency_errors() return an error: extra file."""
+    def test_check_directory_for_consistency_errors_extra_file(self):
+        """
+        check_directory_for_consistency_errors() return an error.
+
+        There is an extra file in the directory.
+        """
         build_directory = self.create_temporary_directory()
         changes_file = build_directory / "file.changes"
 
@@ -185,7 +197,7 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         (file2 := build_directory / "file2.deb").write_text("Second file")
 
         self.assertEqual(
-            self.sbuild_validator_mixin.build_consistency_errors(
+            self.sbuild_validator_mixin.check_directory_for_consistency_errors(
                 build_directory
             ),
             [

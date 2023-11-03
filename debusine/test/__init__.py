@@ -7,7 +7,7 @@
 #  modified, propagated, or distributed except according to the terms
 #  contained in the LICENSE file.
 
-"""Common test-helper code."""
+"""Package with test-helper code and utilities."""
 
 import contextlib
 import os
