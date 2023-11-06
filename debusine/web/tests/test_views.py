@@ -281,10 +281,11 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(headers["Content-Length"], str(len(response_contents)))
 
-        self.assertEqual(
-            headers["Content-Range"],
-            f"bytes {range_start}-{range_end}/{self.file_size}",
-        )
+        if len(response_contents) > 0:
+            self.assertEqual(
+                headers["Content-Range"],
+                f"bytes {range_start}-{range_end}/{self.file_size}",
+            )
 
         filename = Path(self.path_in_artifact).name
         self.assertEqual(
@@ -361,6 +362,20 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             response, status.HTTP_200_OK, 0, self.file_size - 1
         )
         self.assertEqual(response.headers["content-type"], "text/markdown")
+
+    def test_get_empty_file(self):
+        """Test empty downloadable file (which mmap doesn't support)."""
+        self.path_in_artifact = "stderr.txt"
+        self.file_size = 0
+        self.artifact, self.files_contents = self.create_artifact(
+            [self.path_in_artifact],
+            files_size=self.file_size,
+            create_files=True,
+        )
+        response = self.get_file(path_file=self.path_in_artifact)
+        self.assertFileResponse(
+            response, status.HTTP_200_OK, 0, self.file_size - 1
+        )
 
     def test_get_file_content_type_for_build(self):
         """Test Content-Type of the view for different file types."""

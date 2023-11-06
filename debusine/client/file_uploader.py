@@ -144,6 +144,7 @@ class FileUploader:
                 file_size - 1, start_position + self._MAX_CHUNK_SIZE_BYTES - 1
             )
 
+            # Create filelike object of the right chunk for requests.put
             file_mmaped = mmap.mmap(
                 file.fileno(), end_position + 1, prot=mmap.PROT_READ
             )

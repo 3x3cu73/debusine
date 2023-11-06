@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine Web URL Configuration."""
+import io
 import mmap
 from pathlib import Path
 from typing import Optional
@@ -343,10 +344,19 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
                         f"File size: {file_size}"
                     )
 
-            file_partitioned = mmap.mmap(
-                file.fileno(), end + 1, prot=mmap.PROT_READ
-            )
-            file_partitioned.seek(start)
+            # Use mmap:
+            # - No support for content-range or file chunk in Django
+            #   as of 2023, so create filelike object of the right chunk
+            # - Prevents FileResponse.file_to_stream.name from taking
+            # - precedence over .filename and break mimestype
+            if file_size == 0:
+                # cannot mmap an empty file
+                file_partitioned = io.BytesIO(b"")
+            else:
+                file_partitioned = mmap.mmap(
+                    file.fileno(), end + 1, prot=mmap.PROT_READ
+                )
+                file_partitioned.seek(start)
 
             filename = Path(file_in_artifact.path)
 
@@ -358,7 +368,8 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
 
             response["Accept-Ranges"] = "bytes"
             response["Content-Length"] = end - start + 1
-            response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+            if file_size > 0:
+                response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
 
             self._set_content_type(filename, response)
 

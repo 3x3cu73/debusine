@@ -390,12 +390,13 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
     """Tests for the Cli functionality related to create artifacts."""
 
     def create_files_to_upload(self):
-        """Create two files to upload in the temp directory."""
+        """Create three files to upload in the temp directory."""
         return [
             self.create_temporary_file(prefix="pkg_1.0.dsc", contents=b"test"),
             self.create_temporary_file(
                 prefix="pkg_1.0.tar.gz", contents=b"test2"
             ),
+            self.create_temporary_file(prefix="empty.txt", contents=b""),
         ]
 
     def patch_create_artifact(self) -> MagicMock:
