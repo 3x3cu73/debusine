@@ -12,4 +12,4 @@ from .pkg_paths import *  # noqa: F401, F403, I202
 from ..utils import read_secret_key
 
 # Read the SECRET_KEY from the file
-SECRET_KEY = read_secret_key("/var/lib/debusine/server/key")
+SECRET_KEY = read_secret_key(f"{DEBUSINE_DATA_PATH}/key")  # noqa: F405

@@ -29,6 +29,7 @@ override_dh_auto_install:
 	
 	# Copy python3-debusine-server settings from the distributed ones into
 	# /etc/debusine/server . Create a link from selected.py to production.py
+	set -e; \
 	CONFIG_SRC_DIR=`echo debian/tmp/usr/lib/python3*/dist-packages/debusine/project/settings`; \
 	CONFIG_DEST_PACKAGED_DIR=/etc/debusine/server; \
 	CONFIG_DEST_DIR=debian/tmp/$$CONFIG_DEST_PACKAGED_DIR; \
