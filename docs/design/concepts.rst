@@ -81,7 +81,7 @@ Workspaces have the following important properties:
   are stored.
 
 Workspaces are also the entities upon which access control rules
-are built. Each workspace has a a set of users that can have 3 different
+are built. Each workspace has a set of users that can have 3 different
 levels of access:
 
 * read-only access: can access all objects within the workspace but not
