@@ -31,6 +31,7 @@ from debusine.test import TestHelpersMixin
 from debusine.web.forms import (
     ArtifactForm,
     BootstrapMixin,
+    DateTimeInputPicker,
     TokenForm,
     WorkRequestForm,
     WorkspaceChoiceField,
@@ -569,6 +570,13 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
 
         self.assertEqual(
             form.errors, {"files": [str(expected_error.args[0][0].exc)]}
+        )
+
+    def test_expire_at_widget(self):
+        """expire_at field is a date time input picker."""
+        form = ArtifactForm({}, user=self.user)
+        self.assertIsInstance(
+            form.fields["expire_at"].widget, DateTimeInputPicker
         )
 
 
