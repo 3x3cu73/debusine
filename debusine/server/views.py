@@ -466,6 +466,7 @@ class ArtifactView(views.APIView):
             workspace=workspace,
             data=artifact_deserialized["data"].value,
             created_by_work_request_id=work_request_id,
+            expire_at=artifact_deserialized["expire_at"].value,
             created_by=created_by,
         )
 

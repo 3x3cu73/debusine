@@ -141,13 +141,16 @@ class Debusine:
         *,
         workspace: Optional[str],
         work_request: Optional[int] = None,
+        expire_at: Optional[datetime.datetime] = None,
     ) -> ArtifactResponse:
         """Create artifact in the debusine server."""
         return self._debusine_http_client.post(
             "/artifact/",
             ArtifactResponse,
             data=artifact.serialize_for_create_artifact(
-                workspace=workspace, work_request=work_request
+                workspace=workspace,
+                work_request=work_request,
+                expire_at=expire_at,
             ),
             expected_statuses=[requests.codes.created],
         )

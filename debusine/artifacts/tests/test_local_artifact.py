@@ -10,6 +10,7 @@
 """Unit tests for classes in local_artifacts.py."""
 
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import TestCase, mock
 
@@ -161,6 +162,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             {
                 "category": self.category,
                 "data": self.data,
+                "expire_at": None,
                 "files": self.files,
                 "workspace": workspace,
                 "work_request": None,
@@ -211,6 +213,16 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
             ValueError, f"Expected number of files: {expected} Actual: 0"
         ):
             LocalArtifact._validate_files_length(files, expected)
+
+    def test_serialize_for_create_with_expire_at(self):
+        """serialize_for_create_artifact include the expire_at."""
+        expire_at = datetime.now() + timedelta(days=1)
+
+        serialized = self.local_artifact.serialize_for_create_artifact(
+            workspace="workspac", expire_at=expire_at
+        )
+
+        self.assertEqual(serialized["expire_at"], expire_at.isoformat())
 
 
 class PackageBuildLogTests(TestHelpersMixin, TestCase):

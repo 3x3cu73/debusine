@@ -16,8 +16,11 @@ import os
 import shutil
 import signal
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+from dateutil.parser import isoparse
 
 import yaml
 from yaml import YAMLError
@@ -121,6 +124,12 @@ class Cli:
             type=str,
             default=None,
             help="Base directory for files with relative file path",
+        )
+        create_artifact.add_argument(
+            "--expire-at",
+            type=isoparse,
+            help="If not passed: artifact does not expire. "
+            "If passed: set expire date of artifact.",
         )
         create_artifact.add_argument(
             "--data",
@@ -244,6 +253,7 @@ class Cli:
                 self.args.workspace,
                 self.args.upload,
                 self.args.upload_base_directory,
+                self.args.expire_at,
                 data,
             )
         elif sub_command == "download-artifact":
@@ -376,6 +386,7 @@ class Cli:
         workspace: str,
         upload_paths: list[str],
         upload_base_directory: Optional[str],
+        expire_at: Optional[datetime],
         data_yaml,
     ):
         data = self._parse_yaml_data(data_yaml)
@@ -395,7 +406,10 @@ class Cli:
 
         try:
             artifact_created = self._api_call_or_fail(
-                debusine.artifact_create, local_artifact, workspace=workspace
+                debusine.artifact_create,
+                local_artifact,
+                workspace=workspace,
+                expire_at=expire_at,
             )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
@@ -408,6 +422,7 @@ class Cli:
                 f"with id {artifact_created.id}.",
                 "artifact_id": artifact_created.id,
                 "files_to_upload": len(artifact_created.files_to_upload),
+                "expire_at": expire_at,
             }
 
             files_to_upload = {}

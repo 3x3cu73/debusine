@@ -12,6 +12,7 @@ Local artifact's representation.
 
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence, Type
 
@@ -27,6 +28,7 @@ from debusine.client.models import (
     FileModel,
     FilesType,
     StrictBaseModel,
+    model_to_json_serializable_dict,
 )
 
 
@@ -135,7 +137,11 @@ class LocalArtifact(StrictBaseModel):
             raise ValueError(f"Model validation failed: {error}")
 
     def serialize_for_create_artifact(
-        self, *, workspace: Optional[str], work_request: Optional[int] = None
+        self,
+        *,
+        workspace: Optional[str],
+        work_request: Optional[int] = None,
+        expire_at: Optional[datetime] = None,
     ) -> dict:
         """Return dictionary to be used by the API to create an artifact."""
         files: dict[str, FileModel] = {}
@@ -144,13 +150,16 @@ class LocalArtifact(StrictBaseModel):
 
         self.validate_model()
 
-        serialized = ArtifactCreateRequest(
-            workspace=workspace,
-            category=self.category,
-            files=files,
-            data=self.data,
-            work_request=work_request,
-        ).dict()
+        serialized = model_to_json_serializable_dict(
+            ArtifactCreateRequest(
+                workspace=workspace,
+                category=self.category,
+                files=files,
+                data=self.data,
+                work_request=work_request,
+                expire_at=expire_at,
+            )
+        )
 
         # If the workspace was not specified: do not send it to the API.
         # The server will assign it.

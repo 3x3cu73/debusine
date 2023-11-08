@@ -98,6 +98,7 @@ class ArtifactCreateRequest(StrictBaseModel):
     files: FilesType = FilesType({})
     data: dict = {}
     work_request: Optional[int] = None
+    expire_at: Optional[datetime] = None
 
 
 class ArtifactResponse(StrictBaseModel):

@@ -238,6 +238,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         workspace = "test"
         work_request = 5
+        expire_at = datetime.datetime.now() + datetime.timedelta(days=1)
 
         artifact_response = create_artifact_response(
             id=2,
@@ -260,7 +261,10 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         actual_artifact_response = self.debusine.artifact_create(
-            artifact_to_post, workspace=workspace, work_request=work_request
+            artifact_to_post,
+            workspace=workspace,
+            work_request=work_request,
+            expire_at=expire_at,
         )
 
         self.assertEqual(actual_artifact_response, artifact_response)
@@ -270,7 +274,9 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
             artifact_to_post.serialize_for_create_artifact(
-                workspace=workspace, work_request=work_request
+                workspace=workspace,
+                work_request=work_request,
+                expire_at=expire_at,
             ),
         )
 

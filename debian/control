@@ -11,6 +11,7 @@ Build-Depends:
  python3-coverage,
  python3-setuptools,
  python3-sphinx,
+ python3-dateutil,
  python3-django (>= 2:3.2),
  python3-django-channels,
  python3-djangorestframework,

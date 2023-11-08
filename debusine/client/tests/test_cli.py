@@ -17,7 +17,7 @@ import math
 import os
 import signal
 import stat
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Literal, Optional, Union
 from unittest import TestCase, mock
@@ -417,6 +417,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         expected_files_to_upload_count: int,
         stdout: str,
         stderr: str,
+        expected_expire_at: Optional[datetime] = None,
     ) -> LocalArtifact:
         """
         Assert that mocked_create_artifact was called only once and stdout.
@@ -445,6 +446,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
                 f"with id {expected_artifact_id}.",
                 "artifact_id": expected_artifact_id,
                 "files_to_upload": expected_files_to_upload_count,
+                "expire_at": expected_expire_at,
             },
             sort_keys=False,
             width=math.inf,
@@ -465,6 +467,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         workspace: Optional[str] = None,
         files_to_upload: Optional[list[str]] = None,
         upload_base_directory: Optional[Path] = None,
+        expire_at: Optional[datetime] = None,
         data: Optional[bytes] = None,
         data_file: Optional[Union[Path, Literal["-"]]] = None,
         stdin: Optional[dict] = None,
@@ -480,6 +483,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         :param category: category of the artifact.
         :param workspace: add ["--workspace", workspace] options.
         :param files_to_upload: list of file paths to upload.
+        :param expire_at: datetime (for --expire-at option).
         :param data: data passed to the artifact (creates a temporary file
           and passes the temporary file path via --data).
         :param data_file: data file (for --data options).
@@ -506,6 +510,9 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
         if workspace is not None:
             create_cli_options.extend(["--workspace", workspace])
+
+        if expire_at is not None:
+            create_cli_options.extend([f"--expire-at={expire_at}"])
 
         if data is not None:
             data_file_temp = self.create_temporary_file(
@@ -547,6 +554,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         self,
         files_to_upload: list[Path],
         upload_base_directory: Optional[Path] = None,
+        expire_at: datetime = None,
     ):
         """
         Cli parse the command line and calls Debusine.create_artifact.
@@ -594,6 +602,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             create_artifact_return_value=create_artifact_return_value,
             files_to_upload=list(map(str, files_to_upload)),
             upload_base_directory=upload_base_directory,
+            expire_at=expire_at,
         )
 
         # Assert the call happened as expected
@@ -604,6 +613,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             len(paths_in_artifact_to_file_models),
             stdout_actual,
             stderr_actual,
+            expire_at,
         )
         self.assertEqual(artifact_request.category, artifact_category)
         self.assertEqual(
@@ -639,6 +649,13 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         (file := temp_directory / "file1.data").write_bytes(b"")
 
         self.assert_create_artifact_success([file], temp_directory)
+
+    def test_create_artifact_expire_at(self):
+        """Test create an artifact uploading files by absolute path."""
+        expire_at = datetime.now() + timedelta(days=1)
+        self.assert_create_artifact_success(
+            self.create_files_to_upload(), expire_at=expire_at
+        )
 
     def test_create_artifact_debusine_upload_files_fail(self):
         """Debusine.create_artifact fails: cannot connect to the server."""

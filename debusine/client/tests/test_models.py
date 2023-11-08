@@ -9,7 +9,7 @@
 
 """Test for the main entry point of debusine."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
 import pydantic.error_wrappers
@@ -102,12 +102,14 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
             )
         }
         self.data = {}
+        self.expire_at = datetime.now() + timedelta(days=1)
 
         self.artifact = ArtifactCreateRequest(
             category=self.category,
             workspace=self.workspace,
             files=self.files,
             data=self.data,
+            expire_at=self.expire_at,
         )
 
     def test_fields(self):
@@ -116,6 +118,7 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.artifact.workspace, self.workspace)
         self.assertEqual(self.artifact.files, self.files)
         self.assertEqual(self.artifact.data, self.data)
+        self.assertEqual(self.artifact.expire_at, self.expire_at)
 
     def test_valid_file(self):
         """Assert files must contain a file type."""
