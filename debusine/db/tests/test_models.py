@@ -29,6 +29,7 @@ from debusine.db.models import (
     FileInStore,
     FileStore,
     FileUpload,
+    Identity,
     NotificationChannel,
     Token,
     WorkRequest,
@@ -1393,3 +1394,12 @@ class NotificationChannelTests(TestCase):
         )
 
         self.assertEqual(str(notification_channel), name)
+
+
+class IdentityTest(TestCase):
+    """Test for Identity class."""
+
+    def test_str(self):
+        """Stringification should show the unique key."""
+        ident = Identity(issuer="salsa", subject="test@debian.org")
+        self.assertEqual(str(ident), "salsa:test@debian.org")

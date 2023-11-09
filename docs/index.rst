@@ -15,6 +15,7 @@ of a Debian-based distribution. It brings together:
    admin/debusine-server
    admin/debusine-worker
    admin/first-steps
+   admin/gitlab-sso
 
 .. toctree::
    :caption: Documentation for Users:

@@ -12,3 +12,8 @@ follow_imports = "silent"
 [tool.codespell]
 skip = '.git,*.pdf,*.svg,*.min.js,coverage.html,_build'
 ignore-words-list = 'buildd,bu,filetests'
+
+[tool.isort]
+# Align isort with flake8
+order_by_type = false
+case_sensitive = true

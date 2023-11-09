@@ -1,0 +1,104 @@
+# Copyright 2020-2023 Enrico Zini <enrico@debian.org>
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""
+Views needed to interact with external authentication providers.
+
+Login and logout hooks are implemented as mixing for the normal
+django.contrib.auth.LoginView/LogoutView.
+"""
+
+from typing import Any
+
+from django import http
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from django.shortcuts import redirect
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from django.views.generic import View
+
+from debusine.db.models import Identity
+
+from . import providers
+
+
+class SignonLogoutMixin:
+    """Mixin to logout external signon providers in a logout view."""
+
+    @method_decorator(never_cache)
+    def dispatch(self, request, *args, **kwargs):
+        """Wrap the normal logout to also log out identifiers."""
+        if signon := getattr(request, "signon", None):
+            signon.logout_identities()
+        return super().dispatch(request, *args, **kwargs)
+
+
+class OIDCAuthenticationCallbackView(View):
+    """
+    Handle a callback from an external ODIC authentication provider.
+
+    If successful, this activates the identity related to the provider,
+    creating it if missing
+    """
+
+    def _validate(
+        self, request: http.HttpRequest
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """
+        Validate the information from the remote OIDC provider.
+
+        :return: the claims dict and the user information dict
+        """
+        name = self.kwargs["name"]
+        try:
+            provider = providers.get(name)
+        except ImproperlyConfigured:
+            raise http.Http404
+
+        provider = provider.bind(request)
+        provider.load_tokens()
+
+        return provider.id_token_claims
+
+    def get(self, request, *args, **kw):
+        """
+        Notify successful authentication from from the external OIDC server.
+
+        This is called by the external OIDC server.
+
+        Validate the server information, activate the relevant Identity and
+        recompute authentication information with the new information.
+        """
+        name = self.kwargs["name"]
+        claims = self._validate(request)
+
+        try:
+            identity = Identity.objects.get(issuer=name, subject=claims["sub"])
+        except Identity.DoesNotExist:
+            identity = Identity.objects.create(
+                issuer=name,
+                subject=claims["sub"],
+            )
+
+        # Remove the audience claim, which we don't need to store
+        claims.pop("aud", None)
+
+        identity.claims = claims
+        identity.last_used = timezone.now()
+        identity.save()
+
+        request.session[f"signon_identity_{name}"] = identity.pk
+        request.signon.update_authentication()
+
+        return redirect(
+            getattr(settings, "SIGNON_DEFAULT_REDIRECT", "homepage:homepage")
+        )

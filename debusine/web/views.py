@@ -42,6 +42,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.server.signon.views import SignonLogoutMixin
 from debusine.server.tar import TarArtifact
 from debusine.server.views import (
     ArtifactInPublicWorkspace,
@@ -101,6 +102,10 @@ class LoginView(auth_views.LoginView):
     def get_success_url(self):
         """Login succeeds: redirect to the homepage."""
         return reverse("homepage:homepage")
+
+
+class LogoutView(SignonLogoutMixin, auth_views.LogoutView):
+    """Class for the logout view."""
 
 
 class WorkspaceListView(ListView):

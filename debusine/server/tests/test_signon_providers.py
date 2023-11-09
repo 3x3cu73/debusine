@@ -1,0 +1,406 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Tests for signon provider backends."""
+
+import contextlib
+import io
+import json
+from typing import Optional
+from unittest import mock
+
+import django.http
+from django.core.exceptions import ImproperlyConfigured
+from django.test import RequestFactory, TestCase, override_settings
+
+from jwcrypto import jwk, jws, jwt
+
+import requests
+
+from debusine.server.signon import providers
+
+from .test_signon_signon import MockSession
+
+
+SALSA_PROVIDER = providers.GitlabProvider(
+    name="salsa",
+    label="Salsa",
+    icon="signon/gitlabian.svg",
+    client_id="123client_id",
+    client_secret="123client_secret",
+    url="https://salsa.debian.org",
+    scope=("openid", "profile", "email"),
+)
+
+GITLAB_PROVIDER = providers.GitlabProvider(
+    name="gitlab",
+    label="GitLab",
+    icon="signon/gitlab.svg",
+    client_id="123client_id",
+    client_secret="123client_secret",
+    url="https://gitlab.com",
+)
+
+
+class SignonProviders(TestCase):
+    """Test signon provider definitions."""
+
+    @classmethod
+    def setUpClass(cls):
+        """Create a reusable remote keyset only once for all the tests."""
+        super().setUpClass()
+        # Keyset used for mocking encrypted communication with the OIDC
+        # provider.
+        #
+        # This would normally use an asymmetric key, but we use a symmetric one
+        # to avoid slowing down tests.
+        cls.remote_key = jwk.JWK.generate(kty='oct', size=256)
+        cls.remote_keyset = jwk.JWKSet.from_json(
+            json.dumps(
+                {
+                    "keys": [cls.remote_key.export_symmetric(as_dict=True)],
+                }
+            )
+        )
+
+    @contextlib.contextmanager
+    def mock_load_keyset(self, provider: providers.Provider):
+        """Do the right mocking setup to prepare loading a remote keyset."""
+        # Mock answer with the keyset
+        response = requests.Response()
+        response.url = provider.url_jwks
+        response.status_code = 200
+        # Mock fetching the remote keyset
+        response.raw = io.BytesIO(self.remote_keyset.export().encode())
+
+        # On first access it fetches remote keys
+        with mock.patch(
+            "requests_oauthlib.OAuth2Session.get", return_value=response
+        ):
+            yield
+
+    @contextlib.contextmanager
+    def mock_fetch_token(self, response_token: str, time: int = 123450):
+        """Mock the remote call in OAuth2Session.fetch_token."""
+        with mock.patch(
+            "requests_oauthlib.OAuth2Session.fetch_token",
+            return_value={
+                "id_token": response_token,
+                "access_token": "accesstoken",
+            },
+        ):
+            with mock.patch(
+                "time.time",
+                return_value=time,
+            ):
+                yield
+
+    def _make_request(
+        self,
+        session_state: Optional[str] = "teststate",
+        remote_state: Optional[str] = "teststate",
+    ) -> django.http.HttpRequest:
+        """Create a test request."""
+        # Mock request
+        request_factory = RequestFactory()
+        data = {}
+        if remote_state is not None:
+            data["state"] = remote_state
+        request = request_factory.get("/callback", data=data)
+        request.session = MockSession()
+        if session_state is not None:
+            request.session["signon_state"] = session_state
+        return request
+
+    def test_get_setting_undefined(self):
+        """Lookup with no SIGNON_PROVIDERS raises ImproperlyConfigured."""
+        with self.assertRaises(ImproperlyConfigured):
+            providers.get("salsa")
+
+    @override_settings(SIGNON_PROVIDERS=[])
+    def test_get_empty(self):
+        """Lookup in an empty provider list raises ImproperlyConfigured."""
+        with self.assertRaises(ImproperlyConfigured):
+            providers.get("salsa")
+
+    @override_settings(SIGNON_PROVIDERS=[SALSA_PROVIDER, GITLAB_PROVIDER])
+    def test_get(self):
+        """Test GitLab provider parameter construction."""
+        salsa = providers.get("salsa")
+        self.assertIsNotNone(salsa)
+
+        gitlab = providers.get("gitlab")
+        self.assertIsNotNone(gitlab)
+
+        # Getting a provider twice returns the same object
+        self.assertIs(providers.get("salsa"), salsa)
+        self.assertIs(providers.get("gitlab"), gitlab)
+
+        self.assertIsInstance(salsa, providers.GitlabProvider)
+
+        self.assertEqual(salsa.name, "salsa")
+        self.assertEqual(salsa.label, "Salsa")
+        self.assertEqual(salsa.icon, "signon/gitlabian.svg")
+        self.assertEqual(salsa.scope, ["openid", "profile", "email"])
+        self.assertEqual(salsa.client_id, "123client_id")
+        self.assertEqual(salsa.client_secret, "123client_secret")
+        self.assertEqual(salsa.url_issuer, "https://salsa.debian.org")
+        self.assertEqual(
+            salsa.url_authorize, "https://salsa.debian.org/oauth/authorize"
+        )
+        self.assertEqual(
+            salsa.url_token, "https://salsa.debian.org/oauth/token"
+        )
+        self.assertEqual(
+            salsa.url_userinfo, "https://salsa.debian.org/oauth/userinfo"
+        )
+        self.assertEqual(
+            salsa.url_jwks, "https://salsa.debian.org/oauth/discovery/keys"
+        )
+
+        self.assertEqual(gitlab.name, "gitlab")
+        self.assertEqual(gitlab.label, "GitLab")
+        self.assertEqual(gitlab.icon, "signon/gitlab.svg")
+        self.assertEqual(gitlab.scope, ["openid"])
+        self.assertEqual(gitlab.client_id, "123client_id")
+        self.assertEqual(gitlab.client_secret, "123client_secret")
+        self.assertEqual(gitlab.url_issuer, "https://gitlab.com")
+        self.assertEqual(
+            gitlab.url_authorize, "https://gitlab.com/oauth/authorize"
+        )
+        self.assertEqual(gitlab.url_token, "https://gitlab.com/oauth/token")
+        self.assertEqual(
+            gitlab.url_userinfo, "https://gitlab.com/oauth/userinfo"
+        )
+        self.assertEqual(
+            gitlab.url_jwks, "https://gitlab.com/oauth/discovery/keys"
+        )
+
+    def test_bind(self):
+        """Provider.bind binds to the request and proxies correctly."""
+        request = self._make_request()
+        provider = providers.GitlabProvider(
+            name="salsa",
+            label="Salsa",
+            client_id="123client_id",
+            client_secret="123client_secret",
+            url="https://salsa.debian.org",
+            scope=("openid", "profile", "email"),
+        )
+        bound = provider.bind(request)
+        self.assertIs(bound.provider, provider)
+        self.assertIs(bound.request, request)
+        self.assertEqual(bound.name, provider.name)
+        self.assertEqual(bound.label, provider.label)
+        self.assertEqual(bound.client_id, provider.client_id)
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_keys(self):
+        """OIDC keys loads and parses the keyset."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request()
+        bound = provider.bind(request)
+
+        # On first access it fetches remote keys
+        with self.mock_load_keyset(provider):
+            self.assertIsNotNone(bound.keyset)
+
+        # Subsequent accesses have the results cached
+        with mock.patch("requests_oauthlib.OAuth2Session.get") as session_get:
+            self.assertIsNotNone(bound.keyset)
+        session_get.assert_not_called()
+
+    def _make_response_token(
+        self,
+        provider: providers.OIDCProvider,
+        iss: Optional[str] = None,
+        aud: Optional[str] = None,
+        exp: int = 123456,
+        key=None,
+    ) -> str:
+        """Generate a response token."""
+        if iss is None:
+            iss = provider.url_issuer
+        if aud is None:
+            aud = provider.client_id
+
+        # Encrypted response payload from the OIDC authentication provider
+        response_payload = jwt.JWT(
+            header={"alg": "HS256"},
+            claims={
+                "iss": iss,
+                "aud": aud,
+                "sub": "1234",
+                "profile": "https://salsa.debian.org/username",
+                "exp": exp,
+            },
+        )
+        if key is None:
+            key = self.remote_key
+        response_payload.make_signed_token(key)
+        return response_payload.serialize()
+
+    def test_oidc_load_tokens(self):
+        """Tokens are loaded from the auth provider and decoded."""
+        provider = SALSA_PROVIDER
+        request = self._make_request()
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+
+        with self.mock_load_keyset(provider):
+            with self.mock_fetch_token(response_token):
+                bound.load_tokens()
+
+        self.assertIsNotNone(bound.tokens)
+        self.assertIsNotNone(bound.id_token_claims)
+
+    def test_oidc_load_state_not_in_session(self):
+        """Callback state argument must match session."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request(session_state=None)
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+
+        with self.assertRaises(
+            providers.OIDCValidationError,
+            msg=r"expected state not found in session",
+        ):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_state_not_in_get(self):
+        """Callback state argument must match session."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request(remote_state=None)
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+
+        with self.assertRaises(
+            providers.OIDCValidationError,
+            msg=r"state not found in remote response",
+        ):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_wrong_state(self):
+        """Callback state argument must match session."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request(session_state="wrong")
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+
+        with self.assertRaises(
+            providers.OIDCValidationError, msg=r"Request state mismatch"
+        ):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_expired_token(self):
+        """An expired token is rejeced."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request()
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+
+        with self.assertRaises(jwt.JWTExpired):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token, time=123556):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_tokens_wrong_keys(self):
+        """Remote tokens need to be signed with the right keys."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request()
+        bound = provider.bind(request)
+
+        wrong_key = jwk.JWK.generate(kty='oct', size=256)
+        response_token = self._make_response_token(provider, key=wrong_key)
+
+        with self.assertRaises(jwt.JWTMissingKey):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_tokens_wrong_issuer(self):
+        """Remote tokens need to have the right issuer claim."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request()
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider, iss="WRONG")
+
+        with self.assertRaises(
+            providers.OIDCValidationError, msg=r"Issuer mismatch"
+        ):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_tokens_wrong_audience(self):
+        """Remote tokens need to have the right audience claim."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request()
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider, aud="WRONG")
+
+        with self.assertRaises(
+            providers.OIDCValidationError, msg=r"Audience mismatch"
+        ):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+
+    def test_oidc_load_tokens_corrupted(self):
+        """A remote tokens that is corrupted is detected."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request()
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+        response_token = response_token[:4] + '0' + response_token[5:]
+
+        with self.assertRaises(jws.InvalidJWSObject):
+            with self.mock_load_keyset(provider):
+                with self.mock_fetch_token(response_token):
+                    bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)

@@ -1,4 +1,5 @@
 {% extends "web/_base.html" %}
+{% load static %}
 
 {% block title %}Log in{% endblock %}
 {% block content %}
@@ -24,4 +25,24 @@
             <input class="btn btn-primary btn-sm" type="submit" value="Login">
         </p>
     </form>
+
+    {% if request.signon %}
+    <ul class="list-group">
+        {% for provider, identity in request.signon.status %}
+        <li class="list-group-item list-group-item-action">
+            {% if provider.icon %}
+            <img style="vertical-align: text-top; height: 1em" class="mr-2" src="{% static provider.icon %}"></img>
+            {% else %}
+            <i class="mr-2 bi bi-box-arrow-in-right"></i>
+            {% endif %}
+            {{provider.label}}:
+            {% if identity %}
+            signed in as {{identity.subject}}
+            {% else %}
+            <a href="{{provider.get_authorization_url}}">sign in</a>
+            {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
 {% endblock %}

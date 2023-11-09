@@ -27,6 +27,8 @@ Build-Depends:
  python3-pydantic,
  python3-aiohttp,
  python3-psutil,
+ python3-requests-oauthlib,
+ python3-jwcrypto,
  libjs-jquery-throttle-debounce,
  libjs-jquery-isonscreen,
  libjs-jquery-tablesorter,

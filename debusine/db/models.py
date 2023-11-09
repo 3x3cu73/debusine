@@ -37,7 +37,6 @@ from django.db.models import (
 )
 from django.utils import timezone
 from django.utils.text import slugify
-from django.utils.translation import gettext_lazy as _
 
 import jsonschema
 
@@ -386,16 +385,16 @@ class WorkRequest(models.Model):
     objects = WorkRequestManager()
 
     class Statuses(models.TextChoices):
-        PENDING = "pending", _("Pending")
-        RUNNING = "running", _("Running")
-        COMPLETED = "completed", _("Completed")
-        ABORTED = "aborted", _("Aborted")
+        PENDING = "pending", "Pending"
+        RUNNING = "running", "Running"
+        COMPLETED = "completed", "Completed"
+        ABORTED = "aborted", "Aborted"
 
     class Results(models.TextChoices):
         NONE = "", ""
-        SUCCESS = "success", _("Success")
-        FAILURE = "failure", _("Failure")
-        ERROR = "error", _("Error")
+        SUCCESS = "success", "Success"
+        FAILURE = "failure", "Failure"
+        ERROR = "error", "Error"
 
     workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -600,7 +599,7 @@ class File(models.Model):
 class _FileStoreBackendChoices(models.TextChoices):
     """Enumerate all the Backend choices."""
 
-    LOCAL = "Local", _("Local")
+    LOCAL = "Local", "Local"
 
 
 DEFAULT_FILE_STORE_NAME = "Default"
@@ -901,9 +900,9 @@ class ArtifactRelation(models.Model):
     """Model relations between artifacts."""
 
     class Relations(models.TextChoices):
-        EXTENDS = "extends", _("Extends")
-        RELATES_TO = "relates-to", _("Relates to")
-        BUILT_USING = "built-using", _("Built using")
+        EXTENDS = "extends", "Extends"
+        RELATES_TO = "relates-to", "Relates to"
+        BUILT_USING = "built-using", "Built using"
 
     artifact = models.ForeignKey(
         Artifact, on_delete=models.PROTECT, related_name="relations"
@@ -932,11 +931,51 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
 
 
+class Identity(models.Model):
+    """
+    Identity for a user in a remote user database.
+
+    An Identity is bound if it's associated with a Django user, or unbound if
+    no Django user is known for it.
+    """
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["issuer", "subject"],
+                name="Each issuer must have unique subjects",
+            ),
+        ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="identities",
+        null=True,
+        on_delete=models.SET_NULL,
+    )
+    issuer = models.CharField(
+        max_length=512,
+        help_text="identifier of auhoritative system for this identity",
+    )
+    subject = models.CharField(
+        max_length=512,
+        help_text="identifier of the user in the issuer system",
+    )
+    last_used = models.DateTimeField(
+        auto_now=True, help_text="last time this identity has been used"
+    )
+    claims = models.JSONField(default=dict)
+
+    def __str__(self):
+        """Return str for the object."""
+        return f"{self.issuer}:{self.subject}"
+
+
 class NotificationChannel(models.Model):
     """Model to store notification configuration."""
 
     class Methods(models.TextChoices):
-        EMAIL = "email", _("Email")
+        EMAIL = "email", "Email"
 
     data_jsonschemas = {
         Methods.EMAIL: {

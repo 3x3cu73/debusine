@@ -173,9 +173,15 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Needs to stay right after AuthenticationMiddleware
+    'debusine.server.signon.middleware.SignonMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+AUTHENTICATION_BACKENDS = [
+    'debusine.server.signon.auth.SignonAuthBackend',
 ]
 
 # AUTHENTICATION_BACKENDS = [

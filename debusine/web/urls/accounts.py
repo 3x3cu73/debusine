@@ -8,10 +8,10 @@
 # contained in the LICENSE file.
 
 """debusine Homepage URL Configuration."""
-from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from debusine.web.views import LoginView
+from debusine.server.signon.views import OIDCAuthenticationCallbackView
+from debusine.web.views import LoginView, LogoutView
 
 app_name = "accounts"
 
@@ -23,7 +23,12 @@ urlpatterns = [
     ),
     path(
         "logout/",
-        auth_views.LogoutView.as_view(template_name="account/logged_out.html"),
+        LogoutView.as_view(template_name="account/logged_out.html"),
         name="logout",
+    ),
+    path(
+        "accounts/oidc_callback/<name>/",
+        OIDCAuthenticationCallbackView.as_view(),
+        name="oidc_callback",
     ),
 ]
