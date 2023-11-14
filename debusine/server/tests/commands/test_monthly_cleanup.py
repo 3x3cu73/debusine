@@ -30,7 +30,7 @@ from debusine.test import TestHelpersMixin
 
 
 class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
-    """Tests for delete_expired_artifacts command."""
+    """Tests for monthly_cleanup command."""
 
     def setUp(self):
         """Set common objects and settings."""
