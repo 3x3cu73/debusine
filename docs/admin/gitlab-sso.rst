@@ -1,6 +1,6 @@
-=================================
-HOWTO log in with GitLab accounts
-=================================
+====================================
+Enabling logins with GitLab accounts
+====================================
 
 
 Introduction
@@ -20,6 +20,7 @@ In your local settings:
 
 .. code-block:: python3
 
+    from debusine.project.utils import read_secret_key
     from debusine.server.signon import providers
 
     SIGNON_PROVIDERS = [
@@ -35,7 +36,7 @@ In your local settings:
             url="https://salsa.debian.org",
             # OIDC parameters
             client_id="<to be filled with GitLab-provided Application ID>",
-            client_secret="<to be filled with Gitlab-provided Secret>",
+            client_secret=read_secret_key("/etc/debusine/gitlab-app-secret"),
             scope=("openid", "profile", "email"),
         ),
     ]
@@ -46,11 +47,12 @@ In your local settings:
     # Auto-associate remote accounts to the current local user
     SIGNON_AUTO_BIND = True
 
-Make sure the file is only readable by ``debusine-server:debusine-server``,
-since it will contain the application secret::
+Create ``/etc/debusine/gitlab-app-secret`` with the application secret provided
+by GitLab and make sure the file is only readable by the ``debusine-server`` user::
 
-    chmod 0640 /etc/debusine/server/local.py
-    chown debusine-server:debusine-server /etc/debusine/server/local.py
+    echo "<to be filled with Gitlab-provided Secret>" > /etc/debusine/gitlab-app-secret
+    chmod 0600 /etc/debusine/gitlab-app-secret
+    chown debusine-server:debusine-server /etc/debusine/gitlab-app-secret
 
 
 Create the application in GitLab
