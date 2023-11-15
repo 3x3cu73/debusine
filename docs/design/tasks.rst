@@ -309,7 +309,7 @@ a subset of the possible options at this time.
    Document the outputs of the task (artifact and their relationships)
 
 Piuparts task
-=====================
+-------------
 
 A specific task to represent a binary package check using the
 ``piuparts`` utility.
