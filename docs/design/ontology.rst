@@ -76,6 +76,12 @@ architecture, listing only the binary packages for that architecture.
 Category ``debian:source-upload``
 =================================
 
+This artifact represents the upload of a source package. Currently
+uploads are always represented with ``.changes`` file but the structure
+of the artifact makes it possible to represent other kind of uploads
+in the future (like uploads with signed git tags, or some debusine native
+internal upload).
+
 * Data:
 
   * type: the type of the source upload
@@ -96,6 +102,11 @@ Category ``debian:source-upload``
 
 Category ``debian:binary-upload``
 =================================
+
+This artifact represents the upload of a set of binary packages. Currently
+uploads are always represented with ``.changes`` file but the structure
+of the artifact makes it possible to represent other kind of uploads
+in the future.
 
 * Data:
 
@@ -118,6 +129,10 @@ Category ``debian:binary-upload``
 
 Category ``debian:package-build-log``
 =====================================
+
+This artifact contains a package's build log and some associated
+information about the corresponding package build. It is kept around
+for traceability and for diagnostic purposes.
 
 * Data:
 
