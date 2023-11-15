@@ -24,6 +24,7 @@ from ._task import Task, TaskConfigError
 # (e.g. for Task.is_valid_task_name). They are registered via
 # Task.__init_subclass__
 from .noop import Noop  # noqa: F401, I202
+from .piuparts import Piuparts  # noqa: F401
 from .sbuild import Sbuild  # noqa: F401, I202
 
 # Import the documentation from where the code lives

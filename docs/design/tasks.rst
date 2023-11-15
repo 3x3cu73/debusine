@@ -308,6 +308,28 @@ a subset of the possible options at this time.
 .. todo::
    Document the outputs of the task (artifact and their relationships)
 
+Piuparts task
+=====================
+
+A specific task to represent a binary package check using the
+``piuparts`` utility.
+
+The ``task_data`` associated to this task can contain the following keys:
+
+* ``input`` (required): a dictionary describing the input data
+
+  * ``binary_artifacts_ids`` (required): a list of
+    ``debian:binary-packages`` artifact IDs representing the binary
+    packages to be tested. Multiple Artifacts can be provided so as to
+    support e.g. testing binary packages from split indep/arch builds.
+
+* ``distribution`` (required): name of the target distribution.
+
+* ``host_architecture`` (required): the architecture that we want to
+  test on.
+
+The ``piuparts`` output will be provided as a new artifact.
+
 Internal API: debusine.tasks
 ============================
 
