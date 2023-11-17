@@ -465,6 +465,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
             [
                 "debian:binary-upload",
                 "debian:binary-packages",
+                "debusine:lintian",
                 "debusine:work-request-debug-logs",
                 "debian:package-build-log",
                 "debian:source-package",

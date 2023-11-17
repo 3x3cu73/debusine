@@ -23,6 +23,7 @@ from ._task import Task, TaskConfigError
 # Sub-tasks need to be imported in order to be available to Task
 # (e.g. for Task.is_valid_task_name). They are registered via
 # Task.__init_subclass__
+from .lintian import Lintian  # noqa: F401, I202
 from .noop import Noop  # noqa: F401, I202
 from .piuparts import Piuparts  # noqa: F401
 from .sbuild import Sbuild  # noqa: F401, I202

@@ -1,0 +1,1133 @@
+# Copyright 2023 The Debusine developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for the Lintian class."""
+import datetime
+import itertools
+import json
+import textwrap
+from pathlib import Path
+from unittest import TestCase, mock
+from unittest.mock import MagicMock, call
+
+from debusine.artifacts import LintianArtifact
+from debusine.client.debusine import Debusine
+from debusine.client.models import ArtifactResponse, FileModel, RemoteArtifact
+from debusine.tasks import TaskConfigError
+from debusine.tasks.lintian import Lintian, PackageType
+from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.test import TestHelpersMixin
+
+
+class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+    """Tests for Lintian."""
+
+    SAMPLE_TASK_DATA = {
+        "input": {
+            "source_artifact_id": 5,
+        },
+    }
+
+    def setUp(self):
+        """Initialize test objects."""
+        self.task = Lintian()
+        self.task.configure(self.SAMPLE_TASK_DATA)
+
+        # Different tests might try to get the lintian version when
+        # preparing the summary. It's not relevant and the CI system
+        # might not have "lintian" installed
+        self._get_lintian_version_patcher = self.patch_get_lintian_version(
+            "1.0.0"
+        )
+
+    def tearDown(self):
+        """Delete objects."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
+    def assert_parse_output(self, output: str, expected: list):
+        """
+        Assert parsed output from Lintian._parse_output is as expected.
+
+        :param output: A string that is saved into a file to be used
+          by Lintian._parse_output
+        :param expected: A list containing the expected parsed output
+        """
+        self.assertEqual(
+            Lintian._parse_output(
+                self.create_temporary_file(contents=output.encode("utf-8"))
+            ),
+            expected,
+        )
+
+    def test_parse_output_empty(self):
+        """Parse an empty output."""
+        output = ""
+        expected = []
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_only_N_lines(self):
+        """Parse an output with only N: lines. They are ignored."""
+        output = (
+            "N:   This package does not use a machine-readable...\n"
+            "N:   second line\n"
+        )
+        expected = []
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_simple(self):
+        """Parse tag without note, neither pointer."""
+        output = "E: qnetload: copyright-contains-dh_make-todo-boilerplate"
+        expected = [
+            {
+                "severity": "error",
+                "package": "qnetload",
+                "tag": "copyright-contains-dh_make-todo-boilerplate",
+                "note": "",
+                "pointer": "",
+                "explanation": "",
+                "comment": "",
+            }
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_with_explanation(self):
+        """Parse tag with explanation."""
+        output = textwrap.dedent(
+            """\
+            N:
+            I: hello: hardening-no-bindnow [usr/bin/hello]
+            N:
+            N:   This package provides an ELF...
+            N:
+            N:   This is needed (together with "relro")...
+            N:
+            N:
+            I: hello: typo-in-manual-page add [usr/share/man/man1/hello.1.gz:27]
+            N:
+            N:   Test
+            """
+        )
+
+        explanation_1 = textwrap.dedent(
+            """\
+            This package provides an ELF...
+
+            This is needed (together with "relro")..."""
+        )
+
+        explanation_2 = "Test"
+
+        expected = [
+            {
+                "severity": "info",
+                "package": "hello",
+                "tag": "hardening-no-bindnow",
+                "note": "",
+                "pointer": "usr/bin/hello",
+                "explanation": explanation_1,
+                "comment": "",
+            },
+            {
+                "severity": "info",
+                "package": "hello",
+                "tag": "typo-in-manual-page",
+                "note": "add",
+                "pointer": "usr/share/man/man1/hello.1.gz:27",
+                "explanation": explanation_2,
+                "comment": "",
+            },
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_overridden(self):
+        """Parse output with overridden and a comment."""
+        output = textwrap.dedent(
+            """\
+            N:
+            I: hello source: hardening-no-bindnow [usr/bin/hello]
+            N:
+            N:   This package provides an ELF...
+            N:
+            N:   This is needed (together with "relro")...
+            N:
+            N:
+            N: Lintian detect a source file but is a hand generated example so
+            N: it is ignored
+            O: python-cloudscraper source: source-is-missing [tests/fixtures/js_challenge-27-05-2020.html]
+            N:
+            N:   The source of the following file is missing. Lintian checked a few
+            N:   possible paths to find the source, and did not find it.
+            N:
+            N:   Please repack your package to include the source or add it to
+            N:   "debian/missing-sources" directory.
+            N:
+            N:   Please note, that very-long-line-length-in-source-file tagged
+            N:   files are likely tagged source-is-missing. It is a feature
+            N:   not a bug.
+            N:
+            N:   Visibility: error
+            N:   Show-Always: no
+            N:   Check: files/source-missing
+            N:
+            N:
+            N: Same as before
+            O: python-cloudscraper source: source-is-missing [tests/fixtures/js_challenge1_16_05_2020.html]
+            N:
+            N:
+            """  # noqa: E501
+        )
+
+        explanation_info = textwrap.dedent(
+            """\
+            This package provides an ELF...
+
+            This is needed (together with "relro")..."""
+        )
+
+        explanation_overridden_1 = textwrap.dedent(
+            """\
+            The source of the following file is missing. Lintian checked a few
+            possible paths to find the source, and did not find it.
+
+            Please repack your package to include the source or add it to
+            "debian/missing-sources" directory.
+
+            Please note, that very-long-line-length-in-source-file tagged
+            files are likely tagged source-is-missing. It is a feature
+            not a bug.
+
+            Visibility: error
+            Show-Always: no
+            Check: files/source-missing"""
+        )
+
+        comment_overridden_1 = textwrap.dedent(
+            """\
+            Lintian detect a source file but is a hand generated example so
+            it is ignored"""
+        )
+
+        explanation_overridden_2 = ""
+        comment_overridden_2 = "Same as before"
+
+        expected = [
+            {
+                "severity": "info",
+                "package": "hello source",
+                "tag": "hardening-no-bindnow",
+                "note": "",
+                "pointer": "usr/bin/hello",
+                "explanation": explanation_info,
+                "comment": "",
+            },
+            {
+                "severity": "overridden",
+                "package": "python-cloudscraper source",
+                "tag": "source-is-missing",
+                "note": "",
+                "pointer": "tests/fixtures/js_challenge-27-05-2020.html",
+                "explanation": explanation_overridden_1,
+                "comment": comment_overridden_1,
+            },
+            {
+                "severity": "overridden",
+                "package": "python-cloudscraper source",
+                "tag": "source-is-missing",
+                "note": "",
+                "pointer": "tests/fixtures/js_challenge1_16_05_2020.html",
+                "explanation": explanation_overridden_2,
+                "comment": comment_overridden_2,
+            },
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_source(self):
+        """Parse tag with "package_name source."."""
+        output = (
+            "P: hello source: license-problem-gfdl-non-official-text invariant "
+            "part is: with no invariant"
+        )
+        expected = [
+            {
+                "severity": "pedantic",
+                "package": "hello source",
+                "tag": "license-problem-gfdl-non-official-text",
+                "note": "invariant part is: with no invariant",
+                "pointer": "",
+                "explanation": "",
+                "comment": "",
+            }
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_with_information_one_word(self):
+        """Parse tag with note."""
+        output = (
+            "E: qnetload: description-contains-invalid-control-statement line 3"
+        )
+        expected = [
+            {
+                "severity": "error",
+                "package": "qnetload",
+                "tag": "description-contains-invalid-control-statement",
+                "note": "line 3",
+                "pointer": "",
+                "explanation": "",
+                "comment": "",
+            }
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_with_information_and_file(self):
+        """Parse tag for a source package with note and pointer."""
+        output = (
+            "E: qnetload source: the-tag some information [debian/changelog:33]"
+        )
+        expected = [
+            {
+                "severity": "error",
+                "package": "qnetload source",
+                "tag": "the-tag",
+                "note": "some information",
+                "pointer": "debian/changelog:33",
+                "explanation": "",
+                "comment": "",
+            }
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_with_file(self):
+        """Parse tag with pointer."""
+        output = (
+            "E: qnetload: changelog-is-dh_make-template "
+            "[usr/share/doc/qnetload/changelog.Debian.gz:1]"
+        )
+        expected = [
+            {
+                "severity": "error",
+                "package": "qnetload",
+                "tag": "changelog-is-dh_make-template",
+                "note": "",
+                "pointer": "usr/share/doc/qnetload/changelog.Debian.gz:1",
+                "explanation": "",
+                "comment": "",
+            }
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_severity_masked_ignored(self):
+        """Parse output severity is Masked: ignored."""
+        output = (
+            "M: xserver-xorg-video-sisusb source: "
+            "very-long-line-length-in-source-file 705 > 512 [configure:15910]"
+        )
+        expected = []
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_severity_c(self):
+        """Parse output severity is Classification."""
+        output = (
+            "C: xserver-xorg-video-sisusb source: "
+            "very-long-line-length-in-source-file 705 > 512 [configure:15910]"
+        )
+        expected = [
+            {
+                "severity": "classification",
+                "tag": "very-long-line-length-in-source-file",
+                "package": "xserver-xorg-video-sisusb source",
+                "note": "705 > 512",
+                "pointer": "configure:15910",
+                "explanation": "",
+                "comment": "",
+            }
+        ]
+
+        self.assert_parse_output(output, expected)
+
+    def test_parse_output_raise_value_error(self):
+        """Output cannot be parsed."""
+        line = "XXX"
+        with self.assertRaisesRegex(
+            ValueError, f"Failed to parse line: {line}"
+        ):
+            Lintian._parse_output(
+                self.create_temporary_file(contents=line.encode("utf-8"))
+            )
+
+    def test_task_succeeded_empty_file_return_true(self):
+        """task_succeeded() for an empty file return True."""
+        directory = self.create_temporary_directory()
+        (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
+
+        self.configure_task(override={"fail_on_severity": "warning"})
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    def test_task_succeed_severity_less_than_fail_on_return_true(self):
+        """task_succeeded() severity < than fail_on_severity: return True."""
+        directory = self.create_temporary_directory()
+        (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
+            "W: cynthiune.app: vcs-obsolete"
+        )
+
+        self.task._package_name_to_filename = {
+            "cynthiune.app": "cynthiune-app.deb"
+        }
+
+        self.configure_task(override={"fail_on_severity": "error"})
+
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    def test_task_succeeded_severity_equal_as_fail_on_return_false(self):
+        """task_succeeded() severity == fail_on_severity: return False."""
+        directory = self.create_temporary_directory()
+        (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
+            "W: cynthiune.app: vcs-obsolete"
+        )
+
+        self.configure_task(override={"fail_on_severity": "warning"})
+
+        self.task._package_name_to_filename = {
+            "cynthiune.app": "cynthiun-app.deb"
+        }
+
+        self.task._package_type_to_packages[PackageType.BINARY_ANY] = {
+            "cynthiune.app"
+        }
+
+        self.assertFalse(self.task.task_succeeded(directory))
+
+    def test_task_succeeded_fail_on_none(self):
+        """task_succeeded() fail_on_severity == "none": return True."""
+        directory = self.create_temporary_directory()
+        (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
+            "E: cynthiune.app: vcs-obsolete\nW: hello: invalid-something\n"
+        )
+
+        self.configure_task(override={"fail_on_severity": "none"})
+
+        self.task._package_name_to_filename = {
+            "cynthiune.app": "cynthiune-app.deb",
+            "hello": "hello.deb",
+        }
+
+        # Succeeded (fail_on_severity: none)
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    @staticmethod
+    def get_analysis_no_tags() -> dict[str, any]:
+        """Return a basic analysis without any Lintian tags."""
+        return {
+            "summary": {
+                "distribution": "debian:unstable",
+                "lintian_version": "1.0.0",
+                "overridden_tags_found": [],
+                "package_filename": {},
+                "tags_count_by_severity": {
+                    "classification": 0,
+                    "error": 0,
+                    "experimental": 0,
+                    "info": 0,
+                    "overridden": 0,
+                    "pedantic": 0,
+                    "warning": 0,
+                },
+                "tags_found": [],
+            },
+            "tags": [],
+            "version": "1.0",
+        }
+
+    def assert_package_type_to_analysis(
+        self,
+        output_config: dict[str, bool],
+        expected_package_type_to_analysis: dict[PackageType, dict],
+    ):
+        """
+        _create_package_type_to_analysis return the expected output.
+
+        The real analysis test is implemented in test_create_analysis(). This
+        test is only to check that only the relevant package types are
+        returned (not the values of the package types exhaustively).
+        """
+        self.configure_task(override={"output": output_config})
+
+        lintian_file = self.create_temporary_file()
+        lintian_file.write_text(
+            "E: cynthiune.app: vcs-obsolete\n"
+            "W: hello source: invalid-something\n"
+        )
+
+        self.assertEqual(
+            self.task._create_package_type_to_analysis(lintian_file),
+            expected_package_type_to_analysis,
+        )
+
+    def test_analyze_lintian_output_no_output_tasks(self):
+        """analyze_lintian_output(): no analysis returned."""
+        analysis_config = {
+            "source_analysis": False,
+            "binary_all_analysis": False,
+            "binary_any_analysis": False,
+        }
+        expected_analysis = {}
+        self.assert_package_type_to_analysis(analysis_config, expected_analysis)
+
+    def test_create_package_type_to_analysis_only_source(self):
+        """test_create_package_type_to_analysis(): only source analysed."""
+        analysis_config = {
+            "source_analysis": True,
+            "binary_all_analysis": False,
+            "binary_any_analysis": False,
+        }
+        expected_analysis = {PackageType.SOURCE: self.get_analysis_no_tags()}
+        self.assert_package_type_to_analysis(analysis_config, expected_analysis)
+
+    def test_create_package_type_to_analysis_only_binary_all(self):
+        """test_create_package_type_to_analysis(): only binary_all analysed."""
+        analysis_config = {
+            "source_analysis": False,
+            "binary_all_analysis": True,
+            "binary_any_analysis": False,
+        }
+        expected_analysis = {
+            PackageType.BINARY_ALL: self.get_analysis_no_tags()
+        }
+        self.assert_package_type_to_analysis(analysis_config, expected_analysis)
+
+    def test_create_package_type_to_analysis_only_source_and_binary_all(self):
+        """analyze_lintian_output(): only source and binary all analysed."""
+        analysis_config = {
+            "source_analysis": True,
+            "binary_all_analysis": True,
+            "binary_any_analysis": False,
+        }
+        expected_analysis = {
+            PackageType.BINARY_ALL: self.get_analysis_no_tags(),
+            PackageType.SOURCE: self.get_analysis_no_tags(),
+        }
+        self.assert_package_type_to_analysis(analysis_config, expected_analysis)
+
+    def test_configure(self):
+        """configure() with valid data. No exception is raised."""
+        self.configure_task()
+
+    def test_configure_invalid_data(self):
+        """configure() with invalid data used, TaskConfigError is raised."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"extra_field": "something"})
+
+    def test_configure_with_target_distribution(self):
+        """Configuration included "target_distribution". Saved no exceptions."""
+        distribution = "bookworm"
+        self.configure_task(override={"target_distribution": distribution})
+        self.assertEqual(self.task.data["target_distribution"], distribution)
+
+    def test_configure_with_lintian_version(self):
+        """Configuration included "lintian_version". Saved, no exceptions."""
+        version = "2.116.3"
+        self.configure_task(override={"min_lintian_version": version})
+        self.assertEqual(self.task.data["min_lintian_version"], version)
+
+    def test_configure_with_fail_on_severity(self):
+        """Configuration included "fail_on_severity". Saved, no exception."""
+        severity = "warning"
+        self.configure_task(override={"fail_on_severity": severity})
+        self.assertEqual(self.task.data["fail_on_severity"], severity)
+
+    def test_configure_without_fail_on_severity(self):
+        """Configuration does not include "fail_on_severity". Default is set."""
+        self.configure_task()
+        self.assertEqual(self.task.data["fail_on_severity"], "none")
+        self.assertEqual(
+            self.task.data["target_distribution"], "debian:unstable"
+        )
+
+    def test_configure_without_output(self):
+        """Configuration does not include "output". Check defaults."""
+        self.configure_task()
+        self.assertEqual(
+            self.task.data["output"],
+            {
+                "source_analysis": True,
+                "binary_all_analysis": True,
+                "binary_any_analysis": True,
+            },
+        )
+
+    def test_configure_without_any_input(self):
+        """Configuration invalid: needs a source."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"input": {}})
+
+    def test_configure_valid_task_artifact_id(self):
+        """Configuration valid: does not raise any exception."""
+        self.configure_task(override={"input": {"source_artifact_id": 5}})
+
+    def test_configure_valid_task_binary_ids(self):
+        """Configure valid: does not raise any exception."""
+        self.configure_task(
+            override={"input": {"binary_artifacts_ids": [6, 7]}}
+        )
+
+    def test_cmdline_minimum_options(self):
+        """Test Lintian._cmdline minimum options."""
+        minimum_cmd = [
+            "lintian",
+            "--no-cfg",
+            "--display-level",
+            ">=classification",
+            "--display-experimental",
+            "--info",
+        ]
+        self.configure_task()
+        self.task._lintian_targets = [self.create_temporary_file()]
+        self.assertEqual(self.task._cmdline()[: len(minimum_cmd)], minimum_cmd)
+
+    def test_cmdline_with_tags(self):
+        """Cmdline add --tags."""
+        tags = ["wish-script-but-no-wish-dep", "zero-byte-executable-in-path"]
+        self.configure_task(override={"include_tags": tags})
+        self.task._lintian_targets = [self.create_temporary_file()]
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn(f"--tags={','.join(tags)}", cmdline)
+        self.assertEqual(cmdline[-1], str(self.task._lintian_targets[0]))
+
+    def test_cmdline_exclude_tags(self):
+        """Cmdline add --suppress-tags."""
+        tags = ["wayward-symbolic-link-target-in-source", "wrong-team"]
+
+        self.configure_task(override={"exclude_tags": tags})
+        self.task._lintian_targets = [self.create_temporary_file()]
+        self.assertIn(f"--suppress-tags={','.join(tags)}", self.task._cmdline())
+
+    def test_can_run_on(self):
+        """Return True - pending implementation."""
+        self.assertTrue(self.task.can_run_on({}))
+
+    def test_configure_for_execution_set_lintian_target(self):
+        """One .dsc file: self.task._lintian_targets set to it."""
+        directory = self.create_temporary_directory()
+
+        dsc = self.create_temporary_file(suffix=".dsc", directory=directory)
+        self.create_temporary_file(suffix=".tar.xz", directory=directory)
+
+        self.patch_extract_package_name_type().return_value = None, None
+
+        self.assertTrue(self.task.configure_for_execution(directory))
+
+        self.assertEqual(self.task._lintian_targets, [dsc])
+
+    def test_configure_no_dsc_file(self):
+        """No files: configure_for_execution() return False."""
+        download_directory = self.create_temporary_directory()
+
+        ignored_file = "test.txt"
+
+        (download_directory / ignored_file).write_text("ignored content")
+
+        self.assertFalse(self.task.configure_for_execution(download_directory))
+
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+
+        self.assertEqual(
+            log_file_contents,
+            f"No *.dsc, *.deb or *.udeb to be analyzed. "
+            f"Files: ['{ignored_file}']\n",
+        )
+
+    def patch_extract_package_name_type(self) -> MagicMock:
+        """Patch self.task._extract_package_name_type, return Mock."""
+        patcher = mock.patch.object(
+            self.task, "_extract_package_name_type", autospec=True
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        return mocked
+
+    def test_configure_for_execution_deb_and_udeb(self):
+        """One .deb and one .udeb: self.task._lintian_targets has both."""
+        directory = self.create_temporary_directory()
+
+        file1 = self.create_temporary_file(suffix=".deb", directory=directory)
+        file2 = self.create_temporary_file(suffix=".udeb", directory=directory)
+
+        self.patch_extract_package_name_type().return_value = None, None
+
+        success = self.task.configure_for_execution(directory)
+
+        self.assertTrue(success)
+        self.assertCountEqual(self.task._lintian_targets, [file1, file2])
+
+    def test_configure_for_execution_create_mappings(self):
+        """
+        configure_for_execution() update member variables.
+
+        Updates Lintian_package_type_to_packages,
+        Lintian._package_name_to_filename.
+        """
+        directory = self.create_temporary_directory()
+
+        # Create a binary package (.deb)
+        binary_pkg_name = "hello"
+        (
+            binary_pkg_file := directory / f"{binary_pkg_name}_amd64.deb"
+        ).write_text("test")
+
+        # Create a source package (.dsc)
+        source_pkg_file = directory / "hello_all.dsc"
+        source_pkg_name = self.write_dsc_example_file(source_pkg_file)["Source"]
+        source_pkg_name += " source"
+
+        # Create a file that is ignored
+        (ignored_file := directory / "package.tar.xz").write_text("not-used")
+
+        extract_package_name_type_patcher = mock.patch.object(
+            self.task, "_extract_package_name_type"
+        )
+        extract_file_name_mocked = extract_package_name_type_patcher.start()
+        filename_to_package_name_type = {
+            source_pkg_file.name: (source_pkg_name, PackageType.SOURCE),
+            ignored_file.name: (None, None),
+            binary_pkg_file.name: (binary_pkg_name, PackageType.BINARY_ALL),
+        }
+
+        extract_file_name_mocked.side_effect = (
+            lambda file: filename_to_package_name_type.get(file.name)
+        )
+        self.addCleanup(extract_package_name_type_patcher.stop)
+
+        self.task.configure_for_execution(directory)
+
+        # self.task._package_name_to_filename is updated
+        self.assertEqual(
+            self.task._package_name_to_filename,
+            {
+                binary_pkg_name: binary_pkg_file.name,
+                source_pkg_name: source_pkg_file.name,
+            },
+        )
+
+        # self.task._package_type_to_packages is updated
+        self.assertEqual(
+            self.task._package_type_to_packages,
+            {
+                PackageType.SOURCE: {"hello source"},
+                PackageType.BINARY_ALL: {"hello"},
+                PackageType.BINARY_ANY: set(),
+            },
+        )
+
+    def patch_get_lintian_version(self, version: str) -> any:
+        """
+        Patch Lintian._get_lintian_version().
+
+        :param version: version returned by the mock
+        :return: the patcher
+        """
+        patcher = mock.patch.object(Lintian, "_get_lintian_version")
+        mocked = patcher.start()
+        mocked.return_value = version
+        self.addCleanup(patcher.stop)
+
+        return patcher
+
+    def test_configure_for_execution_valid_lintian_version(self):
+        """Lintian.configure_for_execution() return True: valid version."""
+        directory = self.create_temporary_directory()
+
+        self.write_dsc_example_file(directory / "hello.dsc")
+
+        min_version = "0.0.1"
+        self.patch_get_lintian_version(min_version)
+
+        self.configure_task(override={"min_lintian_version": min_version})
+
+        self.assertTrue(self.task.configure_for_execution(directory))
+
+    def test_configure_for_execution_invalid_lintian_version(self):
+        """Lintian.configure_for_execution() return False: non-valid lintian."""
+        directory = self.create_temporary_directory()
+
+        self.create_temporary_file(suffix=".deb", directory=directory)
+
+        worker_version = "0.0.1"
+        min_lintian_version = "0.0.2"
+
+        self.patch_get_lintian_version(worker_version)
+
+        self.configure_task(
+            override={"min_lintian_version": min_lintian_version}
+        )
+
+        self.assertFalse(self.task.configure_for_execution(directory))
+
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+
+        self.assertEqual(
+            log_file_contents,
+            f"Requested minimal lintian version: {min_lintian_version} "
+            f"Worker lintian version: {worker_version}\n",
+        )
+
+    def test_build_consistency_no_errors(self):
+        """There are no consistency errors."""
+        build_directory = self.create_temporary_directory()
+        (build_directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
+        self.assertEqual(
+            self.task.execution_consistency_errors(build_directory), []
+        )
+
+    def test_execution_consistency_errors(self):
+        """There is one consistency error: no lintian.txt."""
+        build_directory = self.create_temporary_directory()
+
+        expected = f"{Lintian.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"
+        self.assertEqual(
+            self.task.execution_consistency_errors(build_directory), [expected]
+        )
+
+    def mock_debusine(self) -> MagicMock:
+        """Create a Debusine mock and configure self.task for it. Return it."""
+        debusine_mock = mock.create_autospec(spec=Debusine)
+
+        # Worker would set the server
+        self.task.configure_server_access(debusine_mock)
+
+        return debusine_mock
+
+    def test_upload_artifacts(self):
+        """upload_artifact() and relation_create() is called."""
+        exec_dir = self.create_temporary_directory()
+
+        # Create file that will be attached when uploading the artifacts
+        lintian_output = exec_dir / self.task.CAPTURE_OUTPUT_FILENAME
+        lintian_output.write_text("E: hello: invalid-file\n")
+
+        # Set the analysis that will be uploaded
+
+        package_type_to_analysis = {
+            PackageType.SOURCE: {"summary": "value"},
+            PackageType.BINARY_ALL: {"summary": "value2"},
+            PackageType.BINARY_ANY: {"summary": "value3"},
+        }
+
+        create_package_type_to_analysis_patcher = mock.patch.object(
+            self.task, "_create_package_type_to_analysis", autospec=True
+        )
+        create_package_type_to_analysis_mocked = (
+            create_package_type_to_analysis_patcher.start()
+        )
+        create_package_type_to_analysis_mocked.return_value = (
+            package_type_to_analysis
+        )
+        self.addCleanup(create_package_type_to_analysis_patcher.stop)
+
+        # Used ty verify the relations
+        self.task._source_artifacts_ids = [1]
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        workspace_name = "testing"
+
+        uploaded_artifacts = [
+            RemoteArtifact(id=10, workspace=workspace_name),
+            RemoteArtifact(id=11, workspace=workspace_name),
+            RemoteArtifact(id=12, workspace=workspace_name),
+        ]
+
+        debusine_mock.upload_artifact.side_effect = uploaded_artifacts
+
+        # self.task._workspace is set by Lintian.fetch_input(),
+        # and is the workspace that downloads the artifact
+        # containing the files needed for Lintian
+        self.task._workspace = workspace_name
+
+        # The worker set self.task.work_request of the task
+        work_request = 147
+        self.task.work_request = work_request
+
+        self.task.upload_artifacts(exec_dir, execution_success=True)
+
+        # Debusine Mock upload_artifact expected calls
+        upload_artifact_calls = []
+        for (
+            package_type,
+            analysis,
+        ) in package_type_to_analysis.items():
+            (
+                analysis_file := exec_dir / f"analysis-{package_type}.json"
+            ).write_text(json.dumps(analysis))
+            lintian_artifact = LintianArtifact.create(
+                analysis=analysis_file, lintian_output=lintian_output
+            )
+            lintian_artifact.data["summary"] = analysis["summary"]
+
+            upload_artifact_calls.append(
+                call(
+                    lintian_artifact,
+                    workspace=workspace_name,
+                    work_request=work_request,
+                )
+            )
+
+        # Debusine mock relation_create expected calls
+        relation_create_calls = []
+        for uploaded_artifact, source_artifact_id in itertools.product(
+            uploaded_artifacts, self.task._source_artifacts_ids
+        ):
+            relation_create_calls.append(
+                call(uploaded_artifact.id, source_artifact_id, "relates-to")
+            )
+
+        # Assert that the artifacts were uploaded and relations created
+        debusine_mock.upload_artifact.assert_has_calls(upload_artifact_calls)
+        debusine_mock.relation_create.assert_has_calls(relation_create_calls)
+
+    def test_get_lintian_version(self):
+        """
+        _get_lintian_version() return the correct Lintian version.
+
+        It also set self.task._lintian_version and use it if called again.
+        """
+        self._get_lintian_version_patcher.stop()
+        patcher = mock.patch("debusine.tasks.lintian.subprocess.check_output")
+        mocked = patcher.start()
+        version = "2.22.33"
+        mocked.return_value = f"Lintian v{version}".encode("utf-8")
+        self.addCleanup(patcher.stop)
+        self.assertEqual(self.task._get_lintian_version(), version)
+        self.assertEqual(self.task._lintian_version, version)
+
+        self.assertEqual(self.task._get_lintian_version(), version)
+        self.assertEqual(mocked.call_count, 1)
+
+    def test_create_analysis(self):
+        """_create_analysis() return a correct analysis."""
+        lintian_output = (
+            b"E: twitter-bootstrap3: alien-tag source-contains-empty-directory [debian/source/lintian-overrides:9]\n"  # noqa: E501
+            b"W: jabber-muc source: obsolete-url-in-packaging https://download.gna.org/mu-conference/ [debian/control]\n"  # noqa: E501
+            b"W: hello: some-warning\n"
+            b"O: twitter-bootstrap3: tag-overriden\n"
+            b"O: hello: tag-overriden ignored package hello not in analysis\n"
+        )
+        lintian_file = self.create_temporary_file(contents=lintian_output)
+
+        packages = {"twitter-bootstrap3", "jabber-muc source"}
+
+        self.task._package_name_to_filename = {
+            "twitter-bootstrap3": "twitter-bootstrap3",
+            "jabber-muc source": "jabber-muc.dsc",
+        }
+
+        parsed_output = self.task._parse_output(lintian_file)
+        parsed_output.sort(
+            key=lambda x: (
+                x["package"],
+                -self.task._severities_to_level[
+                    x["severity"]
+                ],  # negative to sort from highest to lowest
+                x["tag"],
+                x["note"],
+            )
+        )
+
+        actual = self.task._create_analysis(parsed_output, packages)
+
+        summary = {
+            "tags_count_by_severity": {
+                "error": 1,
+                "warning": 1,
+                "info": 0,
+                "pedantic": 0,
+                "experimental": 0,
+                "overridden": 1,
+                "classification": 0,
+            },
+            "package_filename": {
+                "jabber-muc": "jabber-muc.dsc",
+                "twitter-bootstrap3": "twitter-bootstrap3",
+            },
+            "tags_found": ["alien-tag", "obsolete-url-in-packaging"],
+            "overridden_tags_found": ["tag-overriden"],
+            "lintian_version": "1.0.0",
+            "distribution": "debian:unstable",
+        }
+
+        # Tags from the parsed_output without "hello" (it is not being
+        # analyzed) and without " source" in the package name
+        normalized_tags = []
+
+        for tag in parsed_output:
+            if tag["package"] == "hello":
+                continue
+
+            normalized_tags.append(
+                {**tag, "package": tag["package"].removesuffix(" source")}
+            )
+
+        expected = {
+            "tags": normalized_tags,
+            "summary": summary,
+            "version": self.task.TASK_VERSION,
+        }
+        self.assertEqual(actual, expected)
+
+    def run_fetch_input(
+        self, input_override: dict, expected_artifact_ids: list[int]
+    ):
+        """Verify Lintian.fetch_input() calls Task.fetch_input()."""
+        debusine_mock = self.mock_debusine()
+
+        workspace = "System"
+
+        self.configure_task(override={"input": input_override})
+        destination = self.create_temporary_directory()
+
+        expected_calls = []
+        artifact_responses = []
+        expected_artifact_id_to_filenames = {}
+
+        for artifact_id in expected_artifact_ids:
+            expected_calls.append(call(artifact_id, destination, tarball=False))
+
+            file_in_artifact = self.create_temporary_file()
+            file_model = FileModel.create_from(file_in_artifact)
+
+            filename = f"pkg-{artifact_id}_amd64.deb"
+
+            artifact_responses.append(
+                ArtifactResponse(
+                    id=artifact_id,
+                    workspace=workspace,
+                    category="Test",
+                    created_at=datetime.datetime.now(),
+                    data={},
+                    download_tar_gz_url="https://example.com/not-used",
+                    files={filename: file_model},
+                    files_to_upload=[],
+                )
+            )
+
+            expected_artifact_id_to_filenames[artifact_id] = {filename}
+
+        debusine_mock.download_artifact.side_effect = artifact_responses
+
+        self.assertTrue(self.task.fetch_input(destination))
+
+        # Artifacts were downloaded
+        self.assertEqual(
+            debusine_mock.download_artifact.call_args_list, expected_calls
+        )
+
+        # Workspace was set (remove when #186)
+        self.assertEqual(self.task._workspace, workspace)
+
+    def test_fetch_input_only_binary_artifacts(self):
+        """Lintian.fetch_input() download binary_artifacts_ids."""
+        artifacts = [1, 2]
+        self.run_fetch_input(
+            input_override={"binary_artifacts_ids": artifacts},
+            expected_artifact_ids=artifacts,
+        )
+
+    def test_fetch_input_only_source_artifact(self):
+        """Lintian.fetch_input() download source_artifact_id."""
+        artifact_id = 5
+        self.run_fetch_input(
+            input_override={"source_artifact_id": artifact_id},
+            expected_artifact_ids=[artifact_id],
+        )
+
+    def test_fetch_input_source_and_binary_artifact(self):
+        """Lintian.fetch_input() download binary and source artifacts."""
+        source_artifact_id = 5
+        binary_artifacts_ids = [6, 7]
+        self.run_fetch_input(
+            input_override={
+                "source_artifact_id": source_artifact_id,
+                "binary_artifacts_ids": binary_artifacts_ids,
+            },
+            expected_artifact_ids=[source_artifact_id] + binary_artifacts_ids,
+        )
+
+    def test_extract_package_name_type_source_file(self):
+        """Lintian._extract_package_name_type() return pkgname + source."""
+        file = self.create_temporary_file(suffix=".dsc")
+        package_name = self.write_dsc_example_file(file)["Source"]
+
+        self.assertEqual(
+            Lintian._extract_package_name_type(file),
+            (package_name + " source", PackageType.SOURCE),
+        )
+
+    def test_extract_package_name_type_raise_invalid_suffix(self):
+        """Lintian._extract_package_name_type() invalid suffix: None, None."""
+        self.assertEqual(
+            Lintian._extract_package_name_type(Path("name.tmp")), (None, None)
+        )
+
+    def test_extract_package_name_type_deb_udeb(self):
+        """Lintian._extract_package_name_type() use DebFile correctly."""
+        for package_type in [
+            (PackageType.BINARY_ANY, "any"),
+            (PackageType.BINARY_ALL, "all"),
+        ]:
+            with self.subTest(package_type=package_type):
+                filenames = [
+                    "package-name_amd64.deb",
+                    "package-name_amd64.udeb",
+                ]
+                package_name = "package-name"
+
+                mock_control = MagicMock()
+                mock_control.debcontrol.return_value = {
+                    "Package": package_name,
+                    "Architecture": package_type[1],
+                }
+
+                mock_deb_file_instance = MagicMock()
+                mock_deb_file_instance.control = mock_control
+
+                debfile_patcher = mock.patch(
+                    "debusine.tasks.lintian.debfile.DebFile"
+                )
+                debfile_mocked = debfile_patcher.start()
+                debfile_mocked.return_value = mock_deb_file_instance
+
+                self.addCleanup(debfile_patcher.stop)
+
+                for filename in filenames:
+                    with self.subTest(filename=filename):
+                        self.assertEqual(
+                            Lintian._extract_package_name_type(Path(filename)),
+                            (package_name, package_type[0]),
+                        )
+
+                        debfile_mocked.assert_called_with(Path(filename))

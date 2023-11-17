@@ -12,7 +12,9 @@ Local artifact's representation.
 
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
+import json
 from datetime import datetime
+from json import JSONDecodeError
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence, Type
 
@@ -451,4 +453,55 @@ class BinaryPackages(LocalArtifact):
         if len(files) == 0:
             raise ValueError("Must have at least one file")
 
+        return files
+
+
+class LintianArtifact(LocalArtifact):
+    """LintianArtifact: encapsulate result of the Lintian run."""
+
+    _category = "debusine:lintian"
+
+    @classmethod
+    def create(cls, analysis: Path, lintian_output: Path) -> "LintianArtifact":
+        """Return a LintianArtifact with the files set."""
+        artifact = super()._create()
+
+        artifact.add_local_file(analysis, override_name="analysis.json")
+        artifact.add_local_file(lintian_output, override_name="lintian.txt")
+
+        return artifact
+
+    @pydantic.validator("files")
+    def _validate_required_files(
+        cls, files: dict[str, Path]  # noqa: U100
+    ) -> dict[str, Path]:
+        """Artifact contain "analysis.json, "lintian.txt"."""
+        # The .create() method already enforces having the correct files
+        # But the artifact can be created using debusine.client or a web form,
+        # which do not use the .create() of LintianArtifact but the
+        # LocalArtifact. That's the reason that is needed to validate
+        # that the required files are attached
+        required_files = {"analysis.json", "lintian.txt"}
+        if files.keys() != required_files:
+            raise ValueError(f"Files required: {sorted(required_files)}")
+
+        return files
+
+    @staticmethod
+    def _file_is_json_or_raise_value_error(
+        file_name: str, files: dict[str, Path]
+    ) -> None:
+        """Raise ValueError() if file_name in files is not valid JSON."""
+        with files[file_name].open() as file:
+            try:
+                json.load(file)
+            except JSONDecodeError as exc:
+                raise ValueError(f"{file_name} is not valid JSON: {exc}")
+
+    @pydantic.validator("files")
+    def _validate_file_analysis_is_json(
+        cls, files: dict[str, Path]  # noqa: U100
+    ) -> dict[str, Path]:
+        """Validate that "analysis.json" is valid JSON."""
+        cls._file_is_json_or_raise_value_error("analysis.json", files)
         return files

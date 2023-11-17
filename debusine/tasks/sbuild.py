@@ -83,9 +83,6 @@ class Sbuild(
         self.chroots = None
         self.builder = "sbuild"
 
-        # If Task downloads source artifacts: the ids of the source artifacts
-        self._source_artifacts_ids: list[int] = []
-
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Optional[Path] = None
 
@@ -194,7 +191,11 @@ class Sbuild(
         return True
 
     def _cmdline(self) -> list[str]:
-        """Build the sbuild command line (idempotent)."""
+        """
+        Build the sbuild command line.
+
+        Use self.data and self._dsc_file.
+        """
         cmd = [
             self.builder,
             "--no-clean",

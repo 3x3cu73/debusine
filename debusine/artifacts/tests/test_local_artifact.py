@@ -19,6 +19,7 @@ import debian.deb822 as deb822
 from debusine.artifacts import (
     BinaryPackages,
     BinaryUpload,
+    LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
     SourcePackage,
@@ -678,3 +679,99 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
         )
 
         mocked.assert_called_with(".dsc", deb822.Dsc, files)
+
+
+class LintianTests(TestHelpersMixin, TestCase):
+    """Tests for the LintianArtifact."""
+
+    @classmethod
+    def setUpClass(cls):
+        """Set up common data for the tests."""
+        cls.output_content = (
+            b"W: python-ping3 source: missing-license-"
+            b"paragraph-in-dep5-copyright gpl-3 [debian/copyright:33]\n"
+            b"P: python-ping3 source: maintainer-manual-page [debian/ping3.1]\n"
+        )
+        cls.summary_content = json.dumps({"warning": 2, "pedantic": 1}).encode(
+            "utf-8"
+        )
+        cls.analysis_content = json.dumps(
+            {
+                "tags": [
+                    {
+                        "package": "cynthiune.app",
+                        "severity": "warning",
+                        "tag": "vcs-obsolete",
+                        "note": "",
+                        "pointer": "",
+                        "explanation": "",
+                        "comment": "",
+                    },
+                    {
+                        "package": "binutils",
+                        "severity": "error",
+                        "tag": "license-problem-convert-utf-code",
+                        "note": "Cannot ls",
+                        "pointer": "src/ls.c",
+                        "explanation": "",
+                        "comment": "",
+                    },
+                ]
+            }
+        ).encode("utf-8")
+
+    def test_create(self):
+        """Test create(): return expected class with the files."""
+        output = self.create_temporary_file(
+            suffix=".txt", contents=self.output_content
+        )
+        analysis = self.create_temporary_file(
+            suffix=".json", contents=self.analysis_content
+        )
+
+        package = LintianArtifact.create(
+            lintian_output=output, analysis=analysis
+        )
+
+        self.assertEqual(package._category, LintianArtifact._category)
+        self.assertEqual(
+            package.files,
+            {
+                "lintian.txt": output,
+                "analysis.json": analysis,
+            },
+        )
+
+    def test_validate_file_analysis_is_json_valid(self):
+        """Test validate_file_analysis_is_json: return files."""
+        summary = self.create_temporary_file(contents=self.summary_content)
+        analysis = self.create_temporary_file(contents=b"{}")
+        files = {"summary.json": summary, "analysis.json": analysis}
+
+        self.assertEqual(
+            LintianArtifact._validate_file_analysis_is_json(files),
+            files,
+        )
+
+    def test_validate_file_analysis_json_raise_value_error(self):
+        """Test validate_file_analysis_is_json: raise ValueError."""
+        analysis = self.create_temporary_file(contents=b":")  # invalid
+
+        msg = "^analysis.json is not valid JSON:"
+        with self.assertRaisesRegex(ValueError, msg):
+            LintianArtifact._validate_file_analysis_is_json(
+                {"analysis.json": analysis}
+            )
+
+    def test_validate_required_files_valid(self):
+        """Test validate_required_files: is valid. return files."""
+        files = {"analysis.json": "", "lintian.txt": ""}
+
+        self.assertEqual(LintianArtifact._validate_required_files(files), files)
+
+    def test_validate_required_files_missing_file_raise_value_error(self):
+        """Test validate_required_files: not valid, raise ValueError."""
+        msg = r"^Files required: " r"\['analysis.json', 'lintian.txt'\]$"
+
+        with self.assertRaisesRegex(ValueError, msg):
+            LintianArtifact._validate_required_files({"summary.json": ""})
