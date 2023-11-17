@@ -9,6 +9,10 @@ follow_imports = "silent"
 # Occasionally uncomment this to check what is actually being skipped
 # follow_imports = "error"
 
+[tool.black]
+line-length=80
+skip-string-normalization = true
+
 [tool.codespell]
 skip = '.git,*.pdf,*.svg,*.min.js,coverage.html,_build'
 ignore-words-list = 'buildd,bu,filetests'
