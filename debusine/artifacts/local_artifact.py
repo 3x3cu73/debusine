@@ -354,9 +354,10 @@ class BinaryUpload(LocalArtifact):
         cls, files: dict[str, Path]  # noqa: U100
     ):
         """
-        Validate that set(files) == set(files_in_dsc_file).
+        Validate that set(files) == set(files_in_changes_file).
 
-        Exception: The .dsc file must be in files but not in the .dsc file.
+        Exception: The .changes file must be in files but not in the .changes
+        file.
         """
         return files_in_meta_file_match_files(
             ".changes",
