@@ -196,6 +196,18 @@ class LocalArtifact(StrictBaseModel):
                 )
         return files
 
+    @classmethod
+    def _validate_exactly_one_file_ends_in(
+        cls, files: dict[str, Path], suffix: str
+    ) -> dict[str, Path]:  # noqa: U100
+        """Raise ValueError if files doesn't have exactly 1 file with suffix."""
+        changes_files = sum(1 for file in files if file.endswith(suffix))
+        if changes_files != 1:
+            raise ValueError(
+                f"Expecting 1 {suffix} file in {sorted(files.keys())}"
+            )
+        return files
+
 
 class WorkRequestDebugLogs(LocalArtifact):
     """
@@ -333,13 +345,9 @@ class BinaryUpload(LocalArtifact):
         return data
 
     @pydantic.validator("files")
-    def files_contain_changes(cls, files):  # noqa: U100
-        """Raise ValueError files does not have a .changes file."""
-        for file in files.keys():
-            if Path(file).suffix == ".changes":
-                return files
-
-        raise ValueError(f"No .changes in {sorted(files.keys())}")
+    def files_contain_changes(cls, files: dict[str, Path]):
+        """Raise ValueError when files does not have exactly 1 .changes file."""
+        return cls._validate_exactly_one_file_ends_in(files, ".changes")
 
     @pydantic.validator("files")
     def files_contains_files_in_changes(
@@ -388,17 +396,9 @@ class SourcePackage(LocalArtifact):
         return package
 
     @pydantic.validator("files")
-    def files_contain_one_dsc(cls, files: dict[str, Path]):  # noqa: U100
-        """Raise ValueError files does not have a .dsc file."""
-        dsc_count = 0
-        for file in files.keys():
-            if Path(file).suffix == ".dsc":
-                dsc_count += 1
-
-        if dsc_count != 1:
-            raise ValueError(f"Must be one .dsc file. There are: {dsc_count}")
-
-        return files
+    def files_contain_one_dsc(cls, files: dict[str, Path]):
+        """Raise ValueError when files does not have exactly 1 .dsc file."""
+        return cls._validate_exactly_one_file_ends_in(files, ".dsc")
 
     @pydantic.validator("files")
     def files_contains_files_in_dsc(cls, files: dict[str, Path]):  # noqa: U100

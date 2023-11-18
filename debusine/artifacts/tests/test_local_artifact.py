@@ -419,7 +419,21 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         files = {file.name: file}
 
-        expected_message = fr"No .changes in \['{file.name}'\]"
+        expected_message = fr"Expecting 1 \.changes file in \['{file.name}'\]"
+        with self.assertRaisesRegex(ValueError, expected_message):
+            BinaryUpload.files_contain_changes(files)
+
+    def test_files_contain_2_changes_raise_value_error(self):
+        """Raise ValueError: missing expected .changes file."""
+        file1 = self.create_temporary_file(suffix=".changes")
+        file2 = self.create_temporary_file(suffix=".changes")
+
+        files = {
+            file1.name: file1,
+            file2.name: file2,
+        }
+
+        expected_message = r"Expecting 1 \.changes file in \["
         with self.assertRaisesRegex(ValueError, expected_message):
             BinaryUpload.files_contain_changes(files)
 
@@ -653,7 +667,7 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
 
         files = {file.name: file}
 
-        expected_message = "^Must be one .dsc file. There are: 0$"
+        expected_message = fr"Expecting 1 \.dsc file in \['{file.name}'\]"
         with self.assertRaisesRegex(ValueError, expected_message):
             SourcePackage.files_contain_one_dsc(
                 files,
