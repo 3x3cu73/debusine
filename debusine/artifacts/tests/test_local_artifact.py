@@ -595,7 +595,7 @@ class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
         """Test create(): return instance with expected files and category."""
         log_file_1 = self.create_temporary_file()
         log_file_2 = self.create_temporary_file()
-        package = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
+        artifact = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
 
         expected = LocalArtifact(category=WorkRequestDebugLogs._category)
         expected.files = {
@@ -603,7 +603,20 @@ class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
             log_file_2.name: log_file_2,
         }
 
-        self.assertEqual(package, expected)
+        self.assertEqual(artifact, expected)
+
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        log_file_1 = self.create_temporary_file()
+        log_file_2 = self.create_temporary_file()
+        artifact = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
+
+        # This is to verity that serialize_for_create_artifact() is
+        # not returning some object that might raise an exception on
+        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some workspace")
+        )
 
 
 class SourcePackageTests(TestHelpersMixin, TestCase):
@@ -676,6 +689,26 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
         )
 
         mocked.assert_called_with(".dsc", deb822.Dsc, files)
+
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        dir_ = self.create_temporary_directory()
+        dsc_file = self.create_temporary_file(suffix=".dsc", directory=dir_)
+        dsc_fields = self.write_dsc_example_file(dsc_file)
+        name = dsc_fields["Source"]
+        version = dsc_fields["Version"]
+        files = [dsc_file]
+        for file in dsc_fields["Files"]:
+            (dir_ / file["name"]).write_bytes(b"")
+            files.append(dir_ / file["name"])
+        package = SourcePackage.create(name=name, version=version, files=files)
+
+        # This is to verity that serialize_for_create_artifact() is
+        # not returning some object that might raise an exception on
+        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        json.dumps(
+            package.serialize_for_create_artifact(workspace="some workspace")
+        )
 
 
 class LintianTests(TestHelpersMixin, TestCase):
@@ -773,6 +806,24 @@ class LintianTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             LintianArtifact._validate_required_files({"summary.json": ""})
 
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        output = self.create_temporary_file(
+            suffix=".txt", contents=self.output_content
+        )
+        analysis = self.create_temporary_file(
+            suffix=".json", contents=self.analysis_content
+        )
+        artifact = LintianArtifact.create(
+            lintian_output=output, analysis=analysis
+        )
+
+        # This is to verity that serialize_for_create_artifact() is
+        # not returning some object that might raise an exception on
+        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some workspace")
+        )
 
 class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
     """Tests for AutopkgtestArtifact class."""
@@ -804,4 +855,18 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
                 "subdir/some-file.txt": file_in_subdir,
                 "summary": summary_file,
             },
+        )
+
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        directory = self.create_temporary_directory()
+        (directory / "summary").write_text("summary content")
+
+        artifact = AutopkgtestArtifact.create(directory)
+
+        # This is to verity that serialize_for_create_artifact() is
+        # not returning some object that might raise an exception on
+        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some workspace")
         )

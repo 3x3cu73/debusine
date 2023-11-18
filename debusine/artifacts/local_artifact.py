@@ -373,7 +373,7 @@ class SourcePackage(LocalArtifact):
         dsc_fields = {}
         for file in files:
             if file.suffix == ".dsc":
-                dsc_fields = utils.read_dsc(file)
+                dsc_fields = deb822dict_to_dict(utils.read_dsc(file))
 
         package.data = {
             "name": name,
