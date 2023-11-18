@@ -201,7 +201,7 @@ class Debusine:
         local_artifact: LocalArtifact,
         *,
         workspace: Optional[str],
-        work_request: Optional[int],
+        work_request: Optional[int] = None,
     ) -> RemoteArtifact:
         """Upload (create and upload files) the local_artifact to the server."""
         artifact_response = self.artifact_create(
