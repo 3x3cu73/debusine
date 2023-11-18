@@ -328,12 +328,18 @@ class _BaseTestHelpersMixin:
         return cls.write_deb822_file(deb822.Dsc, path, files)
 
     @classmethod
-    def write_changes_file(cls, path: Path, files: list[Path]) -> dict:
-        return cls.write_deb822_file(deb822.Changes, path, files)
+    def write_changes_file(
+        cls, path: Path, files: list[Path], binnmu: bool = False
+    ) -> dict:
+        return cls.write_deb822_file(deb822.Changes, path, files, binnmu=binnmu)
 
     @classmethod
     def write_deb822_file(
-        cls, file_type: Type[deb822.Deb822], path: Path, files: list[Path]
+        cls,
+        file_type: Type[deb822.Deb822],
+        path: Path,
+        files: list[Path],
+        binnmu: bool = False,
     ) -> dict:
         """Write changes file with files information."""
         architectures = set()
@@ -350,13 +356,19 @@ class _BaseTestHelpersMixin:
         else:  # pragma: no cover
             raise NotImplementedError("Only Dsc and Changes are supported")
 
+        source = "hello-traditional"
+        version = "2.10-5"
+        if binnmu:
+            source += f" ({version})"
+            version += "+b1"
         changes_contents = (
             textwrap.dedent(
-                """\
+                f"""\
                 Format: 3.0 (quilt)
-                Source: hello-traditional
+                Source: {source}
                 Binary: hello-traditional
-                Version: 2.10-5
+                Architecture: {' '.join(sorted(architectures))}
+                Version: {version}
                 Maintainer: Santiago Vila <sanvila@debian.org>
                 Homepage: http://www.gnu.org/software/hello/
                 Standards-Version: 4.3.0
@@ -364,7 +376,6 @@ class _BaseTestHelpersMixin:
                  hello-traditional deb devel optional arch=any
                 """
             )
-            + f"Architecture: {' '.join(sorted(architectures))}\n"
             + cls.hash_deb822_files(
                 file_type, {file.name: file.read_bytes() for file in files}
             )

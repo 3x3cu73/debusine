@@ -14,20 +14,30 @@ import http
 import logging
 import math
 import os
+import re
 import shutil
 import signal
 import sys
 from datetime import datetime
 from itertools import islice
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from dateutil.parser import isoparse
+
+from debian.deb822 import Changes, Dsc
+
+from requests.exceptions import RequestException
 
 import yaml
 from yaml import YAMLError
 
-from debusine.artifacts import LocalArtifact
+from debusine.artifacts import (
+    BinaryPackages,
+    LocalArtifact,
+    SourcePackage,
+    Upload,
+)
 from debusine.client import exceptions
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
@@ -36,6 +46,7 @@ from debusine.client.models import (
     WorkRequestRequest,
     model_to_json_serializable_dict,
 )
+from debusine.client.utils import get_debian_package
 
 
 class Cli:
@@ -154,6 +165,24 @@ class Cli:
             type=argparse.FileType("r"),
             help="File path (or - for stdin) to read the data "
             "for the artifact. YAML format",
+        )
+
+        import_debian_artifact = subparsers.add_parser(
+            "import-debian-artifact",
+            help="Import a Debian source/binary package",
+        )
+        import_debian_artifact.add_argument(
+            "--workspace", type=str, help="Workspace for this artifact"
+        )
+        import_debian_artifact.add_argument(
+            "--expire-at",
+            type=isoparse,
+            help="If not passed: artifact does not expire. "
+            "If passed: set expire date of artifact.",
+        )
+        import_debian_artifact.add_argument(
+            "upload",
+            help=".changes or .dsc to upload",
         )
 
         download_artifact = subparsers.add_parser(
@@ -305,6 +334,13 @@ class Cli:
                 self.args.upload_base_directory,
                 self.args.expire_at,
                 data,
+            )
+        elif sub_command == "import-debian-artifact":
+            self._import_debian_artifact(
+                debusine,
+                self.args.workspace,
+                self.args.upload,
+                self.args.expire_at,
             )
         elif sub_command == "download-artifact":
             self._download_artifact(
@@ -499,6 +535,152 @@ class Cli:
                 artifact_created.id,
                 files_to_upload,
             )
+
+    def _prepare_changes_for_upload(self, changes: Path) -> list[LocalArtifact]:
+        with changes.open("rb") as f:
+            parsed = Changes(f)
+        architectures = parsed["Architecture"].split()
+        artifacts = [Upload.create(changes_file=changes)]
+        for architecture in architectures:
+            if architecture == "source":
+                dscs = [
+                    file["name"]
+                    for file in parsed["Files"]
+                    if file["name"].endswith(".dsc")
+                ]
+                if len(dscs) != 1:
+                    self._fail(
+                        f"Expecting exactly 1 .dsc in source package, "
+                        f"found {len(dscs)}"
+                    )
+                artifacts.append(
+                    self._prepare_dsc_for_upload(changes.parent / dscs[0])
+                )
+            else:
+                debs = [
+                    changes.parent / file["name"]
+                    for file in parsed["Files"]
+                    if file["name"].endswith(
+                        (
+                            f"_{architecture}.deb",
+                            f"_{architecture}.udeb",
+                        )
+                    )
+                ]
+                if len(debs) < 1:
+                    self._fail(
+                        "Expecting at least one .deb per arch in "
+                        "binary packages"
+                    )
+
+                srcpkg_name = parsed["Source"]
+                srcpkg_version = parsed["Version"]
+                m = re.match(
+                    r"^(?P<name>\S+) \((?P<version>\S+)\)$", srcpkg_name
+                )
+                if m:
+                    srcpkg_name = m.group("name")
+                    srcpkg_version = m.group("version")
+
+                packages = [path.name.split("_", 1)[0] for path in debs]
+                binary_pkg = BinaryPackages.create(
+                    srcpkg_name=srcpkg_name,
+                    srcpkg_version=srcpkg_version,
+                    version=parsed["Version"],
+                    architecture=architecture,
+                    packages=packages,
+                    files=debs,
+                )
+                artifacts.append(binary_pkg)
+        return artifacts
+
+    def _prepare_dsc_for_upload(self, dsc: Path) -> SourcePackage:
+        files = [dsc]
+        directory = dsc.parent
+        with dsc.open() as f:
+            parsed = Dsc(f)
+            name = parsed["source"]
+            version = parsed["version"]
+            for file in parsed["files"]:
+                files.append(directory / file["name"])
+        return SourcePackage.create(name=name, version=version, files=files)
+
+    def _import_debian_artifact(
+        self,
+        debusine: Debusine,
+        workspace: str,
+        upload: str,
+        expire_at: Optional[datetime],
+    ):
+        result: dict[str, Any] = {}
+        uploaded = []
+        try:
+            with get_debian_package(upload) as path:
+                artifacts: list[LocalArtifact]
+                if path.suffix == ".changes":
+                    artifacts = self._prepare_changes_for_upload(path)
+                elif path.suffix == ".dsc":
+                    artifacts = [self._prepare_dsc_for_upload(path)]
+                elif path.suffix == ".deb":
+                    raise ValueError(
+                        "Direct uploads of individual .deb files aren't yet "
+                        "possible. However they can be uploaded by using a "
+                        ".changes file."
+                    )
+                else:
+                    raise ValueError(
+                        "Only source packages (.dsc) and source/binary uploads "
+                        "(.changes) can be directly imported with this "
+                        f"command. {path} is not supported."
+                    )
+                for artifact in artifacts:
+                    remote_artifact = self._api_call_or_fail(
+                        debusine.upload_artifact,
+                        artifact,
+                        workspace=workspace,
+                        expire_at=expire_at,
+                    )
+                    uploaded.append(remote_artifact)
+            primary_artifact = uploaded[0]
+            result = {
+                "result": "success",
+                "message": (
+                    f"New artifact created in {debusine.base_api_url} "
+                    f"in workspace {remote_artifact.workspace} with id "
+                    f"{primary_artifact.id}."
+                ),
+                "artifact_id": primary_artifact.id,
+            }
+            for related_artifact in uploaded[1:]:
+                self._api_call_or_fail(
+                    debusine.relation_create,
+                    related_artifact.id,
+                    remote_artifact.id,
+                    "extends",
+                )
+                result.setdefault("extends", []).append(
+                    {"artifact_id": related_artifact.id}
+                )
+                self._api_call_or_fail(
+                    debusine.relation_create,
+                    related_artifact.id,
+                    remote_artifact.id,
+                    "relates-to",
+                )
+                result.setdefault("relates_to", []).append(
+                    {"artifact_id": related_artifact.id}
+                )
+
+        except (FileNotFoundError, ValueError, RequestException) as err:
+            result["result"] = "failure"
+            result["error"] = str(err)
+        except DebusineError as err:
+            result["result"] = "failure"
+            result["error"] = err.asdict()
+
+        self._print_yaml(result)
+        if result["result"] != "success":
+            raise SystemExit(3)
 
     def _download_artifact(
         self,
