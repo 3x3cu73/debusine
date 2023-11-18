@@ -344,9 +344,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
         output_file = self.create_temporary_file(directory=directory)
         changes = self.write_changes_file(changes_file, [output_file])
 
-        artifact = BinaryUpload.create(
-            changes_file=changes_file, exclude_files=set()
-        )
+        artifact = BinaryUpload.create(changes_file=changes_file)
 
         files = {changes_filename: changes_file, output_file.name: output_file}
         data = {
@@ -384,9 +382,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         self.write_changes_file(changes_file, files=[])
 
-        binary_upload = BinaryUpload.create(
-            changes_file=changes_file, exclude_files=set()
-        )
+        binary_upload = BinaryUpload.create(changes_file=changes_file)
 
         files = {changes_file.name: changes_file}
 
@@ -411,9 +407,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
         output_file = self.create_temporary_file(directory=directory)
         changes = directory / "package.changes"
         self.write_changes_file(changes, files=[output_file])
-        artifact = BinaryUpload.create(
-            changes_file=changes, exclude_files=set()
-        )
+        artifact = BinaryUpload.create(changes_file=changes)
 
         json.dumps(
             artifact.serialize_for_create_artifact(workspace="some workspace")

@@ -16,7 +16,7 @@ import json
 from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence, Type
+from typing import Any, Iterable, Optional, Sequence, Type, Union
 
 import debian.deb822 as deb822
 
@@ -295,7 +295,7 @@ class BinaryUpload(LocalArtifact):
         cls,
         *,
         changes_file: Path,
-        exclude_files: set[Path],
+        exclude_files: Union[frozenset[Path], set[Path]] = frozenset(),
     ) -> "BinaryUpload":
         """
         Return a BinaryUpload. Add the changes_files and files listed in it.
