@@ -20,15 +20,16 @@ variables:
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bookworm'
 
-.before-test: &before-test
+.prepare-test: &prepare-test
   - export LANG=C.UTF-8
-  - apt-get update
-  # On Bullseye: install python3-django from bullseye-backports repository
-  - "[ $RELEASE == bullseye-backports ] && apt-get -y install python3-django/bullseye-backports"
-  # Runtime dependencies
-  - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
   - useradd debusine-test
   - su - debusine-test -c "NON_INTERACTIVE=1 bin/quick-setup.sh create_directories"
+  - apt-get update
+
+.before-test: &before-test
+  - *prepare-test
+  # Runtime dependencies
+  - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
 
 code-linting:
   stage: upstream-tests
@@ -53,16 +54,6 @@ migrations:
 .unit-tests-shared: &unit-tests-shared
   stage: upstream-tests
   dependencies: []
-  script:
-    - *before-test
-    - service postgresql start || true
-    - service redis-server start
-    - su - postgres -c "createuser -d debusine-test" || true
-    - su - debusine-test -c "make coverage"
-    - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
-    - "(python3 -m coverage report | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
-    - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
-    - service postgresql stop || true
   coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
   artifacts:
     paths:
@@ -73,14 +64,50 @@ migrations:
   except:
     - schedules
 
+.unit-tests-shared-prepare: &unit-tests-shared-prepare
+  - service postgresql start || true
+  - service redis-server start
+  - su - postgres -c "createuser -d debusine-test" || true
+
+.unit-tests-shared-report: &unit-tests-shared-report
+  - python3 -m coverage report | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
+  - "(python3 -m coverage report | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
+  - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
+  - service postgresql stop || true
+
 unit-tests-bullseye:
   <<: *unit-tests-shared
   image: "debian:bullseye-backports"
   variables:
     RELEASE: "bullseye-backports"
+  script:
+    - *prepare-test
+    - apt-get -y install python3-django/bullseye-backports
+    - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
+    - *unit-tests-shared-prepare
+    - su - debusine-test -c "make coverage"
+    - *unit-tests-shared-report
 
 unit-tests:
   <<: *unit-tests-shared
+  script:
+    - *before-test
+    - *unit-tests-shared-prepare
+    - su - debusine-test -c "make coverage"
+    - *unit-tests-shared-report
+
+unit-tests-pip:
+  <<: *unit-tests-shared
+  script:
+    - *prepare-test
+    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make
+    - python3 -m venv venv
+    - . venv/bin/activate
+    - sed -i 's/psycopg2/&-binary/' setup.cfg
+    - pip install -e .[server,tests]
+    - *unit-tests-shared-prepare
+    - su - debusine-test -c ". venv/bin/activate; make coverage"
+    - *unit-tests-shared-report
 
 autopkgtest-bullseye:
   extends: .test-autopkgtest
