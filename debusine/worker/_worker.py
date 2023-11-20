@@ -53,7 +53,10 @@ from typing import Optional
 import aiohttp
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
 
-from pydantic import ValidationError
+try:
+    from pydantic.v1 import ValidationError
+except ImportError:
+    from pydantic import ValidationError
 
 import tenacity
 

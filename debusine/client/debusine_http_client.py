@@ -10,7 +10,10 @@
 """DebusineHttpClient interact with the debusine server API."""
 from typing import Callable, Optional, Type, TypeVar
 
-from pydantic import BaseModel, ValidationError
+try:
+    from pydantic.v1 import BaseModel, ValidationError
+except ImportError:
+    from pydantic import BaseModel, ValidationError
 
 import requests
 

@@ -21,6 +21,9 @@ exclude_lines =
     if 0:
     if __name__ == .__main__.:
 
+    # Don't complain about alternative imports
+    except ImportError:
+
 ignore_errors = True
 
 [html]

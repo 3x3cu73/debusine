@@ -20,8 +20,10 @@ from typing import Any, Iterable, Optional, Sequence, Type
 
 import debian.deb822 as deb822
 
-import pydantic
-from pydantic import validate_model
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic
 
 from debusine import utils
 from debusine.artifacts.utils import files_in_meta_file_match_files
@@ -133,7 +135,7 @@ class LocalArtifact(StrictBaseModel):
 
     def validate_model(self):
         """Raise ValueError with an error if the model is not valid."""
-        *_, error = validate_model(self.__class__, self.__dict__)
+        *_, error = pydantic.validate_model(self.__class__, self.__dict__)
 
         if error is not None:
             raise ValueError(f"Model validation failed: {error}")

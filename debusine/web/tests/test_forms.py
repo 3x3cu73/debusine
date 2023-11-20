@@ -19,7 +19,10 @@ from django.test import TestCase
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 
-import pydantic
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic
 
 import yaml
 

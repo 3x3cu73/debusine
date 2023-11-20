@@ -14,13 +14,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal, NewType, Optional
 
-import pydantic
-from pydantic import AnyUrl, BaseModel
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic
 
 from debusine.utils import calculate_hash
 
 
-class StrictBaseModel(BaseModel):
+class StrictBaseModel(pydantic.BaseModel):
     """Stricter pydantic configuration."""
 
     class Config:
@@ -93,7 +95,7 @@ class FileResponse(StrictBaseModel):
     size: pydantic.conint(ge=0)  # newer Pydantic has NonNegativeInt constraint
     checksums: dict[str, pydantic.constr(max_length=255)]
     type: Literal["file"]
-    url: AnyUrl
+    url: pydantic.AnyUrl
 
 
 FilesRequestType = NewType("FilesRequestType", dict[str, FileRequest])
@@ -120,7 +122,7 @@ class ArtifactResponse(StrictBaseModel):
     created_at: datetime
     expire_at: Optional[datetime]
     data: dict
-    download_tar_gz_url: AnyUrl
+    download_tar_gz_url: pydantic.AnyUrl
     files_to_upload: list[str]
     files: FilesResponseType = FilesRequestType({})
 
@@ -146,7 +148,7 @@ class RelationResponse(RelationCreateRequest):
     id: int
 
 
-def model_to_json_serializable_dict(model: BaseModel) -> dict:
+def model_to_json_serializable_dict(model: pydantic.BaseModel) -> dict:
     """
     Similar to model.dict() but the returned dictionary is JSON serializable.
 

@@ -12,8 +12,10 @@
 from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
-import pydantic.error_wrappers
-from pydantic import BaseModel
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic
 
 from debusine.client.models import (
     ArtifactCreateRequest,
@@ -64,7 +66,7 @@ class FileTests(TestCase):
 
     def test_size_positive_integer(self):
         """Assert size cannot be negative."""
-        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+        with self.assertRaises(pydantic.ValidationError):
             FileRequest(
                 size=-10, checksums=self.checksums, file_type=self.file_type
             )
@@ -75,7 +77,7 @@ class FileTests(TestCase):
 
     def test_file_type_only_file(self):
         """Assert file_type cannot be "link" (only "file")."""
-        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+        with self.assertRaises(pydantic.ValidationError):
             FileRequest(
                 size=self.size, checksums=self.checksums, file_type="link"
             )
@@ -83,7 +85,7 @@ class FileTests(TestCase):
     def test_checksum_not_bigger_than_255(self):
         """Assert checksums cannot be longer than 255."""
         checksums = {"sha256": "a" * 256}
-        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+        with self.assertRaises(pydantic.ValidationError):
             FileRequest(
                 size=self.size, checksums=checksums, file_type=self.file_type
             )
@@ -123,7 +125,7 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
     def test_valid_file(self):
         """Assert files must contain a file type."""
         files = {"README": "test"}
-        with self.assertRaises(pydantic.error_wrappers.ValidationError):
+        with self.assertRaises(pydantic.ValidationError):
             self.artifact = ArtifactCreateRequest(
                 category=self.category,
                 workspace=self.workspace,
@@ -226,7 +228,7 @@ class StrictBaseModelTests(TestCase):
             StrictBaseClass(does_not_exist=20)
 
 
-class ModelToTest(BaseModel):
+class ModelToTest(pydantic.BaseModel):
     """Simple model to be used in a test."""
 
     id: int
