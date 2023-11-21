@@ -11,25 +11,21 @@
 """
 Debusine integration tests.
 
-Test sbuild related code.
+Test Sbuild task.
 """
 
-import argparse
 import glob
 import logging
-import sys
-import tempfile
 import textwrap
 import time
 import unittest
 from pathlib import Path
 from typing import Optional
 
-import requests
-
 from utils import common
 from utils.client import Client
-from utils.common import Configuration
+from utils.common import Configuration, launch_tests
+from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 from utils.worker import Worker
 
@@ -38,7 +34,9 @@ from debusine.test import TestHelpersMixin
 logger = logging.getLogger(__name__)
 
 
-class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
+class IntegrationTaskSbuildTests(
+    TestHelpersMixin, IntegrationTestHelpersMixin, unittest.TestCase
+):
     """
     Integration test for the sbuild task.
 
@@ -78,54 +76,9 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
         self._worker = Worker()
 
-    def download_url(self, url: str, directory: Path):
-        """
-        Download URL and save it to the directory.
-
-        The file name is based on the URL file name.
-        """
-        with open(directory / url.split("/")[-1], "wb") as file:
-            file.write(requests.get(url).content)
-
-    def create_artifact_to_build_hello(self) -> int:
-        """Create an artifact with the for the hello package."""
-        temp_directory = tempfile.TemporaryDirectory(
-            prefix="debusine-integration-tests-"
-        )
-
-        self.addCleanup(temp_directory.cleanup)
-
-        temp_directory = Path(temp_directory.name)
-
-        self.download_url(
-            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc",
-            temp_directory,
-        )
-        self.download_url(
-            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10.orig.tar.gz",  # noqa: E501
-            temp_directory,
-        )
-        self.download_url(
-            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.debian.tar.xz",  # noqa: E501
-            temp_directory,
-        )
-
-        files = glob.glob(f"{temp_directory}/*")
-
-        artifact_id = Client.execute_command(
-            "create-artifact",
-            "integration-test",
-            "--workspace",
-            "System",
-            "--upload",
-            *files,
-        )["artifact_id"]
-
-        return artifact_id
-
     def test_work_request_sbuild_from_artifact(self):
         """Create an sbuild job: download the artifact and build."""
-        artifact_id = self.create_artifact_to_build_hello()
+        artifact_id = self.create_artifact_source("hello")
 
         task_data = self.create_task_data_from_artifact(
             self.distribution, self.architecture, artifact_id
@@ -147,7 +100,7 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
         architecture = 'amd64'
         self.assertFalse(self.schroot_available(distribution, architecture))
 
-        artifact_id = self.create_artifact_to_build_hello()
+        artifact_id = self.create_artifact_source("hello")
 
         task_data = self.create_task_data_from_artifact(
             distribution, architecture, artifact_id
@@ -234,20 +187,4 @@ class IntegrationTaskSbuildTests(TestHelpersMixin, unittest.TestCase):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(
-        description='Task sbuild integration tests for debusine',
-    )
-
-    parser.add_argument(
-        '--log-level',
-        help='Minimum log level. Overrides log-level (in [General] section) '
-        'from config.ini',
-        choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
-        default='INFO',
-    )
-
-    debusine_args, unittest_args = parser.parse_known_args()
-
-    logging.basicConfig(level=debusine_args.log_level)
-
-    unittest.main(argv=[sys.argv[0]] + unittest_args)
+    launch_tests("Task sbuild integration tests for debusine")

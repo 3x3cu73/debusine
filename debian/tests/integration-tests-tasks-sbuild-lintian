@@ -16,3 +16,5 @@ sudo -u debusine-server debusine-admin manage_token enable "$worker_token"
 debian/tests/utils/integration-tests-setup-debusine-client.sh
 
 debian/tests/integration-tests-task-sbuild.py -v
+
+debian/tests/integration-tests-task-lintian.py -v

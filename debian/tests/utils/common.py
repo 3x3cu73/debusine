@@ -7,9 +7,11 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """Common utility methods."""
-
+import argparse
 import logging
 import subprocess
+import sys
+import unittest
 
 import yaml
 
@@ -118,3 +120,22 @@ def run_background(cmd: list[str]):
 
     assert result.returncode == 0
     return result
+
+
+def launch_tests(description: str):
+    """Parse CLI options and call unittest.main()."""
+    parser = argparse.ArgumentParser(description=description)
+
+    parser.add_argument(
+        '--log-level',
+        help='Minimum log level. Overrides log-level (in [General] section) '
+        'from config.ini',
+        choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
+        default='INFO',
+    )
+
+    debusine_args, unittest_args = parser.parse_known_args()
+
+    logging.basicConfig(level=debusine_args.log_level)
+
+    unittest.main(argv=[sys.argv[0]] + unittest_args)

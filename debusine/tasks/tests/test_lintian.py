@@ -100,6 +100,35 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assert_parse_output(output, expected)
 
+    def test_parse_tag_line_bullseye(self):
+        """Parse tag line on bullseye that is duplicated information: ignore."""
+        output = "W: package-uses-deprecated-debhelper-compat-version"
+        self.assertIsNone(Lintian._parse_tag_line(output))
+
+    def test_parse_output_bullseye(self):
+        """Ignore line with "W: {tag}" (not including package name)."""
+        output = textwrap.dedent(
+            """\
+            W: hello source: package-uses-deprecated-debhelper-compat-version 9
+            N:
+            W: package-uses-deprecated-debhelper-compat-version
+            """
+        )
+
+        expected = [
+            {
+                "comment": "",
+                "explanation": "",
+                "note": "9",
+                "package": "hello source",
+                "pointer": "",
+                "severity": "warning",
+                "tag": "package-uses-deprecated-debhelper-compat-version",
+            }
+        ]
+
+        self.assert_parse_output(output, expected)
+
     def test_parse_output_with_explanation(self):
         """Parse tag with explanation."""
         output = textwrap.dedent(
@@ -599,6 +628,21 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.configure_task()
         self.task._lintian_targets = [self.create_temporary_file()]
         self.assertEqual(self.task._cmdline()[: len(minimum_cmd)], minimum_cmd)
+
+    def test_cmdline_minimum_options_jessie(self):
+        """
+        Test Lintian._cmdline minimum options for Jessie.
+
+        Jessie's lintian does not have display-level classification. It uses
+        pedantic instead.
+        """
+        self.configure_task(override={"target_distribution": "jessie"})
+        self.task._lintian_targets = [self.create_temporary_file()]
+        cmdline = self.task._cmdline()
+
+        display_level_position = cmdline.index("--display-level")
+
+        self.assertEqual(cmdline[display_level_position + 1], ">=pedantic")
 
     def test_cmdline_with_tags(self):
         """Cmdline add --tags."""

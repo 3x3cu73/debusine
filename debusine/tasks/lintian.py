@@ -235,7 +235,18 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         }
 
     @classmethod
-    def _parse_tag_line(cls, line: str) -> dict[str, str]:
+    def _parse_tag_line(cls, line: str) -> Optional[dict[str, str]]:
+        """
+        Return dictionary with the tag information or None.
+
+        Lintian in Debian bullseye return:
+        W: hello source: package-uses-deprecated-debhelper-compat-version 9
+        N:
+        W: package-uses-deprecated-debhelper-compat-version
+
+        The second "W:" line is a tag_line but _parse_tag_line() return
+        None: the information is already included. This line can be ignored.
+        """
         severities = "".join(cls._SEVERITY_SHORT_TO_LONG)
 
         m = re.match(
@@ -248,6 +259,19 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         # with [ (if it starts with [ it's a file, dealt below)
 
         if m is None:
+            m = re.match(fr"(?P<severity>[{severities}M]):\s(?P<tag>\S+)", line)
+            if m:
+                # Bullseye's lintian have a duplicated tag line after each
+                # real (full information). Ignore it.
+                # Example:
+                #
+                # W: hello source: package-uses-deprecated-debhelper-compat-v 9
+                # N:
+                # W: package-uses-deprecated-debhelper-compat-v
+                #
+                # The second W: line is ignored.
+                return None
+
             raise ValueError(f"Failed to parse line: {line}")
 
         parsed_tag = {
@@ -314,6 +338,9 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
 
                     tag = cls._parse_tag_line(line)
 
+                    if tag is None:
+                        continue
+
                     # If a comment was read (above the tag) add it
                     tag["comment"] = comment.strip()
                     comment = ""
@@ -340,11 +367,16 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
 
         Use configuration of self.data and self._lintian_targets.
         """
+        if self.data["target_distribution"] == "jessie":
+            display_level = "pedantic"
+        else:
+            display_level = "classification"
+
         cmd = [
             "lintian",
             "--no-cfg",
             "--display-level",
-            ">=classification",
+            f">={display_level}",
             "--display-experimental",
             "--info",
             "--show-overrides",

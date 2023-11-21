@@ -140,8 +140,8 @@ The ``data`` field of the artifact has the following structure:
 * ``distribution``: the distribution of the system where tests have been
   run (formatted as ``VENDOR:CODENAME``)
 
-Lintian task (NOT IMPLEMENTED YET)
-----------------------------------
+Lintian task
+------------
 
 The ``task_data`` associated to this task can contain the following keys:
 
@@ -204,8 +204,9 @@ The ``task_data`` associated to this task can contain the following keys:
   "none" is a special value indicating that we should never fail.
 
 The lintian runs will always use the options ``--display-level
-">=classification" --display-experimental --info --show-overrides`` to
-collect the full set of data that lintian can provide.
+">=classification"`` (``>=pedantic`` in jessie) ``--no-cfg
+--display-experimental --info --show-overrides`` to collect the full set of
+data that lintian can provide.
 
 .. note::
 

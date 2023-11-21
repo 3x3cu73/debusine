@@ -34,7 +34,11 @@ class Client:
         :return: dictionary with the YAML-parsed standard output of the command
         """
         cmd = ['debusine'] + [command] + list(map(str, args))
+        logger.info("execute_command: %s", cmd)
         result = common.run(cmd, stdin=stdin, timeout=timeout)
+
+        logger.info("stdout: %s", result.stdout)
+        logger.info("stderr: %s", result.stderr)
 
         return result
 
