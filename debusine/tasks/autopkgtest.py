@@ -1,0 +1,206 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Task to use autopkgtest in debusine."""
+import re
+from pathlib import Path
+
+from debusine.tasks import Task
+from debusine.tasks._task_mixins import FetchExecUploadMixin
+
+
+class Autopkgtest(FetchExecUploadMixin, Task):
+    """Task to use autopkgtest in debusine."""
+
+    TASK_VERSION = "1.0"
+    TASK_DATA_SCHEMA = {
+        "type": "object",
+        "properties": {
+            "input": {
+                "type": "object",
+                "properties": {
+                    "source_artifact_id": {
+                        "type": "integer",
+                    },
+                    "binary_artifacts_ids": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                    },
+                    "context_artifacts_ids": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                    },
+                },
+                "required": [
+                    "source_artifact_id",
+                    "binary_artifacts_ids",
+                ],
+                "additionalProperties": False,
+            },
+            "architecture": {"type": "string"},
+            "distribution": {"type": "string"},
+            "backend": {
+                "type": "string",
+                "enum": ["auto", "schroot", "lxc", "qemu", "podman"],
+            },
+            "include_tests": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
+            "exclude_tests": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
+            "debug_level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3,
+            },
+            "extra_apt_sources": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
+            "use_packages_from_base_repository": {
+                "type": "boolean",
+            },
+            "environment": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "string",
+                },
+            },
+            "needs_internet": {
+                "type": "string",
+                "enum": ["run", "try", "skip"],
+            },
+            "fail_on": {
+                "type": "object",
+                "properties": {
+                    "failed_test": {
+                        "type": "boolean",
+                    },
+                    "flaky_test": {
+                        "type": "boolean",
+                    },
+                    "skipped_test": {
+                        "type": "boolean",
+                    },
+                },
+                "additionalProperties": False,
+            },
+            "timeout": {
+                "type": "object",
+                "properties": {
+                    "global": {
+                        "type": "integer",
+                        "minimum": 0,
+                    },
+                    "factor": {
+                        "type": "integer",
+                        "minimum": 0,
+                    },
+                    "short": {
+                        "type": "integer",
+                        "minimum": 0,
+                    },
+                    "install": {
+                        "type": "integer",
+                        "minimum": 0,
+                    },
+                    "test": {
+                        "type": "integer",
+                        "minimum": 0,
+                    },
+                    "copy": {
+                        "type": "integer",
+                        "minimum": 0,
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
+        "required": [
+            "input",
+            "architecture",
+            "distribution",
+        ],
+        "additionalProperties": False,
+    }
+
+    def __init__(self):
+        """Initialize object."""
+        super().__init__()
+
+    def configure(self, task_data):
+        """Handle autopkgtest-specific configuration."""
+        super().configure(task_data)
+
+        # Handle default values
+        self.data.setdefault("backend", "auto")
+        self.data.setdefault("debug_level", 0)
+        self.data.setdefault("use_packages_from_base_repository", False)
+        self.data.setdefault("needs_internet", "run")
+
+        # Default options
+        fail_on_defaults = {
+            "failed_test": True,
+            "flaky_test": False,
+            "skipped_test": False,
+        }
+
+        # If self.data["fail_on"] does not exist, set the default options
+        fail_on = self.data.setdefault("fail_on", fail_on_defaults)
+
+        # self.data["fail_on"] might have been set by the user but only
+        # for some values. Set the defaults
+        for key, value in fail_on_defaults.items():
+            fail_on.setdefault(key, value)
+
+    @staticmethod
+    def _parse_summary_file(summary_file: Path) -> dict[str, dict[str, str]]:
+        """
+        Parse autopkgtest summary file (from autopkgtest --summary).
+
+        :param summary_file: file to parse.
+        :return: dictionary with the result. Structure:
+            .. code-block::
+                {"test-name-1": {"status": "PASS"},
+                 "test-name-2: {"status": "FAIL", "details": "partial"},
+                }
+
+            "status": always in the dictionary (PASS, FAIL, FLAKY, SKIPPED or
+            any other status written by autopkgtest)
+            "details": only in the dictionary if details are found
+        :raises: ValueError if a line cannot be parsed
+        """  # noqa: RST301
+        parsed = {}
+        with summary_file.open(encoding="utf-8") as file:
+            for line in file.readlines():
+                line = line.rstrip()
+                m = re.match(
+                    r"(?P<name>\S+)\s+(?P<status>\S+)"
+                    r"(?:\s+(?P<details>.*))?",
+                    line,
+                )
+
+                if m is None:
+                    raise ValueError(f"Failed to parse line: {line}")
+
+                name = m.group("name")
+                result = m.group("status")
+
+                if result not in ("PASS", "FAIL", "SKIP", "FLAKY"):
+                    raise ValueError(f"Line with unexpected result: {line}")
+
+                parsed[name] = {"status": result}
+
+                if details := m.group("details"):
+                    parsed[name]["details"] = details
+
+        return parsed

@@ -1,0 +1,325 @@
+# Copyright 2023 The Debusine developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for the Autopkgtest class."""
+import copy
+import textwrap
+from unittest import TestCase
+
+from debusine.tasks import TaskConfigError
+from debusine.tasks.autopkgtest import Autopkgtest
+from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.test import TestHelpersMixin
+
+
+class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+    """Tests for Autopkgtest."""
+
+    SAMPLE_TASK_DATA = {
+        "input": {
+            "source_artifact_id": 5,
+            "binary_artifacts_ids": [10, 11],
+        },
+        "architecture": "amd64",
+        "distribution": "debian:bookworm",
+    }
+
+    def setUp(self):
+        """Initialize test."""
+        self.task = Autopkgtest()
+
+    def assert_parse_summary_file_expected(
+        self, autopkgtest_summary: str, expected: dict
+    ):
+        """Call self.autopkgtest.parse_summary_file(summary), assert result."""
+        summary_file = self.create_temporary_file(
+            contents=autopkgtest_summary.encode("utf-8")
+        )
+        actual = Autopkgtest._parse_summary_file(summary_file)
+
+        self.assertEqual(actual, expected)
+
+    def test_parse_summary_file_empty(self):
+        """Parse an empty file."""
+        contents = ""
+        expected = {}
+
+        self.assert_parse_summary_file_expected(contents, expected)
+
+    def test_parse_summary_file_two_tests(self):
+        """Parse file with two tests and two different results."""
+        contents = textwrap.dedent(
+            """\
+            unit-tests-server    PASS
+            integration-tests-task-sbuild FLAKY
+        """
+        )
+        expected = {
+            "unit-tests-server": {"status": "PASS"},
+            "integration-tests-task-sbuild": {"status": "FLAKY"},
+        }
+
+        self.assert_parse_summary_file_expected(contents, expected)
+
+    def test_parse_summary_file_expected_results(self):
+        """Parse file with valid results."""
+        contents = textwrap.dedent(
+            """\
+            test-name-1    PASS
+            test-name-2     FAIL
+            test-name-3     SKIP
+            test-name-4     FLAKY
+            """
+        )
+        expected = {
+            "test-name-1": {"status": "PASS"},
+            "test-name-2": {"status": "FAIL"},
+            "test-name-3": {"status": "SKIP"},
+            "test-name-4": {"status": "FLAKY"},
+        }
+        self.assert_parse_summary_file_expected(contents, expected)
+
+    def test_parse_summary_file_unexpected_result_raise_value_error(self):
+        """Parse file with unexpected result: raise ValueError."""
+        contents = "test-name-1: something"
+        with self.assertRaisesRegex(
+            ValueError, f"Line with unexpected result: {contents}"
+        ):
+            self.assert_parse_summary_file_expected(contents, {})
+
+    def test_parse_summary_file_one_test_with_details(self):
+        """Parse a file with details."""
+        contents = """autodep8-python3     PASS (superficial)"""
+        expected = {
+            "autodep8-python3": {"status": "PASS", "details": "(superficial)"}
+        }
+
+        self.assert_parse_summary_file_expected(contents, expected)
+
+    def test_parse_summary_file_with_details_with_space(self):
+        """Parse a file with details containing a space."""
+        contents = textwrap.dedent(
+            """\
+            unit-tests-server    PASS
+            unit-tests-client  FAIL (the details)
+            unit-tests-worker  SKIP stderr: Paths: foo not set, '/tmp/test'
+        """
+        )
+        expected = {
+            "unit-tests-server": {"status": "PASS"},
+            "unit-tests-client": {
+                "status": "FAIL",
+                "details": "(the details)",
+            },
+            "unit-tests-worker": {
+                "status": "SKIP",
+                "details": "stderr: Paths: foo not set, '/tmp/test'",
+            },
+        }
+
+        self.assert_parse_summary_file_expected(contents, expected)
+
+    def test_parse_summary_file_invalid_line(self):
+        """Parse a file with an invalid line."""
+        # Format of each line should be "test-name test-status"
+        contents = "invalid"
+        with self.assertRaisesRegex(ValueError, "^Failed to parse line"):
+            self.assert_parse_summary_file_expected(contents, {})
+
+    def test_configure_valid_schema(self):
+        """Valid task data do not raise any exception."""
+        self.configure_task()
+
+    def test_configure_missing_required_source_artifact_id(self):
+        """Missing required field "source_artifact_id": raise exception."""
+        task_no_source_artifact = copy.deepcopy(self.SAMPLE_TASK_DATA)
+        del task_no_source_artifact["input"]["source_artifact_id"]
+
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(task_data=task_no_source_artifact)
+
+    def test_configure_missing_required_binary_artifacts_ids(self):
+        """Missing required field "binary_artifacts_ids": raise exception."""
+        task_no_binary_artifacts = copy.deepcopy(self.SAMPLE_TASK_DATA)
+        del task_no_binary_artifacts["input"]["binary_artifacts_ids"]
+
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(task_data=task_no_binary_artifacts)
+
+    def test_configure_accept_context_artifacts_ids(self):
+        """Optional field "context_artifacts_ids": do not raise exception."""
+        task_context_artifacts_ids = copy.deepcopy(self.SAMPLE_TASK_DATA)
+        task_context_artifacts_ids["input"]["context_artifacts_ids"] = [20, 21]
+
+        self.configure_task(task_data=task_context_artifacts_ids)
+
+    def test_configure_input_additional_property(self):
+        """Additional property in input: raise exception."""
+        additional_property = copy.deepcopy(self.SAMPLE_TASK_DATA)
+        additional_property["input"]["something"] = "test"
+
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(task_data=additional_property)
+
+    def test_configure_additional_property(self):
+        """Additional property: raise exception."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"something": "test"})
+
+    def test_configure_architecture_is_required(self):
+        """Missing required field "architecture": raise exception."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(remove=["architecture"])
+
+    def test_configure_distribution_is_required(self):
+        """Missing required field "distribution": raise exception."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(remove=["distribution"])
+
+    def test_configure_backend_choices(self):
+        """Field "backend" accept correct values."""
+        for backend in ["auto", "schroot", "lxc", "qemu", "podman"]:
+            self.configure_task(override={"backend": backend})
+
+    def test_configure_backend_invalid_choice(self):
+        """Field "backend" do not accept unexpected value."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"backend": "invalid"})
+
+    def test_configure_backend_default_value(self):
+        """Field "backend" default value is "auto"."""
+        self.configure_task(remove=["backend"])
+        self.assertEqual(self.task.data["backend"], "auto")
+
+    def test_configure_backend_include_tests(self):
+        """Field "include_tests" is allowed."""
+        self.configure_task(override={"include_tests": ["a", "b"]})
+
+    def test_configure_backend_exclude_tests(self):
+        """Field "exclude_tests" is allowed."""
+        self.configure_task(override={"exclude_tests": ["a", "b"]})
+
+    def test_configure_debug_level(self):
+        """Field "debug_level" is allowed."""
+        self.configure_task(override={"debug_level": 3})
+
+    def test_configure_debug_level_too_small_too_big(self):
+        """Field "debug_level" must be between 0 and 3."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"debug_level": -1})
+
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"debug_level": 4})
+
+    def test_configure_debug_level_default_to_0(self):
+        """Field "debug_level" default value is 0."""
+        self.configure_task()
+        self.assertEqual(self.task.data["debug_level"], 0)
+
+    def test_configure_extra_apt_sources(self):
+        """Field "extra_apt_sources" is allowed."""
+        self.configure_task(override={"extra_apt_sources": ["A", "B"]})
+
+    def test_configure_use_packages_from_base_repository(self):
+        """Field "use_package_from_base_repository" is allowed."""
+        self.configure_task(
+            override={"use_packages_from_base_repository": True}
+        )
+
+    def test_configure_use_packages_from_base_repository_default_is_false(self):
+        """Field "use_package_from_base_repository" default value is False."""
+        self.configure_task()
+        self.assertFalse(self.task.data["use_packages_from_base_repository"])
+
+    def test_configure_needs_internet_accepted_values(self):
+        """Field "needs_internet" accept valid values."""
+        for needs_internet in ["run", "try", "skip"]:
+            self.configure_task(override={"needs_internet": needs_internet})
+
+    def test_configure_needs_internet_reject_unexpected_value(self):
+        """Field "needs_internet" do not accept unexpected value."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"needs_internet": "yes"})
+
+    def test_configure_needs_internet_default_value(self):
+        """Field "needs_internet" default value is "run"."""
+        self.configure_task()
+        self.assertEqual(self.task.data["needs_internet"], "run")
+
+    def test_configure_environment(self):
+        """Field "environment" is accepted."""
+        self.configure_task(
+            override={"environment": {"var1": "foo1", "var2": "foo2"}}
+        )
+
+    def test_configure_fail_on_defaults(self):
+        """Field "fail_on" default values are the expected ones."""
+        self.configure_task()
+        self.assertEqual(
+            self.task.data["fail_on"],
+            {"failed_test": True, "flaky_test": False, "skipped_test": False},
+        )
+
+    def test_configure_fail_on_failed_skipped_test_defaults(self):
+        """Field "fail_on" use defaults when specifying only "flaky_test"."""
+        self.configure_task(override={"fail_on": {"flaky_test": False}})
+
+        self.assertEqual(
+            self.task.data["fail_on"],
+            {"failed_test": True, "flaky_test": False, "skipped_test": False},
+        )
+
+    def test_configure_flaky_skipped_test_defaults(self):
+        """Field "fail_on" use defaults when specifying only "failed_test"."""
+        self.configure_task(override={"fail_on": {"failed_test": False}})
+
+        self.assertEqual(
+            self.task.data["fail_on"],
+            {"failed_test": False, "flaky_test": False, "skipped_test": False},
+        )
+
+    def test_configure_fail_on_unexpected(self):
+        """Field "fail_on" with invalid key: raise TaskConfigError."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"fail_on": {"non-valid": False}})
+
+    def test_configure_timeout_valid_values(self):
+        """Field "timeout" accept the expected keys."""
+        for timeout_key in [
+            "global",
+            "factor",
+            "short",
+            "install",
+            "test",
+            "copy",
+        ]:
+            self.configure_task(override={"timeout": {timeout_key: 600}})
+
+    def test_configure_timeout_non_valid_values(self):
+        """Field "timeout" invalid values must be > 0: raise TaskConfigError."""
+        for timeout_key, value in [
+            ("global", -1),
+            ("factor", -10),
+            ("short", -10),
+            ("install", -20),
+            ("test", -30),
+            ("copy", -10),
+        ]:
+            with self.assertRaises(TaskConfigError):
+                self.configure_task(override={"timeout": {timeout_key: value}})
+
+    def test_configure_timeout_non_valid_key(self):
+        """Field "timeout" invalid key: raise TaskConfigError."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"timeout": {"non-valid-key": 600}})
+
+    def test_configure_timeout_invalid_value(self):
+        """Field "timeout" do not accept unexpected value."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"timeout": "something"})
