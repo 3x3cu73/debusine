@@ -18,6 +18,8 @@ from debusine.tasks._task_mixins import FetchExecUploadMixin
 class Autopkgtest(FetchExecUploadMixin, Task):
     """Task to use autopkgtest in debusine."""
 
+    DEFAULT_BACKEND = "podman"  # TODO: move to settings?
+
     TASK_VERSION = "1.0"
     TASK_DATA_SCHEMA = {
         "type": "object",
@@ -180,7 +182,7 @@ class Autopkgtest(FetchExecUploadMixin, Task):
         :raises: ValueError if a line cannot be parsed
         """  # noqa: RST301
         parsed = {}
-        with summary_file.open(encoding="utf-8") as file:
+        with summary_file.open() as file:
             for line in file.readlines():
                 line = line.rstrip()
                 m = re.match(
@@ -204,3 +206,74 @@ class Autopkgtest(FetchExecUploadMixin, Task):
                     parsed[name]["details"] = details
 
         return parsed
+
+    def fetch_input(self, destination: Path) -> bool:
+        """Download the required artifacts."""
+        data_input = self.data["input"]
+        self.fetch_artifact(data_input["source_artifact_id"], destination)
+
+        for artifact_id in data_input["binary_artifacts_ids"]:
+            self.fetch_artifact(artifact_id, destination)
+
+        for artifact_id in data_input.get("context_artifacts_ids", []):
+            self.fetch_artifact(artifact_id, destination)
+
+        return True
+
+    def _cmdline(self) -> list[str]:
+        """
+        Return autopkgtest command line (idempotent).
+
+        Use configuration of self.data.
+        """
+        cmd = [
+            "autopkgtest",
+            "--apt-upgrade",
+            "--output-dir=ARTIFACT-DIR",
+            "--summary=ARTIFACT-DIR/summary",
+            "--no-built-binaries",
+        ]
+
+        for include_test in self.data.get("include_tests", []):
+            cmd.append(f"--test-name={include_test}")
+
+        for exclude_test in self.data.get("exclude_tests", []):
+            cmd.append(f"--skip-test={exclude_test}")
+
+        if debug_level := self.data["debug_level"]:
+            cmd.append("-" + "d" * debug_level)
+
+        for extra_apt_source in self.data.get("extra_apt_sources", []):
+            cmd.append(f"--add-apt-source={extra_apt_source}")
+
+        if self.data["use_packages_from_base_repository"]:
+            cmd.append(f"--apt-default-release={self.data['distribution']}")
+
+        for variable, value in self.data.get("environment", {}).items():
+            cmd.append(f"--env={variable}={value}")
+
+        cmd.append(f"--needs-internet={self.data['needs_internet']}")
+
+        for key, value in self.data.get("timeout", {}).items():
+            cmd.append(f"--timeout-{key}={value}")
+
+        cmd.append("--")
+        if (backend := self.data["backend"]) == "auto":
+            cmd.append(self.DEFAULT_BACKEND)
+        else:
+            cmd.append(backend)
+
+        cmd.append(self.data["distribution"])
+
+        return cmd
+
+    def configure_for_execution(
+        self, download_directory: Path  # noqa: U100
+    ) -> bool:
+        """
+        Set member variables needed by self._cmd().
+
+        In Autopkgtest: nothing is needed: autopkgtest runs in the directory
+        with the artifacts.
+        """
+        return True

@@ -10,8 +10,10 @@
 """Unit tests for the Autopkgtest class."""
 import copy
 import textwrap
-from unittest import TestCase
+from unittest import TestCase, mock
+from unittest.mock import MagicMock, call
 
+from debusine.client.debusine import Debusine
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import Autopkgtest
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -33,6 +35,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def setUp(self):
         """Initialize test."""
         self.task = Autopkgtest()
+        self.configure_task()
 
     def assert_parse_summary_file_expected(
         self, autopkgtest_summary: str, expected: dict
@@ -323,3 +326,184 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Field "timeout" do not accept unexpected value."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"timeout": "something"})
+
+    def test_cmdline_minimum_options(self):
+        """Command line has the minimum options."""
+        minimum_options = [
+            "autopkgtest",
+            "--apt-upgrade",
+            "--output-dir=ARTIFACT-DIR",
+            "--summary=ARTIFACT-DIR/summary",
+            "--no-built-binaries",
+        ]
+        cmdline = self.task._cmdline()
+        self.assertEqual(cmdline[: len(minimum_options)], minimum_options)
+
+    def test_cmdline_include_tests(self):
+        """Command line include --test-name=XXX."""
+        include_tests = ["test1", "test2"]
+
+        self.task.data["include_tests"] = include_tests
+
+        cmdline = self.task._cmdline()
+
+        for include_test in include_tests:
+            self.assertIn(f"--test-name={include_test}", cmdline)
+
+    def test_cmdline_exclude_tests(self):
+        """Command line include --skip-test=XXX."""
+        exclude_tests = ["test1", "test2"]
+
+        self.task.data["exclude_tests"] = exclude_tests
+
+        cmdline = self.task._cmdline()
+
+        for exclude_test in exclude_tests:
+            self.assertIn(f"--skip-test={exclude_test}", cmdline)
+
+    def test_cmdline_debug_level(self):
+        """Command line include "-dd" (debug_level)."""
+        self.task.data["debug_level"] = 2
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn("-dd", cmdline)
+
+    def test_cmdline_extra_apt_sources(self):
+        """Command line include "--add-apt-source=XXX"."""
+        extra_apt_sources = [
+            "deb https://deb.debian.org/debian bookworm main non-free "
+            "non-free-firmware contrib",
+            "deb https://deb.debian.org/debian-security bookworm-security "
+            "main non-free contrib",
+        ]
+        self.task.data["extra_apt_sources"] = extra_apt_sources
+
+        cmdline = self.task._cmdline()
+
+        for extra_apt_source in extra_apt_sources:
+            self.assertIn(f"--add-apt-source={extra_apt_source}", cmdline)
+
+    def test_cmdline_apt_default_release_not_included(self):
+        """Command line NOT include "--apt-default-release={distribution}."""
+        self.task.data["use_packages_from_base_repository"] = False
+        cmdline = self.task._cmdline()
+        self.assertNotIn(
+            f"--apt-default-release={self.task.data['distribution']}", cmdline
+        )
+
+    def test_cmdline_apt_default_release_included(self):
+        """Command line include --"apt-default-release=distribution"."""
+        self.task.data["use_packages_from_base_repository"] = True
+        cmdline = self.task._cmdline()
+        self.assertIn(
+            f"--apt-default-release={self.task.data['distribution']}", cmdline
+        )
+
+    def test_cmdline_environment(self):
+        """Command line include "--env=VAR=VALUE" for environment variables."""
+        environment = {"DEBUG": "1", "LOG": "NONE"}
+        self.task.data["environment"] = environment
+
+        cmdline = self.task._cmdline()
+
+        for var, value in environment.items():
+            self.assertIn(f"--env={var}={value}", cmdline)
+
+    def test_cmdline_add_backend_distribution(self):
+        """Command line include "-- backend"."""
+        backend = "lxc"
+        distribution = "debian:bookworm"
+
+        self.task.data["backend"] = backend
+        self.task.data["distribution"] = distribution
+
+        cmdline = self.task._cmdline()
+
+        podman_index = cmdline.index(backend)
+        self.assertGreater(podman_index, 0)
+        self.assertEqual(cmdline[podman_index - 1], "--")
+        self.assertEqual(cmdline[podman_index + 1], distribution)
+
+    def test_cmdline_add_default_backend(self):
+        """Command line include "-- Autopkgtest.DEFAULT_BACKEND"."""
+        self.task.data["backend"] = "auto"
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn(Autopkgtest.DEFAULT_BACKEND, cmdline)
+
+    def test_needs_internet(self):
+        """Command line include "--needs-internet"."""
+        needs_internet = "try"
+
+        self.task.data["needs_internet"] = needs_internet
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn(f"--needs-internet={needs_internet}", cmdline)
+
+    def test_timeout(self):
+        """Command line include "--timeout-KEY=VALUE."."""
+        timeout = {"global": 60, "factor": 600}
+
+        self.task.data["timeout"] = timeout
+
+        cmdline = self.task._cmdline()
+
+        for key, value in timeout.items():
+            self.assertIn(f"--timeout-{key}={value}", cmdline)
+
+    def mock_debusine(self) -> MagicMock:
+        """Create a Debusine mock and configure self.task for it. Return it."""
+        # TODO: refactor from Lintian.mock_debusine() and move to
+        # TasksHelpersMixin
+        debusine_mock = mock.create_autospec(spec=Debusine)
+
+        # Worker would set the server
+        self.task.configure_server_access(debusine_mock)
+
+        return debusine_mock
+
+    def test_fetch_input_no_context_artifacts_ids(self):
+        """Download "source_artifact_id" and "binary_artifacts_ids"."""
+        debusine_mock = self.mock_debusine()
+
+        destination = self.create_temporary_directory()
+
+        self.task.fetch_input(destination)
+
+        data_input = self.task.data["input"]
+
+        calls = [
+            call(data_input["source_artifact_id"], destination, tarball=False)
+        ]
+
+        for binary_artifact_id in data_input["binary_artifacts_ids"]:
+            calls.append(call(binary_artifact_id, destination, tarball=False))
+
+        debusine_mock.download_artifact.assert_has_calls(calls)
+
+    def test_fetch_input_context_artifacts_ids(self):
+        """Download the "context_artifacts_ids"."""
+        debusine_mock = self.mock_debusine()
+
+        destination = self.create_temporary_directory()
+
+        data_input = self.task.data["input"]
+
+        data_input["context_artifacts_ids"] = [50, 51]
+
+        self.task.fetch_input(destination)
+
+        calls = []
+        for context_artifact_id in data_input["context_artifacts_ids"]:
+            calls.append(call(context_artifact_id, destination, tarball=False))
+
+        debusine_mock.download_artifact.assert_has_calls(calls)
+
+    def test_configure_for_execution(self):
+        """Autopkgtest configure_for_execution() return True."""
+        directory = self.create_temporary_directory()
+
+        self.assertTrue(self.task.configure_for_execution(directory))

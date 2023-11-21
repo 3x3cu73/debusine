@@ -109,8 +109,8 @@ The ``task_data`` associated to this task can contain the following keys:
    that they are effectively used as part of the package setup.
 
 autopkgtest is always run with the options ``--apt-upgrade
---output-dir=ARTIFACT-DIR --summary=ARTIFACT-DIR/summary``. An artifact
-of category ``debian:autopkgtest`` is generated and its
+--output-dir=ARTIFACT-DIR --summary=ARTIFACT-DIR/summary --no-built-binaries``.
+An artifact of category ``debian:autopkgtest`` is generated and its
 content is a copy of what's available in the ``ARTIFACT-DIR`` (except
 for .deb that have been built due to the ``build-needed`` restriction,
 they are excluded to save space). The artifact has "relates to"
