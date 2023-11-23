@@ -505,3 +505,27 @@ class LintianArtifact(LocalArtifact):
         """Validate that "analysis.json" is valid JSON."""
         cls._file_is_json_or_raise_value_error("analysis.json", files)
         return files
+
+
+class AutopkgtestArtifact(LocalArtifact):
+    """Autopkgtest: encapsulate result of the Autopkgtest run."""
+
+    _category = "debian:autopkgtest"
+
+    @classmethod
+    def create(cls, artifact_directory: Path) -> "AutopkgtestArtifact":
+        """Return AutopkgtestArtifact with the files and data set."""
+        package = super()._create()
+
+        for file in artifact_directory.rglob("*"):
+            if not file.is_file():
+                # Only add files
+                continue
+
+            if file.is_relative_to(artifact_directory / "binaries"):
+                # Skip binaries/
+                continue
+
+            package.add_local_file(file, artifact_base_dir=artifact_directory)
+
+        return package

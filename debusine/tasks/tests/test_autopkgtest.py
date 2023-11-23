@@ -9,11 +9,15 @@
 
 """Unit tests for the Autopkgtest class."""
 import copy
+import datetime
 import textwrap
+from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
+from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.client.debusine import Debusine
+from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import Autopkgtest
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -332,8 +336,8 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         minimum_options = [
             "autopkgtest",
             "--apt-upgrade",
-            "--output-dir=ARTIFACT-DIR",
-            "--summary=ARTIFACT-DIR/summary",
+            f"--output-dir={Autopkgtest.ARTIFACT_DIR}",
+            f"--summary={Autopkgtest.SUMMARY_FILE}",
             "--no-built-binaries",
         ]
         cmdline = self.task._cmdline()
@@ -433,6 +437,19 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assertIn(Autopkgtest.DEFAULT_BACKEND, cmdline)
 
+    def test_cmdline_add_targets(self):
+        """Targets for autopkgtest are added."""
+        binary_path = Path("/tmp/download-dir/package.deb")
+        source_path = Path("/tmp/download-dir/package.dsc")
+
+        self.task._autopkgtest_targets = [binary_path, source_path]
+        cmdline = self.task._cmdline()
+
+        binary_path_index = cmdline.index(str(binary_path))
+
+        self.assertGreater(binary_path_index, 0)
+        self.assertEqual(cmdline[binary_path_index + 1], str(source_path))
+
     def test_needs_internet(self):
         """Command line include "--needs-internet"."""
         needs_internet = "try"
@@ -468,6 +485,17 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def test_fetch_input_no_context_artifacts_ids(self):
         """Download "source_artifact_id" and "binary_artifacts_ids"."""
         debusine_mock = self.mock_debusine()
+        workspace = "Testing"
+        debusine_mock.download_artifact.return_value = ArtifactResponse(
+            id=10,
+            workspace=workspace,
+            category="Test",
+            created_at=datetime.datetime.now(),
+            data={},
+            download_tar_gz_url="https://example.com/not-used",
+            files={},
+            files_to_upload=[],
+        )
 
         destination = self.create_temporary_directory()
 
@@ -483,6 +511,8 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             calls.append(call(binary_artifact_id, destination, tarball=False))
 
         debusine_mock.download_artifact.assert_has_calls(calls)
+
+        self.assertEqual(self.task._workspace, workspace)
 
     def test_fetch_input_context_artifacts_ids(self):
         """Download the "context_artifacts_ids"."""
@@ -506,4 +536,147 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Autopkgtest configure_for_execution() return True."""
         directory = self.create_temporary_directory()
 
+        dsc = self.write_dsc_example_file(directory / "package.dsc")
+
         self.assertTrue(self.task.configure_for_execution(directory))
+
+        self.assertEqual(
+            self.task._source_package,
+            {
+                "name": dsc["Source"],
+                "url": self.task.data["input"]["source_artifact_id"],
+                "version": dsc["Version"],
+            },
+        )
+
+    def setup_task_succeeded(
+        self, test_result: str, fail_on_config: dict[str, bool]
+    ) -> Path:
+        """
+        Write autopkgtest summary file with one test output, configure task.
+
+        :param test_result: autopkgtest test result (FAIL, FLAKY...)
+        :param fail_on_config: configure task with fail_on = fail_on_config.
+        :return: directory with the summary file.
+        """
+        directory = self.create_temporary_directory()
+        (directory / Autopkgtest.ARTIFACT_DIR).mkdir()
+        summary_file = directory / Autopkgtest.SUMMARY_FILE
+        summary_file.write_text(f"test_name\t{test_result}")
+
+        self.configure_task(override={"fail_on": fail_on_config})
+
+        return directory
+
+    def test_task_succeeded_failed_test_fail_on_failed(self):
+        """Test failed, fail on failed_test=True. Failure."""
+        directory = self.setup_task_succeeded("FAIL", {"failed_test": True})
+        self.assertFalse(self.task.task_succeeded(directory))
+
+    def test_task_succeeded_failed_test_do_not_fail_on_failed(self):
+        """Test failed, fail on failed_test=False. Success."""
+        directory = self.setup_task_succeeded("FAIL", {"failed_test": False})
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    def test_task_succeed_flaky_test_fail_on_flaky_failure(self):
+        """Test is flaky, fail on flaky_test=True. Failure."""
+        directory = self.setup_task_succeeded("FLAKY", {"flaky_test": True})
+        self.assertFalse(self.task.task_succeeded(directory))
+
+    def test_task_succeed_flaky_test_do_not_fail_on_flaky_success(self):
+        """Test is flaky, fail on flaky_test=False. Success."""
+        directory = self.setup_task_succeeded("FLAKY", {"flaky_test": False})
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    def test_task_succeeded_skipped_test_fail_on_skipped_success(self):
+        """Test is skipped, fail on skipped_test=True. Failure."""
+        directory = self.setup_task_succeeded("SKIP", {"skipped_test": True})
+        self.assertFalse(self.task.task_succeeded(directory))
+
+    def test_task_succeeded_skipped_test_do_not_fail_on_skipped_failure(self):
+        """Test is skipped, fail on skipped_test=False. Success."""
+        directory = self.setup_task_succeeded("SKIP", {"skipped_test": False})
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    def test_upload_artifacts(self):
+        """Upload the AutopkgtestArtifact."""
+        exec_dir = self.create_temporary_directory()
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        # Worker would set the server
+        self.task.configure_server_access(debusine_mock)
+
+        # self.task._workspace and self.task.workspace are set by the Worker.
+        workspace_name = "testing"
+        self.task._workspace = workspace_name
+        work_request = 170
+        self.task.work_request = work_request
+
+        results = {"testname": {"result": "PASS"}}
+        self.task._parsed = results
+
+        self.task._source_package = {
+            "name": "hello",
+            "version": "2.0.5b",
+            "url": "https://some-url.com/test",
+        }
+
+        self.task.upload_artifacts(exec_dir, execution_success=True)
+
+        calls = []
+
+        expected_autopkgtest_artifact = AutopkgtestArtifact.create(exec_dir)
+        expected_autopkgtest_artifact.data["results"] = results
+        expected_autopkgtest_artifact.data["cmdline"] = self.task._quote_cmd(
+            self.task._cmdline()
+        )
+        expected_autopkgtest_artifact.data[
+            "source_package"
+        ] = self.task._source_package
+        expected_autopkgtest_artifact.data["architecture"] = self.task.data[
+            "architecture"
+        ]
+        expected_autopkgtest_artifact.data["distribution"] = self.task.data[
+            "distribution"
+        ]
+
+        calls.append(
+            call(
+                expected_autopkgtest_artifact,
+                workspace=workspace_name,
+                work_request=work_request,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
+    def test_check_directory_for_consistency_missing_summary(self):
+        """Return missing ARTIFACT_DIR/summary file."""
+        build_directory = self.create_temporary_directory()
+
+        self.assertEqual(
+            self.task.check_directory_for_consistency_errors(build_directory),
+            [f"'{self.task.SUMMARY_FILE}' does not exist"],
+        )
+
+    def test_check_directory_for_consistency_all_good(self):
+        """Return no errors ARTIFACT_DIR/summary file."""
+        build_directory = self.create_temporary_directory()
+        (build_directory / self.task.ARTIFACT_DIR).mkdir()
+        (build_directory / self.task.ARTIFACT_DIR / "summary").write_text(
+            "test-results"
+        )
+
+        self.assertEqual(
+            self.task.check_directory_for_consistency_errors(build_directory),
+            [],
+        )
+
+    def test_run_cmd_succeeded(self):
+        """run_cmd_succeeded() return value is correct."""
+        self.assertTrue(self.task.run_cmd_succeeded(0))
+        self.assertTrue(self.task.run_cmd_succeeded(2))
+        self.assertFalse(self.task.run_cmd_succeeded(16))
+        self.assertFalse(self.task.run_cmd_succeeded(20))

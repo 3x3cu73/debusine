@@ -325,7 +325,10 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
                 aborted: False
                 returncode: 0
-                success: True
+
+                Files in working directory:
+                hello.dsc
+                log.build
                 {Sbuild.CMD_LOG_SEPARATOR}
                 """
         )
@@ -341,10 +344,21 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         check_directory_for_consistency_errors_mocked.assert_called()
 
-    def test_execute_return_false(self):
+    def test_execute_return_false_no_fetch_required_input_files(self):
         """execute() method returns False: cannot fetch required input files."""
         self.patch_fetch_input(return_value=False)
         self.assertFalse(self.run_execute(["true"]))
+
+    def test_execute_return_false_run_cmd_succeeded_return_false(self):
+        """execute() returns False: run_cmd_succeeded() returned False."""
+        self.patch_fetch_input(return_value=True)
+        self.patch_configure_for_execution(return_value=True)
+        with mock.patch.object(
+            self.task, "run_cmd_succeeded", return_value=False
+        ) as mocked:
+            self.assertFalse(self.run_execute(["false"]))
+
+        mocked.assert_called_with(1)
 
     def test_execute_check_build_consistency_error_returns_errors(self):
         """

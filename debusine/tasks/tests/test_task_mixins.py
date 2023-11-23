@@ -133,6 +133,11 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         with self.assertRaises(NotImplementedError):
             self.task.fetch_input(self.create_temporary_directory())
 
+    def test_run_cmd_succeeded(self):
+        """run_cmd_succeeded() return True/False depending on returncode."""
+        self.assertTrue(self.task.run_cmd_succeeded(0))
+        self.assertFalse(self.task.run_cmd_succeeded(1))
+
 
 class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
     """Used in TaskRunCommandMixinTests."""
@@ -296,7 +301,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             self.temp_directory,
         )
 
-    def run_success_failure(self, task: Task) -> bool:
+    def run_success_failure(self, task: Task) -> int:
         """Run success/failure script in task."""
         script_path = self.write_success_failure()
 
@@ -429,19 +434,16 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             / self.task.CMD_LOG_FILENAME
         ).read_text()
 
-        self.assertTrue(
-            output_text.endswith(
-                textwrap.dedent(
-                    f"""\
+        self.assertIn(
+            textwrap.dedent(
+                """\
             output (contains stdout and stderr):
 
             aborted: True
             returncode: -9
-            success: False
-            {TaskRunCommandMixin.CMD_LOG_SEPARATOR}
             """
-                )
-            )
+            ),
+            output_text,
         )
         self.assertTrue(output_text.startswith("cmd: "))
 
@@ -453,9 +455,9 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             send_signal_to_cmd=signal.SIGUSR1,
         )
 
-        result = self.run_success_failure(self.task)
+        returncode = self.run_success_failure(self.task)
 
-        self.assertTrue(result)
+        self.assertEqual(returncode, 0)
         self.assertTrue(
             (
                 Path(self.task._debug_log_files_directory.name)
@@ -473,9 +475,9 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             send_signal_to_cmd=signal.SIGUSR2,
         )
 
-        result = self.run_success_failure(self.task)
+        returncode = self.run_success_failure(self.task)
 
-        self.assertFalse(result)
+        self.assertEqual(returncode, 1)
         self.assertTrue(
             (
                 Path(self.task._debug_log_files_directory.name)
@@ -598,9 +600,9 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
         self.task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
 
-        command_result = self.task.run_cmd(command, self.temp_directory)
+        returncode = self.task.run_cmd(command, self.temp_directory)
 
-        self.assertTrue(command_result)
+        self.assertEqual(returncode, 0)
         log_file = (
             Path(self.task._debug_log_files_directory.name)
             / self.task.CMD_LOG_FILENAME
@@ -636,13 +638,13 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
         stdout_filename = "stdout.txt"
 
-        command_result = self.task.run_cmd(
+        returncode = self.task.run_cmd(
             command,
             self.temp_directory,
             capture_stdout_filename=stdout_filename,
         )
 
-        self.assertTrue(command_result)
+        self.assertEqual(returncode, 0)
 
         stdout_file = self.temp_directory / stdout_filename
 
@@ -656,7 +658,9 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             f"{stderr_output}\n\n"
             f"aborted: False\n"
             f"returncode: 0\n"
-            f"success: True\n"
+            f"\n"
+            f"Files in working directory:\n"
+            f"stdout.txt\n"
             f"{TaskRunCommandMixin.CMD_LOG_SEPARATOR}\n"
         )
 

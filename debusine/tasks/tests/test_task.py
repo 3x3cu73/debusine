@@ -383,3 +383,10 @@ class TaskTests(TestHelpersMixin, TestCase):
         self.task._upload_work_request_debug_logs()
 
         self.task.debusine.upload_artifact.assert_not_called()
+
+    def test_quote_cmd(self):
+        """Task._quote_cmd() return the expected value."""
+        self.assertEqual(
+            Task._quote_cmd(["/bin/ls", ">=category", 2, 'test"test']),
+            "/bin/ls '>=category' 2 'test\"test'",
+        )

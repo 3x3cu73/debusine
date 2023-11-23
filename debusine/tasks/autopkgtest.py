@@ -10,12 +10,21 @@
 """Task to use autopkgtest in debusine."""
 import re
 from pathlib import Path
+from typing import Optional
 
+from debusine import utils
+from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.tasks import Task
-from debusine.tasks._task_mixins import FetchExecUploadMixin
+from debusine.tasks._task_mixins import (
+    FetchExecUploadMixin,
+    TaskRunCommandMixin,
+)
+
+# Use TypeAlias when not supporting Python 3.9 from bullseye
+ParsedSummaryFile = dict[str, dict[str, str]]
 
 
-class Autopkgtest(FetchExecUploadMixin, Task):
+class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
     """Task to use autopkgtest in debusine."""
 
     DEFAULT_BACKEND = "podman"  # TODO: move to settings?
@@ -135,9 +144,22 @@ class Autopkgtest(FetchExecUploadMixin, Task):
         "additionalProperties": False,
     }
 
+    ARTIFACT_DIR = "artifact-dir"
+    SUMMARY_FILE = "artifact-dir/summary"
+
     def __init__(self):
         """Initialize object."""
         super().__init__()
+
+        self._source_package: Optional[dict[str, str]]
+        self._parsed: Optional[ParsedSummaryFile] = None
+        self._autopkgtest_targets: list[Path] = []
+
+        # self._workspace is used when uploading artifacts.
+        # Currently it's set by fetch_input(), but it should be set
+        # by the Worker (and this be moved to Task)
+        # See #186
+        self._workspace: Optional[str] = None
 
     def configure(self, task_data):
         """Handle autopkgtest-specific configuration."""
@@ -163,6 +185,16 @@ class Autopkgtest(FetchExecUploadMixin, Task):
         # for some values. Set the defaults
         for key, value in fail_on_defaults.items():
             fail_on.setdefault(key, value)
+
+    def check_directory_for_consistency_errors(
+        self, build_directory: Path  # noqa: U100
+    ) -> list[str]:
+        """Autopkgtest ARTIFACT_DIR/summary file does not exist."""
+        summary_path = build_directory / self.SUMMARY_FILE
+        if not summary_path.exists():
+            return [f"'{self.SUMMARY_FILE}' does not exist"]
+
+        return []
 
     @staticmethod
     def _parse_summary_file(summary_file: Path) -> dict[str, dict[str, str]]:
@@ -210,7 +242,10 @@ class Autopkgtest(FetchExecUploadMixin, Task):
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         data_input = self.data["input"]
-        self.fetch_artifact(data_input["source_artifact_id"], destination)
+        artifact = self.fetch_artifact(
+            data_input["source_artifact_id"], destination
+        )
+        self._workspace = artifact.workspace
 
         for artifact_id in data_input["binary_artifacts_ids"]:
             self.fetch_artifact(artifact_id, destination)
@@ -229,8 +264,8 @@ class Autopkgtest(FetchExecUploadMixin, Task):
         cmd = [
             "autopkgtest",
             "--apt-upgrade",
-            "--output-dir=ARTIFACT-DIR",
-            "--summary=ARTIFACT-DIR/summary",
+            f"--output-dir={self.ARTIFACT_DIR}",
+            f"--summary={self.SUMMARY_FILE}",
             "--no-built-binaries",
         ]
 
@@ -257,6 +292,8 @@ class Autopkgtest(FetchExecUploadMixin, Task):
         for key, value in self.data.get("timeout", {}).items():
             cmd.append(f"--timeout-{key}={value}")
 
+        cmd.extend(map(str, self._autopkgtest_targets))
+
         cmd.append("--")
         if (backend := self.data["backend"]) == "auto":
             cmd.append(self.DEFAULT_BACKEND)
@@ -270,10 +307,66 @@ class Autopkgtest(FetchExecUploadMixin, Task):
     def configure_for_execution(
         self, download_directory: Path  # noqa: U100
     ) -> bool:
-        """
-        Set member variables needed by self._cmd().
+        """Gather information used later on (_cmdline(), upload_artifacts())."""
+        # Used by upload_artifacts()
+        dsc_file = self.find_file_by_suffix(download_directory, ".dsc")
+        dsc = utils.read_dsc(dsc_file)
+        self._source_package = {
+            "name": dsc["source"],
+            "version": dsc["version"],
+            "url": self.data["input"]["source_artifact_id"],  # TO CONFIRM
+        }
 
-        In Autopkgtest: nothing is needed: autopkgtest runs in the directory
-        with the artifacts.
-        """
+        # Used by _cmdline():
+        self._autopkgtest_targets = utils.find_files_suffixes(
+            download_directory, [".deb"]
+        )
+        self._autopkgtest_targets.append(dsc_file)
+
         return True
+
+    def run_cmd_succeeded(self, returncode: int) -> bool:
+        """Return True if autopkgtest have ran successfully."""
+        return returncode not in {16, 20}
+
+    def task_succeeded(self, execute_directory: Path) -> bool:
+        """
+        Parse the summary file and return success.
+
+        Use self.data["fail_on"].
+        """
+        self._parsed = self._parse_summary_file(
+            execute_directory / self.SUMMARY_FILE
+        )
+
+        fail_on = self.data["fail_on"]
+
+        for result in self._parsed.values():
+            if (
+                (result["status"] == "FAIL" and fail_on["failed_test"])
+                or (result["status"] == "FLAKY" and fail_on["flaky_test"])
+                or (result["status"] == "SKIP" and fail_on["skipped_test"])
+            ):
+                return False
+
+        return True
+
+    def upload_artifacts(
+        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+    ):
+        """Upload AutopkgtestArtifact with the files, data and relationships."""
+        autopkgtest_artifact = AutopkgtestArtifact.create(
+            execute_directory / self.ARTIFACT_DIR
+        )
+
+        autopkgtest_artifact.data["results"] = self._parsed
+        autopkgtest_artifact.data["cmdline"] = self._quote_cmd(self._cmdline())
+        autopkgtest_artifact.data["source_package"] = self._source_package
+        autopkgtest_artifact.data["architecture"] = self.data["architecture"]
+        autopkgtest_artifact.data["distribution"] = self.data["distribution"]
+
+        self.debusine.upload_artifact(
+            autopkgtest_artifact,
+            workspace=self._workspace,
+            work_request=self.work_request,
+        )

@@ -25,7 +25,10 @@ from debusine.artifacts import (
     SourcePackage,
     WorkRequestDebugLogs,
 )
-from debusine.artifacts.local_artifact import deb822dict_to_dict
+from debusine.artifacts.local_artifact import (
+    AutopkgtestArtifact,
+    deb822dict_to_dict,
+)
 from debusine.client.models import FileModel
 from debusine.test import TestHelpersMixin
 
@@ -775,3 +778,36 @@ class LintianTests(TestHelpersMixin, TestCase):
 
         with self.assertRaisesRegex(ValueError, msg):
             LintianArtifact._validate_required_files({"summary.json": ""})
+
+
+class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for AutopkgtestArtifact class."""
+
+    def test_create(self):
+        """Test _create()."""
+        directory = self.create_temporary_directory()
+
+        # Create files in directory and subdirectories: to be included in
+        # the package
+        (summary_file := directory / "summary").write_text("summary content")
+
+        (subdir := directory / "subdir").mkdir()
+        (file_in_subdir := subdir / "some-file.txt").write_text("test")
+
+        (binaries_subdir := directory / "binaries").mkdir()
+
+        # Files in "binaries/" are not part of the artifact
+        (binaries_subdir / "log.txt").write_text("log file")
+        (binaries_subdir / "pkg.deb").write_text("deb")
+
+        package = AutopkgtestArtifact.create(directory)
+
+        self.assertIsInstance(package, AutopkgtestArtifact)
+
+        self.assertEqual(
+            package.files,
+            {
+                "subdir/some-file.txt": file_in_subdir,
+                "summary": summary_file,
+            },
+        )

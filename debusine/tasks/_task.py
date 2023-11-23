@@ -21,6 +21,7 @@ method.
 """
 import copy
 import logging
+import shlex
 import tempfile
 from pathlib import Path
 from typing import Any, BinaryIO, Optional, TextIO, Type, Union
@@ -432,3 +433,8 @@ class Task:
                 )
 
             return None
+
+    @staticmethod
+    def _quote_cmd(cmd: list[any]) -> str:
+        """Return user readable cmd, passing each item to shlex.quote()."""
+        return " ".join(shlex.quote(str(c)) for c in cmd)

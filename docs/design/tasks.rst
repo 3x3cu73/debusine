@@ -112,9 +112,8 @@ autopkgtest is always run with the options ``--apt-upgrade
 --output-dir=ARTIFACT-DIR --summary=ARTIFACT-DIR/summary --no-built-binaries``.
 An artifact of category ``debian:autopkgtest`` is generated and its
 content is a copy of what's available in the ``ARTIFACT-DIR`` (except
-for .deb that have been built due to the ``build-needed`` restriction,
-they are excluded to save space). The artifact has "relates to"
-relationships for the artifacts used as input that are part of the
+for files in ``binaries/``, they are excluded to save space). The artifact has
+"relates to" relationships for the artifacts used as input that are part of the
 source package being tested.
 
 The ``data`` field of the artifact has the following structure:
