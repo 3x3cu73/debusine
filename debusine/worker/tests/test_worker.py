@@ -284,7 +284,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_client_connector_error(self):
         """Worker cannot connect to the server: server unreachable."""
         self.setup_worker()
-        connection_key = MagicMock(spec=aiohttp.client_exceptions.ConnectionKey)
+        connection_key = mock.create_autospec(
+            spec=aiohttp.client_exceptions.ConnectionKey
+        )
         mock_post = self.patch_http_method(
             "post",
             side_effect=aiohttp.client_exceptions.ClientConnectorError(

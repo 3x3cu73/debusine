@@ -18,8 +18,7 @@ import textwrap
 import time
 from pathlib import Path
 from typing import Optional, Union
-from unittest import TestCase
-from unittest.mock import MagicMock
+from unittest import TestCase, mock
 
 import psutil
 
@@ -78,7 +77,7 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         artifact_id = 5
         artifact_workspace = "test"
 
-        self.task.debusine = MagicMock(spec=Debusine)
+        self.task.debusine = mock.create_autospec(spec=Debusine)
 
         artifact_response = ArtifactResponse(
             workspace=artifact_workspace,

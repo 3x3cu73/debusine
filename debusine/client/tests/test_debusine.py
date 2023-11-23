@@ -59,7 +59,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.api_url = "https://debusine.debian.org/api"
 
         self.token = "token"
-        self.logger = MagicMock(spec=logging.Logger)
+        self.logger = mock.create_autospec(spec=logging.Logger)
         self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
     @responses.activate
@@ -551,7 +551,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         mocker = patcher.start()
 
         expected_raw = b"test"
-        mocker.return_value = mock.MagicMock(
+        mocker.return_value = mock.create_autospec(
             spec=requests.models.Response, raw=expected_raw
         )
         self.addCleanup(patcher.stop)
@@ -581,7 +581,7 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.api_url = str(self.server.make_url("/api"))
 
         self.token = "token"
-        self.logger = MagicMock(spec=logging.Logger)
+        self.logger = mock.create_autospec(spec=logging.Logger)
         self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
     def on_complete_url(self, *, params: Optional[dict] = None) -> str:

@@ -12,7 +12,6 @@
 import mmap
 from importlib.metadata import version
 from unittest import TestCase, mock
-from unittest.mock import MagicMock
 
 import requests
 
@@ -72,12 +71,14 @@ class UnexpectedStatusCodeErrorTests(TestCase):
 
     def setUp(self):
         """Set up object with fake response."""
-        mocked_request = MagicMock(spec=requests.models.Request)
+        mocked_request = mock.create_autospec(spec=requests.models.Request)
         mocked_request.method = "PUT"
         mocked_request.headers = {}
         mocked_request.url = "http://localhost:8088/test"
 
-        self.mocked_response = MagicMock(spec=requests.models.Response)
+        self.mocked_response = mock.create_autospec(
+            spec=requests.models.Response
+        )
         self.mocked_response.request = mocked_request
         self.mocked_response.status_code = requests.codes.bad_request
         self.mocked_response.content = "Error from the server"
@@ -330,7 +331,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def test_parse_range_or_raise_exception_return_range(self):
         """Return the range (range is in the header and well formatted)."""
-        response = MagicMock(
+        response = mock.create_autospec(
             spec=requests.models.Response, headers={"Range": "bytes=0-20/20"}
         )
 
@@ -343,10 +344,10 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         """Method raise exception: expected header not found."""
         method = "PUT"
         url = "https://test.com"
-        request = MagicMock(
+        request = mock.create_autospec(
             spec=requests.models.Request, method=method, url=url
         )
-        response = MagicMock(
+        response = mock.create_autospec(
             spec=requests.models.Response, request=request, headers={}
         )
 
@@ -359,9 +360,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def test_parse_range_or_raise_exception_exception_invalid_header(self):
         """Method raise exception: header "range" is not valid."""
-        response = MagicMock(
+        response = mock.create_autospec(
             spec=requests.models.Response,
-            request=MagicMock(
+            request=mock.create_autospec(
                 spec=requests.models.Request,
                 url="https://example.com",
                 method="GET",
@@ -416,7 +417,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
     def test_upload_file_put_fails(self):
         """FileUpload._upload_file() requests.put() raise exception."""
-        request = MagicMock(
+        request = mock.create_autospec(
             spec=requests.models.Request, url="https://test.com"
         )
 
@@ -453,7 +454,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         mocked_sleep = self.patch_sleep()
 
         return_value = "request_result"
-        request = MagicMock(
+        request = mock.create_autospec(
             spec=requests.models.Request, url="https://test.com"
         )
         mocked_put = self.patch_requests_put(
@@ -477,7 +478,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         """FileUploader._upload_chunk() called MAX_CHUNK_UPLOAD_RETIRES."""
         mocked_sleep = self.patch_sleep()
 
-        request = MagicMock(
+        request = mock.create_autospec(
             spec=requests.models.Request, url="https://test.com"
         )
         mocked_put = self.patch_requests_put(

@@ -12,7 +12,6 @@
 import json
 import logging
 from unittest import mock
-from unittest.mock import MagicMock
 
 from django.test import TestCase
 
@@ -40,7 +39,9 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         expected_status_code = status.HTTP_418_IM_A_TEAPOT
 
         self.patch_exception_handler(
-            MagicMock(spec=ProblemResponse, status_code=expected_status_code)
+            mock.create_autospec(
+                spec=ProblemResponse, status_code=expected_status_code
+            )
         )
 
         response = debusine_exception_handler(None, None)
@@ -51,7 +52,9 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         """debusine_exception_handler() return detail from exception."""
         expected_detail = "This is the detail"
 
-        exc_mock = MagicMock(spec=ProblemResponse, detail=expected_detail)
+        exc_mock = mock.create_autospec(
+            spec=ProblemResponse, detail=expected_detail
+        )
 
         response = debusine_exception_handler(exc_mock, None)
 
@@ -82,7 +85,9 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         """debusine_exception_handler logs error with no relevant detail."""
         expected_detail = "Detail to be logged"
 
-        exc_mock = MagicMock(spec=ProblemResponse, detail=expected_detail)
+        exc_mock = mock.create_autospec(
+            spec=ProblemResponse, detail=expected_detail
+        )
 
         traceback_formatted = "This is the traceback"
         patcher = mock.patch("traceback.format_exc")

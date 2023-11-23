@@ -16,7 +16,6 @@ from pathlib import Path
 from types import GeneratorType
 from typing import Optional
 from unittest import mock
-from unittest.mock import MagicMock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -499,7 +498,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             FileStore, "get_backend_object", autospec=True
         )
 
-        file_store_mocked = MagicMock(spec=FileStoreInterface)
+        file_store_mocked = mock.create_autospec(spec=FileStoreInterface)
         file_store_mocked.get_url.return_value = destination_url
 
         get_backend_object_mocked = patch.start()

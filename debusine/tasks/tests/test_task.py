@@ -316,7 +316,7 @@ class TaskTests(TestHelpersMixin, TestCase):
         self, source_artifacts_ids: list[int] = None
     ):
         """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
-        self.task.debusine = mock.MagicMock(spec=Debusine)
+        self.task.debusine = mock.create_autospec(spec=Debusine)
 
         # Add a file to be uploaded
         with self.task.open_debug_log_file("test.log") as file:
@@ -378,7 +378,7 @@ class TaskTests(TestHelpersMixin, TestCase):
 
     def test_upload_work_request_no_log_files(self):
         """No log files: no artifact created."""
-        self.task.debusine = mock.MagicMock(spec=Debusine)
+        self.task.debusine = mock.create_autospec(spec=Debusine)
 
         self.task._upload_work_request_debug_logs()
 
