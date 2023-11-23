@@ -684,10 +684,7 @@ class UploadFileView(views.APIView):
             )
 
         if self._file_already_uploaded(file_in_artifact.file):
-            return ProblemResponse(
-                f'File "{file_path}" for artifact id {artifact.id} has already '
-                'been uploaded'
-            )
+            return Response(status=status.HTTP_201_CREATED)
 
         request.file_in_artifact = file_in_artifact
         # request.data use the FileUploadParser

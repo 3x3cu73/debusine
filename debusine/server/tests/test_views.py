@@ -1585,17 +1585,16 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             files_in_uploads_before, FileUpload.objects.all().count()
         )
 
-    def test_put_already_uploaded_file_rejects(self):
-        """Server does not allow to upload an already uploaded file."""
+    def test_put_already_uploaded_file_return_created(self):
+        """Server return 201 created for a file that is already uploaded."""
+        # Upload the file once
         response = self.put_file()
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
+        # Upload the same file again (can happen if two clients are uploading
+        # the same file)
         response = self.put_file()
-        self.assertResponseProblem(
-            response,
-            f'File "{self.path_in_artifact}" for artifact id '
-            f'{self.artifact.id} has already been uploaded',
-        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
     def test_put_big_file(self):
         """
