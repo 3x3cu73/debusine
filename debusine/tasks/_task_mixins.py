@@ -288,6 +288,9 @@ class TaskRunCommandMixin:
           stdout)
         :param out_file: save the command stdout (might be the same as
           cmd_log or a different file)
+        :failure_exit_status: if it is None: return True if cmd exit code
+          is 0. If set: return True if the cmd exit code is in the
+          failure_exit_status.
 
         :return: returncode of the process or None if aborted
         """

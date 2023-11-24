@@ -18,7 +18,11 @@ from unittest.mock import MagicMock, call
 
 from debusine.artifacts import LintianArtifact
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse, FileModel, RemoteArtifact
+from debusine.client.models import (
+    ArtifactResponse,
+    FileResponse,
+    RemoteArtifact,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.lintian import Lintian, PackageType
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -1062,7 +1066,12 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             expected_calls.append(call(artifact_id, destination, tarball=False))
 
             file_in_artifact = self.create_temporary_file()
-            file_model = FileModel.create_from(file_in_artifact)
+            file_model = FileResponse(
+                size=file_in_artifact.stat().st_size,
+                checksums={"sha256": "not-used"},
+                type="file",
+                url="https://not-used",
+            )
 
             filename = f"pkg-{artifact_id}_amd64.deb"
 

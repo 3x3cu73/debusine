@@ -70,24 +70,34 @@ class OnWorkRequestCompleted(StrictBaseModel):
     result: str
 
 
-class FileModel(StrictBaseModel):
-    """Declare a File."""
+class FileRequest(StrictBaseModel):
+    """Declare a FileRequest: client sends it to the server."""
 
     size: pydantic.conint(ge=0)  # newer Pydantic has NonNegativeInt constraint
     checksums: dict[str, pydantic.constr(max_length=255)]
     type: Literal["file"]
 
     @staticmethod
-    def create_from(path: Path) -> "FileModel":
-        """Return a FileModel for the file path."""
-        return FileModel(
+    def create_from(path: Path) -> "FileRequest":
+        """Return a FileRequest for the file path."""
+        return FileRequest(
             size=path.stat().st_size,
             checksums={"sha256": calculate_hash(path, "sha256").hex()},
             type="file",
         )
 
 
-FilesType = NewType("FilesType", dict[str, FileModel])
+class FileResponse(StrictBaseModel):
+    """Declare a FileResponse: server sends it to the client."""
+
+    size: pydantic.conint(ge=0)  # newer Pydantic has NonNegativeInt constraint
+    checksums: dict[str, pydantic.constr(max_length=255)]
+    type: Literal["file"]
+    url: AnyUrl
+
+
+FilesRequestType = NewType("FilesRequestType", dict[str, FileRequest])
+FilesResponseType = NewType("FilesResponseType", dict[str, FileResponse])
 
 
 class ArtifactCreateRequest(StrictBaseModel):
@@ -95,7 +105,7 @@ class ArtifactCreateRequest(StrictBaseModel):
 
     category: str
     workspace: Optional[str] = None
-    files: FilesType = FilesType({})
+    files: FilesRequestType = FilesRequestType({})
     data: dict = {}
     work_request: Optional[int] = None
     expire_at: Optional[datetime] = None
@@ -112,7 +122,7 @@ class ArtifactResponse(StrictBaseModel):
     data: dict
     download_tar_gz_url: AnyUrl
     files_to_upload: list[str]
-    files: FilesType = FilesType({})
+    files: FilesResponseType = FilesRequestType({})
 
 
 class RemoteArtifact(StrictBaseModel):

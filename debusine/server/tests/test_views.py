@@ -18,6 +18,7 @@ from datetime import timezone as tz
 from pathlib import Path
 from typing import Optional
 from unittest import mock
+from unittest.mock import MagicMock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -925,11 +926,21 @@ class ArtifactTests(TestHelpersMixin, TestCase):
     ) -> dict[str, any]:
         """Return dict: server return to the client."""
         path = reverse("artifacts:detail", kwargs={"artifact_id": artifact.id})
-        download_tar_gz_url = f"http://{hostname}{path}?archive=tar.gz"
 
-        serialized = ArtifactSerializerResponse(artifact).data
-        serialized["download_tar_gz_url"] = download_tar_gz_url
-        return serialized
+        with mock.patch.object(
+            ArtifactSerializerResponse,
+            "_build_absolute_download_url",
+            autospec=True,
+            return_value=f"http://{hostname}/artifact/{artifact.id}/",
+        ):
+            unused_request = MagicMock()
+            serialized = ArtifactSerializerResponse.from_artifact(
+                artifact, unused_request
+            ).data
+            serialized[
+                "download_tar_gz_url"
+            ] = f"http://{hostname}{path}?archive=tar.gz"
+            return serialized
 
     def artifact_as_dict_request(self, work_request_id: int) -> dict[str, any]:
         """Return dict: client post to the server to create an artifact."""

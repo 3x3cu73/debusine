@@ -27,8 +27,8 @@ from debusine import utils
 from debusine.artifacts.utils import files_in_meta_file_match_files
 from debusine.client.models import (
     ArtifactCreateRequest,
-    FileModel,
-    FilesType,
+    FileRequest,
+    FilesRequestType,
     StrictBaseModel,
     model_to_json_serializable_dict,
 )
@@ -146,9 +146,9 @@ class LocalArtifact(StrictBaseModel):
         expire_at: Optional[datetime] = None,
     ) -> dict:
         """Return dictionary to be used by the API to create an artifact."""
-        files: dict[str, FileModel] = {}
+        files: dict[str, FileRequest] = {}
         for artifact_path, local_path in self.files.items():
-            files[artifact_path] = FileModel.create_from(local_path)
+            files[artifact_path] = FileRequest.create_from(local_path)
 
         self.validate_model()
 
@@ -172,8 +172,8 @@ class LocalArtifact(StrictBaseModel):
 
     @classmethod
     def _validate_files_length(
-        cls, files: FilesType, number_of_files: int
-    ) -> FilesType:  # noqa: U100
+        cls, files: FilesRequestType, number_of_files: int
+    ) -> FilesRequestType:  # noqa: U100
         """Raise ValueError if number of files is not number_of_files."""
         if (actual_number_files := len(files)) != number_of_files:
             raise ValueError(
@@ -184,8 +184,8 @@ class LocalArtifact(StrictBaseModel):
 
     @classmethod
     def _validate_files_end_in(
-        cls, files: FilesType, suffixes: Sequence[str]
-    ) -> FilesType:  # noqa: U100
+        cls, files: FilesRequestType, suffixes: Sequence[str]
+    ) -> FilesRequestType:  # noqa: U100
         """Raise ValueError if any file does not end in one of suffixes."""
         for file_name in files.keys():
             if not file_name.endswith(tuple(suffixes)):
@@ -244,15 +244,15 @@ class PackageBuildLog(LocalArtifact):
 
     @pydantic.validator("files")
     def validate_files_length_is_one(
-        cls, files: FilesType  # noqa: U100
-    ) -> FilesType:
+        cls, files: FilesRequestType  # noqa: U100
+    ) -> FilesRequestType:
         """Validate that artifact has only one file."""
         return super()._validate_files_length(files, 1)
 
     @pydantic.validator("files")
     def file_must_end_in_build(
-        cls, files: FilesType  # noqa: U100
-    ) -> FilesType:
+        cls, files: FilesRequestType  # noqa: U100
+    ) -> FilesRequestType:
         """Raise ValueError if the file does not end in .build."""
         return super()._validate_files_end_in(files, [".build"])
 
@@ -341,7 +341,9 @@ class BinaryUpload(LocalArtifact):
         raise ValueError(f"No .changes in {sorted(files.keys())}")
 
     @pydantic.validator("files")
-    def files_contains_files_in_changes(cls, files: FilesType):  # noqa: U100
+    def files_contains_files_in_changes(
+        cls, files: FilesRequestType  # noqa: U100
+    ):
         """
         Validate that set(files) == set(files_in_dsc_file).
 
@@ -385,7 +387,7 @@ class SourcePackage(LocalArtifact):
         return package
 
     @pydantic.validator("files")
-    def files_contain_one_dsc(cls, files: FilesType):  # noqa: U100
+    def files_contain_one_dsc(cls, files: FilesRequestType):  # noqa: U100
         """Raise ValueError files does not have a .dsc file."""
         dsc_count = 0
         for file in files.keys():
@@ -442,13 +444,15 @@ class BinaryPackages(LocalArtifact):
 
     @pydantic.validator("files")
     def files_must_end_in_deb_or_udeb(
-        cls, files: FilesType  # noqa: U100
-    ) -> FilesType:
+        cls, files: FilesRequestType  # noqa: U100
+    ) -> FilesRequestType:
         """Raise ValueError if a file does not end in .deb or .udeb."""
         return super()._validate_files_end_in(files, [".deb", ".udeb"])
 
     @pydantic.validator("files")
-    def files_more_than_zero(cls, files: FilesType) -> FilesType:  # noqa: U100
+    def files_more_than_zero(
+        cls, files: FilesRequestType  # noqa: U100
+    ) -> FilesRequestType:
         """Raise ValueError if len(files) == 0."""
         if len(files) == 0:
             raise ValueError("Must have at least one file")

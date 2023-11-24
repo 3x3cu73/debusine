@@ -29,7 +29,7 @@ from debusine.artifacts.local_artifact import (
     AutopkgtestArtifact,
     deb822dict_to_dict,
 )
-from debusine.client.models import FileModel
+from debusine.client.models import FileRequest
 from debusine.test import TestHelpersMixin
 
 
@@ -236,7 +236,7 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
         """Set up for the tests."""
         self.artifact = PackageBuildLog(category="Debian")
 
-        self.file = FileModel(
+        self.file = FileRequest(
             size=10, checksums={"sha256": "hash"}, type="file"
         )
 
@@ -326,7 +326,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         self.artifact = BinaryUpload(category=BinaryUpload._category)
 
-        self.file = FileModel(
+        self.file = FileRequest(
             size=10, checksums={"sha256": "hash"}, type="file"
         )
 

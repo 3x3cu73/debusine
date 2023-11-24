@@ -497,6 +497,35 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             files_to_upload=[],
         )
 
+        workspace = "Testing"
+        source_package_url = "http://example.com/artifact/15/hello.dsc"
+
+        files = {
+            "hello.orig.tar.gz": {
+                "size": 4000,
+                "checksums": {},
+                "type": "file",
+                "url": "http://example.com/artifact/1/hello.orig.tar.gz",
+            },
+            "hello.dsc": {
+                "size": 258,
+                "checksums": {},
+                "type": "file",
+                "url": source_package_url,
+            },
+        }
+
+        debusine_mock.download_artifact.return_value = ArtifactResponse(
+            id=10,
+            workspace=workspace,
+            category="Test",
+            created_at=datetime.datetime.now(),
+            data={},
+            download_tar_gz_url="https://example.com/not-used",
+            files=files,
+            files_to_upload=[],
+        )
+
         destination = self.create_temporary_directory()
 
         self.task.fetch_input(destination)
@@ -513,6 +542,10 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         debusine_mock.download_artifact.assert_has_calls(calls)
 
         self.assertEqual(self.task._workspace, workspace)
+        self.assertEqual(
+            self.task._source_package_information["url"], source_package_url
+        )
+        self.assertEqual(self.task._source_package_path, "hello.dsc")
 
     def test_fetch_input_context_artifacts_ids(self):
         """Download the "context_artifacts_ids"."""
@@ -536,15 +569,18 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Autopkgtest configure_for_execution() return True."""
         directory = self.create_temporary_directory()
 
-        dsc = self.write_dsc_example_file(directory / "package.dsc")
+        self.task._source_package_path = "hello.dsc"
+
+        dsc = self.write_dsc_example_file(
+            directory / self.task._source_package_path
+        )
 
         self.assertTrue(self.task.configure_for_execution(directory))
 
         self.assertEqual(
-            self.task._source_package,
+            self.task._source_package_information,
             {
                 "name": dsc["Source"],
-                "url": self.task.data["input"]["source_artifact_id"],
                 "version": dsc["Version"],
             },
         )
@@ -617,7 +653,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         results = {"testname": {"result": "PASS"}}
         self.task._parsed = results
 
-        self.task._source_package = {
+        self.task._source_package_information = {
             "name": "hello",
             "version": "2.0.5b",
             "url": "https://some-url.com/test",
@@ -634,7 +670,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         )
         expected_autopkgtest_artifact.data[
             "source_package"
-        ] = self.task._source_package
+        ] = self.task._source_package_information
         expected_autopkgtest_artifact.data["architecture"] = self.task.data[
             "architecture"
         ]

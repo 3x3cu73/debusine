@@ -151,7 +151,9 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         """Initialize object."""
         super().__init__()
 
-        self._source_package: Optional[dict[str, str]]
+        self._source_package_information: dict[str, str] = {}
+        self._source_package_path: Optional[str] = None
+
         self._parsed: Optional[ParsedSummaryFile] = None
         self._autopkgtest_targets: list[Path] = []
 
@@ -247,6 +249,12 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         )
         self._workspace = artifact.workspace
 
+        for file_path, file_data in artifact.files.items():
+            if file_path.endswith(".dsc"):
+                self._source_package_information["url"] = file_data.url
+                self._source_package_path = file_path
+                break
+
         for artifact_id in data_input["binary_artifacts_ids"]:
             self.fetch_artifact(artifact_id, destination)
 
@@ -309,13 +317,11 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
     ) -> bool:
         """Gather information used later on (_cmdline(), upload_artifacts())."""
         # Used by upload_artifacts()
-        dsc_file = self.find_file_by_suffix(download_directory, ".dsc")
+        dsc_file = download_directory / self._source_package_path
         dsc = utils.read_dsc(dsc_file)
-        self._source_package = {
-            "name": dsc["source"],
-            "version": dsc["version"],
-            "url": self.data["input"]["source_artifact_id"],  # TO CONFIRM
-        }
+
+        self._source_package_information["name"] = dsc["source"]
+        self._source_package_information["version"] = dsc["version"]
 
         # Used by _cmdline():
         self._autopkgtest_targets = utils.find_files_suffixes(
@@ -324,10 +330,6 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         self._autopkgtest_targets.append(dsc_file)
 
         return True
-
-    def run_cmd_succeeded(self, returncode: int) -> bool:
-        """Return True if autopkgtest have ran successfully."""
-        return returncode not in {16, 20}
 
     def task_succeeded(self, execute_directory: Path) -> bool:
         """
@@ -361,7 +363,9 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
 
         autopkgtest_artifact.data["results"] = self._parsed
         autopkgtest_artifact.data["cmdline"] = self._quote_cmd(self._cmdline())
-        autopkgtest_artifact.data["source_package"] = self._source_package
+        autopkgtest_artifact.data[
+            "source_package"
+        ] = self._source_package_information
         autopkgtest_artifact.data["architecture"] = self.data["architecture"]
         autopkgtest_artifact.data["distribution"] = self.data["distribution"]
 
@@ -370,3 +374,7 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
             workspace=self._workspace,
             work_request=self.work_request,
         )
+
+    def run_cmd_succeeded(self, returncode: int) -> bool:
+        """Return True if autopkgtest have ran successfully."""
+        return returncode not in {16, 20}

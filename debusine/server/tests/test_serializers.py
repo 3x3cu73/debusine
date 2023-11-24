@@ -240,6 +240,17 @@ class FileSerializerTests(TestCase):
         self.assertFalse(file_serializer.is_valid())
 
 
+class FileSerializerResponseTests(TestCase):
+    """Tests for FileSerializerResponse."""
+
+    def test_url(self):
+        """It has the URL of the file."""
+        file = serialized_file()
+        file["url"] = "https://example.com/some/URL"
+
+        FileSerializer(data=file)
+
+
 class ArtifactSerializerTests(TestCase):
     """Test for ArtifactSerializer class."""
 
@@ -329,6 +340,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
                 "size": len(file_content),
                 "checksums": checksums,
                 "type": "file",
+                "url": f"http://{host}/artifact/{self.artifact.id}/{file_name}",
             }
 
         self.assertEqual(

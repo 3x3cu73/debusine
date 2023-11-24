@@ -128,6 +128,12 @@ class FileSerializer(serializers.Serializer):
     type = serializers.ChoiceField(choices=("file",))
 
 
+class FileSerializerResponse(FileSerializer):
+    """Serializer for the File responses. Include URL."""
+
+    url = serializers.URLField()
+
+
 class ArtifactSerializer(serializers.Serializer):
     """Serializer to deserialize the client request to create an artifact."""
 
@@ -194,7 +200,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer):
 
         return files_to_upload
 
-    def _files(self, artifact: Artifact) -> dict[str, FileSerializer]:
+    def _files(self, artifact: Artifact) -> dict[str, FileSerializerResponse]:
         """
         Return files in the artifact with their hash and size.
 
@@ -212,20 +218,18 @@ class ArtifactSerializerResponse(serializers.ModelSerializer):
                 "checksums": {
                     file.current_hash_algorithm: file.hash_digest.hex()
                 },
+                "url": self._base_download_url + file_in_artifact.path,
             }
-            file_serialized = FileSerializer(data=data)
+            file_serialized = FileSerializerResponse(data=data)
             file_serialized.is_valid(raise_exception=True)
 
             files[file_in_artifact.path] = file_serialized.data
 
         return files
 
-    def _download_tar_gz_url(self, obj) -> Optional[str]:  # noqa: U100
+    def _download_tar_gz_url(self, obj) -> str:  # noqa: U100
         """Based on self._base_download_url return URL to download .tar.gz."""
-        if self._base_download_url is not None:
-            return self._base_download_url + "?archive=tar.gz"
-        else:
-            return None
+        return self._base_download_url + "?archive=tar.gz"
 
     @staticmethod
     def _build_absolute_download_url(artifact_id: int, request: Request) -> str:

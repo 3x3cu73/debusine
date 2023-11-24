@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from debusine.client.models import (
     ArtifactCreateRequest,
-    FileModel,
+    FileRequest,
     RelationCreateRequest,
     StrictBaseModel,
     model_to_json_serializable_dict,
@@ -41,7 +41,7 @@ class WorkRequestTests(TestCase):
 
 
 class FileTests(TestCase):
-    """Tests for the FileModel."""
+    """Tests for the FileRequest."""
 
     def setUp(self):
         """Set up testing objects."""
@@ -52,7 +52,7 @@ class FileTests(TestCase):
         }
         self.file_type = "file"
 
-        self.file = FileModel(
+        self.file = FileRequest(
             size=self.size, checksums=self.checksums, type=self.file_type
         )
 
@@ -65,18 +65,18 @@ class FileTests(TestCase):
     def test_size_positive_integer(self):
         """Assert size cannot be negative."""
         with self.assertRaises(pydantic.error_wrappers.ValidationError):
-            FileModel(
+            FileRequest(
                 size=-10, checksums=self.checksums, file_type=self.file_type
             )
 
     def test_size_zero_is_valid(self):
         """Assert size can be zero."""
-        FileModel(size=0, checksums=self.checksums, type=self.file_type)
+        FileRequest(size=0, checksums=self.checksums, type=self.file_type)
 
     def test_file_type_only_file(self):
         """Assert file_type cannot be "link" (only "file")."""
         with self.assertRaises(pydantic.error_wrappers.ValidationError):
-            FileModel(
+            FileRequest(
                 size=self.size, checksums=self.checksums, file_type="link"
             )
 
@@ -84,7 +84,7 @@ class FileTests(TestCase):
         """Assert checksums cannot be longer than 255."""
         checksums = {"sha256": "a" * 256}
         with self.assertRaises(pydantic.error_wrappers.ValidationError):
-            FileModel(
+            FileRequest(
                 size=self.size, checksums=checksums, file_type=self.file_type
             )
 
@@ -97,7 +97,7 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
         self.category = "debian"
         self.workspace = "debian-lts"
         self.files = {
-            "README": FileModel(
+            "README": FileRequest(
                 size=10, checksums={"sha256": "aaaa"}, type="file"
             )
         }
@@ -137,7 +137,7 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
 
         file = self.create_temporary_file(contents=contents)
 
-        file = FileModel.create_from(file)
+        file = FileRequest.create_from(file)
         self.assertEqual(file.size, len(contents))
 
 

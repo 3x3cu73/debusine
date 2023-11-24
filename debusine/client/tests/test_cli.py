@@ -574,7 +574,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         self.addCleanup(upload_files_patcher.stop)
 
         # Prepare dictionary with the paths in the artifact and the
-        # FileModel objects
+        # FileModelRequest objects
         paths_in_artifact_to_file_models = {}
         for file_to_upload in files_to_upload:
             if file_to_upload.is_absolute():
