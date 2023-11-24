@@ -119,6 +119,6 @@ class TarArtifact:
             # some more data might be read on the next iteration
             self._tar.close()
         else:
-            assert False  # pragma: no cover
+            raise AssertionError  # pragma: no cover
 
         return b""

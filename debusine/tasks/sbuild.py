@@ -236,7 +236,8 @@ class Sbuild(
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
     ) -> RemoteArtifact:
-        assert self.debusine
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
 
         package_build_log = PackageBuildLog.create(
             source=source,
@@ -250,7 +251,8 @@ class Sbuild(
         )
 
     def _upload_binary_upload(self, build_directory: Path) -> RemoteArtifact:
-        assert self.debusine
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
 
         changes_path = debusine.utils.find_file_suffixes(
             build_directory, [".changes"]
@@ -289,7 +291,8 @@ class Sbuild(
         self, build_directory: Path, dsc: deb822.Dsc
     ) -> list[RemoteArtifact]:
         r"""Upload \*.deb and \*.udeb files."""
-        assert self.debusine
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
 
         host_arch = self.data["host_architecture"]
 
@@ -330,7 +333,8 @@ class Sbuild(
         remote_binary_upload: RemoteArtifact,
         remote_binary_packages: list[RemoteArtifact],
     ):
-        assert self.debusine
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
 
         for remote_binary_package in remote_binary_packages:
             for source_artifact_id in self._source_artifacts_ids:
@@ -377,7 +381,8 @@ class Sbuild(
         :param execution_success: if False skip uploading .changes and
           *.deb/*.udeb
         """
-        assert self.debusine
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
 
         dsc = read_dsc(self._dsc_file)
 

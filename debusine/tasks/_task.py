@@ -92,10 +92,11 @@ class Task:
         # The same sub-task could register twice
         # (but assert that is the *same* class, not a different
         # subtask with a name with a different capitalisation)
-        assert (
-            sub_task_name_lowercase not in cls._sub_tasks
-            or cls._sub_tasks[sub_task_name_lowercase] == cls
-        )
+        if (
+            sub_task_name_lowercase in cls._sub_tasks
+            and cls._sub_tasks[sub_task_name_lowercase] != cls
+        ):
+            raise AssertionError
 
         cls._sub_tasks[sub_task_name_lowercase] = cls
 
