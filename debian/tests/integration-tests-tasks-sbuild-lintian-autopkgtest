@@ -4,9 +4,17 @@ set -e
 
 source debian/tests/utils/add-debusine-log-files-to-artifacts.sh
 
-# set up schroot
 adduser debusine-worker sbuild
+
+# set up schroot (for sbuild)
 sbuild-createchroot stable /srv/chroot/stable
+
+# set up schroot (for autopkgtest)
+sbuild-createchroot bookworm /srv/chroot/bookworm
+
+# autopkgtest schroot needs to be ephemeral
+sed -i -e 's,^union-type=none,union-type=overlay,' /etc/schroot/chroot.d/bookworm-*
+echo "union-overlay-directory=/dev/shm" >> /etc/schroot/chroot.d/bookworm-*
 
 debian/tests/utils/integration-tests-setup-debusine-server.sh
 worker_token=$(debian/tests/utils/integration-tests-setup-debusine-worker.sh)
@@ -18,3 +26,5 @@ debian/tests/utils/integration-tests-setup-debusine-client.sh
 debian/tests/integration-tests-task-sbuild.py -v
 
 debian/tests/integration-tests-task-lintian.py -v
+
+debian/tests/integration-tests-task-autopkgtest.py -v
