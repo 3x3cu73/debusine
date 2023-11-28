@@ -117,7 +117,7 @@ unit-tests-pip:
     - python3 -m venv venv
     - . venv/bin/activate
     - sed -i 's/psycopg2/&-binary/' setup.cfg
-    - pip install -e .[server,tests]
+    - pip install -e .[server,tests] coverage
     - *unit-tests-shared-prepare
     - su - debusine-test -c ". venv/bin/activate; make coverage"
     - *unit-tests-shared-report
