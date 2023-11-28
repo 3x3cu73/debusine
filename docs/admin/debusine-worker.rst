@@ -18,7 +18,7 @@ Install the ``debusine-worker`` package. The :ref:`Initial setup using debusine 
 has the instructions how to add the debusine repository.
 
 To know what the package does
-during installation see the :ref:`What does the package does on installation
+during installation see the :ref:`What the package does on installation
 <what-debusine-worker-package-does-on-installation>` section. Follow
 the steps below to finalize the set-up.
 
