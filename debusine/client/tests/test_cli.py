@@ -10,6 +10,7 @@
 """Tests for the debusine Cli class."""
 
 import contextlib
+import http
 import io
 import json
 import logging
@@ -265,6 +266,20 @@ class CliTests(TestHelpersMixin, BaseCliTests):
         debusine = cli._build_debusine_object()
 
         self.assertEqual(debusine._logger.level, logging.INFO)
+
+    def test_debug(self):
+        """Cli with --debug."""
+        cli = self.create_cli(["--debug", "show-work-request", "10"])
+
+        with mock.patch.object(cli, "_show_work_request", autospec=True):
+            cli.execute()
+        self.assertEqual(http.client.HTTPConnection.debuglevel, 1)
+
+        # Test the logger
+        msg = "This is a test"
+        mocked_sys_stderr = self.patch_sys_stderr_write()
+        http.client.print(msg)
+        mocked_sys_stderr.assert_called_with("DEBUG:requests:" + msg + "\n")
 
     def test_api_call_or_fail_not_found(self):
         """_api_call_or_fail print error message for not found and exit."""

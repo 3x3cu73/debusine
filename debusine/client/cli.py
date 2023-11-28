@@ -10,6 +10,7 @@
 """Debusine command line interface."""
 
 import argparse
+import http
 import logging
 import math
 import os
@@ -74,6 +75,10 @@ class Cli:
         )
 
         parser.add_argument("-s", "--silent", action="store_true")
+
+        parser.add_argument(
+            "-d", "--debug", action="store_true", help='Print HTTP traffic'
+        )
 
         subparsers = parser.add_subparsers(
             help='Sub command', dest='sub-command', required=True
@@ -221,6 +226,35 @@ class Cli:
             logger=logger,
         )
 
+    def _setup_http_logging(self):
+        if self.args.debug:
+            """Do setup urllib3&requests traces."""
+            # https://docs.python-requests.org/en/latest/api/#api-changes
+            # Debug connection establishment
+            # Use a separate DEBUG logger
+            urllib3_log = logging.getLogger("urllib3")
+            urllib3_log.setLevel(logging.DEBUG)
+            sh = logging.StreamHandler()
+            sh.setLevel(logging.DEBUG)
+            sh.setFormatter(logging.Formatter(logging.BASIC_FORMAT))
+            urllib3_log.addHandler(sh)
+
+            # Debug at http.client level (requests->urllib3->http.client)
+            # Use a separate DEBUG logger
+            # Display the REQUEST, including HEADERS and DATA, and
+            # RESPONSE with HEADERS but without DATA.  The only thing
+            # missing will be the response.body which is not logged.
+            http.client.HTTPConnection.debuglevel = 1
+            # Divert to new logger (stderr) to avoid polluting CLI output
+            requests_log = logging.getLogger("requests")
+            requests_log.setLevel(logging.DEBUG)
+            requests_log.addHandler(sh)
+
+            def print_to_log(*args):
+                requests_log.debug(" ".join(args))
+
+            http.client.print = print_to_log
+
     def execute(self):
         """Execute the command requested by the user."""
         signal.signal(signal.SIGINT, self._exit)
@@ -228,6 +262,7 @@ class Cli:
 
         self._parse_args()
         debusine = self._build_debusine_object()
+        self._setup_http_logging()
 
         sub_command = getattr(self.args, 'sub-command')
 
