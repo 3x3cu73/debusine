@@ -88,6 +88,19 @@ unit-tests-bullseye:
     - su - debusine-test -c "make coverage"
     - *unit-tests-shared-report
 
+unit-tests-trixie:
+  <<: *unit-tests-shared
+  image: "debian:trixie"
+  variables:
+    RELEASE: "trixie"
+  script:
+    - *prepare-test
+    - apt-get -y install python3-django
+    - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
+    - *unit-tests-shared-prepare
+    - su - debusine-test -c "make coverage"
+    - *unit-tests-shared-report
+
 unit-tests:
   <<: *unit-tests-shared
   script:
@@ -114,6 +127,14 @@ autopkgtest-bullseye:
   variables:
     RELEASE: "bullseye-backports"
     SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh --skip-test=debusine-doc-linkcheck'
+  allow_failure: true
+
+autopkgtest-trixie:
+  extends: .test-autopkgtest
+  variables:
+    RELEASE: "trixie"
+    SALSA_CI_AUTOPKGTEST_ARGS: '--skip-test=debusine-doc-linkcheck'
+  allow_failure: true
 
 pages:
   stage: deploy
