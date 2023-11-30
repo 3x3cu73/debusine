@@ -54,3 +54,7 @@ class DebusineError(Exception):
     def asdict(self):
         """Return the DebusineError as dictionary."""
         return self.problem
+
+
+class ContentValidationError(Exception):
+    """Raised if downloaded artifacts don't match the expected hash or size."""

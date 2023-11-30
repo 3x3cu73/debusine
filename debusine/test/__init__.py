@@ -10,13 +10,14 @@
 """Package with test-helper code and utilities."""
 
 import contextlib
+import hashlib
 import os
 import shutil
 import tempfile
 import textwrap
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional, Type, Union
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
@@ -26,7 +27,6 @@ import requests
 import responses
 
 from debusine.artifacts.local_artifact import deb822dict_to_dict
-from debusine.utils import calculate_hash
 
 
 class _BaseTestHelpersMixin:
@@ -281,9 +281,8 @@ class _BaseTestHelpersMixin:
             "source": "hello",
             "version": "2.10-2",
         }
-        path.write_text(
-            textwrap.dedent(
-                f"""\
+        text = textwrap.dedent(
+            f"""\
             -----BEGIN PGP SIGNED MESSAGE-----
             Hash: SHA256
 
@@ -310,10 +309,10 @@ class _BaseTestHelpersMixin:
 
             -----BEGIN PGP SIGNATURE-----
             """  # noqa: E501
-            )
         )
+        path.write_text(text)
 
-        dsc = deb822.Dsc(path.read_bytes())
+        dsc = deb822.Dsc(text.encode("utf-8"))
 
         return deb822dict_to_dict(dsc)
 
@@ -325,55 +324,75 @@ class _BaseTestHelpersMixin:
     def write_changes_file(cls, path: Path, files: list[Path]) -> dict:
         return cls.write_deb822_file(deb822.Changes, path, files)
 
-    @staticmethod
-    def write_deb822_file(file_type, path: Path, files: list[Path]) -> dict:
+    @classmethod
+    def write_deb822_file(
+        cls, file_type: Type[deb822.Deb822], path: Path, files: list[Path]
+    ) -> dict:
         """Write changes file with files information."""
-        sha1_lines: list[str] = []
-        sha256_lines: list[str] = []
-        files_lines: list[str] = []
-
-        for file in files:
-            size = file.stat().st_size
-            sha1 = calculate_hash(file, "sha1").hex()
-            sha256 = calculate_hash(file, "sha256").hex()
-            md5 = calculate_hash(file, "md5").hex()
-            name = file.name
-
-            sha1_lines.append(f" {sha1} {size} {name}")
-            sha256_lines.append(f" {sha256} {size} {name}")
-            if file_type == deb822.Dsc:
-                files_lines.append(f" {md5} {size} {name}")
-            elif file_type == deb822.Changes:  # pragma: no cover
-                files_lines.append(f" {md5} {size} devel optional {name}")
-            else:
-                raise NotImplementedError()  # pragma: no cover
-
-        sha1_section = "\n".join(sha1_lines)
-        sha256_section = "\n".join(sha256_lines)
-        files_section = "\n".join(files_lines)
-
-        changes_contents = textwrap.dedent(
-            """\
-            Format: 3.0 (quilt)
-            Source: hello-traditional
-            Binary: hello-traditional
-            Architecture: any
-            Version: 2.10-5
-            Maintainer: Santiago Vila <sanvila@debian.org>
-            Homepage: http://www.gnu.org/software/hello/
-            Standards-Version: 4.3.0
-            Package-List:
-             hello-traditional deb devel optional arch=any"""
+        changes_contents = (
+            textwrap.dedent(
+                """\
+                Format: 3.0 (quilt)
+                Source: hello-traditional
+                Binary: hello-traditional
+                Architecture: any
+                Version: 2.10-5
+                Maintainer: Santiago Vila <sanvila@debian.org>
+                Homepage: http://www.gnu.org/software/hello/
+                Standards-Version: 4.3.0
+                Package-List:
+                 hello-traditional deb devel optional arch=any
+                """
+            )
+            + cls.hash_deb822_files(
+                file_type, {file.name: file.read_bytes() for file in files}
+            )
         )
-
-        changes_contents += f"\nChecksums-Sha1:\n{sha1_section}"
-        changes_contents += f"\nChecksums-Sha256:\n{sha256_section}"
-        changes_contents += f"\nFiles:\n{files_section}"
-        changes_contents += "\n"
 
         path.write_text(changes_contents)
 
         return deb822dict_to_dict(file_type(path.read_bytes()))
+
+    @staticmethod
+    def hash_deb822_files(
+        file_type: Type[deb822.Deb822],
+        file_contents: dict[str, bytes],
+        break_hashes: set[str] = frozenset(),
+        break_sizes: set[str] = frozenset(),
+    ) -> str:
+        """
+        Build the file-manifest parts of a Deb822 file that we're generating.
+
+        Hash the files in file_contents, a dict of {filename: file_contents}.
+        file_type refers to the kind of Deb822 object that we're generating.
+        For any hash named in break_hashes, the relevant hashes will be
+        incorrect. break_sizes works similarly, but alters the size of the
+        file, in the named hash block.
+
+        The returned string is a block of deb822-formatted file content.
+        """
+        output = []
+        for hash_ in ("sha256", "sha1", "md5"):
+            if hash_ == "md5":
+                output.append("Files:")
+            else:
+                output.append(f"Checksums-{hash_.title()}:")
+            for filename, contents in file_contents.items():
+                hasher = hashlib.new(hash_)
+                hasher.update(contents)
+                size = len(contents)
+                if hash_ in break_hashes:
+                    hasher.update(b"oops!")
+                if hash_ in break_sizes:
+                    size += 1
+                if hash_ == "md5" and file_type == deb822.Changes:
+                    output.append(
+                        f" {hasher.hexdigest()} {size} unknown optional "
+                        f"{filename}"
+                    )
+                else:
+                    output.append(f" {hasher.hexdigest()} {size} {filename}")
+        return "\n".join(output)
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

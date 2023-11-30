@@ -9,9 +9,24 @@
 
 """Utility Functions used by debusine client."""
 
+import hashlib
+import logging
+import os
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Generator, Iterable, Type, Union
+from urllib.parse import urljoin, urlparse, urlunparse
+
+from debian.deb822 import Changes, Deb822, Dsc
+
 import requests
 
 from debusine.client import exceptions
+
+SOURCE_PACKAGE_HASHES = ("sha256", "sha1", "md5")
+log = logging.getLogger(__name__)
+DownloadedFileStats = dict[str, Union[str, int]]  # py < 3.10 TypeAlias
 
 
 def requests_put_or_connection_error(
@@ -24,3 +39,178 @@ def requests_put_or_connection_error(
         raise exceptions.ClientConnectionError(
             f"Cannot connect to {exc.request.url}. Error: {str(exc)}"
         )
+
+
+def download_file(
+    url: str,
+    destination: Path,
+    hashes: Iterable[str] = SOURCE_PACKAGE_HASHES,
+) -> DownloadedFileStats:
+    """
+    Download url into destination.
+
+    Return all the hashes specified and size, as a dict.
+    """
+    log.info("Downloading %s...", url)
+    hashers = {hash_name: hashlib.new(hash_name) for hash_name in hashes}
+    with requests.get(url, stream=True) as r:
+        r.raise_for_status()
+        if "Content-Length" in r.headers:
+            log.info(
+                "Size: %.2f MiB", int(r.headers["Content-Length"]) / 2**20
+            )
+        with destination.open("xb") as f:
+            for chunk in r.iter_content():
+                f.write(chunk)
+                for hasher in hashers.values():
+                    hasher.update(chunk)
+            size = f.tell()
+    stats: dict[str, Union[str, int]] = {"size": size}
+    for hash_name, hasher in hashers.items():
+        stats[hash_name] = hasher.hexdigest()
+    return stats
+
+
+class DGet:
+    """
+    Download url into workdir.
+
+    If it's a .changes or .dsc file, download the referenced files and check
+    their hashes. The workdir is expected to be clean and any existing files
+    that don't match hashes in a .changes or .dsc will raise an exception.
+    """
+
+    base_url: str
+    known_files: dict[str, DownloadedFileStats]
+    downloaded: set[str]
+    queue: list[str]
+    workdir: Path
+
+    def __init__(self, url: str, workdir: Path):
+        """Set up for a single set of downloads."""
+        parsed_url = urlparse(url)
+        # If we are downloading multiple files, we need a logical structure
+        if (
+            parsed_url.query != ""
+            or parsed_url.fragment != ""
+            or parsed_url.path.endswith("/")
+        ):
+            raise AssertionError("DGet can only operate on simple URLs")
+        url_path = Path(parsed_url.path)
+        self.base_url = urlunparse(
+            parsed_url._replace(path=str(url_path.parent))
+        )
+        self.known_files = {}
+        self.downloaded = set()
+        self.queue = [url_path.name]
+        self.workdir = workdir
+
+    def download(self):
+        """Download all queued files."""
+        while self.queue:
+            self.download_file(self.queue.pop(0))
+
+    def download_file(self, filename: str):
+        """Download one filename into workdir."""
+        if filename in self.downloaded:  # pragma: no cover
+            return
+        file_url = urljoin(self.base_url, filename)
+        destination = self.workdir / filename
+        stats = download_file(file_url, destination)
+        self._record_download(filename, stats)
+        if destination.suffix in (".dsc", ".changes"):
+            self._add_referenced_files(destination)
+
+    def _record_download(self, filename: str, stats: DownloadedFileStats):
+        self.downloaded.add(filename)
+        self.known_files.setdefault(filename, {})
+        for stat_name, value in stats.items():
+            self._add_stat("Downloaded file", filename, stat_name, value)
+
+    def _add_stat(
+        self,
+        source_name: str,
+        filename: str,
+        stat_name: str,
+        value: Union[str, int],
+    ):
+        stats = self.known_files[filename]
+        if stat_name in stats:
+            if stats[stat_name] != value:
+                raise exceptions.ContentValidationError(
+                    f"{source_name} has mis-matching {stat_name} for "
+                    f"{filename} ({value} != {stats[stat_name]})"
+                )
+        else:
+            stats[stat_name] = value
+
+    def _add_referenced_files(self, path: Path):
+        for name, size, hash_name, hash_digest in self._iter_referenced_files(
+            path
+        ):
+            if "/" in name:
+                raise exceptions.ContentValidationError(
+                    f"{path.name} contains invalid file name {name}"
+                )
+            if name not in self.known_files:
+                self.known_files[name] = {}
+                self.queue.append(name)
+            self._add_stat(path.name, name, "size", size)
+            self._add_stat(path.name, name, hash_name, hash_digest)
+
+    def _iter_referenced_files(
+        self, path: Path
+    ) -> Generator[tuple[str, int, str, str], None, None]:
+        parser: Type[Deb822]
+        if path.suffix == ".dsc":
+            parser = Dsc
+        elif path.suffix == ".changes":
+            parser = Changes
+        else:  # pragma: no cover
+            raise ValueError("Only .dsc and .changes files are accepted")
+
+        with path.open() as f:
+            parsed = parser(f)
+
+        for hash_name in SOURCE_PACKAGE_HASHES:
+            field_name = f"checksums-{hash_name}"
+            if hash_name == "md5":
+                field_name = "files"
+            if field_name not in parsed:
+                continue
+
+            for record in parsed[field_name]:
+                name = record["name"]
+                size = int(record["size"])
+                hash_digest = record[
+                    "md5sum" if hash_name == "md5" else hash_name
+                ]
+                yield name, size, hash_name, hash_digest
+
+
+def dget(url: str, workdir: Path):
+    """Execute a download with DGet."""
+    DGet(url, workdir).download()
+
+
+@contextmanager
+def get_debian_package(path: str) -> Generator[Path, None, None]:
+    """
+    Context Manager to get a Path to a specified package URL.
+
+    Download if necessary, into a temporary directory.
+    Referenced supporting files will be downloaded into the same directory.
+    The (possible) temporary directory will be cleaned up at block exit.
+    """
+    parsed = urlparse(path)
+    if parsed.scheme == "":
+        yield Path(path)
+    elif parsed.scheme == "file":
+        yield Path(parsed.path)
+    elif parsed.scheme in ("http", "https"):
+        with TemporaryDirectory(prefix="debusine-import-") as td:
+            work_path = Path(td)
+            dget(path, work_path)
+            yield work_path / os.path.basename(parsed.path)
+    else:
+        raise ValueError(f"Not a supported URL scheme: {path}")
