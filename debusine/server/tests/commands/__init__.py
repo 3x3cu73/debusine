@@ -22,6 +22,7 @@ def call_command(
     *args: str,
     verbosity: int = 0,
     stdin: IO[str] = sys.stdin,
+    **kwargs: ...,
 ) -> Tuple[str, str, Union[int, str]]:
     """
     Call command cmd with arguments.
@@ -42,7 +43,7 @@ def call_command(
         with redirect_stderr(stderr), redirect_stdout(stdout), _redirect_stdin(
             stdin
         ):
-            django_call_command(cmd, *args, verbosity=verbosity)
+            django_call_command(cmd, *args, **kwargs, verbosity=verbosity)
     except SystemExit as exc:
         exit_code = exc.code
 

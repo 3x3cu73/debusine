@@ -448,3 +448,36 @@ def compute_default_settings(target):
             dbconf['TEST']['NAME'] = os.path.join(
                 target['DEBUSINE_DATA_PATH'], dbconf['TEST']['NAME']
             )
+
+
+def test_data_override(config):
+    """
+    Setup temp data directories for testing.
+
+    This is called through LOGGING_CONFIG, because that hooks is
+    invoked after the settings are processed (including
+    .__init__.compute_default_settings()), right before the
+    application starts.
+    """
+    from django.conf import settings
+    import logging.config
+    from debusine.server.management.commands import test
+
+    test_mode = getattr(settings, 'TEST_MODE', False)
+    if test_mode:
+        # Replace and create DEBUSINE_*_DIRECTORY
+        test.setup_temp_data_directories()
+
+        # Divert log handlers to new temp DEBUSINE_LOG_DIRECTORY
+        for handler in config['handlers'].values():
+            if 'filename' in handler:
+                handler['filename'] = os.path.join(
+                    settings.DEBUSINE_LOG_DIRECTORY,
+                    os.path.basename(handler['filename']),
+                )
+
+    # default logging config handler
+    logging.config.dictConfig(config)
+
+
+LOGGING_CONFIG = 'debusine.project.settings.defaults.test_data_override'
