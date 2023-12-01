@@ -466,13 +466,13 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         choices = []
         for category in sorted(
             [
-                "debian:binary-upload",
+                "debian:autopkgtest",
                 "debian:binary-packages",
-                "debusine:lintian",
-                "debusine:work-request-debug-logs",
                 "debian:package-build-log",
                 "debian:source-package",
-                "debian:autopkgtest",
+                "debian:upload",
+                "debusine:lintian",
+                "debusine:work-request-debug-logs",
             ]
         ):
             choices.append((category, category))

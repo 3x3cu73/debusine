@@ -23,8 +23,8 @@ import debian.deb822 as deb822
 import debusine.utils
 from debusine.artifacts import (
     BinaryPackages,
-    BinaryUpload,
     PackageBuildLog,
+    Upload,
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
@@ -88,10 +88,10 @@ class Sbuild(
 
         # Files that might appear in .changes that have been already
         # uploaded.
-        # When the BinaryUpload is created: it contains .changes file and
-        # all the files listed in .changes excluding the files that were
-        # already uploaded. Add the files that might be in .changes
-        # and are uploaded in some other artifact other than BinaryUpload
+        # When the Upload is created: it contains .changes file and all the
+        # files listed in .changes excluding the files that were already
+        # uploaded. Add the files that might be in .changes and are uploaded in
+        # some other artifact other than Upload
         self._packaged_files: set[Path] = set()
 
     @property
@@ -258,7 +258,7 @@ class Sbuild(
             build_directory, [".changes"]
         )
 
-        artifact_binary_upload = BinaryUpload.create(
+        artifact_binary_upload = Upload.create(
             changes_file=changes_path, exclude_files=self._packaged_files
         )
         return self.debusine.upload_artifact(
@@ -274,8 +274,8 @@ class Sbuild(
             build_directory, suffixes
         )
 
-        # Add files in self._packaged_files. When creating the BinaryUpload
-        # these files will not be uploaded
+        # Add files in self._packaged_files. When creating the Upload these
+        # files will not be uploaded
         self._packaged_files.update(deb_paths)
 
         return BinaryPackages.create(

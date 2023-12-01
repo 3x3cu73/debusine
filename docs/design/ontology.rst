@@ -73,14 +73,14 @@ architecture, listing only the binary packages for that architecture.
   * built-using: other ``debian:source-package`` (general case of Debian's
     ``Built-Using`` field)
 
-Category ``debian:source-upload``
-=================================
+Category ``debian:upload``
+==========================
 
-This artifact represents the upload of a source package. Currently
-uploads are always represented with ``.changes`` file but the structure
-of the artifact makes it possible to represent other kind of uploads
-in the future (like uploads with signed git tags, or some debusine native
-internal upload).
+This artifact represents an upload of source and/or binary packages.
+Currently uploads are always represented with ``.changes`` file but the
+structure of the artifact makes it possible to represent other kind of
+uploads in the future (like uploads with signed git tags, or some
+debusine native internal upload).
 
 * Data:
 
@@ -95,37 +95,12 @@ internal upload).
 * Files:
 
   * a ``.changes`` file
+  * ``.buildinfo`` files
 
 * Relationships:
 
-  * extends: one ``debian:source-package``
-
-Category ``debian:binary-upload``
-=================================
-
-This artifact represents the upload of a set of binary packages. Currently
-uploads are always represented with ``.changes`` file but the structure
-of the artifact makes it possible to represent other kind of uploads
-in the future.
-
-* Data:
-
-  * type: the type of the binary upload
-
-    * ``dpkg``: for an upload generated out of a ``.changes`` file created
-      by ``dpkg-buildpackage``
-
-  * changes-fields: a parsed version of the fields available in the
-    ``.changes`` file
-
-* Files:
-
-  * a ``.changes`` file
-
-* Relationships:
-
-  * extends: one (or more) ``debian:binary-packages``
-  * relates-to: one (or more) ``debian:binary-packages``
+  * extends: (optional) one ``debian:source-package``
+  * extends: (optional) one or more ``debian:binary-packages``
 
 Category ``debian:package-build-log``
 =====================================

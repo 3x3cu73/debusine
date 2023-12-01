@@ -295,10 +295,10 @@ def deb822dict_to_dict(element):
     return result
 
 
-class BinaryUpload(LocalArtifact):
-    """BinaryUpload: encapsulate a .changes and files listed in it."""
+class Upload(LocalArtifact):
+    """Upload: encapsulate a .changes and files listed in it."""
 
-    _category = "debian:binary-upload"
+    _category = "debian:upload"
     _type = "dpkg"
 
     @classmethod
@@ -307,9 +307,9 @@ class BinaryUpload(LocalArtifact):
         *,
         changes_file: Path,
         exclude_files: Union[frozenset[Path], set[Path]] = frozenset(),
-    ) -> "BinaryUpload":
+    ) -> "Upload":
         """
-        Return a BinaryUpload. Add the changes_files and files listed in it.
+        Return a Upload. Add the changes_files and files listed in it.
 
         :param changes_file: a .changes file. Parsed by deb822.Changes.
         :param exclude_files: do not add them in files even if listed in the

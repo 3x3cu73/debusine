@@ -18,8 +18,8 @@ from unittest.mock import MagicMock, call
 from debusine import utils
 from debusine.artifacts import (
     BinaryPackages,
-    BinaryUpload,
     PackageBuildLog,
+    Upload,
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import RemoteArtifact
@@ -606,7 +606,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         dsc = self.write_dsc_example_file(self.task._dsc_file)
         (log_file := temp_directory / "log.build").write_text("log file")
 
-        # Add .changes file: BinaryUpload is created
+        # Add .changes file: Upload is created
         changes_file = temp_directory / "python-network.changes"
 
         (file1 := temp_directory / "package.deb").write_text("test")
@@ -629,7 +629,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                     work_request=None,
                 ),
                 call(
-                    BinaryUpload.create(
+                    Upload.create(
                         changes_file=changes_file, exclude_files=set()
                     ),
                     workspace=self.task.workspace,
@@ -683,7 +683,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         (build_file := build_directory / "file.build").write_text("the build")
 
-        # Add .changes file: BinaryUpload is created
+        # Add .changes file: Upload is created
         changes_file = build_directory / "python-network.changes"
 
         # Add *.deb file
@@ -712,9 +712,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 work_request=None,
             ),
             call(
-                BinaryUpload.create(
-                    changes_file=changes_file, exclude_files=set()
-                ),
+                Upload.create(changes_file=changes_file, exclude_files=set()),
                 workspace=self.task.workspace,
                 work_request=None,
             ),
@@ -853,7 +851,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         (file1 := temp_directory / "hello_amd64.deb").write_text("deb")
         (file2 := temp_directory / "hello_amd64.udeb").write_text("udeb")
 
-        # Add .changes file: BinaryUpload is uploaded
+        # Add .changes file: Upload is uploaded
         changes_file = temp_directory / "python-network.changes"
         self.write_changes_file(changes_file, [file1, file2])
 
@@ -884,7 +882,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 work_request=self.task.work_request,
             ),
             call(
-                BinaryUpload.create(
+                Upload.create(
                     changes_file=changes_file,
                     exclude_files=self.task._packaged_files,
                 ),

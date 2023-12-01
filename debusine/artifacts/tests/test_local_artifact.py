@@ -18,11 +18,11 @@ import debian.deb822 as deb822
 
 from debusine.artifacts import (
     BinaryPackages,
-    BinaryUpload,
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
     SourcePackage,
+    Upload,
     WorkRequestDebugLogs,
 )
 from debusine.artifacts.local_artifact import (
@@ -183,7 +183,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
     def test_validate_model_on_serialization(self):
         """serialize_for_create_artifact raise ValueError: invalid artifact."""
         file = self.create_temporary_file(suffix=".changes")
-        artifact = BinaryUpload(files={file.name: file}, category="Test")
+        artifact = Upload(files={file.name: file}, category="Test")
 
         # Remove the only file. The "artifact" object will not validate
         artifact.files.popitem()
@@ -317,14 +317,14 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
         )
 
 
-class BinaryUploadTests(TestHelpersMixin, TestCase):
-    """Tests for BinaryUpload."""
+class UploadTests(TestHelpersMixin, TestCase):
+    """Tests for Upload."""
 
     def setUp(self):
         """Set up test."""
         self.workspace = "workspace"
 
-        self.artifact = BinaryUpload(category=BinaryUpload._category)
+        self.artifact = Upload(category=Upload._category)
 
         self.file = FileRequest(
             size=10, checksums={"sha256": "hash"}, type="file"
@@ -337,23 +337,23 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
         changes_filename = "python-network.changes"
         changes_file = directory / changes_filename
 
-        # deb_file is not included in the BinaryUpload.files
-        self.create_temporary_file(directory=directory)
+        # deb_file is not included in the Upload.files
+        self.create_temporary_file(suffix=".deb", directory=directory)
 
-        # output_file is included in the BinaryUpload.files
+        # output_file is included in the Upload.files
         output_file = self.create_temporary_file(directory=directory)
         changes = self.write_changes_file(changes_file, [output_file])
 
-        artifact = BinaryUpload.create(changes_file=changes_file)
+        artifact = Upload.create(changes_file=changes_file)
 
         files = {changes_filename: changes_file, output_file.name: output_file}
         data = {
             "changes-fields": changes,
-            "type": BinaryUpload._type,
+            "type": Upload._type,
         }
 
-        expected = BinaryUpload(
-            category=BinaryUpload._category,
+        expected = Upload(
+            category=Upload._category,
             files=files,
             data=data,
         )
@@ -361,14 +361,14 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
         self.assertEqual(artifact, expected)
 
     def test_create_skip_excluded_files(self):
-        """BinaryUpload.create() does not add the excluded file."""
+        """Upload.create() does not add the excluded file."""
         changes_file = self.create_temporary_file(suffix=".changes")
 
         extra_file = self.create_temporary_file()
 
         self.write_changes_file(changes_file, files=[extra_file])
 
-        binary_upload = BinaryUpload.create(
+        binary_upload = Upload.create(
             changes_file=changes_file, exclude_files={extra_file}
         )
 
@@ -377,12 +377,12 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
         self.assertEqual(binary_upload.files, files)
 
     def test_create_no_files_in_changes(self):
-        """BinaryUpload.create() return a package, .changes has no files."""
+        """Upload.create() return a package, .changes has no files."""
         changes_file = self.create_temporary_file(suffix=".changes")
 
         self.write_changes_file(changes_file, files=[])
 
-        binary_upload = BinaryUpload.create(changes_file=changes_file)
+        binary_upload = Upload.create(changes_file=changes_file)
 
         files = {changes_file.name: changes_file}
 
@@ -393,13 +393,13 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             ValueError, '^Missing mandatory field in data: "type"$'
         ):
-            BinaryUpload.type_must_be_in_data({})
+            Upload.type_must_be_in_data({})
 
     def test_type_must_be_in_data(self):
         """type_must_be_in_data() return the data."""
         data = {"type": "dpkg"}
 
-        self.assertEqual(BinaryUpload.type_must_be_in_data(data), data)
+        self.assertEqual(Upload.type_must_be_in_data(data), data)
 
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
@@ -407,7 +407,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
         output_file = self.create_temporary_file(directory=directory)
         changes = directory / "package.changes"
         self.write_changes_file(changes, files=[output_file])
-        artifact = BinaryUpload.create(changes_file=changes)
+        artifact = Upload.create(changes_file=changes)
 
         json.dumps(
             artifact.serialize_for_create_artifact(workspace="some workspace")
@@ -421,7 +421,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         expected_message = fr"Expecting 1 \.changes file in \['{file.name}'\]"
         with self.assertRaisesRegex(ValueError, expected_message):
-            BinaryUpload.files_contain_changes(files)
+            Upload.files_contain_changes(files)
 
     def test_files_contain_2_changes_raise_value_error(self):
         """Raise ValueError: missing expected .changes file."""
@@ -435,7 +435,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         expected_message = r"Expecting 1 \.changes file in \["
         with self.assertRaisesRegex(ValueError, expected_message):
-            BinaryUpload.files_contain_changes(files)
+            Upload.files_contain_changes(files)
 
     def test_files_contain_changes_return_files(self):
         """Return files: .changes found."""
@@ -445,7 +445,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         files = {changes_file.name: changes_file}
 
-        self.assertEqual(BinaryUpload.files_contain_changes(files), files)
+        self.assertEqual(Upload.files_contain_changes(files), files)
 
     def test_files_contains_files_in_changes_call_implementation(self):
         """Test files_contains_files_in_dsc call the utils method."""
@@ -459,9 +459,7 @@ class BinaryUploadTests(TestHelpersMixin, TestCase):
 
         files = {}
 
-        self.assertEqual(
-            BinaryUpload.files_contains_files_in_changes(files), result
-        )
+        self.assertEqual(Upload.files_contains_files_in_changes(files), result)
 
         mocked.assert_called_with(
             ".changes",
@@ -838,6 +836,7 @@ class LintianTests(TestHelpersMixin, TestCase):
         json.dumps(
             artifact.serialize_for_create_artifact(workspace="some workspace")
         )
+
 
 class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
     """Tests for AutopkgtestArtifact class."""

@@ -10,10 +10,10 @@
 
 from .local_artifact import (  # noqa: F401
     BinaryPackages,
-    BinaryUpload,
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
     SourcePackage,
+    Upload,
     WorkRequestDebugLogs,
 )
