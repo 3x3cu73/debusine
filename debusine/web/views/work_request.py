@@ -1,0 +1,149 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debusine WorkRequest view."""
+from typing import Optional
+
+from django.urls import reverse
+from django.views.generic import CreateView, DetailView, ListView
+
+import yaml
+
+from debusine.db.models import Artifact, WorkRequest
+from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
+from debusine.web.forms import WorkRequestForm
+from debusine.web.views import PaginationMixin
+
+
+class WorkRequestDetailView(DetailView):
+    """List work requests."""
+
+    model = WorkRequest
+    context_object_name = "work_request"
+    default_template_name = "web/work_request-detail.html"
+
+    def get_context_data(self, **kwargs):
+        """
+        Add context to the default DetailView context.
+
+        Add the artifacts related to the work request.
+        """
+        context = super().get_context_data(**kwargs)
+
+        if klass := WorkRequestPlugin.plugin_for(self.object.task_name):
+            return {**context, **klass().get_context_data(self.object)}
+
+        context["artifacts"] = Artifact.objects.filter(
+            created_by_work_request=self.object
+        ).order_by("category")
+        context["task_data"] = yaml.safe_dump(self.object.task_data)
+        return context
+
+    def get_template_names(self):
+        """Return the plugin's template_name or the default one."""
+        if klass := WorkRequestPlugin.plugin_for(self.object.task_name):
+            return klass.template_name
+
+        return self.default_template_name
+
+
+class WorkRequestPlugin:
+    """
+    WorkRequests with specific outputs must subclass it.
+
+    When subclassing, the subclass:
+    - Is automatically used by the /work-request/ID/ endpoints
+    - Must define the "template_name" and "task_name"
+    - Must implement "get_context_data(work_request)"
+    """
+
+    _work_request_plugins: dict[str, "DetailView"] = {}
+
+    def __init_subclass__(cls, **kwargs):  # noqa: U100
+        """Register the plugin."""
+        cls._work_request_plugins[cls.task_name] = cls
+
+    @classmethod
+    def plugin_for(cls, task_name: str) -> Optional["WorkRequestPlugin"]:
+        """Return WorkRequestPlugin for task_name or None."""
+        return cls._work_request_plugins.get(task_name)
+
+    def get_context_data(self, work_request: WorkRequest):
+        """Must be implemented by subclasses."""
+        raise NotImplementedError()
+
+
+class WorkRequestListView(PaginationMixin, ListView):
+    """List work requests."""
+
+    model = WorkRequest
+    template_name = "web/work_request-list.html"
+    context_object_name = "work_request_list"
+    paginate_by = 50
+
+    def get_queryset(self):
+        """Filter work requests displayed by the workspace GET parameter."""
+        queryset = super().get_queryset()
+
+        workspace_name = self.request.GET.get("workspace")
+        if workspace_name is not None:
+            queryset = queryset.filter(workspace__name=workspace_name)
+
+        if not self.request.user.is_authenticated:
+            # Non-authenticated users can only list WorkRequests in
+            # a public workspace
+            queryset = queryset.filter(workspace__public=True)
+
+        return queryset
+
+    def get_ordering(self):
+        """Return field used for sorting."""
+        order = self.request.GET.get("order")
+        if order in ("id", "created_at", "status", "result"):
+            if self.request.GET["asc"] == "0":
+                return "-" + order
+            else:
+                return order
+
+        return "-created_at"
+
+    def get_context_data(self, **kwargs):
+        """Add context to the default ListView data."""
+        context = super().get_context_data(**kwargs)
+
+        context["order"] = self.get_ordering().removeprefix("-")
+        context["asc"] = self.request.GET.get("asc", "0")
+
+        if workspace := self.request.GET.get("workspace"):
+            context["workspace"] = workspace
+
+        return context
+
+
+class WorkRequestCreateView(ValidatePermissionsMixin, CreateView):
+    """Form view for creating a work request."""
+
+    model = WorkRequest
+    template_name = "web/work_request-create.html"
+    form_class = WorkRequestForm
+
+    permission_denied_message = (
+        "You need to be authenticated to create a Work Request"
+    )
+    permission_classes = [IsUserAuthenticated]
+
+    def get_form_kwargs(self) -> dict:
+        """Extend the default kwarg arguments: add "user"."""
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_success_url(self):
+        """Redirect to work_requests:detail for the created WorkRequest."""
+        return reverse("work_requests:detail", kwargs={"pk": self.object.id})

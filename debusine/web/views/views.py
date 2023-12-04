@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine Web URL Configuration."""
+"""debusine views."""
 import io
 import mmap
 from pathlib import Path
@@ -24,7 +24,6 @@ from django.utils.http import http_date
 from django.views.generic import (
     CreateView,
     DeleteView,
-    DetailView,
     ListView,
     TemplateView,
     UpdateView,
@@ -52,7 +51,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
 )
 from debusine.utils import parse_range_header
-from debusine.web.forms import ArtifactForm, TokenForm, WorkRequestForm
+from debusine.web.forms import ArtifactForm, TokenForm
 
 
 class HomepageView(TemplateView):
@@ -122,74 +121,6 @@ class WorkspaceListView(ListView):
             return Workspace.objects.all()
         else:
             return Workspace.objects.filter(public=True)
-
-
-class WorkRequestListView(PaginationMixin, ListView):
-    """List work requests."""
-
-    model = WorkRequest
-    template_name = "web/work_request-list.html"
-    context_object_name = "work_request_list"
-    paginate_by = 50
-
-    def get_queryset(self):
-        """Filter work requests displayed by the workspace GET parameter."""
-        queryset = super().get_queryset()
-
-        workspace_name = self.request.GET.get("workspace")
-        if workspace_name is not None:
-            queryset = queryset.filter(workspace__name=workspace_name)
-
-        if not self.request.user.is_authenticated:
-            # Non-authenticated users can only list WorkRequests in
-            # a public workspace
-            queryset = queryset.filter(workspace__public=True)
-
-        return queryset
-
-    def get_ordering(self):
-        """Return field used for sorting."""
-        order = self.request.GET.get("order")
-        if order in ("id", "created_at", "status", "result"):
-            if self.request.GET["asc"] == "0":
-                return "-" + order
-            else:
-                return order
-
-        return "-created_at"
-
-    def get_context_data(self, **kwargs):
-        """Add context to the default ListView data."""
-        context = super().get_context_data(**kwargs)
-
-        context["order"] = self.get_ordering().removeprefix("-")
-        context["asc"] = self.request.GET.get("asc", "0")
-
-        if workspace := self.request.GET.get("workspace"):
-            context["workspace"] = workspace
-
-        return context
-
-
-class WorkRequestDetailView(DetailView):
-    """List work requests."""
-
-    model = WorkRequest
-    template_name = "web/work_request-detail.html"
-    context_object_name = "work_request"
-
-    def get_context_data(self, **kwargs):
-        """
-        Add context to the default DetailView context.
-
-        Add the artifacts related to the work request.
-        """
-        context = super().get_context_data(**kwargs)
-        context["artifacts"] = Artifact.objects.filter(
-            created_by_work_request=self.object
-        ).order_by("category")
-        context["task_data"] = yaml.safe_dump(self.object.task_data)
-        return context
 
 
 class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
@@ -574,29 +505,6 @@ class UserTokenDeleteView(ValidatePermissionsMixin, DeleteView):
     def get_queryset(self):
         """Only include tokens for the current user."""
         return super().get_queryset().filter(user=self.request.user)
-
-
-class WorkRequestCreateView(ValidatePermissionsMixin, CreateView):
-    """Form view for creating a work request."""
-
-    model = WorkRequest
-    template_name = "web/work_request-create.html"
-    form_class = WorkRequestForm
-
-    permission_denied_message = (
-        "You need to be authenticated to create a Work Request"
-    )
-    permission_classes = [IsUserAuthenticated]
-
-    def get_form_kwargs(self) -> dict:
-        """Extend the default kwarg arguments: add "user"."""
-        kwargs = super().get_form_kwargs()
-        kwargs["user"] = self.request.user
-        return kwargs
-
-    def get_success_url(self):
-        """Redirect to work_requests:detail for the created WorkRequest."""
-        return reverse("work_requests:detail", kwargs={"pk": self.object.id})
 
 
 class CreateArtifactView(ValidatePermissionsMixin, CreateView):
