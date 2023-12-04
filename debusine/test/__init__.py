@@ -12,6 +12,7 @@
 import contextlib
 import hashlib
 import os
+import re
 import shutil
 import tempfile
 import textwrap
@@ -329,13 +330,26 @@ class _BaseTestHelpersMixin:
         cls, file_type: Type[deb822.Deb822], path: Path, files: list[Path]
     ) -> dict:
         """Write changes file with files information."""
+        architectures = set()
+        if file_type == deb822.Dsc:
+            architectures.add("any")
+        elif file_type == deb822.Changes:
+            for file in files:
+                name = file.name
+                if name.endswith(".dsc"):
+                    architectures.add("source")
+                elif name.endswith((".deb", ".udeb")):
+                    if m := re.match(r".*_([a-z0-9-]+).u?deb$", name):
+                        architectures.add(m.group(1))
+        else:  # pragma: no cover
+            raise NotImplementedError("Only Dsc and Changes are supported")
+
         changes_contents = (
             textwrap.dedent(
                 """\
                 Format: 3.0 (quilt)
                 Source: hello-traditional
                 Binary: hello-traditional
-                Architecture: any
                 Version: 2.10-5
                 Maintainer: Santiago Vila <sanvila@debian.org>
                 Homepage: http://www.gnu.org/software/hello/
@@ -344,6 +358,7 @@ class _BaseTestHelpersMixin:
                  hello-traditional deb devel optional arch=any
                 """
             )
+            + f"Architecture: {' '.join(sorted(architectures))}\n"
             + cls.hash_deb822_files(
                 file_type, {file.name: file.read_bytes() for file in files}
             )

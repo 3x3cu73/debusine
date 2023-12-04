@@ -337,16 +337,19 @@ class UploadTests(TestHelpersMixin, TestCase):
         changes_filename = "python-network.changes"
         changes_file = directory / changes_filename
 
-        # deb_file is not included in the Upload.files
-        self.create_temporary_file(suffix=".deb", directory=directory)
-
-        # output_file is included in the Upload.files
-        output_file = self.create_temporary_file(directory=directory)
-        changes = self.write_changes_file(changes_file, [output_file])
+        deb = self.create_temporary_file(
+            suffix="_1.0_amd64.deb", directory=directory
+        )
+        dsc = self.create_temporary_file(suffix=".dsc", directory=directory)
+        changes = self.write_changes_file(changes_file, [dsc, deb])
 
         artifact = Upload.create(changes_file=changes_file)
 
-        files = {changes_filename: changes_file, output_file.name: output_file}
+        files = {
+            changes_filename: changes_file,
+            dsc.name: dsc,
+            deb.name: deb,
+        }
         data = {
             "changes-fields": changes,
             "type": Upload._type,
@@ -401,10 +404,151 @@ class UploadTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(Upload.type_must_be_in_data(data), data)
 
+    def test_metadata_contains_debs_if_binary_requires_debs_for_binaries(self):
+        """metadata_contains_debs_if_binary requires at least one .deb."""
+        data = {
+            "changes-fields": {
+                "Architecture": "amd64",
+                "Files": [{"name": "foo.dsc"}],
+            }
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"No \.debs found in \['foo\.dsc'\] which is expected to contain "
+            r"binaries for amd64",
+        ):
+            Upload.metadata_contains_debs_if_binary(data)
+
+    def test_metadata_contains_debs_if_binary_ignores_source_uploads(self):
+        """metadata_contains_debs_if_binary ignores source uploads."""
+        data = {
+            "changes-fields": {
+                "Architecture": "source",
+                "Files": [{"name": "foo.dsc"}],
+            }
+        }
+        self.assertEqual(Upload.metadata_contains_debs_if_binary(data), data)
+
+    def test_metadata_contains_debs_if_binary_finds_debs_in_source_uploads(
+        self,
+    ):
+        """metadata_contains_debs_if_binary finds debs in source uploads."""
+        data = {
+            "changes-fields": {
+                "Architecture": "source",
+                "Files": [{"name": "foo.deb"}],
+            }
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Unexpected binary packages \['foo\.deb'\] found in source-only "
+            r"upload\.",
+        ):
+            Upload.metadata_contains_debs_if_binary(data)
+
+    def test_metadata_contains_debs_if_binary_accepts_debs(self):
+        """metadata_contains_debs_if_binary will accept one .deb."""
+        data = {
+            "changes-fields": {
+                "Architecture": "amd64",
+                "Files": [{"name": "foo_amd64.deb"}],
+            }
+        }
+        self.assertEqual(data, Upload.metadata_contains_debs_if_binary(data))
+
+    def test_metadata_contains_debs_if_binary_accepts_debs_in_mixed(self):
+        """metadata_contains_debs_if_binary will accept deb in mixed upload."""
+        data = {
+            "changes-fields": {
+                "Architecture": "amd64 source",
+                "Files": [{"name": "foo_amd64.deb"}],
+            }
+        }
+        self.assertEqual(data, Upload.metadata_contains_debs_if_binary(data))
+
+    def test_metadata_contains_dsc_if_source_requires_1_dsc_for_source(self):
+        """metadata_contains_dsc_if_source requires 1 .dsc."""
+        data = {
+            "changes-fields": {
+                "Architecture": "source",
+                "Files": [{"name": "foo.deb"}],
+            }
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Expected to find one and only one source package in source "
+            r"upload\. Found \[\].",
+        ):
+            Upload.metadata_contains_dsc_if_source(data)
+
+    def test_metadata_contains_dsc_if_source_rejects_2_dsc_for_source(self):
+        """metadata_contains_dsc_if_source rejects 2 .dscs."""
+        data = {
+            "changes-fields": {
+                "Architecture": "source",
+                "Files": [{"name": "foo.dsc"}, {"name": "bar.dsc"}],
+            }
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Expected to find one and only one source package in source "
+            r"upload\. Found \['foo\.dsc', 'bar\.dsc'\]\.",
+        ):
+            Upload.metadata_contains_dsc_if_source(data)
+
+    def test_metadata_contains_dsc_if_source_ignores_binary_uploads(self):
+        """metadata_contains_dsc_if_source ignores binary uploads."""
+        data = {
+            "changes-fields": {
+                "Architecture": "amd64",
+                "Files": [{"name": "foo.deb"}],
+            }
+        }
+        self.assertEqual(Upload.metadata_contains_dsc_if_source(data), data)
+
+    def test_metadata_contains_dsc_if_source_finds_dsc_in_bin_uploads(
+        self,
+    ):
+        """metadata_contains_dsc_if_source finds dsc in binary uploads."""
+        data = {
+            "changes-fields": {
+                "Architecture": "amd64",
+                "Files": [{"name": "foo.dsc"}],
+            }
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Binary uploads cannot contain source packages. "
+            r"Found: \['foo\.dsc'\].",
+        ):
+            Upload.metadata_contains_dsc_if_source(data)
+
+    def test_metadata_contains_dsc_if_source_accepts_1_dsc(self):
+        """metadata_contains_dsc_if_source will accept one .dsc."""
+        data = {
+            "changes-fields": {
+                "Architecture": "source",
+                "Files": [{"name": "foo.dsc"}],
+            }
+        }
+        self.assertEqual(data, Upload.metadata_contains_dsc_if_source(data))
+
+    def test_metadata_contains_dsc_if_source_accepts_dsc_in_mixed(self):
+        """metadata_contains_dsc_if_source accepts source in mixed upload."""
+        data = {
+            "changes-fields": {
+                "Architecture": "amd64 source",
+                "Files": [{"name": "foo.dsc"}],
+            }
+        }
+        self.assertEqual(data, Upload.metadata_contains_dsc_if_source(data))
+
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
         directory = self.create_temporary_directory()
-        output_file = self.create_temporary_file(directory=directory)
+        output_file = self.create_temporary_file(
+            suffix=".deb", directory=directory
+        )
         changes = directory / "package.changes"
         self.write_changes_file(changes, files=[output_file])
         artifact = Upload.create(changes_file=changes)
