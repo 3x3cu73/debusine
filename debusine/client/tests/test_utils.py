@@ -9,6 +9,7 @@
 
 """Tests for the utils.py methods."""
 
+import logging
 from textwrap import dedent
 from typing import Any
 from unittest import TestCase
@@ -37,6 +38,12 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         self.r_mock.start()
         self.addCleanup(self.r_mock.stop)
         self.addCleanup(self.r_mock.reset)
+
+        # Swallow log messages
+        log = logging.getLogger("debusine.client.utils")
+        propagate_setting = log.propagate
+        log.propagate = False
+        self.addCleanup(lambda: setattr(log, "propagate", propagate_setting))
 
         def mock_get(
             *args: Any, **kwargs: Any
