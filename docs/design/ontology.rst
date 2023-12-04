@@ -363,6 +363,7 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``keyring_package`` (optional): install an extra keyring package in
     the bootstrapped system
   * ``keyring`` (optional): provide an external keyring for the bootstrap
+
     * ``url`` (required): URL of the external keyring to download
     * ``sha256sum`` (optional): SHA256 checksum of the keyring to validate
       the downloaded file
