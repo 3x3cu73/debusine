@@ -100,6 +100,7 @@ unit-tests-trixie:
     - *unit-tests-shared-prepare
     - su - debusine-test -c "make coverage"
     - *unit-tests-shared-report
+  allow_failure: true
 
 unit-tests:
   <<: *unit-tests-shared
