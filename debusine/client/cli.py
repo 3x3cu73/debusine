@@ -454,12 +454,14 @@ class Cli:
         local_artifact = LocalArtifact(category=artifact_type, data=data)
 
         if upload_base_directory is not None:
-            upload_base_directory = Path(upload_base_directory).absolute()
+            upload_base_dir = Path(upload_base_directory).absolute()
+        else:
+            upload_base_dir = None
 
         try:
             for upload_path in upload_paths:
                 local_artifact.add_local_file(
-                    Path(upload_path), artifact_base_dir=upload_base_directory
+                    Path(upload_path), artifact_base_dir=upload_base_dir
                 )
         except ValueError as exc:
             self._fail(f"Cannot create artifact: {exc}")
