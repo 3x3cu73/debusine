@@ -172,6 +172,15 @@ Mmdebstrap task (NOT IMPLEMENTED YET)
 The ``mmdebstrap`` task fully implements the :ref:`SystemBootstrap
 <system-bootstrap-task>` interface.
 
+On top of the keys defined in that interface, it also supports the
+following additional keys in ``task_data``:
+
+* ``bootstrap_options``
+
+  * ``use_signed_by`` (defaults to True): if set to False, then we
+    do not pass the keyrings to APT via the ``Signed-By`` sources.list
+    option, instead we rely on the ``--keyring`` command line parameter.
+
 The keys from ``bootstrap_options`` are mapped to command line options:
 
 * ``variant`` maps to ``--variant`` (and it supports more values than
