@@ -14,12 +14,13 @@ import contextlib
 import datetime
 import html
 import re
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.http import HttpRequest
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
@@ -60,6 +61,33 @@ class SalsaSignonViews(TestCase):
 
         return urls
 
+    def _make_identity(
+        self,
+        user=None,
+        issuer: str = "salsa",
+        subject: Optional[str] = None,
+        **kwargs,
+    ):
+        """Create a test identity."""
+        if subject is None:
+            subject = f"{issuer}@debian.org"
+        return Identity.objects.create(
+            user=user,
+            issuer=issuer,
+            subject=subject,
+            claims={},
+            **kwargs,
+        )
+
+    def _make_request(self, url: str) -> HttpRequest:
+        """Create a request that can be manipulated before invoking a view."""
+        factory = RequestFactory()
+        request = factory.get(url)
+        request.user = AnonymousUser()
+        request.session = MockSession()
+        request.signon = Signon(request)
+        return request
+
     def test_login_links(self):
         """Login form shows link to authenticate with salsa."""
         response = self.client.get(reverse("accounts:login"))
@@ -88,16 +116,18 @@ class SalsaSignonViews(TestCase):
 
     def test_login_links_when_signed_in(self):
         """Active identities don't show a login link."""
-        identity = Identity.objects.create(
-            issuer="salsa",
-            subject="user@debian.org",
-        )
-        # Client.session needs to be assigned or it will be regenerated at
-        # every access
-        session = self.client.session
-        session["signon_identity_salsa"] = identity.pk
-        session.save()
-        response = self.client.get(reverse("accounts:login"))
+        user = get_user_model().objects.create_user("test")
+        identity = self._make_identity(user=user)
+
+        # Simulate a session with a logged in user
+        url = reverse("accounts:logout")
+        request = self._make_request(url)
+        request.signon.activate_identity(identity)
+        self.assertEqual(request.user, user)
+
+        view = resolve(url).func
+        response = view(request)
+        response.render()
 
         # Collect urls to the salsa provider
         external_urls = self._collect_urls(response, r"salsa\.debian\.org")
@@ -106,23 +136,14 @@ class SalsaSignonViews(TestCase):
     def test_logout(self):
         """Logout also deactivates signon identities."""
         user = get_user_model().objects.create_user("test")
-
-        identity = Identity.objects.create(
-            user=user,
-            issuer="salsa",
-            subject="user@debian.org",
-        )
+        identity = self._make_identity(user=user)
 
         # Simulate a session with a logged in user
         url = reverse("accounts:logout")
-        factory = RequestFactory()
-        request = factory.get(url)
-        request.user = AnonymousUser()
-        request.session = MockSession()
-        request.session["signon_identity_salsa"] = identity.pk
-        request.signon = Signon(request)
-        request.signon.update_authentication()
+        request = self._make_request(url)
+        request.signon.activate_identity(identity)
         self.assertEqual(request.user, user)
+
         view = resolve(url).func
         response = view(request)
         response.render()
@@ -131,17 +152,18 @@ class SalsaSignonViews(TestCase):
         self.assertContains(response, "You have been logged out")
 
         # User is not authenticated anymore
-        self.assertFalse(response._request.user.is_authenticated)
+        self.assertIs(request.user.is_authenticated, False)
 
         # Identities have been deactivated
-        self.assertIsNone(
-            response._request.session.get("signon_identity_salsa")
-        )
-        self.assertEqual(response._request.signon.identities, {})
+        self.assertIsNone(request.session.get("signon_identity_salsa"))
+        self.assertEqual(request.signon.identities, {})
 
     @contextlib.contextmanager
     def setup_mock_auth(
-        self, identity: Optional[Identity] = None, **claims: Any
+        self,
+        identity: Optional[Identity] = None,
+        options: Sequence[str] = (),
+        **claims: Any,
     ):
         """
         Mock remote authentication.
@@ -153,6 +175,7 @@ class SalsaSignonViews(TestCase):
 
         def load_tokens(self):
             self.id_token_claims = claims
+            self.options = options
 
         with mock.patch(
             "debusine.server.signon.providers.BoundOIDCProvider.load_tokens",
@@ -206,9 +229,8 @@ class SalsaSignonViews(TestCase):
         user = get_user_model().objects.create_user(
             "test", email="test@example.org"
         )
-        ident = Identity.objects.create(
+        ident = self._make_identity(
             user=user,
-            issuer="salsa",
             subject="123",
             last_used=timezone.now() - datetime.timedelta(days=1),
         )
@@ -218,7 +240,6 @@ class SalsaSignonViews(TestCase):
         )
 
         start_time = timezone.now()
-
         with self.setup_mock_auth(identity=ident, profile="profile_url"):
             response = self.client.get(cb_url)
 
@@ -245,6 +266,91 @@ class SalsaSignonViews(TestCase):
         self.assertTrue(response.wsgi_request.user.is_authenticated)
         self.assertEqual(response.wsgi_request.user, user)
 
+    def test_oidc_callback_login_twice(self):
+        """The OIDC callback logs in an existing bound identity."""
+        self.assertEqual(Identity.objects.count(), 0)
+
+        user = get_user_model().objects.create_user(
+            "test", email="test@example.org"
+        )
+        last_used = timezone.now() - datetime.timedelta(days=1)
+        ident = self._make_identity(
+            user=user,
+            subject="123",
+            last_used=last_used,
+        )
+
+        cb_url = reverse(
+            "accounts:oidc_callback", kwargs={"name": ident.issuer}
+        )
+
+        self.client.force_login(user)
+
+        start_time = timezone.now()
+        with self.setup_mock_auth(identity=ident, profile="profile_url"):
+            response = self.client.get(cb_url)
+
+        self.assertEqual(response.status_code, 403)
+
+        # Check that no new Identity has been created
+        self.assertEqual(Identity.objects.count(), 1)
+
+        ident.refresh_from_db()
+        # last_used has not been updated
+        self.assertGreaterEqual(ident.last_used, start_time)
+        # Claims in ident have not been filled
+        self.assertEqual(ident.claims, {"profile": "profile_url", "sub": "123"})
+
+        # Check that the Identity is attached to the session
+        self.assertNotIn("signon_identity_salsa", self.client.session)
+
+        # The identity is activated
+        self.assertEqual(response.wsgi_request.signon.identities, {})
+
+    def test_oidc_callback_bind(self):
+        """The OIDC callback performs bind if requested."""
+        self.assertEqual(Identity.objects.count(), 0)
+
+        user = get_user_model().objects.create_user(
+            "test", email="test@example.org"
+        )
+        ident = self._make_identity(
+            subject="123",
+            last_used=timezone.now() - datetime.timedelta(days=1),
+        )
+
+        cb_url = reverse(
+            "accounts:oidc_callback", kwargs={"name": ident.issuer}
+        )
+
+        self.client.force_login(user)
+
+        start_time = timezone.now()
+        with self.setup_mock_auth(
+            identity=ident, options=["bind"], profile="profile_url"
+        ):
+            response = self.client.get(cb_url)
+
+        self.assertRedirects(response, reverse("homepage:homepage"))
+
+        # Check that no new Identity has been created
+        self.assertEqual(Identity.objects.count(), 1)
+
+        ident.refresh_from_db()
+        # last_used has been updated
+        self.assertGreaterEqual(ident.last_used, start_time)
+        # Claims in ident have been filled
+        self.assertEqual(ident.claims, {"profile": "profile_url", "sub": "123"})
+        # Identity has been bound
+        self.assertEqual(ident.user, user)
+        # User is still logged in
+        self.assertEqual(response.wsgi_request.user, user)
+
+        # Check that the Identity is attached to the session
+        self.assertEqual(
+            response.wsgi_request.signon.identities, {"salsa": ident}
+        )
+
     def test_oidc_callback_wrong_provider(self):
         """The OIDC callback with a wrong provider."""
         self.assertEqual(Identity.objects.count(), 0)
@@ -252,7 +358,65 @@ class SalsaSignonViews(TestCase):
         cb_url = reverse("accounts:oidc_callback", kwargs={"name": "wrong"})
 
         response = self.client.get(cb_url)
-        self.assertEquals(response.status_code, 404)
+        self.assertEqual(response.status_code, 404)
 
         self.assertEqual(Identity.objects.count(), 0)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    def test_bindidentity(self):
+        """Bind identity redirects correctly."""
+        user = get_user_model().objects.create_user(
+            "test", email="test@example.org"
+        )
+        self.client.force_login(user)
+        session = self.client.session
+        response = self.client.get(
+            reverse("accounts:bind_identity", kwargs={"name": "salsa"})
+        )
+        self.assertEqual(response.status_code, 302)
+        url = response.headers["Location"]
+        parsed = urlparse(url)
+        self.assertEqual(parsed.scheme, "https")
+        self.assertEqual(parsed.netloc, "salsa.debian.org")
+        self.assertEqual(parsed.path, "/oauth/authorize")
+        args = parse_qs(parsed.query)
+        state = args["state"][0]
+        self.assertEqual(session["signon_state_salsa"], state)
+        self.assertEqual(session["signon_state_salsa_options"], ["bind"])
+
+    def test_bindidentity_no_user(self):
+        """Bind identity fails if not logged in."""
+        response = self.client.get(
+            reverse("accounts:bind_identity", kwargs={"name": "salsa"})
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_bindidentity_wrong_provider(self):
+        """Bind identity fails for a nonexisting provider."""
+        user = get_user_model().objects.create_user(
+            "test", email="test@example.org"
+        )
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse("accounts:bind_identity", kwargs={"name": "wrong"})
+        )
+        self.assertEqual(response.status_code, 403)
+
+    # TODO: when we will support more than one authentication provider, we can
+    # implement a profile view to link another external provider to the current
+    # user.
+    #
+    # For now we only support a single authentication provider, and we have no
+    # urgent need of this
+
+    # def test_bind_view(self):
+    #     """Test user profile view to bind external providers."""
+    #     raise NotImplementedError()
+
+    # def test_oidc_callback_bind_intent(self):
+    #     """Test callback when authenticated with bind intent."""
+    #     raise NotImplementedError()
+
+    # def test_oidc_callback_no_bind_intent(self):
+    #     """Test callback when authenticated with no bind intent."""
+    #     raise NotImplementedError()

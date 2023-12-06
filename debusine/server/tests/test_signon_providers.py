@@ -12,7 +12,7 @@
 import contextlib
 import io
 import json
-from typing import Optional
+from typing import Optional, Sequence
 from unittest import mock
 
 import django.http
@@ -26,7 +26,6 @@ import requests
 from debusine.server.signon import providers
 
 from .test_signon_signon import MockSession
-
 
 SALSA_PROVIDER = providers.GitlabProvider(
     name="salsa",
@@ -101,10 +100,23 @@ class SignonProviders(TestCase):
             ):
                 yield
 
+    @contextlib.contextmanager
+    def mock_load_tokens(
+        self,
+        provider: providers.Provider,
+        response_token: str,
+        time: int = 123450,
+    ):
+        """Do the mocking needed to call load_tokens."""
+        with self.mock_load_keyset(provider):
+            with self.mock_fetch_token(response_token, time):
+                yield
+
     def _make_request(
         self,
         session_state: Optional[str] = "teststate",
         remote_state: Optional[str] = "teststate",
+        session_options: Optional[Sequence[str]] = (),
     ) -> django.http.HttpRequest:
         """Create a test request."""
         # Mock request
@@ -115,8 +127,15 @@ class SignonProviders(TestCase):
         request = request_factory.get("/callback", data=data)
         request.session = MockSession()
         if session_state is not None:
-            request.session["signon_state"] = session_state
+            request.session["signon_state_salsa"] = session_state
+        if session_options is not None:
+            request.session["signon_state_salsa_options"] = session_options
         return request
+
+    def assertSignonStateRemoved(self, request):
+        """Ensure that the signon state has been removed from session."""
+        self.assertNotIn("signon_state_salsa", request.session)
+        self.assertNotIn("signon_state_salsa_options", request.session)
 
     def test_get_setting_undefined(self):
         """Lookup with no SIGNON_PROVIDERS raises ImproperlyConfigured."""
@@ -255,12 +274,28 @@ class SignonProviders(TestCase):
         bound = provider.bind(request)
         response_token = self._make_response_token(provider)
 
-        with self.mock_load_keyset(provider):
-            with self.mock_fetch_token(response_token):
-                bound.load_tokens()
+        with self.mock_load_tokens(provider, response_token):
+            bound.load_tokens()
 
         self.assertIsNotNone(bound.tokens)
         self.assertIsNotNone(bound.id_token_claims)
+        self.assertEqual(bound.options, ())
+        self.assertSignonStateRemoved(request)
+
+    def test_oidc_load_tokens_options(self):
+        """Tokens are loaded from the auth provider and decoded."""
+        provider = SALSA_PROVIDER
+        request = self._make_request(session_options=["bind"])
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+
+        with self.mock_load_tokens(provider, response_token):
+            bound.load_tokens()
+
+        self.assertIsNotNone(bound.tokens)
+        self.assertIsNotNone(bound.id_token_claims)
+        self.assertEqual(bound.options, ["bind"])
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_state_not_in_session(self):
         """Callback state argument must match session."""
@@ -274,12 +309,31 @@ class SignonProviders(TestCase):
             providers.OIDCValidationError,
             msg=r"expected state not found in session",
         ):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
+
+    def test_oidc_load_options_not_in_session(self):
+        """Callback options argument must be in session."""
+        # Mock provider
+        provider = SALSA_PROVIDER
+        request = self._make_request(session_options=None)
+        bound = provider.bind(request)
+        response_token = self._make_response_token(provider)
+
+        with self.assertRaises(
+            providers.OIDCValidationError,
+            msg="options not found in session",
+        ):
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
+
+        self.assertIsNone(bound.tokens)
+        self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_state_not_in_get(self):
         """Callback state argument must match session."""
@@ -293,12 +347,12 @@ class SignonProviders(TestCase):
             providers.OIDCValidationError,
             msg=r"state not found in remote response",
         ):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_wrong_state(self):
         """Callback state argument must match session."""
@@ -311,12 +365,12 @@ class SignonProviders(TestCase):
         with self.assertRaises(
             providers.OIDCValidationError, msg=r"Request state mismatch"
         ):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_expired_token(self):
         """An expired token is rejeced."""
@@ -327,12 +381,12 @@ class SignonProviders(TestCase):
         response_token = self._make_response_token(provider)
 
         with self.assertRaises(jwt.JWTExpired):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token, time=123556):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token, time=123556):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_tokens_wrong_keys(self):
         """Remote tokens need to be signed with the right keys."""
@@ -345,12 +399,12 @@ class SignonProviders(TestCase):
         response_token = self._make_response_token(provider, key=wrong_key)
 
         with self.assertRaises(jwt.JWTMissingKey):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_tokens_wrong_issuer(self):
         """Remote tokens need to have the right issuer claim."""
@@ -363,12 +417,12 @@ class SignonProviders(TestCase):
         with self.assertRaises(
             providers.OIDCValidationError, msg=r"Issuer mismatch"
         ):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_tokens_wrong_audience(self):
         """Remote tokens need to have the right audience claim."""
@@ -381,12 +435,12 @@ class SignonProviders(TestCase):
         with self.assertRaises(
             providers.OIDCValidationError, msg=r"Audience mismatch"
         ):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)
 
     def test_oidc_load_tokens_corrupted(self):
         """A remote tokens that is corrupted is detected."""
@@ -398,9 +452,9 @@ class SignonProviders(TestCase):
         response_token = response_token[:4] + '0' + response_token[5:]
 
         with self.assertRaises(jws.InvalidJWSObject):
-            with self.mock_load_keyset(provider):
-                with self.mock_fetch_token(response_token):
-                    bound.load_tokens()
+            with self.mock_load_tokens(provider, response_token):
+                bound.load_tokens()
 
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
+        self.assertSignonStateRemoved(request)

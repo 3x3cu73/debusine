@@ -33,7 +33,7 @@ Example::
 
 import functools
 import json
-from typing import Optional, Sequence, TYPE_CHECKING, Type, Union
+from typing import Any, Optional, Sequence, TYPE_CHECKING, Type, Union
 
 from django.utils.crypto import constant_time_compare
 
@@ -142,11 +142,11 @@ class Provider:
 class OIDCValidationError(Exception):
     """Exception raised when OIDC authentication fails validation."""
 
-    pass
-
 
 class BoundOIDCProvider(BoundProvider):
     """Bound version of the OpenID Connect provider."""
+
+    provider: "OIDCProvider"
 
     def __init__(self, *args, **kwargs):
         """Construct a BoundProvider for OpenID Connect."""
@@ -165,12 +165,16 @@ class BoundOIDCProvider(BoundProvider):
             ),
         )
         self.tokens = None
-        self.id_token_claims = None
+        self.id_token_claims: Optional[dict[str, Any]] = None
+        self.options: Optional[Sequence[str]] = None
 
-    def get_authorization_url(self) -> str:
+    def get_authorization_url(self, *options: str) -> str:
         """Return an authorization URL for this provider."""
         url, state = self.oauth.authorization_url(self.provider.url_authorize)
-        self.request.session["signon_state"] = state
+        self.request.session[f"signon_state_{self.provider.name}"] = state
+        self.request.session[
+            f"signon_state_{self.provider.name}_options"
+        ] = options
         return url
 
     @functools.cached_property
@@ -195,13 +199,27 @@ class BoundOIDCProvider(BoundProvider):
         return jwcrypto.jwk.JWKSet.from_json(key_response.text)
 
     def load_tokens(self):
-        """Fetch and validate access_token and id_token from OIDC provider."""
+        """
+        Fetch and validate access_token and id_token from OIDC provider.
+
+        Return the list of options previously set in get_authorization_url.
+        """
         import jwcrypto.jwt
 
-        expected_state = self.request.session.get("signon_state")
+        expected_state = self.request.session.pop(
+            f"signon_state_{self.provider.name}", None
+        )
+        options = self.request.session.pop(
+            f"signon_state_{self.provider.name}_options", None
+        )
+
         if expected_state is None:
             raise OIDCValidationError(
                 "Request state mismatch: expected state not found in session"
+            )
+        if options is None:
+            raise OIDCValidationError(
+                "Request state mismatch: options not found in session"
             )
 
         remote_state = self.request.GET.get("state")
@@ -271,6 +289,7 @@ class BoundOIDCProvider(BoundProvider):
 
         self.tokens = tokens
         self.id_token_claims = id_token_claims
+        self.options = options
 
 
 class OIDCProvider(Provider):

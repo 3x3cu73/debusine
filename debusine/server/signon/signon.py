@@ -27,6 +27,7 @@ import django.http
 from django.conf import settings
 from django.contrib import auth
 from django.contrib.auth import load_backend
+from django.core.exceptions import PermissionDenied
 
 from debusine.db.models import Identity
 
@@ -78,7 +79,7 @@ class Signon:
         for provider in self.providers:
             bound = provider.bind(self.request)
             bound.logout()
-        self.update_authentication()
+        self._remove_invalid_signon_user()
 
     def _compute_identities(self) -> dict[str, Identity]:
         """
@@ -105,71 +106,17 @@ class Signon:
 
         return identities
 
-    def update_authentication(self):
-        """
-        Update authentication status and request.user.
-
-        This instantiates `request.signon.identities` from the session, and
-        updates request.user according to currently active identities.
-
-        Call this method whenever identities get activated or deactivated.
-        """
-        # Refresh the instantiated identities
-        self.identities = self._compute_identities()
-
-        # If no identity is logged in, remove any existing authenticated
-        # signon user and stop processing
-        if not self.identities:
-            log.debug("no identities found")
-            if self.request.user.is_authenticated:
-                self._remove_invalid_signon_user()
-            return
-
-        # Infer a user from the active identities
-        user = self._find_bound_user()
-        log.debug("inferred user: %s", user)
-
-        # If we cannot map active identities to a user, then remove any
-        # existing user that was authenticated by us
-        if user is None and self.request.user.is_authenticated:
-            log.debug(
-                "existing user %s but no valid user from remote identities",
-                user,
-            )
-            self._remove_invalid_signon_user()
-
-        # If the inferred user does not match the current user, and the current
-        # user was authenticated by us, log them out
-        if (
-            user is not None
-            and self.request.user.is_authenticated
-            and self.request.user.pk != user.pk
-        ):
-            log.debug(
-                "inferred user %s not matching existing user %s",
-                user,
-                self.request.user,
-            )
-            self._remove_invalid_signon_user()
-
-        # If we have active identities that are consistently bound to the same
-        # user (ignoring the unbound ones), then we can proceed to log in that
-        # user
-        if user is not None and not self.request.user.is_authenticated:
-            log.debug("logging in user %s", user)
-            auth.login(
-                self.request,
-                user,
-                backend="debusine.server.signon.auth.SignonAuthBackend",
-            )
-
-        if (
-            user is None
-            and not self.request.user.is_authenticated
-            and getattr(settings, "SIGNON_AUTO_CREATE_USER", False)
-            and all(ident.user is None for ident in self.identities.values())
-        ):
-            if (user := self._auto_create_user()) is not None:
+    def activate_identity(self, identity: Identity, *options: str):
+        """Activate the given identity and update authentication accordingly."""
+        if self.request.user.is_authenticated:
+            if "bind" not in options:
+                raise PermissionDenied("user is already logged in")
+            # Bind the current user to the identity
+            log.info("%s: auto associated to %s", self.request.user, identity)
+            identity.user = self.request.user
+            identity.save()
+        elif identity.user is None:
+            if (user := self._auto_create_user(identity)) is not None:
                 log.debug("logging in autocreated user %s", user)
                 self.request.user = user
                 auth.login(
@@ -177,13 +124,15 @@ class Signon:
                     user,
                     backend="debusine.server.signon.auth.SignonAuthBackend",
                 )
+        else:
+            log.debug("logging in user %s", identity.user)
+            auth.login(
+                self.request,
+                identity.user,
+                backend="debusine.server.signon.auth.SignonAuthBackend",
+            )
 
-        # If we have a valid user, auto_bind all valid identities to it
-        if self.request.user.is_authenticated and getattr(
-            settings, "SIGNON_AUTO_BIND", False
-        ):
-            log.debug("performing auto bind")
-            self._auto_bind()
+        self.request.session[f"signon_identity_{identity.issuer}"] = identity.pk
 
     def _remove_invalid_signon_user(self):
         """
@@ -205,85 +154,17 @@ class Signon:
             if isinstance(stored_backend, SignonAuthBackend):
                 auth.logout(self.request)
 
-    def _find_bound_user(self):
-        """
-        Check if active identities are consistently bound to a user.
-
-        If request.signon.identities has some bound identities, return the
-        user bound to them.
-
-        Return None if there are identities bound to different people.
-        """
-        user = None
-        for identity in self.identities.values():
-            # Skip unbound identities
-            if identity.user_id is None:
-                continue
-
-            # Make sure that all the bound identities point at the same user
-            if user is None:
-                user = identity.user
-            elif user.pk != identity.user_id:
-                log.error(
-                    "Conflicting user mapping:"
-                    " identities (%s) map to at least %s and %s",
-                    ", ".join(str(x) for x in self.identities.values()),
-                    user,
-                    identity.user,
-                )
-                return None
-
-        if user is None or not user.is_active:
-            return None
-
-        return user
-
-    def _auto_create_user(self) -> Optional["AbstractUser"]:
-        """
-        Create a user model from active identities.
-
-        Automatically create a user from the first active identity, and bind
-        the other active identities to it.
-
-        This assumes that request.signon.identities contains at least one
-        active identity, and that all active identities are unbound
-        """
-        # User = auth.get_user_model()
-        user: Optional[AbstractUser] = None
-
-        # Scan identities looking for one from which a valid user can be
-        # instantiated
-        for identity in self.identities.values():
-            user = self._get_or_create_user_from_identity(identity)
-            if user is not None:
-                log.info("%s: auto created from identity %s", user, identity)
-                break
-
-        # Stop here if no user could be created
+    def _auto_create_user(self, identity: Identity) -> Optional["AbstractUser"]:
+        """Create a user model from the given identity, and bind it to it."""
+        user = self._get_or_create_user_from_identity(identity)
         if user is None:
             return None
 
-        # Associate the new user to all active identities
-        # TODO: discuss this behaviour as part of #201
-        for identity in self.identities.values():
-            identity.user = user
-            log.info("%s: auto bound to identity %s", user, identity)
-            identity.save()
-
+        log.info("%s: auto created from identity %s", user, identity)
+        identity.user = user
+        log.info("%s: auto bound to identity %s", user, identity)
+        identity.save()
         return user
-
-    def _auto_bind(self):
-        """Auto bind unbound identities to the user currently logged in."""
-        for identity in self.identities.values():
-            if (
-                identity.user is not None
-                and identity.user.pk == self.request.user.pk
-            ):
-                continue
-
-            log.info("%s: auto associated to %s", self.request.user, identity)
-            identity.user = self.request.user
-            identity.save()
 
     @staticmethod
     def _get_or_create_user_from_identity(

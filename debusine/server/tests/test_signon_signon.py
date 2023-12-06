@@ -10,10 +10,14 @@
 
 """Test of the backend for signon authentication using external providers."""
 
+
+from typing import Any, Optional
+
 import django.contrib.sessions.backends.base
 from django.contrib import auth
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory, TestCase, override_settings
 
 from debusine.db.models import Identity
@@ -34,15 +38,13 @@ class MockSession(django.contrib.sessions.backends.base.SessionBase):
 
     def create(self):
         """Mock SessionBase API endpoint."""
-        pass
 
     # def save(self):
     #     """Mock SessionBase API endpoint."""
     #     pass
 
-    def delete(self):
+    def delete(self, *args):
         """Mock SessionBase API endpoint."""
-        pass
 
     # def load(self):
     #     """Mock SessionBase API endpoint."""
@@ -82,10 +84,10 @@ class TestAuthentication(TestCase):
                 # assertNoLogs
                 if len(self.watcher.records) > 0:
                     self._raiseFailure(
-                        "Unexpected logs found: {!r}".format(
-                            self.watcher.output
-                        )
+                        f"Unexpected logs found: {self.watcher.output!r}"
                     )
+
+                return None
 
         def assertNoLogs(self, logger=None, level=None):
             """Polyfill assertNoLogs for older pythons."""
@@ -100,26 +102,25 @@ class TestAuthentication(TestCase):
         self.request.user = AnonymousUser()
         self.request.signon = Signon(self.request)
 
-    def _signon(self, *args: Identity):
-        """
-        Perform signon with external identities defined by kwargs.
-
-        kwargs maps provider names to Identity objects that will be mocked as
-        authenticated by external providers
-        """
-        for name in list(self.request.session.keys()):
-            if name.startswith("signon_identity_"):
-                del self.request.session[name]
-
-        for identity in args:
-            self.request.session[
-                f"signon_identity_{identity.issuer}"
-            ] = identity.pk
-        self.request.signon.update_authentication()
+    def _make_identity(
+        self,
+        user=None,
+        issuer: str = "salsa",
+        claims: Optional[dict[str, Any]] = None,
+    ):
+        """Create a test identity."""
+        subject = f"{issuer}@debian.org"
+        if claims is None:
+            claims = {}
+        return Identity.objects.create(
+            user=user,
+            issuer=issuer,
+            subject=subject,
+            claims=claims,
+        )
 
     def test_no_active_identities(self):
         """No active external identities leave request unauthenticated."""
-        self._signon()
         self.assertEqual(self.request.signon.identities, {})
         self.assertFalse(self.request.user.is_authenticated)
 
@@ -130,45 +131,65 @@ class TestAuthentication(TestCase):
         self.assertEqual(status[1][0].name, "salsa")
         self.assertIsNone(status[1][1])
 
-    def test_one_active_unbound_identity(self):
-        """One active but unbound identity leave request unauthenticated."""
-        identity = Identity.objects.create(
-            issuer="debsso",
-            subject="user@debian.org",
+    def test_one_active_unbound_identity_autocreates(self):
+        """One active but unbound identity tries to autocreate a user."""
+        identity = self._make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": True,
+            }
         )
-        with self.assertNoLogs("debusine.server.signon"):
-            self._signon(identity)
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(identity)
 
         self.assertEqual(
             self.request.signon.identities,
             {
-                "debsso": identity,
+                "salsa": identity,
             },
         )
-        self.assertFalse(self.request.user.is_authenticated)
+        self.assertIs(self.request.user.is_authenticated, True)
+
+        identity.refresh_from_db()
+        self.assertIsNotNone(identity.user)
+        user = identity.user
+
+        # FIXME: use assertQuerySetEqual from Django 4.2
+        self.assertQuerysetEqual(user.identities.all(), [identity])
+        self.assertEqual(user.username, "test@example.org")
+        self.assertEqual(user.email, "test@example.org")
+        self.assertEqual(user.first_name, "Test")
+        self.assertEqual(user.last_name, "User")
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.server.signon:"
+                f"{user}: auto created from identity {identity}",
+                "INFO:debusine.server.signon:"
+                f"{user}: auto bound to identity {identity}",
+            ],
+        )
 
         status = list(self.request.signon.status())
         self.assertEqual(len(status), 2)
         self.assertEqual(status[0][0].name, "debsso")
-        self.assertEqual(status[0][1], identity)
+        self.assertIsNone(status[0][1])
         self.assertEqual(status[1][0].name, "salsa")
-        self.assertIsNone(status[1][1])
+        self.assertEqual(status[1][1], identity)
 
-    def test_one_active_bound_identity(self):
+    def test_one_active_bound_identity_logs_in(self):
         """One active bound identity is enough to authenticate."""
         user = get_user_model().objects.create_user("test")
-        identity = Identity.objects.create(
-            user=user,
-            issuer="debsso",
-            subject="user@debian.org",
-        )
+        identity = self._make_identity(user=user)
         with self.assertNoLogs("debusine.server.signon"):
-            self._signon(identity)
+            self.request.signon.activate_identity(identity)
 
         self.assertEqual(
             self.request.signon.identities,
             {
-                "debsso": identity,
+                "salsa": identity,
             },
         )
         self.assertEqual(self.request.user, user)
@@ -179,10 +200,88 @@ class TestAuthentication(TestCase):
             SignonAuthBackend,
         )
 
+    def test_add_aligned_bound_identity(self):
+        """Adding a bound matching identity raises PermissionDenied."""
+        # Multiple active bound identities pointing to the same user
+        # authenticate successfully
+        user = get_user_model().objects.create_user(
+            "test", email="test@example.org"
+        )
+        ident1 = self._make_identity(user=user, issuer="debsso")
+        ident2 = self._make_identity(user=user, issuer="salsa")
+
+        with self.assertNoLogs("debusine.server.signon"):
+            self.request.signon.activate_identity(ident1)
+
+        self.assertEqual(self.request.signon.identities, {"debsso": ident1})
+        self.assertEqual(self.request.user, user)
+
+        with self.assertRaises(PermissionDenied):
+            self.request.signon.activate_identity(ident2)
+
+        self.assertEqual(
+            self.request.signon.identities,
+            {
+                "debsso": ident1,
+            },
+        )
+        self.assertEqual(self.request.user, user)
+
+    def test_add_unbound_identity(self):
+        """Adding an unbound identity raises PermissionDenied."""
+        user = get_user_model().objects.create_user("test")
+        ident1 = self._make_identity(user=user, issuer="debsso")
+        ident2 = self._make_identity(issuer="salsa")
+        with self.assertNoLogs("debusine.server.signon"):
+            self.request.signon.activate_identity(ident1)
+
+        self.assertEqual(self.request.signon.identities, {"debsso": ident1})
+        self.assertEqual(self.request.user, user)
+
+        with self.assertRaises(PermissionDenied):
+            self.request.signon.activate_identity(ident2)
+
+        self.assertEqual(self.request.signon.identities, {"debsso": ident1})
+        self.assertIs(self.request.user.is_authenticated, True)
+        self.assertEqual(self.request.user, user)
+
+        ident1.refresh_from_db()
+        self.assertEqual(ident1.user, user)
+        ident2.refresh_from_db()
+        self.assertIsNone(ident2.user)
+
+    def test_add_conflicting_bound_identity(self):
+        """Adding a bound conflicting identity raises PermissionDenied."""
+        user1 = get_user_model().objects.create_user(
+            "test1", email="test1@example.org"
+        )
+        user2 = get_user_model().objects.create_user(
+            "test2", email="test2@example.org"
+        )
+        ident1 = self._make_identity(user=user1, issuer="debsso")
+        ident2 = self._make_identity(user=user2, issuer="salsa")
+        with self.assertNoLogs("debusine.server.signon"):
+            self.request.signon.activate_identity(ident1)
+
+        self.assertEqual(self.request.signon.identities, {"debsso": ident1})
+        self.assertEqual(self.request.user, user1)
+
+        with self.assertRaises(PermissionDenied):
+            self.request.signon.activate_identity(ident2)
+
+        self.assertEqual(self.request.signon.identities, {"debsso": ident1})
+        self.assertIs(self.request.user.is_authenticated, True)
+        self.assertEqual(self.request.user, user1)
+
+        ident1.refresh_from_db()
+        self.assertEqual(ident1.user, user1)
+        ident2.refresh_from_db()
+        self.assertEqual(ident2.user, user2)
+
     def test_one_active_missing_identity(self):
-        """One active identity not present in the DB is deactivated."""
+        """One identity present in session but not the DB is removed."""
         self.request.session["signon_identity_salsa"] = 1
-        self.request.signon.update_authentication()
+        self.request.signon._compute_identities()
 
         self.assertEqual(self.request.signon.identities, {})
         self.assertFalse(self.request.user.is_authenticated)
@@ -196,20 +295,70 @@ class TestAuthentication(TestCase):
         self.assertEqual(status[1][0].name, "salsa")
         self.assertIsNone(status[1][1])
 
-    def test_bound_and_unbound_identities(self):
-        """One active bound identity and one active unbound, do authenticate."""
+    def test_bind_intention_succeeds(self):
+        """Bind intention binds to current user."""
         user = get_user_model().objects.create_user("test")
-        ident1 = Identity.objects.create(
-            user=user,
-            issuer="debsso",
-            subject="user1@debian.org",
+        self.request.user = user
+
+        ident = self._make_identity()
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(ident, "bind")
+
+        self.assertEqual(self.request.signon.identities, {"salsa": ident})
+        self.assertEqual(self.request.user, user)
+
+        ident.refresh_from_db()
+        self.assertEqual(ident.user, user)
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.server.signon:"
+                f"{user}: auto associated to {ident}"
+            ],
         )
-        ident2 = Identity.objects.create(
-            issuer="salsa",
-            subject="user2@debian.org",
+
+    def test_bind_intention_succeeds_other_backend(self):
+        """Bind intention binds to current user from a different backend."""
+        user = get_user_model().objects.create_user("test")
+
+        # Simulate a valid existing login from a different auth backend
+        self.request.user = user
+        self.request.session[
+            auth.BACKEND_SESSION_KEY
+        ] = "django.contrib.auth.backends.ModelBackend"
+
+        ident = self._make_identity()
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(ident, "bind")
+
+        self.assertEqual(self.request.signon.identities, {"salsa": ident})
+        self.assertEqual(self.request.user, user)
+
+        ident.refresh_from_db()
+        self.assertEqual(ident.user, user)
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.server.signon:"
+                f"{user}: auto associated to {ident}",
+            ],
         )
+
+        ident.refresh_from_db()
+        self.assertEqual(ident.user, user)
+
+    def test_add_unbound_identities_binds(self):
+        """One active bound identity and one unbound, when binding, binds."""
+        user = get_user_model().objects.create_user("test")
+        ident1 = self._make_identity(user=user, issuer="debsso")
         with self.assertNoLogs("debusine.server.signon"):
-            self._signon(ident1, ident2)
+            self.request.signon.activate_identity(ident1)
+
+        ident2 = self._make_identity(issuer="salsa")
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(ident2, "bind")
 
         self.assertEqual(
             self.request.signon.identities,
@@ -220,21 +369,64 @@ class TestAuthentication(TestCase):
         )
         self.assertEqual(self.request.user, user)
 
-        # SIGNON_AUTO_BIND is False, so ident2 is still unbound
+        ident1.refresh_from_db()
+        self.assertEqual(ident1.user, user)
         ident2.refresh_from_db()
-        self.assertIsNone(ident2.user)
+        self.assertEqual(ident2.user, user)
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.server.signon:"
+                f"{user}: auto associated to {ident2}",
+            ],
+        )
+
+    def test_conflicting_bound_identities_bind(self):
+        """Binding a second previously bound identity, rebinds."""
+        user1 = get_user_model().objects.create_user(
+            "test1", email="test1@example.org"
+        )
+        ident1 = self._make_identity(user=user1, issuer="debsso")
+        with self.assertNoLogs("debusine.server.signon"):
+            self.request.signon.activate_identity(ident1)
+
+        user2 = get_user_model().objects.create_user(
+            "test2", email="test2@example.org"
+        )
+        ident2 = self._make_identity(user=user2, issuer="salsa")
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(ident2, "bind")
+
+        self.assertEqual(
+            self.request.signon.identities,
+            {
+                "debsso": ident1,
+                "salsa": ident2,
+            },
+        )
+        self.assertEqual(self.request.user, user1)
+
+        ident1.refresh_from_db()
+        self.assertEqual(ident1.user, user1)
+        ident2.refresh_from_db()
+        self.assertEqual(ident2.user, user1)
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.server.signon:"
+                f"{user1}: auto associated to {ident2}",
+            ],
+        )
 
     def test_logout_identities_logs_our_user_out(self):
         """logout_identities() deactivates identities."""
         # Log in using an external identity
         user = get_user_model().objects.create_user("test")
-        ident1 = Identity.objects.create(
-            user=user,
-            issuer="debsso",
-            subject="user1@debian.org",
-        )
+        ident1 = self._make_identity(user=user)
         with self.assertNoLogs("debusine.server.signon"):
-            self._signon(ident1)
+            self.request.signon.activate_identity(ident1)
         self.assertEqual(self.request.user, user)
 
         # Log out identities
@@ -255,13 +447,9 @@ class TestAuthentication(TestCase):
         ] = "django.contrib.auth.backends.ModelBackend"
 
         # Also activate an identity mapped to user
-        ident1 = Identity.objects.create(
-            user=user,
-            issuer="debsso",
-            subject="user1@debian.org",
-        )
-        with self.assertNoLogs("debusine.server.signon"):
-            self._signon(ident1)
+        ident1 = self._make_identity(user=user)
+        with self.assertLogs("debusine.server.signon"):
+            self.request.signon.activate_identity(ident1, "bind")
         self.assertEqual(self.request.user, user)
 
         # Log out identities
@@ -273,479 +461,18 @@ class TestAuthentication(TestCase):
         self.assertTrue(self.request.user.is_authenticated)
         self.assertEqual(self.request.user, user)
 
-    def test_conflicting_active_bound_identities(self):
-        """Two active identities bound to different users don't authenticate."""
-        # Multiple active bound identities pointing to different users cause
-        # failure to authenticate
-        user1 = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        user2 = get_user_model().objects.create_user(
-            "test2", email="test2@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user1,
-            issuer="debsso",
-            subject="user1@debian.org",
-        )
-        ident2 = Identity.objects.create(
-            user=user2,
-            issuer="salsa",
-            subject="user2@debian.org",
-        )
-        with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident1, ident2)
-
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "debsso": ident1,
-                "salsa": ident2,
-            },
-        )
-        self.assertFalse(self.request.user.is_authenticated)
-
-        self.assertEqual(
-            log.output,
-            [
-                "ERROR:debusine.server.signon:"
-                f"Conflicting user mapping: identities ({ident1}, {ident2})"
-                f" map to at least {user1} and {user2}"
-            ],
-        )
-
-    def test_aligned_active_bound_identities(self):
-        """Two active identities bound to same users do authenticate."""
-        # Multiple active bound identities pointing to the same user
-        # authenticate successfully
-        user = get_user_model().objects.create_user(
-            "test", email="test@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user,
-            issuer="debsso",
-            subject="user1@debian.org",
-        )
-        ident2 = Identity.objects.create(
-            user=user,
-            issuer="salsa",
-            subject="user2@debian.org",
-        )
-
-        with self.assertNoLogs("debusine.server.signon"):
-            self._signon(ident1, ident2)
-
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "debsso": ident1,
-                "salsa": ident2,
-            },
-        )
-        self.assertEqual(self.request.user, user)
-
-    def test_keep_internal_user_on_identity_misaligned(self):
-        """Conflict between the current internal user and a new external one."""
-        user1 = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        user2 = get_user_model().objects.create_user(
-            "test2", email="test2@example.org"
-        )
-        ident = Identity.objects.create(
-            user=user2,
-            issuer="debsso",
-            subject="test2@debian.org",
-        )
-
-        # Simulate a valid existing login from a different auth backend
-        self.request.user = user1
-        self.request.session[
-            auth.BACKEND_SESSION_KEY
-        ] = "django.contrib.auth.backends.ModelBackend"
-
-        # Now activate a conflicting identity
-        self.request.session[f"signon_identity_{ident.issuer}"] = ident.pk
-        self.request.signon.update_authentication()
-
-        # The previous user is still logged in
-        self.assertTrue(self.request.user.is_authenticated)
-        self.assertEqual(self.request.user, user1)
-
-        # The identity is still active
-        self.assertEqual(self.request.signon.identities, {"debsso": ident})
-
-    def test_remove_external_user_on_new_identity(self):
-        """Conflict between the current external user and a new one."""
-        # Log in with one identity
-        user1 = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user1,
-            issuer="debsso",
-            subject="test1@debian.org",
-        )
-        self._signon(ident1)
-        self.assertTrue(self.request.user.is_authenticated)
-        self.assertEqual(self.request.user, user1)
-
-        # The previous identity is deactivated, and a new conflicting identity
-        # is activated
-        user2 = get_user_model().objects.create_user(
-            "test2", email="test2@example.org"
-        )
-        ident2 = Identity.objects.create(
-            user=user2,
-            issuer="salsa",
-            subject="test2@debian.org",
-        )
-        self._signon(ident2)
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "salsa": ident2,
-            },
-        )
-
-        # The previous user is replaced
-        self.assertTrue(self.request.user.is_authenticated)
-        self.assertEqual(self.request.user, user2)
-
-    def test_remove_external_user_on_identity_conflict(self):
-        """Conflict between the current external user and a new one."""
-        # Log in with one identity
-        user1 = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user1,
-            issuer="debsso",
-            subject="test1@debian.org",
-        )
-        self._signon(ident1)
-        self.assertTrue(self.request.user.is_authenticated)
-        self.assertEqual(self.request.user, user1)
-
-        # A new conflicting identity is activated
-        user2 = get_user_model().objects.create_user(
-            "test2", email="test2@example.org"
-        )
-        ident2 = Identity.objects.create(
-            user=user2,
-            issuer="salsa",
-            subject="test2@debian.org",
-        )
-        self._signon(ident1, ident2)
-
-        # The conflict cannot be resolved, and the user is logged out
-        self.assertFalse(self.request.user.is_authenticated)
-
-        # Both identities are still active
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "debsso": ident1,
-                "salsa": ident2,
-            },
-        )
-
-    def test_auth_fails_on_identity_conflict(self):
-        """Conflict between the current external user and a new one."""
-        # Log in with one identity
-        user1 = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user1,
-            issuer="debsso",
-            subject="test1@debian.org",
-        )
-
-        # A new conflicting identity is activated
-        user2 = get_user_model().objects.create_user(
-            "test2", email="test2@example.org"
-        )
-        ident2 = Identity.objects.create(
-            user=user2,
-            issuer="salsa",
-            subject="test2@debian.org",
-        )
-
-        self._signon(ident1, ident2)
-
-        # No user has been logged in
-        self.assertFalse(self.request.user.is_authenticated)
-
-        # Both identities are still active
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "debsso": ident1,
-                "salsa": ident2,
-            },
-        )
-
-    def test_remove_user_on_identity_deactivated(self):
-        """If the external identity is logged out, user is logged out."""
-        user = get_user_model().objects.create_user(
-            "test", email="test@example.org"
-        )
-        ident = Identity.objects.create(
-            user=user,
-            issuer="debsso",
-            subject="user@debian.org",
-        )
-
-        # Authenticate successfully with one active identity
-        with self.assertNoLogs("debusine.server.signon"):
-            self._signon(ident)
-
-        self.assertTrue(self.request.user.is_authenticated)
-        self.assertEqual(self.request.signon.identities, {"debsso": ident})
-
-        # That identity is somehow logged out
-        with self.assertNoLogs("debusine.server.signon"):
-            self._signon()
-
-        # The debusine user is now also logged out
-        self.assertFalse(self.request.user.is_authenticated)
-
-    def test_remove_user_on_identity_conflict(self):
-        """Logging into a second conflicting external ident logs user out."""
-        user1 = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        user2 = get_user_model().objects.create_user(
-            "test2", email="test2@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user1,
-            issuer="debsso",
-            subject="user1@debian.org",
-        )
-        ident2 = Identity.objects.create(
-            user=user2,
-            issuer="salsa",
-            subject="user2@debian.org",
-        )
-
-        # We were authenticated as one user
-        self.request.user = user1
-
-        # Add a conflicting external identity provider: the conflict should log
-        # us out
-        with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident1, ident2)
-
-        self.assertFalse(self.request.user.is_authenticated)
-
-        self.assertEqual(
-            log.output,
-            [
-                "ERROR:debusine.server.signon:"
-                f"Conflicting user mapping: identities ({ident1}, {ident2})"
-                f" map to at least {user1} and {user2}"
-            ],
-        )
-
-    @override_settings(SIGNON_AUTO_BIND=True)
-    def test_auto_bind(self):
-        """Auto bind an unbound identity if user is known."""
-        user = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        ident = Identity.objects.create(
-            issuer="debsso",
-            subject="user1@debian.org",
-        )
-
-        # Simulate a valid existing login from a different auth backend
-        self.request.user = user
-        self.request.session[
-            auth.BACKEND_SESSION_KEY
-        ] = "django.contrib.auth.backends.ModelBackend"
-
-        # Try to log in with the unbound identity
-        with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident)
-
-        self.assertEqual(self.request.user, user)
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "debsso": ident,
-            },
-        )
-
-        self.assertEqual(
-            log.output,
-            [
-                "INFO:debusine.server.signon:"
-                f"{user}: auto associated to {ident}",
-            ],
-        )
-
-        ident.refresh_from_db()
-        self.assertEqual(ident.user, user)
-
-    @override_settings(SIGNON_AUTO_BIND=True)
-    def test_auto_bind_some_are_bound(self):
-        """Auto bind leaves correctly bound identities alone."""
-        user = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user,
-            issuer="debsso",
-            subject="user1@debian.org",
-        )
-        ident2 = Identity.objects.create(
-            issuer="salsa",
-            subject="user2@debian.org",
-        )
-
-        # Simulate a valid existing login from a different auth backend
-        self.request.user = user
-        self.request.session[
-            auth.BACKEND_SESSION_KEY
-        ] = "django.contrib.auth.backends.ModelBackend"
-
-        # Try to log in with both identities
-        with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident1, ident2)
-
-        self.assertEqual(self.request.user, user)
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "debsso": ident1,
-                "salsa": ident2,
-            },
-        )
-
-        self.assertEqual(
-            log.output,
-            [
-                "INFO:debusine.server.signon:"
-                f"{user}: auto associated to {ident2}",
-            ],
-        )
-
-        ident1.refresh_from_db()
-        self.assertEqual(ident1.user, user)
-        ident2.refresh_from_db()
-        self.assertEqual(ident2.user, user)
-
-    @override_settings(SIGNON_AUTO_CREATE_USER=True)
-    def test_auto_create_user(self):
-        """Auto create and bind Django user for a new identity."""
-        ident = Identity.objects.create(
-            issuer="salsa",
-            subject="user@debian.org",
-            claims={
-                "name": "Test User",
-                "email": "test@example.org",
-                "email_verified": True,
-            },
-        )
-
-        with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident)
-
-        ident.refresh_from_db()
-        self.assertIsNotNone(ident.user)
-        user = ident.user
-
-        self.assertEqual(
-            log.output,
-            [
-                "INFO:debusine.server.signon:"
-                f"{user}: auto created from identity {ident}",
-                "INFO:debusine.server.signon:"
-                f"{user}: auto bound to identity {ident}",
-            ],
-        )
-
-        # FIXME: use assertQuerySetEqual from Django 4.2
-        self.assertQuerysetEqual(user.identities.all(), [ident])
-
-        self.assertEqual(user.username, "test@example.org")
-        self.assertEqual(user.email, "test@example.org")
-        self.assertEqual(user.first_name, "Test")
-        self.assertEqual(user.last_name, "User")
-
-    @override_settings(SIGNON_AUTO_CREATE_USER=True)
-    def test_auto_create_user_two_idents(self):
-        """Auto create and bind Django user for two new identities."""
-        ident1 = Identity.objects.create(
-            issuer="debsso",
-            subject="user1@debian.org",
-            claims={
-                "name": "Test User",
-                "email": "test1@example.org",
-                "email_verified": True,
-            },
-        )
-        ident2 = Identity.objects.create(
-            issuer="salsa",
-            subject="user2@debian.org",
-            claims={
-                "name": "Test User",
-                "email": "test2@example.org",
-                "email_verified": True,
-            },
-        )
-
-        with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident1, ident2)
-
-        # Both identities have been mapped to the same user
-        ident1.refresh_from_db()
-        self.assertIsNotNone(ident1.user)
-        user = ident1.user
-        ident2.refresh_from_db()
-        self.assertIsNotNone(ident2.user)
-        self.assertEqual(ident2.user, user)
-
-        # The user created matches the first identity in the provider list
-        self.assertEqual(
-            log.output,
-            [
-                "INFO:debusine.server.signon:"
-                f"{user}: auto created from identity {ident1}",
-                "INFO:debusine.server.signon:"
-                f"{user}: auto bound to identity {ident1}",
-                "INFO:debusine.server.signon:"
-                f"{user}: auto bound to identity {ident2}",
-            ],
-        )
-
-        # FIXME: use assertQuerySetEqual from Django 4.2
-        self.assertQuerysetEqual(
-            user.identities.all(), [ident1, ident2], ordered=False
-        )
-
-        self.assertEqual(user.username, "test1@example.org")
-        self.assertEqual(user.email, "test1@example.org")
-        self.assertEqual(user.first_name, "Test")
-        self.assertEqual(user.last_name, "User")
-
-    @override_settings(SIGNON_AUTO_CREATE_USER=True)
     def test_auto_create_user_fails(self):
         """Do not autocreate users with unverified emails."""
-        ident = Identity.objects.create(
-            issuer="salsa",
-            subject="user@debian.org",
+        ident = self._make_identity(
             claims={
                 "name": "Test User",
                 "email": "test@example.org",
                 "email_verified": False,
-            },
+            }
         )
 
         with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident)
+            self.request.signon.activate_identity(ident)
 
         ident.refresh_from_db()
         self.assertFalse(self.request.user.is_authenticated)
@@ -758,78 +485,3 @@ class TestAuthentication(TestCase):
                 f"identity {ident} does not have a verified email"
             ],
         )
-
-    @override_settings(
-        SIGNON_AUTO_CREATE_USER=True,
-        SIGNON_PROVIDERS=[
-            providers.Provider(name="debsso", label="sso.debian.org"),
-            providers.Provider(name="salsa", label="Salsa"),
-            providers.Provider(name="gitlab", label="Gitlab"),
-        ],
-    )
-    def test_auto_create_user_on_identity_conflict(self):
-        """Do not autocreate in case of identity conflict."""
-        # Recreate Signon to get the updated providers list
-        self.request.signon = Signon(self.request)
-
-        # Log in with one identity
-        user1 = get_user_model().objects.create_user(
-            "test1", email="test1@example.org"
-        )
-        ident1 = Identity.objects.create(
-            user=user1,
-            issuer="debsso",
-            subject="test1@debian.org",
-            claims={"email": "1@ex.org", "email_verified": True, "name": "Foo"},
-        )
-
-        # A new conflicting identity is activated
-        user2 = get_user_model().objects.create_user(
-            "test2", email="test2@example.org"
-        )
-        ident2 = Identity.objects.create(
-            user=user2,
-            issuer="salsa",
-            subject="test2@debian.org",
-            claims={"email": "2@ex.org", "email_verified": True, "name": "Bar"},
-        )
-
-        # Another identity, unbound
-        ident3 = Identity.objects.create(
-            issuer="gitlab",
-            subject="test3@debian.org",
-            claims={"email": "3@ex.org", "email_verified": True, "name": "Baz"},
-        )
-
-        with self.assertLogs("debusine.server.signon") as log:
-            self._signon(ident1, ident2, ident3)
-
-        self.assertEqual(
-            log.output,
-            [
-                "ERROR:debusine.server.signon:"
-                "Conflicting user mapping:"
-                f" identities ({ident1}, {ident2}, {ident3})"
-                f" map to at least {user1} and {user2}"
-            ],
-        )
-
-        # The previous user is replaced
-        self.assertFalse(self.request.user.is_authenticated)
-
-        # Both identities are still active
-        self.assertEqual(
-            self.request.signon.identities,
-            {
-                "debsso": ident1,
-                "salsa": ident2,
-                "gitlab": ident3,
-            },
-        )
-
-        ident1.refresh_from_db()
-        self.assertEqual(ident1.user, user1)
-        ident2.refresh_from_db()
-        self.assertEqual(ident2.user, user2)
-        ident3.refresh_from_db()
-        self.assertIsNone(ident3.user)

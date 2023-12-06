@@ -10,7 +10,10 @@
 """debusine Homepage URL Configuration."""
 from django.urls import path
 
-from debusine.server.signon.views import OIDCAuthenticationCallbackView
+from debusine.server.signon.views import (
+    BindIdentityView,
+    OIDCAuthenticationCallbackView,
+)
 from debusine.web.views import LoginView, LogoutView
 
 app_name = "accounts"
@@ -30,5 +33,10 @@ urlpatterns = [
         "accounts/oidc_callback/<name>/",
         OIDCAuthenticationCallbackView.as_view(),
         name="oidc_callback",
+    ),
+    path(
+        "accounts/bind_identity/<name>/",
+        BindIdentityView.as_view(),
+        name="bind_identity",
     ),
 ]

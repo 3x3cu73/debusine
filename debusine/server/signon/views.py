@@ -15,11 +15,11 @@ Login and logout hooks are implemented as mixing for the normal
 django.contrib.auth.LoginView/LogoutView.
 """
 
-from typing import Any
+from typing import Any, Sequence
 
 from django import http
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.shortcuts import redirect
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -42,6 +42,28 @@ class SignonLogoutMixin:
         return super().dispatch(request, *args, **kwargs)
 
 
+class BindIdentityView(View):
+    """
+    Bind an external identity to the current user.
+
+    This will initiate an external authentication, setting things up so that on
+    success the identity is bound to the current user
+    """
+
+    def get(self, request, *args, **kw):
+        """Check, setup, and redirect to the external identity provider."""
+        if not request.user.is_authenticated:
+            raise PermissionDenied
+
+        try:
+            provider = providers.get(self.kwargs["name"])
+        except ImproperlyConfigured:
+            raise PermissionDenied
+        bound_provider = provider.bind(request)
+        url = bound_provider.get_authorization_url("bind")
+        return redirect(url)
+
+
 class OIDCAuthenticationCallbackView(View):
     """
     Handle a callback from an external ODIC authentication provider.
@@ -52,11 +74,12 @@ class OIDCAuthenticationCallbackView(View):
 
     def _validate(
         self, request: http.HttpRequest
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
+    ) -> tuple[dict[str, Any], Sequence[str]]:
         """
         Validate the information from the remote OIDC provider.
 
-        :return: the claims dict and the user information dict
+        :return: the claims dict and the options passed to
+                 BoundProvider.get_authorization_url
         """
         name = self.kwargs["name"]
         try:
@@ -64,10 +87,10 @@ class OIDCAuthenticationCallbackView(View):
         except ImproperlyConfigured:
             raise http.Http404
 
-        provider = provider.bind(request)
-        provider.load_tokens()
+        bound_provider = provider.bind(request)
+        bound_provider.load_tokens()
 
-        return provider.id_token_claims
+        return bound_provider.id_token_claims, bound_provider.options
 
     def get(self, request, *args, **kw):
         """
@@ -79,7 +102,7 @@ class OIDCAuthenticationCallbackView(View):
         recompute authentication information with the new information.
         """
         name = self.kwargs["name"]
-        claims = self._validate(request)
+        claims, options = self._validate(request)
 
         try:
             identity = Identity.objects.get(issuer=name, subject=claims["sub"])
@@ -96,8 +119,7 @@ class OIDCAuthenticationCallbackView(View):
         identity.last_used = timezone.now()
         identity.save()
 
-        request.session[f"signon_identity_{name}"] = identity.pk
-        request.signon.update_authentication()
+        request.signon.activate_identity(identity, *options)
 
         return redirect(
             getattr(settings, "SIGNON_DEFAULT_REDIRECT", "homepage:homepage")
