@@ -162,8 +162,8 @@ class Signon:
 
         log.info("%s: auto created from identity %s", user, identity)
         identity.user = user
-        log.info("%s: auto bound to identity %s", user, identity)
         identity.save()
+        log.info("%s: auto bound to identity %s", user, identity)
         return user
 
     @staticmethod
