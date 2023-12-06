@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine-admin command to create tokens."""
+"""debusine-admin command to create users."""
 
 import secrets
 import string
