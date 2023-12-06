@@ -10,4 +10,6 @@
 """Views for debusine."""
 
 from .views import *  # noqa: F401, F403
-from .work_request_lintian import WorkRequestPlugin  # noqa: F401
+
+# Import LintianView explicitly to ensure that is registered
+from .lintian import LintianView  # noqa: F401, I100, I202

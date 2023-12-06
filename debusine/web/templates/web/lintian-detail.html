@@ -1,3 +1,37 @@
-Lintian detail
+{% extends "web/_base.html" %}
+{% block title %}Lintian task detail{% endblock %}
 
-{{ something }}
+{% block content %}
+    <h1>Lintian task detail</h1>
+    <p>
+        <a href="{% url "work_requests:detail" pk=work_request.pk %}?force_default=1">Generic view</a>
+    </p>
+    <ul>
+        <li>Result: {% include "web/_work_request-result.html" %}</li>
+        <li>Fail on: {{ fail_on_severity|default:"-" }}</li>
+        <li><a href="{{ lintian_txt_path }}">Lintian output</a></li>
+    </ul>
+
+    <h2>Request</h2>
+    <p><strong>TO DO</strong></p>
+    <p>Will list each artifact, with a link to the artifact and a list of files.</p>
+
+    <h2>Summary of tags</h2>
+    <p><strong>TO DO</strong></p>
+    <p>Will list the number of tags of each kind (information, warning, errors, etc.)</p>
+
+    <h2>Tags</h2>
+    {% for file, file_tags in tags.items %}
+        <h3>{{ file }}</h3>
+        {% for tag_name, tag_content in file_tags.items %}
+            <h4>{% include "web/_tag_severity.html" with tag=tag_name content=tag_content only %}
+                {{ tag_name }}</h4>
+            {% include "web/_tag_explanation.html" with tag_content=tag_content only %}
+            <ul>
+                {% for tag in tag_content.occurrences %}
+                    <li>{% include "web/_lintian_tag.html" with tag=tag only %}</li>
+                {% endfor %}
+            </ul>
+        {% endfor %}
+    {% endfor %}
+{% endblock %}

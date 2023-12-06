@@ -22,7 +22,9 @@ from rest_framework import status
 
 import yaml
 
+from debusine.artifacts import LintianArtifact
 from debusine.db.models import Artifact, WorkRequest, Workspace
+from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
 from debusine.web.tests.views.test_views import (
     _date_format,
@@ -31,8 +33,11 @@ from debusine.web.tests.views.test_views import (
     _html_work_request_status,
     _sort_table_handle,
 )
-from debusine.web.views.work_request import WorkRequestListView
-from debusine.web.views.work_request_lintian import LintianView
+from debusine.web.views.lintian import LintianView
+from debusine.web.views.work_request import (
+    WorkRequestDetailView,
+    WorkRequestListView,
+)
 
 
 class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
@@ -153,6 +158,8 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         self.work_request.task_name = "lintian"
         self.work_request.save()
 
+        self._create_lintian_source_artifact(self.work_request)
+
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
@@ -165,6 +172,48 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             response.context_data,
             LintianView().get_context_data(self.work_request),
         )
+
+    def _create_lintian_source_artifact(
+        self, work_request: WorkRequest
+    ) -> Artifact:
+        artifact, _ = self.create_artifact(
+            paths=["hello.dsc", Lintian.CAPTURE_OUTPUT_FILENAME],
+            create_files=True,
+        )
+        artifact.category = LintianArtifact._category
+        artifact.created_by_work_request = self.work_request
+        artifact.data = {
+            "summary": {"package_filename": {"hello": "hello.dsc"}}
+        }
+        artifact.save()
+
+        work_request.artifact_set.add(artifact)
+
+        return artifact
+
+    def test_do_not_use_available_plugin_force_default(self):
+        """Request to detail with force_default=1: do not use plugin."""
+        self.work_request.task_name = "lintian"
+        self.work_request.save()
+
+        self._create_lintian_source_artifact(self.work_request)
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+            + "?force_default=1"
+        )
+
+        self.assertIn(
+            WorkRequestDetailView.default_template_name, response.template_name
+        )
+
+        with self.assertRaises(AssertionError):
+            # The context_data does not contain the specific Lintian
+            # work request plugin data
+            self.assertDictContainsSubset(
+                response.context_data,
+                LintianView().get_context_data(self.work_request),
+            )
 
 
 class WorkRequestListViewTests(TestHelpersMixin, TestCase):

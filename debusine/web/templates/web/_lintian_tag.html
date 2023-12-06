@@ -1,0 +1,5 @@
+{{ tag.note | default:'<span class="text-secondary">Lintian did not output a note for this tag</span>' }}
+
+{% if tag.pointer %}
+    <code>[{{ tag.pointer }}]</code>
+{% endif %}

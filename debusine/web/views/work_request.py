@@ -28,6 +28,9 @@ class WorkRequestDetailView(DetailView):
     context_object_name = "work_request"
     default_template_name = "web/work_request-detail.html"
 
+    def _default_view(self):
+        return self.request.GET.get("force_default", 0) == "1"
+
     def get_context_data(self, **kwargs):
         """
         Add context to the default DetailView context.
@@ -36,7 +39,9 @@ class WorkRequestDetailView(DetailView):
         """
         context = super().get_context_data(**kwargs)
 
-        if klass := WorkRequestPlugin.plugin_for(self.object.task_name):
+        if not self._default_view() and (
+            klass := WorkRequestPlugin.plugin_for(self.object.task_name)
+        ):
             return {**context, **klass().get_context_data(self.object)}
 
         context["artifacts"] = Artifact.objects.filter(
@@ -47,7 +52,9 @@ class WorkRequestDetailView(DetailView):
 
     def get_template_names(self):
         """Return the plugin's template_name or the default one."""
-        if klass := WorkRequestPlugin.plugin_for(self.object.task_name):
+        if not self._default_view() and (
+            klass := WorkRequestPlugin.plugin_for(self.object.task_name)
+        ):
             return klass.template_name
 
         return self.default_template_name

@@ -1,0 +1,292 @@
+# Copyright 2022 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for Lintian work request plugin."""
+import json
+import uuid
+from pathlib import Path
+
+from django.template.loader import get_template
+from django.test import TestCase
+from django.urls import reverse
+
+from debusine.artifacts import LintianArtifact, PackageBuildLog
+from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.tasks import Lintian
+from debusine.test import TestHelpersMixin
+from debusine.web.views.lintian import LintianView
+
+
+class LintianViewTests(TestHelpersMixin, TestCase):
+    """Tests for LintianView."""
+
+    def setUp(self):
+        """Set up common objects."""
+        self.fail_on_severity = "warning"
+
+        self.work_request: WorkRequest = self.create_work_request(
+            result=WorkRequest.Results.SUCCESS,
+            task_data={"fail_on_severity": self.fail_on_severity},
+            task_name="lintian",
+        )
+        self.package_name = "hello"
+
+        self.package_source_file = "hello_2.10-3.dsc"
+        self.package_binary_file_1 = "hello_2.10-3.deb"
+        self.package_binary_file_2 = "libhello_2.10-3.deb"
+        summary_binary_package = {
+            "summary": {
+                "package_filename": {
+                    "hello": self.package_binary_file_1,
+                    "libhello": self.package_binary_file_2,
+                }
+            }
+        }
+        self.binary_artifact, _ = self.create_artifact(
+            paths=["summary.json", "lintian.txt"], create_files=True
+        )
+        self.binary_artifact.category = LintianArtifact._category
+        self.binary_artifact.data = summary_binary_package
+        self.binary_artifact.created_by_work_request = self.work_request
+        self.binary_artifact.save()
+
+        summary_source_package = {
+            "summary": {"package_filename": {"hello": self.package_source_file}}
+        }
+        self.source_artifact, _ = self.create_artifact(
+            paths=["lintian.txt"],
+            create_files=True,
+        )
+        self.source_artifact.category = LintianArtifact._category
+        self.source_artifact.data = summary_source_package
+        self.source_artifact.created_by_work_request = self.work_request
+        self.source_artifact.save()
+
+        build_log_artifact, _ = self.create_artifact(
+            paths=["some-file.log"], create_files=True
+        )
+        build_log_artifact.category = PackageBuildLog._category
+        build_log_artifact.save()
+
+    def add_file_in_artifact(
+        self, artifact: Artifact, path: str, contents: bytes
+    ) -> None:
+        """
+        Add file in the artifact.
+
+        :param artifact: artifact that the file is added to
+        :param path: path in the artifact
+        :param contents: contents written into the file that is added in the
+          artifact
+        """
+        file_store = artifact.workspace.default_file_store.get_backend_object()
+        fileobj = self.create_file_in_store(file_store, contents)
+        FileInArtifact.objects.create(
+            artifact=artifact, path=path, file=fileobj
+        )
+
+    def create_analysis(self) -> Path:
+        """Create an analysis file with tags (without the summary)."""
+        contents = json.dumps(
+            {
+                "summary": {"package_filename": {"hello": "hello_2.10-3.dsc"}},
+                "tags": [
+                    {
+                        "severity": "pedantic",
+                        "package": "hello",
+                        "tag": "license-problem-gfdl-non-official-text",
+                        "explanation": "The given source file is licensed...",
+                        "comment": "",
+                        "note": "invariant part is: with no invariant...",
+                        "pointer": "debian/copyright",
+                    },
+                    {
+                        "severity": "pedantic",
+                        "package": "hello",
+                        "tag": "license-problem-gfdl-non-official-text",
+                        "explanation": "The given source file is licensed...",
+                        "comment": "",
+                        "note": "invariant part is: with no invariant...",
+                        "pointer": "doc/hello.info",
+                    },
+                    {
+                        "severity": "pedantic",
+                        "package": "hello",
+                        "tag": "some-other-tag",
+                        "explanation": "",
+                        "comment": "",
+                        "note": "some-other-tag note...",
+                        "pointer": "src/some-other-tag-file",
+                    },
+                ],
+            }
+        ).encode("utf-8")
+        return self.create_temporary_file(contents=contents)
+
+    def test_get_context_data(self):
+        """Test get_context_data() return the expected context data."""
+        lintian_txt_path = (
+            reverse(
+                "artifacts:detail",
+                kwargs={"artifact_id": self.binary_artifact.id},
+            )
+            + "lintian.txt"
+        )
+        lintian_view = LintianView()
+
+        context_data = lintian_view.get_context_data(self.work_request)
+
+        # Check tags in test_get_context_data_verify_tags()
+        context_data.pop("tags")
+
+        self.assertEqual(
+            context_data,
+            {
+                "result": self.work_request.result,
+                "source_package": self.package_source_file,
+                "binary_packages": sorted(
+                    [self.package_binary_file_1, self.package_binary_file_2]
+                ),
+                "lintian_txt_path": lintian_txt_path,
+                "fail_on_severity": self.fail_on_severity,
+            },
+        )
+
+    def test_get_context_data_verify_tags(self):
+        """Test get_context_data(): check "tags" and "tags_information"."""
+        self.add_file_in_artifact(
+            self.binary_artifact,
+            "analysis.json",
+            self.create_analysis().read_bytes(),
+        )
+        lintian_view = LintianView()
+
+        context_data = lintian_view.get_context_data(self.work_request)
+
+        expected = {
+            "hello_2.10-3.dsc": {
+                "license-problem-gfdl-non-official-text": {
+                    "explanation": "The given source file is licensed...",
+                    "severity": "pedantic",
+                    "occurrences": [
+                        {
+                            "pointer": "debian/copyright",
+                            "note": "invariant part is: with no invariant...",
+                            "comment": "",
+                        },
+                        {
+                            "pointer": "doc/hello.info",
+                            "note": "invariant part is: with no invariant...",
+                            "comment": "",
+                        },
+                    ],
+                },
+                "some-other-tag": {
+                    "explanation": "",
+                    "severity": "pedantic",
+                    "occurrences": [
+                        {
+                            "pointer": "src/some-other-tag-file",
+                            "note": "some-other-tag note...",
+                            "comment": "",
+                        }
+                    ],
+                },
+            }
+        }
+
+        actual = context_data["tags"]
+
+        uuid1 = actual["hello_2.10-3.dsc"][
+            "license-problem-gfdl-non-official-text"
+        ].pop("uuid")
+        self.assertIsInstance(uuid1, uuid.UUID)
+
+        uuid2 = actual["hello_2.10-3.dsc"]["some-other-tag"].pop("uuid")
+        self.assertIsInstance(uuid2, uuid.UUID)
+
+        self.assertEqual(context_data["tags"], expected)
+
+    def test_template_output(self):
+        """Generic output of the template."""
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        work_request_generic_path = (
+            reverse("work_requests:detail", kwargs={"pk": self.work_request.id})
+            + "?force_default=1"
+        )
+        self.assertContains(
+            response,
+            f'<a href="{work_request_generic_path}">Generic view</a>',
+            html=True,
+        )
+        result_output = get_template("web/_work_request-result.html").render(
+            {"result": self.work_request.result}
+        )
+        self.assertContains(response, f"Result: {result_output}", html=True)
+        self.assertContains(
+            response, f"Fail on: {self.fail_on_severity}", html=True
+        )
+
+        lintian_txt_path = (
+            reverse(
+                "artifacts:detail",
+                kwargs={"artifact_id": self.binary_artifact.id},
+            )
+            + "lintian.txt"
+        )
+        self.assertContains(
+            response,
+            f'<a href="{lintian_txt_path}">Lintian output</a>',
+            html=True,
+        )
+
+    def test_template_output_fail_on_is_dash(self):
+        """Template write "-" if fail_on is None."""
+        self.work_request.task_data["fail_on_severity"] = None
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertContains(response, "Fail on: -")
+
+    def test_find_source_file_raise_value_error(self):
+        """
+        Test _find_source_file raise ValueError if no .dsc file is found.
+
+        In normal debusine execution: this cannot happen because there must
+        be one artifact with one .dsc file.
+
+        LintianView._find_source_file() returning a .dsc file is exercised
+        by other tests.
+        """
+        with self.assertRaises(
+            ValueError, msg="artifacts do not contain a .dsc file"
+        ):
+            LintianView._find_source_file([])
+
+    def test_find_lintian_txt_url_path_no_artifacts(self):
+        """_find_lintian_txt_url_path() with no artifacts: raise ValueError."""
+        with self.assertRaises(
+            ValueError, msg=f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts"
+        ):
+            LintianView._find_lintian_txt_url_path([])
+
+    def test_find_lintian_txt_url_path_artifact_no_files(self):
+        """_find_lintian_txt_url_path(), artifact no files: raise ValueError."""
+        artifact, _ = self.create_artifact()
+
+        with self.assertRaises(
+            ValueError, msg=f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts"
+        ):
+            LintianView._find_lintian_txt_url_path([artifact])
