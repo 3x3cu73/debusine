@@ -86,14 +86,6 @@ class Sbuild(
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Optional[Path] = None
 
-        # Files that might appear in .changes that have been already
-        # uploaded.
-        # When the Upload is created: it contains .changes file and all the
-        # files listed in .changes excluding the files that were already
-        # uploaded. Add the files that might be in .changes and are uploaded in
-        # some other artifact other than Upload
-        self._packaged_files: set[Path] = set()
-
     @property
     def chroot_name(self) -> str:
         """Build name of required chroot."""
@@ -259,7 +251,7 @@ class Sbuild(
         )
 
         artifact_binary_upload = Upload.create(
-            changes_file=changes_path, exclude_files=self._packaged_files
+            changes_file=changes_path,
         )
         return self.debusine.upload_artifact(
             artifact_binary_upload,
@@ -273,10 +265,6 @@ class Sbuild(
         deb_paths = debusine.utils.find_files_suffixes(
             build_directory, suffixes
         )
-
-        # Add files in self._packaged_files. When creating the Upload these
-        # files will not be uploaded
-        self._packaged_files.update(deb_paths)
 
         return BinaryPackages.create(
             srcpkg_name=dsc["source"],

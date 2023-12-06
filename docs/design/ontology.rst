@@ -95,7 +95,7 @@ debusine native internal upload).
 * Files:
 
   * a ``.changes`` file
-  * ``.buildinfo`` files
+  * All files mentioned in the ``.changes`` file
 
 * Relationships:
 

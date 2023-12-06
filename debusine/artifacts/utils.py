@@ -19,7 +19,6 @@ def files_in_meta_file_match_files(
     metafile_extension: str,
     metafile_reader: Type[deb822.Deb822],
     files: dict[str, Path],
-    ignore_suffixes_metadata: Optional[tuple] = None,
 ):
     """
     Raise ValidationError if files in the metafile do not match files.
@@ -31,12 +30,7 @@ def files_in_meta_file_match_files(
     :param metafile_extension: for example, .dsc or .changes.
     :param metafile_reader: for example, deb822.Dsc or deb822.Changes.
     :param files: files in the artifact.
-    :param ignore_suffixes_metadata: ignore files both in the metadata file
-      and in files if they have any of the suffixes.
     """
-    if ignore_suffixes_metadata is None:
-        ignore_suffixes_metadata = tuple()
-
     metafile: Optional[Path] = None
 
     # Find the .dsc file. Is always available because a previous
@@ -59,26 +53,12 @@ def files_in_meta_file_match_files(
     )
     names_in_files = set(names_in_files)
 
-    if _remove_strings_ending(
-        names_in_files, ignore_suffixes_metadata
-    ) != _remove_strings_ending(files_in_metafile, ignore_suffixes_metadata):
+    if names_in_files != files_in_metafile:
         raise ValueError(
             f"Files in the package and listed in the {metafile_extension} "
-            f"must match (excluding {metafile_extension}). "
+            f"must match."
             f"Files: {sorted(files.keys())} "
             f"Listed in {metafile_extension}: {sorted(files_in_metafile)}"
         )
 
     return files
-
-
-def _remove_strings_ending(input_set: set[str], suffixes: tuple) -> set[str]:
-    """
-    Return input_set excluding all strings that end in any suffix in "suffixes".
-
-    :param input_set: set of strings to filter
-    :param suffixes: tuple of suffixes to exclude
-
-    :return: the filtered set of strings
-    """
-    return {x for x in input_set if not x.endswith(suffixes)}

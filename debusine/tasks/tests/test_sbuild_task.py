@@ -884,7 +884,6 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             call(
                 Upload.create(
                     changes_file=changes_file,
-                    exclude_files=self.task._packaged_files,
                 ),
                 workspace=workspace,
                 work_request=self.task.work_request,
@@ -1140,8 +1139,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """
         _create_binary_package_local_artifact(): return BinaryPackage.
 
-        Assert that return the expected BinaryPackages, and add the
-        files in self.task.packaged_files.
+        Assert that return the expected BinaryPackages.
         """
         build_directory = self.create_temporary_directory()
 
@@ -1166,5 +1164,3 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 files=[package_file],
             ),
         )
-
-        self.assertEqual(self.task._packaged_files, {package_file})

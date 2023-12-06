@@ -609,7 +609,6 @@ class UploadTests(TestHelpersMixin, TestCase):
             ".changes",
             deb822.Changes,
             files,
-            ignore_suffixes_metadata=(".deb", ".udeb"),
         )
 
 

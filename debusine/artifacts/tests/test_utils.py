@@ -38,36 +38,6 @@ class UtilsTests(TestHelpersMixin, TestCase):
             files,
         )
 
-    def test_files_in_meta_file_match_files_ignore_suffixes_metadata(
-        self,
-    ):
-        """
-        Files in files match files in .dsc: return files.
-
-        There is a file listed in the metadata (a .deb) that
-        is not in the files: this is ignored because the parameter
-        ignore_suffixes_metadata. Otherwise it would raise an error.
-        """
-        deb_file = self.create_temporary_file(suffix=".deb")
-
-        dsc_file = self.create_temporary_file(suffix=".dsc")
-
-        self.write_dsc_file(dsc_file, files=[deb_file])
-
-        files = {
-            dsc_file.name: dsc_file,
-        }
-
-        self.assertEqual(
-            utils.files_in_meta_file_match_files(
-                ".dsc",
-                deb822.Dsc,
-                files,
-                ignore_suffixes_metadata=(".deb", ".udeb"),
-            ),
-            files,
-        )
-
     def test_files_in_meta_file_extra_file_in_files_raise_value_error(self):
         """Files in files contain extra file (not listed in .dsc)."""
         file_1 = self.create_temporary_file(prefix="b")
@@ -86,8 +56,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
         files_listed_in_dsc = fr"'{file_2.name}'"
 
         expected_msg = (
-            fr"^Files in the package and listed in the \.dsc must match "
-            fr"\(excluding \.dsc\)\. "
+            fr"^Files in the package and listed in the \.dsc must match."
             fr"Files: \[{files_str}\] "
             fr"Listed in \.dsc: \[{files_listed_in_dsc}\]$"
         )
@@ -110,8 +79,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
         files_listed_in_dsc = fr"'{file_1.name}'"
 
         expected_msg = (
-            fr"^Files in the package and listed in the \.changes must match "
-            fr"\(excluding \.changes\)\. "
+            fr"^Files in the package and listed in the \.changes must match."
             fr"Files: \[{files_str}\] "
             fr"Listed in \.changes: \[{files_listed_in_dsc}\]$"
         )
