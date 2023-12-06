@@ -527,7 +527,7 @@ class BinaryPackages(LocalArtifact):
 class LintianArtifact(LocalArtifact):
     """LintianArtifact: encapsulate result of the Lintian run."""
 
-    _category = "debusine:lintian"
+    _category = "debian:lintian"
 
     @classmethod
     def create(cls, analysis: Path, lintian_output: Path) -> "LintianArtifact":

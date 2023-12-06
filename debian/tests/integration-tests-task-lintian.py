@@ -84,11 +84,11 @@ class IntegrationTaskLintianTests(
             "show-work-request", work_request_id
         )
 
-        debusine_lintian_artifacts = 0
+        debian_lintian_artifacts = 0
 
         for artifact in show_work_request["artifacts"]:
-            if artifact["category"] == "debusine:lintian":
-                debusine_lintian_artifacts += 1
+            if artifact["category"] == "debian:lintian":
+                debian_lintian_artifacts += 1
 
                 # Expected analysis.json and lintian.txt
                 self.assertCountEqual(
@@ -96,7 +96,7 @@ class IntegrationTaskLintianTests(
                 )
 
         # 3 artifacts: for source, binary_any, binary_all
-        self.assertEqual(debusine_lintian_artifacts, 3)
+        self.assertEqual(debian_lintian_artifacts, 3)
 
 
 if __name__ == '__main__':
