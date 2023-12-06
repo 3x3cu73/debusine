@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command manage_token."""
+"""Tests for the management command manage_user."""
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -19,10 +19,10 @@ from debusine.server.tests.commands import call_command
 
 
 class ManageUserCommandTests(TestCase):
-    """Tests for manage_token management command."""
+    """Tests for manage_user management command."""
 
     def setUp(self):
-        """Create a default Token."""
+        """Create a default User."""
         self.user = get_user_model().objects.create_user(
             username="bob", password="123456"
         )
