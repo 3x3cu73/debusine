@@ -157,12 +157,6 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         self._parsed: Optional[ParsedSummaryFile] = None
         self._autopkgtest_targets: list[Path] = []
 
-        # self._workspace is used when uploading artifacts.
-        # Currently it's set by fetch_input(), but it should be set
-        # by the Worker (and this be moved to Task)
-        # See #186
-        self._workspace: Optional[str] = None
-
     def configure(self, task_data):
         """Handle autopkgtest-specific configuration."""
         super().configure(task_data)
@@ -247,7 +241,6 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         artifact = self.fetch_artifact(
             data_input["source_artifact_id"], destination
         )
-        self._workspace = artifact.workspace
 
         for file_path, file_data in artifact.files.items():
             if file_path.endswith(".dsc"):
@@ -371,7 +364,7 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
 
         self.debusine.upload_artifact(
             autopkgtest_artifact,
-            workspace=self._workspace,
+            workspace=self.workspace,
             work_request=self.work_request,
         )
 

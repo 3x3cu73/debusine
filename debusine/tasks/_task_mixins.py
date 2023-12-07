@@ -175,11 +175,6 @@ class FetchExecUploadMixin:
         artifact_response = self.debusine.download_artifact(
             artifact_id, destination, tarball=False
         )
-        # TODO: remove self.workspace assignment. This Task
-        # workspace should be assigned by the Worker based on the
-        # workspace of the WorkRequest, not the downloaded
-        # artifacts workspace (issue #186)
-        self.workspace = artifact_response.workspace
         self._source_artifacts_ids.append(artifact_id)
         return artifact_response
 

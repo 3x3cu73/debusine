@@ -322,7 +322,7 @@ class TaskTests(TestHelpersMixin, TestCase):
         with self.task.open_debug_log_file("test.log") as file:
             file.write("log")
 
-        self.task._workspace = "System"
+        self.task.workspace = "System"
         self.task.work_request = 5
 
         if source_artifacts_ids is None:

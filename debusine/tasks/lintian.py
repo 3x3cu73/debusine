@@ -126,12 +126,6 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         # or .changes)
         self._lintian_targets: Optional[list[Path]] = None
 
-        # self._workspace is used when uploading artifacts.
-        # If Lintian.input is {source,binary}_artifact_id: self._workspace
-        # will be set to the workspace of the input artifact. If it's None:
-        # it is not sent to the server, the server assigns it dynamically.
-        self._workspace: Optional[str] = None
-
         # Used by _get_lintian_version() to cache the Lintian version
         self._lintian_version: Optional[str] = None
 
@@ -438,12 +432,10 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         data_input = self.data["input"]
 
         if (artifact_id := data_input.get("source_artifact_id")) is not None:
-            artifact = self.fetch_artifact(artifact_id, destination)
-            self._workspace = artifact.workspace  # remove when #186
+            self.fetch_artifact(artifact_id, destination)
 
         for artifact_id in data_input.get("binary_artifacts_ids", []):
-            artifact = self.fetch_artifact(artifact_id, destination)
-            self._workspace = artifact.workspace  # remove when #186
+            self.fetch_artifact(artifact_id, destination)
 
         return True
 
@@ -553,7 +545,7 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
 
             uploaded = self.debusine.upload_artifact(
                 lintian_artifact,
-                workspace=self._workspace,
+                workspace=self.workspace,
                 work_request=self.work_request,
             )
 

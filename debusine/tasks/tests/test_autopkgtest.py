@@ -541,7 +541,6 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         debusine_mock.download_artifact.assert_has_calls(calls)
 
-        self.assertEqual(self.task._workspace, workspace)
         self.assertEqual(
             self.task._source_package_information["url"], source_package_url
         )
@@ -644,9 +643,9 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         # Worker would set the server
         self.task.configure_server_access(debusine_mock)
 
-        # self.task._workspace and self.task.workspace are set by the Worker.
+        # self.task.workspace and self.task.work_request are set by the Worker.
         workspace_name = "testing"
-        self.task._workspace = workspace_name
+        self.task.workspace = workspace_name
         work_request = 170
         self.task.work_request = work_request
 

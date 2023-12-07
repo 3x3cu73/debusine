@@ -912,10 +912,10 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         debusine_mock.upload_artifact.side_effect = uploaded_artifacts
 
-        # self.task._workspace is set by Lintian.fetch_input(),
+        # self.task.workspace is set by the Worker
         # and is the workspace that downloads the artifact
         # containing the files needed for Lintian
-        self.task._workspace = workspace_name
+        self.task.workspace = workspace_name
 
         # The worker set self.task.work_request of the task
         work_request = 147
@@ -1098,9 +1098,6 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertEqual(
             debusine_mock.download_artifact.call_args_list, expected_calls
         )
-
-        # Workspace was set (remove when #186)
-        self.assertEqual(self.task._workspace, workspace)
 
     def test_fetch_input_only_binary_artifacts(self):
         """Lintian.fetch_input() download binary_artifacts_ids."""

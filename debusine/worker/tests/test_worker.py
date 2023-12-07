@@ -483,6 +483,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
 
+        # Check the workspace assigned in server.py
+        self.assertEqual(
+            mocked_execute.call_args[0][0].workspace, "TestWorkspace"
+        )
+
         # Task.configure_server_access was called
         debusine_server = mocked_configure_server_access.mock_calls[0][1][1]
         self.assertIsInstance(debusine_server, Debusine)

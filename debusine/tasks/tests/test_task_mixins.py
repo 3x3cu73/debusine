@@ -68,9 +68,7 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """
         fetch_artifact() download the artifact id and update variables.
 
-        Update: self._source_artifacts_ids and self.workspace.
-
-        self.workspace while #186 is not implemented.
+        Update: self._source_artifacts_ids
         """
         directory = self.create_temporary_directory()
 
@@ -100,7 +98,6 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         )
 
         self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
-        self.assertEqual(self.task.workspace, artifact_workspace)
 
     def test_task_succeeded(self):
         """task_succeeded() in the Mixin return True by default."""

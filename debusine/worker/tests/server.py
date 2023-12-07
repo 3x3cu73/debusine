@@ -206,7 +206,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 status="running",
                 result="",
                 artifacts=[],
-                workspace="System",
+                workspace="TestWorkspace",
             )
 
             return web.json_response(

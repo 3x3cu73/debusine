@@ -419,6 +419,7 @@ class Worker:
             Debusine(self._config.api_url, self._config.token, logger=logger)
         )
         self._task_running.work_request = work_request.id
+        self._task_running.workspace = work_request.workspace
 
         try:
             self._task_running.configure(work_request.task_data)
