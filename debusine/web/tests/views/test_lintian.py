@@ -30,9 +30,28 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         """Set up common objects."""
         self.fail_on_severity = "warning"
 
+        source_artifact, _ = self.create_artifact(
+            paths=["hello.dsc"], create_files=True
+        )
+        binary_artifact_1, _ = self.create_artifact(
+            paths=["hello-1.deb"], create_files=True
+        )
+        binary_artifact_2, _ = self.create_artifact(
+            paths=["hello-2.deb"], create_files=True
+        )
+
         self.work_request: WorkRequest = self.create_work_request(
             result=WorkRequest.Results.SUCCESS,
-            task_data={"fail_on_severity": self.fail_on_severity},
+            task_data={
+                "input": {
+                    "source_artifact_id": source_artifact.id,
+                    "binary_artifacts_ids": [
+                        binary_artifact_1.id,
+                        binary_artifact_2.id,
+                    ],
+                },
+                "fail_on_severity": self.fail_on_severity,
+            },
             task_name="lintian",
         )
         self.package_name = "hello"
@@ -142,9 +161,10 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         context_data = lintian_view.get_context_data(self.work_request)
 
-        # Check "tags" and "tags_count_severity" in separate methods
+        # Verify "tags" and "tags_count_severity" in separate methods
         context_data.pop("tags")
         context_data.pop("tags_count_severity")
+        context_data.pop("request_data")
 
         self.assertEqual(
             context_data,
@@ -160,7 +180,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         )
 
     def test_get_context_data_verify_tag_count_severity(self):
-        """Test get_context_data(): check "tags_count_severity"."""
+        """Test get_context_data(): verify "tags_count_severity"."""
         self.binary_artifact.data["summary"] = {
             "package_filename": {"hello": "hello_2.10-3.deb"},
             "tags_count_by_severity": {
@@ -207,7 +227,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         )
 
     def test_get_context_data_verify_tags(self):
-        """Test get_context_data(): check "tags"."""
+        """Test get_context_data(): verify "tags"."""
         self.add_file_in_artifact(
             self.binary_artifact,
             "analysis.json",
@@ -262,6 +282,33 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(context_data["tags"], expected)
 
+    def test_get_context_data_verify_request(self):
+        """Test get_context_data(): verify "request_data"."""
+        lintian_view = LintianView()
+
+        context_data = lintian_view.get_context_data(self.work_request)
+
+        task_data_input = self.work_request.task_data["input"]
+
+        expected = {
+            "source_artifact": {
+                "files": ["hello.dsc"],
+                "id": task_data_input["source_artifact_id"],
+            },
+            "binary_artifacts": [
+                {
+                    "files": ["hello-1.deb"],
+                    "id": task_data_input["binary_artifacts_ids"][0],
+                },
+                {
+                    "files": ["hello-2.deb"],
+                    "id": task_data_input["binary_artifacts_ids"][1],
+                },
+            ],
+        }
+
+        self.assertEqual(context_data["request_data"], expected)
+
     def test_template_output(self):
         """Generic output of the template."""
         response = self.client.get(
@@ -308,6 +355,39 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.assertContains(
             response,
             "<li>warning: 0</li>",
+            html=True,
+        )
+
+        task_data_input = self.work_request.task_data["input"]
+
+        self.assert_contains_artifact_information(
+            response, "Source artifact", task_data_input["source_artifact_id"]
+        )
+
+        for binary_artifact_id in task_data_input["binary_artifacts_ids"]:
+            self.assert_contains_artifact_information(
+                response, "Binary artifact", binary_artifact_id
+            )
+
+    def assert_contains_artifact_information(
+        self, response, description: str, artifact_id: int
+    ):
+        """Assert contains information of an artifact: link and files."""
+        files = (
+            Artifact.objects.get(id=artifact_id)
+            .fileinartifact_set.order_by("path")
+            .values_list("path", flat=True)
+        )
+        artifact_path = reverse(
+            "artifacts:detail", kwargs={"artifact_id": artifact_id}
+        )
+        artifact_link = f'<a href="{artifact_path}">#{artifact_id}</a>'
+        files_li = "".join([f"<li>{file}</li>" for file in files])
+        self.assertContains(
+            response,
+            f"<li>{description} ({artifact_link})"
+            f"<ul>{files_li}</ul>"
+            f"</li>",
             html=True,
         )
 

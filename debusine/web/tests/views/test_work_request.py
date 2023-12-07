@@ -153,12 +153,24 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
 
+    def make_work_request_lintian(self, work_request: WorkRequest):
+        """Change work_request to "lintian", create source artifact."""
+        work_request.task_name = "lintian"
+        source_artifact, _ = self.create_artifact(
+            paths=["hello.dsc"], create_files=True
+        )
+        work_request.task_data = {
+            "input": {
+                "source_artifact_id": source_artifact.id,
+                "binary_artifacts_ids": [],
+            }
+        }
+        work_request.save()
+        work_request.artifact_set.add(self.create_lintian_source_artifact())
+
     def test_use_specific_plugin(self):
         """Test usage of a plugin instead of generic view."""
-        self.work_request.task_name = "lintian"
-        self.work_request.save()
-
-        self._create_lintian_source_artifact(self.work_request)
+        self.make_work_request_lintian(self.work_request)
 
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
@@ -173,11 +185,14 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             LintianView().get_context_data(self.work_request),
         )
 
-    def _create_lintian_source_artifact(
-        self, work_request: WorkRequest
-    ) -> Artifact:
+    def create_lintian_source_artifact(self) -> Artifact:
+        """
+        Create a Lintian source artifact result.
+
+        Contains lintian.txt file.
+        """
         artifact, _ = self.create_artifact(
-            paths=["hello.dsc", Lintian.CAPTURE_OUTPUT_FILENAME],
+            paths=[Lintian.CAPTURE_OUTPUT_FILENAME],
             create_files=True,
         )
         artifact.category = LintianArtifact._category
@@ -187,16 +202,11 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         }
         artifact.save()
 
-        work_request.artifact_set.add(artifact)
-
         return artifact
 
     def test_do_not_use_available_plugin_force_default(self):
         """Request to detail with force_default=1: do not use plugin."""
-        self.work_request.task_name = "lintian"
-        self.work_request.save()
-
-        self._create_lintian_source_artifact(self.work_request)
+        self.make_work_request_lintian(self.work_request)
 
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})

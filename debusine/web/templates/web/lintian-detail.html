@@ -13,8 +13,12 @@
     </ul>
 
     <h2>Request</h2>
-    <p><strong>TO DO</strong></p>
-    <p>Will list each artifact, with a link to the artifact and a list of files.</p>
+    <ul>
+        {% include "web/_summary_artifact.html" with description="Source artifact" artifact=request_data.source_artifact only %}
+        {% for binary_artifact in request_data.binary_artifacts %}
+            {% include "web/_summary_artifact.html" with description="Binary artifact" artifact=binary_artifact %}
+        {% endfor %}
+    </ul>
 
     <h2>Summary of tags</h2>
     <ul>

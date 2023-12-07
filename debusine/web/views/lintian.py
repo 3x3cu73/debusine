@@ -16,7 +16,7 @@ from typing import Union
 from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact
-from debusine.db.models import FileInArtifact, WorkRequest
+from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Lintian
 from debusine.web.views.work_request import WorkRequestPlugin
 
@@ -201,6 +201,42 @@ class LintianView(WorkRequestPlugin):
 
         return tags_count_severity
 
+    @staticmethod
+    def _list_files(artifact_id: int) -> list[str]:
+        return [
+            file.path
+            for file in Artifact.objects.get(
+                id=artifact_id
+            ).fileinartifact_set.order_by("path")
+        ]
+
+    @classmethod
+    def _get_request_data(cls, work_request: WorkRequest) -> dict[str, any]:
+        """Prepare the requested data to be displayed."""
+        request_data = {}
+
+        task_data_input = work_request.task_data["input"]
+
+        source_artifact_id = task_data_input["source_artifact_id"]
+
+        request_data["source_artifact"] = {
+            "id": source_artifact_id,
+            "files": cls._list_files(source_artifact_id),
+        }
+
+        binary_artifacts = []
+        for binary_artifact_id in task_data_input["binary_artifacts_ids"]:
+            binary_artifacts.append(
+                {
+                    "id": binary_artifact_id,
+                    "files": cls._list_files(binary_artifact_id),
+                }
+            )
+
+        request_data["binary_artifacts"] = binary_artifacts
+
+        return request_data
+
     def get_context_data(self, work_request: WorkRequest):
         """Return the context."""
         artifacts = work_request.artifact_set.filter(
@@ -212,6 +248,7 @@ class LintianView(WorkRequestPlugin):
         lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
 
         return {
+            "request_data": self._get_request_data(work_request),
             "result": work_request.result,
             "source_package": source_package_file,
             "binary_packages": sorted(binary_package_files),
