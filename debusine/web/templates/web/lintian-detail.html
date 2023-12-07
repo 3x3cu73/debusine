@@ -17,8 +17,11 @@
     <p>Will list each artifact, with a link to the artifact and a list of files.</p>
 
     <h2>Summary of tags</h2>
-    <p><strong>TO DO</strong></p>
-    <p>Will list the number of tags of each kind (information, warning, errors, etc.)</p>
+    <ul>
+        {% for severity, count in tags_count_severity.items %}
+            <li>{{ severity }}: {{ count }}</li>
+        {% endfor %}
+    </ul>
 
     <h2>Tags</h2>
     {% for file, file_tags in tags.items %}

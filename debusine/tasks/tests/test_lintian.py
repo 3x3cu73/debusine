@@ -982,8 +982,8 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             b"E: twitter-bootstrap3: alien-tag source-contains-empty-directory [debian/source/lintian-overrides:9]\n"  # noqa: E501
             b"W: jabber-muc source: obsolete-url-in-packaging https://download.gna.org/mu-conference/ [debian/control]\n"  # noqa: E501
             b"W: hello: some-warning\n"
-            b"O: twitter-bootstrap3: tag-overriden\n"
-            b"O: hello: tag-overriden ignored package hello not in analysis\n"
+            b"O: twitter-bootstrap3: tag-overridden\n"
+            b"O: hello: tag-overridden ignored package hello not in analysis\n"
         )
         lintian_file = self.create_temporary_file(contents=lintian_output)
 
@@ -1023,7 +1023,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "twitter-bootstrap3": "twitter-bootstrap3",
             },
             "tags_found": ["alien-tag", "obsolete-url-in-packaging"],
-            "overridden_tags_found": ["tag-overriden"],
+            "overridden_tags_found": ["tag-overridden"],
             "lintian_version": "1.0.0",
             "distribution": "debian:unstable",
         }

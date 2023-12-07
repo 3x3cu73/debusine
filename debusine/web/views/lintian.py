@@ -110,6 +110,11 @@ class LintianView(WorkRequestPlugin):
 
         return tags_with_information
 
+    @classmethod
+    def _get_summaries(cls, artifacts) -> list[dict[str, any]]:
+        """Return list of all the artifacts.data["summary"] in artifacts."""
+        return [artifact.data["summary"] for artifact in artifacts]
+
     @staticmethod
     def _get_analyses(artifacts) -> list[dict]:
         """Return a list with all the parsed analysis.json in artifacts."""
@@ -183,6 +188,19 @@ class LintianView(WorkRequestPlugin):
 
         raise ValueError(f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts")
 
+    @classmethod
+    def _count_by_severity(cls, artifacts) -> dict[str, int]:
+        tags_count_severity = Lintian.generate_severity_count_zero()
+        tags_count_severity["overridden"] = 0
+
+        for summary in cls._get_summaries(artifacts):
+            for severity, count in summary.get(
+                "tags_count_by_severity", {}
+            ).items():
+                tags_count_severity[severity] += count
+
+        return tags_count_severity
+
     def get_context_data(self, work_request: WorkRequest):
         """Return the context."""
         artifacts = work_request.artifact_set.filter(
@@ -200,4 +218,5 @@ class LintianView(WorkRequestPlugin):
             "lintian_txt_path": lintian_txt_path,
             "fail_on_severity": work_request.task_data.get("fail_on_severity"),
             "tags": self._artifacts_to_tags(artifacts),
+            "tags_count_severity": self._count_by_severity(artifacts),
         }

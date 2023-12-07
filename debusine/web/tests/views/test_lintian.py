@@ -116,7 +116,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
                         "pointer": "doc/hello.info",
                     },
                     {
-                        "severity": "pedantic",
+                        "severity": "warning",
                         "package": "hello",
                         "tag": "some-other-tag",
                         "explanation": "",
@@ -142,8 +142,9 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         context_data = lintian_view.get_context_data(self.work_request)
 
-        # Check tags in test_get_context_data_verify_tags()
+        # Check "tags" and "tags_count_severity" in separate methods
         context_data.pop("tags")
+        context_data.pop("tags_count_severity")
 
         self.assertEqual(
             context_data,
@@ -158,13 +159,61 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             },
         )
 
+    def test_get_context_data_verify_tag_count_severity(self):
+        """Test get_context_data(): check "tags_count_severity"."""
+        self.binary_artifact.data["summary"] = {
+            "package_filename": {"hello": "hello_2.10-3.deb"},
+            "tags_count_by_severity": {
+                "classification": 0,
+                "error": 0,
+                "experimental": 0,
+                "info": 0,
+                "overridden": 0,
+                "pedantic": 2,
+                "warning": 1,
+            },
+        }
+        self.binary_artifact.save()
+
+        self.source_artifact.data["summary"] = {
+            "package_filename": {"hello": "hello_2.10-3.dsc"},
+            "tags_count_by_severity": {
+                "classification": 0,
+                "error": 0,
+                "experimental": 0,
+                "info": 0,
+                "overridden": 5,
+                "pedantic": 1,
+                "warning": 0,
+            },
+        }
+        self.source_artifact.save()
+
+        lintian_view = LintianView()
+
+        context_data = lintian_view.get_context_data(self.work_request)
+
+        self.assertEqual(
+            context_data["tags_count_severity"],
+            {
+                "classification": 0,
+                "error": 0,
+                "experimental": 0,
+                "info": 0,
+                "overridden": 5,
+                "pedantic": 3,
+                "warning": 1,
+            },
+        )
+
     def test_get_context_data_verify_tags(self):
-        """Test get_context_data(): check "tags" and "tags_information"."""
+        """Test get_context_data(): check "tags"."""
         self.add_file_in_artifact(
             self.binary_artifact,
             "analysis.json",
             self.create_analysis().read_bytes(),
         )
+
         lintian_view = LintianView()
 
         context_data = lintian_view.get_context_data(self.work_request)
@@ -189,7 +238,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
                 },
                 "some-other-tag": {
                     "explanation": "",
-                    "severity": "pedantic",
+                    "severity": "warning",
                     "occurrences": [
                         {
                             "pointer": "src/some-other-tag-file",
@@ -246,6 +295,19 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.assertContains(
             response,
             f'<a href="{lintian_txt_path}">Lintian output</a>',
+            html=True,
+        )
+
+        # Test code contains the list (testing part of the list) of
+        # the summary of the tags
+        self.assertContains(
+            response,
+            "<li>error: 0</li>",
+            html=True,
+        )
+        self.assertContains(
+            response,
+            "<li>warning: 0</li>",
             html=True,
         )
 

@@ -292,7 +292,7 @@ artifact. It is a dictionary with the following keys:
   binary or source package to its associated filename (will be a single
   key dictionary for the case of a source package lintian analysis, and a
   multiple keys one for the case of an analysis of binary packages)
-* ``tags_found``: the list of non-overriden tags that have been found
+* ``tags_found``: the list of non-overridden tags that have been found
   during the analysis
 * ``overridden_tags_found``: the list of overridden tags that have been
   found during the analysis

@@ -166,6 +166,15 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         self.data["output"].setdefault("binary_all_analysis", True)
         self.data["output"].setdefault("binary_any_analysis", True)
 
+    @classmethod
+    def generate_severity_count_zero(cls) -> dict[str, int]:
+        """Return dictionary. Keys: severities. Value: 0."""
+        return {
+            value: 0
+            for value in cls._SEVERITY_SHORT_TO_LONG.values()
+            if value not in cls._IGNORED_SEVERITIES
+        }
+
     def _create_analysis(
         self,
         parsed_output: list[dict],
@@ -184,11 +193,7 @@ class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
         # the output from `lintian` and has it
 
         # Create dictionary with all severities and 0 in the value
-        tags_count_by_severity = {
-            value: 0
-            for value in self._SEVERITY_SHORT_TO_LONG.values()
-            if value not in self._IGNORED_SEVERITIES
-        }
+        tags_count_by_severity = self.generate_severity_count_zero()
 
         tags_found = set()
         overridden_tags_found = set()
