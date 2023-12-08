@@ -81,7 +81,7 @@ class LintianView(WorkRequestPlugin):
                 # of this tag (incorporated in tags_with_information).
                 tag_contents = {
                     "pointer": tag["pointer"],
-                    "note": tag["note"],
+                    "note": tag["note"].replace("\\n", "\n"),
                     "comment": tag["comment"],
                 }
                 tags_information[tag_name] = {

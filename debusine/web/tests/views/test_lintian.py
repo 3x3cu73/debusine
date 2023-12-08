@@ -121,8 +121,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
                         "package": "hello",
                         "tag": "license-problem-gfdl-non-official-text",
                         "explanation": "The given source file is licensed...",
-                        "comment": "",
-                        "note": "invariant part is: with no invariant...",
+                        "comment": "this is a comment",
+                        "note": "invariant part is\\n: with no invariant...",
                         "pointer": "debian/copyright",
                     },
                     {
@@ -246,8 +246,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
                     "occurrences": [
                         {
                             "pointer": "debian/copyright",
-                            "note": "invariant part is: with no invariant...",
-                            "comment": "",
+                            "note": "invariant part is\n: with no invariant...",
+                            "comment": "this is a comment",
                         },
                         {
                             "pointer": "doc/hello.info",
@@ -311,6 +311,12 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
     def test_template_output(self):
         """Generic output of the template."""
+        self.add_file_in_artifact(
+            self.binary_artifact,
+            "analysis.json",
+            self.create_analysis().read_bytes(),
+        )
+
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
@@ -391,6 +397,13 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
 
+        tag = response.context["tags"]["hello_2.10-3.dsc"][
+            "license-problem-gfdl-non-official-text"
+        ]["occurrences"][0]
+
+        tag_output = get_template("web/_lintian_tag.html").render({"tag": tag})
+        self.assertContains(response, f"<li>{tag_output}</li>", html=True)
+
     def test_template_output_fail_on_is_dash(self):
         """Template write "-" if fail_on is None."""
         self.work_request.task_data["fail_on_severity"] = None
@@ -401,6 +414,34 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         )
 
         self.assertContains(response, "Fail on: -")
+
+    def test_template_output_include_note_pointer_comment(self):
+        """Template output of _lintian_tag.html include all the information."""
+        tag = {
+            "note": "invariant part is:\nwith no invariant",
+            "pointer": "debian/copyright",
+            "comment": "upstream",
+        }
+
+        rendered = get_template("web/_lintian_tag.html").render({"tag": tag})
+
+        self.assertIn("invariant part is:<br>with no invariant", rendered)
+        self.assertIn(f"<code>[{tag['pointer']}]</code>", rendered)
+        self.assertIn("Comment:", rendered)
+        self.assertIn(f"<pre>{tag['comment']}</pre>", rendered)
+
+    def test_template_output_do_not_include_non_needed_information(self):
+        """Template _lintian_tag.html does not output note, comment, pointer."""
+        tag = {"note": "", "pointer": "", "comment": ""}
+        rendered = get_template("web/_lintian_tag.html").render({"tag": tag})
+
+        self.assertIn("Lintian did not output a note for this tag", rendered)
+        self.assertNotIn("<code>", rendered)
+        self.assertNotIn("Comment:", rendered)
+        self.assertNotIn("<pre></pre>", rendered)
+
+    def test_template_output_lintian_tag_include_pointer(self):
+        """."""
 
     def test_find_source_file_raise_value_error(self):
         """

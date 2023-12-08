@@ -33,7 +33,9 @@
         {% for tag_name, tag_content in file_tags.items %}
             <h4>{% include "web/_tag_severity.html" with tag=tag_name content=tag_content only %}
                 {{ tag_name }}</h4>
-            {% include "web/_tag_explanation.html" with tag_content=tag_content only %}
+            {% if tag_content.explanation %}
+                {% include "web/_tag_explanation.html" with tag_content=tag_content only %}
+            {% endif %}
             <ul>
                 {% for tag in tag_content.occurrences %}
                     <li>{% include "web/_lintian_tag.html" with tag=tag only %}</li>
