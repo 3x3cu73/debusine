@@ -10,6 +10,7 @@
 """Tests for the Worker."""
 
 import asyncio
+import concurrent.futures
 import functools
 import logging
 import signal
@@ -95,7 +96,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         try:
             # If the caller of setup_worker created an event loop
             # (e.g. using @unittest_run_loop) then let the worker use it.
-            asyncio.get_running_loop()
             self.worker._set_main_event_loop()
         except RuntimeError:
             pass
@@ -627,15 +627,17 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             self.patch_debusine_work_request_completed_update()
         )
 
-        mock_called_event = asyncio.Event()
-
-        work_request_completed_mocked.side_effect = (
-            lambda request_id, result: mock_called_event.set()  # noqa: U100
-        )
-
         with self.assertLogsContains(error_msg):
-            await self.worker.connect()
-            await asyncio.wait_for(mock_called_event.wait(), timeout=1)
+            with mock.patch(
+                "debusine.worker._worker.Worker._task_exec_future_finished"
+            ):  # ensure worker._task_exec_future is not cleared after execution
+                await self.worker.connect()
+                # Wait for task completion (if ran at all) before
+                # checking the logs
+                if self.worker._task_exec_future is not None:
+                    concurrent.futures.wait(
+                        [self.worker._task_exec_future], timeout=10
+                    )
 
         self.assertEqual(work_request_completed_mocked.call_count, 1)
         self.assertRegex(
