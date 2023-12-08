@@ -5,8 +5,8 @@ Tasks
 External API: input and output of tasks
 =======================================
 
-Autopkgtest task (NOT IMPLEMENTED YET)
---------------------------------------
+Autopkgtest task
+----------------
 
 The ``task_data`` associated to this task can contain the following keys:
 
