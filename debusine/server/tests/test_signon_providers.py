@@ -305,9 +305,9 @@ class SignonProviders(TestCase):
         bound = provider.bind(request)
         response_token = self._make_response_token(provider)
 
-        with self.assertRaises(
+        with self.assertRaisesRegex(
             providers.OIDCValidationError,
-            msg=r"expected state not found in session",
+            r"expected state not found in session",
         ):
             with self.mock_load_tokens(provider, response_token):
                 bound.load_tokens()
@@ -324,9 +324,9 @@ class SignonProviders(TestCase):
         bound = provider.bind(request)
         response_token = self._make_response_token(provider)
 
-        with self.assertRaises(
+        with self.assertRaisesRegex(
             providers.OIDCValidationError,
-            msg="options not found in session",
+            "options not found in session",
         ):
             with self.mock_load_tokens(provider, response_token):
                 bound.load_tokens()
@@ -343,9 +343,9 @@ class SignonProviders(TestCase):
         bound = provider.bind(request)
         response_token = self._make_response_token(provider)
 
-        with self.assertRaises(
+        with self.assertRaisesRegex(
             providers.OIDCValidationError,
-            msg=r"state not found in remote response",
+            r"state not found in remote response",
         ):
             with self.mock_load_tokens(provider, response_token):
                 bound.load_tokens()
@@ -362,8 +362,8 @@ class SignonProviders(TestCase):
         bound = provider.bind(request)
         response_token = self._make_response_token(provider)
 
-        with self.assertRaises(
-            providers.OIDCValidationError, msg=r"Request state mismatch"
+        with self.assertRaisesRegex(
+            providers.OIDCValidationError, r"Request state mismatch"
         ):
             with self.mock_load_tokens(provider, response_token):
                 bound.load_tokens()
@@ -414,8 +414,8 @@ class SignonProviders(TestCase):
         bound = provider.bind(request)
         response_token = self._make_response_token(provider, iss="WRONG")
 
-        with self.assertRaises(
-            providers.OIDCValidationError, msg=r"Issuer mismatch"
+        with self.assertRaisesRegex(
+            providers.OIDCValidationError, r"Issuer mismatch"
         ):
             with self.mock_load_tokens(provider, response_token):
                 bound.load_tokens()
@@ -432,8 +432,8 @@ class SignonProviders(TestCase):
         bound = provider.bind(request)
         response_token = self._make_response_token(provider, aud="WRONG")
 
-        with self.assertRaises(
-            providers.OIDCValidationError, msg=r"Audience mismatch"
+        with self.assertRaisesRegex(
+            providers.OIDCValidationError, r"Audience mismatch"
         ):
             with self.mock_load_tokens(provider, response_token):
                 bound.load_tokens()
