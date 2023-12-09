@@ -55,6 +55,30 @@ def print_workers(output_file, workers):
     output_file.write(f'Number of workers: {len(table)}')
 
 
+def print_workspaces(output_file, workspaces):
+    """Print workspaces (table formatted) to output_file."""
+    headers = ['Name', 'Public', 'Default File Store', '# Other File Stores']
+    table = []
+
+    for workspace in workspaces.order_by('id'):
+        store_desc = (
+            f"{workspace.default_file_store.name}"
+            f" ({workspace.default_file_store.backend})"
+        )
+        table.append(
+            [
+                workspace.name,
+                workspace.public,
+                store_desc,
+                workspace.other_file_stores.count(),
+            ]
+        )
+
+    output_file.write(tabulate(table, headers))
+    output_file.write()
+    output_file.write(f'Number of workspaces: {len(table)}')
+
+
 def print_work_requests(output_file, work_requests):
     """Print work_requests formatted as a table to output_file."""
     headers = [
