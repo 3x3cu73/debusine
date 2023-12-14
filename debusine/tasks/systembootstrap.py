@@ -11,6 +11,7 @@
 import abc
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 from debian.deb822 import Deb822
 
@@ -105,6 +106,10 @@ class SystemBootstrap(abc.ABC, Task):
         """Initialize object."""
         super().__init__()
 
+        # Contains the repositories.sources deb822 files and the download
+        # keyrings (if any are downloaded).
+        self._sources_directory: Optional[tempfile.TemporaryDirectory] = None
+
     def configure(self, task_data):
         """Handle SystemBootstrap configuration."""
         super().configure(task_data)
@@ -134,7 +139,7 @@ class SystemBootstrap(abc.ABC, Task):
 
         deb822["Types"] = " ".join(repository["types"])
         deb822["URIs"] = repository["mirror"]
-        deb822["Suite"] = repository["suite"]
+        deb822["Suites"] = repository["suite"]
         deb822["Components"] = " ".join(repository["components"])
 
         if repository["check_signature_with"] == "no-check":
@@ -176,3 +181,7 @@ class SystemBootstrap(abc.ABC, Task):
                 f.write(b"\n")
 
         return deb822_source_file
+
+    @abc.abstractmethod
+    def _cmdline(self) -> list[str]:
+        raise NotImplementedError()

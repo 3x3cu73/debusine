@@ -597,3 +597,32 @@ class AutopkgtestArtifact(LocalArtifact):
             package.add_local_file(file, artifact_base_dir=artifact_directory)
 
         return package
+
+
+class DebianSystemTarballArtifact(LocalArtifact):
+    """
+    Contain system.tar.xz file with a Debian.
+
+    Can be used by a chroot, container, etc.
+    """
+
+    _category = "debian:system-tarball"
+
+    @classmethod
+    def create(cls, tarball: Path) -> "DebianSystemTarballArtifact":
+        """Return a DebianSystemTarballArtifact with the tarball file."""
+        package = super()._create()
+
+        package.add_local_file(tarball)
+
+        return package
+
+    @pydantic.validator("files")
+    def _validate_file_name_ends_in_tar_xz(
+        cls, files: dict[str, Path]  # noqa: U100
+    ) -> dict[str, Path]:
+        """Validate that the file is a .tar.xz."""
+        if not (name := next(iter(files.keys()))).endswith(".tar.xz"):
+            raise ValueError(f"Invalid file name: '{name}'. Expected .tar.xz")
+
+        return files

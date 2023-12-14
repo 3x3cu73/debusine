@@ -27,6 +27,7 @@ from debusine.artifacts import (
 )
 from debusine.artifacts.local_artifact import (
     AutopkgtestArtifact,
+    DebianSystemTarballArtifact,
     deb822dict_to_dict,
 )
 from debusine.client.models import FileRequest
@@ -1026,3 +1027,46 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
         json.dumps(
             artifact.serialize_for_create_artifact(workspace="some workspace")
         )
+
+
+class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for DebianSystemTarballArtifactTests."""
+
+    def test_create(self):
+        """Test _create()."""
+        system_tar_xz = self.create_temporary_file(
+            suffix=".tar.xz", contents=b"some-file-contents"
+        )
+
+        artifact = DebianSystemTarballArtifact.create(system_tar_xz)
+
+        self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
+
+    def test_validate_file_name_ends_in_tar_xz(self):
+        """validate_file_name_ends_in_tar_xz is valid: return files."""
+        system_tar_xz = self.create_temporary_file(
+            suffix=".tar.xz", contents=b"some-file-contents"
+        )
+
+        files = {system_tar_xz.name: system_tar_xz}
+
+        self.assertEqual(
+            DebianSystemTarballArtifact._validate_file_name_ends_in_tar_xz(
+                files
+            ),
+            files,
+        )
+
+    def test_validate_file_name_ends_in_tar_xz_not_valid_raise(self):
+        """validate_file_name_ends_in_tar_xz raise ValueError."""
+        file = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        files = {file.name: file}
+
+        msg = f"Invalid file name: '{file.name}'. Expected .tar.xz"
+        with self.assertRaisesRegex(ValueError, msg):
+            DebianSystemTarballArtifact._validate_file_name_ends_in_tar_xz(
+                files
+            )

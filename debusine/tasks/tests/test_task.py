@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the base Task class."""
+import abc
 from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
@@ -182,6 +183,16 @@ class TaskTests(TestHelpersMixin, TestCase):
 
             class SomeSubclassName(Task):
                 pass
+
+    def test_init_subclass_no_register_abstract_class(self):
+        """Task.__init_subclass__ does not register abstract classes."""
+
+        class Abstract(Task, abc.ABC):
+            @abc.abstractmethod
+            def _do_something(self):
+                raise NotImplementedError()
+
+        self.assertNotIn("abstract", Task.task_names())
 
     def test_execute_logging_exceptions_execute(self):
         """Task.execute_logging_exceptions() executes self.execute."""

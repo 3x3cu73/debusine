@@ -19,6 +19,7 @@ all child classes.
 A child class must, at the very least, override the :py:meth:`Task.execute`
 method.
 """
+import abc
 import copy
 import logging
 import shlex
@@ -86,6 +87,16 @@ class Task:
         Used by Task.class_from_name() to return the class given the name.
         """
         super().__init_subclass__(**kwargs)
+
+        if abc.ABC in cls.__bases__:
+            # Ideally we would check cls.__abstractmethods__: classes
+            # with abstract methods should not be listed as tasks.
+            # But, at the point that __init_subclass__ is called the
+            # methods decorated as @abc.abstractmethod are not yet
+            # added in cls.__abstractmethods__. For now: if the class
+            # is an direct descendent of abc.ABC is not added here
+            # because is probably an ontology and not a task.
+            return
 
         sub_task_name_lowercase = cls.__name__.lower()
 

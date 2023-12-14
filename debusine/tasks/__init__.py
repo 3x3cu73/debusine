@@ -25,6 +25,7 @@ from ._task import Task, TaskConfigError
 # Task.__init_subclass__
 from .autopkgtest import Autopkgtest  # noqa: F401, I202
 from .lintian import Lintian  # noqa: F401, I202
+from .mmdebstrap import MmDebstrap  # noqa: F401, I202
 from .noop import Noop  # noqa: F401, I202
 from .piuparts import Piuparts  # noqa: F401
 from .sbuild import Sbuild  # noqa: F401, I202

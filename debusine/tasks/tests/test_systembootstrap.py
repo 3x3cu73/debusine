@@ -27,7 +27,8 @@ from debusine.test import TestHelpersMixin
 class SystemBootstrapImpl(SystemBootstrap):
     """Implementation of SystemBootstrap ontology."""
 
-    pass
+    def _cmdline(self) -> list[str]:
+        return []  # pragma: no cover
 
 
 class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
@@ -143,7 +144,7 @@ class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         expected = {
             "Types": "deb",
             "URIs": "https://example.com",
-            "Suite": "bullseye",
+            "Suites": "bullseye",
             "Components": "main contrib",
         }
 
