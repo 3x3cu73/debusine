@@ -14,8 +14,8 @@ Tests: unit-tests-server
 Depends: debusine-server, postgresql, redis-server
 Restrictions: allow-stderr, needs-root
 
-Tests: integration-tests-tasks-sbuild-lintian-autopkgtest
-Depends: debusine-client, debusine-server, debusine-worker, postgresql, redis-server, schroot, debootstrap, sbuild, sudo, nginx, lintian, autopkgtest
+Tests: integration-tests-tasks-sbuild-lintian-autopkgtest-mmdebstrap
+Depends: debusine-client, debusine-server, debusine-worker, postgresql, redis-server, schroot, debootstrap, sbuild, sudo, nginx, lintian, autopkgtest, mmdebstrap, uidmap
 Restrictions: allow-stderr, needs-root, isolation-container
 
 Tests: integration-tests-generic

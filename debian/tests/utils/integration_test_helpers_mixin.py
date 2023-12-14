@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import requests
+
 from .client import Client
 
 
@@ -67,3 +69,18 @@ class IntegrationTestHelpersMixin:
         return cls._create_artifact(
             package_name, "download", "debusine:binary-package"
         )
+
+    @staticmethod
+    def print_work_request_debug_logs(work_request_id: int):
+        """Print work request's log's - used for debugging."""
+        work_request = Client.execute_command(
+            "show-work-request", work_request_id
+        )
+
+        for artifact in work_request["artifacts"]:
+            if artifact["category"] == "debusine:work-request-debug-logs":
+                for path, file_information in artifact["files"].items():
+                    print("------ FILE:", path)
+                    print(">>>>>>>>>>>")
+                    print(requests.get(file_information["url"]).text)
+                    print("<<<<<<<<<<<")

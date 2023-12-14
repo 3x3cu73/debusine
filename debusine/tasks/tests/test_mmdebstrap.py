@@ -91,7 +91,7 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         cmdline = self.task._cmdline()
         self.assertEqual(cmdline, expected)
 
-    def test_cmdline_no_variant(self):
+    def test_cmdline_variant(self):
         """_cmdline() include --variant=bootstrap_options['variant']."""
         bootstrap_options = {
             "architecture": "amd64",

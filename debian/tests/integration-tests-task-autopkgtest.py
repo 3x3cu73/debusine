@@ -64,7 +64,7 @@ class IntegrationTaskAutopkgtestTests(
         self.worker = Worker()
 
     def test_autopkgtest(self):
-        """Create an sbuild job: download the artifact and build."""
+        """Create an autopkgtest job: download the artifact and build."""
         if "bullseye" in Path("/etc/os-release").read_text():
             self.skipTest("hello in bullseye does not have autopkgtest tests")
 

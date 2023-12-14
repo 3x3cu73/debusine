@@ -21,6 +21,11 @@ worker_token=$(debian/tests/utils/integration-tests-setup-debusine-worker.sh)
 
 sudo -u debusine-server debusine-admin manage_token enable "$worker_token"
 
+# Some integration might try to download an artifact (for example, for debugging
+# purposes of displaying a task log file). To keep the implementation easy:
+# make the workspace public
+sudo -u debusine-server debusine-admin manage_workspace System --public
+
 debian/tests/utils/integration-tests-setup-debusine-client.sh
 
 debian/tests/integration-tests-task-sbuild.py -v
@@ -28,3 +33,13 @@ debian/tests/integration-tests-task-sbuild.py -v
 debian/tests/integration-tests-task-lintian.py -v
 
 debian/tests/integration-tests-task-autopkgtest.py -v
+
+debian_version=$(cat /etc/debian_version)
+
+if dpkg --compare-versions "$debian_version" ge 12.0
+then
+	# mmdebstrap runs on unshare, which needs /etc/subuid and /etc/suggid,
+	# and this is only set up on our debusine-worker >= 12.0 (see
+	# debusine-worker.postinst for more information)
+	debian/tests/integration-tests-task-mmdebstrap.py -v
+fi
