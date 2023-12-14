@@ -323,7 +323,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         work_request_generic_path = (
             reverse("work_requests:detail", kwargs={"pk": self.work_request.id})
-            + "?force_default=1"
+            + "?view=generic"
         )
         self.assertContains(
             response,

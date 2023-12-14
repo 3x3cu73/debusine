@@ -28,8 +28,16 @@ class WorkRequestDetailView(DetailView):
     context_object_name = "work_request"
     default_template_name = "web/work_request-detail.html"
 
-    def _default_view(self):
-        return self.request.GET.get("force_default", 0) == "1"
+    def _current_view_is_specialized(self) -> bool:
+        """
+        Specialized (based on a plugin) view will be served.
+
+        User did not force the default view and a plugin exist.
+        """
+        use_specialized = self.request.GET.get("view", "default") != "generic"
+        plugin_class = WorkRequestPlugin.plugin_for(self.object.task_name)
+
+        return use_specialized and plugin_class
 
     def get_context_data(self, **kwargs):
         """
@@ -39,10 +47,15 @@ class WorkRequestDetailView(DetailView):
         """
         context = super().get_context_data(**kwargs)
 
-        if not self._default_view() and (
-            klass := WorkRequestPlugin.plugin_for(self.object.task_name)
-        ):
-            return {**context, **klass().get_context_data(self.object)}
+        plugin_view = WorkRequestPlugin.plugin_for(self.object.task_name)
+
+        if self._current_view_is_specialized():
+            return {**context, **plugin_view().get_context_data(self.object)}
+
+        if plugin_view:
+            # plugin_view for WorkRequest.task_name exist, but the response
+            # will return the generic WorkRequest view
+            context["specialized_view_path"] = self.request.path
 
         context["artifacts"] = Artifact.objects.filter(
             created_by_work_request=self.object
@@ -52,10 +65,10 @@ class WorkRequestDetailView(DetailView):
 
     def get_template_names(self):
         """Return the plugin's template_name or the default one."""
-        if not self._default_view() and (
-            klass := WorkRequestPlugin.plugin_for(self.object.task_name)
-        ):
-            return klass.template_name
+        if self._current_view_is_specialized():
+            return WorkRequestPlugin.plugin_for(
+                self.object.task_name
+            ).template_name
 
         return self.default_template_name
 

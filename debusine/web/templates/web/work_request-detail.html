@@ -3,6 +3,9 @@
 
 {% block content %}
     <h1>Work request information</h1>
+    {% if specialized_view_path %}
+        <p><a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a></p>
+    {% endif %}
     <ul>
         <li>Id: {{ work_request.id }}</li>
         <li>Status: {% include "web/_work_request-status.html" with status=work_request.status only %}</li>
@@ -27,6 +30,8 @@
             N/A
         {% endif %}
         </li>
-        <li>Task data: <pre><code>{{ task_data }}</code></pre></li>
+        <li>Task data:
+            <pre><code>{{ task_data }}</code></pre>
+        </li>
     </ul>
 {% endblock %}

@@ -4,7 +4,7 @@
 {% block content %}
     <h1>Lintian task detail</h1>
     <p>
-        <a href="{% url "work_requests:detail" pk=work_request.pk %}?force_default=1">Generic view</a>
+        <a href="{% url "work_requests:detail" pk=work_request.pk %}?view=generic">Generic view</a>
     </p>
     <ul>
         <li>Result: {% include "web/_work_request-result.html" %}</li>

@@ -14,6 +14,7 @@ from datetime import timedelta
 from types import GeneratorType
 
 from django.contrib.auth import get_user_model
+from django.template.loader import get_template
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -168,6 +169,13 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         work_request.save()
         work_request.artifact_set.add(self.create_lintian_source_artifact())
 
+    def test_template_work_request_detail(self):
+        """Test that the template does not output "task_name view"."""
+        rendered = get_template("web/work_request-detail.html").render(
+            {"work_request": self.work_request}
+        )
+        self.assertNotIn(f"{self.work_request.task_name} view", rendered)
+
     def test_use_specific_plugin(self):
         """Test usage of a plugin instead of generic view."""
         self.make_work_request_lintian(self.work_request)
@@ -204,14 +212,15 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
 
         return artifact
 
-    def test_do_not_use_available_plugin_force_default(self):
-        """Request to detail with force_default=1: do not use plugin."""
+    def test_do_not_use_available_plugin_use_default(self):
+        """Request to detail with view=generic: do not use plugin."""
         self.make_work_request_lintian(self.work_request)
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-            + "?force_default=1"
+        path = reverse(
+            "work-requests:detail", kwargs={"pk": self.work_request.id}
         )
+
+        response = self.client.get(path + "?view=generic")
 
         self.assertIn(
             WorkRequestDetailView.default_template_name, response.template_name
@@ -224,6 +233,14 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                 response.context_data,
                 LintianView().get_context_data(self.work_request),
             )
+
+        specialized_view_path = path
+        self.assertContains(
+            response,
+            f'<p><a href="{specialized_view_path}">'
+            f'{self.work_request.task_name} view</a></p>',
+            html=True,
+        )
 
 
 class WorkRequestListViewTests(TestHelpersMixin, TestCase):
