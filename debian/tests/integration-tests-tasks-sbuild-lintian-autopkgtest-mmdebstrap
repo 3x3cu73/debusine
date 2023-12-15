@@ -41,5 +41,13 @@ then
 	# mmdebstrap runs on unshare, which needs /etc/subuid and /etc/suggid,
 	# and this is only set up on our debusine-worker >= 12.0 (see
 	# debusine-worker.postinst for more information)
+
+	# To make autopkgtest faster on salsa: use xz faster compression
+  mkdir /lib/systemd/system/debusine-worker.service.d/
+  (echo "[Service]" ; echo 'Environment="XZ_OPT=-0"') >> \
+      /lib/systemd/system/debusine-worker.service.d/autopkgtest.conf
+	systemctl daemon-reload
+	systemctl restart debusine-worker
+
 	debian/tests/integration-tests-task-mmdebstrap.py -v
 fi
