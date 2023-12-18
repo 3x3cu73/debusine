@@ -25,6 +25,7 @@ from debusine.tasks._task import BaseTask, RunCommandTask, TaskConfigError
 # (e.g. for BaseTask.is_valid_task_name). They are registered via
 # BaseTask.__init_subclass__.
 from debusine.tasks.autopkgtest import Autopkgtest  # noqa: F401, I202
+from debusine.tasks.blhc import Blhc  # noqa: F401, I202
 from debusine.tasks.lintian import Lintian  # noqa: F401, I202
 from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
 from debusine.tasks.noop import Noop  # noqa: F401, I202

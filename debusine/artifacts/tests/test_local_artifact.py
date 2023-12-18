@@ -18,6 +18,7 @@ import debian.deb822 as deb822
 
 from debusine.artifacts import (
     BinaryPackages,
+    BlhcArtifact,
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
@@ -1100,3 +1101,50 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
             DebianSystemTarballArtifact._validate_file_name_ends_in_tar_xz(
                 files
             )
+
+
+class BlhcArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for BlhcArtifact class."""
+
+    @classmethod
+    def setUpClass(cls):
+        """Set up common data for the tests."""
+        cls.output_content = (
+            b"LDFLAGS missing (-fPIE -pie): /usr/bin/c++  -g -O2 -fstack-"
+            b"protector-strong -Wformat -Werror=format-security -Wdate-time "
+            b"-D_FORTIFY_SOURCE=2  -Wl,-z,relro printf-test.cc.o "
+            b"-o ../bin/printf-test\n"
+        )
+
+    def test_create(self):
+        """Test _create()."""
+        output = self.create_temporary_file(
+            suffix=".txt", contents=self.output_content
+        )
+
+        package = BlhcArtifact.create(blhc_output=output)
+
+        self.assertIsInstance(package, BlhcArtifact)
+
+        self.assertEqual(
+            package.files,
+            {
+                "blhc.txt": output,
+            },
+        )
+
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        """upload_artifact() and relation_create() is called."""
+        # Create file for the artifact
+        blhc_output = self.create_temporary_file(
+            suffix=".txt", contents=b"NONVERBOSE BUILD: Compiling gkrust\n"
+        )
+
+        artifact = BlhcArtifact.create(blhc_output=blhc_output)
+        artifact.data["summary"] = "blhc output data"
+
+        # No exception is raised
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some-workspace")
+        )
