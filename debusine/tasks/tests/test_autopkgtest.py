@@ -729,32 +729,32 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def test_task_succeeded_failed_test_fail_on_failed(self):
         """Test failed, fail on failed_test=True. Failure."""
         directory = self.setup_task_succeeded("FAIL", {"failed_test": True})
-        self.assertFalse(self.task.task_succeeded(directory))
+        self.assertFalse(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_failed_test_do_not_fail_on_failed(self):
         """Test failed, fail on failed_test=False. Success."""
         directory = self.setup_task_succeeded("FAIL", {"failed_test": False})
-        self.assertTrue(self.task.task_succeeded(directory))
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_task_succeed_flaky_test_fail_on_flaky_failure(self):
         """Test is flaky, fail on flaky_test=True. Failure."""
         directory = self.setup_task_succeeded("FLAKY", {"flaky_test": True})
-        self.assertFalse(self.task.task_succeeded(directory))
+        self.assertFalse(self.task.task_succeeded(0, directory))
 
     def test_task_succeed_flaky_test_do_not_fail_on_flaky_success(self):
         """Test is flaky, fail on flaky_test=False. Success."""
         directory = self.setup_task_succeeded("FLAKY", {"flaky_test": False})
-        self.assertTrue(self.task.task_succeeded(directory))
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_skipped_test_fail_on_skipped_success(self):
         """Test is skipped, fail on skipped_test=True. Failure."""
         directory = self.setup_task_succeeded("SKIP", {"skipped_test": True})
-        self.assertFalse(self.task.task_succeeded(directory))
+        self.assertFalse(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_skipped_test_do_not_fail_on_skipped_failure(self):
         """Test is skipped, fail on skipped_test=False. Success."""
         directory = self.setup_task_succeeded("SKIP", {"skipped_test": False})
-        self.assertTrue(self.task.task_succeeded(directory))
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_upload_artifacts(self):
         """Upload the AutopkgtestArtifact."""

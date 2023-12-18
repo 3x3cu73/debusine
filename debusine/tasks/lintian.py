@@ -615,7 +615,9 @@ class Lintian(RunCommandTask):
 
         return package_type_to_analysis
 
-    def task_succeeded(self, execute_directory: Path) -> bool:
+    def task_succeeded(
+        self, returncode: Optional[int], execute_directory: Path  # noqa: U100
+    ) -> bool:
         """
         Evaluate task output and return success.
 
