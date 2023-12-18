@@ -244,7 +244,7 @@ file to make it available.
      .. code-block:: console
 
        $ # if you have not enabled using local.py before:
-       $ cp -i /etc/debusine/server/local.py.sample /etc/debusine/server/local.py
+       $ sudo cp -i /etc/debusine/server/local.py.sample /etc/debusine/server/local.py
        $ # Then edit the file
        $ sudo editor /etc/debusine/server/local.py
 
