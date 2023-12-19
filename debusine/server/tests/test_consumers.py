@@ -315,12 +315,10 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         communicator, worker = await self.connect_to_new_worker()
 
         work_request: WorkRequest = await database_sync_to_async(
-            lambda: self.create_work_request(task_name="sbuild")
-        )()
+            self.create_work_request
+        )(task_name="sbuild")
 
-        await database_sync_to_async(
-            lambda: work_request.assign_worker(worker)
-        )()
+        await database_sync_to_async(work_request.assign_worker)(worker)
         await database_sync_to_async(work_request.mark_running)()
 
         self.assertEqual(work_request.status, work_request.Statuses.RUNNING)
@@ -371,6 +369,8 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
         self.assertTrue(await communicator.receive_nothing())
 
+        await communicator.disconnect()
+
     async def test_connect_redis_not_available(self):
         """
         Connect succeeds and an error message is returned.
@@ -411,6 +411,8 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             },
         )
 
+        await communicator.disconnect()
+
     async def test_work_request_assigned(self):
         """Assert it sends message to the worker."""
         communicator, worker = await self.connect_to_new_worker()
@@ -425,6 +427,8 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             await communicator.receive_json_from(),
             {"text": "work_request_available", "type": "websocket.send"},
         )
+
+        await communicator.disconnect()
 
     async def test_connect_invalid_token(self):
         """
@@ -519,6 +523,8 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
         communicator = await self.connect(token_key=self.token.key)
 
         self.assertTrue(await communicator.receive_nothing())
+
+        await communicator.disconnect()
 
     async def test_connect_rejected_no_token_header(self):
         """Connect is rejected: no token was provided."""
