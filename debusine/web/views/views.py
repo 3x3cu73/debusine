@@ -321,7 +321,13 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
         these files' Content-Type is application/octet-stream, but it is
         preferred to view them in the browser (so text/plain).
         """
-        if filename.suffix in (".log", ".build", ".buildinfo", ".changes"):
+        if filename.suffix in (
+            ".log",
+            ".build",
+            ".buildinfo",
+            ".changes",
+            ".sources",
+        ):
             response["Content-Type"] = "text/plain"
 
     def get_queryset(self) -> list[dict]:

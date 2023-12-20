@@ -95,7 +95,6 @@ class IntegrationTaskAutopkgtestTests(
 
                 # Expected system.tar.xz in the artifact
                 self.assertIn("system.tar.xz", artifact["files"].keys())
-                print("files:", artifact["files"])
 
         self.assertEqual(debian_system_tarball_artifacts, 1)
 

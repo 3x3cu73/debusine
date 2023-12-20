@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """MMDebstrap Task, extending the SystemBootstrap ontology."""
+import copy
 from pathlib import Path
 from typing import Optional
 
@@ -27,7 +28,15 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
     def __init__(self, *args, **kwargs):
         """Initialize MmDebstrap."""
         super().__init__(*args, **kwargs)
-        self._sources_file: Optional[Path] = None
+
+        self._host_sources_file: Optional[Path] = None
+        self._chroot_sources_file: Optional[Path] = None
+
+        # keyrings that will be uploaded into the chroot
+        self._upload_keyrings: list[Path] = []
+
+        # all the keyrings that have been downloaded
+        self._keyrings: list[Path] = []
 
         # Task MmDebstrap extends SystemBootstrap with a new property
         # in "bootstrap_options": "use_signed_by"
@@ -63,13 +72,46 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
 
         Use configuration of self.data.
         """
+        chroot_source = self._chroot_sources_file
         cmd = [
             "mmdebstrap",
             "--mode=unshare",
             "--format=tar",
             "--verbose",
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
+            # Set "find"'s cwd to "$1". Otherwise, find cwd is the
+            # execute_directory as created by FetchExecUploadMixin._execute()
+            # which is not readable by the mmdebstrap's subuid. Find fails
+            # and find with "Failed to restore initial working directory"
+            (
+                '--customize-hook=cd "$1"; '
+                "find etc/apt/sources.list.d -type f -delete"
+            ),
+            (
+                f"--customize-hook=upload {chroot_source} "
+                "/etc/apt/sources.list.d/file.sources"
+            ),
         ]
+
+        # Begin deal with the keyrings
+        # Upload keyrings needed in the chroot
+        keyrings_dir = "/etc/apt/keyrings-debusine"
+        cmd.append(f'--customize-hook=mkdir "$1{keyrings_dir}"')
+
+        for keyring in self._upload_keyrings:
+            cmd.append(
+                f"--customize-hook=upload {keyring} "
+                f"{keyrings_dir}/{keyring.name}"
+            )
+
+        # Add --keyring for each keyring downloaded by
+        for keyring in self._keyrings:
+            cmd.append(f"--keyring={keyring}")
+
+        for repository in self.data["bootstrap_repositories"]:
+            if (package := repository.get("keyring_package")) is not None:
+                cmd.append(f"--include={package}")
+        # End deal with the keyrings
 
         if (
             variant := self.data["bootstrap_options"].get("variant")
@@ -88,7 +130,7 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
                 "",  # suite (defaults the one in sources_file.name
                 self._OUTPUT_SYSTEM_FILE,  # output file
                 "",  # mirror: defaults to the one in sources_file.name
-                str(self._sources_file),  # sources file
+                str(self._host_sources_file),  # sources file
             ]
         )
 
@@ -98,27 +140,66 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
         """Do nothing: no artifacts need to be downloaded."""
         return True
 
-    def configure_for_execution(self, download_directory: Path) -> bool:
+    def configure_for_execution(self, download_dir: Path) -> bool:
         """Create file.sources and add it into the log."""
         # Create file.sources (keyrings are downloaded, if needed)
-        self._sources_file = self._create_deb822_sources(download_directory)
+        keyrings_dir = download_dir / "keyrings"
+
+        # mmdebstrap uses the subuid for using the keyring files. The directory
+        # where the keyring files are saved must be accessible for the
+        # mmdebstrap subuid user (and not only by the debusine-worker user).
+        download_dir.chmod(0o755)
+        keyrings_dir.mkdir(mode=0o755)
+
+        host_sources = self._generate_deb822_sources(
+            self.data["bootstrap_repositories"],
+            keyrings_dir=keyrings_dir,
+            use_signed_by=self.data["bootstrap_options"]["use_signed_by"],
+        )
+
+        # Make the files readable by any user (same reason as
+        # above for the directory) and add them in self._keyrings
+        # so cmdline use them
+        for keyring in keyrings_dir.iterdir():
+            keyring.chmod(0o644)
+            self._keyrings.append(keyring)
+
+        chroot_sources = copy.deepcopy(host_sources)
+
+        # Change the path of the keyrings from the host paths to the
+        # chroot path
+        for repository in chroot_sources:
+            if (signed_by := repository.get("Signed-By")) is not None:
+                signed_by_path = Path(signed_by)
+                filename = signed_by_path.name
+                repository["Signed-By"] = (
+                    "/etc/apt/keyrings-debusine/" + filename
+                )
+                self._upload_keyrings.append(signed_by_path)
+
+        self._host_sources_file = download_dir / "host.sources"
+        self._chroot_sources_file = download_dir / "chroot.sources"
+
+        self._write_deb822s(host_sources, self._host_sources_file)
+        self._write_deb822s(chroot_sources, self._chroot_sources_file)
+
+        # Add the host and chroot source files for debugging purposes
+        self.append_to_log_file(
+            self._host_sources_file.name,
+            self._host_sources_file.read_text().splitlines(),
+        )
 
         self.append_to_log_file(
-            "file.sources",
-            [
-                "-------",
-                f"Contents of {self._sources_file}",
-                *self._sources_file.read_text().splitlines(),
-            ],
+            self._chroot_sources_file.name,
+            self._chroot_sources_file.read_text().splitlines(),
         )
+
         return True
 
-    def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
-    ):
+    def upload_artifacts(self, execute_dir: Path, *, execution_success: bool):
         """Upload generated artifacts."""
         if execution_success:
-            system_file = execute_directory / self._OUTPUT_SYSTEM_FILE
+            system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
             artifact = DebianSystemTarballArtifact.create(system_file)
             self.debusine.upload_artifact(
                 artifact,

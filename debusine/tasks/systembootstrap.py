@@ -11,12 +11,10 @@
 import abc
 import tempfile
 from pathlib import Path
-from typing import Optional
 
 from debian.deb822 import Deb822
 
-import requests
-
+from debusine.client.utils import get_url_contents_sha256sum
 from debusine.tasks import Task
 
 
@@ -106,10 +104,6 @@ class SystemBootstrap(abc.ABC, Task):
         """Initialize object."""
         super().__init__()
 
-        # Contains the repositories.sources deb822 files and the download
-        # keyrings (if any are downloaded).
-        self._sources_directory: Optional[tempfile.TemporaryDirectory] = None
-
     def configure(self, task_data):
         """Handle SystemBootstrap configuration."""
         super().configure(task_data)
@@ -129,11 +123,17 @@ class SystemBootstrap(abc.ABC, Task):
                     )
 
     @staticmethod
-    def _deb822_source(repository: dict, keyring_directory: Path) -> Deb822:
+    def _deb822_source(
+        repository: dict, *, keyring_directory: Path, use_signed_by: bool
+    ) -> Deb822:
         """
-        Create a deb822 from repository as self.TASK_DATA_SCHEMA.
+        Create a deb822 from repository and return it.
 
-        Download key rings into keyring_directory.
+        :raise: ValueError if the repository["keyring"]["sha256sum"] does not
+          match the downloaded keyring
+        :param keyring_directory: directory to save the gpg keys
+        :param use_signed_by: add Signed-By in the repository
+        :return: repository
         """
         deb822 = Deb822()
 
@@ -146,41 +146,65 @@ class SystemBootstrap(abc.ABC, Task):
             deb822["Trusted"] = "yes"
 
         if repository["check_signature_with"] == "external":
+            keyring, actual_sha256sum = get_url_contents_sha256sum(
+                repository["keyring"]["url"], 100 * 1024 * 1024
+            )
+
+            if (expected := repository["keyring"].get("sha256sum")) is not None:
+                if actual_sha256sum != expected:
+                    raise ValueError(
+                        f"sha256 mismatch for keyring repository "
+                        f"{repository['mirror']}. "
+                        f"Actual: {actual_sha256sum} expected: {expected}"
+                    )
+
             # Disable auto-deletion: the file will be deleted together
             # with keyring_directory when the Task finishes
             file = tempfile.NamedTemporaryFile(
                 dir=keyring_directory,
-                prefix="key-ring-repo-",
-                suffix=".gpg",
+                prefix="keyring-repo-",
+                suffix=".asc",
                 delete=False,
             )
-            r = requests.get(repository["keyring"]["url"], allow_redirects=True)
+            Path(file.name).write_bytes(keyring)
 
-            Path(file.name).write_bytes(r.content)
-
-            deb822["Signed-By"] = file.name
+            if use_signed_by:
+                deb822["Signed-By"] = file.name
 
         return deb822
 
-    def _create_deb822_sources(self, directory: Path) -> Path:
-        """
-        Create a deb822 file with the repositories.
-
-        :param directory: write into directory / "sources.list" and, if
-          any keyring is downloaded, write it into:
-          repositories_path / "gpg" / key-ring-repo-XXXX.gpg
-        """
-        (gpg_directory := directory / "gpg").mkdir()
-
-        deb822_source_file = directory / "systembootstrap.sources"
-
-        with deb822_source_file.open("wb") as f:
-            for repository in self.data["bootstrap_repositories"]:
-                deb822_source = self._deb822_source(repository, gpg_directory)
-                deb822_source.dump(f)
+    @classmethod
+    def _write_deb822s(cls, deb822s: list[Deb822], destination: Path):
+        with destination.open("wb") as f:
+            for deb822 in deb822s:
+                deb822.dump(f)
                 f.write(b"\n")
 
-        return deb822_source_file
+    def _generate_deb822_sources(
+        self,
+        repositories: list[dict],
+        *,
+        keyrings_dir: Path,
+        use_signed_by: bool,
+    ) -> list[Deb822]:
+        """
+        Return list of Deb822 repositories.
+
+        :param keyrings_dir: write gpg keys into it.
+        :use_signed_by: if True, add Signed-By to the repository with the path
+          to the file.
+        """
+        deb822s = []
+        for repository in repositories:
+            deb822s.append(
+                self._deb822_source(
+                    repository,
+                    keyring_directory=keyrings_dir,
+                    use_signed_by=use_signed_by,
+                )
+            )
+
+        return deb822s
 
     @abc.abstractmethod
     def _cmdline(self) -> list[str]:

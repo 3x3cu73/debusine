@@ -8,9 +8,12 @@
 # contained in the LICENSE file.
 
 """Unit tests for MmDebstrap class."""
+import copy
 from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
+
+from debian.deb822 import Deb822
 
 import responses
 
@@ -71,9 +74,40 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             self.task.data["bootstrap_options"]["use_signed_by"], True
         )
 
+    def test_cmdline_add_keyrings(self):
+        """Command line has the keyring files."""
+        self.task._host_sources_file = Path("/somewhere/some-file.sources")
+        keyring_1 = self.create_temporary_file()
+        keyring_2 = self.create_temporary_file()
+        self.task._upload_keyrings = [keyring_1, keyring_2]
+        self.task._keyrings = [keyring_1]
+
+        cmdline = self.task._cmdline()
+        self.assertIn(
+            f"--customize-hook=upload {keyring_1} "
+            f"/etc/apt/keyrings-debusine/{keyring_1.name}",
+            cmdline,
+        )
+        self.assertIn(
+            f"--customize-hook=upload {keyring_2} "
+            f"/etc/apt/keyrings-debusine/{keyring_2.name}",
+            cmdline,
+        )
+
+        self.assertIn(
+            f"--keyring={keyring_1}",
+            cmdline,
+        )
+
+        self.assertNotIn(
+            f"--keyring={keyring_2}",
+            cmdline,
+        )
+
     def test_cmdline_minimum_options(self):
         """Command line has minimum options."""
-        self.task._sources_file = Path("/somewhere/some-file.sources")
+        self.task._host_sources_file = Path("/somewhere/some-file.sources")
+        self.task._chroot_sources_file = self.create_temporary_file()
 
         expected = [
             "mmdebstrap",
@@ -81,11 +115,20 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             "--format=tar",
             "--verbose",
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
-            '--include=hello',
+            (
+                '--customize-hook=cd "$1"; '
+                "find etc/apt/sources.list.d -type f -delete"
+            ),
+            (
+                f"--customize-hook=upload {self.task._chroot_sources_file} "
+                "/etc/apt/sources.list.d/file.sources"
+            ),
+            '--customize-hook=mkdir "$1/etc/apt/keyrings-debusine"',
+            "--include=hello",
             "",
             "system.tar.xz",
             "",
-            str(self.task._sources_file),
+            str(self.task._host_sources_file),
         ]
 
         cmdline = self.task._cmdline()
@@ -99,7 +142,7 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         }
 
         self.configure_task(override={"bootstrap_options": bootstrap_options})
-        self.task._sources_file = Path("some-file.sources")
+        self.task._host_sources_file = Path("some-file.sources")
         cmdline = self.task._cmdline()
         self.assertIn("--variant=essential", cmdline)
 
@@ -113,9 +156,23 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         }
 
         self.configure_task(override={"bootstrap_options": bootstrap_options})
-        self.task._sources_file = Path("some-file.sources")
+        self.task._host_sources_file = Path("some-file.sources")
         cmdline = self.task._cmdline()
         self.assertIn("--include=hello,bye", cmdline)
+
+    def test_cmdline_keyring_package(self):
+        """_cmdline() include --include=keyring_package1,keyring_package2."""
+        task_data = copy.deepcopy(self.SAMPLE_TASK_DATA)
+
+        task_data["bootstrap_repositories"][0]["keyring_package"] = "keyring_0"
+        task_data["bootstrap_repositories"][1]["keyring_package"] = "keyring_1"
+
+        self.configure_task(task_data)
+        self.task._host_sources_file = Path("some-file.sources")
+        cmdline = self.task._cmdline()
+
+        self.assertIn("--include=keyring_0", cmdline)
+        self.assertIn("--include=keyring_1", cmdline)
 
     def test_fetch_input(self):
         """Test fetch_input method."""
@@ -125,8 +182,14 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     @responses.activate
     def test_configure_for_execution(self):
-        """Test configure_for_execution(): call _create_deb822_sources."""
+        """Test configure_for_execution(): call _generate_deb822_sources."""
         download_dir = self.create_temporary_directory()
+
+        # Assume that, in production code, the directory was created
+        # with restrictive permissions
+        download_dir.chmod(0o700)
+
+        url = "https://example.com/keyring1.asc"
 
         repositories = [
             {
@@ -134,8 +197,29 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "suite": "bookworm",
                 "components": ["main", "contrib"],
                 "check_signature_with": "system",
-            }
+            },
+            {
+                "mirror": "https://deb.debian.org/deb",
+                "suite": "bookworm",
+                "components": ["main", "contrib"],
+                "check_signature_with": "no-check",
+            },
+            {
+                "mirror": "https://deb.debian.org/deb",
+                "suite": "bookworm",
+                "components": ["main", "contrib"],
+                "check_signature_with": "external",
+                "keyring": {"url": url},
+            },
         ]
+
+        keyring_contents = b"The contents of the keyring"
+
+        responses.add(
+            responses.GET,
+            url,
+            body=keyring_contents,
+        )
 
         self.configure_task(override={"bootstrap_repositories": repositories})
 
@@ -144,24 +228,117 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         ) as append_to_log_file:
             self.assertIs(self.task.configure_for_execution(download_dir), True)
 
+        # Files were generated
         sources_files = list(download_dir.glob("*.sources"))
-        self.assertEqual(len(sources_files), 1)
+        self.assertEqual(len(sources_files), 2)
 
-        source_file = sources_files[0]
+        # Source file Signed-By changed to the correct chroot path
+        with self.task._chroot_sources_file.open() as f:
+            for actual, task_repository in zip(
+                Deb822.iter_paragraphs(f), repositories
+            ):
+                if task_repository["check_signature_with"] in (
+                    "system",
+                    "no-check",
+                ):
+                    # For a "system" or "no-check": the chroot sources list
+                    # does not have any "Signed-By"
+                    self.assertNotIn("Signed-By", actual)
+                else:
+                    # It must be "external"
+                    self.assertEqual(
+                        task_repository["check_signature_with"], "external"
+                    )
 
-        append_to_log_file.assert_called_with(
-            "file.sources",
-            [
-                "-------",
-                f"Contents of {source_file}",
-                *source_file.read_text().splitlines(),
-            ],
+                    # The path changed to one that will make sense in chroot
+                    self.assertRegex(
+                        actual["Signed-By"],
+                        r"^/etc/apt/keyrings-debusine/.*\.asc",
+                    )
+
+        # check files were added in the log artifact
+        expected_calls = []
+        for source_file in [
+            download_dir / "host.sources",
+            download_dir / "chroot.sources",
+        ]:
+            expected_calls.append(
+                call(source_file.name, source_file.read_text().splitlines())
+            )
+        append_to_log_file.assert_has_calls(expected_calls)
+
+        # Check MmDebstrap._keyrings has the keyrings that need to be
+        # uploaded to mmdebstrap
+        self.assertEqual(len(self.task._keyrings), 1)
+        self.assertEqual(self.task._keyrings[0].read_bytes(), keyring_contents)
+        self.assertTrue(self.task._keyrings[0].name.endswith(".asc"))
+
+        # In this case, the upload_keyrings is the same as keyrings
+        self.assertEqual(self.task._keyrings, self.task._upload_keyrings)
+
+        # One repository with external keyring, the file was downloaded
+        self.assertEqual(len(self.task._keyrings), 1)
+        self.assertEqual(self.task._keyrings[0].read_bytes(), keyring_contents)
+
+        # Directory can be read by anyone (needed for mmdebstrap to use
+        # the keys from the subuid, in mode unshare as it is used)
+        self.assertEqual(download_dir.stat().st_mode & 0o755, 0o755)
+
+        keyrings_dir = download_dir / "keyrings"
+        self.assertEqual(keyrings_dir.stat().st_mode & 0o755, 0o755)
+
+    @responses.activate
+    def test_configure_for_execution_no_signed_by_in_repositories(self):
+        """Test configure_for_execution(): use_signed_by is False."""
+        download_dir = self.create_temporary_directory()
+
+        bootstrap_options = {"architecture": "amd64", "use_signed_by": False}
+
+        url = "https://example.com/keyring1.asc"
+
+        repositories = [
+            {
+                "mirror": "https://deb.debian.org/deb",
+                "suite": "bookworm",
+                "components": ["main", "contrib"],
+                "check_signature_with": "external",
+                "keyring": {"url": url},
+            },
+        ]
+
+        responses.add(
+            responses.GET,
+            url,
         )
+
+        self.configure_task(
+            override={
+                "bootstrap_repositories": repositories,
+                "bootstrap_options": bootstrap_options,
+            }
+        )
+        self.task.configure_for_execution(download_dir)
+
+        # Source file Signed-By changed to the correct chroot path
+        with self.task._chroot_sources_file.open() as chroot_sources:
+            with self.task._host_sources_file.open() as host_sources:
+                count = 0
+                for repository in [chroot_sources, host_sources]:
+                    self.assertNotIn("Signed-By", repository)
+                    count += 1
+
+                # Expect two: one from chroot, one from host sources
+                self.assertEqual(count, 2)
+
+        self.task._debug_log_files_directory.cleanup()
+
+        self.assertEqual(len(self.task._keyrings), 1)
+        self.assertEqual(len(self.task._upload_keyrings), 0)
 
     def mock_debusine(self) -> MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""
-        # TODO: refactor from Lintian.mock_debusine() and AutopkgTest and move
-        # to TasksHelpersMixin
+        # TODO: refactor from LintianTests.mock_debusine() and AutopkgtestTests
+        #  and move to TasksHelpersMixin
         debusine_mock = mock.create_autospec(spec=Debusine)
 
         # Worker would set the server

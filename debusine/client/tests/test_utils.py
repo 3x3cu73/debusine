@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the utils.py methods."""
-
+import hashlib
 import logging
 from textwrap import dedent
 from typing import Any
@@ -18,11 +18,15 @@ from debian.deb822 import Changes, Deb822
 
 import responses
 
-from debusine.client.exceptions import ContentValidationError
+from debusine.client.exceptions import (
+    ContentTooLargeError,
+    ContentValidationError,
+)
 from debusine.client.utils import (
     dget,
     download_file,
     get_debian_package,
+    get_url_contents_sha256sum,
 )
 from debusine.test import TestHelpersMixin
 
@@ -340,3 +344,37 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ValueError, r"Not a supported URL scheme:"):
             with get_debian_package("ftp://example.com/foo.deb"):
                 pass  # pragma: no cover
+
+
+class GetUrlContentsSha256sumTests(TestCase):
+    """Tests for get_url_contents_sha256sum function."""
+
+    @responses.activate
+    def test_get_url_contents_sha256sum(self):
+        """get_url_contents_sha256sum function return contents and sha256."""
+        url = "https://example.com"
+        max_size = 100
+        content = b"Test content"
+        sha256sum = hashlib.sha256(content).hexdigest()
+
+        responses.add(responses.GET, url, body=content)
+
+        returned_content, returned_sha256sum = get_url_contents_sha256sum(
+            url, max_size
+        )
+
+        self.assertEqual(returned_content, content)
+        self.assertEqual(returned_sha256sum, sha256sum)
+
+    @responses.activate
+    def test_get_url_contents_sha256sum_too_large(self):
+        """get_url_contents_sha256sum function raise ContentTooLargeError."""
+        url = "https://example.com"
+        max_size = 10
+        content = b'Test content that is too large for the specified max_size'
+
+        responses.add(responses.GET, url, body=content)
+
+        message = "Content size exceeds maximum allowed size of 10 bytes."
+        with self.assertRaisesRegex(ContentTooLargeError, message):
+            get_url_contents_sha256sum(url, max_size)

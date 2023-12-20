@@ -192,6 +192,10 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             responses.GET,
             'https://example.net/something',
         )
+        responses.add(
+            responses.GET,
+            'https://example.net/something',
+        )
 
         token_key = 'some-key'
 
