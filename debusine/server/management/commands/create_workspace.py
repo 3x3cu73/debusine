@@ -25,9 +25,17 @@ class Command(DebusineBaseCommand):
         """Add CLI arguments for the create_workspace command."""
         parser.add_argument("name", help="Name")
         parser.add_argument(
-            '--public',
+            "--public",
             action="store_true",
-            help='Public permissions (defaults: private)',
+            help="Public permissions (default: private)",
+        )
+        parser.add_argument(
+            "--default-expiration-delay",
+            action="store",
+            type=int,
+            metavar="N",
+            help="Minimal time (in days) that a new artifact is kept in the"
+            " workspace before being expired (default: 0)",
         )
 
     def handle(self, *args, **options):
@@ -36,7 +44,11 @@ class Command(DebusineBaseCommand):
             workspace = Workspace.objects.create_with_name(options["name"])
             if options["public"]:
                 workspace.public = True
-                workspace.save()
+            if options["default_expiration_delay"]:
+                workspace.default_expiration_delay = options[
+                    "default_expiration_delay"
+                ]
+            workspace.save()
         except IntegrityError:
             raise CommandError(
                 "A workspace with this name already exists",

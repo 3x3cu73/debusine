@@ -23,21 +23,37 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser):
         """Add CLI arguments for the manage_workspace command."""
         parser.add_argument("name", help="Name to modify")
-        public = parser.add_mutually_exclusive_group(required=True)
-        public.add_argument("--public", action="store_true")
-        public.add_argument("--private", action="store_false", dest="public")
+        public = parser.add_mutually_exclusive_group()
+        public.add_argument("--public", action="store_true", default=None)
+        public.add_argument(
+            "--private",
+            action="store_false",
+            dest="public",
+            help='Public permissions (default: private)',
+        )
+        parser.add_argument(
+            "--default-expiration-delay",
+            action="store",
+            type=int,
+            metavar="N",
+            help="Minimal time (in days) that a new artifact is kept in the"
+            " workspace before being expired (default: 0)",
+        )
 
     def handle(self, *args, **options):
         """Manage the workspace."""
-        self._change_public(options["name"], options["public"])
-
-    def _change_public(self, name: str, public: bool):
+        name = options["name"]
         try:
             workspace = Workspace.objects.get(name=name)
         except Workspace.DoesNotExist:
             raise CommandError(f'Workspace "{name}" not found', returncode=3)
 
-        workspace.public = public
+        if options["public"] is not None:
+            workspace.public = options["public"]
+        if options["default_expiration_delay"] is not None:
+            workspace.default_expiration_delay = options[
+                "default_expiration_delay"
+            ]
         workspace.save()
 
         raise SystemExit(0)

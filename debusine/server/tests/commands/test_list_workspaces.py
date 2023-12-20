@@ -42,6 +42,12 @@ class ListWorkspacesCommandTests(TestCase):
         )
         workspace_3.other_file_stores.add(filestore)
 
+        workspace_4 = Workspace.objects.create_with_name(
+            "TestWorkspace4WithExpiration"
+        )
+        workspace_4.default_expiration_delay = 7
+        workspace_4.save()
+
         stdout, stderr, _ = call_command('list_workspaces')
 
         self.assertIn(default_workspace().name, stdout)
@@ -51,7 +57,8 @@ class ListWorkspacesCommandTests(TestCase):
         public_regex = re.compile(
             f"{default_workspace().public}"
             f".*{workspace_2.public}"
-            f".*{workspace_3.public}",
+            f".*{workspace_3.public}"
+            f".*{workspace_4.public}",
             re.DOTALL,
         )
         self.assertRegex(stdout, public_regex)
@@ -59,7 +66,17 @@ class ListWorkspacesCommandTests(TestCase):
         other_regex = re.compile(
             f"{default_workspace().other_file_stores.count()}"
             f".*{workspace_2.other_file_stores.count()}"
-            f".*{workspace_3.other_file_stores.count()}",
+            f".*{workspace_3.other_file_stores.count()}"
+            f".*{workspace_4.other_file_stores.count()}",
+            re.DOTALL,
+        )
+        self.assertRegex(stdout, other_regex)
+
+        other_regex = re.compile(
+            "Never"
+            ".*Never"
+            ".*Never"
+            f".*{workspace_4.default_expiration_delay}",
             re.DOTALL,
         )
         self.assertRegex(stdout, other_regex)

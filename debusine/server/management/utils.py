@@ -57,7 +57,13 @@ def print_workers(output_file, workers):
 
 def print_workspaces(output_file, workspaces):
     """Print workspaces (table formatted) to output_file."""
-    headers = ['Name', 'Public', 'Default File Store', '# Other File Stores']
+    headers = [
+        'Name',
+        'Public',
+        'Default Expiration Delay (days)',
+        'Default File Store',
+        '# Other File Stores',
+    ]
     table = []
 
     for workspace in workspaces.order_by('id'):
@@ -69,6 +75,7 @@ def print_workspaces(output_file, workspaces):
             [
                 workspace.name,
                 workspace.public,
+                workspace.default_expiration_delay or "Never",
                 store_desc,
                 workspace.other_file_stores.count(),
             ]

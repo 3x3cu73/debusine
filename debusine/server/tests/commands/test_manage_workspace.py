@@ -22,10 +22,27 @@ class ManageWorkspaceCommandTests(TestCase):
         """Create a default Workspace."""
         self.workspace = Workspace.objects.create_with_name(name="test")
 
-    def test_no_action_raise_error(self):
-        """manage_workspace raises CommandError if no public status."""
-        with self.assertRaises(CommandError):
-            call_command("manage_workspace")
+    def test_no_default_reset(self):
+        """Don't confuse no-option with reset-to-default."""
+        # Non-default values
+        default_expiration_delay = 7
+        stdout, stderr, exit_code = call_command(
+            "manage_workspace",
+            self.workspace.name,
+            "--public",
+            f"--default-expiration-delay={default_expiration_delay}",
+        )
+
+        stdout, stderr, exit_code = call_command(
+            "manage_workspace",
+            self.workspace.name,
+        )
+
+        self.workspace.refresh_from_db()
+        self.assertTrue(self.workspace.public)
+        self.assertEqual(
+            self.workspace.default_expiration_delay, default_expiration_delay
+        )
 
     def test_change_public(self):
         """manage_workspace changes the public status."""
@@ -56,3 +73,66 @@ class ManageWorkspaceCommandTests(TestCase):
             )
 
         self.assertEqual(exc.exception.returncode, 3)
+
+    def test_change_default_expiration_delay(self):
+        """manage_workspace changes the default expiration delay."""
+        default_expiration_delay = 123456
+
+        with self.assertRaises(CommandError):
+            call_command(
+                "manage_workspace",
+                "--default-expiration-delay",
+                "letters",
+                self.workspace.name,
+            )
+
+        stdout, stderr, exit_code = call_command(
+            "manage_workspace",
+            "--default-expiration-delay",
+            default_expiration_delay,
+            self.workspace.name,
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        self.workspace.refresh_from_db()
+        self.assertEqual(
+            self.workspace.default_expiration_delay, default_expiration_delay
+        )
+
+        # Ensure "0" isn't confused with "no value given"
+        default_expiration_delay = 0
+
+        call_command(
+            "manage_workspace",
+            "--default-expiration-delay",
+            default_expiration_delay,
+            self.workspace.name,
+        )
+
+        self.workspace.refresh_from_db()
+        self.assertEqual(
+            self.workspace.default_expiration_delay, default_expiration_delay
+        )
+
+    def test_change_all(self):
+        """manage_workspace changes multiple fields at once."""
+        default_expiration_delay = 7
+        stdout, stderr, exit_code = call_command(
+            "manage_workspace",
+            "--public",
+            f"--default-expiration-delay={default_expiration_delay}",
+            self.workspace.name,
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        self.workspace.refresh_from_db()
+        self.assertTrue(self.workspace.public)
+        self.assertEqual(
+            self.workspace.default_expiration_delay, default_expiration_delay
+        )

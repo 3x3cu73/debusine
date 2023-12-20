@@ -26,7 +26,7 @@ class CreateWorkspaceCommandTests(TestCase):
 
         workspace = Workspace.objects.get(name=name)
 
-        self.assertEqual(workspace.public, False)
+        self.assertFalse(workspace.public)
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
@@ -39,7 +39,27 @@ class CreateWorkspaceCommandTests(TestCase):
 
         workspace = Workspace.objects.get(name=name)
 
-        self.assertEqual(workspace.public, True)
+        self.assertTrue(workspace.public)
+        self.assertEqual(workspace.default_expiration_delay, 0)
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_create_workspace_with_default_expiration_delay(self):
+        """Creates a workspace with a default_expiration_delay."""
+        name = "test"
+        default_expiration_delay = 7
+        stdout, stderr, exit_code = call_command(
+            'create_workspace',
+            name,
+            default_expiration_delay=default_expiration_delay,
+        )
+
+        workspace = Workspace.objects.get(name=name)
+
+        self.assertFalse(workspace.public)
+        self.assertEqual(
+            workspace.default_expiration_delay, default_expiration_delay
+        )
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 

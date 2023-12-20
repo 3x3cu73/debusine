@@ -35,6 +35,7 @@ from django.db.models import (
     QuerySet,
     UniqueConstraint,
 )
+from django.db.models.signals import post_init
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -705,6 +706,11 @@ class Workspace(models.Model):
         FileStore, related_name="other_workspaces"
     )
     public = models.BooleanField(default=False)
+    default_expiration_delay = models.PositiveIntegerField(
+        default=0,
+        help_text="minimal time (in days) that a new artifact is kept in the"
+        " workspace before being expired",
+    )
 
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """Return True if fileobj is in any store available for Workspace."""
@@ -787,6 +793,22 @@ class Artifact(models.Model):
             f"Category: {self.category} "
             f"Workspace: {self.workspace.id}"
         )
+
+
+def artifact_set_default_expiration(**kwargs):
+    """Apply workspace's default_expiration_delay on creation."""
+    instance = kwargs.get('instance')
+    if instance.expire_at is None:
+        # don't fail on transient Artifact tests
+        if hasattr(instance, 'workspace'):
+            delay = instance.workspace.default_expiration_delay
+            if delay > 0:
+                instance.expire_at = timezone.now() + timezone.timedelta(
+                    days=delay
+                )
+
+
+post_init.connect(artifact_set_default_expiration, Artifact)
 
 
 class FileInArtifact(models.Model):

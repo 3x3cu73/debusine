@@ -1062,6 +1062,23 @@ class ArtifactTests(TestCase):
         artifact.expire_at = timezone.now() + timedelta(days=1)
         self.assertFalse(artifact.expired(timezone.now()))
 
+    def test_default_expiration(self):
+        """Test workspace's default_expiration_delay."""
+        default_ws = default_workspace()
+        self.assertEqual(default_ws.default_expiration_delay, 0)
+        artifact = Artifact.objects.create(workspace=default_ws)
+        self.assertIsNone(artifact.expire_at)
+
+        expiring_ws = Workspace.objects.create_with_name(name="test")
+        expiring_ws.default_expiration_delay = 7
+        test_creation_time = timezone.now()
+        artifact = Artifact.objects.create(workspace=expiring_ws)
+        delta = timezone.timedelta(days=expiring_ws.default_expiration_delay)
+        self.assertIsNotNone(artifact.expire_at)
+        self.assertEqual(
+            (artifact.expire_at - test_creation_time).days, delta.days
+        )
+
     def test_str(self):
         """Test for Artifact.__str__."""
         artifact = Artifact.objects.create(
