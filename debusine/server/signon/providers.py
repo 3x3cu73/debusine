@@ -27,18 +27,30 @@ Example::
             client_id="123client_id",
             client_secret="123client_secret",
             url="https://salsa.debian.org",
+            restrict=["email-verified", "group:debian"],
         ),
     ]
+
+The `restrict` setting can be used to restrict local account creation to
+remote users that have a specific set of claims. It can be set to a sequence of
+strings, each specifying a restriction:
+
+* `group:name` the given group name must be present
+* `email-verified` the primary email needs to be reported as verified
+
+All listed restrictions must be met (i.e. they are AND-ed together).
 """
 
 import functools
 import json
 from typing import Any, Optional, Sequence, TYPE_CHECKING, Type, Union
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.crypto import constant_time_compare
 
 if TYPE_CHECKING:  # pragma: no cover
     import django.http
+    from debusine.db.models import Identity
 
 # Note: this module is supposed to be imported from settings.py
 #
@@ -137,6 +149,14 @@ class Provider:
     def bind(self, request: "django.http.HttpRequest") -> "BoundProvider":
         """Create a BoundProvider for this session."""
         return self.bound_class(self, request)
+
+    def validate_claims(self, identity: "Identity") -> list[str]:  # noqa: U100
+        """
+        Check if the claims in identity are acceptable by this provider.
+
+        :return: a list of error messages, or an empty list if validation passed
+        """
+        return []
 
 
 class OIDCValidationError(Exception):
@@ -308,6 +328,7 @@ class OIDCProvider(Provider):
         url_userinfo: str,
         url_jwks: str,
         scope: Union[str, Sequence[str]],
+        restrict: Sequence[str] = ("email-verified",),
         **kwargs,
     ):
         """
@@ -323,6 +344,8 @@ class OIDCProvider(Provider):
         :param url_userinfo: OIDC userinfo endpoint
         :param url_jwks: OIDC jwks_uri to retrieve the authentication server
             signing keys
+        :param restrict: list of restrictions for mapping remote accounts to
+                         local ones
 
         See https://openid.net/specs/openid-connect-core-1_0.html for details
         """
@@ -339,6 +362,31 @@ class OIDCProvider(Provider):
             self.scope = [scope]
         else:
             self.scope = list(scope)
+        self.restrict: Sequence[str] = tuple(restrict)
+
+    def validate_claims(self, identity: "Identity") -> list[str]:
+        """Check that the claims in identity match restrict."""
+        res = super().validate_claims(identity)
+
+        for restriction in self.restrict:
+            if restriction == "email-verified":
+                # Work only with verified emails
+                if not identity.claims.get("email_verified", False):
+                    res.append(
+                        f"identity {identity} does not have a verified email"
+                    )
+            elif restriction.startswith("group:"):
+                group_name = restriction[6:]
+                if group_name not in identity.claims.get("groups_direct", ()):
+                    res.append(
+                        f"identity {identity} is not in group {group_name}"
+                    )
+            else:
+                raise ImproperlyConfigured(
+                    f"unsupported signon restriction: {restriction!r}"
+                )
+
+        return res
 
 
 class GitlabProvider(OIDCProvider):

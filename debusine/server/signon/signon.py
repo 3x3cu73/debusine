@@ -8,17 +8,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""
-Logic to authenticate a request using signon Providers.
-
-If SIGNON_AUTO_CREATE_USER is set to True, a User is created when external
-providers authenticate a valid user with no matching local user.
-
-If SIGNON_AUTO_BIND is set to True, and we are authenticated with an external
-identity provider which matches a local user, and we are authenticated also
-with other external providers that do not match any local user, auto-associate
-the latter identities to the current user.
-"""
+"""Logic to authenticate a request using signon Providers."""
 import functools
 import logging
 from typing import Iterable, Optional, TYPE_CHECKING, Tuple
@@ -27,7 +17,8 @@ import django.http
 from django.conf import settings
 from django.contrib import auth
 from django.contrib.auth import load_backend
-from django.core.exceptions import PermissionDenied
+from django.contrib.auth.hashers import make_password
+from django.core.exceptions import PermissionDenied, ValidationError
 
 from debusine.db.models import Identity
 
@@ -116,7 +107,7 @@ class Signon:
             identity.user = self.request.user
             identity.save()
         elif identity.user is None:
-            if (user := self._auto_create_user(identity)) is not None:
+            if (user := self._map_identity_to_user(identity)) is not None:
                 log.debug("logging in autocreated user %s", user)
                 self.request.user = user
                 auth.login(
@@ -154,40 +145,97 @@ class Signon:
             if isinstance(stored_backend, SignonAuthBackend):
                 auth.logout(self.request)
 
-    def _auto_create_user(self, identity: Identity) -> Optional["AbstractUser"]:
+    def _map_identity_to_user(
+        self, identity: Identity
+    ) -> Optional["AbstractUser"]:
         """Create a user model from the given identity, and bind it to it."""
-        user = self._get_or_create_user_from_identity(identity)
-        if user is None:
+        # Validate identity claims
+        if not (provider := self._provider_for_identity(identity)):
+            return None
+        if claim_errors := provider.validate_claims(identity):
+            for error in claim_errors:
+                log.warning("%s", error)
             return None
 
-        log.info("%s: auto created from identity %s", user, identity)
+        # First lookup an existing user
+        user = self._lookup_user_from_identity(identity)
+        if user is not None:
+            log.info("%s: user matched to identity %s", user, identity)
+        else:
+            # Else try to create a new user
+            user = self._create_user_from_identity(identity)
+            if user is not None:
+                log.info("%s: auto created from identity %s", user, identity)
+            else:
+                return None
+
+        # A user was found or created: bind it to the identity
         identity.user = user
         identity.save()
-        log.info("%s: auto bound to identity %s", user, identity)
+        log.info("%s: bound to identity %s", user, identity)
         return user
 
-    @staticmethod
-    def _get_or_create_user_from_identity(
-        identity: Identity,
-    ) -> Optional["AbstractUser"]:
-        """Lookup or create a user from the data in an Identity."""
-        # Work only with verified emails
-        if not identity.claims.get("email_verified", False):
-            log.warning("identity %s does not have a verified email", identity)
-            return None
+    def _provider_for_identity(
+        self, identity: Identity
+    ) -> Optional[providers.Provider]:
+        """Find the Provider for an identity."""
+        for provider in self.providers:
+            if provider.name == identity.issuer:
+                return provider
 
-        # Lookup an existing user
+        log.warning(
+            "identity %s has unknown issuer %s", identity, identity.issuer
+        )
+        return None
+
+    def _lookup_user_from_identity(
+        self, identity: Identity
+    ) -> Optional["AbstractUser"]:
+        """Lookup an existing user from claims in an Identity."""
         User = auth.get_user_model()
         try:
             return User.objects.get(email=identity.claims["email"])
         except User.DoesNotExist:
-            pass
+            return None
 
-        # Create a new user
+    def _create_user_from_identity(
+        self, identity: Identity
+    ) -> Optional["AbstractUser"]:
+        """Lookup or create a user from the data in an Identity."""
+        User = auth.get_user_model()
         first_name, last_name = split_full_name(identity.claims["name"])
-        return User.objects.create_user(
-            username=identity.claims["email"],
+
+        # Django does not run validators on create_user, so garbage in the
+        # claims can either create garbage users, or cause database transaction
+        # errors that will invalidate the current transaction.
+        #
+        # See: https://stackoverflow.com/questions/67442439/why-django-does-not-validate-email-in-customuser-model  # noqa: E501
+
+        # Instead of calling create_user, I instead have to replicate what it
+        # does here and call validation explicitly before save.
+
+        # This is the equivalent of the following, with validation:
+        # user = User.objects.create_user(
+        #     username=identity.claims["email"],
+        #     first_name=first_name,
+        #     last_name=last_name,
+        #     email=identity.claims["email"],
+        # )
+        email = User.objects.normalize_email(identity.claims["email"])
+        username = User.normalize_username(identity.claims["email"])
+        user = User(
+            username=username,
+            email=email,
             first_name=first_name,
             last_name=last_name,
-            email=identity.claims["email"],
         )
+        user.password = make_password(None)
+
+        try:
+            user.clean_fields()
+        except ValidationError as e:
+            log.warning("%s: cannot create a local user", identity, exc_info=e)
+            return None
+
+        user.save()
+        return user

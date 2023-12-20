@@ -41,7 +41,7 @@ from .test_signon_signon import MockSession
             client_id="clientid",
             client_secret="clientsecret",
         ),
-    ]
+    ],
 )
 class SalsaSignonViews(TestCase):
     """Test Signon views."""

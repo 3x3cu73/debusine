@@ -11,6 +11,7 @@
 """Test of the backend for signon authentication using external providers."""
 
 
+import re
 from typing import Any, Optional
 
 import django.contrib.sessions.backends.base
@@ -58,7 +59,15 @@ class MockSession(django.contrib.sessions.backends.base.SessionBase):
 @override_settings(
     SIGNON_PROVIDERS=[
         providers.Provider(name="debsso", label="sso.debian.org"),
-        providers.Provider(name="salsa", label="Salsa"),
+        providers.GitlabProvider(
+            name="salsa",
+            label="Salsa",
+            icon="signon/gitlabian.svg",
+            client_id="123client_id",
+            client_secret="123client_secret",
+            url="https://salsa.debian.org",
+            scope=("openid", "profile", "email"),
+        ),
     ]
 )
 class TestAuthentication(TestCase):
@@ -168,7 +177,7 @@ class TestAuthentication(TestCase):
                 "INFO:debusine.server.signon:"
                 f"{user}: auto created from identity {identity}",
                 "INFO:debusine.server.signon:"
-                f"{user}: auto bound to identity {identity}",
+                f"{user}: bound to identity {identity}",
             ],
         )
 
@@ -461,6 +470,88 @@ class TestAuthentication(TestCase):
         self.assertTrue(self.request.user.is_authenticated)
         self.assertEqual(self.request.user, user)
 
+    def test_map_user_email(self):
+        """Map identity to user based on email."""
+        user = get_user_model().objects.create_user(
+            "test", email="test@example.org"
+        )
+        ident = self._make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": True,
+            }
+        )
+
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(ident)
+
+        ident.refresh_from_db()
+        self.assertIs(self.request.user.is_authenticated, True)
+        self.assertEqual(ident.user, user)
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.server.signon:"
+                f"{user}: user matched to identity {ident}",
+                "INFO:debusine.server.signon:"
+                f"{user}: bound to identity {ident}",
+            ],
+        )
+
+    def test_map_user_unverified_email(self):
+        """Do not map an identity with unverified email."""
+        get_user_model().objects.create_user("test", email="test@example.org")
+        ident = self._make_identity(
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+            }
+        )
+
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(ident)
+
+        ident.refresh_from_db()
+        self.assertIs(self.request.user.is_authenticated, False)
+        self.assertIsNone(ident.user)
+
+        self.assertEqual(
+            log.output,
+            [
+                "WARNING:debusine.server.signon:"
+                f"identity {ident} does not have a verified email"
+            ],
+        )
+
+    def test_map_user_invalid_email(self):
+        """Test mapping an identity with an invalid email."""
+        ident = self._make_identity(
+            claims={
+                "name": "Test User",
+                "email": "Invalid Email In Claim" * 20,
+                "email_verified": True,
+            }
+        )
+
+        with self.assertLogs("debusine.server.signon") as log:
+            self.request.signon.activate_identity(ident)
+
+        ident.refresh_from_db()
+        self.assertIs(self.request.user.is_authenticated, False)
+        self.assertIsNone(ident.user)
+
+        self.assertRegex(
+            log.output[0],
+            r"(?s)WARNING:debusine\.server\.signon:"
+            f"{re.escape(str(ident))}: cannot create a local user"
+            r".+Enter a valid username"
+            r".+Enter a valid email",
+        )
+        self.assertEqual(len(log.output), 1)
+
     def test_auto_create_user_fails(self):
         """Do not autocreate users with unverified emails."""
         ident = self._make_identity(
@@ -483,5 +574,31 @@ class TestAuthentication(TestCase):
             [
                 "WARNING:debusine.server.signon:"
                 f"identity {ident} does not have a verified email"
+            ],
+        )
+
+    def test_map_identity_invalid_provider(self):
+        """An invalid provider in identity fails autocreation."""
+        ident = self._make_identity(
+            issuer="invalid",
+            claims={
+                "name": "Test User",
+                "email": "test@example.org",
+                "email_verified": False,
+                "groups_direct": ["debian"],
+            },
+        )
+
+        with self.assertLogs("debusine.server.signon") as log:
+            self.assertEqual(
+                self.request.signon._map_identity_to_user(ident),
+                None,
+            )
+
+        self.assertEqual(
+            log.output,
+            [
+                "WARNING:debusine.server.signon:"
+                f"identity {ident} has unknown issuer invalid"
             ],
         )

@@ -38,14 +38,10 @@ In your local settings:
             client_id="<to be filled with GitLab-provided Application ID>",
             client_secret=read_secret_key("/etc/debusine/gitlab-app-secret"),
             scope=("openid", "profile", "email"),
+            # Restrict local user creation to users with these matching claims
+            restrict=("email-verified", "group:debian"),
         ),
     ]
-
-    # Auto-create a local user for remote accounts
-    SIGNON_AUTO_CREATE_USER = True
-
-    # Auto-associate remote accounts to the current local user
-    SIGNON_AUTO_BIND = True
 
 Create ``/etc/debusine/gitlab-app-secret`` with the application secret provided
 by GitLab and make sure the file is only readable by the ``debusine-server`` user::
@@ -82,13 +78,38 @@ you configured.
 User mapping
 ------------
 
-When using ``SIGNON_AUTO_CREATE_USER``, if you are not logged in and you log in
-with an external OIDC provider, a new user is created for you using your GitLab
-verified email.
+Remote users are matched to local users according to their `email` claim; if
+there is no matching local user, a new one is created with the remote-provided
+account information, as long as it respects the ``restrict`` setting.
 
-If a local user exists using the same verified email, the external user is
-associated with the existing local one, and no new user is created.
+Settings
+--------
 
-When using ``SIGNON_AUTO_BIND``, if you are logged in with an existing user and
-you log in again using an external OIDC provider, the external user is
-connected automatically with the current local one.
+SIGNON_PROVIDERS
+~~~~~~~~~~~~~~~~
+
+List of configured remove providers, as instances of
+``debusine.server.signon.providers.Provider`` subclasses. Please refer to the
+documentation of individual subclasses for details.
+
+
+GitlabProvider.restrict
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Configures restrictions for matching remote users to local accounts.
+
+Restrictions match the claims provided by the remote authentication provider,
+and a user whose claims do not match the restriction cannot be automatically
+mapped to a local user.
+
+``restrict`` can be set to a sequence of strings, each specifying a
+restriction:
+
+* ``group:name``: the given group name must be present
+* ``email-verified``: the primary email needs to be reported as verified
+
+All listed restrictions must be met (i.e. they are AND-ed together).
+
+Example::
+
+  restrict=["group:debian", "email-verified"],
