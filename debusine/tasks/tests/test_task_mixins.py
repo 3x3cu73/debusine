@@ -33,7 +33,7 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class FetchExecUploadForTesting(Task, FetchExecUploadMixin):
+class FetchExecUploadForTesting(FetchExecUploadMixin, Task):
     """Class implementing Task and FetchExecUploadMixin."""
 
     pass
@@ -134,6 +134,25 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """run_cmd_succeeded() return True/False depending on returncode."""
         self.assertTrue(self.task.run_cmd_succeeded(0))
         self.assertFalse(self.task.run_cmd_succeeded(1))
+
+    def test_execute_configure_for_success_logs(self):
+        """_execute(): if configure_for_execution() raise an exc: log it."""
+        msg = "There is some exception"
+
+        with mock.patch.object(self.task, "fetch_input", autospec=True):
+            with mock.patch.object(
+                self.task,
+                "configure_for_execution",
+                autospec=True,
+                side_effect=Exception(msg),
+            ):
+                self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+        self.assertEqual(log, msg + "\n")
 
 
 class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
