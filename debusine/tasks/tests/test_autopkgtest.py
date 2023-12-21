@@ -12,11 +12,10 @@ import copy
 import datetime
 import textwrap
 from pathlib import Path
-from unittest import TestCase, mock
-from unittest.mock import MagicMock, call
+from unittest import TestCase
+from unittest.mock import call
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
-from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import Autopkgtest
@@ -470,17 +469,6 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         for key, value in timeout.items():
             self.assertIn(f"--timeout-{key}={value}", cmdline)
-
-    def mock_debusine(self) -> MagicMock:
-        """Create a Debusine mock and configure self.task for it. Return it."""
-        # TODO: refactor from Lintian.mock_debusine() and move to
-        # TasksHelpersMixin
-        debusine_mock = mock.create_autospec(spec=Debusine)
-
-        # Worker would set the server
-        self.task.configure_server_access(debusine_mock)
-
-        return debusine_mock
 
     def test_fetch_input_no_context_artifacts_ids(self):
         """Download "source_artifact_id" and "binary_artifacts_ids"."""

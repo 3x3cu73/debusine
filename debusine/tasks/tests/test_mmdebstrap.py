@@ -11,21 +11,20 @@
 import copy
 from pathlib import Path
 from unittest import TestCase, mock
-from unittest.mock import MagicMock, call
+from unittest.mock import call
 
 from debian.deb822 import Deb822
 
 import responses
 
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.client.debusine import Debusine
 from debusine.tasks.mmdebstrap import MmDebstrap
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
-    """Unit tests for MmBoostrap."""
+class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+    """Unit tests for MmDebstrap class."""
 
     SAMPLE_TASK_DATA = {
         "bootstrap_options": {
@@ -161,7 +160,7 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertIn("--include=hello,bye", cmdline)
 
     def test_cmdline_keyring_package(self):
-        """_cmdline() include --include=keyring_package1,keyring_package2."""
+        """_cmdline() include --include=keyring_0 --include=keyring_1."""
         task_data = copy.deepcopy(self.SAMPLE_TASK_DATA)
 
         task_data["bootstrap_repositories"][0]["keyring_package"] = "keyring_0"
@@ -334,17 +333,6 @@ class MmBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assertEqual(len(self.task._keyrings), 1)
         self.assertEqual(len(self.task._upload_keyrings), 0)
-
-    def mock_debusine(self) -> MagicMock:
-        """Create a Debusine mock and configure self.task for it. Return it."""
-        # TODO: refactor from LintianTests.mock_debusine() and AutopkgtestTests
-        #  and move to TasksHelpersMixin
-        debusine_mock = mock.create_autospec(spec=Debusine)
-
-        # Worker would set the server
-        self.task.configure_server_access(debusine_mock)
-
-        return debusine_mock
 
     def test_upload_artifacts(self):
         """Test upload_artifacts()."""

@@ -81,8 +81,10 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
             # Set "find"'s cwd to "$1". Otherwise, find cwd is the
             # execute_directory as created by FetchExecUploadMixin._execute()
-            # which is not readable by the mmdebstrap's subuid. Find fails
-            # and find with "Failed to restore initial working directory"
+            # which is not readable by the mmdebstrap's subuid (find runs
+            # under mmdebstrap's subuid already in --mode=unshare). In this
+            # case find fails with
+            # "Failed to restore initial working directory"
             (
                 '--customize-hook=cd "$1"; '
                 "find etc/apt/sources.list.d -type f -delete"

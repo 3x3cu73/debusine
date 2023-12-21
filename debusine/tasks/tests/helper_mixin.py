@@ -9,6 +9,10 @@
 
 """Common test-helper code involving django usage."""
 from typing import Optional
+from unittest import mock
+from unittest.mock import MagicMock
+
+from debusine.client.debusine import Debusine
 
 
 class TaskHelperMixin:
@@ -41,3 +45,12 @@ class TaskHelperMixin:
             for key in remove:
                 task_data.pop(key, None)
         self.task.configure(task_data)
+
+    def mock_debusine(self) -> MagicMock:
+        """Create a Debusine mock and configure self.task for it. Return it."""
+        debusine_mock = mock.create_autospec(spec=Debusine)
+
+        # Worker would set the server
+        self.task.configure_server_access(debusine_mock)
+
+        return debusine_mock

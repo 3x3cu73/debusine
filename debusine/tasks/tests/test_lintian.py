@@ -17,7 +17,6 @@ from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
 from debusine.artifacts import LintianArtifact
-from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -859,15 +858,6 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertEqual(
             self.task.execution_consistency_errors(build_directory), [expected]
         )
-
-    def mock_debusine(self) -> MagicMock:
-        """Create a Debusine mock and configure self.task for it. Return it."""
-        debusine_mock = mock.create_autospec(spec=Debusine)
-
-        # Worker would set the server
-        self.task.configure_server_access(debusine_mock)
-
-        return debusine_mock
 
     def test_upload_artifacts(self):
         """upload_artifact() and relation_create() is called."""
