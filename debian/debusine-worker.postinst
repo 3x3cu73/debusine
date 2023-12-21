@@ -18,14 +18,17 @@ case "$1" in
 		fi
 		user="debusine-worker"
 		group="$user"
+
 		# Create debusine-worker user
-		home="/var/lib/debusine/worker"
-		useradd --system \
-			$add_subids \
-			--comment "Debusine Worker System user" \
-			--home-dir "$home" \
-			--create-home \
-			"$user"
+		if ! getent passwd "$user" > /dev/null 2>&1
+		then
+			useradd --system \
+				$add_subids \
+				--comment "Debusine Worker System user" \
+				--home-dir "/var/lib/debusine/worker" \
+				--create-home \
+				"$user"
+		fi
     
 		# Create directories
 		directories="/etc/debusine/worker /var/log/debusine/worker"
