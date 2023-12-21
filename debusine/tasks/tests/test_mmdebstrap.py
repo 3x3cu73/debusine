@@ -212,7 +212,8 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         # with restrictive permissions
         download_dir.chmod(0o700)
 
-        url = "https://example.com/keyring1.asc"
+        url_0 = "https://example.com/keyring1.asc"
+        url_1 = "https://example.com/keyring2.asc"
 
         repositories = [
             {
@@ -232,16 +233,29 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "suite": "bookworm",
                 "components": ["main", "contrib"],
                 "check_signature_with": "external",
-                "keyring": {"url": url},
+                "keyring": {"url": url_0, "install": True},
+            },
+            {
+                "mirror": "https://deb.debian.org/deb",
+                "suite": "bullseye",
+                "components": ["main"],
+                "check_signature_with": "external",
+                "keyring": {"url": url_1, "install": False},
             },
         ]
 
-        keyring_contents = b"The contents of the keyring"
+        keyring_contents_0 = b"The contents of the keyring 0"
+        keyring_contents_1 = b"The contents of the keyring 1"
 
         responses.add(
             responses.GET,
-            url,
-            body=keyring_contents,
+            url_0,
+            body=keyring_contents_0,
+        )
+        responses.add(
+            responses.GET,
+            url_1,
+            body=keyring_contents_1,
         )
 
         self.configure_task(override={"bootstrap_repositories": repositories})
@@ -273,11 +287,16 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                         task_repository["check_signature_with"], "external"
                     )
 
-                    # The path changed to one that will make sense in chroot
-                    self.assertRegex(
-                        actual["Signed-By"],
-                        r"^/etc/apt/keyrings-debusine/.*\.asc",
-                    )
+                    if task_repository["keyring"]["install"]:
+                        # The path changed to one that will make sense in chroot
+                        self.assertRegex(
+                            actual["Signed-By"],
+                            r"^/etc/apt/keyrings-debusine/.*\.asc",
+                        )
+                    else:
+                        # No Signed-By in the chroot: the keyring is not
+                        # uploaded (it is used for the initial setup only)
+                        self.assertNotIn("Signed-By", actual)
 
         # check files were added in the log artifact
         expected_calls = []
@@ -290,21 +309,56 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             )
         append_to_log_file.assert_has_calls(expected_calls)
 
-        # Check MmDebstrap._keyrings has the keyrings that need to be
-        # uploaded to mmdebstrap
-        self.assertEqual(len(self.task._keyrings), 1)
-        self.assertEqual(self.task._keyrings[0].read_bytes(), keyring_contents)
-        self.assertTrue(self.task._keyrings[0].name.endswith(".asc"))
+        host_repositories = list(
+            Deb822.iter_paragraphs(self.task._host_sources_file.read_text())
+        )
 
-        # In this case, the upload_keyrings is the same as keyrings
-        self.assertEqual(self.task._keyrings, self.task._upload_keyrings)
+        # Both repositories with check_signature_external have Signed-By
+        # in the host.sources
+        self.assertEqual(
+            Path(host_repositories[2]["Signed-By"]).read_bytes(),
+            keyring_contents_0,
+        )
+        self.assertEqual(
+            Path(host_repositories[3]["Signed-By"]).read_bytes(),
+            keyring_contents_1,
+        )
 
-        # One repository with external keyring, the file was downloaded
-        self.assertEqual(len(self.task._keyrings), 1)
-        self.assertEqual(self.task._keyrings[0].read_bytes(), keyring_contents)
+        # And the files were added in self.task._keyrings
+        self.assertIn(
+            Path(host_repositories[2]["Signed-By"]), self.task._keyrings
+        )
+        self.assertIn(
+            Path(host_repositories[3]["Signed-By"]), self.task._keyrings
+        )
 
-        # Directory can be read by anyone (needed for mmdebstrap to use
-        # the keys from the subuid, in mode unshare as it is used)
+        # With .asc names
+        self.assertEqual(self.task._keyrings[0].suffix, ".asc")
+        self.assertEqual(self.task._keyrings[1].suffix, ".asc")
+
+        # Two keyrings added
+        self.assertEqual(len(self.task._keyrings), 2)
+
+        # Verify that self.task._upload_keyrings contains only one, correct
+        # suffix, correct content
+        upload_keyrings = self.task._upload_keyrings
+        self.assertEqual(len(upload_keyrings), 1)
+        self.assertEqual(upload_keyrings[0].suffix, ".asc")
+        self.assertEqual(upload_keyrings[0].read_bytes(), keyring_contents_0)
+
+        # The chroot sources file have one Signed-By and the other on
+        # no Signed-By
+        host_repositories = list(
+            Deb822.iter_paragraphs(self.task._chroot_sources_file.read_text())
+        )
+        self.assertRegex(
+            host_repositories[2]["Signed-By"],
+            r"^/etc/apt/keyrings-debusine/keyring-repo-.*\.asc$",
+        )
+        self.assertNotIn("Signed-By", host_repositories[3])
+
+        # Download directory can be read by anyone (needed for mmdebstrap to
+        # use the keys from the subuid, in mode unshare as it is used)
         self.assertEqual(download_dir.stat().st_mode & 0o755, 0o755)
 
         keyrings_dir = download_dir / "keyrings"

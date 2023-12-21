@@ -57,7 +57,7 @@ class DebusineError(Exception):
 
 
 class ContentValidationError(Exception):
-    """Raised if downloaded artifacts don't match the expected hash or size."""
+    """Raised if downloaded data doesn't match the expected hash or size."""
 
 
 class ContentTooLargeError(Exception):

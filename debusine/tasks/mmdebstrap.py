@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """MMDebstrap Task, extending the SystemBootstrap ontology."""
-import copy
 from pathlib import Path
 from typing import Optional
 
@@ -181,18 +180,27 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
             keyring.chmod(0o644)
             self._keyrings.append(keyring)
 
-        chroot_sources = copy.deepcopy(host_sources)
+        chroot_sources = [host_source.copy() for host_source in host_sources]
 
         # Change the path of the keyrings from the host paths to the
         # chroot path
-        for repository in chroot_sources:
-            if (signed_by := repository.get("Signed-By")) is not None:
+        for chroot_source, task_repository in zip(
+            chroot_sources, self.data["bootstrap_repositories"]
+        ):
+            if (signed_by := chroot_source.get("Signed-By")) is None:
+                # Nothing needs to be done
+                continue
+
+            if task_repository["keyring"]["install"]:
                 signed_by_path = Path(signed_by)
                 filename = signed_by_path.name
-                repository["Signed-By"] = (
+                chroot_source["Signed-By"] = (
                     "/etc/apt/keyrings-debusine/" + filename
                 )
                 self._upload_keyrings.append(signed_by_path)
+            else:
+                # The key is not installed in the chroot, no "Signed-By"
+                del chroot_source["Signed-By"]
 
         self._host_sources_file = download_dir / "host.sources"
         self._chroot_sources_file = download_dir / "chroot.sources"

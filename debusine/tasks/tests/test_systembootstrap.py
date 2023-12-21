@@ -18,6 +18,7 @@ import jsonschema
 
 import responses
 
+from debusine.client.exceptions import ContentValidationError
 from debusine.tasks.systembootstrap import SystemBootstrap
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
@@ -214,7 +215,7 @@ class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             f"Actual: {actual_sha256} expected: {expected_sha256}"
         )
 
-        with self.assertRaisesRegex(ValueError, expected):
+        with self.assertRaisesRegex(ContentValidationError, expected):
             self.task._deb822_source(
                 repository,
                 keyring_directory=keyring_directory,

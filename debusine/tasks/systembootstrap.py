@@ -14,6 +14,7 @@ from pathlib import Path
 
 from debian.deb822 import Deb822
 
+from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
 from debusine.tasks import Task
 
@@ -129,8 +130,8 @@ class SystemBootstrap(abc.ABC, Task):
         """
         Create a deb822 from repository and return it.
 
-        :raise: ValueError if the repository["keyring"]["sha256sum"] does not
-          match the downloaded keyring
+        :raise: ContentValidationError if the repository["keyring"]["sha256sum"]
+          does not match the one from the downloaded keyring
         :param keyring_directory: directory to save the gpg keys
         :param use_signed_by: add Signed-By in the repository
         :return: repository
@@ -152,7 +153,7 @@ class SystemBootstrap(abc.ABC, Task):
 
             if (expected := repository["keyring"].get("sha256sum")) is not None:
                 if actual_sha256sum != expected:
-                    raise ValueError(
+                    raise ContentValidationError(
                         f"sha256 mismatch for keyring repository "
                         f"{repository['mirror']}. "
                         f"Actual: {actual_sha256sum} expected: {expected}"
