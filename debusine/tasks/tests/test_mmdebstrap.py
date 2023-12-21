@@ -55,6 +55,11 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task = MmDebstrap()
         self.configure_task()
 
+    def tearDown(self):
+        """Delete temporary directory if it exists."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
     def test_configure_task(self):
         """self.configure_task() does not raise any exception."""
         self.configure_task(self.SAMPLE_TASK_DATA)
@@ -172,6 +177,25 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assertIn("--include=keyring_0", cmdline)
         self.assertIn("--include=keyring_1", cmdline)
+
+    def test_cmdline_customization_script(self):
+        """_cmdline() include customization_script arguments."""
+        self.task._customization_script = (
+            self.create_temporary_directory() / "customization_script"
+        )
+        cmdline = self.task._cmdline()
+
+        customization_script = self.task._customization_script
+        script_name = "customization_script"
+        self.assertIn(
+            f"--customize-hook=upload {customization_script} /{script_name}",
+            cmdline,
+        )
+        self.assertIn(f'--customize-hook=chmod 555 "$1/{script_name}"', cmdline)
+        self.assertIn(f'--customize-hook=chroot "$1" /{script_name}', cmdline)
+        self.assertIn(f'--customize-hook=rm "$1/{script_name}"', cmdline)
+
+        self.assertIn("", cmdline)
 
     def test_fetch_input(self):
         """Test fetch_input method."""
@@ -329,10 +353,27 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 # Expect two: one from chroot, one from host sources
                 self.assertEqual(count, 2)
 
-        self.task._debug_log_files_directory.cleanup()
-
         self.assertEqual(len(self.task._keyrings), 1)
         self.assertEqual(len(self.task._upload_keyrings), 0)
+
+    def test_configure_for_execution_customization_script(self):
+        """Test configure_for_execution() write customization_script."""
+        download_dir = self.create_temporary_directory()
+
+        script = "#!/bin/sh\n\necho 'something'\n"
+        self.configure_task(
+            override={
+                "bootstrap_repositories": [],
+                "customization_script": script,
+            }
+        )
+
+        self.task.configure_for_execution(download_dir)
+
+        self.assertEqual(
+            self.task._customization_script.name, "customization_script"
+        )
+        self.assertEqual(self.task._customization_script.read_text(), script)
 
     def test_upload_artifacts(self):
         """Test upload_artifacts()."""

@@ -38,6 +38,9 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
         # all the keyrings that have been downloaded
         self._keyrings: list[Path] = []
 
+        # customization_script file
+        self._customization_script: Optional[Path] = None
+
         # Task MmDebstrap extends SystemBootstrap with a new property
         # in "bootstrap_options": "use_signed_by"
         self.TASK_DATA_SCHEMA["properties"]["bootstrap_options"]["properties"][
@@ -114,6 +117,18 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
             if (package := repository.get("keyring_package")) is not None:
                 cmd.append(f"--include={package}")
         # End deal with the keyrings
+
+        # customization_script
+        if script := self._customization_script:
+            script_name = script.name
+            cmd.extend(
+                [
+                    f"--customize-hook=upload {script} /{script_name}",
+                    f'--customize-hook=chmod 555 "$1/{script_name}"',
+                    f'--customize-hook=chroot "$1" /{script_name}',
+                    f'--customize-hook=rm "$1/{script_name}"',
+                ]
+            )
 
         if (
             variant := self.data["bootstrap_options"].get("variant")
@@ -195,6 +210,10 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
             self._chroot_sources_file.name,
             self._chroot_sources_file.read_text().splitlines(),
         )
+
+        if (script := self.data.get("customization_script")) is not None:
+            self._customization_script = download_dir / "customization_script"
+            self._customization_script.write_text(script)
 
         return True
 
