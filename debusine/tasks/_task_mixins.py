@@ -13,6 +13,7 @@ import os
 import signal
 import subprocess
 import tempfile
+import traceback
 from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO, Iterator, Optional
@@ -89,8 +90,18 @@ class FetchExecUploadMixin:
                 if not self.configure_for_execution(download_directory):
                     return False
             except Exception as exc:
+                exc_type = type(exc).__name__
+                exc_traceback = traceback.format_exc()
+
+                log_message = [
+                    f"Exception type: {exc_type}",
+                    f"Message: {exc}",
+                    "",
+                    exc_traceback,
+                ]
+
                 self.append_to_log_file(
-                    "configure_for_execution.log", [str(exc)]
+                    "configure_for_execution.log", log_message
                 )
                 return False
 

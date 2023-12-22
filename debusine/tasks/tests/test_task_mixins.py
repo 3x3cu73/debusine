@@ -14,8 +14,10 @@ import os
 import shlex
 import signal
 import subprocess
+import sys
 import textwrap
 import time
+import traceback
 from pathlib import Path
 from typing import Optional, Union
 from unittest import TestCase, mock
@@ -47,6 +49,11 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task = FetchExecUploadForTesting()
 
         self.task.data = {}
+
+    def tearDown(self):
+        """Delete temporary directory, if it exists."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
 
     def test_temporary_directory(self):
         """
@@ -139,12 +146,14 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """_execute(): if configure_for_execution() raise an exc: log it."""
         msg = "There is some exception"
 
+        exc = Exception(msg)
+
         with mock.patch.object(self.task, "fetch_input", autospec=True):
             with mock.patch.object(
                 self.task,
                 "configure_for_execution",
                 autospec=True,
-                side_effect=Exception(msg),
+                side_effect=exc,
             ):
                 self.assertFalse(self.task._execute())
 
@@ -152,7 +161,13 @@ class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
         ).read_text()
-        self.assertEqual(log, msg + "\n")
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        if sys.version_info >= (3, 10):  # pragma: no cover
+            # traceback.format_exception(exc) works on Python => 3.10
+            traceback_str = "".join(traceback.format_exception(exc))
+            self.assertIn(traceback_str, log)
 
 
 class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
