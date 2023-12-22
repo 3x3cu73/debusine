@@ -354,13 +354,15 @@ class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
             execute_directory / self.ARTIFACT_DIR
         )
 
-        autopkgtest_artifact.data["results"] = self._parsed
-        autopkgtest_artifact.data["cmdline"] = self._quote_cmd(self._cmdline())
-        autopkgtest_artifact.data[
-            "source_package"
-        ] = self._source_package_information
-        autopkgtest_artifact.data["architecture"] = self.data["architecture"]
-        autopkgtest_artifact.data["distribution"] = self.data["distribution"]
+        autopkgtest_artifact.data.update(
+            {
+                "results": self._parsed,
+                "cmdline": self._quote_cmd(self._cmdline()),
+                "source_package": self._source_package_information,
+                "architecture": self.data["architecture"],
+                "distribution": self.data["distribution"],
+            }
+        )
 
         self.debusine.upload_artifact(
             autopkgtest_artifact,
