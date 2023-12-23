@@ -9,6 +9,8 @@
 
 """Unit tests for MmDebstrap class."""
 import copy
+import shlex
+import textwrap
 from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import call
@@ -113,6 +115,10 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task._host_sources_file = Path("/somewhere/some-file.sources")
         self.task._chroot_sources_file = self.create_temporary_file()
 
+        os_release_file = shlex.quote(self.task._OS_RELEASE_FILE)
+        var_lib_dpkg = shlex.quote(self.task._VAR_LIB_DPKG)
+        test_sbin_init = shlex.quote(self.task._TEST_SBIN_INIT_RETURN_CODE_FILE)
+
         expected = [
             "mmdebstrap",
             "--mode=unshare",
@@ -128,6 +134,12 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "/etc/apt/sources.list.d/file.sources"
             ),
             '--customize-hook=mkdir "$1/etc/apt/keyrings-debusine"',
+            f"--customize-hook=download /etc/os-release {os_release_file}",
+            f"--customize-hook=copy-out /var/lib/dpkg {var_lib_dpkg}",
+            '--customize-hook='
+            '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
+            'echo $? > "$1/test_sbin_init"',
+            f'--customize-hook=download test_sbin_init {test_sbin_init}',
             "--include=hello",
             "",
             "system.tar.xz",
@@ -429,6 +441,35 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         )
         self.assertEqual(self.task._customization_script.read_text(), script)
 
+    def write_os_release(self, directory: Path) -> dict[str, str]:
+        """
+        Write in directory / self.task._OS_RELEASE_FILE a release file.
+
+        :return: dictionary with keys to values.
+        """
+        vendor = "debian"
+        codename = "bookworm"
+        pretty_name = "Debian GNU/Linux 12 (bookworm)"
+        name = "Debian GNU/Linux"
+
+        (directory / self.task._OS_RELEASE_FILE).write_text(
+            textwrap.dedent(
+                f"""\
+                ID={vendor}
+                VERSION_CODENAME={codename}
+                PRETTY_NAME="{pretty_name}"
+                NAME="{name}"
+            """
+            )
+        )
+
+        return {
+            "ID": vendor,
+            "VERSION_CODENAME": codename,
+            "PRETTY_NAME": pretty_name,
+            "NAME": name,
+        }
+
     def test_upload_artifacts(self):
         """Test upload_artifacts()."""
         directory = self.create_temporary_directory()
@@ -439,12 +480,34 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         # Debusine.upload_artifact is mocked to verify the call only
         debusine_mock = self.mock_debusine()
 
+        os_release_data = self.write_os_release(directory)
+        (directory / self.task._TEST_SBIN_INIT_RETURN_CODE_FILE).write_text("0")
+
+        packages = self.patch_subprocess_run_pkglist()
+
+        mirror = self.SAMPLE_TASK_DATA["bootstrap_repositories"][0]["mirror"]
+
         self.task.upload_artifacts(directory, execution_success=True)
 
         calls = []
 
         expected_system_artifact = DebianSystemTarballArtifact.create(
             system_tarball
+        )
+
+        expected_system_artifact.data.update(
+            {
+                "variant": None,
+                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
+                    "architecture"
+                ],
+                "vendor": os_release_data["ID"],
+                "codename": os_release_data["VERSION_CODENAME"],
+                "pkglist": packages,
+                "with_devices": True,
+                "with_init": True,
+                "mirror": mirror,
+            }
         )
 
         calls.append(
@@ -456,6 +519,24 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         )
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
+
+    def test_get_value_os_release(self):
+        """get_value_os_release() get the correct value."""
+        directory = self.create_temporary_directory()
+        os_release_data = self.write_os_release(directory)
+
+        actual = MmDebstrap._get_value_os_release(
+            directory / self.task._OS_RELEASE_FILE, "PRETTY_NAME"
+        )
+        self.assertEqual(actual, os_release_data["PRETTY_NAME"])
+
+    def test_get_value_os_release_key_error(self):
+        """get_value_os_release() raise KeyError."""
+        os_release = self.create_temporary_file()
+
+        key = "PRETTY_NAME"
+        with self.assertRaisesRegex(KeyError, key):
+            MmDebstrap._get_value_os_release(os_release, key)
 
     def test_upload_artifacts_do_nothing(self):
         """Test upload_artifacts() doing nothing: execution_success=False."""
@@ -488,3 +569,25 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                         }
                     }
                 )
+
+    def patch_subprocess_run_pkglist(self) -> list[str]:
+        """Patch subprocess.run() and return lit of packages."""
+        mock_result = mock.MagicMock()
+        packages = ["aardvark-dns", "abcde"]
+        mock_result.stdout = "\n".join(packages) + "\n\n"
+
+        patch = mock.patch(
+            "subprocess.run", autospec=True, return_value=mock_result
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+
+        return packages
+
+    def test_get_with_init(self):
+        """Test _get_with_init()."""
+        file = self.create_temporary_file(contents=b"0\n")
+        self.assertTrue(self.task._get_with_init(file))
+
+        file.write_text("1\n")
+        self.assertFalse(self.task._get_with_init(file))

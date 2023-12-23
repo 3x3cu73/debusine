@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """MMDebstrap Task, extending the SystemBootstrap ontology."""
+import shlex
+import subprocess
 from pathlib import Path
 from typing import Optional
 
@@ -23,6 +25,9 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
     """Implement MmDebstrap: extends the ontology SystemBootstrap."""
 
     _OUTPUT_SYSTEM_FILE = "system.tar.xz"
+    _OS_RELEASE_FILE = "os-release"
+    _VAR_LIB_DPKG = "var_lib_dpkg"
+    _TEST_SBIN_INIT_RETURN_CODE_FILE = "test-sbin-init"
 
     def __init__(self, *args, **kwargs):
         """Initialize MmDebstrap."""
@@ -117,6 +122,16 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
                 cmd.append(f"--include={package}")
         # End deal with the keyrings
 
+        # Used by `upload_artifacts`
+        cmd.extend(
+            [
+                "--customize-hook=download /etc/os-release "
+                f"{shlex.quote(self._OS_RELEASE_FILE)}",
+                "--customize-hook=copy-out /var/lib/dpkg "
+                f"{shlex.quote(self._VAR_LIB_DPKG)}",
+            ]
+        )
+
         # customization_script
         if script := self._customization_script:
             script_name = script.name
@@ -128,6 +143,17 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
                     f'--customize-hook=rm "$1/{script_name}"',
                 ]
             )
+
+        # Used by `upload_artifacts`
+        cmd.extend(
+            [
+                '--customize-hook='
+                '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
+                'echo $? > "$1/test_sbin_init"',
+                f'--customize-hook=download test_sbin_init '
+                f'{shlex.quote(self._TEST_SBIN_INIT_RETURN_CODE_FILE)}',
+            ]
+        )
 
         if (
             variant := self.data["bootstrap_options"].get("variant")
@@ -230,8 +256,79 @@ class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
         if execution_success:
             system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
             artifact = DebianSystemTarballArtifact.create(system_file)
+
+            bootstrap_options = self.data["bootstrap_options"]
+            vendor = self._get_value_os_release(
+                execute_dir / self._OS_RELEASE_FILE, "ID"
+            )
+            codename = self._get_value_os_release(
+                execute_dir / self._OS_RELEASE_FILE, "VERSION_CODENAME"
+            )
+
+            pkglist = self._get_pkglist(execute_dir / self._VAR_LIB_DPKG)
+            with_init = self._get_with_init(
+                execute_dir / self._TEST_SBIN_INIT_RETURN_CODE_FILE
+            )
+
+            artifact.data.update(
+                {
+                    "variant": bootstrap_options.get("variant"),
+                    "architecture": bootstrap_options["architecture"],
+                    "vendor": vendor,
+                    "codename": codename,
+                    "pkglist": pkglist,
+                    # with_devices: with the current setup (in mmdebstrap),
+                    # the devices in /dev are always created
+                    "with_devices": True,
+                    "with_init": with_init,
+                    # TODO / XXX: is "mirror" meant to be the first repository?
+                    # or "mirrors" and list all of them?
+                    # Or we could duplicate all the bootstrap_repositories...
+                    "mirror": self.data["bootstrap_repositories"][0]["mirror"],
+                }
+            )
+
             self.debusine.upload_artifact(
                 artifact,
                 workspace=self.workspace,
                 work_request=self.work_request,
             )
+
+    @staticmethod
+    def _get_with_init(test_init_return_code_file: Path) -> bool:
+        return test_init_return_code_file.read_text().rstrip() == "0"
+
+    @staticmethod
+    def _get_value_os_release(os_release: Path, key: str) -> str:
+        """Parse file with the format /etc/os-release, return value for key."""
+        # In https://www.freedesktop.org/software/systemd/man/latest/os-release.html  # noqa: E501
+        # it specifies that the file is a "newline-separated list of
+        # environment-like shell-compatible variable assignments".
+        # Thus, shlex.split() is used it removes the quotes if they are in
+        # any value
+
+        for key_value in shlex.split(os_release.read_text()):
+            k, v = key_value.split("=", 1)
+
+            if key == k:
+                return v
+
+        raise KeyError(key)
+
+    @staticmethod
+    def _get_pkglist(var_lib_dpkg: Path) -> list[str]:
+        """
+        Execute dpkg-query --admindir=$downloaded_dir -W on var_lib_dpkg.
+
+        :return: list of packages.
+        """
+        cmd = [
+            "dpkg-query",
+            f"--admindir={var_lib_dpkg}/dpkg",
+            "--show",
+            "--showformat=${Package}\n",
+        ]
+
+        result = subprocess.run(cmd, check=True, text=True, capture_output=True)
+
+        return result.stdout.rstrip("\n").split("\n")

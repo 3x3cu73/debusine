@@ -1041,6 +1041,7 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
         artifact = DebianSystemTarballArtifact.create(system_tar_xz)
 
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
+        self.assertEqual(artifact.data["filename"], system_tar_xz.name)
 
     def test_validate_file_name_ends_in_tar_xz(self):
         """validate_file_name_ends_in_tar_xz is valid: return files."""

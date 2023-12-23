@@ -615,6 +615,8 @@ class DebianSystemTarballArtifact(LocalArtifact):
 
         package.add_local_file(tarball)
 
+        package.data["filename"] = tarball.name
+
         return package
 
     @pydantic.validator("files")
