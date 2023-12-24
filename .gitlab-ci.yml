@@ -20,11 +20,6 @@ variables:
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bookworm'
 
-# See !403: temporarily allow failure until what looks like a problem in sid
-# gets fixed
-.test-reprotest: &test-reprotest
-  allow_failure: true
-
 .prepare-test: &prepare-test
   - export LANG=C.UTF-8
   - useradd debusine-test
