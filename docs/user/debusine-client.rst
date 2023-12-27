@@ -71,7 +71,7 @@ To submit a work request:
       END
 
      It is possible to add sbuild options.
-     Note: this is a temporary feature. To avoid arbitrary command execution on the worker,
+     Note: this is a temporary feature; to avoid arbitrary command execution on the worker,
      we will prevent that in the long term.
      For example, to add ``post-build-commands`` include the ``sbuild_options`` section:
 

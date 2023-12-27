@@ -370,8 +370,42 @@ Regarding inputs, the ``sbuild`` task is compatible with the ontology
 defined for :ref:`package-build-task` even though it implements only
 a subset of the possible options at this time.
 
-.. todo::
-   Document the outputs of the task (artifact and their relationships)
+Currently unsupported ``PackageBuild`` task keys:
+
+* ``extra_repositories``
+* ``build_architecture`` / ``build_profiles``
+* ``build_options``
+* ``build_path``
+
+Specific options:
+
+* ``sbuild_options``: command-line options to pass to
+  ``sbuild``. Note: this is a temporary feature; to avoid arbitrary
+  command execution on the worker, we will prevent that in the long
+  term.
+
+Output artifacts and relationships:
+
+a. ``debian:package-build-log``: sbuild output
+
+   * relates-to: ``source_artifact_id``
+   * relates-to: `b`
+
+b. ``debian:binary-packages``: the binary packages (``*.deb``) built
+   from the source package
+
+   * relates-to: ``source_artifact_id``
+
+c. ``debian:upload``: `b` plus the right administrative files
+   (``.changes``, ``.buildinfo``) necessary for its binary upload
+
+   * extends: `b`
+   * relates-to: `b`
+
+d. ``debusine:work-request-debug-logs``: debusine-specific worker logs
+
+   * relates-to: ``source_artifact_id``
+
 
 Piuparts task
 -------------
