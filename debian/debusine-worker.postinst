@@ -4,8 +4,8 @@ set -e
 
 case "$1" in
 	configure)
-		debian_version=$(cat /etc/debian_version)
-		if dpkg --compare-versions "$debian_version" ge 12.0
+		passwd_version=$(dpkg-query -W -f'${Version}' passwd)
+		if dpkg --compare-versions "$passwd_version" ge "1:4.13+dfsg1"
 		then
 			# --add-subids-for-system was added in bookworm
 			# (this is needed for the setup of unshare)
