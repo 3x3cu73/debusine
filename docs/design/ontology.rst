@@ -166,6 +166,8 @@ compressed with ``xz``.
    scheme used and that it should be compatible with ``tar
    --auto-compress``.
 
+.. _system-image-artifact:
+
 Category ``debian:system-image``
 ================================
 
@@ -352,3 +354,41 @@ The ``task_data`` associated to this task can contain the following keys:
   elaborated than a shell script, you need to make sure to install the
   appropriate interpreter during the bootstrap phase with the
   ``extra_packages`` key.
+
+.. _system-image-build-task:
+
+Task ``SystemImageBuild``
+=========================
+
+This generic task is an extension of the :ref:`SystemBootstrap
+<system-bootstrap-task>` generic task: it should generate a disk image
+artifact complying with the :ref:`debian:system-image
+<system-image-artifact>` ontology. That disk image contains a Debian-based
+system matching the description provided by the SystemBootstrap interface.
+
+The following additional keys are supported:
+
+* ``disk_image``
+
+  * ``format`` (required): desired format for the disk image. Supported values are ``raw``
+    and ``qcow2``.
+
+  * ``filename`` (optional): filename of the generated disk image
+
+  * ``kernel_package`` (optional): name of the kernel package to install,
+    default value is architecture specific.
+
+  * ``bootloader`` (optional): name of the bootloader package to use,
+    default value is architecture specific.
+
+  * ``partitions`` (required): a list of partitions, each represented by a
+    dictionary with the following keys:
+
+    * ``size`` (required): size of the partition in gigabytes
+    * ``filesystem`` (required): filesystem used in the partition, can be
+      ``none`` for no filesystem, ``swap`` for a swap partition, or
+      ``freespace`` for free space that doesn't result in any partition
+      (it will thus just offset the position of the following partitions).
+    * ``mountpoint`` (optional, defaults to ``none``): mountpoint of the
+      partition in the target system, can be ``none`` for a partition that
+      doesn't get a mountpoint.
