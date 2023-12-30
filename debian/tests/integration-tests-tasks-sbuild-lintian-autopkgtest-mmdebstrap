@@ -32,8 +32,6 @@ debian/tests/integration-tests-task-sbuild.py -v
 
 debian/tests/integration-tests-task-lintian.py -v
 
-debian/tests/integration-tests-task-autopkgtest.py -v
-
 debian_version=$(cat /etc/debian_version)
 
 if dpkg --compare-versions "$debian_version" ge 12.0
@@ -50,4 +48,7 @@ then
 	systemctl restart debusine-worker
 
 	debian/tests/integration-tests-task-mmdebstrap.py -v
+
+	debian/tests/integration-tests-task-autopkgtest.py -v
+
 fi

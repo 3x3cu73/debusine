@@ -58,10 +58,38 @@ class IntegrationTaskAutopkgtestTests(
             f'{Configuration.BASE_URL}) before the integration tests are ran',
         )
 
-        self.distribution = "bookworm-amd64-sbuild"
         self.architecture = "amd64"
+        self.environment_id = self.find_system_image(suite="bookworm")
 
         self.worker = Worker()
+
+    def find_system_image(
+        self, *, suite: str, category: str = "debian:system-tarball"
+    ) -> str:
+        """
+        Find the most recent image of suite to build with.
+
+        Return the artifact ID.
+        """
+        work_requests = Client.execute_command("list-work-requests")["results"]
+        for work_request in work_requests:
+            task_data = work_request["task_data"]
+            if (
+                work_request["status"] == "completed"
+                and work_request["result"] == "success"
+                and work_request["task_name"] == "mmdebstrap"
+                and task_data["bootstrap_options"]["variant"] == "apt"
+                and len(task_data["bootstrap_repositories"]) == 1
+                and task_data["bootstrap_repositories"][0]["suite"] == suite
+            ):
+                # Load the artifacts
+                work_request = Client.execute_command(
+                    "show-work-request", work_request["id"]
+                )
+                for artifact in work_request["artifacts"]:
+                    if artifact["category"] == category:
+                        return artifact["id"]
+        raise Exception("No bookworm debian:system-tarball found")
 
     def test_autopkgtest(self):
         """Create an autopkgtest job: download the artifact and build."""
@@ -77,8 +105,8 @@ class IntegrationTaskAutopkgtestTests(
                 "binary_artifacts_ids": [binary_artifact_id],
             },
             "architecture": self.architecture,
-            "distribution": self.distribution,
-            "backend": "schroot",
+            "environment_id": self.environment_id,
+            "backend": "unshare",
         }
 
         work_request_id = Client.execute_command(
