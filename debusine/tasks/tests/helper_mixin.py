@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine developers
+# Copyright 2022-2023 The Debusine developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,12 +7,14 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Common test-helper code involving django usage."""
+"""Common test-helper code involving Tasks."""
+import datetime
 from typing import Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
 from debusine.client.debusine import Debusine
+from debusine.client.models import ArtifactResponse, FileResponse
 
 
 class TaskHelperMixin:
@@ -54,3 +56,30 @@ class TaskHelperMixin:
         self.task.configure_server_access(debusine_mock)
 
         return debusine_mock
+
+    def fake_system_tarball_artifact(self) -> ArtifactResponse:
+        """Create a fake ArtifactResponse for a debian:system-tarball."""
+        return ArtifactResponse(
+            id=42,
+            workspace="Testing",
+            category="debian:system-tarball",
+            created_at=datetime.datetime.now(),
+            data={
+                "architecture": "amd64",
+                "codename": "bookworm",
+                "filename": "system.tar.xz",
+                "vendor": "debian",
+            },
+            download_tar_gz_url="https://example.com/download-42/",
+            files={
+                "system.tar.xz": FileResponse(
+                    size=4001,
+                    checksums={
+                        "sha256": "abc123",
+                    },
+                    type="file",
+                    url="https://example.com/download-system.tar.xz",
+                ),
+            },
+            files_to_upload=[],
+        )
