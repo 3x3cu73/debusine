@@ -9,7 +9,9 @@
 """Debusine client."""
 
 from .local_artifact import (  # noqa: F401
+    AutopkgtestArtifact,
     BinaryPackages,
+    DebianSystemTarballArtifact,
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
