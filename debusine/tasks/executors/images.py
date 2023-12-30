@@ -12,7 +12,7 @@
 import logging
 from pathlib import Path
 
-from fasteners import InterProcessLock
+from fasteners import InterProcessLock  # type: ignore
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse

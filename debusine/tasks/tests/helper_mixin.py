@@ -9,6 +9,9 @@
 
 """Common test-helper code involving Tasks."""
 import datetime
+from pathlib import Path
+from shutil import rmtree
+from tempfile import mkdtemp
 from typing import Optional
 from unittest import mock
 from unittest.mock import MagicMock
@@ -56,6 +59,25 @@ class TaskHelperMixin:
         self.task.configure_server_access(debusine_mock)
 
         return debusine_mock
+
+    def mock_image_download(self, debusine_mock: MagicMock) -> ArtifactResponse:
+        """Configure a fake ImageCache path and fake_system_tarball_artifact."""
+        artifact_response = self.fake_system_tarball_artifact()
+        debusine_mock.artifact_get.return_value = artifact_response
+
+        self.image_cache_path = Path(
+            mkdtemp(prefix="debusine-testsuite-images-")
+        )
+        self.addCleanup(rmtree, self.image_cache_path)
+
+        self.image_cache_patcher = mock.patch(
+            "debusine.tasks.executors.images.ImageCache.image_cache_path",
+            self.image_cache_path,
+        )
+        self.image_cache_patcher.start()
+        self.addCleanup(self.image_cache_patcher.stop)
+
+        return artifact_response
 
     def fake_system_tarball_artifact(self) -> ArtifactResponse:
         """Create a fake ArtifactResponse for a debian:system-tarball."""
