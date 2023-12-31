@@ -401,3 +401,21 @@ class TaskTests(TestHelpersMixin, TestCase):
             Task._quote_cmd(["/bin/ls", ">=category", 2, 'test"test']),
             "/bin/ls '>=category' 2 'test\"test'",
         )
+
+    def test_abortion_flag(self):
+        """Task.abort() sets the aborted flag."""
+        self.assertFalse(self.task.aborted)
+        self.task.abort()
+        self.assertTrue(self.task.aborted)
+
+    def test_is_valid_task_name(self):
+        """Task.is_valid_task_name() with a valid name."""
+        self.assertTrue(self.task.is_valid_task_name("sbuild"))
+
+    def test_is_valid_task_name_lowercases(self):
+        """Task.is_valid_task_name() with a valid name containing upper case."""
+        self.assertTrue(self.task.is_valid_task_name("Sbuild"))
+
+    def test_is_valid_task_name_invalid(self):
+        """Task.is_valid_task_name() with an invalid name."""
+        self.assertFalse(self.task.is_valid_task_name("not_a_real_task"))
