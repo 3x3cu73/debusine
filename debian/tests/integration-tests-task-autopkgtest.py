@@ -116,9 +116,12 @@ class IntegrationTaskAutopkgtestTests(
         )["work_request_id"]
 
         # The worker should get the new work request and start executing it
-        self.assertTrue(
-            Client.wait_for_work_request_completed(work_request_id, "success")
+        status = Client.wait_for_work_request_completed(
+            work_request_id, "success"
         )
+        if not status:
+            self.print_work_request_debug_logs(work_request_id)
+        self.assertTrue(status)
 
         work_request = Client.execute_command(
             "show-work-request", work_request_id
