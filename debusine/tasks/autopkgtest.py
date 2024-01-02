@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use autopkgtest in debusine."""
+import logging
 import re
 from pathlib import Path
 from typing import Optional
@@ -19,6 +20,8 @@ from debusine.tasks._task_mixins import (
     FetchExecUploadMixin,
     TaskRunCommandMixin,
 )
+
+log = logging.getLogger(__name__)
 
 # Use TypeAlias when not supporting Python 3.9 from bullseye
 ParsedSummaryFile = dict[str, dict[str, str]]
@@ -207,12 +210,23 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
             "status": always in the dictionary (PASS, FAIL, FLAKY, SKIPPED or
             any other status written by autopkgtest)
             "details": only in the dictionary if details are found
+            If there's a testbed failure, the dictionary will be empty.
         :raises: ValueError if a line cannot be parsed
         """  # noqa: RST301
         parsed = {}
         with summary_file.open() as file:
             for line in file.readlines():
                 line = line.rstrip()
+
+                m = re.match(r"(?P<error>[a-z ]+): (?P<details>.*)", line)
+                if m is not None:
+                    log.info(
+                        "Autopkgtest error: %s: %s",
+                        m.group("error"),
+                        m.group("details"),
+                    )
+                    continue
+
                 m = re.match(
                     r"(?P<name>\S+)\s+(?P<status>\S+)"
                     r"(?:\s+(?P<details>.*))?",

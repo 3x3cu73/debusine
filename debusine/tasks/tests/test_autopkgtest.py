@@ -73,6 +73,31 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assert_parse_summary_file_expected(contents, expected)
 
+    def test_parse_summary_file_badpkg(self):
+        """Parse file with badpkg report."""
+        contents = textwrap.dedent(
+            """\
+                blame: arg:/tmp/foo.deb deb:foo /tmp/foo.dsc
+                badpkg: Test dependencies are unsatisfiable.
+                erroneous package: Test dependencies are unsatisfiable.
+            """
+        )
+        expected = {}
+
+        with self.assertLogs("debusine.tasks.autopkgtest", level="INFO") as cm:
+            self.assert_parse_summary_file_expected(contents, expected)
+        self.assertEqual(
+            cm.output,
+            [
+                "INFO:debusine.tasks.autopkgtest:Autopkgtest error: blame: "
+                "arg:/tmp/foo.deb deb:foo /tmp/foo.dsc",
+                "INFO:debusine.tasks.autopkgtest:Autopkgtest error: badpkg: "
+                "Test dependencies are unsatisfiable.",
+                "INFO:debusine.tasks.autopkgtest:Autopkgtest error: erroneous "
+                "package: Test dependencies are unsatisfiable.",
+            ],
+        )
+
     def test_parse_summary_file_expected_results(self):
         """Parse file with valid results."""
         contents = textwrap.dedent(
