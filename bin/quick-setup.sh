@@ -15,6 +15,20 @@ if [ "$NON_INTERACTIVE" = "1" ]; then
     APT_OPTIONS="-y"
 fi
 
+usage() {
+    cat <<EOF
+Usage: bin/quick-setup.sh [action]
+
+Run with no arguments to perform all actions.
+
+Actions:
+  create_directories    Create directories required by debusine.
+  install_packages      Ensure that required packages are installed.
+  setup_settings        Install a configuration file.
+  setup_database        Configure a PostgreSQL database.
+EOF
+}
+
 verify_minimum_package_version() {
     package_name="$1"
     minimum_version=$(
@@ -84,7 +98,7 @@ create_directories() {
 
 if [ ! -e debusine/project/settings/local.py.sample ]; then
     echo "ERROR: are you at the root of the debusine repository?" >&2
-    echo "USAGE: ./bin/$0"
+    usage >&2
     exit 1
 fi
 
@@ -95,6 +109,9 @@ case "$1" in
         setup_settings
         setup_database
         create_directories
+        ;;
+    --help)
+        usage
         ;;
     create_directories)
         create_directories
