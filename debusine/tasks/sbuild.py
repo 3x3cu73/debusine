@@ -37,7 +37,7 @@ from debusine.utils import read_dsc
 
 
 class Sbuild(
-    FetchExecUploadMixin, TaskRunCommandMixin, SbuildValidatorMixin, Task
+    TaskRunCommandMixin, FetchExecUploadMixin, SbuildValidatorMixin, Task
 ):
     """Task implementing a Debian package build with sbuild."""
 

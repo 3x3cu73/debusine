@@ -24,7 +24,7 @@ from debusine.tasks._task_mixins import (
 ParsedSummaryFile = dict[str, dict[str, str]]
 
 
-class Autopkgtest(FetchExecUploadMixin, TaskRunCommandMixin, Task):
+class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
     """Task to use autopkgtest in debusine."""
 
     DEFAULT_BACKEND = "podman"  # TODO: move to settings?

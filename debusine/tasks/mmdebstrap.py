@@ -21,7 +21,7 @@ from debusine.tasks._task_mixins import (
 from debusine.tasks.systembootstrap import SystemBootstrap
 
 
-class MmDebstrap(FetchExecUploadMixin, TaskRunCommandMixin, SystemBootstrap):
+class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
     """Implement MmDebstrap: extends the ontology SystemBootstrap."""
 
     _OUTPUT_SYSTEM_FILE = "system.tar.xz"

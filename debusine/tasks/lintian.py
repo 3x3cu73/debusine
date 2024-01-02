@@ -34,7 +34,7 @@ class PackageType(Enum):
     BINARY_ANY = auto()
 
 
-class Lintian(FetchExecUploadMixin, TaskRunCommandMixin, Task):
+class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
     """Task to use lintian in debusine."""
 
     TASK_VERSION = "1.0"
