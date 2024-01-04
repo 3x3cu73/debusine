@@ -28,6 +28,7 @@ from django.utils import timezone
 
 from rest_framework import status, views
 from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
+from rest_framework.pagination import CursorPagination
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
@@ -222,15 +223,27 @@ class GetNextWorkRequestView(views.APIView):
         return Response(content, status=status_code)
 
 
-class WorkRequestView(views.APIView):
+class WorkRequestPagination(CursorPagination):
+    """Pagination for lists of work requests."""
+
+    ordering = "-created_at"
+
+
+class WorkRequestView(ListAPIView):
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [
         IsTokenUserAuthenticated | IsTokenAuthenticated & IsGet
     ]
+    serializer_class = WorkRequestSerializer
+    pagination_class = WorkRequestPagination
+    queryset = WorkRequest.objects.all()
 
-    def get(self, request, work_request_id: int):  # noqa: U100
+    def get(self, request, work_request_id: Optional[int] = None):  # noqa: U100
         """Return status information for WorkRequest or not found."""
+        if work_request_id is None:
+            return super().get(request)
+
         try:
             work_request = WorkRequest.objects.get(pk=work_request_id)
         except WorkRequest.DoesNotExist:

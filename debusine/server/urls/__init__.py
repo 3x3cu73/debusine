@@ -34,7 +34,7 @@ urlpatterns = [
     path(
         '1.0/work-request/',
         WorkRequestView.as_view(),
-        name='work-request-create',
+        name='work-requests',
     ),
     path(
         '1.0/work-request/<int:work_request_id>/',

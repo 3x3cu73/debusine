@@ -13,10 +13,11 @@ import binascii
 import hashlib
 import secrets
 import shutil
+from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -67,6 +68,7 @@ from debusine.server.views import (
     UpdateWorkerDynamicMetadataView,
     UploadFileView,
     ValidatePermissionsMixin,
+    WorkRequestPagination,
 )
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
@@ -174,6 +176,84 @@ class WorkRequestMixin:
                 'artifacts': artifact_ids,
                 'workspace': DEFAULT_WORKSPACE_NAME,
                 'created_by': work_request.created_by.id,
+            },
+        )
+
+    def check_response_for_work_request_list(
+        self,
+        response: HttpResponse,
+        work_requests: list[WorkRequest],
+        start: int = 0,
+        page_size: Optional[int] = None,
+    ):
+        """Ensure the json data corresponds to this list of work requests."""
+
+        def _timestamp(ts: Optional[datetime]) -> Optional[str]:
+            if ts is None:
+                return None
+            return date_time_to_isoformat_rest_framework(ts)
+
+        def _encode_cursor(reverse: bool = False, position: Any = None) -> str:
+            tokens = {}
+            if reverse:
+                tokens['r'] = 1
+            if position is not None:  # pragma: no cover
+                tokens['p'] = position
+            querystring = urlencode(tokens, doseq=True)
+            return b64encode(querystring.encode('ascii')).decode('ascii')
+
+        next_url = None
+        previous_url = None
+        if page_size is not None:
+            if start + page_size < len(work_requests):
+                next_cursor = _encode_cursor(
+                    position=work_requests[start + page_size - 1].created_at
+                )
+                next_url = (
+                    'http://testserver'
+                    + reverse('api:work-requests')
+                    + '?'
+                    + urlencode({'cursor': next_cursor})
+                )
+            if start > 0:
+                previous_cursor = _encode_cursor(
+                    position=work_requests[start].created_at, reverse=True
+                )
+                previous_url = (
+                    'http://testserver'
+                    + reverse('api:work-requests')
+                    + '?'
+                    + urlencode({'cursor': previous_cursor})
+                )
+            work_requests = work_requests[start : start + page_size]
+
+        self.assertEqual(
+            response.json(),
+            {
+                'next': next_url,
+                'previous': previous_url,
+                'results': [
+                    {
+                        'id': work_request.pk,
+                        'task_name': work_request.task_name,
+                        'created_at': _timestamp(work_request.created_at),
+                        'started_at': _timestamp(work_request.started_at),
+                        'completed_at': _timestamp(work_request.completed_at),
+                        'duration': work_request.duration,
+                        'worker': work_request.worker_id,
+                        'task_data': work_request.task_data,
+                        'status': work_request.status,
+                        'result': work_request.result,
+                        'artifacts': list(
+                            work_request.artifact_set.all()
+                            .order_by("id")
+                            .values_list("id", flat=True)
+                        ),
+                        'workspace': DEFAULT_WORKSPACE_NAME,
+                        'created_by': work_request.created_by.id,
+                    }
+                    for work_request in work_requests
+                ],
             },
         )
 
@@ -332,6 +412,11 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             "worker-01", self.create_token_enabled()
         )
 
+        # This token would be used by a debusine client using the API
+        self.token = self.create_token_enabled(with_user=True)
+
+    def create_test_work_request(self):
+        """Create a work request for testing."""
         self.work_request_01 = self.create_work_request(
             worker=self.worker_01,
             task_name='sbuild',
@@ -343,15 +428,10 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
         self.work_request_01.save()
 
-        # This token would be used by a debusine client using the API
-        self.token = self.create_token_enabled(with_user=True)
-
-    def post_work_request_create(
-        self, work_request_serialized: dict
-    ) -> Response:
-        """Post work_request to the endpoint api:work-request-create."""
+    def post_work_requests(self, work_request_serialized: dict) -> Response:
+        """Post work_request to the endpoint api:work-requests."""
         response = self.client.post(
-            reverse('api:work-request-create'),
+            reverse('api:work-requests'),
             data=work_request_serialized,
             HTTP_TOKEN=self.token.key,
             content_type="application/json",
@@ -364,6 +444,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         token = self.create_token_enabled()
         token.disable()
         token.save()
+        self.create_test_work_request()
 
         response = self.client.get(
             reverse(
@@ -385,7 +466,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         }
 
         response = self.client.post(
-            reverse('api:work-request-create'),
+            reverse('api:work-requests'),
             data=work_request_serialized,
             HTTP_TOKEN=token.key,
             content_type="application/json",
@@ -395,6 +476,8 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
     def test_get_work_request_success(self):
         """Return HTTP 200 and the correct information for the WorkRequest."""
+        self.create_test_work_request()
+
         response = self.client.get(
             reverse(
                 'api:work-request-detail',
@@ -408,6 +491,8 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
     def test_get_work_request_not_found(self):
         """Return HTTP 404 if the WorkRequest id does not exist."""
+        self.create_test_work_request()
+
         max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
         response = self.client.get(
             reverse(
@@ -450,7 +535,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
             work_request_serialized['workspace'] = workspace_name
 
-        response = self.post_work_request_create(work_request_serialized)
+        response = self.post_work_requests(work_request_serialized)
         work_request = WorkRequest.objects.latest('created_at')
 
         # Response contains the serialized WorkRequest
@@ -487,7 +572,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             'task_name': 'bad-name',
             'task_data': {'foo': 'bar'},
         }
-        response = self.post_work_request_create(work_request_serialized)
+        response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response,
@@ -502,7 +587,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             'task_data': {'foo': 'bar'},
             'result': 'SUCCESS',
         }
-        response = self.post_work_request_create(work_request_serialized)
+        response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(response, "Cannot deserialize work request")
         self.assertIsInstance(response.json()["validation_errors"], dict)
@@ -516,10 +601,76 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
                 "notifications": {"on_failure": [{"channel": channel}]}
             },
         }
-        response = self.post_work_request_create(work_request_serialized)
+        response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response, f"Non-existing channels: ['{channel}']"
+        )
+
+    def test_list_work_request_empty(self):
+        """Return an empty list if there are no work requests."""
+        response = self.client.get(
+            reverse('api:work-requests'), HTTP_TOKEN=self.worker_01.token.key
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, [])
+
+    def test_list_work_request_one_page(self):
+        """Return a single page if there are only a few work requests."""
+        work_requests = []
+        for _ in range(3):
+            work_request = self.create_work_request(
+                worker=self.worker_01,
+                task_name='sbuild',
+                task_data={'architecture': 'amd64'},
+                status=WorkRequest.Statuses.PENDING,
+            )
+            work_request.save()
+            work_requests.insert(0, work_request)
+
+        with mock.patch.object(WorkRequestPagination, 'page_size', 5):
+            response = self.client.get(
+                reverse('api:work-requests'),
+                HTTP_TOKEN=self.worker_01.token.key,
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, work_requests)
+
+    def test_list_work_request_multiple_pages(self):
+        """Return multiple pages if there are many work requests."""
+        work_requests = []
+        for _ in range(10):
+            work_request = self.create_work_request(
+                worker=self.worker_01,
+                task_name='sbuild',
+                task_data={'architecture': 'amd64'},
+                status=WorkRequest.Statuses.PENDING,
+            )
+            work_request.save()
+            work_requests.insert(0, work_request)
+
+        with mock.patch.object(WorkRequestPagination, 'page_size', 5):
+            response = self.client.get(
+                reverse('api:work-requests'),
+                HTTP_TOKEN=self.worker_01.token.key,
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(
+            response, work_requests, start=0, page_size=5
+        )
+
+        with mock.patch.object(WorkRequestPagination, 'page_size', 5):
+            response = self.client.get(
+                response.json()['next'],
+                HTTP_TOKEN=self.worker_01.token.key,
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(
+            response, work_requests, start=5, page_size=5
         )
 
 
