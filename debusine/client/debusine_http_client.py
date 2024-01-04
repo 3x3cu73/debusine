@@ -37,7 +37,7 @@ class DebusineHttpClient:
 
     def get(self, path: str, expected_class: Type[ClientModel]) -> ClientModel:
         """Make an HTTP GET request to path, return object of expected_class."""
-        return self._api_request("GET", path, expected_class)
+        return self._api_request("GET", self._api_url + path, expected_class)
 
     def post(
         self,
@@ -54,7 +54,7 @@ class DebusineHttpClient:
         """
         return self._api_request(
             "POST",
-            path,
+            self._api_url + path,
             expected_class,
             data,
             expected_statuses=expected_statuses,
@@ -75,7 +75,7 @@ class DebusineHttpClient:
         """
         return self._api_request(
             "PUT",
-            path,
+            self._api_url + path,
             expected_class,
             data,
             expected_statuses=expected_statuses,
@@ -121,7 +121,7 @@ class DebusineHttpClient:
     def _api_request(
         self,
         method: str,
-        path: str,
+        url: str,
         expected_class: Optional[Type[ClientModel]],
         data: Optional[dict] = None,
         *,
@@ -131,7 +131,7 @@ class DebusineHttpClient:
         Request to the server.
 
         :param method: HTTP method (GET, POST, ...).
-        :param path: self._api_url + path is the URL to request.
+        :param url: The complete URL to request.
         :param expected_class: expected object class that the server.
           will return. Used to deserialize the response and return an object.
           If None expects an empty response body.
@@ -163,8 +163,6 @@ class DebusineHttpClient:
 
         if data is not None:
             optional_kwargs = {'json': data}
-
-        url = self._api_url + path
 
         try:
             response = self._method(method)(

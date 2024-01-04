@@ -79,7 +79,9 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             ValueError, "^data argument not allowed with HTTP GET$"
         ):
-            debusine_client._api_request("GET", "", TestResponse, data={})
+            debusine_client._api_request(
+                "GET", self.api_url, TestResponse, data={}
+            )
 
     @responses.activate
     def test_api_request_expected_class_none_response_content_raise_error(self):
@@ -99,7 +101,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError, expected_regexp
         ):
-            debusine_client._api_request(method, "", None, data=None)
+            debusine_client._api_request(method, self.api_url, None, data=None)
 
     def test_api_request_only_valid_methods(self):
         """Raise ValueError if the method is not recognized."""
@@ -115,7 +117,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.responses_add_test_endpoint(status=requests.codes.not_found)
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaises(exceptions.NotFoundError):
-            debusine_client._api_request("GET", "", requests.codes.ok)
+            debusine_client._api_request("GET", self.api_url, requests.codes.ok)
 
         self.assert_token_key_included_in_all_requests(self.token)
 
@@ -132,7 +134,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaises(exceptions.DebusineError) as debusine_error:
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
         exception = debusine_error.exception
 
@@ -156,7 +158,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             exceptions.ClientForbiddenError,
             rf"^HTTP 403. Token \({token}\) is invalid or disabled$",
         ):
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
     @responses.activate
     def test_api_request_raise_unexpected_error(self):
@@ -168,7 +170,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             r"^Server returned unexpected status code: 418 "
             rf"\({self.api_url}\)$",
         ):
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
         self.assert_token_key_included_in_all_requests(self.token)
 
@@ -187,7 +189,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             "^Server returned unexpected status code: 400 "
             fr"\({self.api_url}\)$",
         ):
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
     @responses.activate
     def test_api_request_raise_unexpected_response_400_no_json(self):
@@ -204,7 +206,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             "^Server returned unexpected status code: 400 "
             fr"\({self.api_url}\)$",
         ):
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
     @responses.activate
     def test_api_request_returns_not_json_raise_exception(self):
@@ -219,7 +221,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             exceptions.UnexpectedResponseError,
             fr"^Server \({self.api_url}\) did not return valid object. Error: ",
         ):
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
         self.assert_token_key_included_in_all_requests(self.token)
 
@@ -237,7 +239,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
         # Make a call (the HTTP GET is done, but it failed)
         with self.assertRaises(exceptions.UnexpectedResponseError):
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
         session_mock.assert_called_once()
         session_mock.return_value.get.assert_called_once_with(
@@ -247,7 +249,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         session = debusine_client._session
         # Make a call (the HTTP GET is done, but it failed)
         with self.assertRaises(exceptions.UnexpectedResponseError):
-            debusine_client._api_request("GET", "", TestResponse)
+            debusine_client._api_request("GET", self.api_url, TestResponse)
 
         # Same session re-used
         self.assertIs(debusine_client._session, session)
@@ -274,7 +276,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
             debusine_client._api_request(
                 "POST",
-                "",
+                self.api_url,
                 TestResponse,
                 data=data,
                 expected_statuses=expected_statuses,
@@ -357,4 +359,6 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
                     exceptions.ClientConnectionError,
                     f"^Cannot connect to {self.api_url}. Error: $",
                 ):
-                    debusine_client._api_request("GET", "", TestResponse)
+                    debusine_client._api_request(
+                        "GET", self.api_url, TestResponse
+                    )
