@@ -22,7 +22,7 @@ except ModuleNotFoundError:
     # When this test runs on the packaged debusine the source file "manage.py"
     # is installed in /usr/bin/debusine-admin . debusine_admin_main_importer()
     # return main.
-    from .utils import debusine_admin_main_importer
+    from debusine.project.tests.utils import debusine_admin_main_importer
 
     main = debusine_admin_main_importer()
 

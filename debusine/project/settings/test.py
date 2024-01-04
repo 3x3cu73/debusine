@@ -1,7 +1,7 @@
 """Appropriate settings to run the test suite."""
 
-from . import defaults
-from .development import *  # noqa: F401, F403
+from debusine.project.settings import defaults
+from debusine.project.settings.development import *  # noqa: F401, F403
 
 # Don't use bcrypt to run tests (speed gain)
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.SHA1PasswordHasher']

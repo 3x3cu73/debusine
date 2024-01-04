@@ -15,8 +15,8 @@ import tempfile
 import textwrap
 from pathlib import Path
 
-from . import common
-from .common import RunResult
+from utils import common
+from utils.common import RunResult
 
 logger = logging.getLogger(__name__)
 

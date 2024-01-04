@@ -20,8 +20,7 @@ from django.conf import settings
 from django.db import transaction
 
 from debusine.db.models import File, FileInStore, FileStore
-
-from .interface import FileStoreInterface
+from debusine.server.file_store.interface import FileStoreInterface
 
 
 logger = logging.getLogger(__name__)

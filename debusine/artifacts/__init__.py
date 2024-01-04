@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 """Debusine client."""
 
-from .local_artifact import (  # noqa: F401
+from debusine.artifacts.local_artifact import (  # noqa: F401
     AutopkgtestArtifact,
     BinaryPackages,
     DebianSystemTarballArtifact,

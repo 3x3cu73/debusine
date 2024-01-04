@@ -60,14 +60,13 @@ except ImportError:
 
 import tenacity
 
+from debusine.client.debusine import Debusine
+from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
 from debusine.tasks import Task, TaskConfigError
-
-from . import system_information
-from .config import ConfigHandler
-from .debusine_async_http_client import DebusineAsyncHttpClient
-from ..client.debusine import Debusine
-from ..client.exceptions import TokenDisabledError
+from debusine.worker import system_information
+from debusine.worker.config import ConfigHandler
+from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
 
 
 class Worker:

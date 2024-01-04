@@ -9,7 +9,7 @@
 
 """Views for debusine."""
 
-from .views import *  # noqa: F401, F403
+from debusine.web.views.views import *  # noqa: F401, F403
 
 # Import LintianView explicitly to ensure that is registered
-from .lintian import LintianView  # noqa: F401, I100, I202
+from debusine.web.views.lintian import LintianView  # noqa: F401, I100, I202

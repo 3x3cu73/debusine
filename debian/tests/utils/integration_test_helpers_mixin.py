@@ -13,7 +13,7 @@ from pathlib import Path
 
 import requests
 
-from .client import Client
+from utils.client import Client
 
 
 class IntegrationTestHelpersMixin:

@@ -11,7 +11,7 @@
 
 import sys
 
-from ._worker import Worker
+from debusine.worker._worker import Worker
 
 
 # Import the documentation from where the code lives

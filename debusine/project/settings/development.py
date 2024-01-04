@@ -4,8 +4,8 @@ Appropriate settings to run during development.
 When running in development mode, selected.py should point to this file.
 """
 
-from . import defaults
-from .db_postgresql import DATABASES
+from debusine.project.settings import defaults
+from debusine.project.settings.db_postgresql import DATABASES
 
 __all__ = [
     'ALLOWED_HOSTS',

@@ -28,8 +28,7 @@ from django.utils import timezone
 from debusine.db.models import Identity
 from debusine.server.signon import providers
 from debusine.server.signon.signon import Signon
-
-from .test_signon_signon import MockSession
+from debusine.server.tests.test_signon_signon import MockSession
 
 
 @override_settings(

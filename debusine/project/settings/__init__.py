@@ -21,14 +21,14 @@ is special cased and doesn't use any of those, instead it uses
 
 import sys
 
-from .defaults import *  # noqa: F403
+from debusine.project.settings.defaults import *  # noqa: F403
 
 if sys.argv[1:2] == ['test']:
-    from .test import *  # noqa: F403
+    from debusine.project.settings.test import *  # noqa: F403
 else:
     try:
-        from .local import *  # noqa: F403
+        from debusine.project.settings.local import *  # noqa: F403
     except ImportError:
-        from .selected import *  # noqa: F403
+        from debusine.project.settings.selected import *  # noqa: F403
 
 compute_default_settings(globals())  # noqa: F405

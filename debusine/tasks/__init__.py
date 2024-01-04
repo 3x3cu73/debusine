@@ -18,17 +18,17 @@ Debusine tasks such as sbuild become available
 
 import sys
 
-from ._task import Task, TaskConfigError
+from debusine.tasks._task import Task, TaskConfigError
 
 # Sub-tasks need to be imported in order to be available to Task
 # (e.g. for Task.is_valid_task_name). They are registered via
 # Task.__init_subclass__
-from .autopkgtest import Autopkgtest  # noqa: F401, I202
-from .lintian import Lintian  # noqa: F401, I202
-from .mmdebstrap import MmDebstrap  # noqa: F401, I202
-from .noop import Noop  # noqa: F401, I202
-from .piuparts import Piuparts  # noqa: F401
-from .sbuild import Sbuild  # noqa: F401, I202
+from debusine.tasks.autopkgtest import Autopkgtest  # noqa: F401, I202
+from debusine.tasks.lintian import Lintian  # noqa: F401, I202
+from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
+from debusine.tasks.noop import Noop  # noqa: F401, I202
+from debusine.tasks.piuparts import Piuparts  # noqa: F401
+from debusine.tasks.sbuild import Sbuild  # noqa: F401, I202
 
 # Import the documentation from where the code lives
 __doc__ = sys.modules[Task.__module__].__doc__

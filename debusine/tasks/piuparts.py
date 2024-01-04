@@ -17,9 +17,11 @@ https://freexian-team.pages.debian.net/debusine/design/ontology.html#task-piupar
 from pathlib import Path
 
 import debusine.utils
-
-from . import Task
-from ._task_mixins import FetchExecUploadMixin, TaskRunCommandMixin
+from debusine.tasks import Task
+from debusine.tasks._task_mixins import (
+    FetchExecUploadMixin,
+    TaskRunCommandMixin,
+)
 
 
 class Piuparts(TaskRunCommandMixin, FetchExecUploadMixin, Task):

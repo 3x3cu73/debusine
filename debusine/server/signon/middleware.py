@@ -20,7 +20,7 @@ import django.http
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, MiddlewareNotUsed
 
-from .signon import Signon
+from debusine.server.signon.signon import Signon
 
 
 class SignonMiddleware:

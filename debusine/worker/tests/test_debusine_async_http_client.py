@@ -15,10 +15,10 @@ from typing import Optional
 
 from aiohttp.test_utils import unittest_run_loop
 
-from . import server
-from ..config import ConfigHandler
-from ..debusine_async_http_client import DebusineAsyncHttpClient
-from ...test import TestHelpersMixin
+from debusine.test import TestHelpersMixin
+from debusine.worker.config import ConfigHandler
+from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
+from debusine.worker.tests import server
 
 
 class TestDebusineAsyncHttpClient(

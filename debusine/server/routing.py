@@ -11,7 +11,7 @@
 
 from django.urls import path
 
-from . import consumers
+from debusine.server import consumers
 
 websocket_urlpatterns = [
     path(

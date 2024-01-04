@@ -12,8 +12,8 @@ import logging
 import shutil
 from pathlib import Path
 
-from . import common
-from .waiter import Waiter
+from utils import common
+from utils.waiter import Waiter
 
 logger = logging.getLogger(__name__)
 

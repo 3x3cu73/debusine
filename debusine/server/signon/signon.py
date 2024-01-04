@@ -21,10 +21,9 @@ from django.contrib.auth.hashers import make_password
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from debusine.db.models import Identity
-
-from . import providers
-from .auth import SignonAuthBackend
-from .utils import split_full_name
+from debusine.server.signon import providers
+from debusine.server.signon.auth import SignonAuthBackend
+from debusine.server.signon.utils import split_full_name
 
 if TYPE_CHECKING:  # pragma: no cover
     from django.contrib.auth.models import AbstractUser

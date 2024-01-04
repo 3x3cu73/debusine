@@ -13,9 +13,9 @@ import re
 
 import requests
 
-from . import common
-from .common import Configuration, RunResult
-from .waiter import Waiter
+from utils import common
+from utils.common import Configuration, RunResult
+from utils.waiter import Waiter
 
 logger = logging.getLogger(__name__)
 

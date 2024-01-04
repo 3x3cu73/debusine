@@ -27,8 +27,7 @@ from django.views.decorators.cache import never_cache
 from django.views.generic import View
 
 from debusine.db.models import Identity
-
-from . import providers
+from debusine.server.signon import providers
 
 
 class SignonLogoutMixin:

@@ -26,8 +26,7 @@ import requests
 
 from debusine.db.models import Identity
 from debusine.server.signon import providers
-
-from .test_signon_signon import MockSession
+from debusine.server.tests.test_signon_signon import MockSession
 
 SALSA_PROVIDER = providers.GitlabProvider(
     name="salsa",

@@ -9,4 +9,4 @@
 
 """Django project files for debusine."""
 
-from .checks import *  # noqa: F401, F403
+from debusine.project.checks import *  # noqa: F401, F403
