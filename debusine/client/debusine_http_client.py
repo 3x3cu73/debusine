@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """DebusineHttpClient interact with the debusine server API."""
-from typing import Callable, Optional, Type, TypeVar
+from typing import Callable, Iterable, Optional, Type, TypeVar
 
 try:
     from pydantic.v1 import BaseModel, ValidationError
@@ -20,6 +20,7 @@ import requests
 from requests.compat import json  # noqa: I202
 
 from debusine.client import exceptions
+from debusine.client.models import PaginatedResponse
 
 
 ClientModel = TypeVar("ClientModel", bound=BaseModel)
@@ -38,6 +39,29 @@ class DebusineHttpClient:
     def get(self, path: str, expected_class: Type[ClientModel]) -> ClientModel:
         """Make an HTTP GET request to path, return object of expected_class."""
         return self._api_request("GET", self._api_url + path, expected_class)
+
+    def iter_paginated_get(
+        self, path: str, expected_class: Type[ClientModel]
+    ) -> Iterable[ClientModel]:
+        """
+        Iterate through a paginated listing endpoint.
+
+        Yield objects of expected_class.
+        """
+        url = self._api_url + path
+        while True:
+            r = self._api_request("GET", url, PaginatedResponse)
+            for result in r.results:
+                try:
+                    yield expected_class.parse_obj(result)
+                except ValidationError as exc:
+                    raise exceptions.UnexpectedResponseError(
+                        f"Server ({url}) did not return valid object. "
+                        f"Error: {str(exc)}"
+                    ) from exc
+            if not r.next:
+                break
+            url = r.next
 
     def post(
         self,

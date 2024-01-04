@@ -12,7 +12,7 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, NewType, Optional
+from typing import Any, Literal, NewType, Optional
 
 try:
     import pydantic.v1 as pydantic
@@ -29,6 +29,15 @@ class StrictBaseModel(pydantic.BaseModel):
         """Set up stricter pedantic Config."""
 
         validate_assignment = True
+
+
+class PaginatedResponse(StrictBaseModel):
+    """Paginated response from the API."""
+
+    count: int
+    next: Optional[pydantic.AnyUrl]
+    previous: Optional[pydantic.AnyUrl]
+    results: list[dict[str, Any]]
 
 
 class WorkRequestRequest(StrictBaseModel):

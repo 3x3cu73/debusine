@@ -10,6 +10,9 @@
 """Unit tests for the DebusineHttpClient."""
 
 import json
+from collections import deque
+from itertools import count
+from typing import Optional
 from unittest import TestCase, mock
 
 import requests
@@ -26,6 +29,7 @@ class TestResponse(StrictBaseModel):
     """A dummy model for test cases."""
 
     id: int
+    page: Optional[int]
 
 
 class DebusineHttpClientTests(TestHelpersMixin, TestCase):
@@ -72,6 +76,38 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             content_type="application/problem+json",
             status=status,
         )
+
+    @staticmethod
+    def responses_add_paginated_responses(
+        base_url: str, *, length: int = 4, page_size: int = 3
+    ):
+        """Add a set of responses for paginated listing requests."""
+        objects = deque(TestResponse(id=i) for i in range(length))
+
+        url = base_url
+        for pageno in count(1):
+            body = {
+                "count": length,
+                "results": [],
+            }
+            for i in range(page_size):
+                if not objects:
+                    break
+                obj = objects.popleft()
+                obj.page = pageno
+                body["results"].append(obj.dict())
+            if objects:
+                body["next"] = base_url + f"?page={pageno + 1}"
+            if pageno > 1:
+                body["previous"] = base_url + f"?page={pageno - 1}"
+
+            responses.add(responses.GET, url, json=body, match_querystring=True)
+
+            if not objects:
+                break
+            url = body["next"]
+        else:  # pragma: no cover
+            pass
 
     def test_api_request_get_with_body_raise_value_error(self):
         """Raise ValueError if passing a body for the GET method."""
@@ -362,3 +398,80 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
                     debusine_client._api_request(
                         "GET", self.api_url, TestResponse
                     )
+
+    @responses.activate
+    def test_iter_paginated_get_iterates(self):
+        """iter_paginated_get() iterates across pages."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+        self.responses_add_paginated_responses(
+            self.api_url, length=4, page_size=3
+        )
+
+        iter_ = debusine_client.iter_paginated_get("", TestResponse)
+        for i in range(4):
+            obj = next(iter_)
+            self.assertEqual(obj.id, i)
+        self.assertEqual(obj.page, 2)
+
+    @responses.activate
+    def test_iter_paginated_get_terminates(self):
+        """iter_paginated_get() terminates at the end."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+        self.responses_add_paginated_responses(
+            self.api_url, length=4, page_size=3
+        )
+
+        response = list(debusine_client.iter_paginated_get("", TestResponse))
+        self.assertEqual(
+            response,
+            [
+                TestResponse(id=0, page=1),
+                TestResponse(id=1, page=1),
+                TestResponse(id=2, page=1),
+                TestResponse(id=3, page=2),
+            ],
+        )
+
+    @responses.activate
+    def test_iter_paginated_get_handles_empty_set(self):
+        """iter_paginated_get() handles an empty resultset."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+        self.responses_add_paginated_responses(
+            self.api_url, length=0, page_size=3
+        )
+
+        response = list(debusine_client.iter_paginated_get("", TestResponse))
+        self.assertEqual(response, [])
+
+    @responses.activate
+    def test_iter_paginated_get_invalid_pagination_structure(self):
+        """iter_paginated_get() handles an invalid pagination response."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+        responses.add(
+            responses.GET,
+            self.api_url,
+            json={"foo": "bar"},
+        )
+        with self.assertRaisesRegex(
+            exceptions.UnexpectedResponseError,
+            fr"^Server \({self.api_url}\) did not return valid object. Error: ",
+        ):
+            next(debusine_client.iter_paginated_get("", TestResponse))
+
+    @responses.activate
+    def test_iter_paginated_get_invalid_response(self):
+        """iter_paginated_get() handles an invalid object in responses."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+        responses.add(
+            responses.GET,
+            self.api_url,
+            json={
+                "count": 12,
+                "results": [{"foo": "bar"}],
+            },
+        )
+        with self.assertRaisesRegex(
+            exceptions.UnexpectedResponseError,
+            fr"^Server \({self.api_url}\) did not return valid object. Error: ",
+        ):
+            next(debusine_client.iter_paginated_get("", TestResponse))
