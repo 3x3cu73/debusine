@@ -111,7 +111,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
     @responses.activate
     def test_api_request_not_found_raise_exception(self):
-        """Raise WorkRequestNotFound if the request returns 404."""
+        """Raise NotFoundError if the request returns 404."""
         self.responses_add_test_endpoint(status=requests.codes.not_found)
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaises(exceptions.NotFoundError):
