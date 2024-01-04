@@ -10,9 +10,14 @@
 """Utility functions for tests."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Iterator
+from typing import Iterator, Optional
 
-from debusine.client.models import ArtifactResponse, WorkRequestResponse
+from debusine.client.models import (
+    ArtifactResponse,
+    PaginatedResponse,
+    StrictBaseModel,
+    WorkRequestResponse,
+)
 
 
 def data_generator(size: int) -> Iterator[bytes]:
@@ -89,3 +94,14 @@ def create_work_request_response(**kwargs) -> WorkRequestResponse:
     defaults.update(kwargs)
 
     return WorkRequestResponse(**defaults)
+
+
+def create_listing_response(
+    *args: list[StrictBaseModel], next_url: Optional[str] = None
+) -> PaginatedResponse:
+    """Return a single page of PaginatedResponse, containing args."""
+    return PaginatedResponse(
+        count=len(args),
+        next=next_url,
+        results=[arg.dict() for arg in args],
+    )

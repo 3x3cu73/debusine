@@ -47,6 +47,7 @@ from debusine.client.tests.server import DebusineAioHTTPTestCase
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
     create_artifact_response,
+    create_listing_response,
     create_work_request_response,
 )
 
@@ -63,8 +64,26 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
     @responses.activate
+    def test_work_request_iter(self):
+        """Debusine.work_request_iter yields work requests."""
+        work_requests = [
+            create_work_request_response(id=1),
+            create_work_request_response(id=2),
+        ]
+        listing_response = create_listing_response(*work_requests)
+
+        responses.add(
+            responses.GET,
+            f'{self.debusine.api_url}/work-request/',
+            json=model_to_json_serializable_dict(listing_response),
+        )
+
+        self.assertEqual(list(self.debusine.work_request_iter()), work_requests)
+        self.assert_token_key_included_in_all_requests('token')
+
+    @responses.activate
     def test_work_request_get(self):
-        """Debusine.work_request_get return the work request."""
+        """Debusine.work_request_get returns the work request."""
         work_request_id = 10
         work_request_response = create_work_request_response(id=work_request_id)
 

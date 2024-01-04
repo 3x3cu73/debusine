@@ -25,7 +25,7 @@ import subprocess
 import tempfile
 import urllib
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Iterable, Optional
 from urllib.parse import urlencode
 
 import aiohttp
@@ -75,6 +75,16 @@ class Debusine:
 
         self._debusine_http_client: DebusineHttpClient = DebusineHttpClient(
             self.api_url, api_token
+        )
+
+    def work_request_iter(self) -> Iterable[WorkRequestResponse]:
+        """
+        List all WorkRequests.
+
+        :raises many: see _api_request method documentation.
+        """
+        return self._debusine_http_client.iter_paginated_get(
+            "/work-request/", WorkRequestResponse
         )
 
     def work_request_get(self, work_request_id: int) -> WorkRequestResponse:
