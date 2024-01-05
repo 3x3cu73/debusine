@@ -166,8 +166,8 @@ The following keys from ``bootstrap_options`` are also mapped:
 * ``variant`` maps to ``--variant``
 * ``extra_packages`` maps to ``--include``
 
-Mmdebstrap task (NOT IMPLEMENTED YET)
---------------------------------------
+Mmdebstrap task
+---------------
 
 The ``mmdebstrap`` task fully implements the :ref:`SystemBootstrap
 <system-bootstrap-task>` interface.

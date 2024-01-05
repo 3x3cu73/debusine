@@ -277,9 +277,9 @@ class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
                     "vendor": vendor,
                     "codename": codename,
                     "pkglist": pkglist,
-                    # with_devices: with the current setup (in mmdebstrap),
+                    # with_dev: with the current setup (in mmdebstrap),
                     # the devices in /dev are always created
-                    "with_devices": True,
+                    "with_dev": True,
                     "with_init": with_init,
                     # TODO / XXX: is "mirror" meant to be the first repository?
                     # or "mirrors" and list all of them?

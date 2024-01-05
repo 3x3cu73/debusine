@@ -504,7 +504,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "vendor": os_release_data["ID"],
                 "codename": os_release_data["VERSION_CODENAME"],
                 "pkglist": packages,
-                "with_devices": True,
+                "with_dev": True,
                 "with_init": True,
                 "mirror": mirror,
             }
