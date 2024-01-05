@@ -81,19 +81,19 @@ def get_url_contents_sha256sum(url: str, max_size: int) -> (bytes, str):
     :return: tuple with content and its sha256sum.
     """
     sha256sum = hashlib.sha256()
-    contents = b""
+    contents: list[bytes] = []
     with requests.get(url, stream=True, allow_redirects=True) as r:
         r.raise_for_status()
         for chunk in r.iter_content():
             sha256sum.update(chunk)
-            contents += chunk
+            contents.append(chunk)
             if len(contents) >= max_size:
                 raise exceptions.ContentTooLargeError(
                     "Content size exceeds maximum "
                     f"allowed size of {max_size} bytes."
                 )
 
-    return contents, sha256sum.hexdigest()
+    return b"".join(contents), sha256sum.hexdigest()
 
 
 class DGet:
