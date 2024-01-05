@@ -52,6 +52,7 @@ from debusine.server.views import (
 )
 from debusine.utils import parse_range_header
 from debusine.web.forms import ArtifactForm, TokenForm
+from debusine.web.views.mixins import PaginationMixin
 
 
 class HomepageView(TemplateView):
@@ -76,21 +77,6 @@ class HomepageView(TemplateView):
                 public=True
             ).order_by("name")
             context["work_request_list"] = None
-
-        return context
-
-
-class PaginationMixin:
-    """Add elided_page_range in "context" via get_context_data()."""
-
-    def get_context_data(self, *args, **kwargs):
-        """Return super().get_context_data with elided_page_range."""
-        context = super().get_context_data(*args, **kwargs)
-
-        page_obj = context["page_obj"]
-        context["elided_page_range"] = page_obj.paginator.get_elided_page_range(
-            page_obj.number
-        )
 
         return context
 

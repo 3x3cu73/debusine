@@ -18,7 +18,7 @@ import yaml
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.web.forms import WorkRequestForm
-from debusine.web.views import PaginationMixin
+from debusine.web.views.mixins import PaginationMixin
 
 
 class WorkRequestDetailView(DetailView):

@@ -9,7 +9,16 @@
 
 """Views for debusine."""
 
-from debusine.web.views.views import *  # noqa: F401, F403
-
-# Import LintianView explicitly to ensure that is registered
-from debusine.web.views.lintian import LintianView  # noqa: F401, I100, I202
+from debusine.web.views.lintian import LintianView  # noqa: F401
+from debusine.web.views.views import (  # noqa: F401
+    CreateArtifactView,
+    DownloadPathView,
+    HomepageView,
+    LoginView,
+    LogoutView,
+    UserTokenCreateView,
+    UserTokenDeleteView,
+    UserTokenListView,
+    UserTokenUpdateView,
+    WorkspaceListView,
+)
