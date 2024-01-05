@@ -1,3 +1,5 @@
+.. _why-this-project:
+
 ================
 Why this project
 ================

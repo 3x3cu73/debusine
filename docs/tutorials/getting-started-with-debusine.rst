@@ -1,56 +1,46 @@
-.. _setting-up-debusine-client:
+.. _tutorial-getting-started:
 
-==========================
-Setting up debusine-client
-==========================
+=============================
+Getting started with debusine
+=============================
 
-Introduction
-------------
+In this section, we will schedule a few work requests, analyze their
+results, and download the generated artifacts. We will also upload our
+own artifacts.
 
-The ``debusine-client`` package provides the command ``debusine``. Install the
-``debusine-client`` package. The :ref:`Initial setup using debusine server<initial-setup-debusine-server>`
-has the instructions how to add the debusine repository.
+Pre-requisites
+--------------
 
-``debusine-client`` command is used to submit work requests to the
-Debusine server and to look into the status of the requests.
+We assume that you have a working debusine instance at hand and that you
+have :ref:`configured your debusine client <set-up-debusine-client>`.
 
-Initial setup
--------------
+If you are a Debian developer, you can use `debusine.debian.net
+<https://debusine.debian.net>`, login there with your salsa.debian.org
+account, :ref:`create an API token <create-api-token>`,
+and record the token in the :ref:`debusine client configuration
+<set-up-debusine-client>`.
 
-The ``debusine-client`` needs the Debusine server URL and an enabled token for the
-server. The Debusine Server administrator can provide you with a token. The section
-:ref:`Creating a token for a Debusine Client <creating-token-for-debusine-client>`
-explains how to create a token for a client.
+Otherwise, please consider starting your journey by :ref:`installing
+your own debusine instance <tutorial-install-debusine>`.
 
+.. todo::
 
-  #. Create the directory for the ``config.ini`` file:
+   The remaining of this page comes straight from the former
+   user/debusine-client and it needs to be reworked. We need a much
+   simpler sequence of steps without any gory detail yet. The gory
+   details needs to be moved in some howtos and/or reference pages.
 
-     .. code-block:: console
+   I'd suggest to first schedule a "mmdebstrap" task that generates
+   an artifact. Then inspect that artifact and download it.
 
-       $ mkdir --parents "$HOME/.config/debusine/client"
+   Then we should use the (upcoming) debian-import command to upload a
+   source package and then schedule a sbuild task for this source package.
 
-  #. Copy the example ``config.ini`` file to this directory:
-
-     .. code-block:: console
-
-       $ cp /usr/share/doc/debusine-client/examples/config.ini "$HOME/.config/debusine/client/"
-
-  #. Edit the ``config.ini`` file:
-
-     .. code-block:: console
-
-       $ editor "$HOME/.config/debusine/client/config.ini"
-  
-  #. Rename ``[server:localhost]`` to ``[server:server_name]`` and set
-     ``default-server = server_name``. The Debusine client supports multiple
-     servers, one of which is a default server. It is possible to specify to which server
-     the Debusine client connects using the argument ``--server NAME``.
-
-
-  #. Set the ``url`` and ``token``. The Debusine Server admin should create a token
-     on the server for this client.
+   We can throw in some screenshots of the corresponding views on the web
+   interface. And that's all.
 
 .. _submitting-a-work-request:
+
 Submitting a work request
 -------------------------
 
@@ -117,8 +107,8 @@ To submit a work request:
      Once the status is ``completed``, the field ``result`` will be ``success``
      or ``failure``.
 
-
 .. _creating-an-artifact:
+
 Creating an artifact
 --------------------
 
@@ -149,6 +139,7 @@ The artifact can be downloaded via:
  $ debusine download-artifact ARTIFACT_ID
 
 .. _creating-work-request-using-an-artifact:
+
 Creating an sbuild work-request using an artifact
 -------------------------------------------------
 
@@ -205,6 +196,7 @@ the .dsc (and other required files) from the artifact.
     $ debusine show-work-request 53
 
 .. _creating-work-request-with-notification:
+
 Creating a work request with a notification
 -------------------------------------------
 
@@ -243,27 +235,3 @@ The possible fields for email notifications are:
 - `to`: a default is provided by the debusine admin
 - `subject`: a default is provided by the debusine admin
 - `cc`: list of emails
-
-
-Output of the ``debusine`` command
-----------------------------------
-If the ``debusine`` command succeeds, it prints relevant information to the
-standard output in YAML format.
-
-If an error occurs, the error messages will be printed to the standard error.
-
-Return values
--------------
-
-Return values of the ``debusine`` command:
-
-===============  ==================================================================================
-  Return value    Meaning
-===============  ==================================================================================
- 0                Success
- 1                Error: unhandled exception. Please report the error
- 2                Error: wrong arguments and options
- 3                Error: any other type of error such as connection to the server is not possible,
-
-                  invalid configuration file, etc.
-===============  ==================================================================================

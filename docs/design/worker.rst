@@ -1,5 +1,0 @@
-======
-Worker
-======
-
-.. automodule:: debusine.worker

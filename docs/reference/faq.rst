@@ -1,15 +1,14 @@
-.. _design_faq:
+.. _faq:
 
-==================================================
-Frequently Asked Questions about Debusine's design
-==================================================
-
-See :ref:`Design goals` and :ref:`Debusine concepts` for a general design
-introduction.
-
+=========================================
+Frequently Asked Questions about Debusine
+=========================================
 
 Design choices
 ==============
+
+See :ref:`design-goals` and :ref:`debusine-concepts` for a general design
+introduction.
 
 Why not...
 ----------

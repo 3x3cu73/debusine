@@ -4,7 +4,7 @@
 Coding practices
 ================
 
-Please refer to :ref:`Contributing <contributing>` for general contributing
+Please refer to :ref:`contribute-to-debusine` for general contributing
 guidelines. Once you are setup to contribute and know what you want to
 work on, you should read this document to learn our expectations on the
 code that you will submit as well as on the process leading to integrate
