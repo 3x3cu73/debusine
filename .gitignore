@@ -17,7 +17,5 @@ debusine/project/settings/local.py
 
 docs/_build/
 
-.coverage
-.coverage.*
-coverage.html/
+coverage/
 venv/
