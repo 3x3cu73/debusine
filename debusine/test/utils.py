@@ -101,7 +101,6 @@ def create_listing_response(
 ) -> PaginatedResponse:
     """Return a single page of PaginatedResponse, containing args."""
     return PaginatedResponse(
-        count=len(args),
         next=next_url,
         results=[arg.dict() for arg in args],
     )

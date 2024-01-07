@@ -1036,6 +1036,64 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
                 )
 
 
+class CliWorkRequestListTests(TestHelpersMixin, BaseCliTests):
+    """Tests for CLI list-work-requests method."""
+
+    def setUp(self):
+        """Set up test."""
+        self.artifact = create_artifact_response(
+            id=1,
+        )
+        super().setUp()
+
+    def test_list_work_requests_success(self):
+        """CLI lists work requests and prints them."""
+        work_request_response_1 = create_work_request_response(id=1)
+        work_request_response_2 = create_work_request_response(id=2)
+
+        def work_request_iter(self):
+            yield work_request_response_1
+            yield work_request_response_2
+
+        patcher = mock.patch.object(
+            Debusine, "work_request_iter", autospec=True
+        )
+        mocked_work_request_iter = patcher.start()
+        mocked_work_request_iter.side_effect = work_request_iter
+        self.addCleanup(patcher.stop)
+
+        cli = self.create_cli(["list-work-requests"])
+
+        stderr, stdout = self.capture_output(cli.execute)
+
+        expected = yaml.safe_dump(
+            {
+                "results": [
+                    {
+                        "id": work_request_response.id,
+                        "created_at": work_request_response.created_at,
+                        "started_at": work_request_response.started_at,
+                        "completed_at": work_request_response.completed_at,
+                        "duration": work_request_response.duration,
+                        "status": work_request_response.status,
+                        "result": work_request_response.result,
+                        "worker": work_request_response.worker,
+                        "task_name": work_request_response.task_name,
+                        "task_data": work_request_response.task_data,
+                        "artifacts": [],
+                        "workspace": work_request_response.workspace,
+                    }
+                    for work_request_response in (
+                        work_request_response_1,
+                        work_request_response_2,
+                    )
+                ]
+            },
+            sort_keys=False,
+        )
+        self.assertEqual(stdout, expected)
+
+
 class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
     """Tests for the Cli functionality related to work request status."""
 

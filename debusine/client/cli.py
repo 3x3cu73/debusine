@@ -18,6 +18,7 @@ import shutil
 import signal
 import sys
 from datetime import datetime
+from itertools import islice
 from pathlib import Path
 from typing import Optional
 
@@ -83,6 +84,18 @@ class Cli:
         subparsers = parser.add_subparsers(
             help='Sub command', dest='sub-command', required=True
         )
+        show_work_request = subparsers.add_parser(
+            'list-work-requests',
+            help='List all work requests',
+        )
+        show_work_request.add_argument(
+            '--limit',
+            type=int,
+            metavar="LIMIT",
+            default=20,
+            help="List the LIMIT most recent work requests",
+        )
+
         show_work_request = subparsers.add_parser(
             'show-work-request',
             help='Print the status of a work request',
@@ -266,7 +279,9 @@ class Cli:
 
         sub_command = getattr(self.args, 'sub-command')
 
-        if sub_command == 'show-work-request':
+        if sub_command == 'list-work-requests':
+            self._list_work_requests(debusine, self.args.limit)
+        elif sub_command == 'show-work-request':
             self._show_work_request(debusine, self.args.work_request_id)
         elif sub_command == 'create-work-request':
             data = self.args.data.read()
@@ -322,6 +337,16 @@ class Cli:
         if summary is not None:
             print(summary, file=sys.stderr)
         raise SystemExit(3)
+
+    def _list_work_requests(self, debusine: Debusine, limit: int):
+        """List up to limit most recent work requests."""
+        work_requests = self._api_call_or_fail(
+            lambda: list(islice(debusine.work_request_iter(), limit))
+        )
+        result = {
+            "results": [work_request.dict() for work_request in work_requests]
+        }
+        self._print_yaml(result)
 
     def _show_work_request(self, debusine, work_request_id):
         """Print the task information for work_request_id."""

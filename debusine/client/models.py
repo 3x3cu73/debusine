@@ -34,7 +34,7 @@ class StrictBaseModel(pydantic.BaseModel):
 class PaginatedResponse(StrictBaseModel):
     """Paginated response from the API."""
 
-    count: int
+    count: Optional[int]
     next: Optional[pydantic.AnyUrl]
     previous: Optional[pydantic.AnyUrl]
     results: list[dict[str, Any]]
