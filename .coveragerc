@@ -2,6 +2,7 @@
 branch = True
 source = debusine
 omit = debusine/project/*,*/debusine/debusine/db/migrations/*_debusine_test_temporary_migration.py
+data_file = coverage/data
 
 [report]
 # Regexes for lines to exclude from consideration
@@ -27,4 +28,4 @@ exclude_lines =
 ignore_errors = True
 
 [html]
-directory = coverage.html
+directory = coverage/html

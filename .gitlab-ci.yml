@@ -31,6 +31,23 @@ image: 'debian:bookworm'
   # Runtime dependencies
   - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
 
+documentation-linting:
+  stage: upstream-tests
+  script:
+    - *before-test
+    # Generate documentation
+    - make -C docs html O="-w _build/warnings.txt"
+    - rm -rf docs/_build/doctrees  # Save space in generated artifact
+    - "! test -s docs/_build/warnings.txt || (echo 'ERROR: Sphinx generated warnings:' >&2; cat docs/_build/warnings.txt >&2; exit 1)"
+  artifacts:
+    expose_as: "generated documentation"
+    paths:
+      - docs/_build/html/index.html  # Single out index.html for the benefit of expose_as
+      - docs/_build/
+    when: always
+    expire_in: 2 weeks
+  allow_failure: true
+
 code-linting:
   stage: upstream-tests
   dependencies: []
@@ -54,15 +71,18 @@ migrations:
 .unit-tests-shared: &unit-tests-shared
   stage: upstream-tests
   dependencies: []
-  coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
-  artifacts:
-    paths:
-      - coverage.html
-      - .coverage
-    when: always
-    expire_in: 24h
   except:
     - schedules
+
+.unit-tests-coverage: &unit-tests-coverage
+  coverage: '/TOTAL COVERAGE.* (\d+(?:\.\d+)?%)/'
+  artifacts:
+    expose_as: 'test coverage report'
+    paths:
+      - coverage/html/index.html
+      - coverage
+    when: always
+    expire_in: 2 weeks
 
 .unit-tests-shared-prepare: &unit-tests-shared-prepare
   - service postgresql start || true
@@ -71,8 +91,6 @@ migrations:
 
 .unit-tests-shared-report: &unit-tests-shared-report
   - python3 -m coverage report -m | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
-  - "(python3 -m coverage report -m | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
-  - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
   - service postgresql stop || true
 
 unit-tests-bullseye:
@@ -104,11 +122,14 @@ unit-tests-trixie:
 
 unit-tests:
   <<: *unit-tests-shared
+  <<: *unit-tests-coverage
   script:
     - *before-test
     - *unit-tests-shared-prepare
     - su - debusine-test -c "make coverage"
     - *unit-tests-shared-report
+    - "(python3 -m coverage report -m | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
+    - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
 
 unit-tests-pip:
   <<: *unit-tests-shared
@@ -140,15 +161,14 @@ autopkgtest-trixie:
 pages:
   stage: deploy
   dependencies:
-    - unit-tests           # To retrieve .coverage artifact
-    - aptly                # To retrieve the apt repository
+    - unit-tests             # To retrieve .coverage artifact
+    - aptly                  # To retrieve the apt repository
+    - documentation-linting  # To retrieve the documentation
   script:
-    - *before-test
-    # Generate documentation
-    - make -C docs html
+    # Move documentation in the public space
     - mv docs/_build/html/ public/
-    # Generate coverage HTML report
-    - python3 -m coverage html -d public/coverage
+    # Move coverage report in the public space
+    - mv coverage/html public/coverage
     # Copy the repository created by aptly
     - (mkdir public/repository && cd aptly && cp -rfv . ../public/repository)
   when: always
@@ -159,7 +179,7 @@ pages:
     refs:
       - devel
     variables:
-      # Don't generate the documentation in random forks
+      # Don't publish the documentation in random forks
       - $CI_PROJECT_PATH == "freexian-team/debusine" || $CI_PROJECT_PATH == "rhertzog/debusine"
   except:
     - schedules

@@ -1,8 +1,8 @@
-.. _setting-up-debusine-worker:
+.. _set-up-debusine-worker:
 
-==========================
-Setting up debusine-worker
-==========================
+========================
+Set up a debusine worker
+========================
 
 Introduction
 ------------

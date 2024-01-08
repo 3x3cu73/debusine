@@ -1,8 +1,8 @@
-.. _team-practices:
+.. _development-team-organization:
 
-==============
-Team practices
-==============
+====================================
+Organization of the development team
+====================================
 
 This page documents how we intend to work as a team. It's particularly
 relevant for developers paid by Freexian towards the achievement of the
@@ -58,7 +58,7 @@ The developers can self-assign issues from the "Next" column in the main
 and move them to the "In progress" column.
 
 Other guidelines relative to development can be found in the sections
-:ref:`contributing` and :ref:`coding-practices`.
+:ref:`contribute-to-debusine` and :ref:`coding-practices`.
 
 You are encouraged to create draft merge requests quite early in your
 work, in particular when you have doubts about some design choices and

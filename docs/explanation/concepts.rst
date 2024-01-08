@@ -1,3 +1,5 @@
+.. _debusine-concepts:
+
 =================
 Debusine concepts
 =================
@@ -15,7 +17,7 @@ combines:
 
 The type is just a string identifier used to recognize artifacts sharing
 the same structure. You can create and use types as you see fit but we
-have defined a basic :ref:`ontology <ontology>` suited for the case of a
+have defined a basic :ref:`ontology <artifacts>` suited for the case of a
 Debian-based distribution.
 
 Artifacts can have relations with other artifacts:

@@ -1,8 +1,8 @@
-.. _overview:
+.. _introduction:
 
-=================
-Debusine overview
-=================
+========================
+Introduction to Debusine
+========================
 
 What is Debusine
 ----------------
@@ -23,7 +23,6 @@ QA tools that Debian provides. We want to build the next generation of Debian’
 build infrastructure, one that will continue to reliably do what it already
 does, but that will also enable distribution-wide experiments, custom package
 repositories and custom workflows with advanced package reviews.
-
 
 Debusine for Debian development
 -------------------------------
@@ -47,7 +46,6 @@ for Debian.
 .. _blhc: https://ruderich.org/simon/blhc/
 .. _piuparts: https://wiki.debian.org/piuparts
 
-
 Next generation Debian infrastructure
 -------------------------------------
 
@@ -59,8 +57,6 @@ steps that are triggered by package uploads. Pipelines will understand the
 distinction between official Debian workers and external workers, and only
 schedule builds targeting official distribution on official workers.
 
-
-
 Run distribution-wide QA experiments
 ------------------------------------
 
@@ -70,7 +66,6 @@ rebuilds, using cloud resources.
 
 Debian-friendly people and companies will be able to sponsor external computing
 time, while trusted builds will remain under Debian's control.
-
 
 Current development plan
 ------------------------
@@ -83,14 +78,10 @@ You can see the funded milestones and their progress directly in the
 
 .. _STF: https://sovereigntechfund.de/en/
 
-
 Learn more
 ----------
 
-* :ref:`admin_first_steps`
-* :ref:`design_faq`
-* :ref:`contributing`
-
-..
-  TODO: ok, someone arrived here and we have their attention: what would we
-  want them to read next?
+* :ref:`why-this-project`
+* :ref:`faq`
+* :ref:`tutorial-getting-started`
+* :ref:`contribute-to-debusine`

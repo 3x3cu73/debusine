@@ -1,35 +1,37 @@
-.. _setting-up-debusine-server:
+.. _set-up-debusine-server:
 
-==========================
-Setting up debusine-server
-==========================
+========================
+Set up a debusine server
+========================
 
 Introduction
 ------------
 
-Debusine server waits for workers to connect and receives work requests
+The debusine server waits for workers to connect and receives work requests
 from the clients. When a work request is received by the server it tries
 to match a worker for it and sends the work request to the worker.
 
 .. _initial-setup-debusine-server:
+
 Initial setup
 -------------
 
 Install the ``debusine-server`` package. All its dependencies are available
 on Debian 12 'bookworm' or Debian 11 'bullseye' (using bullseye-backports).
 
-The latest development packages can be installed via ``apt`` using the debusine
-repository intended for testing and development, containing the latest
-build from devel branch.
+.. code-block:: console
 
-.. include:: /common/add-repository.rst
+   $ sudo apt install debusine-server
+
+If needed configure APT with the appropriate :ref:`package repository
+<debusine-package-repositories>`.
 
 To know what the package does during
 installation see the :ref:`What the package does on installation
 <what-debusine-server-package-does-on-installation>` section.
 
-
 Follow the steps below to finalize the set-up:
+
   #. By default, the package is configured to use a PostgreSQL database
      using the default local Unix socket and the authentication is done at
      the user level. The package creates a "debusine-server" Unix account.
@@ -128,6 +130,7 @@ You can see the command specific help using ``--help``, for example:
   $ sudo -u debusine-server debusine-admin create_token --help
 
 .. _testing-sending-emails:
+
 Testing sending emails
 ----------------------
 
@@ -179,8 +182,8 @@ are applied:
 
   $ sudo systemctl restart debusine-server
 
-
 .. _creating-channel-to-send-emails:
+
 Creating channel to send emails
 -------------------------------
 

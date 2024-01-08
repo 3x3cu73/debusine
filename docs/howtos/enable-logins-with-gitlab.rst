@@ -1,14 +1,14 @@
-====================================
-Enabling logins with GitLab accounts
-====================================
+.. _configure-gitlab-sso:
 
+==================================
+Enable logins with GitLab accounts
+==================================
 
 Introduction
 ------------
 
 Debusine supports OpenID Connect authentication: these are the instructions for
 setting up authentication against a GitLab server.
-
 
 Set up
 ------
@@ -50,7 +50,6 @@ by GitLab and make sure the file is only readable by the ``debusine-server`` use
     chmod 0600 /etc/debusine/gitlab-app-secret
     chown debusine-server:debusine-server /etc/debusine/gitlab-app-secret
 
-
 Create the application in GitLab
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -63,7 +62,6 @@ Create the application in GitLab
       (note that https is required, and this cannot be deployed over plain http)
    4. Copy the Application ID and the Secret to your Debusine local settings
 
-
 Restart debusine
 ~~~~~~~~~~~~~~~~
 
@@ -73,7 +71,6 @@ When everything is set up, restart ``debusine-server``::
 
 In the login page you should now see the option to log in using the provider
 you configured.
-
 
 User mapping
 ------------
@@ -91,7 +88,6 @@ SIGNON_PROVIDERS
 List of configured remove providers, as instances of
 ``debusine.server.signon.providers.Provider`` subclasses. Please refer to the
 documentation of individual subclasses for details.
-
 
 GitlabProvider.restrict
 ~~~~~~~~~~~~~~~~~~~~~~~
