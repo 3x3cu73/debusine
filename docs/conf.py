@@ -13,6 +13,7 @@
 import os
 import sys
 import django
+from datetime import date
 from django.conf import settings
 
 sys.path.insert(0, os.path.abspath('..'))
@@ -26,8 +27,8 @@ django.setup()
 # -- Project information -----------------------------------------------------
 
 project = 'Debusine'
-copyright = '2019-2023, Raphaël Hertzog and other Debusine contributors'
-author = 'Raphaël Hertzog and other Debusine contributors'
+copyright = f'2019-{date.today().year}, The Debusine developers'
+author = 'The Debusine developers'
 
 # The short X.Y version
 version = ''
