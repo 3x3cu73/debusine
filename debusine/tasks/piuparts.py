@@ -10,8 +10,8 @@
 """
 Task to test Debian binary packages using piuparts.
 
-This task module implements the Piuparts ontology for its task_data:
-https://freexian-team.pages.debian.net/debusine/design/ontology.html#task-piuparts
+This task follows the specification laid out here:
+https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-task
 """
 
 from pathlib import Path
