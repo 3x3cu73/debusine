@@ -20,6 +20,7 @@ from debusine.tasks._task_mixins import (
     FetchExecUploadMixin,
     TaskRunCommandMixin,
 )
+from debusine.tasks.executors import executor
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ ParsedSummaryFile = dict[str, dict[str, str]]
 class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
     """Task to use autopkgtest in debusine."""
 
-    DEFAULT_BACKEND = "podman"  # TODO: move to settings?
+    DEFAULT_BACKEND = "unshare"  # TODO: move to settings?
 
     TASK_VERSION = "1.0"
     TASK_DATA_SCHEMA = {
@@ -58,10 +59,10 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
                 "additionalProperties": False,
             },
             "architecture": {"type": "string"},
-            "distribution": {"type": "string"},
+            "environment_id": {"type": "integer"},
             "backend": {
                 "type": "string",
-                "enum": ["auto", "schroot", "lxc", "qemu", "podman"],
+                "enum": ["auto", "schroot", "lxc", "qemu", "podman", "unshare"],
             },
             "include_tests": {
                 "type": "array",
@@ -142,7 +143,7 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         "required": [
             "input",
             "architecture",
-            "distribution",
+            "environment_id",
         ],
         "additionalProperties": False,
     }
@@ -297,7 +298,8 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
             cmd.append(f"--add-apt-source={extra_apt_source}")
 
         if self.data["use_packages_from_base_repository"]:
-            cmd.append(f"--apt-default-release={self.data['distribution']}")
+            release = self.executor.system_image.data["codename"]
+            cmd.append(f"--apt-default-release={release}")
 
         for variable, value in self.data.get("environment", {}).items():
             cmd.append(f"--env={variable}={value}")
@@ -310,12 +312,8 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         cmd.extend(map(str, self._autopkgtest_targets))
 
         cmd.append("--")
-        if (backend := self.data["backend"]) == "auto":
-            cmd.append(self.DEFAULT_BACKEND)
-        else:
-            cmd.append(backend)
-
-        cmd.append(self.data["distribution"])
+        cmd.append(self.executor.backend_name)
+        cmd.extend(self.executor.autopkgtest_virt_args())
 
         return cmd
 
@@ -336,7 +334,18 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         )
         self._autopkgtest_targets.append(dsc_file)
 
+        self._prepare_executor()
+
         return True
+
+    def _prepare_executor(self):
+        backend = self.data["backend"]
+        if backend == "auto":
+            backend = self.DEFAULT_BACKEND
+        self.executor = executor(
+            self.debusine, backend, self.data["environment_id"]
+        )
+        self.executor.download_image()
 
     def task_succeeded(self, execute_directory: Path) -> bool:
         """
@@ -368,13 +377,15 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
             execute_directory / self.ARTIFACT_DIR
         )
 
+        img_data = self.executor.system_image.data
+
         autopkgtest_artifact.data.update(
             {
                 "results": self._parsed,
                 "cmdline": self._quote_cmd(self._cmdline()),
                 "source_package": self._source_package_information,
                 "architecture": self.data["architecture"],
-                "distribution": self.data["distribution"],
+                "distribution": f"{img_data['vendor']}:{img_data['codename']}",
             }
         )
 

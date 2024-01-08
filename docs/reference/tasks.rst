@@ -195,21 +195,23 @@ The ``task_data`` associated to this task can contain the following keys:
   architecture (but need not in the case of cross-architecture package
   testing, eg. testing i386 packages in an amd64 system).
 
-* ``distribution`` (required): base distribution of the
-  chroot/container/VM that will be used to run the tests. The distribution
-  codename is prefixed by the vendor identifier.
+* ``environment_id`` (required): Artifact ID of the
+  ``debian:system-tarball`` or ``debian:system-image`` (as appropriate
+  for the selected backend) that will be used to run the tests.
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
   ``auto`` where the task is free to use the most suitable backend. Other
-  valid options are ``schroot``, ``lxc``, ``qemu``, ``podman``.
+  valid options are ``schroot``, ``lxc``, ``qemu``, ``podman``,
+  ``unshare``.
 
 .. note::
 
    We are not supporting all backends as there's a cost in supporting
    the required infrastructure setup to make use of all the backends. For
-   schroot, we already have that due to the sbuild task. For ``podman``
-   and ``qemu`` we can do all the setup without root rights. For ``lxc``
-   it's the reference used by Debian and we want to support it too.
+   schroot, we already have that due to the sbuild task. For ``podman``,
+   ``unshare``, and ``qemu`` we can do all the setup without root
+   rights. For ``lxc`` it's the reference used by Debian and we want to
+   support it too.
 
 * ``include_tests`` (optional): a list of the tests that will be executed.
   If not provided (or empty), defaults to all tests being executed. Translates into

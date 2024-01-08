@@ -13,12 +13,13 @@ import datetime
 import textwrap
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import call
+from unittest.mock import call, create_autospec
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import Autopkgtest
+from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -32,13 +33,18 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             "binary_artifacts_ids": [10, 11],
         },
         "architecture": "amd64",
-        "distribution": "debian:bookworm",
+        "environment_id": 42,
     }
 
     def setUp(self):
         """Initialize test."""
         self.task = Autopkgtest()
         self.configure_task()
+
+    def mock_executor(self):
+        """Set up a fake unshare executor."""
+        self.task.executor = create_autospec(UnshareExecutor, instance=True)
+        self.task.executor.system_image = self.fake_system_tarball_artifact()
 
     def assert_parse_summary_file_expected(
         self, autopkgtest_summary: str, expected: dict
@@ -208,14 +214,14 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["architecture"])
 
-    def test_configure_distribution_is_required(self):
-        """Missing required field "distribution": raise exception."""
+    def test_configure_environment_id_is_required(self):
+        """Missing required field "environment_id": raise exception."""
         with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["distribution"])
+            self.configure_task(remove=["environment_id"])
 
     def test_configure_backend_choices(self):
         """Field "backend" accept correct values."""
-        for backend in ["auto", "schroot", "lxc", "qemu", "podman"]:
+        for backend in ["auto", "schroot", "lxc", "qemu", "podman", "unshare"]:
             self.configure_task(override={"backend": backend})
 
     def test_configure_backend_invalid_choice(self):
@@ -357,6 +363,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_cmdline_minimum_options(self):
         """Command line has the minimum options."""
+        self.mock_executor()
         minimum_options = [
             "autopkgtest",
             "--apt-upgrade",
@@ -369,6 +376,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_cmdline_include_tests(self):
         """Command line include --test-name=XXX."""
+        self.mock_executor()
         include_tests = ["test1", "test2"]
 
         self.task.data["include_tests"] = include_tests
@@ -380,6 +388,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_cmdline_exclude_tests(self):
         """Command line include --skip-test=XXX."""
+        self.mock_executor()
         exclude_tests = ["test1", "test2"]
 
         self.task.data["exclude_tests"] = exclude_tests
@@ -391,6 +400,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_cmdline_debug_level(self):
         """Command line include "-dd" (debug_level)."""
+        self.mock_executor()
         self.task.data["debug_level"] = 2
 
         cmdline = self.task._cmdline()
@@ -399,6 +409,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_cmdline_extra_apt_sources(self):
         """Command line include "--add-apt-source=XXX"."""
+        self.mock_executor()
         extra_apt_sources = [
             "deb https://deb.debian.org/debian bookworm main non-free "
             "non-free-firmware contrib",
@@ -414,22 +425,21 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_cmdline_apt_default_release_not_included(self):
         """Command line NOT include "--apt-default-release={distribution}."""
+        self.mock_executor()
         self.task.data["use_packages_from_base_repository"] = False
         cmdline = self.task._cmdline()
-        self.assertNotIn(
-            f"--apt-default-release={self.task.data['distribution']}", cmdline
-        )
+        self.assertNotIn("--apt-default-release=bookworm", cmdline)
 
     def test_cmdline_apt_default_release_included(self):
         """Command line include --"apt-default-release=distribution"."""
+        self.mock_executor()
         self.task.data["use_packages_from_base_repository"] = True
         cmdline = self.task._cmdline()
-        self.assertIn(
-            f"--apt-default-release={self.task.data['distribution']}", cmdline
-        )
+        self.assertIn("--apt-default-release=bookworm", cmdline)
 
     def test_cmdline_environment(self):
         """Command line include "--env=VAR=VALUE" for environment variables."""
+        self.mock_executor()
         environment = {"DEBUG": "1", "LOG": "NONE"}
         self.task.data["environment"] = environment
 
@@ -438,31 +448,33 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         for var, value in environment.items():
             self.assertIn(f"--env={var}={value}", cmdline)
 
-    def test_cmdline_add_backend_distribution(self):
+    def test_cmdline_includes_executor(self):
         """Command line include "-- backend"."""
-        backend = "lxc"
-        distribution = "debian:bookworm"
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
 
-        self.task.data["backend"] = backend
-        self.task.data["distribution"] = distribution
-
-        cmdline = self.task._cmdline()
-
-        podman_index = cmdline.index(backend)
-        self.assertGreater(podman_index, 0)
-        self.assertEqual(cmdline[podman_index - 1], "--")
-        self.assertEqual(cmdline[podman_index + 1], distribution)
-
-    def test_cmdline_add_default_backend(self):
-        """Command line include "-- Autopkgtest.DEFAULT_BACKEND"."""
-        self.task.data["backend"] = "auto"
+        self.task._prepare_executor()
 
         cmdline = self.task._cmdline()
 
-        self.assertIn(Autopkgtest.DEFAULT_BACKEND, cmdline)
+        backend = "unshare"
+        backend_index = cmdline.index(backend)
+        self.assertGreater(backend_index, 0)
+        self.assertEqual(
+            cmdline[backend_index + 1 :],
+            [
+                "--arch",
+                "amd64",
+                "--release",
+                "bookworm",
+                "--tarball",
+                str(self.image_cache_path / "42/system.tar.xz"),
+            ],
+        )
 
     def test_cmdline_add_targets(self):
         """Targets for autopkgtest are added."""
+        self.mock_executor()
         binary_path = Path("/tmp/download-dir/package.deb")
         source_path = Path("/tmp/download-dir/package.dsc")
 
@@ -476,6 +488,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_needs_internet(self):
         """Command line include "--needs-internet"."""
+        self.mock_executor()
         needs_internet = "try"
 
         self.task.data["needs_internet"] = needs_internet
@@ -486,6 +499,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_timeout(self):
         """Command line include "--timeout-KEY=VALUE."."""
+        self.mock_executor()
         timeout = {"global": 60, "factor": 600}
 
         self.task.data["timeout"] = timeout
@@ -494,6 +508,32 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         for key, value in timeout.items():
             self.assertIn(f"--timeout-{key}={value}", cmdline)
+
+    def test_select_default_backend(self):
+        """We select Autopkgtest.DEFAULT_BACKEND if backend is auto."""
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
+
+        self.task.data["backend"] = "auto"
+
+        self.task._prepare_executor()
+
+        self.assertEqual(
+            self.task.executor.backend_name,
+            Autopkgtest.DEFAULT_BACKEND,
+        )
+
+    def test_select_specified_backend(self):
+        """We select the specified backend if backend is not auto."""
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
+
+        # FIXME: Don't use the default when we support more backends.
+        self.task.data["backend"] = "unshare"
+
+        self.task._prepare_executor()
+
+        self.assertEqual(self.task.executor.backend_name, "unshare")
 
     def test_fetch_input_no_context_artifacts_ids(self):
         """Download "source_artifact_id" and "binary_artifacts_ids"."""
@@ -579,6 +619,9 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_configure_for_execution(self):
         """Autopkgtest configure_for_execution() return True."""
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
+
         directory = self.create_temporary_directory()
 
         self.task._source_package_path = "hello.dsc"
@@ -652,6 +695,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         # Debusine.upload_artifact is mocked to verify the call only
         debusine_mock = self.mock_debusine()
+        self.mock_executor()
 
         # Worker would set the server
         self.task.configure_server_access(debusine_mock)
@@ -686,9 +730,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         expected_autopkgtest_artifact.data["architecture"] = self.task.data[
             "architecture"
         ]
-        expected_autopkgtest_artifact.data["distribution"] = self.task.data[
-            "distribution"
-        ]
+        expected_autopkgtest_artifact.data["distribution"] = "debian:bookworm"
 
         calls.append(
             call(

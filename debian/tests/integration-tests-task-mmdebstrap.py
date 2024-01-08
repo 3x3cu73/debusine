@@ -64,11 +64,11 @@ class IntegrationTaskAutopkgtestTests(
         task_data = {
             "bootstrap_options": {
                 "architecture": "amd64",
-                "variant": "essential",
+                "variant": "apt",
             },
             "bootstrap_repositories": [
                 {
-                    "mirror": "https://deb.debian.org/debian",
+                    "mirror": "http://deb.debian.org/debian",
                     "suite": "bookworm",
                     "components": ["main"],
                 }
