@@ -43,7 +43,7 @@ documentation-linting:
     expose_as: "generated documentation"
     paths:
       - docs/_build/html/index.html  # Single out index.html for the benefit of expose_as
-      - docs/_build/
+      - docs/_build
     when: always
     expire_in: 2 weeks
   allow_failure: true
