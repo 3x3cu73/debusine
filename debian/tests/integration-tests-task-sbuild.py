@@ -94,6 +94,49 @@ class IntegrationTaskSbuildTests(
             Client.wait_for_work_request_completed(work_request_id, "success")
         )
 
+        work_request = Client.execute_command(
+            "show-work-request", work_request_id
+        )
+
+        debian_binary_packages_artifacts = 0
+        debian_upload_artifacts = 0
+        for artifact in work_request["artifacts"]:
+            if artifact["category"] == "debian:binary-packages":
+                debian_binary_packages_artifacts += 1
+
+                self.assertEqual(artifact["data"]["srcpkg-name"], "hello")
+                self.assertEqual(artifact["data"]["architecture"], "any")
+
+                version = artifact["data"]["version"]
+                self.assertCountEqual(
+                    artifact["files"].keys(),
+                    [
+                        f"hello_{version}_amd64.deb",
+                        f"hello-dbgsym_{version}_amd64.deb",
+                    ],
+                )
+            elif artifact["category"] == "debian:upload":
+                debian_upload_artifacts += 1
+
+                self.assertEqual(artifact["data"]["type"], "dpkg")
+                self.assertEqual(
+                    artifact["data"]["changes-fields"]["Source"], "hello"
+                )
+
+                version = artifact["data"]["changes-fields"]["Version"]
+                self.assertCountEqual(
+                    artifact["files"].keys(),
+                    [
+                        f"hello_{version}_amd64.deb",
+                        f"hello-dbgsym_{version}_amd64.deb",
+                        f"hello_{version}_amd64.buildinfo",
+                        f"hello_{version}_amd64.changes",
+                    ],
+                )
+
+        self.assertEqual(debian_binary_packages_artifacts, 1)
+        self.assertEqual(debian_upload_artifacts, 1)
+
     def test_create_sbuild_schroot_not_found(self):
         """Create a sbuild job, schroot does not exist. Status is pending."""
         distribution = 'does-not-exist'
