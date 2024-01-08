@@ -219,4 +219,5 @@ autodoc_default_options = {
 # -- Options for linkcheck extension -----------------------------------------
 linkcheck_ignore = [
     r'https://matrix\.to',
+    r'http://localhost',
 ]

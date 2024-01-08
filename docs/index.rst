@@ -52,6 +52,7 @@ If you are new to debusine, you will want to read
    reference/package-repositories
    reference/debusine-admin-cli
    reference/debusine-cli
+   reference/api/python-client
    reference/index-contributors
 
 .. todo::
