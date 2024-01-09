@@ -395,6 +395,6 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
             work_request=self.work_request,
         )
 
-    def run_cmd_succeeded(self, returncode: int) -> bool:
+    def run_cmd_succeeded(self, returncode: Optional[int]) -> bool:
         """Return True if autopkgtest have ran successfully."""
         return returncode not in {16, 20}
