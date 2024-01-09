@@ -164,7 +164,10 @@ class WorkerConsumerMixin(TestHelpersMixin):
         return sleep_until_dynamic_metadata_request_mock
 
     async def assert_client_rejected(
-        self, token_key: Optional[str], reason: str
+        self,
+        token_key: Optional[str],
+        reason: str,
+        reason_code: Optional[str] = None,
     ):
         """Assert that the client is rejected with a reason."""
         communicator = await self.connect(token_key=token_key)
@@ -173,6 +176,8 @@ class WorkerConsumerMixin(TestHelpersMixin):
             'type': 'connection_rejected',
             'reason': reason,
         }
+        if reason_code is not None:
+            msg["reason_code"] = reason_code
 
         self.assertEqual(await communicator.receive_json_from(), msg)
 
@@ -280,6 +285,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         await self.assert_client_rejected(
             token.key,
             "No token header, token not associated to a worker or not enabled",
+            reason_code="TOKEN_DISABLED",
         )
 
     async def test_connected_token_not_enabled(self):
@@ -296,6 +302,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         await self.assert_client_rejected(
             token.key,
             "No token header, token not associated to a worker or not enabled",
+            reason_code="TOKEN_DISABLED",
         )
 
     async def test_disconnect_cancel_request_dynamic_metadata(self):
@@ -439,6 +446,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         await self.assert_client_rejected(
             "does-not-exist",
             "No token header, token not associated to a worker or not enabled",
+            reason_code="TOKEN_DISABLED",
         )
 
 
@@ -454,6 +462,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         await self.assert_client_rejected(
             None,
             "No token header, token not associated to a worker or not enabled",
+            reason_code="TOKEN_DISABLED",
         )
 
     def test_get_header_value_key_found(self):

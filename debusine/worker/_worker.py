@@ -107,12 +107,6 @@ class Worker:
 
         self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
 
-        logger = logging.getLogger()
-
-        self._debusine = Debusine(
-            self._config.api_url, self._config.token, logger=logger
-        )
-
         # ThreadPool for Task.execute (e.g. Sbuild.exec)
         self._task_executor = ThreadPoolExecutor()
 
@@ -125,6 +119,12 @@ class Worker:
 
         # Running task
         self._task_running: Optional[Task] = None
+
+    @functools.cached_property
+    def _debusine(self):
+        return Debusine(
+            self._config.api_url, self._config.token, logger=logging.getLogger()
+        )
 
     def _setup_logging(self):
         """
@@ -231,6 +231,14 @@ class Worker:
 
         if status == HTTPCreated.status_code:
             self._config.write_token(token)
+
+            # If we already had a cached client, invalidate it so that we
+            # start using the new token.
+            try:
+                del self._debusine
+            except AttributeError:
+                pass
+
             return True
         else:
             self._log_server_error(status, body)
@@ -281,9 +289,9 @@ class Worker:
 
                     return True
             except TokenDisabledError as exc:
-                # The server disconnect the worker because the token
-                # is disabled. Debusine's server admin should enable
-                # the token.
+                # The server disconnected the worker because the token is
+                # not associated with a worker or is disabled. The server
+                # admin should enable the token.
                 logging.info(  # noqa: G200
                     'The token (%s) is disabled. '
                     'Debusine admin (%s) should enable it. '

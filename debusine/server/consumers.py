@@ -63,12 +63,16 @@ class ConsumerMixin:
 
         return None
 
-    async def reject_connection(self, reason):
+    async def reject_connection(
+        self, reason, *, reason_code: Optional[str] = None
+    ):
         """Send JSON rejecting the connection and logs it."""
         msg = {
             'type': 'connection_rejected',
             'reason': reason,
         }
+        if reason_code is not None:
+            msg["reason_code"] = reason_code
 
         await self.send(text_data=json.dumps(msg), close=True)
 
@@ -114,7 +118,8 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         if not await self.has_permission(IsWorkerAuthenticated):
             await self.reject_connection(
                 "No token header, token not associated to a worker "
-                "or not enabled"
+                "or not enabled",
+                reason_code="TOKEN_DISABLED",
             )
             return
 
