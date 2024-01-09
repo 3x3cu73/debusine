@@ -16,6 +16,7 @@ Test Sbuild task.
 
 import glob
 import logging
+import subprocess
 import textwrap
 import time
 import unittest
@@ -45,7 +46,7 @@ class IntegrationTaskSbuildTests(
     - debusine-worker is running (connected to the server)
     - debusine-client is correctly configured
     - "sudo -u debusine-server debusine-admin commands" works
-    - schroot "chroot:stable-amd64-sbuild" is set up
+    - schroot "chroot:stable-{architecture}-sbuild" is set up
     - environment variable AUTOPKGTEST_TMP is set
 
     debusine-worker is not started (neither restarted) during the tests.
@@ -68,7 +69,9 @@ class IntegrationTaskSbuildTests(
         )
 
         self.distribution = "stable"
-        self.architecture = "amd64"
+        self.architecture = subprocess.check_output(
+            ["dpkg", "--print-architecture"], text=True
+        ).strip()
 
         self.assertTrue(
             self.schroot_available(self.distribution, self.architecture)
@@ -111,8 +114,8 @@ class IntegrationTaskSbuildTests(
                 self.assertCountEqual(
                     artifact["files"].keys(),
                     [
-                        f"hello_{version}_amd64.deb",
-                        f"hello-dbgsym_{version}_amd64.deb",
+                        f"hello_{version}_{self.architecture}.deb",
+                        f"hello-dbgsym_{version}_{self.architecture}.deb",
                     ],
                 )
             elif artifact["category"] == "debian:upload":
@@ -127,10 +130,10 @@ class IntegrationTaskSbuildTests(
                 self.assertCountEqual(
                     artifact["files"].keys(),
                     [
-                        f"hello_{version}_amd64.deb",
-                        f"hello-dbgsym_{version}_amd64.deb",
-                        f"hello_{version}_amd64.buildinfo",
-                        f"hello_{version}_amd64.changes",
+                        f"hello_{version}_{self.architecture}.deb",
+                        f"hello-dbgsym_{version}_{self.architecture}.deb",
+                        f"hello_{version}_{self.architecture}.buildinfo",
+                        f"hello_{version}_{self.architecture}.changes",
                     ],
                 )
 
@@ -140,13 +143,14 @@ class IntegrationTaskSbuildTests(
     def test_create_sbuild_schroot_not_found(self):
         """Create a sbuild job, schroot does not exist. Status is pending."""
         distribution = 'does-not-exist'
-        architecture = 'amd64'
-        self.assertFalse(self.schroot_available(distribution, architecture))
+        self.assertFalse(
+            self.schroot_available(distribution, self.architecture)
+        )
 
         artifact_id = self.create_artifact_source("hello")
 
         task_data = self.create_task_data_from_artifact(
-            distribution, architecture, artifact_id
+            distribution, self.architecture, artifact_id
         )
 
         # Client submits a work-request

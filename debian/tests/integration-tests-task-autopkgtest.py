@@ -15,6 +15,7 @@ Test autopkgtest related code.
 """
 
 import logging
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -58,7 +59,9 @@ class IntegrationTaskAutopkgtestTests(
             f'{Configuration.BASE_URL}) before the integration tests are ran',
         )
 
-        self.architecture = "amd64"
+        self.architecture = subprocess.check_output(
+            ["dpkg", "--print-architecture"], text=True
+        ).strip()
         self.environment_id = self.find_system_image(suite="bookworm")
 
         self.worker = Worker()
