@@ -77,7 +77,7 @@ class Worker:
     def __init__(
         self,
         *,
-        log_file: str = None,
+        log_file: Optional[str] = None,
         log_level=None,
         config=None,
     ):
