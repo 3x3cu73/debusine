@@ -40,7 +40,7 @@ class ServerConfig:
     # The response body when a websocket connection is established
     # If None the server does not send anything
     # (/api/ws/1.0/worker/connect/)
-    connect_response_bodies: [list] = field(default_factory=list)
+    connect_response_bodies: list[dict[str, str]] = field(default_factory=list)
 
     class GetNextForWorkerResponse(Enum):
         # Next response for GET /api/1.0/work-request/get-next-for-worker/

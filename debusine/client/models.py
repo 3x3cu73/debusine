@@ -133,7 +133,7 @@ class ArtifactResponse(StrictBaseModel):
     data: dict
     download_tar_gz_url: pydantic.AnyUrl
     files_to_upload: list[str]
-    files: FilesResponseType = FilesRequestType({})
+    files: FilesResponseType = FilesResponseType({})
 
 
 class RemoteArtifact(StrictBaseModel):

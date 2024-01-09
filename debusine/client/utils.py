@@ -71,7 +71,7 @@ def download_file(
     return stats
 
 
-def get_url_contents_sha256sum(url: str, max_size: int) -> (bytes, str):
+def get_url_contents_sha256sum(url: str, max_size: int) -> tuple[bytes, str]:
     """
     Fetch URL, return contents and sha256sum.
 

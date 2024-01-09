@@ -107,7 +107,7 @@ class BaseCliTests(TestCase):
         func: Callable,
         args: Optional[list[Any]] = None,
         assert_system_exit_code: Optional[int] = None,
-    ) -> (str, str):
+    ) -> tuple[str, str]:
         """
         Execute func() and return stderr and stdout output.
 

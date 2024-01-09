@@ -1014,7 +1014,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         build_components: list[str],
         *,
         create_debs_for_architectures: list[str],
-    ) -> (MagicMock, Path):
+    ) -> tuple[MagicMock, Path]:
         """
         Set environment and call Sbuild._upload_binary_packages().
 
