@@ -58,6 +58,22 @@ The suggested workflow looks like this:
 When you don't develop a new feature, your workflow is restricted to steps
 3 to 6.
 
+Git commit messages
+-------------------
+
+Please invest some time to write good commit messages. Just like your code,
+you write it once but it will be read many times by different persons
+looking to understand why you made the change. So make it pleasant to
+read.
+
+The first line is the “summary” (or title) and describes briefly what the
+commit changes. It's followed by an empty line and a long description. The
+long description can be as long as you want and should explain why you
+implemented the change seen in the commit.
+
+The long description can also be used to close GitLab issues by putting
+some ``Fixes: #XXX`` pseudo-fields at the end of the description.
+
 About merge requests
 --------------------
 
@@ -268,22 +284,6 @@ Coding style
    from requests.structures import CaseInsensitiveDict
 
    from debusine.artifacts.models import Artifact
-
-Git commit messages
--------------------
-
-Please invest some time to write good commit messages. Just like your code,
-you write it once but it will be read many times by different persons
-looking to understand why you made the change. So make it pleasant to
-read.
-
-The first line is the “summary” (or title) and describes briefly what the
-commit changes. It's followed by an empty line and a long description. The
-long description can be as long as you want and should explain why you
-implemented the change seen in the commit.
-
-The long description can also be used to close GitLab issues by putting
-some ``Fixes: #XXX`` pseudo-fields at the end of the description.
 
 Good code, good design
 ----------------------
