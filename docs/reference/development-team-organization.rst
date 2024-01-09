@@ -75,15 +75,17 @@ Developers should prioritize code reviews over development work so as to not
 stall development work for others, and ensure timely and regular merge of
 new code.
 
-The final merge should always be done by a senior developer. But (initial)
-code reviews can be picked by any developer. We highly encourage junior
-developers to do such code reviews so as to get familiar with more parts
-of the codebase. To avoid duplication of work, developers should mark
-themselves as reviewer when they start a review.
+All merge requests have to be reviewed and approved by a senior developer.
+But (initial) code reviews can be picked up by any developer. We highly
+encourage junior developers to do such code reviews so as to get familiar
+with more parts of the codebase. To avoid duplication of work, developers
+should mark themselves as reviewer when they start a review.
 
 During code reviews, you should ensure that:
 
 * coding practices have been respected
+* the commit history is clean (good commit messages, meaningful split of commits,
+  any fixup commit is clearly targeted to be autosquashed)
 * unit tests are meaningful and readable without (too much) duplication
 * the code actually implements the initial request
 
@@ -125,6 +127,8 @@ The #debusine-notifications IRC channel (or the corresponding Matrix room)
 offers an alternate way to consume the GitLab-based notifications (pushes,
 merge requests, issues).
 
+.. _team-organization:
+
 Current team organization
 -------------------------
 
@@ -135,6 +139,7 @@ or as backup when the main person is not available.
 
   * Carles Pina (senior)
   * Enrico Zini (senior)
+  * Colin Watson (senior)
   * Jochen Sprickerhof
   * Sylvain Beucler
   * Emilio Pozuelo Monfort
@@ -143,12 +148,13 @@ or as backup when the main person is not available.
 * Project manager
 
   * **Stefano Rivera**
+  * Colin Watson
   * Raphaël Hertzog
 
 * Architect
 
-  * **Raphaël Hertzog**
-  * Stefano Rivera
+  * **Colin Watson**
+  * Raphaël Hertzog
 
 * Community manager
 

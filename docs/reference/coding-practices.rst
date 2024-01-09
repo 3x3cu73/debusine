@@ -58,19 +58,16 @@ The suggested workflow looks like this:
 When you don't develop a new feature, your workflow is restricted to steps
 3 to 6.
 
-About merge requests and code reviews
--------------------------------------
+About merge requests
+--------------------
 
 Size of merge requests
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Submitted Merge Requests should consist of a single commit and should have
-a reasonable size: that is no more than 1000 lines of changes (total of
-added and removed lines, excluding test data and other auto-generated
-files) for large changes. We expect the majority of MR to be smaller than
-that. The single commit approach ensures that the CI runs on all commits
-that we merge, and makes it easy to push fixup commits that are all
-squashed together prior to merge.
+Submitted merge requests should have a reasonable size: that is no more
+than 1000 lines of changes (total of added and removed lines, excluding
+test data and other auto-generated files) for large changes. We expect the
+majority of merge requests to be smaller than that.
 
 If you are working on a large feature, we expect you to submit it
 progressively in multiple independent steps. If the separate merge of
@@ -78,34 +75,125 @@ those individual steps would break debusine, then ask us to create a
 staging branch for your new feature and target that separate branch in
 your merge requests.
 
-If you want to provide a merge request with multiple commits to make
-it easier to review, it's possible but be aware that the commits will be
-squashed together: thus please write the global commit message in your
-first commit. If you don't want your commits to be squashed together,
-please say so in the merge request description and explain your reasons.
+If you figure out that some refactoring is needed before you can
+reasonably implement your feature, consider doing that refactoring in a
+separate merge request.
+
+A merge request can have multiple independent commits to make it easier
+to review.
+
+.. _updates-to-merge-requests:
+
+Updates to merge requests
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When a merge request has multiple independent commits, we want to preserve
+that split and not squash all the commits together. This means that
+fixes and improvements done following the review have to be incorporated
+in their respective commit.
+
+With regular rebase -i
+**********************
+
+Assuming that the merge request targets the ``devel`` branch, you can do
+that locally with::
+
+    $ git commit --fixup=$COMMIT
+    $ git rebase -i --autosquash $(git merge-base HEAD devel)
+    $ git push --force-with-lease origin $BRANCH
+
+The rebase command above ensures that the merge request is not rebased
+against newer version of the ``devel`` branch: this is important for big
+merge requests that have already been reviewed, so that the diff
+associated to the push does not include changes coming from the ``devel``
+branch.
+
+.. note::
+
+   If you need to rebase such a branch against the latest version of the
+   ``devel`` branch, please do that in a push where that is the only
+   change. You can do that with::
+  
+        $ git fetch origin
+        $ git rebase origin/devel
+        $ git push --force-with-lease origin $BRANCH
+
+For small merge requests, this is not so important and you can rebase
+against ``devel`` or ``origin/devel`` directly::
+
+    $ git rebase -i --autosquash origin/devel
+
+With push of fixup commits
+**************************
+Alternatively, you can simply push fixup commits to the remote branch
+while review is in progress, and let the final ``git rebase -i
+--autosquash`` be done by whoever gets to merge the branch. Note however
+that the presence of fixup commits in the history will change the status
+of the merge request back to "draft".
+
+.. note::
+
+   If the merge request has multiple commits, and if you use GitLab's "Add
+   suggestion" feature, please input a commit message ``fixup!
+   $TARGET_COMMIT_TITLE`` so that it can be easily autosquashed by the
+   person that will perform the final merge.
+
+Finally, if the merge request has a single commit (and is expected to
+stay that way), you should be free to select "Squash commits when merge
+request is accepted" so that the final merge automatically squashes any
+fixup commit.
 
 Discussions in merge requests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Discussions within Merge Requests should be limited to code reviews:
+Discussions within merge requests should be limited to code reviews:
 pointing out mistakes and inconsistencies with the associated issue,
 suggesting improvements, etc. If there are architecture or design issues
 that need to be addressed, or if there are disagreements between the coder
 and the reviewer, then those discussions should be moved to a separate
-issue and be resolved there before getting back to the MR.
+issue and be resolved there before getting back to the merge request.
 
-Use of 'Draft' status
+Work in progress merge requests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In order to benefit from the full CI during development, developers can
+open merge requests early while they are still working on the feature.
+
+Those merge requests should have the draft status and the ``MR: Work in
+progress`` label. They can be freely rebased, refactored and can be
+subject to large changes. They also don't have any assignee or reviewer
+set.
+
+Such merge requests are not open for detailed review (unless the
+submitter explicitly asks for early review).
+
+Once the ``MR: Work in progress`` label is dropped, the merge request is
+open for review and subsequent changes should follow the rules described
+in :ref:`updates-to-merge-requests`.
+
+.. note::
+
+   We rely on the label rather than only on the "draft" status, because
+   push of fixup commits might bring back the status of a good merge
+   request back to draft. Hence you can't rely solely on the presence of
+   the draft flag to decide to not review a merge request.
+
+Merge requests labels
 ~~~~~~~~~~~~~~~~~~~~~
 
-Draft merge requests are not open for detailed review (unless the
-submitter explicitly asks for early review). They are usually
-created early to benefit from the full CI testing during development. Thus
-they can be freely rebased, refactored and can be subject to large
-changes. They also don't have any assignee or reviewer set.
+To help keep track of the status of the various merge requests, we have
+a few labels all starting with "MR:" (for easy auto-completion):
 
-Once the draft status is dropped, the merge request is open for review and
-subsequent changes to respond to review comments will be restricted to
-adding new commits.
+* ``MR: Work in progress``: the work is not yet ready to be reviewed
+* ``MR: Needs work``: a reviewer found issues, they have to be addressed.
+  This label doesn't need to be immediately set during review, it can be
+  set later if we realize that the submitter is not dealing with
+  comments in a timely fashion. The label can be dropped by the submitter
+  after having handled all the issues that have been identified.
+
+Note that any merge request without any "MR" label is thus implicitly in a
+status where the branch is assumed to be ready and where the submitter is
+thus seeking reviews.
 
 Usage of 'Assignee' and 'Reviewer'
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -118,6 +206,25 @@ There are two cases where we might set the Reviewer field:
   (due to former experience on the code being modified for example)
 * when a reviewer wants to notify other team members that he is currently
   reviewing that merge request
+
+Final merge and approvals
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The final merge, if not done by a senior developer, should only happen
+after a :ref:`senior developer <team-organization>` approved the merge
+request and after all comments left by the senior developer (if any) have
+been addressed.
+
+Prior to merge, one should always ensure that all fixup commits have been
+properly squashed in their respective commits.
+
+If such an operation is required, you should take the opportunity to
+rebase the branch against the latest version of the ``devel`` branch. The
+rebase is also recommended if the base of the merge request is far behind
+the current tip of the ``devel`` branch: the rebase will trigger a final
+pipeline run on a codebase that will be much closer to the result of the
+merge, thus limiting the risk of failed pipeline on ``devel`` after the
+merge.
 
 Coding style
 ------------
@@ -175,13 +282,8 @@ commit changes. It's followed by an empty line and a long description. The
 long description can be as long as you want and should explain why you
 implemented the change seen in the commit.
 
-The long description can also be used to close bugs by putting some
-pseudo-fields at the end of the description:
-
- * for a GitLab issue, use ``Fixes: #XX`` (this is a standard GitLab
-   feature)
- * for a Debian bug, use ``Closes: #XXXXXX`` (this is implemented by a
-   `webhook <https://salsa.debian.org/salsa/webhook>`_)
+The long description can also be used to close GitLab issues by putting
+some ``Fixes: #XXX`` pseudo-fields at the end of the description.
 
 Good code, good design
 ----------------------
