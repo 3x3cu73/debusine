@@ -13,6 +13,7 @@ import itertools
 import json
 import textwrap
 from pathlib import Path
+from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -463,7 +464,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertTrue(self.task.task_succeeded(directory))
 
     @staticmethod
-    def get_analysis_no_tags() -> dict[str, any]:
+    def get_analysis_no_tags() -> dict[str, Any]:
         """Return a basic analysis without any Lintian tags."""
         return {
             "summary": {
@@ -787,7 +788,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             },
         )
 
-    def patch_get_lintian_version(self, version: str) -> any:
+    def patch_get_lintian_version(self, version: str) -> Any:
         """
         Patch Lintian._get_lintian_version().
 
