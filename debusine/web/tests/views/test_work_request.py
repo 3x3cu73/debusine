@@ -188,7 +188,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         self.assertIn(LintianView.template_name, response.template_name)
 
         # The LintianView().get_context_data() is in the response
-        self.assertDictContainsSubset(
+        self.assertDictContainsAll(
             response.context_data,
             LintianView().get_context_data(self.work_request),
         )
@@ -229,7 +229,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         with self.assertRaises(AssertionError):
             # The context_data does not contain the specific Lintian
             # work request plugin data
-            self.assertDictContainsSubset(
+            self.assertDictContainsAll(
                 response.context_data,
                 LintianView().get_context_data(self.work_request),
             )

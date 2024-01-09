@@ -544,7 +544,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
 
         # Response contains fields that were posted
-        self.assertDictContainsSubset(response.json(), work_request_serialized)
+        self.assertDictContainsAll(response.json(), work_request_serialized)
 
         # WorkRequest has the worker assigned because the mocked schedule()
         # was called (it is assigned and it's running)

@@ -16,9 +16,10 @@ import re
 import shutil
 import tempfile
 import textwrap
+from collections.abc import Mapping
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Optional, Type, Union
+from typing import Any, Optional, Type, Union
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
@@ -60,7 +61,12 @@ class _BaseTestHelpersMixin:
 
         return temp_directory
 
-    def assertDictContainsSubset(self, dictionary, subset, msg=None):
+    def assertDictContainsAll(
+        self,
+        dictionary: Mapping[Any, Any],
+        subset: Mapping[Any, Any],
+        msg: Any = None,
+    ):
         """
         Implement a replacement of deprecated TestCase.assertDictContainsSubset.
 

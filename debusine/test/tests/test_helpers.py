@@ -129,18 +129,18 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         """Raise an exception (subset not in dictionary)."""
         expected_message = "{'b': 1} does not contain the subset {'a': 1}"
         with self.assertRaisesRegex(self.failureException, expected_message):
-            self.assertDictContainsSubset({'b': 1}, {'a': 1})
+            self.assertDictContainsAll({'b': 1}, {'a': 1})
 
     def test_assert_dict_use_error_msg(self):
         """Raise exception using a specific error message."""
         expected_message = 'Missing values'
 
         with self.assertRaisesRegex(self.failureException, expected_message):
-            self.assertDictContainsSubset({}, {'a': 1}, expected_message)
+            self.assertDictContainsAll({}, {'a': 1}, expected_message)
 
     def test_assert_dict_contains_subset_does_not_raise_exception(self):
         """Do not raise any exception (subset in dictionary)."""
-        self.assertDictContainsSubset({'a': 1, 'b': 2}, {'a': 1})
+        self.assertDictContainsAll({'a': 1, 'b': 2}, {'a': 1})
 
     def test_assert_dict_contains_subset_arg1_not_a_dictionary(self):
         """Raise exception because of wrong type argument 1."""
@@ -149,7 +149,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             "First argument is not a dictionary"
         )
         with self.assertRaisesRegex(self.failureException, expected_message):
-            self.assertDictContainsSubset('a', {})
+            self.assertDictContainsAll('a', {})
 
     def test_assert_dict_contains_subset_arg2_not_a_dictionary(self):
         """Raise exception because of wrong type argument 2."""
@@ -158,7 +158,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             "Second argument is not a dictionary"
         )
         with self.assertRaisesRegex(self.failureException, expected_message):
-            self.assertDictContainsSubset({}, 'b')
+            self.assertDictContainsAll({}, 'b')
 
     def test_assert_raises_system_exit_no_system_exit(self):
         """Raise self.failureException because missing SystemExit."""
