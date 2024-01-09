@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Django Application Configuration for the server application."""
+import os
 
 from django.apps import AppConfig
 
@@ -16,3 +17,29 @@ class ServerConfig(AppConfig):
     """Django's AppConfig for the server application."""
 
     name = 'debusine.server'
+
+    def ready(self):
+        """Mark workers as disconnected. Runs on Django startup."""
+        from debusine.db.models import Worker
+
+        # The workers are disconnected (because the server is just loading).
+        # But, depending on how debusine-server exited, the workers might
+        # be registered as connected in the DB. Let's mark them as disconnected.
+        #
+        # The environment variable DEBUSINE_WORKER_MANAGER is set externally
+        # (e.g. in debusine-server package via debusine-server systemd unit).
+        # It is tempting to use Django's RUN_MAIN environment variable, but it's
+        # part of a private API
+        # (see https://code.djangoproject.com/ticket/34115)
+        #
+        # If using "runserver" without "--noreload": the code runs
+        # twice. Given that "runserver" is for development it should not
+        # cause issues.
+        #
+        # The reason of setting DEBUSINE_WORKER_MANAGER is to avoid
+        # running the disconnect when a debusine sysadmin runs
+        # commands such as "debusine-admin list_workers"
+
+        if os.environ.get("DEBUSINE_WORKER_MANAGER", "0") != "0":
+            for worker in Worker.objects.connected():
+                worker.mark_disconnected()
