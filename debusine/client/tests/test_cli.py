@@ -475,7 +475,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
         return local_artifact
 
-    def create_artifact(
+    def create_artifact_via_cli(
         self,
         category: str = "default",
         *,
@@ -611,7 +611,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             stderr_actual,
             stdout_actual,
             mocked_create_artifact,
-        ) = self.create_artifact(
+        ) = self.create_artifact_via_cli(
             artifact_category,
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
@@ -692,7 +692,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             files_to_upload=list(map(lambda p: p.name, files_to_upload)),
         )
 
-        stderr, stdout, _ = self.create_artifact(
+        stderr, stdout, _ = self.create_artifact_via_cli(
             "artifact_category",
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
@@ -713,7 +713,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             workspace=workspace,
         )
 
-        stderr, stdout, mocked_create_artifact = self.create_artifact(
+        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             artifact_category,
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
@@ -728,7 +728,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
     def test_create_artifact_invalid_data_file_type(self):
         """Cli try to create an artifact, data file does not contain a dict."""
-        stderr, stdout, mocked_create_artifact = self.create_artifact(
+        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             data=b"some-text", assert_system_exit_code=3
         )
 
@@ -738,7 +738,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
     def test_create_artifact_invalid_yaml_in_data_file(self):
         """Cli try to create an artifact, data file contains invalid YAML."""
-        stderr, stdout, mocked_create_artifact = self.create_artifact(
+        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             data=b'"', assert_system_exit_code=3
         )
 
@@ -748,7 +748,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
     def test_create_artifact_cannot_read_data(self):
         """Cli try to create an artifact with a data file cannot be read."""
         data_file = "/tmp/debusine-test-file-does-not-exist"
-        stderr, stdout, mocked_create_artifact = self.create_artifact(
+        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             data_file=Path(data_file), assert_system_exit_code=2
         )
 
@@ -773,7 +773,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             stderr_actual,
             stdout_actual,
             mocked_create_artifact,
-        ) = self.create_artifact(
+        ) = self.create_artifact_via_cli(
             artifact_category,
             data=yaml.safe_dump(data).encode("utf-8"),
             create_artifact_return_value=create_artifact_return_value,
@@ -799,7 +799,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
             stderr_actual,
             stdout_actual,
             mocked_create_artifact,
-        ) = self.create_artifact(
+        ) = self.create_artifact_via_cli(
             workspace=workspace_name,
             create_artifact_side_effect=create_artifact_side_effect,
         )
@@ -827,7 +827,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
 
         paths_to_upload = [str(file_in_dir1), str(file_in_dir2)]
 
-        stderr, stdout, _ = self.create_artifact(
+        stderr, stdout, _ = self.create_artifact_via_cli(
             "artifact-category",
             workspace="some-workspace",
             files_to_upload=paths_to_upload,
