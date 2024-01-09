@@ -1464,8 +1464,11 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
         expected = yaml.safe_dump(
             {
                 'result': 'success',
-                'message': 'Work request registered on '
-                f'https://debusine.debian.org/api with id {work_request_id}.',
+                'message': (
+                    'Work request registered on '
+                    'https://debusine.debian.org/api with id '
+                    f'{work_request_id}.'
+                ),
                 'work_request_id': work_request_id,
             },
             sort_keys=False,
