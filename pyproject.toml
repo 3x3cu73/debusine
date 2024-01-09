@@ -8,6 +8,15 @@ packages = ["debusine.client", "debusine.tasks", "debusine.utils", "debusine.wor
 follow_imports = "silent"
 # Occasionally uncomment this to check what is actually being skipped
 # follow_imports = "error"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "debian.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "responses"
+ignore_missing_imports = true
 
 [tool.black]
 line-length=80
