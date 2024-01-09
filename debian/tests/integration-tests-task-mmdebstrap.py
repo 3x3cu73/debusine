@@ -15,6 +15,7 @@ Test mmdebstrap related code.
 """
 
 import logging
+import subprocess
 import unittest
 
 from utils.client import Client
@@ -63,7 +64,9 @@ class IntegrationTaskAutopkgtestTests(
         """Create a mmdebstrap job: download the artifact and build."""
         task_data = {
             "bootstrap_options": {
-                "architecture": "amd64",
+                "architecture": subprocess.check_output(
+                    ["dpkg", "--print-architecture"], text=True
+                ).strip(),
                 "variant": "apt",
             },
             "bootstrap_repositories": [
