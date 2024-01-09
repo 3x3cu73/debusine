@@ -13,7 +13,7 @@ import re
 import subprocess
 from enum import Enum, auto
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from debian import debfile, debian_support
 
@@ -173,7 +173,7 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         self,
         parsed_output: list[dict],
         packages: set[str],
-    ) -> dict[str, any]:
+    ) -> dict[str, Any]:
         """
         Parse output of lintian, return the analysis.
 
@@ -556,7 +556,7 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
 
     def _create_package_type_to_analysis(
         self, lintian_file: Path
-    ) -> dict[PackageType, dict[str, any]]:
+    ) -> dict[PackageType, dict[str, Any]]:
         """
         Read lintian_file, return dict with PackageType to analysis.
 
@@ -584,7 +584,7 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         }
         output = self.data["output"]
 
-        package_type_to_analysis: dict[PackageType, dict[str, any]] = {}
+        package_type_to_analysis: dict[PackageType, dict[str, Any]] = {}
 
         for package_type in PackageType:
             if not output[package_analysis_mapping[package_type]]:

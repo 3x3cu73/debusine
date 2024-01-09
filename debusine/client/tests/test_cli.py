@@ -20,7 +20,7 @@ import signal
 import stat
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable, Literal, Optional, Union
+from typing import Any, Callable, Literal, Optional, Union
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -105,7 +105,7 @@ class BaseCliTests(TestCase):
     def capture_output(
         self,
         func: Callable,
-        args: Optional[list[any]] = None,
+        args: Optional[list[Any]] = None,
         assert_system_exit_code: Optional[int] = None,
     ) -> (str, str):
         """

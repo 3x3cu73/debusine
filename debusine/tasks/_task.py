@@ -447,6 +447,6 @@ class Task:
             return None
 
     @staticmethod
-    def _quote_cmd(cmd: list[any]) -> str:
+    def _quote_cmd(cmd: list[Any]) -> str:
         """Return user readable cmd, passing each item to shlex.quote()."""
         return " ".join(shlex.quote(str(c)) for c in cmd)

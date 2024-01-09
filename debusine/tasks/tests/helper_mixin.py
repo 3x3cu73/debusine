@@ -12,7 +12,7 @@ import datetime
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Optional
+from typing import Any, Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -25,8 +25,8 @@ class TaskHelperMixin:
 
     def configure_task(
         self,
-        task_data: Optional[dict[str, any]] = None,
-        override: Optional[dict[str, any]] = None,
+        task_data: Optional[dict[str, Any]] = None,
+        override: Optional[dict[str, Any]] = None,
         remove: Optional[list[str]] = None,
     ):
         """
