@@ -569,7 +569,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         self,
         files_to_upload: list[Path],
         upload_base_directory: Optional[Path] = None,
-        expire_at: datetime = None,
+        expire_at: Optional[datetime] = None,
     ):
         """
         Cli parse the command line and calls Debusine.create_artifact.

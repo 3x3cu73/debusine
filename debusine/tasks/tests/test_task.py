@@ -10,6 +10,7 @@
 """Unit tests for the base Task class."""
 import abc
 from pathlib import Path
+from typing import Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -324,7 +325,7 @@ class TaskTests(TestHelpersMixin, TestCase):
         self.task_execute_and_assert(False)
 
     def setup_upload_work_request_debug_logs(
-        self, source_artifacts_ids: list[int] = None
+        self, source_artifacts_ids: Optional[list[int]] = None
     ):
         """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
         self.task.debusine = mock.create_autospec(spec=Debusine)
