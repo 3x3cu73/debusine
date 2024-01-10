@@ -17,10 +17,16 @@ from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.artifacts import LintianArtifact
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
+    FilesResponseType,
     RemoteArtifact,
 )
 from debusine.tasks import TaskConfigError
@@ -1061,7 +1067,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 size=file_in_artifact.stat().st_size,
                 checksums={"sha256": "not-used"},
                 type="file",
-                url="https://not-used",
+                url=pydantic.parse_obj_as(pydantic.AnyUrl, "https://not-used"),
             )
 
             filename = f"pkg-{artifact_id}_amd64.deb"
@@ -1073,8 +1079,10 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                     category="Test",
                     created_at=datetime.datetime.now(),
                     data={},
-                    download_tar_gz_url="https://example.com/not-used",
-                    files={filename: file_model},
+                    download_tar_gz_url=pydantic.parse_obj_as(
+                        pydantic.AnyUrl, "https://example.com/not-used"
+                    ),
+                    files=FilesResponseType({filename: file_model}),
                     files_to_upload=[],
                 )
             )
