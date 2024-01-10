@@ -242,7 +242,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.patch_worker("_process_message", side_effect=ConnectionResetError)
         mock_wait_before_reconnect = self.patch_worker(
-            "_tenacity_sleep",
+            "_asyncio_sleep",
             side_effect=[None],
         )
 
@@ -332,7 +332,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         mocked_sleep = self.patch_worker(
-            "_tenacity_sleep", side_effect=[None, None]
+            "_asyncio_sleep", side_effect=[None, None]
         )
 
         log_message = 'Error connecting to'
@@ -380,7 +380,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
         mocked_method = self.patch_worker(
-            '_tenacity_sleep', side_effect=[None, None]
+            '_asyncio_sleep', side_effect=[None, None]
         )
 
         with self.assertRaises(StopAsyncIteration), self.assertLogsContains(
@@ -567,10 +567,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ]
 
         self.setup_worker()
+        self.patch_worker("_asyncio_sleep")
+        mocked_lock = self.patch_worker("_task_lock")
+        mocked_lock.acquire.side_effect = [True] + [False] * 61
 
-        log_message = (
-            "Work request available but ignored: currently running a Task"
-        )
+        log_message = "Worker is busy and can't execute a new work request"
 
         # Log that a Work Request is available (coming from the server)
         # but the Worker ignores it because the worker is already executing
@@ -637,7 +638,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         with self.assertLogsContains(error_msg):
             with mock.patch(
-                "debusine.worker._worker.Worker._task_exec_future_finished"
+                "debusine.worker._worker.Worker._reset_state"
             ):  # ensure worker._task_exec_future is not cleared after execution
                 await self.worker.connect()
                 # Wait for task completion (if ran at all) before
@@ -1035,13 +1036,13 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             self.worker.log_forced_exit(signal.SIGINT)
 
     @unittest_run_loop
-    async def test_sleep(self):
-        """Worker._tenacity_sleep calls asyncio.sleep."""
+    async def test_asyncio_sleep(self):
+        """Worker._asyncio_sleep calls asyncio.sleep."""
         patched = mock.patch('asyncio.sleep', autospec=True)
         mocked = patched.start()
         self.addCleanup(patched.stop)
 
-        await Worker._tenacity_sleep(1.5)
+        await Worker._asyncio_sleep(1.5)
 
         mocked.assert_called_with(1.5)
 
