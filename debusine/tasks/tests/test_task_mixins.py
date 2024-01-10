@@ -312,7 +312,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
     def run_signal_logger(self, task, options) -> bool:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
-        # _wait_for_children_initialized collects it
+        # _do_wait_for_sigusr1 collects it
 
         signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
 
@@ -334,9 +334,20 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def run_success_failure(self, task: Task) -> int:
         """Run success/failure script in task."""
+        # Block SIGUSR1 signal in case that it is delivered before
+        # _do_wait_for_sigusr1 collects it
+
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
+
+        self.addCleanup(
+            signal.pthread_sigmask, signal.SIG_UNBLOCK, {signal.SIGUSR1}
+        )
+
         script_path = self.write_success_failure()
 
-        return task.run_cmd([script_path], self.temp_directory)
+        return task.run_cmd(
+            [script_path, str(os.getpid())], self.temp_directory
+        )
 
     @staticmethod
     def pid_exist_not_zombie(pid):
@@ -482,8 +493,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         """Execute script. No abort, cmd return code is 0 (success)."""
         self.task = TaskWithRunCommandMixin(
             abort_after_aborted_calls=math.inf,
-            wait_for_sigusr1=False,
-            send_signal_to_cmd=signal.SIGUSR1,
+            send_signal_to_cmd=signal.SIGHUP,
         )
 
         returncode = self.run_success_failure(self.task)
@@ -502,7 +512,6 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         """Execute script. No abort, result and log file existence."""
         self.task = TaskWithRunCommandMixin(
             abort_after_aborted_calls=math.inf,
-            wait_for_sigusr1=False,
             send_signal_to_cmd=signal.SIGUSR2,
         )
 
@@ -520,9 +529,9 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def write_success_failure(self):
         """
-        Write to self.temp_directory a script that traps SIGUSR1 and SIGUSR2.
+        Write to self.temp_directory a script that traps SIGHUP and SIGUSR2.
 
-        For SIGUSR1 exits with exitcode == 0, SIGUSR2 exits with exitcode == 1.
+        For SIGHUP exits with exitcode == 0, SIGUSR2 exits with exitcode == 1.
 
         :return: script path
         """
@@ -534,11 +543,19 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
                     f"""\
                 #!/bin/sh
 
-                trap "exit 0" USR1
+                # Arguments:
+                # $1: PID of the process to send a SIGUSR1 when the
+                # busy-wait state is reached
+
+                pid_to_notify="$1"
+
+                trap "exit 0" HUP
                 trap "exit 1" USR2
 
                 echo "{self.stdout_output}"
                 echo "{self.stderr_output}" >&2
+
+                kill -s USR1 $pid_to_notify
 
                 while true
                 do
@@ -599,7 +616,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
                 $cmd &
                 log "$$ launched $!"
             else
-                kill -s 10 $pid_to_notify
+                kill -s USR1 $pid_to_notify
             fi
 
             while true
