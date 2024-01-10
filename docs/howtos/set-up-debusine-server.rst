@@ -129,6 +129,9 @@ You can see the command specific help using ``--help``, for example:
 
   $ sudo -u debusine-server debusine-admin create_token --help
 
+The section :ref:`debusine-admin command <debusine-admin-cli>` has documentation
+for each command.
+
 .. _testing-sending-emails:
 
 Testing sending emails
