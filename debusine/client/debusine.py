@@ -193,13 +193,13 @@ class Debusine:
         file_uploader = FileUploader(self.token)
 
         for artifact_path, local_path in upload_files.items():
-            if not local_path.is_absolute() and base_directory is None:
-                raise ValueError(
-                    f"{local_path} is relative: base_directory "
-                    "parameter cannot be None"
-                )
-
             if not local_path.is_absolute():
+                if base_directory is None:
+                    raise ValueError(
+                        f"{local_path} is relative: base_directory "
+                        "parameter cannot be None"
+                    )
+
                 local_path = base_directory.joinpath(local_path)
 
             url = self._url_for_file_in_artifact(artifact_id, artifact_path)

@@ -1127,12 +1127,10 @@ class CliImportDebianArtifactTests(TestHelpersMixin, BaseCliTests):
         expected = {
             "srcpkg-name": "hello-traditional",
             "srcpkg-version": "2.10-5",
-            "version": "2.10-5",
+            "version": "2.10-5" + ("+b1" if binnmu else ""),
             "architecture": "all",
             "packages": ["pkg"],
         }
-        if binnmu:
-            expected["version"] += "+b1"
         self.assertEqual(artifact.data, expected)
         self.assertEqual(set(artifact.files), {"pkg_1.0_all.deb"})
 
