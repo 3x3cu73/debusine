@@ -13,5 +13,5 @@ Group=debusine-worker
 WorkingDirectory=/var/lib/debusine/worker/
 PrivateTmp=true
 ExecStart=/usr/bin/debusine-worker
-Restart=always
+Restart=on-failure
 RestartSec=5
