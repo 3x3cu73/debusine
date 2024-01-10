@@ -126,13 +126,14 @@ class DebusineHttpClient:
         expected_class: Optional[Type[ClientModel]],
         url: str,
     ) -> Optional[ClientModel]:
-        if expected_class is None and response.content != b"":
-            raise exceptions.UnexpectedResponseError(
-                f"Server ({url}) expected to return an empty body. "
-                f"Returned:\n{response.content}"
-            )
-        elif expected_class is None and response.content == b"":
-            return None
+        if expected_class is None:
+            if response.content != b"":
+                raise exceptions.UnexpectedResponseError(
+                    f"Server ({url}) expected to return an empty body. "
+                    f"Returned:\n{response.content!r}"
+                )
+            else:
+                return None
         else:
             try:
                 return expected_class.parse_raw(response.content)
