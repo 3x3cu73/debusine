@@ -277,6 +277,12 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         await self._send_pending_work_requests_since_last_completed()
 
+    async def disconnect(self, close_code):  # noqa: U100
+        """Client is disconnecting, clean-up."""
+        await self.channel_layer.group_discard(
+            "work_request_completed", self.channel_name
+        )
+
     @database_sync_to_async
     def _get_pending_work_requests(
         self, completed_at_since: datetime

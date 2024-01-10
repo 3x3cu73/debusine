@@ -526,6 +526,18 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
+    async def test_disconnect(self):
+        """Ensure we clean-up, cf. #225."""
+        consumer = consumers.OnWorkRequestCompletedConsumer()
+
+        consumer.channel_layer = mock.AsyncMock()
+        consumer.channel_name = "some-channel-name"
+        await consumer.disconnect("close_code")
+
+        consumer.channel_layer.group_discard.assert_awaited_once_with(
+            "work_request_completed", consumer.channel_name
+        )
+
     async def test_connect_rejected_no_token_header(self):
         """Connect is rejected: no token was provided."""
         communicator = await self.connect()
