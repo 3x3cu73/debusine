@@ -11,7 +11,7 @@
 import itertools
 import textwrap
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -515,6 +515,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.patch_configure_for_execution(return_value=True)
         self.patch_upload_artifacts()
+        self.patch_check_directory_for_consistency_errors().return_value = []
         self.patch_upload_work_request_debug_logs()
 
         self.task.execute()
@@ -761,6 +762,26 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.addCleanup(patcher_build.stop)
 
         return mocked
+
+    def test_check_directory_for_consistency_errors(self):
+        """The build directory is checked for consistency errors."""
+
+        def populate_sbuild_directory(
+            cmd: list[str], working_directory: Path, **kwargs: Any  # noqa: U100
+        ) -> int:
+            (dsc := working_directory / "hello.dsc").touch()
+            self.write_changes_file(working_directory / "hello.changes", [dsc])
+            dsc.unlink()
+            return 0
+
+        self.task.CAPTURE_OUTPUT_FILENAME = "cmd.out"
+        self.patch_fetch_input(return_value=True)
+        run_cmd_mock = self.patch_run_cmd()
+        run_cmd_mock.side_effect = populate_sbuild_directory
+        self.patch_configure_for_execution(return_value=True)
+        self.patch_upload_work_request_debug_logs()
+
+        self.assertFalse(self.task.execute())
 
     def patch_upload_package_build_log(self) -> MagicMock:
         """Patch self.task._upload_package_build_log. Return its mock."""
