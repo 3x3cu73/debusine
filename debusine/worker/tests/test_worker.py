@@ -15,7 +15,7 @@ import functools
 import logging
 import signal
 import socket
-import time
+import threading
 from typing import Optional
 from unittest import mock
 from unittest.mock import MagicMock
@@ -540,14 +540,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_log_work_request_ignored_already_running(self):
         """Worker receive two Work Request available, fetches only one."""
+        lock = threading.Lock()
+        lock.acquire()
 
         def wait(sbuild_self):  # noqa: U100
-            # time.sleep(10) is called but not awaited (the thread
-            # is cancelled before).
-            time.sleep(10)
-            raise self.failureException(
-                "Thread was not cancelled"
-            )  # pragma: no cover
+            lock.acquire()
+            lock.release()
 
         patcher = mock.patch.object(Sbuild, "execute", autospec=True)
 
@@ -589,8 +587,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             "GET", "/api/1.0/work-request/get-next-for-worker/", times=1
         )
 
-        # Cancel the execution of sleep(1) job
-        self.worker._task_exec_future.cancel()
+        # Allow the execute call to finish
+        lock.release()
+
+        # Let the task properly complete
+        while self.worker._task_exec_future is not None:
+            await asyncio.sleep(0)
 
     async def assert_invalid_get_next_for_worker_logging(
         self, get_next_for_worker
