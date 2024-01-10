@@ -18,7 +18,9 @@ import math
 import os
 import signal
 import stat
+import textwrap
 from datetime import datetime, timedelta
+from itertools import count
 from pathlib import Path
 from typing import Any, Callable, Literal, Optional, Union
 from unittest import TestCase, mock
@@ -34,6 +36,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import (
     ArtifactResponse,
+    RemoteArtifact,
     WorkRequestRequest,
     model_to_json_serializable_dict,
 )
@@ -842,6 +845,563 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         )
 
 
+class CliImportDebianArtifactTests(TestHelpersMixin, BaseCliTests):
+    """
+    Tests for the debian artifact import CLI.
+
+    Mocking at the upload_artifact level.
+
+    Remote sources are tested through the DGet test suite, so not repeated here.
+    """
+
+    def create_dsc(self, directory: Optional[Path] = None) -> list[Path]:
+        """
+        Create a simple Debian source package in a temporary directory.
+
+        Return a list of the created Paths. The first item is the dsc.
+        """
+        if not directory:
+            directory = self.create_temporary_directory()
+        orig = directory / "pkg_1.0.orig.tar.gz"
+        orig.write_bytes(b"I'm a tarball")
+        dsc = directory / "pkg_1.0.dsc"
+        self.write_dsc_file(dsc, [orig])
+        return [dsc, orig]
+
+    def create_deb(self, directory: Optional[Path] = None) -> list[Path]:
+        """
+        Create a simple Debian binary package in a temporary directory.
+
+        Return a list of the created Paths.
+        """
+        if not directory:  # pragma: no cover
+            directory = self.create_temporary_directory()
+        deb = directory / "pkg_1.0_all.deb"
+        deb.write_bytes(b"I'm a deb")
+        return [deb]
+
+    def create_upload(
+        self,
+        source: bool,
+        binary: bool,
+        extra_dsc: bool = False,
+        binnmu: bool = False,
+    ) -> list[Path]:
+        """
+        Create a simple Debian upload in a temporary directory.
+
+        Return a list of the created Paths. The first item is the changes.
+        """
+        directory = self.create_temporary_directory()
+        files = []
+        if source:
+            files += self.create_dsc(directory)
+        if extra_dsc:
+            extra = directory / "foo_1.0.dsc"
+            self.write_dsc_file(extra, [])
+            files.append(extra)
+        if binary:
+            files += self.create_deb(directory)
+        changes = directory / "pkg.changes"
+        self.write_changes_file(changes, files, binnmu=binnmu)
+        return [changes] + files
+
+    def patch_upload_artifact(self) -> MagicMock:
+        """
+        Patch Debusine.upload_artifact.
+
+        Return different RemoteArtifacts for each request.
+        """
+        patcher_upload_artifact = mock.patch.object(
+            Debusine, "upload_artifact", autospec=True
+        )
+        mocked_upload_artifact = patcher_upload_artifact.start()
+
+        id_counter = count(10)
+
+        def upload_artifact(
+            self,
+            local_artifact,  # noqa: U100
+            *,
+            workspace: Optional[str],  # noqa: U100
+            expire_at: Optional[datetime],  # noqa: U100
+        ) -> RemoteArtifact:
+            return RemoteArtifact(id=next(id_counter), workspace=workspace)
+
+        mocked_upload_artifact.side_effect = upload_artifact
+
+        self.addCleanup(patcher_upload_artifact.stop)
+        return mocked_upload_artifact
+
+    def patch_relation_create(self) -> MagicMock:
+        """Patch Debusine.relation_create."""
+        patcher_relation_create = mock.patch.object(
+            Debusine, "relation_create", autospec=True
+        )
+        mocked_relation_create = patcher_relation_create.start()
+        self.addCleanup(patcher_relation_create.stop)
+        return mocked_relation_create
+
+    def assert_artifacts_are_uploaded(
+        self,
+        mocked_upload_artifact,
+        expected_workspace: str,
+        expected_artifacts: int,
+        expected_files: int,
+        stdout: str,
+        stderr: str,
+        extended_artifacts: Optional[list[str]] = None,
+        related_artifacts: Optional[list[str]] = None,
+        expected_expire_at: Optional[datetime] = None,
+    ) -> list[LocalArtifact]:
+        """
+        Assert that mocked_upload_artifact uploaded expected_artifacts only.
+
+        In stdout we expect that CLI printed the uploaded artifacts.
+
+        Return LocalArtifacts that would have been uploaded.
+
+        :param mocked_upload_artifact: mock of upload_artifact.
+        :param expected_workspace: expected created workspace.
+        :param expected_artifacts: expected number of artifacts created.
+        :param expected_files: expected number of files uploaded.
+        :param extended_artifacts: expected artifact IDs extending the main
+            artifact.
+        :param related_artifacts: expected artifact IDs relating to the main
+            artifact.
+        :param stdout: contains Cli.execute() output to verify expected output.
+        :param stderr: contains Cli.execute() output to verify expected output.
+        """
+        self.assertEqual(mocked_upload_artifact.call_count, expected_artifacts)
+
+        server_url = self.servers[self.default_server]["api-url"]
+
+        expected = {
+            "result": "success",
+            "message": (
+                f"New artifact created in {server_url} in workspace "
+                f"{expected_workspace} with id 10."
+            ),
+            "artifact_id": 10,
+        }
+        if extended_artifacts:
+            expected["extends"] = [
+                {"artifact_id": id_} for id_ in extended_artifacts
+            ]
+        if related_artifacts:
+            expected["relates_to"] = [
+                {"artifact_id": id_} for id_ in related_artifacts
+            ]
+        expected_str = yaml.safe_dump(
+            expected,
+            sort_keys=False,
+            width=math.inf,
+        )
+
+        self.assertEqual(stdout, expected_str)
+        self.assertEqual(stderr, "")
+
+        local_artifacts = []
+        uploaded_files = set()
+        for args, kwargs in mocked_upload_artifact.call_args_list:
+            self.assertEqual(len(args), 2)
+            debusine, local_artifact = args
+            self.assertEqual(kwargs["workspace"], expected_workspace)
+            self.assertEqual(kwargs["expire_at"], expected_expire_at)
+            self.assertIsInstance(local_artifact, LocalArtifact)
+            for file in local_artifact.files:
+                uploaded_files.add(file)
+            local_artifacts.append(local_artifact)
+
+        self.assertEqual(len(uploaded_files), expected_files)
+
+        return local_artifacts
+
+    def import_debian_artifact(
+        self,
+        *,
+        workspace: Optional[str] = None,
+        upload: Optional[str] = None,
+        expire_at: Optional[datetime] = None,
+        upload_artifact_side_effect: Optional[Callable] = None,
+        assert_system_exit_code: Optional[int] = None,
+    ) -> tuple[str, str, MagicMock]:
+        """
+        Call CLI import-debian-artifact with the correct parameters.
+
+        Patch Debusine.upload_artifact before executing the command.
+
+        :param workspace: add ["--workspace", workspace] options.
+        :param upload: file path / URL to upload.
+        :param expire_at: datetime (for --expire-at option).
+        :param upload_artifact_side_effect: side effect for the
+          Debusine.create_artifact mock.
+        :param assert_system_exit_code: assert that the import-debian-artifact
+          command raises SystemExit(X).
+
+        Return tuple with stderr, stdout and the patched
+        Debusine.upload_artifact
+        """
+        mocked_upload_artifact = self.patch_upload_artifact()
+
+        if upload_artifact_side_effect is not None:
+            mocked_upload_artifact.side_effect = upload_artifact_side_effect
+
+        args = []
+
+        if workspace is not None:
+            args += ["--workspace", workspace]
+
+        if expire_at is not None:
+            args += ["--expire-at", str(expire_at)]
+
+        args.append(str(upload))
+
+        cli = self.create_cli(["import-debian-artifact", *args])
+
+        if assert_system_exit_code is None:
+            stderr, stdout = self.capture_output(cli.execute)
+        else:
+            stderr, stdout = self.capture_output(
+                cli.execute, assert_system_exit_code=assert_system_exit_code
+            )
+
+        return stderr, stdout, mocked_upload_artifact
+
+    def assert_import_dsc(
+        self,
+        dsc: Path,
+        files: list[Path],
+        workspace: str = "test",
+        expire_at: Optional[datetime] = None,
+    ):
+        """
+        Call import-debian-artifact to import a source package.
+
+        Verify that the right artifacts are created and files uploaded.
+
+        Return the uploaded artifacts.
+        """
+        # Make the request
+        (
+            stderr_actual,
+            stdout_actual,
+            mocked_upload_artifact,
+        ) = self.import_debian_artifact(
+            workspace=workspace,
+            upload=str(dsc),
+            expire_at=expire_at,
+        )
+
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_upload_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=1,
+            expected_files=len(files),
+            stdout=stdout_actual,
+            stderr=stderr_actual,
+            expected_expire_at=expire_at,
+        )
+        self.assertEqual(len(artifacts), 1)
+        self.assertSourcePackage(artifacts[0])
+
+    def assertSourcePackage(self, artifact: LocalArtifact):
+        """Assert that artifact is a .dsc with expected metadata."""
+        self.assertEqual(artifact.category, "debian:source-package")
+        self.assertEqual(artifact.data["name"], "hello-traditional")
+        self.assertEqual(artifact.data["type"], "dpkg")
+        self.assertEqual(artifact.data["version"], "2.10-5")
+        self.assertEqual(
+            artifact.data["dsc-fields"]["Source"], "hello-traditional"
+        )
+        self.assertEqual(
+            set(artifact.files), {"pkg_1.0.dsc", "pkg_1.0.orig.tar.gz"}
+        )
+
+    def assertBinaryPackages(
+        self, artifact: LocalArtifact, binnmu: bool = False
+    ):
+        """Assert that artifact is a deb set with expected metadata."""
+        self.assertEqual(artifact.category, "debian:binary-packages")
+        expected = {
+            "srcpkg-name": "hello-traditional",
+            "srcpkg-version": "2.10-5",
+            "version": "2.10-5",
+            "architecture": "all",
+            "packages": ["pkg"],
+        }
+        if binnmu:
+            expected["version"] += "+b1"
+        self.assertEqual(artifact.data, expected)
+        self.assertEqual(set(artifact.files), {"pkg_1.0_all.deb"})
+
+    def assertUpload(
+        self, artifact: LocalArtifact, file_names: set[str], binnmu=False
+    ):
+        """Assert that artifact is an Upload with expected metadata."""
+        self.assertEqual(artifact.category, "debian:upload")
+        self.assertEqual(artifact.data["type"], "dpkg")
+        expected = "hello-traditional"
+        if binnmu:
+            expected += " (2.10-5)"
+        self.assertEqual(artifact.data["changes-fields"]["Source"], expected)
+        self.assertEqual(set(artifact.files), file_names)
+
+    def test_import_debian_artifact_dsc(self):
+        """Test import a .dsc from a local path."""
+        files = self.create_dsc()
+        self.assert_import_dsc(files[0], files)
+
+    def test_import_debian_artifact_expire_at(self):
+        """Test import a .dsc from a local path, with expiry."""
+        expire_at = datetime.now() + timedelta(days=1)
+        files = self.create_dsc()
+        self.assert_import_dsc(files[0], files, expire_at=expire_at)
+
+    def test_import_debian_artifact_workspace(self):
+        """Test import a .dsc from a local path, with a workspace."""
+        files = self.create_dsc()
+        self.assert_import_dsc(files[0], files, workspace="different")
+
+    def test_import_debian_artifact_source_changes(self):
+        """Test import a source upload from a local path."""
+        files = self.create_upload(source=True, binary=False)
+        workspace = "test"
+        self.patch_relation_create()
+        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+            upload=str(files[0]),
+            workspace=workspace,
+        )
+
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_upload_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=2,
+            expected_files=len(files),
+            stdout=stdout,
+            stderr=stderr,
+            extended_artifacts=[11],
+            related_artifacts=[11],
+        )
+        self.assertUpload(artifacts[0], {file.name for file in files})
+        self.assertSourcePackage(artifacts[1])
+
+    def test_import_debian_artifact_binary_changes(self):
+        """Test import a binary upload from a local path."""
+        files = self.create_upload(source=False, binary=True)
+        workspace = "test"
+        self.patch_relation_create()
+        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+            upload=str(files[0]),
+            workspace=workspace,
+        )
+
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_upload_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=2,
+            expected_files=len(files),
+            stdout=stdout,
+            stderr=stderr,
+            extended_artifacts=[11],
+            related_artifacts=[11],
+        )
+        self.assertUpload(artifacts[0], {file.name for file in files})
+        self.assertBinaryPackages(artifacts[1])
+
+    def test_import_debian_artifact_binnmu_changes(self):
+        """Test import a binnmu binary upload from a local path."""
+        files = self.create_upload(source=False, binary=True, binnmu=True)
+        workspace = "test"
+        self.patch_relation_create()
+        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+            upload=str(files[0]),
+            workspace=workspace,
+        )
+
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_upload_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=2,
+            expected_files=len(files),
+            stdout=stdout,
+            stderr=stderr,
+            extended_artifacts=[11],
+            related_artifacts=[11],
+        )
+        self.assertUpload(
+            artifacts[0], {file.name for file in files}, binnmu=True
+        )
+        self.assertBinaryPackages(artifacts[1], binnmu=True)
+
+    def test_import_debian_artifact_mixed_changes(self):
+        """Test import a source+binary upload from a local path."""
+        files = self.create_upload(source=True, binary=True)
+        workspace = "test"
+        self.patch_relation_create()
+        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+            upload=str(files[0]),
+            workspace=workspace,
+        )
+
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_upload_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=3,
+            expected_files=len(files),
+            stdout=stdout,
+            stderr=stderr,
+            extended_artifacts=[11, 12],
+            related_artifacts=[11, 12],
+        )
+        self.assertUpload(artifacts[0], {file.name for file in files})
+        self.assertBinaryPackages(artifacts[1])
+        self.assertSourcePackage(artifacts[2])
+
+    def test_import_debian_artifact_fails_to_connect(self):
+        """Debusine.upload_artifact fails: cannot connect to the server."""
+        files = self.create_dsc()
+
+        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+            workspace="test",
+            upload=str(files[0]),
+            upload_artifact_side_effect=exceptions.ClientConnectionError,
+            assert_system_exit_code=3,
+        )
+        self.assertTrue(stderr.startswith("Error connecting to debusine:"))
+
+    def test_import_debian_artifact_multiple_dsc(self):
+        """import-debian-artifact fails when given two .dscs."""
+        files = self.create_upload(source=True, binary=False, extra_dsc=True)
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=files[0], assert_system_exit_code=3
+        )
+
+        self.assertRegex(
+            stderr, r"^Expecting exactly 1 \.dsc in source package, found 2$"
+        )
+
+    def test_import_debian_artifact_binary_changes_without_debs(self):
+        """import-debian-artifact fails with a binary upload without debs."""
+        changes = self.create_temporary_file(suffix=".changes")
+        changes.write_bytes(
+            textwrap.dedent(
+                """\
+                Format: 3.0 (quilt)
+                Source: hello-traditional
+                Binary: hello-traditional
+                Version: 2.10-5
+                Maintainer: Santiago Vila <sanvila@debian.org>
+                Homepage: http://www.gnu.org/software/hello/
+                Standards-Version: 4.3.0
+                Architecture: all
+                Package-List:
+                 hello-traditional deb devel optional arch=any
+                Files:
+                """
+            ).encode("utf-8")
+        )
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=changes, assert_system_exit_code=3
+        )
+
+        self.assertRegex(
+            stderr,
+            r"^Expecting at least one \.deb per arch in binary packages$",
+        )
+
+    def test_import_debian_artifact_deb_extension(self):
+        """import-debian-artifact fails when given a .deb file directly."""
+        file = self.create_temporary_file(suffix=".deb")
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=file, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stdout,
+            (
+                "result: failure\n"
+                "error: Direct uploads of individual .deb files aren't yet "
+                "possible. However they can be uploaded by using a .changes "
+                "file.\n"
+            ),
+        )
+
+    def test_import_debian_artifact_unknown_extension(self):
+        """import-debian-artifact fails when given a .foo file."""
+        file = self.create_temporary_file(suffix=".foo")
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=file, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stdout,
+            (
+                "result: failure\n"
+                "error: Only source packages (.dsc) and source/binary uploads "
+                "(.changes) can be directly imported with this command. "
+                f"{file} is not supported.\n"
+            ),
+        )
+
+    def test_import_debian_artifact_missing_file(self):
+        """import-debian-artifact fails when a named file is missing."""
+        file = "/tmp/nonexistent.dsc"
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=file, assert_system_exit_code=3
+        )
+        self.assertEqual(
+            stdout,
+            (
+                "result: failure\n"
+                "error: '[Errno 2] No such file or directory: "
+                "''/tmp/nonexistent.dsc'''\n"
+            ),
+        )
+
+    def test_import_debian_artifact_missing_referenced_file(self):
+        """import-debian-artifact fails when a referenced file is missing."""
+        files = self.create_dsc()
+        files[1].unlink()
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=files[0], assert_system_exit_code=3
+        )
+        stdout_expected = yaml.safe_dump(
+            {
+                "result": "failure",
+                "error": f'"{files[1]}" does not exist',
+            },
+            sort_keys=False,
+        )
+        self.assertEqual(stdout, stdout_expected)
+
+    def test_import_debian_artifact_workspace_not_found(self):
+        """import-debian-artifact fails when the named workspace is missing."""
+        workspace_name = "does-not-exist"
+        title_error = f'Workspace "{workspace_name}" cannot be found'
+        files = self.create_dsc()
+
+        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+            workspace="test",
+            upload=str(files[0]),
+            upload_artifact_side_effect=DebusineError({"title": title_error}),
+            assert_system_exit_code=3,
+        )
+
+        stdout_expected = yaml.safe_dump(
+            {"result": "failure", "error": {"title": title_error}},
+            sort_keys=False,
+        )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, stdout_expected)
+
+
 class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
     """Tests for the Cli functionality related to create work requests."""
 
@@ -904,8 +1464,11 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
         expected = yaml.safe_dump(
             {
                 'result': 'success',
-                'message': 'Work request registered on '
-                f'https://debusine.debian.org/api with id {work_request_id}.',
+                'message': (
+                    'Work request registered on '
+                    'https://debusine.debian.org/api with id '
+                    f'{work_request_id}.'
+                ),
                 'work_request_id': work_request_id,
             },
             sort_keys=False,

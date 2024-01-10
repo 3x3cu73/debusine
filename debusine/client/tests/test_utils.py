@@ -193,6 +193,16 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         dest = self.workdir / "foo.deb"
         self.assertTrue(dest.exists())
 
+    def test_dget_subdir(self):
+        """Ensure `dget` correctly handles sub-directories."""
+        dest = self.workdir / "test.deb"
+        self.r_mock.get(
+            "http://example.com/subdir/test.deb",
+            body=b"abc123",
+        )
+        dget("http://example.com/subdir/test.deb", self.workdir)
+        self.assertTrue(dest.exists())
+
     def test_dget_dsc(self):
         """Test that `dget` can download a .dsc."""
         dget("http://example.com/foo_1.0-2.dsc", self.workdir)

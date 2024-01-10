@@ -212,10 +212,14 @@ class Debusine:
         *,
         workspace: Optional[str],
         work_request: Optional[int] = None,
+        expire_at: Optional[datetime.datetime] = None,
     ) -> RemoteArtifact:
         """Upload (create and upload files) the local_artifact to the server."""
         artifact_response = self.artifact_create(
-            local_artifact, workspace=workspace, work_request=work_request
+            local_artifact,
+            workspace=workspace,
+            work_request=work_request,
+            expire_at=expire_at,
         )
 
         files_to_upload: dict[str, Path] = {}

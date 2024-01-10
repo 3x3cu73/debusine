@@ -123,7 +123,7 @@ class DGet:
             raise AssertionError("DGet can only operate on simple URLs")
         url_path = Path(parsed_url.path)
         self.base_url = urlunparse(
-            parsed_url._replace(path=str(url_path.parent))
+            parsed_url._replace(path=str(url_path.parent) + "/")
         )
         self.known_files = {}
         self.downloaded = set()
