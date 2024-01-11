@@ -11,7 +11,7 @@
 import itertools
 import textwrap
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -952,7 +952,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         debusine_mock,
         artifacts: dict[str, RemoteArtifact],
         *,
-        source_artifacts_ids: Optional[list[int]] = None,
+        source_artifacts_ids: list[int],
     ):
         """Assert that debusine_mock.relation_create was called correctly."""
         expected_relation_create_calls = [
