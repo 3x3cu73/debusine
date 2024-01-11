@@ -253,6 +253,9 @@ class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
 
     def upload_artifacts(self, execute_dir: Path, *, execution_success: bool):
         """Upload generated artifacts."""
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
         if execution_success:
             system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
             artifact = DebianSystemTarballArtifact.create(system_file)

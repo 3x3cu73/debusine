@@ -389,6 +389,9 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
             exclude_tags = ",".join(exclude_tags)
             cmd.append(f"--suppress-tags={exclude_tags}")
 
+        # Set by configure_for_execution, which is always run before this.
+        assert self._lintian_targets is not None
+
         cmd.extend([str(target) for target in self._lintian_targets])
 
         return cmd
@@ -484,7 +487,7 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
             package_name, arch = self._extract_package_name_type(
                 download_directory / file
             )
-            if package_name is None:
+            if package_name is None or arch is None:
                 continue
 
             self._package_name_to_filename[package_name] = file.name
@@ -525,6 +528,9 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         self, exec_directory: Path, *, execution_success: bool  # noqa: U100
     ):
         """Upload the LintianArtifact with the files and relationships."""
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
         lintian_file = exec_directory / self.CAPTURE_OUTPUT_FILENAME
 
         package_type_to_analysis = self._create_package_type_to_analysis(

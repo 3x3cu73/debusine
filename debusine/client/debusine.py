@@ -334,7 +334,9 @@ class Debusine:
                 cwd=destination,
             )
 
-            shutil.copyfileobj(raw_response, proc.stdin)
+            assert proc.stdin is not None
+            # https://github.com/python/mypy/issues/14943
+            shutil.copyfileobj(raw_response, proc.stdin)  # type: ignore
 
             proc.stdin.close()
 
@@ -354,6 +356,9 @@ class Debusine:
                 )
 
     def _log_tenacity_exception(self, retry_state: tenacity.RetryCallState):
+        # outcome is always non-None in an "after" hook.
+        assert retry_state.outcome is not None
+
         exception = retry_state.outcome.exception()
         self._logger.error("  Error: %s", exception)
 

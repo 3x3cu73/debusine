@@ -540,6 +540,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_upload_artifacts_do_nothing(self):
         """Test upload_artifacts() doing nothing: execution_success=False."""
+        self.mock_debusine()
         self.task.upload_artifacts(Path(), execution_success=False)
 
     def test_task_data_schema_variants(self):

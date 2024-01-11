@@ -130,6 +130,10 @@ class TestDebusineAsyncHttpClient(
         :param include_token: includes the token in the headers or not.
         :param data: data to match the request.
         """
+        # We've always performed at least one request by this point.
+        assert self.server_latest_request is not None
+        assert self.server_latest_request.headers is not None
+
         # Token was included
         self.assertEqual(
             'token' in self.server_latest_request.headers, include_token

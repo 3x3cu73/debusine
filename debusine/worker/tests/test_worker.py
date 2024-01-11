@@ -105,6 +105,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def patch_http_method(self, http_method: str, **kwargs):
         """Patch a specific HTTP method of Worker's HTTP Client."""
+        # setup_worker must be called first.
+        assert self.worker is not None
+
         patcher = mock.patch.object(
             self.worker._async_http_client, http_method, autospec=True
         )
@@ -664,6 +667,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:
         """Patch self.worker._debusine. Return its mock."""
+        # setup_worker must be called first.
+        assert self.worker is not None
+
         patcher = mock.patch.object(
             self.worker._debusine,
             "work_request_completed_update",

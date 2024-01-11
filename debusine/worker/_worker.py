@@ -274,20 +274,22 @@ class Worker:
             | tenacity.retry_if_exception_type(TokenDisabledError)
             | tenacity.retry_if_exception_type(ConnectionError),
         )
-        async def _do_wait_for_messages():
+        async def _do_wait_for_messages() -> None:
             """Connect to the server and waits for commands."""
             headers = {'token': self._config.token}
 
             try:
+                # Set at the top of Worker.connect.
+                assert self._aiohttp_client_session is not None
                 async with self._aiohttp_client_session.ws_connect(
                     worker_connect_ws_url, headers=headers, heartbeat=60
                 ) as ws:
                     logging.info("Connected to %s", self._config.api_url)
+                    msg: aiohttp.WSMessage
                     async for msg in ws:  # pragma: no branch
-                        msg: aiohttp.WSMessage
                         await self._process_message(msg)
 
-                    return True
+                    return
             except TokenDisabledError as exc:
                 # The server disconnected the worker because the token is
                 # not associated with a worker or is disabled. The server
@@ -468,6 +470,11 @@ class Worker:
         :param task_exec_future: task_exec that executed the Task. This method
           check the result via .result() or .exception() of this object
         """
+        # This is called somewhere between
+        # Worker._execute_work_request_and_submit_result and
+        # Worker._task_exec_future_finished.
+        assert self._task_running is not None
+
         if self._task_running.aborted:
             logging.info("Task: %s has been aborted", self._task_name)
             # No need to notify debusine-server
