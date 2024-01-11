@@ -13,11 +13,10 @@ from typing import Callable, Iterable, Optional, Type, TypeVar
 try:
     from pydantic.v1 import BaseModel, ValidationError
 except ImportError:
-    from pydantic import BaseModel, ValidationError
+    from pydantic import BaseModel, ValidationError  # type: ignore
 
 import requests
-
-from requests.compat import json  # noqa: I202
+from requests.compat import json  # noqa: I202  # type: ignore
 
 from debusine.client import exceptions
 from debusine.client.models import PaginatedResponse
