@@ -44,7 +44,7 @@ from debusine.worker.tests.server import ServerConfig
 class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     """Test Worker class."""
 
-    async def setUpAsync(self):
+    async def setUpAsync(self) -> None:
         """Initialize TestWorker."""
         await super().setUpAsync()
         self.worker: Optional[Worker] = None

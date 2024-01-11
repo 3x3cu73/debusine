@@ -11,7 +11,7 @@
 import shlex
 import subprocess
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.tasks._task_mixins import (
@@ -29,7 +29,7 @@ class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
     _VAR_LIB_DPKG = "var_lib_dpkg"
     _TEST_SBIN_INIT_RETURN_CODE_FILE = "test-sbin-init"
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize MmDebstrap."""
         super().__init__(*args, **kwargs)
 

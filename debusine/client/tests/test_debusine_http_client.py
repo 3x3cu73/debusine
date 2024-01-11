@@ -12,7 +12,7 @@
 import json
 from collections import deque
 from itertools import count
-from typing import Optional
+from typing import Any, Optional
 from unittest import TestCase, mock
 
 import requests
@@ -86,7 +86,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
         url = base_url
         for pageno in count(1):
-            body = {
+            body: dict[str, Any] = {
                 "count": length,
                 "results": [],
             }

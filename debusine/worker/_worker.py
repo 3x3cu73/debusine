@@ -47,7 +47,7 @@ import logging
 import secrets
 import signal
 import socket
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Optional
 
 import aiohttp
@@ -112,7 +112,7 @@ class Worker:
 
         # Task.execute (e.g. Sbuild.exec) future is stored here (avoids
         # garbage collection deletion)
-        self._task_exec_future = None
+        self._task_exec_future: Optional[Future[bool]] = None
 
         # Used by ThreadPoolExecutor to submit tasks to the main event loop
         self._main_event_loop = None

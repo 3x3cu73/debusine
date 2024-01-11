@@ -540,7 +540,7 @@ class Cli:
         with changes.open("rb") as f:
             parsed = Changes(f)
         architectures = parsed["Architecture"].split()
-        artifacts = [Upload.create(changes_file=changes)]
+        artifacts: list[LocalArtifact] = [Upload.create(changes_file=changes)]
         for architecture in architectures:
             if architecture == "source":
                 dscs = [

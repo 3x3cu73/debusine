@@ -77,7 +77,7 @@ class Sbuild(
         "additionalProperties": False,
     }
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the sbuild task."""
         super().__init__()
         self.chroots = None

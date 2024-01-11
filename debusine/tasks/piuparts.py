@@ -54,7 +54,7 @@ class Piuparts(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         "additionalProperties": False,
     }
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize (constructor)."""
         super().__init__()
         # *.deb paths. Set by self.configure_for_execution()
