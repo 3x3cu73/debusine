@@ -1065,18 +1065,20 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         return debusine_mock.upload_artifact, temp_directory
 
     def assert_upload_binary_packages_with_files(
-        self, upload_artifact_mock: MagicMock, files: list[set[Path]]
+        self, upload_artifact_mock: MagicMock, expected_files: list[set[Path]]
     ):
         """
         Assert debusine.upload_artifact() was called with expected artifacts.
 
         Assert that the number of calls in upload_artifact_mock is the same
-        as len(files); and assert that the file names on each upload_artifact()
-        are the expected ones (files[i]).
+        as len(expected_files); and assert that the file names on each
+        upload_artifact() are the expected ones (expected_files[i]).
         """
-        self.assertEqual(upload_artifact_mock.call_count, len(files))
+        self.assertEqual(upload_artifact_mock.call_count, len(expected_files))
 
-        for call_args, files in zip(upload_artifact_mock.call_args_list, files):
+        for call_args, files in zip(
+            upload_artifact_mock.call_args_list, expected_files
+        ):
             expected_filenames = set(file.name for file in files)
             self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
 
