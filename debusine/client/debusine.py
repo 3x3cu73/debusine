@@ -42,6 +42,7 @@ from debusine.client.models import (
     ArtifactResponse,
     OnWorkRequestCompleted,
     RelationCreateRequest,
+    RelationCreateRequestType,
     RelationResponse,
     RemoteArtifact,
     WorkRequestRequest,
@@ -238,7 +239,10 @@ class Debusine:
         )
 
     def relation_create(
-        self, artifact_id: int, target_id: int, relation_type: str
+        self,
+        artifact_id: int,
+        target_id: int,
+        relation_type: RelationCreateRequestType,
     ) -> RelationResponse:
         """
         Create a new relation between artifacts.
