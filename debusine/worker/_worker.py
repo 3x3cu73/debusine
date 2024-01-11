@@ -56,7 +56,7 @@ from aiohttp.web_exceptions import HTTPCreated, HTTPOk
 try:
     from pydantic.v1 import ValidationError
 except ImportError:
-    from pydantic import ValidationError
+    from pydantic import ValidationError  # type: ignore
 
 import tenacity
 

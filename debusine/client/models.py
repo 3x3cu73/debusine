@@ -17,7 +17,7 @@ from typing import Any, Literal, NewType, Optional
 try:
     import pydantic.v1 as pydantic
 except ImportError:
-    import pydantic as pydantic
+    import pydantic as pydantic  # type: ignore
 
 from debusine.utils import calculate_hash
 

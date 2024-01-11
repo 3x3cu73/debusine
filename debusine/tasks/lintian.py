@@ -15,7 +15,7 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Any, Optional
 
-from debian import debfile, debian_support
+from debian import debfile, debian_support  # type: ignore
 
 from debusine import utils
 from debusine.artifacts import LintianArtifact
