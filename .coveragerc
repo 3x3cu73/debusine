@@ -25,6 +25,12 @@ exclude_lines =
     # Don't complain about alternative imports
     except ImportError:
 
+    # Don't complain about code only executed while type-checking:
+    if TYPE_CHECKING:
+
+    # Don't complain about overload stubs:
+    @overload
+
 ignore_errors = True
 
 [html]

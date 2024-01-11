@@ -25,7 +25,20 @@ import logging
 import shlex
 import tempfile
 from pathlib import Path
-from typing import Any, BinaryIO, Optional, TextIO, Type, Union
+from typing import (
+    Any,
+    BinaryIO,
+    IO,
+    Optional,
+    TYPE_CHECKING,
+    TextIO,
+    Type,
+    Union,
+    overload,
+)
+
+if TYPE_CHECKING:
+    from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 import jsonschema
 
@@ -161,9 +174,24 @@ class Task:
         with self.open_debug_log_file(filename) as file:
             file.writelines([line + "\n" for line in lines])
 
+    @overload
     def open_debug_log_file(
-        self, filename: str, *, mode="a"
-    ) -> Union[TextIO, BinaryIO]:
+        self, filename: str, *, mode: "OpenTextModeWriting" = "a"
+    ) -> TextIO:
+        ...
+
+    @overload
+    def open_debug_log_file(
+        self, filename: str, *, mode: "OpenBinaryModeWriting"
+    ) -> BinaryIO:
+        ...
+
+    def open_debug_log_file(
+        self,
+        filename: str,
+        *,
+        mode: Union["OpenTextModeWriting", "OpenBinaryModeWriting"] = "a",
+    ) -> IO[Any]:
         """
         Open a temporary file and return it.
 
