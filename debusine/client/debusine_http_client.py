@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """DebusineHttpClient interact with the debusine server API."""
-from typing import Callable, Iterable, Optional, Type, TypeVar
+from typing import Callable, Iterable, Optional, Type, TypeVar, overload
 
 try:
     from pydantic.v1 import BaseModel, ValidationError
@@ -142,6 +142,30 @@ class DebusineHttpClient:
                     f"Server ({url}) did not return valid object. "
                     f"Error: {str(exc)}"
                 ) from exc
+
+    @overload
+    def _api_request(
+        self,
+        method: str,
+        url: str,
+        expected_class: None,
+        data: Optional[dict] = None,
+        *,
+        expected_statuses: Optional[list[int]] = None,
+    ) -> None:
+        ...
+
+    @overload
+    def _api_request(
+        self,
+        method: str,
+        url: str,
+        expected_class: Type[ClientModel],
+        data: Optional[dict] = None,
+        *,
+        expected_statuses: Optional[list[int]] = None,
+    ) -> ClientModel:
+        ...
 
     def _api_request(
         self,
