@@ -143,12 +143,15 @@ class RemoteArtifact(StrictBaseModel):
     workspace: str
 
 
+RelationCreateRequestType = Literal["extends", "relates-to", "built-using"]
+
+
 class RelationCreateRequest(StrictBaseModel):
     """Declare a RelationCreateRequest: client sends it to the server."""
 
     artifact: int
     target: int
-    type: Literal["extends", "relates-to", "built-using"]
+    type: RelationCreateRequestType
 
 
 class RelationResponse(RelationCreateRequest):
