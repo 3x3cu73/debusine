@@ -90,7 +90,7 @@ class DebusineHttpClient:
         data: Optional[dict],
         *,
         expected_statuses: Optional[list[int]] = None,
-    ) -> ClientModel:
+    ) -> Optional[ClientModel]:
         """
         Make an HTTP PUT request to path.
 

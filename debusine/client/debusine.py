@@ -362,7 +362,7 @@ class Debusine:
         *,
         command: str,
         working_directory: Path,
-        last_completed_at: Optional[datetime.datetime],
+        last_completed_at: Optional[Path],
         msg_content,
     ):
         on_work_request_completed = OnWorkRequestCompleted.parse_obj(
