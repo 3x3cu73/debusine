@@ -13,10 +13,10 @@ combines:
 
 * an arbitrary set of files
 * arbitrary key-value data (stored as a JSON-encoded dictionary)
-* a type
+* a category
 
-The type is just a string identifier used to recognize artifacts sharing
-the same structure. You can create and use types as you see fit but we
+The category is just a string identifier used to recognize artifacts sharing
+the same structure. You can create and use categories as you see fit but we
 have defined a basic :ref:`ontology <artifacts>` suited for the case of a
 Debian-based distribution.
 
