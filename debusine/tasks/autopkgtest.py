@@ -151,7 +151,7 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
     ARTIFACT_DIR = "artifact-dir"
     SUMMARY_FILE = "artifact-dir/summary"
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize object."""
         super().__init__()
 

@@ -108,7 +108,7 @@ class DebusineHttpClient:
     def _method(self, method: str) -> Callable:
         if not self._session:
             raise AssertionError("self._session not set")
-        method_to_func = {
+        method_to_func: dict[str, Callable] = {
             'GET': self._session.get,
             'POST': self._session.post,
             'PUT': self._session.put,

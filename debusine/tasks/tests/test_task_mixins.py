@@ -296,7 +296,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
     stdout_output = "Something written to stdout"
     stderr_output = "Something written to stderr"
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test object."""
         self.temp_directory = self.create_temporary_directory()
         self.task: Optional[Task] = None

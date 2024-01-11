@@ -11,7 +11,7 @@
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Optional
+from typing import Any, Optional
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
@@ -103,7 +103,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         ],
     }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialise configuration of the server."""
         super().__init__(*args, **kwargs)
 

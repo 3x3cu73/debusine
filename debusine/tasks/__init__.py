@@ -17,6 +17,7 @@ Debusine tasks such as sbuild become available
 """
 
 import sys
+from typing import cast
 
 from debusine.tasks._task import Task, TaskConfigError
 
@@ -31,7 +32,7 @@ from debusine.tasks.piuparts import Piuparts  # noqa: F401
 from debusine.tasks.sbuild import Sbuild  # noqa: F401, I202
 
 # Import the documentation from where the code lives
-__doc__ = sys.modules[Task.__module__].__doc__
+__doc__ = cast(str, sys.modules[Task.__module__].__doc__)
 
 __all__ = [
     'Task',

@@ -20,7 +20,7 @@ import tarfile
 import textwrap
 import urllib
 from pathlib import Path
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
@@ -128,7 +128,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             ),
         )
 
-        work_request_fields = {
+        work_request_fields: dict[str, Any] = {
             "task_name": "sbuild",
             "task_data": {},
             "workspace": workspace,

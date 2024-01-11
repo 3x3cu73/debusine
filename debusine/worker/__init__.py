@@ -10,12 +10,13 @@
 """Debusine worker."""
 
 import sys
+from typing import cast
 
 from debusine.worker._worker import Worker
 
 
 # Import the documentation from where the code lives
-__doc__ = sys.modules[Worker.__module__].__doc__
+__doc__ = cast(str, sys.modules[Worker.__module__].__doc__)
 
 __all__ = [
     'Worker',

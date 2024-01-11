@@ -11,7 +11,7 @@
 import copy
 import hashlib
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from unittest import TestCase
 
 import jsonschema
@@ -110,7 +110,7 @@ class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         keyring_sha256sum: Optional[str] = None,
     ):
         """Create a basic repository, validates and return it."""
-        repository = {
+        repository: dict[str, Any] = {
             "types": ["deb"],
             "mirror": "https://example.com",
             "suite": "bullseye",

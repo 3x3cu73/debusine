@@ -118,7 +118,7 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
 
     CAPTURE_OUTPUT_FILENAME = "lintian.txt"
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize object."""
         super().__init__()
 
