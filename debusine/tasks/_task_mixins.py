@@ -295,11 +295,10 @@ class TaskRunCommandMixin:
                     out_file=out_file,
                 )
             finally:
-                file_names = [
+                file_names = "\n".join(
                     str(file.relative_to(working_directory))
                     for file in sorted(working_directory.rglob("*"))
-                ]
-                file_names = "\n".join(file_names)
+                )
 
                 self._write_utf8(cmd_log, "\nFiles in working directory:")
                 self._write_utf8(cmd_log, file_names)

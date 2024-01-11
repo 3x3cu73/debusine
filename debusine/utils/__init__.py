@@ -157,5 +157,5 @@ def find_file_suffixes(
         return None
     else:
         found_files.sort()
-        found_files = list(map(str, found_files))
-        raise RuntimeError(f"More than one {endswith} file: {found_files}")
+        found_paths = [str(f) for f in found_files]
+        raise RuntimeError(f"More than one {endswith} file: {found_paths}")
