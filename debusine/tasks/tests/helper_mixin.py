@@ -16,8 +16,17 @@ from typing import Any, Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse, FileResponse
+from debusine.client.models import (
+    ArtifactResponse,
+    FileResponse,
+    FilesResponseType,
+)
 
 
 class TaskHelperMixin:
@@ -92,16 +101,23 @@ class TaskHelperMixin:
                 "filename": "system.tar.xz",
                 "vendor": "debian",
             },
-            download_tar_gz_url="https://example.com/download-42/",
-            files={
-                "system.tar.xz": FileResponse(
-                    size=4001,
-                    checksums={
-                        "sha256": "abc123",
-                    },
-                    type="file",
-                    url="https://example.com/download-system.tar.xz",
-                ),
-            },
+            download_tar_gz_url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://example.com/download-42/"
+            ),
+            files=FilesResponseType(
+                {
+                    "system.tar.xz": FileResponse(
+                        size=4001,
+                        checksums={
+                            "sha256": "abc123",
+                        },
+                        type="file",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl,
+                            "https://example.com/download-system.tar.xz",
+                        ),
+                    ),
+                }
+            ),
             files_to_upload=[],
         )
