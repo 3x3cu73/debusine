@@ -361,6 +361,51 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"timeout": "something"})
 
+    def test_analyze_worker(self):
+        """Test the analyze_worker() method."""
+        self.mock_is_command_available({"autopkgtest": True})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["autopkgtest:available"], True)
+
+    def test_analyze_worker_autopkgtest_not_available(self):
+        """analyze_worker() handles autopkgtest not being available."""
+        self.mock_is_command_available({"autopkgtest": False})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["autopkgtest:available"], False)
+
+    def test_can_run_on(self):
+        """can_run_on returns True if unshare and autopkgtest are available."""
+        self.assertTrue(
+            self.task.can_run_on(
+                {
+                    "executor:unshare:available": True,
+                    "autopkgtest:available": True,
+                }
+            )
+        )
+
+    def test_can_run_on_unshare_not_available(self):
+        """can_run_on returns False if unshare is not available."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "executor:unshare:available": False,
+                    "autopkgtest:available": True,
+                }
+            )
+        )
+
+    def test_can_run_on_autopkgtest_not_available(self):
+        """can_run_on returns False if autopkgtest is not available."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "executor:unshare:available": True,
+                    "autopkgtest:available": False,
+                }
+            )
+        )
+
     def test_cmdline_minimum_options(self):
         """Command line has the minimum options."""
         self.mock_executor()

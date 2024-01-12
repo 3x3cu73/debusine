@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Any, Optional, Type, Union
+from unittest import mock
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
@@ -425,6 +426,20 @@ class _BaseTestHelpersMixin:
                 else:
                     output.append(f" {hasher.hexdigest()} {size} {filename}")
         return "\n".join(output)
+
+    def mock_is_command_available(self, commands: dict[str, bool]) -> None:
+        """
+        Configure a fake is_command_available.
+
+        It responds by looking up the requested command in the given
+        `commands` dictionary.
+        """
+        patcher = mock.patch(
+            "debusine.utils.is_command_available",
+            side_effect=lambda cmd: commands.get(cmd, False),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

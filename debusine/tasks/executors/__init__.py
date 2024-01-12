@@ -16,6 +16,7 @@ Provides containment for tasks using a variety of backends.
 from debusine.tasks.executors.base import (  # noqa: F401
     ExecutorInterface,
     InstanceInterface,
+    analyze_worker_all_executors,
     executor,
 )
 from debusine.tasks.executors.unshare import (  # noqa: F401

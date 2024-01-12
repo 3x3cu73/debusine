@@ -106,9 +106,13 @@ class Sbuild(
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
-        self._update_chroots_list()
-        chroots_key = self.prefix_with_task_name("chroots")
-        metadata[chroots_key] = self.chroots.copy()
+        available_key = self.prefix_with_task_name("available")
+        metadata[available_key] = debusine.utils.is_command_available("sbuild")
+
+        if debusine.utils.is_command_available("schroot"):
+            self._update_chroots_list()
+            chroots_key = self.prefix_with_task_name("chroots")
+            metadata[chroots_key] = self.chroots.copy()
 
         host_arch_key = self.prefix_with_task_name("host_architecture")
         metadata[host_arch_key] = self._call_dpkg_architecture()
@@ -118,6 +122,10 @@ class Sbuild(
     def can_run_on(self, worker_metadata: dict) -> bool:
         """Check the specified worker can run the requested task."""
         if not super().can_run_on(worker_metadata):
+            return False
+
+        available_key = self.prefix_with_task_name("available")
+        if not worker_metadata.get(available_key, False):
             return False
 
         chroot_key = self.prefix_with_task_name("chroots")

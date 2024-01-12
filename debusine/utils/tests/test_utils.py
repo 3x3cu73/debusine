@@ -11,7 +11,7 @@
 
 import hashlib
 from pathlib import Path
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from debian import deb822
 
@@ -21,6 +21,7 @@ from debusine.utils import (
     calculate_hash,
     find_file_suffixes,
     find_files_suffixes,
+    is_command_available,
     parse_content_range_header,
     parse_range_header,
     read_dsc,
@@ -236,3 +237,21 @@ class UtilsTests(TestHelpersMixin, TestCase):
             find_file_suffixes(temporary_directory, [".build"]),
             log_file,
         )
+
+    def patch_shutil_which(self, available: bool) -> None:
+        """Patch shutil.which to respond either positively or negatively."""
+        patcher = mock.patch(
+            "shutil.which", return_value="/usr/bin/test" if available else None
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_is_command_available_yes(self):
+        """is_command_available returns True if the command exists."""
+        self.patch_shutil_which(True)
+        self.assertTrue(is_command_available("test"))
+
+    def test_is_command_available_no(self):
+        """is_command_available returns False if the command does not exist."""
+        self.patch_shutil_which(False)
+        self.assertFalse(is_command_available("test"))

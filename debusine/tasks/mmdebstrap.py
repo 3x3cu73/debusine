@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
+from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.tasks._task_mixins import (
     FetchExecUploadMixin,
@@ -66,6 +67,20 @@ class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
                 "standard",
             ]
         )
+
+    def analyze_worker(self):
+        """Report metadata for this task on this worker."""
+        metadata = super().analyze_worker()
+
+        available_key = self.prefix_with_task_name("available")
+        metadata[available_key] = utils.is_command_available("mmdebstrap")
+
+        return metadata
+
+    def can_run_on(self, worker_metadata: dict) -> bool:
+        """Check if the specified worker can run the task."""
+        available_key = self.prefix_with_task_name("available")
+        return worker_metadata.get(available_key, False)
 
     def configure(self, task_data):
         """Handle MmDebstrap configuration."""

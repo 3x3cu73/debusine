@@ -161,6 +161,31 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         self._parsed: Optional[ParsedSummaryFile] = None
         self._autopkgtest_targets: list[Path] = []
 
+    @property
+    def backend(self) -> str:
+        """Return the backend name to use."""
+        backend = self.data["backend"]
+        if backend == "auto":
+            backend = self.DEFAULT_BACKEND
+        return backend
+
+    def analyze_worker(self):
+        """Report metadata for this task on this worker."""
+        metadata = super().analyze_worker()
+
+        available_key = self.prefix_with_task_name("available")
+        metadata[available_key] = utils.is_command_available("autopkgtest")
+
+        return metadata
+
+    def can_run_on(self, worker_metadata: dict) -> bool:
+        """Check if the specified worker can run the task."""
+        executor_available_key = f"executor:{self.backend}:available"
+        available_key = self.prefix_with_task_name("available")
+        return worker_metadata.get(
+            executor_available_key, False
+        ) and worker_metadata.get(available_key, False)
+
     def configure(self, task_data):
         """Handle autopkgtest-specific configuration."""
         super().configure(task_data)
@@ -339,11 +364,8 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         return True
 
     def _prepare_executor(self):
-        backend = self.data["backend"]
-        if backend == "auto":
-            backend = self.DEFAULT_BACKEND
         self.executor = executor(
-            self.debusine, backend, self.data["environment_id"]
+            self.debusine, self.backend, self.data["environment_id"]
         )
         self.executor.download_image()
 
