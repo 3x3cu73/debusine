@@ -26,6 +26,8 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    NonNegativeInt,
+    StrMaxLength255,
 )
 
 
@@ -107,9 +109,11 @@ class TaskHelperMixin:
             files=FilesResponseType(
                 {
                     "system.tar.xz": FileResponse(
-                        size=4001,
+                        size=pydantic.parse_obj_as(NonNegativeInt, 4001),
                         checksums={
-                            "sha256": "abc123",
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            ),
                         },
                         type="file",
                         url=pydantic.parse_obj_as(
