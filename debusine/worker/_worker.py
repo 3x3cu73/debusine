@@ -48,6 +48,7 @@ import secrets
 import signal
 import socket
 from concurrent.futures import Future, ThreadPoolExecutor
+from threading import Lock
 from typing import Optional
 
 import aiohttp
@@ -120,6 +121,9 @@ class Worker:
 
         # Running task
         self._task_running: Optional[Task] = None
+
+        # Lock to protect from concurrent work request execution
+        self._task_lock: Lock = Lock()
 
     @functools.cached_property
     def _debusine(self):
@@ -246,7 +250,7 @@ class Worker:
             return False
 
     @staticmethod
-    async def _tenacity_sleep(delay):
+    async def _asyncio_sleep(delay):
         await asyncio.sleep(delay)
 
     async def connect(self):
@@ -266,7 +270,7 @@ class Worker:
         worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
 
         @tenacity.retry(
-            sleep=self._tenacity_sleep,
+            sleep=self._asyncio_sleep,
             wait=tenacity.wait_random(min=1, max=6),
             before=self._log_trying_to_reconnect,
             retry=tenacity.retry_if_exception_type(
@@ -334,11 +338,26 @@ class Worker:
         raise SystemExit(3)
 
     async def _request_and_execute_work_request(self):
+        # Grab the task lock to make sure that the previous work request
+        # completed fully. We can be notified before the end because the
+        # server notifies via websocket while we are still wrapping up
+        # the task execution.
+        retries = 0
+        while not self._task_lock.acquire(blocking=False):
+            await self._asyncio_sleep(1)
+            retries += 1
+            if retries >= 60:
+                logging.error(
+                    "Worker is busy and can't execute a new work request"
+                )
+                return
+
         work_request = await self._request_work_request()
         if work_request:
             await self._execute_work_request_and_submit_result(work_request)
         else:
             logging.debug('No work request available')
+            self._task_lock.release()
 
     async def _process_message(self, msg):
         """
@@ -349,13 +368,7 @@ class Worker:
         """
 
         async def work_request_available(msg_content: dict):  # noqa: U100
-            if self._task_exec_future:
-                logging.info(
-                    "Work request available but ignored: "
-                    "currently running a Task"
-                )
-            else:
-                await self._request_and_execute_work_request()
+            await self._request_and_execute_work_request()
 
         return await Debusine.process_async_message(
             msg,
@@ -441,6 +454,7 @@ class Worker:
             self._debusine.work_request_completed_update(
                 work_request.id, "error"
             )
+            self._reset_state()
             return
 
         self._task_name = self._task_running.name
@@ -456,13 +470,14 @@ class Worker:
             )
         )
 
-        self._task_exec_future.add_done_callback(
-            self._task_exec_future_finished
-        )
-
-    def _task_exec_future_finished(self, task_exec_future):  # noqa: U100
+    def _reset_state(self) -> None:
+        """Reset worker to a clean state, ready for the next work request."""
         self._task_exec_future = None
         self._task_running = None
+        if self._task_lock.locked():
+            # Release the task lock to allow the worker to process the next
+            # work request
+            self._task_lock.release()
 
     def _send_task_result(self, work_request_id: int, task_exec_future) -> None:
         """
@@ -477,21 +492,26 @@ class Worker:
         # Worker._task_exec_future_finished.
         assert self._task_running is not None
 
-        if self._task_running.aborted:
-            logging.info("Task: %s has been aborted", self._task_name)
-            # No need to notify debusine-server
-            return
-        elif task_exec_future.exception():
-            logging.error(  # noqa: G200
-                'Task: %s Error execute: %s',
-                self._task_name,
-                task_exec_future.exception(),
-            )
-            result = 'error'
-        else:
-            result = 'success' if task_exec_future.result() else 'failure'
+        try:
+            if self._task_running.aborted:
+                logging.info("Task: %s has been aborted", self._task_name)
+                # No need to notify debusine-server
+                return
+            elif task_exec_future.exception():
+                logging.error(  # noqa: G200
+                    'Task: %s Error execute: %s',
+                    self._task_name,
+                    task_exec_future.exception(),
+                )
+                result = 'error'
+            else:
+                result = 'success' if task_exec_future.result() else 'failure'
 
-        self._debusine.work_request_completed_update(work_request_id, result)
+            self._debusine.work_request_completed_update(
+                work_request_id, result
+            )
+        finally:
+            self._reset_state()
 
     @staticmethod
     def log_forced_exit(signum):
