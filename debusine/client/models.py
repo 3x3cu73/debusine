@@ -81,18 +81,35 @@ class OnWorkRequestCompleted(StrictBaseModel):
     result: str
 
 
+# Backport of pydantic.NonNegativeInt from 1.8.
+class NonNegativeInt(pydantic.ConstrainedInt):
+    """A non-negative integer."""
+
+    ge = 0
+
+
+# With pydantic >= 2.1.0, use Annotated[str,
+# pydantic.StringConstraints(max_length=255)] instead.  Unfortunately there
+# doesn't seem to be a less ugly way to write this with earlier versions of
+# pydantic that mypy is happy with.
+class StrMaxLength255(pydantic.ConstrainedStr):
+    """A string with a maximum length of 255 characters."""
+
+    max_length = 255
+
+
 class FileRequest(StrictBaseModel):
     """Declare a FileRequest: client sends it to the server."""
 
-    size: pydantic.conint(ge=0)  # newer Pydantic has NonNegativeInt constraint
-    checksums: dict[str, pydantic.constr(max_length=255)]
+    size: NonNegativeInt
+    checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
 
     @staticmethod
     def create_from(path: Path) -> "FileRequest":
         """Return a FileRequest for the file path."""
         return FileRequest(
-            size=path.stat().st_size,
+            size=pydantic.parse_obj_as(NonNegativeInt, path.stat().st_size),
             checksums={"sha256": calculate_hash(path, "sha256").hex()},
             type="file",
         )
@@ -101,8 +118,8 @@ class FileRequest(StrictBaseModel):
 class FileResponse(StrictBaseModel):
     """Declare a FileResponse: server sends it to the client."""
 
-    size: pydantic.conint(ge=0)  # newer Pydantic has NonNegativeInt constraint
-    checksums: dict[str, pydantic.constr(max_length=255)]
+    size: NonNegativeInt
+    checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
     url: pydantic.AnyUrl
 

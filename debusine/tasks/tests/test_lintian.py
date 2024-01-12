@@ -27,7 +27,9 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    NonNegativeInt,
     RemoteArtifact,
+    StrMaxLength255,
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.lintian import Lintian, PackageType
@@ -1080,8 +1082,12 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
             file_in_artifact = self.create_temporary_file()
             file_model = FileResponse(
-                size=file_in_artifact.stat().st_size,
-                checksums={"sha256": "not-used"},
+                size=pydantic.parse_obj_as(
+                    NonNegativeInt, file_in_artifact.stat().st_size
+                ),
+                checksums={
+                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "not-used")
+                },
                 type="file",
                 url=pydantic.parse_obj_as(pydantic.AnyUrl, "https://not-used"),
             )
