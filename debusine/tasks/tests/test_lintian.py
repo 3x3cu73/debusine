@@ -673,9 +673,25 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task._lintian_targets = [self.create_temporary_file()]
         self.assertIn(f"--suppress-tags={','.join(tags)}", self.task._cmdline())
 
+    def test_analyze_worker(self):
+        """Test the analyze_worker() method."""
+        self.mock_is_command_available({"lintian": True})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["lintian:available"], True)
+
+    def test_analyze_worker_lintian_not_available(self):
+        """analyze_worker() handles lintian not being available."""
+        self.mock_is_command_available({"lintian": False})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["lintian:available"], False)
+
     def test_can_run_on(self):
-        """Return True - pending implementation."""
-        self.assertTrue(self.task.can_run_on({}))
+        """can_run_on returns True if lintian is available."""
+        self.assertTrue(self.task.can_run_on({"lintian:available": True}))
+
+    def test_can_run_on_missing_tool(self):
+        """can_run_on returns False if lintian is not available."""
+        self.assertFalse(self.task.can_run_on({"lintian:available": False}))
 
     def test_configure_for_execution_set_lintian_target(self):
         """One .dsc file: self.task._lintian_targets set to it."""

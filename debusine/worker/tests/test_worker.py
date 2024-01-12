@@ -406,17 +406,26 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_process_message_dynamic_metadata_request(self):
         """Worker receives a request to send the dynamic metadata."""
+        executors_metadata = {"executor:unshare:available": True}
         tasks_metadata = {
-            'sbuild:version': 1,
-            'sbuild:chroots': 'chroot:unstable-amd64-sbuild',
+            "sbuild:version": 1,
+            "sbuild:available": True,
+            "sbuild:chroots": 'chroot:unstable-amd64-sbuild',
         }
 
-        patcher = mock.patch(
+        analyze_executors_patcher = mock.patch(
+            "debusine.worker._worker.analyze_worker_all_executors",
+            autospec=True,
+        )
+        mocked_analyze_executors = analyze_executors_patcher.start()
+        mocked_analyze_executors.return_value = executors_metadata
+
+        analyze_tasks_patcher = mock.patch(
             'debusine.tasks.Task.analyze_worker_all_tasks', autospec=True
         )
-        mocked_function = patcher.start()
-        mocked_function.return_value = tasks_metadata
-        self.addCleanup(patcher.stop)
+        mocked_analyze_tasks = analyze_tasks_patcher.start()
+        mocked_analyze_tasks.return_value = tasks_metadata
+        self.addCleanup(analyze_tasks_patcher.stop)
 
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -430,7 +439,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         await self.worker.connect()
 
         # The server sends a 'request_dynamic_metadata' and the worker
-        # sends the Worker._system_metadata() and Task.analyze_worker_all_tasks
+        # sends Worker._system_metadata(), analyze_worker_all_executors, and
+        # Task.analyze_worker_all_tasks
 
         self.assertEqual(
             self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
@@ -438,10 +448,15 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(self.server_latest_request.is_authenticated)
 
-        # Worker sent Worker._system_metadata() and tasks_metadata
+        # Worker sent Worker._system_metadata(), executors_metadata, and
+        # tasks_metadata
         self.assertEqual(
             self.server_latest_request.json_content,
-            {**Worker._system_metadata(), **tasks_metadata},
+            {
+                **Worker._system_metadata(),
+                **executors_metadata,
+                **tasks_metadata,
+            },
         )
 
     def assert_request_done_times(self, method, path, times):

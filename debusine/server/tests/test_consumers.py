@@ -90,6 +90,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
             {
                 "cpu_cores": 4,
                 "sbuild:version": 1,
+                "sbuild:available": True,
                 "sbuild:chroots": "bullseye-amd64",
             }
         )

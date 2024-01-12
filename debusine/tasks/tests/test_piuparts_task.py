@@ -39,6 +39,26 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {"artifact_id": 1}})
 
+    def test_analyze_worker(self):
+        """Test the analyze_worker() method."""
+        self.mock_is_command_available({"/usr/sbin/piuparts": True})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["piuparts:available"], True)
+
+    def test_analyze_worker_piuparts_not_available(self):
+        """analyze_worker() handles piuparts not being available."""
+        self.mock_is_command_available({"/usr/sbin/piuparts": False})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["piuparts:available"], False)
+
+    def test_can_run_on(self):
+        """can_run_on returns True if piuparts is available."""
+        self.assertTrue(self.task.can_run_on({"piuparts:available": True}))
+
+    def test_can_run_on_missing_tool(self):
+        """can_run_on returns False if piuparts is not available."""
+        self.assertFalse(self.task.can_run_on({"piuparts:available": False}))
+
     def test_configure_for_execution_from_artifact_id_error_no_debs(self):
         """configure_for_execution() no .deb-s: return False."""
         download_directory = self.create_temporary_directory()

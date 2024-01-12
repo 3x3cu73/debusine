@@ -60,6 +60,23 @@ class Piuparts(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         # *.deb paths. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
 
+    def analyze_worker(self):
+        """Report metadata for this task on this worker."""
+        metadata = super().analyze_worker()
+
+        available_key = self.prefix_with_task_name("available")
+        # Don't assume /usr/sbin is on $PATH.
+        metadata[available_key] = debusine.utils.is_command_available(
+            "/usr/sbin/piuparts"
+        )
+
+        return metadata
+
+    def can_run_on(self, worker_metadata: dict) -> bool:
+        """Check if the specified worker can run the task."""
+        available_key = self.prefix_with_task_name("available")
+        return worker_metadata.get(available_key, False)
+
     def fetch_input(self, destination: Path) -> bool:
         # FetchBuildUploadMixin method
         """Populate work directory with user-specified binary artifact(s)."""

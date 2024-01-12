@@ -442,12 +442,22 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
 
         return True
 
+    def analyze_worker(self):
+        """Report metadata for this task on this worker."""
+        metadata = super().analyze_worker()
+
+        available_key = self.prefix_with_task_name("available")
+        metadata[available_key] = utils.is_command_available("lintian")
+
+        return metadata
+
     def can_run_on(self, worker_metadata: dict) -> bool:  # noqa: U100
         """Check the specified worker can run the requested task."""
         # TODO: which workers can run it? Check chroots with schroot --list?
         # Last discussed (IIRC): use the sbuild chroots for
         # testing/unstable/stable?
-        return True
+        available_key = self.prefix_with_task_name("available")
+        return worker_metadata.get(available_key, False)
 
     def configure_for_execution(self, download_directory: Path) -> bool:
         """

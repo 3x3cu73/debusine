@@ -11,6 +11,7 @@
 
 import hashlib
 import re
+import shutil
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -159,3 +160,14 @@ def find_file_suffixes(
         found_files.sort()
         found_paths = [str(f) for f in found_files]
         raise RuntimeError(f"More than one {endswith} file: {found_paths}")
+
+
+def is_command_available(cmd: str) -> bool:
+    """
+    Check whether cmd is available on $PATH.
+
+    :param cmd: command name to check, passed to shutil.which.  (This may be
+      a full path name, in which case shutil.which simply checks whether an
+      executable exists at that path.)
+    """
+    return shutil.which(cmd) is not None

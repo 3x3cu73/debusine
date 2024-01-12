@@ -64,6 +64,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
 from debusine.tasks import Task, TaskConfigError
+from debusine.tasks.executors import analyze_worker_all_executors
 from debusine.worker import system_information
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
@@ -405,6 +406,7 @@ class Worker:
 
         metadata = {}
         metadata.update(self._system_metadata())
+        metadata.update(analyze_worker_all_executors())
         metadata.update(Task.analyze_worker_all_tasks())
 
         response = await self._async_http_client.put(

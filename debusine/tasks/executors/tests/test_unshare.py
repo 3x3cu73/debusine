@@ -17,9 +17,10 @@ from debusine.client.debusine import Debusine
 from debusine.tasks.executors.base import executor
 from debusine.tasks.executors.unshare import UnshareExecutor
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.test import TestHelpersMixin
 
 
-class UnshareExecutorTests(TaskHelperMixin, TestCase):
+class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     """Unit tests for UnshareExecutor."""
 
     def setUp(self):
@@ -30,6 +31,16 @@ class UnshareExecutorTests(TaskHelperMixin, TestCase):
     def test_backend_name(self):
         """Test that the backend_name attribute was set."""
         self.assertEqual(UnshareExecutor.backend_name, "unshare")
+
+    def test_available(self):
+        """Test that available() returns True if unshare is available."""
+        self.mock_is_command_available({"unshare": True})
+        self.assertTrue(UnshareExecutor.available())
+
+    def test_available_no_unshare(self):
+        """Test that available() returns False if unshare is not available."""
+        self.mock_is_command_available({"unshare": False})
+        self.assertFalse(UnshareExecutor.available())
 
     def test_instantiation_fetches_artifact(self):
         """Test that instantiating UnshareExecutor fetches the artifact."""

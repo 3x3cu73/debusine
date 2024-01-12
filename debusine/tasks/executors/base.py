@@ -12,6 +12,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePath
 from subprocess import CompletedProcess
+from typing import Any
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
@@ -43,6 +44,11 @@ class ExecutorInterface(ABC):
         :param system_image_id: An artifact id pointing to the system tarball
             or disk image to use (as appropriate for each technology)
         """
+
+    @classmethod
+    @abstractmethod
+    def available(cls) -> bool:
+        """Determine whether this executor is available for operation."""
 
     @abstractmethod
     def download_image(self) -> str:
@@ -112,3 +118,21 @@ def executor(
         )
 
     return _backends[backend](debusine_api, environment_id)
+
+
+def analyze_worker_all_executors() -> dict[str, Any]:
+    """
+    Return dictionary with metadata for each executor backend.
+
+    This method is called on the worker to collect information about the
+    worker. The information is stored as a set of key-value pairs in a
+    dictionary.
+
+    That information is then reused on the scheduler to be fed to
+    :py:meth:`debusine.tasks.Task.can_run_on` and determine if a task is
+    suitable to be executed on the worker.
+    """
+    return {
+        f"executor:{backend}:available": executor_class.available()
+        for backend, executor_class in _backends.items()
+    }

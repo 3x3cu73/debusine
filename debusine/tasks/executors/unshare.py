@@ -13,6 +13,7 @@ from pathlib import Path, PurePath
 from subprocess import CompletedProcess
 from typing import Optional
 
+from debusine import utils
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import ExecutorInterface, InstanceInterface
@@ -39,6 +40,11 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         """
         self._image_cache = ImageCache(debusine_api)
         self.system_image = self._image_cache.image_artifact(system_image_id)
+
+    @classmethod
+    def available(cls) -> bool:
+        """Determine whether this executor is available for operation."""
+        return utils.is_command_available("unshare")
 
     def download_image(self) -> str:
         """

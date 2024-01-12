@@ -59,8 +59,9 @@ class HelperMixin:
         )
 
         worker.dynamic_metadata = {
-            'sbuild:version': Sbuild.TASK_VERSION,
-            'sbuild:chroots': [sbuild_chroots],
+            "sbuild:version": Sbuild.TASK_VERSION,
+            "sbuild:available": True,
+            "sbuild:chroots": [sbuild_chroots],
         }
 
         worker.mark_connected()

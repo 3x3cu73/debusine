@@ -80,6 +80,26 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             self.task.data["bootstrap_options"]["use_signed_by"], True
         )
 
+    def test_analyze_worker(self):
+        """Test the analyze_worker() method."""
+        self.mock_is_command_available({"mmdebstrap": True})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["mmdebstrap:available"], True)
+
+    def test_analyze_worker_mmdebstrap_not_available(self):
+        """analyze_worker() handles mmdebstrap not being available."""
+        self.mock_is_command_available({"mmdebstrap": False})
+        metadata = self.task.analyze_worker()
+        self.assertEqual(metadata["mmdebstrap:available"], False)
+
+    def test_can_run_on(self):
+        """can_run_on returns True if mmdebstrap is available."""
+        self.assertTrue(self.task.can_run_on({"mmdebstrap:available": True}))
+
+    def test_can_run_on_missing_tool(self):
+        """can_run_on returns False if mmdebstrap is not available."""
+        self.assertFalse(self.task.can_run_on({"mmdebstrap:available": False}))
+
     def test_cmdline_add_keyrings(self):
         """Command line has the keyring files."""
         self.task._host_sources_file = Path("/somewhere/some-file.sources")

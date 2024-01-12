@@ -551,18 +551,45 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""
+        self.mock_is_command_available({"sbuild": True, "schroot": True})
         self.schroot_list_mock.return_value = "chroot:jessie-arm64-sbuild"
         self.dpkg_architecture_mock.return_value = "mipsel"
 
         metadata = self.task.analyze_worker()
 
+        self.assertEqual(metadata["sbuild:available"], True)
         self.assertEqual(metadata["sbuild:chroots"], ["jessie-arm64"])
+        self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
+
+    def test_analyze_worker_sbuild_not_available(self):
+        """analyze_worker() handles sbuild not being available."""
+        self.mock_is_command_available({"sbuild": False, "schroot": True})
+        self.schroot_list_mock.return_value = "chroot:jessie-arm64-sbuild"
+        self.dpkg_architecture_mock.return_value = "mipsel"
+
+        metadata = self.task.analyze_worker()
+
+        self.assertEqual(metadata["sbuild:available"], False)
+        self.assertEqual(metadata["sbuild:chroots"], ["jessie-arm64"])
+        self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
+
+    def test_analyze_worker_schroot_not_available(self):
+        """analyze_worker() handles schroot not being available."""
+        self.mock_is_command_available({"sbuild": True, "schroot": False})
+        self.schroot_list_mock.return_value = "chroot:jessie-arm64-sbuild"
+        self.dpkg_architecture_mock.return_value = "mipsel"
+
+        metadata = self.task.analyze_worker()
+
+        self.assertEqual(metadata["sbuild:available"], True)
+        self.assertNotIn("sbuild:chroots", metadata)
         self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
     def worker_metadata(self):
         """Return worker_metadata with sbuild:version=self.task.TASK_VERSION."""
         return {
             "sbuild:version": self.task.TASK_VERSION,
+            "sbuild:available": True,
             "sbuild:chroots": ["bullseye-amd64"],
             "sbuild:host_architecture": "amd64",
         }
@@ -582,6 +609,14 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
+    def test_can_run_on_sbuild_not_available(self):
+        """can_run_on returns False if sbuild is not available."""
+        worker_metadata = self.worker_metadata()
+        worker_metadata["sbuild:available"] = False
+        self.configure_task()
+
+        self.assertFalse(self.task.can_run_on(worker_metadata))
+
     def test_can_run_chroot_not_available(self):
         """Ensure can_run_on returns False when needed chroot is not there."""
         worker_metadata = self.worker_metadata()
@@ -592,9 +627,11 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_can_run_missing_distribution(self):
         """can_run_on returns False if sbuild:chroots is not in the metadata."""
+        worker_metadata = self.worker_metadata()
+        del worker_metadata["sbuild:chroots"]
         self.configure_task()
 
-        self.assertFalse(self.task.can_run_on({"sbuild:version": 1}))
+        self.assertFalse(self.task.can_run_on(worker_metadata))
 
     def test_upload_artifacts_no_deb_files(self):
         """upload_artifacts() does not try to upload deb files."""
