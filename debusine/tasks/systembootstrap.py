@@ -49,6 +49,7 @@ class SystemBootstrap(abc.ABC, Task):
             },
             "bootstrap_repositories": {
                 "type": "array",
+                "minItems": 1,
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
