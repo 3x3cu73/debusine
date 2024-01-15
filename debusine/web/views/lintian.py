@@ -143,8 +143,6 @@ class LintianView(WorkRequestPlugin):
         Return the URL path for the lintian.txt file.
 
         The path is for any of the lintian.txt found in artifacts.
-
-        :raises ValueError: if no lintian.txt can be found in artifacts.
         """
         for artifact in artifacts:
             for file_in_artifact in artifact.fileinartifact_set.order_by("id"):
@@ -157,7 +155,7 @@ class LintianView(WorkRequestPlugin):
                         + Lintian.CAPTURE_OUTPUT_FILENAME
                     )
 
-        raise ValueError(f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts")
+        return None
 
     @classmethod
     def _count_by_severity(cls, artifacts) -> dict[str, int]:

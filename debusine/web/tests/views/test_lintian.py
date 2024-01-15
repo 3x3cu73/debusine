@@ -18,7 +18,6 @@ from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
-from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
 
@@ -462,17 +461,22 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.assertNotContains(response, "Binary artifact", html=True)
 
     def test_find_lintian_txt_url_path_no_artifacts(self):
-        """_find_lintian_txt_url_path() with no artifacts: raise ValueError."""
-        with self.assertRaises(
-            ValueError, msg=f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts"
-        ):
-            LintianView._find_lintian_txt_url_path([])
+        """_find_lintian_txt_url_path() with no artifacts: return None."""
+        self.assertIsNone(LintianView._find_lintian_txt_url_path([]))
 
     def test_find_lintian_txt_url_path_artifact_no_files(self):
-        """_find_lintian_txt_url_path(), artifact no files: raise ValueError."""
+        """_find_lintian_txt_url_path(), artifact no files: return None."""
         artifact, _ = self.create_artifact()
 
-        with self.assertRaises(
-            ValueError, msg=f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts"
-        ):
-            LintianView._find_lintian_txt_url_path([artifact])
+        self.assertIsNone(LintianView._find_lintian_txt_url_path([artifact]))
+
+    def test_template_output_no_lintian_txt(self):
+        """The view renders OK if no lintian.txt was output."""
+        self.source_artifact.fileinartifact_set.all().delete()
+        self.binary_artifact.fileinartifact_set.all().delete()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertNotContains(response, "Lintian output", html=True)
