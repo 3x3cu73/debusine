@@ -47,7 +47,7 @@ from debusine.test.utils import (
 )
 
 
-class BaseCliTests(TestCase):
+class BaseCliTests(TestHelpersMixin, TestCase):
     """Basic functionality to implement tests for the Cli class."""
 
     def setUp(self):
@@ -177,7 +177,7 @@ class BaseCliTests(TestCase):
         return mocked
 
 
-class CliTests(TestHelpersMixin, BaseCliTests):
+class CliTests(BaseCliTests):
     """Tests for the debusine command line interface generic functionality."""
 
     def test_client_without_parameters(self):
@@ -404,7 +404,7 @@ class CliTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout.count("\n"), 1)
 
 
-class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
+class CliCreateArtifactTests(BaseCliTests):
     """Tests for the Cli functionality related to create artifacts."""
 
     def create_files_to_upload(self):
@@ -845,7 +845,7 @@ class CliCreateArtifactTests(TestHelpersMixin, BaseCliTests):
         )
 
 
-class CliImportDebianArtifactTests(TestHelpersMixin, BaseCliTests):
+class CliImportDebianArtifactTests(BaseCliTests):
     """
     Tests for the debian artifact import CLI.
 
@@ -1400,7 +1400,7 @@ class CliImportDebianArtifactTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout, stdout_expected)
 
 
-class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
+class CliCreateWorkRequestTests(BaseCliTests):
     """Tests for the Cli functionality related to create work requests."""
 
     def patch_work_request_create(self) -> MagicMock:
@@ -1597,7 +1597,7 @@ class CliCreateWorkRequestTests(TestHelpersMixin, BaseCliTests):
                 )
 
 
-class CliWorkRequestListTests(TestHelpersMixin, BaseCliTests):
+class CliWorkRequestListTests(BaseCliTests):
     """Tests for CLI list-work-requests method."""
 
     def setUp(self):
@@ -1655,7 +1655,7 @@ class CliWorkRequestListTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout, expected)
 
 
-class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
+class CliWorkRequestStatusTests(BaseCliTests):
     """Tests for the Cli functionality related to work request status."""
 
     def setUp(self):
@@ -1737,7 +1737,7 @@ class CliWorkRequestStatusTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout, expected)
 
 
-class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
+class CliDownloadArtifact(BaseCliTests):
     """Tests for the Cli functionality related to downloading an artifact."""
 
     def test_download_artifact(self):
@@ -1808,7 +1808,7 @@ class CliDownloadArtifact(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout, "")
 
 
-class CliShowArtifactTests(TestHelpersMixin, BaseCliTests):
+class CliShowArtifactTests(BaseCliTests):
     """Tests for Cli show-artifact."""
 
     def test_show_artifact(self):
@@ -1842,7 +1842,7 @@ class CliShowArtifactTests(TestHelpersMixin, BaseCliTests):
         self.assertEqual(stdout, expected_output)
 
 
-class CliOnWorkRequestTests(TestHelpersMixin, BaseCliTests):
+class CliOnWorkRequestTests(BaseCliTests):
     """Tests for Cli on-work-request-completed."""
 
     def test_command_does_not_exist(self):
