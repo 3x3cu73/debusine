@@ -188,15 +188,18 @@ class LintianView(WorkRequestPlugin):
 
         task_data_input = work_request.task_data["input"]
 
-        source_artifact_id = task_data_input["source_artifact_id"]
+        if "source_artifact_id" in task_data_input:
+            source_artifact_id = task_data_input["source_artifact_id"]
 
-        request_data["source_artifact"] = {
-            "id": source_artifact_id,
-            "files": cls._list_files(source_artifact_id),
-        }
+            request_data["source_artifact"] = {
+                "id": source_artifact_id,
+                "files": cls._list_files(source_artifact_id),
+            }
 
         binary_artifacts = []
-        for binary_artifact_id in task_data_input["binary_artifacts_ids"]:
+        for binary_artifact_id in task_data_input.get(
+            "binary_artifacts_ids", []
+        ):
             binary_artifacts.append(
                 {
                     "id": binary_artifact_id,

@@ -439,6 +439,28 @@ class LintianViewTests(TestHelpersMixin, TestCase):
     def test_template_output_lintian_tag_include_pointer(self):
         """."""
 
+    def test_template_output_no_source_artifact(self):
+        """The view renders OK if there was no source artifact in the input."""
+        del self.work_request.task_data["input"]["source_artifact_id"]
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertNotContains(response, "Source artifact", html=True)
+
+    def test_template_output_no_binary_artifacts(self):
+        """The view renders OK if there was no binary artifact in the input."""
+        del self.work_request.task_data["input"]["binary_artifacts_ids"]
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertNotContains(response, "Binary artifact", html=True)
+
     def test_find_lintian_txt_url_path_no_artifacts(self):
         """_find_lintian_txt_url_path() with no artifacts: raise ValueError."""
         with self.assertRaises(

@@ -14,7 +14,9 @@
 
     <h2>Request</h2>
     <ul>
-        {% include "web/_summary_artifact.html" with description="Source artifact" artifact=request_data.source_artifact only %}
+        {% if request_data.source_artifact %}
+            {% include "web/_summary_artifact.html" with description="Source artifact" artifact=request_data.source_artifact only %}
+        {% endif %}
         {% for binary_artifact in request_data.binary_artifacts %}
             {% include "web/_summary_artifact.html" with description="Binary artifact" artifact=binary_artifact %}
         {% endfor %}
