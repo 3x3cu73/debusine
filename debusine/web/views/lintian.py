@@ -10,7 +10,6 @@
 """View for Lintian work request."""
 import json
 import uuid
-from collections.abc import Iterator
 from typing import Union
 
 from django.urls import reverse
@@ -139,34 +138,6 @@ class LintianView(WorkRequestPlugin):
         return analyses
 
     @staticmethod
-    def _iter_files(artifacts) -> Iterator[str]:
-        """Yield file names from artifacts."""
-        for artifact in artifacts:
-            yield from artifact.data["summary"]["package_filename"].values()
-
-    @classmethod
-    def _find_source_file(cls, artifacts) -> str:
-        """
-        Return source file name (file ending in .dsc) from artifacts.
-
-        :raises ValueError: if no .dsc file is found in artifacts.
-        """
-        for file in cls._iter_files(artifacts):
-            if file.endswith(".dsc"):
-                return file
-
-        raise ValueError("artifacts do not contain a .dsc file")
-
-    @classmethod
-    def _find_binary_files(cls, artifacts) -> list[str]:
-        """Return all file names for .deb / .udeb files in artifacts."""
-        return [
-            file
-            for file in cls._iter_files(artifacts)
-            if file.endswith((".deb", ".udeb"))
-        ]
-
-    @staticmethod
     def _find_lintian_txt_url_path(artifacts) -> str:
         """
         Return the URL path for the lintian.txt file.
@@ -243,15 +214,11 @@ class LintianView(WorkRequestPlugin):
             category=LintianArtifact._category
         ).order_by("id")
 
-        source_package_file = self._find_source_file(artifacts)
-        binary_package_files = self._find_binary_files(artifacts)
         lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
 
         return {
             "request_data": self._get_request_data(work_request),
             "result": work_request.result,
-            "source_package": source_package_file,
-            "binary_packages": sorted(binary_package_files),
             "lintian_txt_path": lintian_txt_path,
             "fail_on_severity": work_request.task_data.get("fail_on_severity"),
             "tags": self._artifacts_to_tags(artifacts),
