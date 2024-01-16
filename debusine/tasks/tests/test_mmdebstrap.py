@@ -160,6 +160,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
             'echo $? > "$1/test_sbin_init"',
             f'--customize-hook=download test_sbin_init {test_sbin_init}',
+            '--customize-hook=rm "$1/test_sbin_init"',
             "--include=hello",
             "",
             "system.tar.xz",
