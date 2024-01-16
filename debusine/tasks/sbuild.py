@@ -235,14 +235,18 @@ class Sbuild(
 
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
-    ) -> RemoteArtifact:
+    ) -> Optional[RemoteArtifact]:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
+        build_log_path = debusine.utils.find_file_suffixes(
+            build_directory, [".build"]
+        )
+        if build_log_path is None:
+            return None
+
         package_build_log = PackageBuildLog.create(
-            source=source,
-            version=version,
-            file=debusine.utils.find_file_suffixes(build_directory, [".build"]),
+            source=source, version=version, file=build_log_path
         )
         return self.debusine.upload_artifact(
             package_build_log,
@@ -250,13 +254,17 @@ class Sbuild(
             work_request=self.work_request,
         )
 
-    def _upload_binary_upload(self, build_directory: Path) -> RemoteArtifact:
+    def _upload_binary_upload(
+        self, build_directory: Path
+    ) -> Optional[RemoteArtifact]:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
         changes_path = debusine.utils.find_file_suffixes(
             build_directory, [".changes"]
         )
+        if changes_path is None:
+            return None
 
         artifact_binary_upload = Upload.create(
             changes_file=changes_path,
@@ -325,8 +333,8 @@ class Sbuild(
 
     def _create_remote_binary_packages_relations(
         self,
-        remote_build_log: RemoteArtifact,
-        remote_binary_upload: RemoteArtifact,
+        remote_build_log: Optional[RemoteArtifact],
+        remote_binary_upload: Optional[RemoteArtifact],
         remote_binary_packages: list[RemoteArtifact],
     ):
         if not self.debusine:
@@ -340,20 +348,22 @@ class Sbuild(
                     "built-using",
                 )
 
-            self.debusine.relation_create(
-                remote_build_log.id, remote_binary_package.id, "relates-to"
-            )
+            if remote_build_log is not None:
+                self.debusine.relation_create(
+                    remote_build_log.id, remote_binary_package.id, "relates-to"
+                )
 
-            self.debusine.relation_create(
-                remote_binary_upload.id,
-                remote_binary_package.id,
-                "extends",
-            )
-            self.debusine.relation_create(
-                remote_binary_upload.id,
-                remote_binary_package.id,
-                "relates-to",
-            )
+            if remote_binary_upload is not None:
+                self.debusine.relation_create(
+                    remote_binary_upload.id,
+                    remote_binary_package.id,
+                    "extends",
+                )
+                self.debusine.relation_create(
+                    remote_binary_upload.id,
+                    remote_binary_package.id,
+                    "relates-to",
+                )
 
     def configure_for_execution(self, download_directory: Path) -> bool:
         """
@@ -388,12 +398,13 @@ class Sbuild(
                 directory, dsc["source"], dsc["version"]
             )
 
-            for source_artifact_id in self._source_artifacts_ids:
-                self.debusine.relation_create(
-                    remote_build_log.id,
-                    source_artifact_id,
-                    "relates-to",
-                )
+            if remote_build_log is not None:
+                for source_artifact_id in self._source_artifacts_ids:
+                    self.debusine.relation_create(
+                        remote_build_log.id,
+                        source_artifact_id,
+                        "relates-to",
+                    )
 
             if execution_success:
                 # Upload the *.deb/*.udeb files (BinaryPackages)

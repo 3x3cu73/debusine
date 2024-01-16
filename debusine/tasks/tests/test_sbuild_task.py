@@ -890,6 +890,49 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         debusine_mock.upload_artifact.assert_not_called()
 
+    def test_upload_artifacts_no_build_log(self):
+        """upload_artifacts() called without an existing build log."""
+        build_directory = self.create_temporary_directory()
+        self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
+        self.write_dsc_example_file(self.task._dsc_file)
+        debusine_mock = self.patch_sbuild_debusine()
+
+        self.task.upload_artifacts(build_directory, execution_success=False)
+
+        debusine_mock.upload_artifact.assert_not_called()
+
+    def test_upload_artifacts_deb_but_no_changes(self):
+        """upload_artifacts() called with a .deb but no .changes file."""
+        build_directory = self.create_temporary_directory()
+        self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
+        self.write_dsc_example_file(self.task._dsc_file)
+        (build_directory / "hello_amd64.deb").write_text("deb")
+        debusine_mock = self.patch_sbuild_debusine()
+        self.task.work_request = 8
+
+        self.task.upload_artifacts(build_directory, execution_success=True)
+
+        workspace = self.task.workspace
+        expected_upload_artifact_calls = [
+            call(
+                Sbuild._create_binary_package_local_artifact(
+                    self.task,
+                    build_directory,
+                    dsc=utils.read_dsc(self.task._dsc_file),
+                    suffixes=[".deb", ".udeb"],
+                ),
+                workspace=workspace,
+                work_request=self.task.work_request,
+            ),
+        ]
+        self.assertEqual(
+            debusine_mock.upload_artifact.call_count,
+            len(expected_upload_artifact_calls),
+        )
+        debusine_mock.upload_artifact.assert_has_calls(
+            expected_upload_artifact_calls
+        )
+
     def test_upload_artifacts(self):
         """upload_artifacts() call upload_artifact() with the artifacts."""
         temp_directory = self.create_temporary_directory()

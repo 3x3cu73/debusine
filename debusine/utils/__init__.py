@@ -100,9 +100,16 @@ def read_dsc(dsc_path: Optional[Path]) -> Optional[deb822.Dsc]:
     return None
 
 
-def read_changes(build_directory: Path) -> deb822.Changes:
-    """Find the file .changes in build_directory, read and return it."""
+def read_changes(build_directory: Path) -> Optional[deb822.Changes]:
+    """
+    Find the file .changes in build_directory, read and return it.
+
+    If the changes file does not exist, return None.
+    """
     changes_path = find_file_suffixes(build_directory, [".changes"])
+
+    if changes_path is None:
+        return None
 
     with open(changes_path) as changes_file:
         changes = deb822.Changes(changes_file)
