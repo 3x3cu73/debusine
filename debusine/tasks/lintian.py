@@ -41,7 +41,7 @@ class LintianVersionParseError(Exception):
 class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
     """Task to use lintian in debusine."""
 
-    TASK_VERSION = "1.0"
+    TASK_VERSION = 1
     TASK_DATA_SCHEMA = {
         "type": "object",
         "properties": {

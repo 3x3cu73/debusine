@@ -33,7 +33,7 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
 
     DEFAULT_BACKEND = "unshare"  # TODO: move to settings?
 
-    TASK_VERSION = "1.0"
+    TASK_VERSION = 1
     TASK_DATA_SCHEMA = {
         "type": "object",
         "properties": {

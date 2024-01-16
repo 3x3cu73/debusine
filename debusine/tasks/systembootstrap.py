@@ -22,7 +22,7 @@ from debusine.tasks import Task
 class SystemBootstrap(abc.ABC, Task):
     """Implement ontology SystemBootstrap."""
 
-    TASK_VERSION = "1.0"
+    TASK_VERSION = 1
     TASK_DATA_SCHEMA = {
         "type": "object",
         "required": ["bootstrap_options", "bootstrap_repositories"],
