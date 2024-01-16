@@ -56,9 +56,7 @@ successfully authenticate with the server:
 
 .. code-block:: console
 
-   $ debusine create-work-request noop <<END
-   {}
-   END
+   $ echo "result: true" | debusine create-work-request noop
    result: success
    message: Work request registered on https://debusine.example.org/api with id 1.
    work_request_id: 1
