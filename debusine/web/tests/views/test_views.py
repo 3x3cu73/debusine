@@ -978,7 +978,7 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
         )
         self.assertContains(
             response,
-            "You currently do not have any token",
+            "You do not currently have any tokens",
         )
 
         create_token_url = reverse("user:token-create")
