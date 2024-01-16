@@ -42,7 +42,11 @@
 
     <h2>Your latest work requests</h2>
 
-    <p>TODO: link to concepts.html describing what is a work request<p>
+    <p><a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#work-requests">Work Requests</a>
+       are how
+       <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#tasks">tasks</a>
+       are scheduled to worker processed. Here you can see a list of your
+       current and past work requests processed by Debusine.</p>
 
     {% if work_request_list %}
         {% include "web/_work_request-list.html" with work_request_list=work_request_list user=user only %}
