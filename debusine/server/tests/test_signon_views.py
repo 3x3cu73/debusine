@@ -92,8 +92,11 @@ class SalsaSignonViews(TestCase):
         response = self.client.get(reverse("accounts:login"))
 
         # Collect urls to the salsa provider
-        external_urls = self._collect_urls(response, r"salsa\.debian\.org")
+        external_urls = self._collect_urls(
+            response, r"salsa\.debian\.org/oauth"
+        )
         self.assertEqual(len(external_urls), 1)
+
         url = urlparse(external_urls[0])
 
         # Test the components of the authorize URL
@@ -129,7 +132,9 @@ class SalsaSignonViews(TestCase):
         response.render()
 
         # Collect urls to the salsa provider
-        external_urls = self._collect_urls(response, r"salsa\.debian\.org")
+        external_urls = self._collect_urls(
+            response, r"salsa\.debian\.org/oauth"
+        )
         self.assertEqual(len(external_urls), 0)
 
     def test_logout(self):
