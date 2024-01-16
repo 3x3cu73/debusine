@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine template context processors."""
-from typing import Any, Dict, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from django.conf import settings
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 def server_info(
     request: "django.http.HttpRequest",  # noqa: U100
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Add general server information to the request context."""
     return {
         "DEBUSINE_FQDN": settings.DEBUSINE_FQDN,

@@ -17,14 +17,14 @@
             <i class="mr-2 bi bi-box-arrow-in-right"></i>
             {% endif %}
             {% if identity %}
-            Signed in with {{provider.label}} as {{identity.subject}}
+            Logged in with {{provider.label}} as {{identity.subject}}
             {% else %}
-            <a href="{{provider.get_authorization_url}}">Sign in with {{provider.label}}</a>
+            <a href="{{provider.get_authorization_url}}">Login with {{provider.label}}</a>
             {% endif %}
 
             {% if provider.name == "salsa" %}
             <br><small><i class="bi bi-exclamation-triangle"></i> In this early phase of Debusine development, external login with
-            Salsa are limited to users in the <i>debian</i> group: that is,
+            Salsa is limited to users in the <i>debian</i> group: that is,
             Debian Developers</small>
             {% endif %}
     </p>
