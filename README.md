@@ -17,7 +17,7 @@ It aims to be flexible enough to handle:
 
 ## Why this project?
 
-Have a look at [the dedicated page in the documentation](https://freexian-team.pages.debian.net/debusine/devel/why.html).
+Have a look at [the dedicated page in the documentation](https://freexian-team.pages.debian.net/debusine/explanation/why.html).
 
 ## Documentation
 
@@ -31,8 +31,8 @@ in the docs subdirectory of the debusine git repository.
 
 ### How to contribute
 
-Have a look at the ["Contributing"
-section](https://freexian-team.pages.debian.net/debusine/devel/contributing.html) of the
+Have a look at the ["Contribute to debusine"
+section](https://freexian-team.pages.debian.net/debusine/howtos/contribute.html) of the
 documentation.
 
 ### Contact information
@@ -42,7 +42,11 @@ tracker](https://salsa.debian.org/freexian-team/debusine/-/issues)
 or on the `#debusine` IRC channel on the OFTC network (irc.debian.org
 server for example).
 
-The lead developer is Raphaël Hertzog (buxy on IRC).
+Raphaël Hertzog (buxy on IRC) initiated the project and oversees its
+development. Thanks to funding obtained from
+[SovereignTechFund.de](https://www.sovereigntechfund.de/),
+[Freexian](https://www.freexian.com) expanded the [development
+team](https://freexian-team.pages.debian.net/debusine/reference/development-team-organization.html#current-team-organization).
 
 ### Reporting bugs and vulnerabilities
 
