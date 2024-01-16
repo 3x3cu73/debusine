@@ -18,7 +18,6 @@ from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
-from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
 
@@ -170,10 +169,6 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             context_data,
             {
                 "result": self.work_request.result,
-                "source_package": self.package_source_file,
-                "binary_packages": sorted(
-                    [self.package_binary_file_1, self.package_binary_file_2]
-                ),
                 "lintian_txt_path": lintian_txt_path,
                 "fail_on_severity": self.fail_on_severity,
             },
@@ -443,33 +438,45 @@ class LintianViewTests(TestHelpersMixin, TestCase):
     def test_template_output_lintian_tag_include_pointer(self):
         """."""
 
-    def test_find_source_file_raise_value_error(self):
-        """
-        Test _find_source_file raise ValueError if no .dsc file is found.
+    def test_template_output_no_source_artifact(self):
+        """The view renders OK if there was no source artifact in the input."""
+        del self.work_request.task_data["input"]["source_artifact_id"]
+        self.work_request.save()
 
-        In normal debusine execution: this cannot happen because there must
-        be one artifact with one .dsc file.
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
 
-        LintianView._find_source_file() returning a .dsc file is exercised
-        by other tests.
-        """
-        with self.assertRaises(
-            ValueError, msg="artifacts do not contain a .dsc file"
-        ):
-            LintianView._find_source_file([])
+        self.assertNotContains(response, "Source artifact", html=True)
+
+    def test_template_output_no_binary_artifacts(self):
+        """The view renders OK if there was no binary artifact in the input."""
+        del self.work_request.task_data["input"]["binary_artifacts_ids"]
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertNotContains(response, "Binary artifact", html=True)
 
     def test_find_lintian_txt_url_path_no_artifacts(self):
-        """_find_lintian_txt_url_path() with no artifacts: raise ValueError."""
-        with self.assertRaises(
-            ValueError, msg=f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts"
-        ):
-            LintianView._find_lintian_txt_url_path([])
+        """_find_lintian_txt_url_path() with no artifacts: return None."""
+        self.assertIsNone(LintianView._find_lintian_txt_url_path([]))
 
     def test_find_lintian_txt_url_path_artifact_no_files(self):
-        """_find_lintian_txt_url_path(), artifact no files: raise ValueError."""
+        """_find_lintian_txt_url_path(), artifact no files: return None."""
         artifact, _ = self.create_artifact()
 
-        with self.assertRaises(
-            ValueError, msg=f"No {Lintian.CAPTURE_OUTPUT_FILENAME} in artifacts"
-        ):
-            LintianView._find_lintian_txt_url_path([artifact])
+        self.assertIsNone(LintianView._find_lintian_txt_url_path([artifact]))
+
+    def test_template_output_no_lintian_txt(self):
+        """The view renders OK if no lintian.txt was output."""
+        self.source_artifact.fileinartifact_set.all().delete()
+        self.binary_artifact.fileinartifact_set.all().delete()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertNotContains(response, "Lintian output", html=True)

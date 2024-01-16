@@ -9,12 +9,16 @@
     <ul>
         <li>Result: {% include "web/_work_request-result.html" %}</li>
         <li>Fail on: {{ fail_on_severity|default:"-" }}</li>
-        <li><a href="{{ lintian_txt_path }}">Lintian output</a></li>
+        {% if lintian_txt_path %}
+            <li><a href="{{ lintian_txt_path }}">Lintian output</a></li>
+        {% endif %}
     </ul>
 
     <h2>Request</h2>
     <ul>
-        {% include "web/_summary_artifact.html" with description="Source artifact" artifact=request_data.source_artifact only %}
+        {% if request_data.source_artifact %}
+            {% include "web/_summary_artifact.html" with description="Source artifact" artifact=request_data.source_artifact only %}
+        {% endif %}
         {% for binary_artifact in request_data.binary_artifacts %}
             {% include "web/_summary_artifact.html" with description="Binary artifact" artifact=binary_artifact %}
         {% endfor %}
