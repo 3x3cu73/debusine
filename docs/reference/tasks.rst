@@ -175,7 +175,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data:
 
-  * ``source_arfifact_id`` (required): the ID of the artifact representing
+  * ``source_artifact_id`` (required): the ID of the artifact representing
     the source package to be tested with autopkgtest
   * ``binary_artifacts_ids`` (required): a list of ``debian:binary-packages``
     artifact IDs representing the binary packages to be tested with
@@ -378,7 +378,7 @@ The ``task_data`` associated to this task can contain the following keys:
   one of the sub-keys is required but both can be given at the same time
   too.
 
-  * ``source_arfifact_id`` (optional): the ID of the artifact representing
+  * ``source_artifact_id`` (optional): the ID of the artifact representing
     the source package to be tested with lintian
   * ``binary_artifacts_ids`` (optional): a list of ``debian:binary-packages``
     artifact IDs representing the binary packages to be tested with
