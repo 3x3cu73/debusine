@@ -28,7 +28,7 @@ ClientModel = TypeVar("ClientModel", bound=BaseModel)
 class DebusineHttpClient:
     """DebusineHttpClient interact with the debusine server API."""
 
-    def __init__(self, api_url: str, token: str):
+    def __init__(self, api_url: str, token: Optional[str]):
         """Initialize DebusineHttpClient."""
         self._api_url = api_url
         self._token = token
@@ -213,8 +213,11 @@ class DebusineHttpClient:
             optional_kwargs = {'json': data}
 
         try:
+            headers = {}
+            if self._token is not None:
+                headers["Token"] = self._token
             response = self._method(method)(
-                url, headers={'Token': self._token}, **optional_kwargs
+                url, headers=headers, **optional_kwargs
             )
         except (requests.exceptions.RequestException, ConnectionError) as exc:
             raise exceptions.ClientConnectionError(

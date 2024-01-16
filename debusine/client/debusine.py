@@ -413,7 +413,9 @@ class Debusine:
             after=self._log_tenacity_exception,
         )
         async def do_wait_for_messages(session: aiohttp.ClientSession):
-            headers = {"token": self.token}
+            headers = {}
+            if self.token is not None:
+                headers["Token"] = self.token
 
             self._logger.info("Requesting %s", url)
 

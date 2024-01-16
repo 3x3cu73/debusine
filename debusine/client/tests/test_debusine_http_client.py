@@ -290,6 +290,23 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         # Same session re-used
         self.assertIs(debusine_client._session, session)
 
+    def test_api_request_no_token(self):
+        """_api_request sends no Token header if the client has no token."""
+        session_patch = mock.patch("requests.Session", autospec=True)
+        session_mock = session_patch.start()
+        self.addCleanup(session_patch.stop)
+
+        debusine_client = DebusineHttpClient(self.api_url, None)
+
+        # Make a call (the HTTP GET is done, but it failed)
+        with self.assertRaises(exceptions.UnexpectedResponseError):
+            debusine_client._api_request("GET", self.api_url, TestResponse)
+
+        session_mock.assert_called_once()
+        session_mock.return_value.get.assert_called_once_with(
+            self.api_url, headers={}
+        )
+
     @responses.activate
     def test_api_request_submit_data_different_status_codes(self):
         """_api_request() return requests.codes.ok or created."""
