@@ -32,7 +32,11 @@ from debusine.client.models import (
     StrMaxLength255,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.lintian import Lintian, PackageType
+from debusine.tasks.lintian import (
+    Lintian,
+    LintianVersionParseError,
+    PackageType,
+)
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -983,13 +987,27 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         patcher = mock.patch("debusine.tasks.lintian.subprocess.check_output")
         mocked = patcher.start()
         version = "2.22.33"
-        mocked.return_value = f"Lintian v{version}".encode("utf-8")
+        mocked.return_value = f"Lintian v{version}"
         self.addCleanup(patcher.stop)
         self.assertEqual(self.task._get_lintian_version(), version)
         self.assertEqual(self.task._lintian_version, version)
 
         self.assertEqual(self.task._get_lintian_version(), version)
         self.assertEqual(mocked.call_count, 1)
+
+    def test_get_lintian_version_odd_output(self):
+        """_get_lintian_version() raises an exception on a parsing error."""
+        self._get_lintian_version_patcher.stop()
+        patcher = mock.patch("debusine.tasks.lintian.subprocess.check_output")
+        mocked = patcher.start()
+        mocked.return_value = "nonsense"
+        self.addCleanup(patcher.stop)
+
+        self.assertRaisesRegex(
+            LintianVersionParseError,
+            r"^nonsense$",
+            self.task._get_lintian_version,
+        )
 
     def test_create_analysis(self):
         """_create_analysis() return a correct analysis."""

@@ -34,6 +34,10 @@ class PackageType(Enum):
     BINARY_ANY = auto()
 
 
+class LintianVersionParseError(Exception):
+    """The output of "lintian --version" cannot be parsed."""
+
+
 class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
     """Task to use lintian in debusine."""
 
@@ -646,9 +650,16 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         if self._lintian_version is not None:
             return self._lintian_version
 
-        out = subprocess.check_output(["lintian", "--version"])
+        out = subprocess.check_output(
+            ["lintian", "--version"],
+            encoding="utf-8",
+            errors="ignore",
+            text=True,
+        )
 
-        m = re.match("Lintian v(.*)", out.decode("utf-8", errors="ignore"))
+        m = re.match("Lintian v(.*)", out)
+        if m is None:
+            raise LintianVersionParseError(out)
 
         self._lintian_version = m.group(1)
         return self._lintian_version
