@@ -8,7 +8,7 @@ As a debusine user
 ------------------
 
 If you have regular user access to debusine, you need to connect to the web
-interface, authenticate yourself, then click on "Tokens" on your user menu at
+interface, authenticate yourself, click on "Tokens" on your user menu at
 the top right of the page, then follow the instructions to create a new token.
 
 You can enter a comment to document the expected use of the token and

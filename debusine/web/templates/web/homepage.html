@@ -12,7 +12,7 @@
 
     {% if user.is_authenticated %}
         <p>
-        You are authenticated as <b>{{ user.username }}</b>
+        You are authenticated as <b>{{ user.username }}</b>.
         </p>
     {% endif %}
 
@@ -31,7 +31,7 @@
     <h2>Workspaces</h2>
 
     <p>Work in Debusine happens in
-    <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#workspaces">Workspaces</a>
+    <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#workspaces">Workspaces</a>,
     which own artifacts and work requests and provide access control.</p>
 
     <p>This is a list of available workspaces you can access:</p>
@@ -45,7 +45,7 @@
     <p><a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#work-requests">Work Requests</a>
        are how
        <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#tasks">tasks</a>
-       are scheduled to worker processed. Here you can see a list of your
+       are scheduled to be processed by workers. Here you can see a list of your
        current and past work requests processed by Debusine.</p>
 
     {% if work_request_list %}
