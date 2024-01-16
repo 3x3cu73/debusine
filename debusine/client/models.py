@@ -146,10 +146,10 @@ class ArtifactResponse(StrictBaseModel):
     workspace: str
     category: str
     created_at: datetime
-    expire_at: Optional[datetime]
     data: dict
     download_tar_gz_url: pydantic.AnyUrl
     files_to_upload: list[str]
+    expire_at: Optional[datetime] = None
     files: FilesResponseType = FilesResponseType({})
 
 

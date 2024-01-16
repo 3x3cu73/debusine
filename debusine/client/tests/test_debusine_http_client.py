@@ -29,7 +29,7 @@ class TestResponse(StrictBaseModel):
     """A dummy model for test cases."""
 
     id: int
-    page: Optional[int]
+    page: Optional[int] = None
 
 
 class DebusineHttpClientTests(TestHelpersMixin, TestCase):
