@@ -55,17 +55,27 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
     )
     list_your_tokens_url = reverse("user:token-list")
     list_your_tokens_html = (
-        f'<li><a href="{list_your_tokens_url}">List your tokens</a></li>'
+        f'<a class="dropdown-item" href="{list_your_tokens_url}">Tokens</a>'
     )
     create_work_request_url = reverse("work-requests:create")
     create_work_request_html = (
-        f'<li><a href="{create_work_request_url}">Create work request</li>'
+        f'<a class="dropdown-item" href="{create_work_request_url}">'
+        "Create work request</a>"
     )
 
     create_artifact_url = reverse("artifacts:create")
     create_artifact_html = (
-        f'<li><a href="{create_artifact_url}">Create artifact</li>'
+        f'<a class="dropdown-item" href="{create_artifact_url}">'
+        "Create artifact</a>"
     )
+
+    def _get_logged_in_user_element(self, username: str) -> str:
+        return (
+            '<a class="nav-link dropdown-toggle" href="#" role="button"'
+            ' data-bs-toggle="dropdown" aria-expanded="false">'
+            + username
+            + '</a>'
+        )
 
     def test_slash(self):
         """
@@ -80,25 +90,17 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "Welcome to debusine-server")
+        self.assertContains(response, "Welcome to debusine!")
 
         login_url = reverse("accounts:login")
 
-        expected_login_html = f'<a href="{login_url}">Log in</a>.'
+        expected_login_html = (
+            f'<a class="nav-link" href="{login_url}">Log in</a>'
+        )
         self.assertContains(response, expected_login_html, html=True)
 
-        workspace_list_url = reverse("workspaces:list")
-        self.assertContains(
-            response,
-            f'<a href="{workspace_list_url}">List workspaces</a>',
-            html=True,
-        )
-
-        work_request_list_url = reverse("work-requests:list")
-        self.assertContains(
-            response,
-            f'<a href="{work_request_list_url}">List work requests</a>',
-            html=True,
+        self.assertNotContains(
+            response, self._get_logged_in_user_element("testuser"), html=True
         )
 
         self.assertNotContains(response, self.list_your_tokens_html, html=True)
@@ -123,14 +125,17 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
 
         logged_out_url = reverse("accounts:logout")
 
+        self.assertContains(
+            response, self._get_logged_in_user_element(username), html=True
+        )
+
         expected_text = (
-            f'You are authenticated as: {username}. '
-            f'<a href="{logged_out_url}">Log out</a>.'
+            f'<a class="dropdown-item" href="{logged_out_url}">Log out</a>'
         )
         self.assertContains(response, expected_text, html=True)
 
         self.assertContains(response, self.list_your_tokens_html, html=True)
-        self.assertNotContains(response, self.create_work_request_html)
+        self.assertContains(response, self.create_work_request_html, html=True)
 
         self.assertContains(
             response, f"No work requests created by {username}."
@@ -948,6 +953,14 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
             email="test1@example.com",
         )
 
+    def _get_logged_in_user_element(self, username: str) -> str:
+        return (
+            '<a class="nav-link dropdown-toggle" href="#" role="button"'
+            ' data-bs-toggle="dropdown" aria-expanded="false">'
+            + username
+            + '</a>'
+        )
+
     def test_logged_no_tokens(self):
         """Logged in user with no tokens."""
         another_user = get_user_model().objects.create_user(
@@ -959,16 +972,19 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
         response = self.client.get(reverse("user:token-list"))
 
         self.assertContains(
-            response, f"<p>Logged user: {self.user.username}</p>", html=True
+            response,
+            self._get_logged_in_user_element(self.user.username),
+            html=True,
         )
         self.assertContains(
-            response, "<p>No tokens for this user.</p>", html=True
+            response,
+            "You do not currently have any tokens",
         )
 
         create_token_url = reverse("user:token-create")
         self.assertContains(
             response,
-            f'<p><a href="{create_token_url}">Create token.</a></p>',
+            f'<a href="{create_token_url}">create a new token</a>',
             html=True,
         )
 

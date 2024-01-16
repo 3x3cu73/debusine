@@ -7,9 +7,9 @@ Create an API token
 As a debusine user
 ------------------
 
-If you are a simple user of debusine, you need to connect to the web
-interface, authenticate yourself, then follow "List your tokens" and then
-"Create a token".
+If you have regular user access to debusine, you need to connect to the web
+interface, authenticate yourself, click on "Tokens" on your user menu at
+the top right of the page, then follow the instructions to create a new token.
 
 You can enter a comment to document the expected use of the token and
 decide if you want to enable it immediately or not. After submission,
