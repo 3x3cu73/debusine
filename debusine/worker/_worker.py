@@ -487,9 +487,9 @@ class Worker:
         :param task_exec_future: task_exec that executed the Task. This method
           check the result via .result() or .exception() of this object
         """
-        # This is called somewhere between
-        # Worker._execute_work_request_and_submit_result and
-        # Worker._task_exec_future_finished.
+        # This is called unconditionally after Task completion /
+        # failure, on a separate thread (normally the Task thread),
+        # i.e. *not* in the main thread with the asyncio loop
         assert self._task_running is not None
 
         try:
