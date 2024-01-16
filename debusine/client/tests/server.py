@@ -38,6 +38,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         super().__init__(*args, **kwargs)
 
         self.server_config = ServerConfig()
+        self.requests: list[web.Request] = []
 
     async def get_application(self):
         """
@@ -47,6 +48,8 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         """
 
         async def connect(request):
+            self.requests.append(request)
+
             ws = web.WebSocketResponse()
             await ws.prepare(request)
 

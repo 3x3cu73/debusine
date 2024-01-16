@@ -643,6 +643,7 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             working_directory=lambda _: Path.cwd(),  # noqa: U101
             on_completed_work_requests=1,
         )
+        self.assertEqual(self.requests[-1].headers["Token"], self.token)
 
     @unittest_run_loop
     async def test_wait_and_execute_two_commands(self):
@@ -806,6 +807,17 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
                 working_directory=Path.cwd(),
                 last_completed_at=None,
             )
+
+    @unittest_run_loop
+    async def test_wait_and_execute_no_token(self):
+        """_wait_and_execute works even if it has no token."""
+        self.debusine = Debusine(self.api_url, None, logger=self.logger)
+        await self.execute_wait_and_execute(
+            command_modifier=lambda cmd: cmd,
+            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            on_completed_work_requests=1,
+        )
+        self.assertNotIn("Token", self.requests[-1].headers)
 
     @unittest_run_loop
     async def test_tenacity_sleep(self):
