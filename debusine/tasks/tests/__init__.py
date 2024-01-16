@@ -9,6 +9,4 @@
 
 """Task module unit tests for debusine."""
 
-from debusine.tasks.tests.test_task_mixins import (  # noqa: F401, I202
-    TaskWithRunCommandMixin,
-)
+from debusine.tasks.tests.test_task import TaskWithRunCommandMixin  # noqa: F401
