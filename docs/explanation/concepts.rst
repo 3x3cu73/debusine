@@ -116,6 +116,16 @@ Tasks are required to use the public API to interact with artifacts. They
 are passed a dedicated token that has the proper permissions to retrieve
 the required artifacts and to upload the generated artifacts.
 
+Work Requests
+=============
+
+Work Requests are the way Debusine schedules tasks to workers and monitors
+their progress and success.
+
+A Work Request contains the task information, the processing status and the
+processing result, and once the task has been scheduled, the worker that has
+been allocated to run it.
+
 Workflows
 =========
 
