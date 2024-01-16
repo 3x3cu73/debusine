@@ -346,9 +346,21 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         self, download_directory: Path  # noqa: U100
     ) -> bool:
         """Gather information used later on (_cmdline(), upload_artifacts())."""
+        # Not yet strictly guaranteed, because the source artifact might be
+        # of the wrong type; see
+        # https://salsa.debian.org/freexian-team/debusine/-/issues/207.
+        assert self._source_package_path is not None
+
         # Used by upload_artifacts()
         dsc_file = download_directory / self._source_package_path
         dsc = utils.read_dsc(dsc_file)
+
+        if dsc is None:
+            self.append_to_log_file(
+                "configure_for_execution.log",
+                [f"{self._source_package_path} is not a valid .dsc file"],
+            )
+            return False
 
         self._source_package_information["name"] = dsc["source"]
         self._source_package_information["version"] = dsc["version"]

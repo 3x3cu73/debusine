@@ -24,6 +24,7 @@ from debusine.utils import (
     is_command_available,
     parse_content_range_header,
     parse_range_header,
+    read_changes,
     read_dsc,
 )
 
@@ -138,6 +139,24 @@ class UtilsTests(TestHelpersMixin, TestCase):
         dsc = read_dsc(dsc_file)
 
         self.assertIsNone(dsc)
+
+    def test_read_changes_file(self):
+        """read_changes returns deb822.Changes for a valid .changes file."""
+        build_directory = self.create_temporary_directory()
+        changes_file = build_directory / "foo.changes"
+        self.write_changes_file(changes_file, [])
+
+        changes = read_changes(build_directory)
+
+        self.assertIsInstance(changes, deb822.Changes)
+
+    def test_read_changes_file_missing(self):
+        """read_changes returns None if the directory has no .changes file."""
+        build_directory = self.create_temporary_directory()
+
+        changes = read_changes(build_directory)
+
+        self.assertIsNone(changes)
 
     def test_find_file_suffixes_multiple_files(self):
         """find_file_suffixes() return two files with different suffixes."""

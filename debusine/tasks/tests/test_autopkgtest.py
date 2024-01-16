@@ -41,6 +41,11 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task = Autopkgtest()
         self.configure_task()
 
+    def tearDown(self):
+        """Delete debug log files directory if it exists."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
     def mock_executor(self):
         """Set up a fake unshare executor."""
         self.task.executor = create_autospec(UnshareExecutor, instance=True)
@@ -683,6 +688,22 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "name": dsc["Source"],
                 "version": dsc["Version"],
             },
+        )
+
+    def test_configure_for_execution_invalid_dsc(self):
+        """configure_for_execution() handles an invalid .dsc file."""
+        directory = self.create_temporary_directory()
+        self.task._source_package_path = "hello.dsc"
+        (directory / self.task._source_package_path).touch()
+
+        self.assertFalse(self.task.configure_for_execution(directory))
+
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+        self.assertEqual(
+            log_file_contents, "hello.dsc is not a valid .dsc file\n"
         )
 
     def setup_task_succeeded(
