@@ -66,6 +66,17 @@
     {% block content %}{% endblock %}
 </div>
 
+<div class="container">
+  <footer class="py-3 my-4">
+    {% block footer %}
+    <p class="text-center text-muted">
+    For source code, to follow development and to report bugs, see
+    <a href="https://salsa.debian.org/freexian-team/debusine/">the Debusine project on Salsa</a>
+    </p>
+    {% endblock %}
+  </footer>
+</div>
+
 <div id="beta-stamp">BETA</div>
 
 <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
