@@ -160,13 +160,15 @@ class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
             )
 
         # Used by `upload_artifacts`
+        test_sbin_init_chroot = "test_sbin_init"
         cmd.extend(
             [
                 '--customize-hook='
                 '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
-                'echo $? > "$1/test_sbin_init"',
+                f'echo $? > "$1/{test_sbin_init_chroot}"',
                 f'--customize-hook=download test_sbin_init '
                 f'{shlex.quote(self._TEST_SBIN_INIT_RETURN_CODE_FILE)}',
+                f'--customize-hook=rm "$1/{test_sbin_init_chroot}"',
             ]
         )
 
