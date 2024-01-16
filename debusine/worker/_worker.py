@@ -125,6 +125,9 @@ class Worker:
         # Lock to protect from concurrent work request execution
         self._task_lock: Lock = Lock()
 
+        # Set to True if the retry_attempt_number should be reset
+        self._reset_retry_attempt_number: bool = False
+
     @functools.cached_property
     def _debusine(self):
         return Debusine(
@@ -253,6 +256,9 @@ class Worker:
     async def _asyncio_sleep(delay):
         await asyncio.sleep(delay)
 
+    def _raise_try_again(self):
+        raise tenacity.TryAgain()
+
     async def connect(self):
         """
         Connect (registering if needed) to the debusine server.
@@ -269,10 +275,14 @@ class Worker:
         debusine_ws_url = self._config.api_url.replace('http', 'ws', 1)
         worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
 
+        def tenacity_before_hook(retry_state):
+            self._reset_retry_counter(retry_state)
+            self._log_trying_to_reconnect(retry_state)
+
         @tenacity.retry(
             sleep=self._asyncio_sleep,
             wait=tenacity.wait_random(min=1, max=6),
-            before=self._log_trying_to_reconnect,
+            before=tenacity_before_hook,
             retry=tenacity.retry_if_exception_type(
                 aiohttp.client_exceptions.ClientError
             )
@@ -289,12 +299,15 @@ class Worker:
                 async with self._aiohttp_client_session.ws_connect(
                     worker_connect_ws_url, headers=headers, heartbeat=60
                 ) as ws:
+                    self._reset_retry_attempt_number = True
                     logging.info("Connected to %s", self._config.api_url)
                     msg: aiohttp.WSMessage
                     async for msg in ws:  # pragma: no branch
                         await self._process_message(msg)
 
-                    return
+                    # The server disconnected the worker
+                    self._raise_try_again()
+
             except TokenDisabledError as exc:
                 # The server disconnected the worker because the token is
                 # not associated with a worker or is disabled. The server
@@ -324,6 +337,11 @@ class Worker:
                 raise
 
         await _do_wait_for_messages()
+
+    def _reset_retry_counter(self, retry_state):
+        if self._reset_retry_attempt_number:
+            retry_state.attempt_number = 0
+            self._reset_retry_attempt_number = False
 
     @staticmethod
     def _log_trying_to_reconnect(retry_state):
