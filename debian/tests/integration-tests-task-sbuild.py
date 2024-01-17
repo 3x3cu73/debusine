@@ -17,7 +17,6 @@ Test Sbuild task.
 import glob
 import logging
 import subprocess
-import textwrap
 import time
 import unittest
 from pathlib import Path
@@ -29,6 +28,8 @@ from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 from utils.worker import Worker
+
+import yaml
 
 from debusine.test import TestHelpersMixin
 
@@ -47,6 +48,7 @@ class IntegrationTaskSbuildTests(
     - debusine-client is correctly configured
     - "sudo -u debusine-server debusine-admin commands" works
     - schroot "chroot:stable-{architecture}-sbuild" is set up
+    - there is one artifact of category "debian:system-tarball" for "bookworm"
     - environment variable AUTOPKGTEST_TMP is set
 
     debusine-worker is not started (neither restarted) during the tests.
@@ -77,16 +79,38 @@ class IntegrationTaskSbuildTests(
             self.schroot_available(self.distribution, self.architecture)
         )
 
+        self._environment_id = self.find_system_image(suite="bookworm")
+
         self._worker = Worker()
 
-    def test_work_request_sbuild_from_artifact(self):
-        """Create an sbuild job: download the artifact and build."""
+    def test_work_request_sbuild_schroot(self):
+        """Create an sbuild job: use "schroot" backend."""
         artifact_id = self.create_artifact_source("hello")
 
         task_data = self.create_task_data_from_artifact(
-            self.distribution, self.architecture, artifact_id
+            architecture=self.architecture,
+            source_artifact_id=artifact_id,
+            backend="schroot",
+            distribution=self.distribution,
         )
 
+        self.submit_verify_work_request(task_data)
+
+    def test_work_request_sbuild_unshare(self):
+        """Create an sbuild job: use "unshare" backend."""
+        artifact_id = self.create_artifact_source("hello")
+
+        task_data = self.create_task_data_from_artifact(
+            architecture=self.architecture,
+            source_artifact_id=artifact_id,
+            backend="unshare",
+            environment_id=self._environment_id,
+        )
+
+        self.submit_verify_work_request(task_data)
+
+    def submit_verify_work_request(self, task_data: str):
+        """Client submit a sbuild work request and assert results."""
         # Client submits a work-request
         work_request_id = Client.execute_command(
             "create-work-request", self.TASK_NAME, stdin=task_data
@@ -150,7 +174,10 @@ class IntegrationTaskSbuildTests(
         artifact_id = self.create_artifact_source("hello")
 
         task_data = self.create_task_data_from_artifact(
-            distribution, self.architecture, artifact_id
+            architecture=self.architecture,
+            source_artifact_id=artifact_id,
+            backend="schroot",
+            distribution=distribution,
         )
 
         # Client submits a work-request
@@ -217,20 +244,28 @@ class IntegrationTaskSbuildTests(
 
     @staticmethod
     def create_task_data_from_artifact(
-        distribution: str, architecture: str, artifact_id: int
+        *,
+        architecture: str,
+        source_artifact_id: int,
+        backend: str,
+        environment_id: Optional[int] = None,
+        distribution: Optional[str] = None,
     ) -> str:
         """Return valid task_data for an sbuild work request from artifact."""
-        return textwrap.dedent(
-            f'''\
-            build_components:
-            - any
-            - all
-            distribution: {distribution}
-            host_architecture: {architecture}
-            input:
-              source_artifact_id: {artifact_id}
-        '''
-        )
+        data = {
+            "build_components": ["any", "all"],
+            "host_architecture": architecture,
+            "input": {"source_artifact_id": source_artifact_id},
+            "backend": backend,
+        }
+
+        if distribution is not None:
+            data["distribution"] = distribution
+
+        if environment_id is not None:
+            data["environment_id"] = environment_id
+
+        return yaml.safe_dump(data)
 
 
 if __name__ == '__main__':

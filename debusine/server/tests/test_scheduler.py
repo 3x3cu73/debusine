@@ -37,6 +37,7 @@ class HelperMixin:
             "source_artifact_id": 10,
         },
         "distribution": "unstable",
+        "backend": "schroot",
         "host_architecture": "amd64",
         "build_components": [
             "any",

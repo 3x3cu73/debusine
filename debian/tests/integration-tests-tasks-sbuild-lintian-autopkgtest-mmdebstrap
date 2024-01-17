@@ -28,8 +28,6 @@ sudo -u debusine-server debusine-admin manage_workspace System --public
 
 debian/tests/utils/integration-tests-setup-debusine-client.sh
 
-debian/tests/integration-tests-task-sbuild.py -v
-
 debian/tests/integration-tests-task-lintian.py -v
 
 debian_version=$(cat /etc/debian_version)
@@ -41,9 +39,9 @@ then
 	# debusine-worker.postinst for more information)
 
 	# To make autopkgtest faster on salsa: use xz faster compression
-  mkdir /lib/systemd/system/debusine-worker.service.d/
-  (echo "[Service]" ; echo 'Environment="XZ_OPT=-0"') >> \
-      /lib/systemd/system/debusine-worker.service.d/autopkgtest.conf
+	mkdir /lib/systemd/system/debusine-worker.service.d/
+	(echo "[Service]" ; echo 'Environment="XZ_OPT=-0"') >> \
+		/lib/systemd/system/debusine-worker.service.d/autopkgtest.conf
 	systemctl daemon-reload
 	systemctl restart debusine-worker
 
@@ -51,4 +49,5 @@ then
 
 	debian/tests/integration-tests-task-autopkgtest.py -v
 
+	debian/tests/integration-tests-task-sbuild.py -v
 fi

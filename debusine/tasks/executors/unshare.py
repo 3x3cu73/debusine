@@ -16,7 +16,11 @@ from typing import Optional
 from debusine import utils
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
-from debusine.tasks.executors.base import ExecutorInterface, InstanceInterface
+from debusine.tasks.executors.base import (
+    ExecutorInterface,
+    ImageNotDownloadedError,
+    InstanceInterface,
+)
 from debusine.tasks.executors.images import ImageCache
 
 
@@ -65,7 +69,7 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
     def autopkgtest_virt_args(self) -> list[str]:
         """Generate the arguments to pass to autopkgtest-virt-$backend."""
         if self._local_path is None:
-            raise Exception("Image must be downloaded before use.")
+            raise ImageNotDownloadedError()
         return [
             "--arch",
             self.system_image.data["architecture"],
@@ -73,6 +77,18 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
             self.system_image.data["codename"],
             "--tarball",
             str(self._local_path),
+        ]
+
+    def sbuild_args(self) -> list[str]:
+        """Generate the arguments to pass to sbuild."""
+        if self._local_path is None:
+            raise ImageNotDownloadedError()
+
+        distribution = self.system_image.data["codename"]
+        return [
+            "--chroot-mode=unshare",
+            f"--chroot={self._local_path}",
+            f"--dist={distribution}",
         ]
 
 

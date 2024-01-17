@@ -45,10 +45,39 @@ import jsonschema
 from debusine import utils
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
+from debusine.tasks.executors import executor
 
 
 class TaskConfigError(Exception):
-    """Halt the task due to invalid configuration."""
+    """Exception raised when there is an issue with a task configuration."""
+
+    def __init__(
+        self, message: str, original_exception: Optional[Exception] = None
+    ):
+        """
+        Initialize the TaskConfigError.
+
+        :param message: human-readable message describing the error.
+        :param original_exception: the exception that triggered this error,
+          if applicable. This is used to provide additional information.
+        """
+        super().__init__(message)
+        self.original_exception = original_exception
+
+    def __str__(self):
+        """
+        Return a string representation.
+
+        If an original exception is present, its representation is appended
+        to the message for additional context.
+        """
+        if self.original_exception:
+            return (
+                f"{self.args[0]} (Original exception: "
+                f"{self.original_exception})"
+            )
+
+        return self.args[0]
 
 
 class Task:
@@ -90,6 +119,8 @@ class Task:
         },
         "required": ["on_failure"],
     }
+
+    DEFAULT_BACKEND = "unshare"
 
     _sub_tasks: dict[str, Type["Task"]] = {}
 
@@ -322,12 +353,12 @@ class Task:
                     self._TASK_DATA_NOTIFICATIONS_SCHEMA,
                 )
             except jsonschema.ValidationError as exc:
-                raise TaskConfigError(exc.message)
+                raise TaskConfigError(exc.message, original_exception=exc)
 
         try:
             jsonschema.validate(task_data, self.TASK_DATA_SCHEMA)
         except jsonschema.ValidationError as exc:
-            raise TaskConfigError(exc.message)
+            raise TaskConfigError(exc.message, original_exception=exc)
 
         self.data = task_data
 
@@ -478,3 +509,17 @@ class Task:
     def _quote_cmd(cmd: list[Any]) -> str:
         """Return user readable cmd, passing each item to shlex.quote()."""
         return " ".join(shlex.quote(str(c)) for c in cmd)
+
+    def _prepare_executor(self):
+        self.executor = executor(
+            self.debusine, self.backend, self.data["environment_id"]
+        )
+        self.executor.download_image()
+
+    @property
+    def backend(self) -> str:
+        """Return the backend name to use."""
+        backend = self.data["backend"]
+        if backend == "auto":
+            backend = self.DEFAULT_BACKEND
+        return backend

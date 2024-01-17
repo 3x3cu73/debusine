@@ -84,3 +84,32 @@ class IntegrationTestHelpersMixin:
                     print(">>>>>>>>>>>")
                     print(requests.get(file_information["url"]).text)
                     print("<<<<<<<<<<<")
+
+    @staticmethod
+    def find_system_image(
+        *, suite: str, category: str = "debian:system-tarball"
+    ) -> int:
+        """
+        Find the most recent image of suite to build with.
+
+        Return the artifact ID.
+        """
+        work_requests = Client.execute_command("list-work-requests")["results"]
+        for work_request in work_requests:
+            task_data = work_request["task_data"]
+            if (
+                work_request["status"] == "completed"
+                and work_request["result"] == "success"
+                and work_request["task_name"] == "mmdebstrap"
+                and task_data["bootstrap_options"]["variant"] == "apt"
+                and len(task_data["bootstrap_repositories"]) == 1
+                and task_data["bootstrap_repositories"][0]["suite"] == suite
+            ):
+                # Load the artifacts
+                work_request = Client.execute_command(
+                    "show-work-request", work_request["id"]
+                )
+                for artifact in work_request["artifacts"]:
+                    if artifact["category"] == category:
+                        return artifact["id"]
+        raise Exception(f"No {suite} {category} found")

@@ -11,7 +11,7 @@
 import itertools
 import textwrap
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -24,6 +24,7 @@ from debusine.artifacts import (
 from debusine.client.debusine import Debusine
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
+from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
@@ -45,6 +46,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         "sbuild_options": [
             "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
         ],
+        "backend": "schroot",
     }
 
     def setUp(self):
@@ -120,6 +122,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 override={
                     "input": {
                         "source_artifact_id": 5,
+                        "source_environment_id": 4,
                         "source_artifact_url": "https://deb.debian.org/f.dsc",
                     }
                 }
@@ -137,6 +140,34 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"build_components": ["foo", "any"]})
 
+    def test_configure_fails_distribution_and_environment_id(self):
+        """Configure fails: "distribution" and "environment_id" both set."""
+        with self.assertRaises(TaskConfigError) as exc:
+            self.configure_task(
+                override={"distribution": "bookworm", "environment_id": 42}
+            )
+
+        self.assertEqual(exc.exception.original_exception.validator, "oneOf")
+
+    def test_configure_fails_backend_schroot_no_distribution(self):
+        """Configure fails: backend "schroot" requires "distribution"."""
+        msg = '^The backend "schroot" requires "distribution" option$'
+        with self.assertRaisesRegex(TaskConfigError, msg):
+            self.configure_task(
+                override={"environment_id": 42, "backend": "schroot"},
+                remove=["distribution"],
+            )
+
+    def test_configure_fails_backend_unshare_no_environment_id(self):
+        """Configure fails: backend "unshare" requires "environment_id"."""
+        backend = "unshare"
+        msg = f'^The backend "{backend}" requires "environment_id" option$'
+        with self.assertRaisesRegex(TaskConfigError, msg):
+            self.configure_task(
+                override={"distribution": "bookworm", "backend": backend},
+                remove=["environment_id"],
+            )
+
     def test_update_chroots_list_skips_non_desired_chroots(self):
         """source:foo and non foo-sbuild chroots are ignored."""
         self.schroot_list_mock.return_value = (
@@ -151,25 +182,32 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_fetch_input(self):
         """Test fetch_input: call fetch_artifact(artifact_id, directory)."""
-        patcher = mock.patch.object(self.task, "fetch_artifact", autospec=True)
-        mocked = patcher.start()
-        mocked.return_value = True
-        self.addCleanup(patcher.stop)
+        fetch_artifact_patcher = mock.patch.object(
+            self.task, "fetch_artifact", autospec=True
+        )
+        fetch_artifact_mocked = fetch_artifact_patcher.start()
+        fetch_artifact_mocked.return_value = True
+        self.addCleanup(fetch_artifact_patcher.stop)
 
         directory = self.create_temporary_directory()
 
         artifact_id = 6
         self.configure_task(
-            override={"input": {"source_artifact_id": artifact_id}}
+            override={
+                "input": {
+                    "source_artifact_id": artifact_id,
+                }
+            }
         )
 
         self.task.fetch_input(directory)
 
-        mocked.assert_called_once_with(artifact_id, directory)
+        fetch_artifact_mocked.assert_called_once_with(artifact_id, directory)
 
     def test_cmdline_starts_with_sbuild_no_clean(self):
         """Test fixed command line parameters."""
         self.configure_task()
+        self.patch_executor()
 
         cmdline = self.task._cmdline()
 
@@ -180,6 +218,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Ensure --arch parameter is computed from data."""
         self.schroot_list_mock.return_value = "chroot:bullseye-mipsel-sbuild"
         self.configure_task(override={"host_architecture": "mipsel"})
+        self.patch_executor()
         cmdline = self.task._cmdline()
 
         self.assertIn("--arch=mipsel", cmdline)
@@ -188,6 +227,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Ensure --dist parameter is computed from data."""
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
         self.configure_task(override={"distribution": "jessie"})
+        self.patch_executor()
 
         cmdline = self.task._cmdline()
 
@@ -195,6 +235,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_cmdline_translation_of_build_components(self):
         """Test handling of build components."""
+        self.patch_executor()
         option_mapping = {
             "any": ["--arch-any", "--no-arch-any"],
             "all": ["--arch-all", "--no-arch-all"],
@@ -222,12 +263,46 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def test_cmdline_contains_sbuild_options(self):
         """Ensure sbuild_options are passed just before source package url."""
         self.configure_task(override={"sbuild_options": ["--foobar"]})
+        self.patch_executor()
 
         cmdline = self.task._cmdline()
 
         self.assertEqual("--foobar", cmdline[-2])
 
-    def test_execute_fails_with_unsupported_distribution(self):
+    def test_cmdline_contains_chmod_schroot_build_args(self):
+        """Ensure cmdline has the arguments for schroot backend."""
+        distribution = "bookworm"
+        self.configure_task(
+            override={"backend": "schroot", "distribution": distribution}
+        )
+        cmdline = self.task._cmdline()
+        self.assertIn(f"--dist={distribution}", cmdline)
+
+    def test_cmdline_contains_executor_unshare_build_args(self):
+        """Ensure cmdline has the arguments returned by the executor."""
+        executor_mocked = self.patch_executor()
+        sbuild_executor_args = [
+            "--chroot-mode=unshare",
+            "--chroot=/tmp/some_path",
+        ]
+        executor_mocked.sbuild_args.return_value = sbuild_executor_args
+
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+
+        cmdline = self.task._cmdline()
+
+        start_index = cmdline.index(sbuild_executor_args[0])
+
+        # Args returned by executor.sbuild_args are in cmdline
+        self.assertEqual(
+            cmdline[start_index : start_index + len(sbuild_executor_args)],
+            sbuild_executor_args,
+        )
+
+    def test_execute_fails_with_unsupported_schroot_distribution(self):
         """execute() fails when the requested distribution is unsupported."""
         # Default mocked setup only support bullseye
         self.configure_task(override={"distribution": "jessie"})
@@ -240,6 +315,21 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.configure_task()
         with self.assertRaises(TaskConfigError):
             self.task.execute()
+
+    def test_execute_succeeds_backend_unshare(self):
+        """execute() backend "unshare": does not call _verify_schroots()."""
+        configure_task = {
+            "override": {"backend": "unshare", "environment_id": 42},
+            "remove": ["distribution"],
+        }
+        self.patch_sbuild_debusine()
+
+        with mock.patch.object(
+            self.task, "_verify_schroot", autospec=True
+        ) as mocked:
+            self.run_execute(["true"], configure_task=configure_task)
+
+        mocked.assert_not_called()
 
     def patch_temporary_directory(self, directories=1) -> list[Path]:
         """
@@ -274,7 +364,9 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         return temporary_directories
 
-    def run_execute(self, cmdline: list[str]) -> bool:
+    def run_execute(
+        self, cmdline: list[str], *, configure_task: Optional[dict] = None
+    ) -> bool:
         """Run Sbuild.execute() mocking cmdline. Return execute()."""
         self.mock_cmdline(cmdline)
 
@@ -285,7 +377,10 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.patch_upload_artifacts()
         self.patch_upload_work_request_debug_logs()
 
-        self.configure_task()
+        if configure_task is None:
+            configure_task = {}
+
+        self.configure_task(**configure_task)
 
         return self.task.execute()
 
@@ -455,6 +550,15 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         return mocked
 
+    def patch_executor(self):
+        """Patch self.task._executor."""
+        patcher = mock.patch.object(
+            self.task, "executor", autospec=ExecutorInterface
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
     def patch_check_directory_for_consistency_errors(self):
         """Patch self.task.check_directory_for_consistency_errors."""
         patcher = mock.patch.object(
@@ -517,6 +621,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.patch_upload_artifacts()
         self.patch_check_directory_for_consistency_errors().return_value = []
         self.patch_upload_work_request_debug_logs()
+        self.patch_executor()
 
         self.task.execute()
 
@@ -594,10 +699,10 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             "sbuild:host_architecture": "amd64",
         }
 
-    def test_can_run_on_good_case(self):
-        """Ensure can_run_on returns True if all conditions are met."""
+    def test_can_run_schroot_exists(self):
+        """Ensure can_run_on returns True: schroot and exists."""
         worker_metadata = self.worker_metadata()
-        self.configure_task()
+        self.configure_task(override={"backend": "schroot"})
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
@@ -621,15 +726,26 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Ensure can_run_on returns False when needed chroot is not there."""
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
-        self.configure_task()
+        self.configure_task(override={"backend": "schroot"})
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
+
+    def test_can_run_return_true_missing_schroot_but_unshare(self):
+        """can_run_returns True: missing distribution but using unshare."""
+        worker_metadata = self.worker_metadata()
+        worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+
+        self.assertTrue(self.task.can_run_on(worker_metadata))
 
     def test_can_run_missing_distribution(self):
         """can_run_on returns False if sbuild:chroots is not in the metadata."""
         worker_metadata = self.worker_metadata()
         del worker_metadata["sbuild:chroots"]
-        self.configure_task()
+        self.configure_task(override={"backend": "schroot"})
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
@@ -759,15 +875,49 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         debusine_mock.upload_artifact.assert_has_calls(calls)
         self.assertEqual(debusine_mock.upload_artifact.call_count, len(calls))
 
-    def test_configure_for_execution_no_dsc(self):
-        """configure_for_execution() no .dsc: return False."""
+    def _test_configure_for_execution(
+        self, *, configure_task: dict, configure_for_execution_called
+    ):
+        """Test configure_for_execution()."""
+        # Set the backend
+        self.configure_task(**configure_task)
+
+        # Create temporary directory and example file
         directory = self.create_temporary_directory()
-
         dsc_file = directory / "hello.dsc"
-
         self.write_dsc_example_file(dsc_file)
 
-        self.assertTrue(self.task.configure_for_execution(directory))
+        # Perform the test with mocking
+        with mock.patch.object(
+            self.task, "_prepare_executor", autospec=True
+        ) as mock_prepare:
+            self.assertTrue(self.task.configure_for_execution(directory))
+
+        # Assert
+        if configure_for_execution_called:
+            mock_prepare.assert_called_with()
+        else:
+            mock_prepare.assert_not_called()
+
+    def test_configure_for_execution_unshare(self):
+        """configure_for_execution() with unshare: call _prepare_executor."""
+        configure_task = {
+            "override": {"backend": "unshare", "environment_id": 42},
+            "remove": ["distribution"],
+        }
+        self._test_configure_for_execution(
+            configure_task=configure_task, configure_for_execution_called=True
+        )
+
+    def test_configure_for_execution_schroot(self):
+        """configure_for_execution() with schroot: no call _prepare_executor."""
+        configure_task = {
+            "override": {"backend": "schroot", "distribution": "bookworm"},
+            "remove": ["environment_id"],
+        }
+        self._test_configure_for_execution(
+            configure_task=configure_task, configure_for_execution_called=False
+        )
 
     def test_configure_for_execution_from_artifact_id_error_too_many_dscs(self):
         """configure_for_execution() raise TaskConfigForBuildError."""
@@ -780,7 +930,14 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.task.data["input"] = {"artifact_id": 17}
 
-        self.assertFalse(self.task.configure_for_execution(download_directory))
+        with mock.patch.object(
+            self.task, "_prepare_executor", autospec=True
+        ) as mock_prepare:
+            self.assertFalse(
+                self.task.configure_for_execution(download_directory)
+            )
+
+        mock_prepare.assert_not_called()
 
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
@@ -817,7 +974,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         run_cmd_mock.side_effect = populate_sbuild_directory
         self.patch_configure_for_execution(return_value=True)
         self.patch_upload_work_request_debug_logs()
-
+        self.patch_executor()
         self.assertFalse(self.task.execute())
 
     def patch_upload_package_build_log(self) -> MagicMock:
@@ -1101,6 +1258,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "--post-build-commands="
                 "/usr/local/bin/post-process %SBUILD_CHANGES"
             ],
+            "backend": "schroot",
         }
 
     @staticmethod

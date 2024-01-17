@@ -93,6 +93,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             "source_artifact_id": 5,
         },
         "distribution": "bullseye",
+        "backend": "schroot",
         "host_architecture": "amd64",
         "build_components": [
             "any",
@@ -183,6 +184,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                     "source_artifact_id": 5,
                 },
                 "distribution": "bullseye",
+                "backend": "schroot",
                 "host_architecture": "amd64",
                 "build_components": [
                     "any",
