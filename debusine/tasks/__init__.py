@@ -11,7 +11,7 @@
 Debusine tasks.
 
 Import this module using for example:
-from debusine.tasks import Task, TaskConfigError
+from debusine.tasks import RunCommandTask, TaskConfigError
 
 Debusine tasks such as sbuild become available
 """
@@ -19,11 +19,11 @@ Debusine tasks such as sbuild become available
 import sys
 from typing import cast
 
-from debusine.tasks._task import Task, TaskConfigError
+from debusine.tasks._task import BaseTask, RunCommandTask, TaskConfigError
 
-# Sub-tasks need to be imported in order to be available to Task
-# (e.g. for Task.is_valid_task_name). They are registered via
-# Task.__init_subclass__
+# Sub-tasks need to be imported in order to be available to BaseTask
+# (e.g. for BaseTask.is_valid_task_name). They are registered via
+# BaseTask.__init_subclass__.
 from debusine.tasks.autopkgtest import Autopkgtest  # noqa: F401, I202
 from debusine.tasks.lintian import Lintian  # noqa: F401, I202
 from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
@@ -32,9 +32,10 @@ from debusine.tasks.piuparts import Piuparts  # noqa: F401
 from debusine.tasks.sbuild import Sbuild  # noqa: F401, I202
 
 # Import the documentation from where the code lives
-__doc__ = cast(str, sys.modules[Task.__module__].__doc__)
+__doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 
 __all__ = [
-    'Task',
-    'TaskConfigError',
+    "BaseTask",
+    "RunCommandTask",
+    "TaskConfigError",
 ]

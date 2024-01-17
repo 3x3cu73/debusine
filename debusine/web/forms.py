@@ -46,7 +46,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.tasks import Task
+from debusine.tasks import BaseTask
 
 
 class DictWithCallback(dict):
@@ -222,7 +222,9 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelForm):
 
         self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
         self.fields["task_name"] = ChoiceField(
-            choices=lambda: [[name, name] for name in sorted(Task.task_names())]
+            choices=lambda: [
+                [name, name] for name in sorted(BaseTask.task_names())
+            ]
         )
 
     def save(self, commit=True):

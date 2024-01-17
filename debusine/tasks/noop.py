@@ -9,10 +9,10 @@
 
 """no operation task. Waits and returns. Used in the integration tests."""
 
-from debusine.tasks import Task
+from debusine.tasks import BaseTask
 
 
-class Noop(Task):
+class Noop(BaseTask):
     """
     Task that returns a boolean (execute() depending on the result field).
 

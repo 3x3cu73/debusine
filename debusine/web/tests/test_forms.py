@@ -29,7 +29,7 @@ import yaml
 from debusine.artifacts import PackageBuildLog
 from debusine.db.models import Artifact, Token, Workspace
 from debusine.db.tests.test_models import FileHelpersMixin
-from debusine.tasks import Task
+from debusine.tasks import BaseTask
 from debusine.test import TestHelpersMixin
 from debusine.web.forms import (
     ArtifactForm,
@@ -316,7 +316,7 @@ class WorkRequestFormTests(TestCase):
         """The field "task_name" is a choice field with the expected names."""
         form = WorkRequestForm(user=self.user)
 
-        task_names = [[name, name] for name in sorted(Task.task_names())]
+        task_names = [[name, name] for name in sorted(BaseTask.task_names())]
 
         self.assertEqual(
             list(form.fields["task_name"].widget.choices), task_names

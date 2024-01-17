@@ -8,5 +8,3 @@
 # contained in the LICENSE file.
 
 """Task module unit tests for debusine."""
-
-from debusine.tasks.tests.test_task import TaskWithRunCommandMixin  # noqa: F401

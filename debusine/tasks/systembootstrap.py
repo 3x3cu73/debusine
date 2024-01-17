@@ -16,10 +16,10 @@ from debian.deb822 import Deb822
 
 from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
-from debusine.tasks import Task
+from debusine.tasks import RunCommandTask
 
 
-class SystemBootstrap(abc.ABC, Task):
+class SystemBootstrap(abc.ABC, RunCommandTask):
     """Implement ontology SystemBootstrap."""
 
     TASK_VERSION = 1
@@ -102,10 +102,6 @@ class SystemBootstrap(abc.ABC, Task):
         },
     }
 
-    def __init__(self):
-        """Initialize object."""
-        super().__init__()
-
     def configure(self, task_data):
         """Handle SystemBootstrap configuration."""
         super().configure(task_data)
@@ -161,7 +157,7 @@ class SystemBootstrap(abc.ABC, Task):
                     )
 
             # Disable auto-deletion: the file will be deleted together
-            # with keyring_directory when the Task finishes
+            # with keyring_directory when the RunCommandTask finishes
             file = tempfile.NamedTemporaryFile(
                 dir=keyring_directory,
                 prefix="keyring-repo-",
@@ -207,7 +203,3 @@ class SystemBootstrap(abc.ABC, Task):
             )
 
         return deb822s
-
-    @abc.abstractmethod
-    def _cmdline(self) -> list[str]:
-        raise NotImplementedError()

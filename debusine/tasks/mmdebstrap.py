@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""MMDebstrap Task, extending the SystemBootstrap ontology."""
+"""MMDebstrap task, extending the SystemBootstrap ontology."""
 import shlex
 import subprocess
 from pathlib import Path
@@ -15,11 +15,10 @@ from typing import Any, Optional
 
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
 from debusine.tasks.systembootstrap import SystemBootstrap
 
 
-class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
+class MmDebstrap(SystemBootstrap):
     """Implement MmDebstrap: extends the ontology SystemBootstrap."""
 
     _OUTPUT_SYSTEM_FILE = "system.tar.xz"
@@ -99,7 +98,7 @@ class MmDebstrap(TaskRunCommandMixin, FetchExecUploadMixin, SystemBootstrap):
             "--verbose",
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
             # Set "find"'s cwd to "$1". Otherwise, find cwd is the
-            # execute_directory as created by FetchExecUploadMixin._execute()
+            # execute_directory as created by RunCommandTask._execute()
             # which is not readable by the mmdebstrap's subuid (find runs
             # under mmdebstrap's subuid already in --mode=unshare). In this
             # case find fails with

@@ -1083,7 +1083,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def run_fetch_input(
         self, input_override: dict, expected_artifact_ids: list[int]
     ):
-        """Verify Lintian.fetch_input() calls Task.fetch_input()."""
+        """Verify that Lintian.fetch_input() downloads artifacts."""
         debusine_mock = self.mock_debusine()
 
         workspace = "System"
