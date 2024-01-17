@@ -232,6 +232,7 @@ class WorkRequestFormTests(TestCase):
         - all
         distribution: stable
         host_architecture: amd64
+        backend: schroot
         input:
             source_artifact_id: 5
         """  # noqa: E501

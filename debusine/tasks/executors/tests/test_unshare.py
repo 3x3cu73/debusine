@@ -8,13 +8,14 @@
 # contained in the LICENSE file.
 
 """Unit tests for the UnshareExecutor class."""
-
+from datetime import datetime
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock
 
 from debusine.client.debusine import Debusine
-from debusine.tasks.executors.base import executor
+from debusine.client.models import ArtifactResponse
+from debusine.tasks.executors.base import ImageNotDownloadedError, executor
 from debusine.tasks.executors.unshare import UnshareExecutor
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
@@ -58,7 +59,7 @@ class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def test_autopkgtest_virt_args(self):
         """Test that autopkgtest_virt_args returns sane arguments."""
         image = UnshareExecutor(self.debusine_api, 42)
-        image._local_path = Path("/tmp/system.tar.xz")
+        image._local_path = Path("/not/used/path/system.tar.xz")
         self.assertEqual(
             image.autopkgtest_virt_args(),
             [
@@ -67,17 +68,44 @@ class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "--release",
                 "bookworm",
                 "--tarball",
-                "/tmp/system.tar.xz",
+                str(image._local_path),
             ],
         )
 
     def test_autopkgtest_virt_args_before_download(self):
         """Test that autopkgtest_virt_args requires download."""
         image = UnshareExecutor(self.debusine_api, 42)
-        with self.assertRaisesRegex(
-            Exception, r"^Image must be downloaded before use\.$"
-        ):
-            image.autopkgtest_virt_args()
+        self.assertRaises(ImageNotDownloadedError, image.autopkgtest_virt_args)
+
+    def test_sbuild_args_before_download(self):
+        """Test that sbuild_args requires download."""
+        image = UnshareExecutor(self.debusine_api, 42)
+        self.assertRaises(ImageNotDownloadedError, image.sbuild_args)
+
+    def test_sbuild_args(self):
+        """Test that sbuild_args returns sane arguments."""
+        image = UnshareExecutor(self.debusine_api, 42)
+        image._local_path = Path("/not/used/path/system.tar.xz")
+        codename = "bookworm"
+        data = {"codename": codename}
+        image.system_image = ArtifactResponse(
+            id=4,
+            workspace="System",
+            category="debusine:system-image",
+            created_at=datetime.now(),
+            download_tar_gz_url="https://example.com/42",
+            files_to_upload=[],
+            data=data,
+        )
+
+        self.assertEqual(
+            image.sbuild_args(),
+            [
+                "--chroot-mode=unshare",
+                f"--chroot={image._local_path}",
+                f"--dist={codename}",
+            ],
+        )
 
     def test_executor_instantiates_unshare(self):
         """Test that executor() supports unshare."""

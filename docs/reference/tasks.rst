@@ -32,7 +32,12 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``source_artifact_id`` (required): source_artifact_id pointing to a source
     package, it is used to retrieve the source package to build.
 
-* ``distribution`` (required): name of the target distribution
+* ``distribution`` (required if ``backend`` is ``schroot``): name of the target
+   distribution.
+* ``environment_id`` (required if ``backend`` is not ``schroot``): ID of an
+  artifact of category ``debian:system-tarball``. Backend will use it.
+* ``backend`` (optional, defaults to ``unshare``): one of ``schroot``, ``unshare``, ``auto``.
+  If ``auto``, the task uses the default.
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by a dictionary with the following
   possible keys:

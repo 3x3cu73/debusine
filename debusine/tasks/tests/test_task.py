@@ -420,3 +420,41 @@ class TaskTests(TestHelpersMixin, TestCase):
     def test_is_valid_task_name_invalid(self):
         """Task.is_valid_task_name() with an invalid name."""
         self.assertFalse(self.task.is_valid_task_name("not_a_real_task"))
+
+    def test_backend_auto_default_backend(self):
+        """If backend is "auto": Task.backend return DEFAULT_BACKEND."""
+        self.task.data = {"backend": "auto"}
+
+        self.assertEqual(self.task.backend, self.task.DEFAULT_BACKEND)
+
+    def test_backend_return_backend(self):
+        """Task.backend return the backend."""
+        backend = "schroot"
+        self.task.data = {"backend": backend}
+
+        self.assertEqual(self.task.backend, backend)
+
+
+class TestsTaskConfigError(TestCase):
+    """Tests for TaskConfigError."""
+
+    def test_without_original_exception(self):
+        """Test TaskConfigError (init and str) without original exception."""
+        msg = "This is an error message"
+
+        error = TaskConfigError(msg)
+
+        self.assertEqual(str(error), msg)
+        self.assertIsNone(error.original_exception)
+
+    def test_str_with_original_exception(self):
+        """Test TaskConfigError (init and str) with original exception."""
+        msg = "This is an error message"
+        original_exc = Exception("something")
+
+        error = TaskConfigError(msg, original_exception=original_exc)
+
+        self.assertEqual(
+            str(error), f"{msg} (Original exception: {original_exc})"
+        )
+        self.assertIs(error.original_exception, original_exc)

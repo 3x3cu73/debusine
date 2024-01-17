@@ -20,7 +20,6 @@ from debusine.tasks._task_mixins import (
     FetchExecUploadMixin,
     TaskRunCommandMixin,
 )
-from debusine.tasks.executors import executor
 
 log = logging.getLogger(__name__)
 
@@ -30,8 +29,6 @@ ParsedSummaryFile = dict[str, dict[str, str]]
 
 class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
     """Task to use autopkgtest in debusine."""
-
-    DEFAULT_BACKEND = "unshare"  # TODO: move to settings?
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {
@@ -160,14 +157,6 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
 
         self._parsed: Optional[ParsedSummaryFile] = None
         self._autopkgtest_targets: list[Path] = []
-
-    @property
-    def backend(self) -> str:
-        """Return the backend name to use."""
-        backend = self.data["backend"]
-        if backend == "auto":
-            backend = self.DEFAULT_BACKEND
-        return backend
 
     def analyze_worker(self):
         """Report metadata for this task on this worker."""
@@ -374,12 +363,6 @@ class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
         self._prepare_executor()
 
         return True
-
-    def _prepare_executor(self):
-        self.executor = executor(
-            self.debusine, self.backend, self.data["environment_id"]
-        )
-        self.executor.download_image()
 
     def task_succeeded(self, execute_directory: Path) -> bool:
         """

@@ -32,6 +32,7 @@ from debusine.tasks._task_mixins import (
     FetchExecUploadMixin,
     TaskRunCommandMixin,
 )
+from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
 
@@ -58,6 +59,13 @@ class Sbuild(
             "distribution": {
                 "type": "string",
             },
+            "environment_id": {
+                "type": "integer",
+            },
+            "backend": {
+                "type": "string",
+                "enum": ["auto", "unshare", "schroot"],
+            },
             "host_architecture": {
                 "type": "string",
             },
@@ -73,7 +81,18 @@ class Sbuild(
                 "items": {"type": "string"},
             },
         },
-        "required": ["input", "distribution", "host_architecture"],
+        "required": [
+            "input",
+            "host_architecture",
+        ],
+        "oneOf": [
+            {"required": ["distribution"]},
+            {"required": ["environment_id"]},
+            # If the "backend" is "schroot": "distribution" is required,
+            # otherwise the "environment_id" is required. Never both at the
+            # same time. configure() checks that the required one is
+            # in the input.
+        ],
         "additionalProperties": False,
     }
 
@@ -85,6 +104,8 @@ class Sbuild(
 
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Optional[Path] = None
+
+        self.executor: Optional[ExecutorInterface] = None
 
     @property
     def chroot_name(self) -> str:
@@ -128,9 +149,10 @@ class Sbuild(
         if not worker_metadata.get(available_key, False):
             return False
 
-        chroot_key = self.prefix_with_task_name("chroots")
-        if self.chroot_name not in worker_metadata.get(chroot_key, []):
-            return False
+        if self.backend == "schroot":
+            chroot_key = self.prefix_with_task_name("chroots")
+            if self.chroot_name not in worker_metadata.get(chroot_key, []):
+                return False
 
         return True
 
@@ -160,7 +182,7 @@ class Sbuild(
             if line.startswith("chroot:") and line.endswith("-sbuild"):
                 self.chroots.append(line[7:-7])
 
-    def _verify_distribution(self):
+    def _verify_schroot(self):
         """Verify a suitable schroot exists."""
         self._update_chroots_list()
 
@@ -181,12 +203,22 @@ class Sbuild(
         # Handle default values
         self.data.setdefault("build_components", ["any"])
         self.data.setdefault("sbuild_options", [])
+        self.data.setdefault("backend", "auto")
+
+        if self.backend == "schroot":
+            if "distribution" not in self.data:
+                raise TaskConfigError(
+                    'The backend "schroot" requires "distribution" option'
+                )
+        elif "environment_id" not in self.data:
+            raise TaskConfigError(
+                f'The backend "{self.backend}" requires "environment_id" option'
+            )
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the source artifact."""
-        artifact_id = self.data["input"]["source_artifact_id"]
-
-        self.fetch_artifact(artifact_id, destination)
+        source_artifact_id = self.data["input"]["source_artifact_id"]
+        self.fetch_artifact(source_artifact_id, destination)
 
         return True
 
@@ -212,8 +244,14 @@ class Sbuild(
             cmd.append("--source")
         else:
             cmd.append("--no-source")
-        cmd.append("--dist=" + self.data["distribution"])
+
         cmd.append("--arch=" + self.data["host_architecture"])
+
+        if self.backend == "schroot":
+            cmd.append("--dist=" + self.data["distribution"])
+        else:
+            cmd.extend(self.executor.sbuild_args())
+
         cmd.extend(self.data["sbuild_options"])
         cmd.append(str(self._dsc_file))
 
@@ -225,7 +263,7 @@ class Sbuild(
 
         :raises: TaskConfigError.
         """  # noqa: D402
-        if not self._verify_distribution():
+        if self.backend == "schroot" and not self._verify_schroot():
             raise TaskConfigError(
                 "No suitable schroot for %s-%s"
                 % (self.data["distribution"], self.data["host_architecture"])
@@ -376,7 +414,13 @@ class Sbuild(
         """
         self._dsc_file = self.find_file_by_suffix(download_directory, ".dsc")
 
-        return self._dsc_file is not None
+        if self._dsc_file is None:
+            return False
+
+        if self.backend != "schroot":
+            self._prepare_executor()
+
+        return True
 
     def upload_artifacts(self, directory: Path, *, execution_success: bool):
         """

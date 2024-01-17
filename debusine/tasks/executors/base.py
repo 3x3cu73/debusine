@@ -20,6 +20,10 @@ from debusine.client.models import ArtifactResponse
 _backends = {}
 
 
+class ImageNotDownloadedError(Exception):
+    """Raised if an Executor tries to use an image before downloading it."""
+
+
 class ExecutorInterface(ABC):
     """
     Interface for managing an executor.
@@ -68,6 +72,10 @@ class ExecutorInterface(ABC):
     @abstractmethod
     def autopkgtest_virt_args(self) -> list[str]:
         """Generate the arguments to pass to autopkgtest-virt-$backend."""
+
+    @abstractmethod
+    def sbuild_args(self) -> list[str]:
+        """Generate the arguments to pass to sbuild."""
 
 
 class InstanceInterface(ABC):

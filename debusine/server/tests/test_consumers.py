@@ -55,6 +55,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
             "source_artifact_id": 5,
         },
         "distribution": "bullseye",
+        "backend": "schroot",
         "host_architecture": "amd64",
         "build_components": [
             "any",
@@ -755,6 +756,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
                     "source_artifact_id": 5,
                 },
                 "distribution": "stable",
+                "backend": "schroot",
                 "host_architecture": "amd64",
                 "build_components": ["any", "all"],
             },
