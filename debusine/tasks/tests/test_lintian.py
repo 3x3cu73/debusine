@@ -496,7 +496,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "tags_found": [],
             },
             "tags": [],
-            "version": "1.0",
+            "version": 1,
         }
 
     def assert_package_type_to_analysis(
