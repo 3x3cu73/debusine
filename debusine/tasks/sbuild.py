@@ -28,10 +28,7 @@ from debusine.artifacts import (
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import Task, TaskConfigError
-from debusine.tasks._task_mixins import (
-    FetchExecUploadMixin,
-    TaskRunCommandMixin,
-)
+from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc

@@ -15,10 +15,7 @@ from typing import Any, Optional
 
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks._task_mixins import (
-    FetchExecUploadMixin,
-    TaskRunCommandMixin,
-)
+from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
 from debusine.tasks.systembootstrap import SystemBootstrap
 
 

@@ -20,10 +20,7 @@ from debian import debfile, debian_support  # type: ignore
 from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.tasks import Task
-from debusine.tasks._task_mixins import (
-    FetchExecUploadMixin,
-    TaskRunCommandMixin,
-)
+from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
 
 
 class PackageType(Enum):

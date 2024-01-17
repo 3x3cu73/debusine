@@ -16,10 +16,7 @@ from typing import Optional
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.tasks import Task
-from debusine.tasks._task_mixins import (
-    FetchExecUploadMixin,
-    TaskRunCommandMixin,
-)
+from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
 
 log = logging.getLogger(__name__)
 
