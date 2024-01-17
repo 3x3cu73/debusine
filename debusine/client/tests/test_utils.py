@@ -12,13 +12,16 @@ import hashlib
 import logging
 from textwrap import dedent
 from typing import Any
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from debian.deb822 import Changes, Deb822
+
+import requests
 
 import responses
 
 from debusine.client.exceptions import (
+    ClientConnectionError,
     ContentTooLargeError,
     ContentValidationError,
 )
@@ -27,8 +30,31 @@ from debusine.client.utils import (
     download_file,
     get_debian_package,
     get_url_contents_sha256sum,
+    requests_put_or_connection_error,
 )
 from debusine.test import TestHelpersMixin
+
+
+class RequestsPutOrConnectionErrorTests(TestCase):
+    """Tests for requests_put_or_connection_error."""
+
+    def test_requests_put_raise_exc_without_request(self):
+        """
+        requests_put_or_connection_error handles exceptions without a request.
+
+        This is for 100% branch coverage; as far as we know,
+        :py:meth:`requests.put` always sets the ``request`` attribute on
+        exceptions.
+        """
+        patcher = mock.patch("debusine.client.utils.requests.put")
+        mocked = patcher.start()
+        mocked.side_effect = requests.exceptions.RequestException(request=None)
+        self.addCleanup(patcher.stop)
+
+        with self.assertRaisesRegexp(
+            ClientConnectionError, r"^Cannot connect\. Error: "
+        ):
+            requests_put_or_connection_error()
 
 
 class DgetDownloadTests(TestHelpersMixin, TestCase):
