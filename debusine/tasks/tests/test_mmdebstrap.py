@@ -46,7 +46,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 "mirror": "https://example.com",
                 "suite": "bullseye",
                 "components": ["main"],
-                "check_signature_with": "external",
+                "check_signature_with": "system",
                 "keyring": {"url": "https://example.com/keyring.gpg"},
             },
         ],
@@ -450,7 +450,6 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         script = "#!/bin/sh\n\necho 'something'\n"
         self.configure_task(
             override={
-                "bootstrap_repositories": [],
                 "customization_script": script,
             }
         )
