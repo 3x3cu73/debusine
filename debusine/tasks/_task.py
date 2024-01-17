@@ -124,11 +124,11 @@ class Task:
 
         cls._sub_tasks[sub_task_name_lowercase] = cls
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
         # Task generic data (e.g. "notifications")
-        self.data = None
+        self.data: dict[str, Any] = {}
 
         #: The name of the task. It is computed by :py:meth:`__init__` by
         #: converting the class name to lowercase.
