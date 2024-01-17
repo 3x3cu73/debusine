@@ -98,11 +98,11 @@ class TaskTests(TestHelpersMixin, TestCase):
 
     def test_configure_fails_with_bad_schema(self):
         """configure() raises TaskConfigError if schema is not respected."""
-        task_data = {}
+        task_data = {"nonexistent": "bar"}
         with self.assertRaises(TaskConfigError):
             self.task2.configure(task_data)
         # Ensure the data attribute is only set after a successful validation
-        self.assertIsNone(self.task2.data)
+        self.assertEqual(self.task2.data, {})
 
     def test_configure_works_with_good_schema(self):
         """configure() doesn't raise TaskConfigError."""
