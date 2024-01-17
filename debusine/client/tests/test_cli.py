@@ -926,6 +926,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
             workspace: Optional[str],  # noqa: U100
             expire_at: Optional[datetime],  # noqa: U100
         ) -> RemoteArtifact:
+            if workspace is None:  # pragma: no cover
+                workspace = "System"
             return RemoteArtifact(id=next(id_counter), workspace=workspace)
 
         mocked_upload_artifact.side_effect = upload_artifact
