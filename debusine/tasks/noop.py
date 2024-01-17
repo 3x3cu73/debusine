@@ -26,6 +26,7 @@ class Noop(Task):
             "result": {"type": "boolean"},
         },
         "required": ["result"],
+        "additionalProperties": False,
     }
 
     def __init__(self):
