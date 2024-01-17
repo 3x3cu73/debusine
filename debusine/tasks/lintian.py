@@ -60,6 +60,7 @@ class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
                     {"required": ["binary_artifacts_ids"]},
                     {"required": ["source_artifact_id"]},
                 ],
+                "additionalProperties": False,
             },
             "output": {
                 "type": "object",

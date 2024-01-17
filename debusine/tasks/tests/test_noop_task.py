@@ -11,6 +11,7 @@
 
 from unittest import TestCase
 
+from debusine.tasks import TaskConfigError
 from debusine.tasks.noop import Noop
 
 
@@ -30,3 +31,12 @@ class NoopTaskTests(TestCase):
         """Assert execute() return False (result is False)."""
         self._noop.configure({'result': False})
         self.assertFalse(self._noop.execute())
+
+    def test_no_additional_properties(self):
+        """Assert no additional properties."""
+        with self.assertRaises(TaskConfigError) as exc:
+            self._noop.configure({"result": "True", "input": {}})
+
+        self.assertEqual(
+            exc.exception.original_exception.validator, "additionalProperties"
+        )

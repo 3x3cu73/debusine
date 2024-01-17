@@ -871,6 +871,23 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             f"Worker lintian version: {worker_version}\n",
         )
 
+    def test_configure_additional_properties_in_input(self):
+        """Assert no additional properties in task_data input."""
+        with self.assertRaises(TaskConfigError) as exc:
+            self.configure_task(
+                task_data={
+                    "input": {
+                        "source_artifact_id": 5,
+                        "binary_artifacts_ids": [],
+                        "some_additional_property": 87,
+                    }
+                }
+            )
+
+        self.assertEqual(
+            exc.exception.original_exception.validator, "additionalProperties"
+        )
+
     def test_build_consistency_no_errors(self):
         """There are no consistency errors."""
         build_directory = self.create_temporary_directory()
