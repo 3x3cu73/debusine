@@ -36,9 +36,14 @@ def requests_put_or_connection_error(
     try:
         return requests.put(*args, **kwargs)
     except requests.exceptions.RequestException as exc:
-        raise exceptions.ClientConnectionError(
-            f"Cannot connect to {exc.request.url}. Error: {str(exc)}"
-        )
+        if exc.request is not None:
+            raise exceptions.ClientConnectionError(
+                f"Cannot connect to {exc.request.url}. Error: {str(exc)}"
+            )
+        else:
+            raise exceptions.ClientConnectionError(
+                f"Cannot connect. Error: {str(exc)}"
+            )
 
 
 def download_file(
