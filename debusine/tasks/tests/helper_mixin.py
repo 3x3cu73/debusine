@@ -12,8 +12,8 @@ import datetime
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Optional
-from unittest import mock
+from typing import Any, Optional, Protocol, cast
+from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
 try:
@@ -29,13 +29,21 @@ from debusine.client.models import (
     NonNegativeInt,
     StrMaxLength255,
 )
+from debusine.tasks import BaseTask
+
+
+class TaskTestProtocol(Protocol):
+    """Attributes that tests using :class:`TaskHelperMixin` must provide."""
+
+    SAMPLE_TASK_DATA: dict[str, Any]
+    task: BaseTask
 
 
 class TaskHelperMixin:
     """Helper mixin for Task tests."""
 
     def configure_task(
-        self,
+        self: TaskTestProtocol,
         task_data: Optional[dict[str, Any]] = None,
         override: Optional[dict[str, Any]] = None,
         remove: Optional[list[str]] = None,
@@ -62,7 +70,7 @@ class TaskHelperMixin:
                 task_data.pop(key, None)
         self.task.configure(task_data)
 
-    def mock_debusine(self) -> MagicMock:
+    def mock_debusine(self: TaskTestProtocol) -> MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
 
@@ -79,14 +87,14 @@ class TaskHelperMixin:
         self.image_cache_path = Path(
             mkdtemp(prefix="debusine-testsuite-images-")
         )
-        self.addCleanup(rmtree, self.image_cache_path)
+        cast(TestCase, self).addCleanup(rmtree, self.image_cache_path)
 
         self.image_cache_patcher = mock.patch(
             "debusine.tasks.executors.images.ImageCache.image_cache_path",
             self.image_cache_path,
         )
         self.image_cache_patcher.start()
-        self.addCleanup(self.image_cache_patcher.stop)
+        cast(TestCase, self).addCleanup(self.image_cache_patcher.stop)
 
         return artifact_response
 
