@@ -28,6 +28,8 @@ from aiohttp.web_exceptions import (
     HTTPInternalServerError,
 )
 
+import tenacity
+
 from yarl import URL
 
 from debusine.client.debusine import Debusine
@@ -81,7 +83,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.config.write_token(token)
 
     def setup_worker(
-        self, config=None, connect=False, log_file=None, log_level=None
+        self,
+        config=None,
+        *,
+        connect=False,
+        log_file=None,
+        log_level=None,
+        assert_raise_try_again_called=False,
+        disable_endless_retry=True,
     ):
         """Set a new worker to self.worker (with config or self.config)."""
         if config is None:
@@ -100,8 +109,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         except RuntimeError:
             pass
 
+        if disable_endless_retry:
+            raise_try_again_mock = self.disable_endless_retry()
+
         if connect:
             self.async_run(self.worker.connect())
+
+        if assert_raise_try_again_called:
+            raise_try_again_mock.assert_called()
 
     def patch_http_method(self, http_method: str, **kwargs):
         """Patch a specific HTTP method of Worker's HTTP Client."""
@@ -221,13 +236,23 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
         self.assertTrue(self.server_latest_request.is_authenticated)
 
+    def disable_endless_retry(self) -> mock.MagicMock():
+        """Disable Worker._try_again() raising tenacity.RetryAgain."""
+        patcher = mock.patch.object(
+            self.worker, "_raise_try_again", autospec=True
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        return mocked
+
     def test_connection_failure(self):
         """Worker client cannot connect: invalid token."""
         self.registered_token = 'f924ba0099588bf6'
 
         self.config.write_token('e3c0284')
 
-        self.setup_worker(connect=True)
+        self.setup_worker(connect=True, assert_raise_try_again_called=True)
 
         self.assertEqual(
             self.server_latest_request.path, '/api/ws/1.0/worker/connect/'
@@ -1132,3 +1157,23 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertTrue(
             self.worker._main_event_loop.remove_signal_handler(signal.SIGTERM)
         )
+
+    def test_raise_try_again(self):
+        """Assert Worker._raise_try_again() raise tenacity.TryAgain()."""
+        self.setup_worker(disable_endless_retry=False)
+
+        self.assertRaises(tenacity.TryAgain, self.worker._raise_try_again)
+
+    def test_reset_retry_counter(self):
+        """Assert Worker._reset_retry_counter reset the counter and boolean."""
+        self.setup_worker()
+
+        retry_state = MagicMock()
+
+        retry_state.attempt_number = 5
+        self.worker._reset_retry_attempt_number = True
+
+        self.worker._reset_retry_counter(retry_state)
+
+        self.assertEqual(retry_state.attempt_number, 0)
+        self.assertFalse(self.worker._reset_retry_attempt_number)
