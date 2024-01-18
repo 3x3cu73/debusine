@@ -808,6 +808,16 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
+    def test_upload_artifacts_without_configure_server_access(self):
+        """upload_artifacts() asserts that self.debusine is set."""
+        self.assertRaisesRegex(
+            AssertionError,
+            r"^self\.debusine not set",
+            self.task.upload_artifacts,
+            self.create_temporary_directory(),
+            execution_success=True,
+        )
+
     def test_check_directory_for_consistency_missing_summary(self):
         """Return missing ARTIFACT_DIR/summary file."""
         build_directory = self.create_temporary_directory()

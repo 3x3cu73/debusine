@@ -244,6 +244,9 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
         if self.backend == "schroot":
             cmd.append("--dist=" + self.data["distribution"])
         else:
+            # set in configure_for_execution
+            if self.executor is None:
+                raise AssertionError("self.executor not set")
             cmd.extend(self.executor.sbuild_args())
 
         cmd.extend(self.data["sbuild_options"])

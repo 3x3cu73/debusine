@@ -302,6 +302,16 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             sbuild_executor_args,
         )
 
+    def test_cmdline_unshare_without_configure_for_execution(self):
+        """_cmdline for unshare asserts that self.executor is set."""
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+        self.assertRaisesRegex(
+            AssertionError, r"^self\.executor not set$", self.task._cmdline
+        )
+
     def test_execute_fails_with_unsupported_schroot_distribution(self):
         """execute() fails when the requested distribution is unsupported."""
         # Default mocked setup only support bullseye
