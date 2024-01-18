@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for the base Task class."""
+"""Unit tests for the base Task classes."""
 import abc
 import datetime
 import math
@@ -29,19 +29,18 @@ import psutil
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
-from debusine.tasks import Task, TaskConfigError
-from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
+from debusine.tasks import BaseTask, RunCommandTask, TaskConfigError
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class TestTask(Task):
-    """Sample class to test Task class."""
+class TestBaseTask(BaseTask):
+    """Sample class to test BaseTask class."""
 
 
-class TestTask2(Task):
-    """Test Task class with jsonschema validation."""
+class TestBaseTask2(BaseTask):
+    """Test BaseTask class with jsonschema validation."""
 
     TASK_VERSION = 1
 
@@ -59,13 +58,13 @@ class TestTask2(Task):
     }
 
 
-class TaskTests(TestHelpersMixin, TestCase):
-    """Unit tests for Task class."""
+class BaseTaskTests(TestHelpersMixin, TestCase):
+    """Unit tests for BaseTask class."""
 
     def setUp(self) -> None:
         """Create the shared attributes."""
-        self.task = TestTask()
-        self.task2 = TestTask2()
+        self.task = TestBaseTask()
+        self.task2 = TestBaseTask2()
 
     def tearDown(self):
         """Delete directory to avoid ResourceWarning."""
@@ -79,7 +78,7 @@ class TaskTests(TestHelpersMixin, TestCase):
 
     def test_name_is_set(self):
         """task.name is built from class name."""
-        self.assertEqual(self.task.name, "testtask")
+        self.assertEqual(self.task.name, "testbasetask")
 
     def test_logger_is_configured(self):
         """task.logger is available."""
@@ -131,17 +130,19 @@ class TaskTests(TestHelpersMixin, TestCase):
     def test_analyze_worker_without_task_version(self):
         """analyze_worker() reports an unknown task version."""
         metadata = self.task.analyze_worker()
-        self.assertIsNone(metadata["testtask:version"])
+        self.assertIsNone(metadata["testbasetask:version"])
 
     def test_analyze_worker_with_task_version(self):
         """analyze_worker() reports a task version."""
         metadata = self.task2.analyze_worker()
-        self.assertEqual(metadata["testtask2:version"], 1)
+        self.assertEqual(metadata["testbasetask2:version"], 1)
 
     def test_analyze_worker_all_tasks(self):
         """analyze_worker_all_tasks() reports results for each task."""
         patcher = mock.patch.object(
-            Task, '_sub_tasks', new={'task': TestTask, 'task2': TestTask2}
+            BaseTask,
+            "_sub_tasks",
+            new={"task": TestBaseTask, "task2": TestBaseTask2},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -171,47 +172,47 @@ class TaskTests(TestHelpersMixin, TestCase):
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = self.task.analyze_worker()
-        metadata["testtask:version"] = 1
+        metadata["testbasetask:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
 
     def test_class_for_name_sbuild(self):
         """class_from_name returns Sbuild (case-insensitive)."""
-        self.assertEqual(Task.class_from_name('sBuIlD'), Sbuild)
+        self.assertEqual(BaseTask.class_from_name('sBuIlD'), Sbuild)
 
     def test_class_for_name_no_class(self):
         """class_from_name raises a ValueError exception."""
         with self.assertRaisesRegex(
             ValueError, "'non-existing-class' is not a registered task_name"
         ):
-            Task.class_from_name('non-existing-class')
+            BaseTask.class_from_name('non-existing-class')
 
     def test_class_for_name_no_duplicates(self):
         """
-        Task.__init_subclass__ raises AssertionError for duplicated names.
+        BaseTask.__init_subclass__ raises AssertionError for duplicated names.
 
-        Task.__init_subclass__ uses the class name in lowercase: it can cause
-        unexpected duplicated names. Check that are detected.
+        BaseTask.__init_subclass__ uses the class name in lowercase: it can
+        cause unexpected duplicated names. Check that are detected.
         """
         with self.assertRaises(AssertionError):
 
-            class Somesubclassname(Task):
+            class Somesubclassname(BaseTask):
                 pass
 
-            class SomeSubclassName(Task):
+            class SomeSubclassName(BaseTask):
                 pass
 
     def test_init_subclass_no_register_abstract_class(self):
-        """Task.__init_subclass__ does not register abstract classes."""
+        """BaseTask.__init_subclass__ does not register abstract classes."""
 
-        class Abstract(Task, abc.ABC):
+        class Abstract(BaseTask, abc.ABC):
             @abc.abstractmethod
             def _do_something(self):
                 raise NotImplementedError()
 
-        self.assertNotIn("abstract", Task.task_names())
+        self.assertNotIn("abstract", BaseTask.task_names())
 
     def test_execute_logging_exceptions_execute(self):
-        """Task.execute_logging_exceptions() executes self.execute."""
+        """BaseTask.execute_logging_exceptions() executes self.execute."""
         patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
         self.addCleanup(patcher.stop)
@@ -226,7 +227,7 @@ class TaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(mocker.call_count, len(return_values))
 
     def test_execute_logging_exceptions_handle_exception(self):
-        """Task.execute_logging_exceptions() logs the exception."""
+        """BaseTask.execute_logging_exceptions() logs the exception."""
         patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
         mocker.side_effect = ValueError()
@@ -236,7 +237,7 @@ class TaskTests(TestHelpersMixin, TestCase):
             self.task.execute_logging_exceptions()
 
     def test_append_to_log_file(self):
-        """Task.append_to_lot_file() appends data to a log file."""
+        """BaseTask.append_to_lot_file() appends data to a log file."""
         contents = ["a 1", "b 2"]
         contents_str = "\n".join(contents) + "\n"
 
@@ -255,7 +256,7 @@ class TaskTests(TestHelpersMixin, TestCase):
 
     def test_open_debug_log_file_default_is_append_mode(self):
         """
-        Task.open_debug_log_file() return a file in a temporary directory.
+        BaseTask.open_debug_log_file() return a file in a temporary directory.
 
         self.task._debug_log_files_directory is set to the temporary directory.
 
@@ -266,7 +267,7 @@ class TaskTests(TestHelpersMixin, TestCase):
         with self.task.open_debug_log_file(filename) as file:
             file.write(line1)
 
-        # Verify Task._debug_log_files_directory contains the file
+        # Verify BaseTask._debug_log_files_directory contains the file
         directory = Path(self.task._debug_log_files_directory.name)
 
         self.assertTrue(directory.exists())
@@ -285,7 +286,7 @@ class TaskTests(TestHelpersMixin, TestCase):
         self.task._debug_log_files_directory.cleanup()
 
     def test_open_debug_log_file_mode_is_used(self):
-        """Task.open_debug_log_file() use the specified mode."""
+        """BaseTask.open_debug_log_file() use the specified mode."""
         filename = "test.log"
 
         with self.task.open_debug_log_file(filename) as file:
@@ -332,11 +333,11 @@ class TaskTests(TestHelpersMixin, TestCase):
         upload_work_request_debug_logs.assert_called_with()
 
     def test_execute_return_true(self):
-        """Task.execute() return True and call method upload logs."""
+        """BaseTask.execute() returns True and calls method upload logs."""
         self.task_execute_and_assert(True)
 
     def test_execute_return_false(self):
-        """Task.execute() return False and call method upload logs."""
+        """BaseTask.execute() returns False and calls method upload logs."""
         self.task_execute_and_assert(False)
 
     def setup_upload_work_request_debug_logs(
@@ -412,38 +413,38 @@ class TaskTests(TestHelpersMixin, TestCase):
         self.task.debusine.upload_artifact.assert_not_called()
 
     def test_quote_cmd(self):
-        """Task._quote_cmd() return the expected value."""
+        """BaseTask._quote_cmd() returns the expected value."""
         self.assertEqual(
-            Task._quote_cmd(["/bin/ls", ">=category", 2, 'test"test']),
+            BaseTask._quote_cmd(["/bin/ls", ">=category", 2, 'test"test']),
             "/bin/ls '>=category' 2 'test\"test'",
         )
 
     def test_abortion_flag(self):
-        """Task.abort() sets the aborted flag."""
+        """BaseTask.abort() sets the aborted flag."""
         self.assertFalse(self.task.aborted)
         self.task.abort()
         self.assertTrue(self.task.aborted)
 
     def test_is_valid_task_name(self):
-        """Task.is_valid_task_name() with a valid name."""
+        """BaseTask.is_valid_task_name() with a valid name."""
         self.assertTrue(self.task.is_valid_task_name("sbuild"))
 
     def test_is_valid_task_name_lowercases(self):
-        """Task.is_valid_task_name() with a valid name containing upper case."""
+        """BaseTask.is_valid_task_name() with a valid name with upper case."""
         self.assertTrue(self.task.is_valid_task_name("Sbuild"))
 
     def test_is_valid_task_name_invalid(self):
-        """Task.is_valid_task_name() with an invalid name."""
+        """BaseTask.is_valid_task_name() with an invalid name."""
         self.assertFalse(self.task.is_valid_task_name("not_a_real_task"))
 
     def test_backend_auto_default_backend(self):
-        """If backend is "auto": Task.backend return DEFAULT_BACKEND."""
+        """If backend is "auto": BaseTask.backend return DEFAULT_BACKEND."""
         self.task.data = {"backend": "auto"}
 
         self.assertEqual(self.task.backend, self.task.DEFAULT_BACKEND)
 
     def test_backend_return_backend(self):
-        """Task.backend return the backend."""
+        """BaseTask.backend return the backend."""
         backend = "schroot"
         self.task.data = {"backend": backend}
 
@@ -475,143 +476,8 @@ class TestsTaskConfigError(TestCase):
         self.assertIs(error.original_exception, original_exc)
 
 
-class FetchExecUploadForTesting(FetchExecUploadMixin, Task):
-    """Class implementing Task and FetchExecUploadMixin."""
-
-    pass
-
-
-class FetchExecUploadMixinTests(TestHelpersMixin, TaskHelperMixin, TestCase):
-    """Tests for FetchExecUploadMixin methods in isolation."""
-
-    def setUp(self):
-        """Set up tests."""
-        self.task = FetchExecUploadForTesting()
-
-        self.task.data = {}
-
-    def tearDown(self):
-        """Delete temporary directory, if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-
-    def test_temporary_directory(self):
-        """
-        _temporary_directory() return a directory.
-
-        The directory is deleted when the context finishes.
-        """
-        with FetchExecUploadMixin._temporary_directory() as temp_dir:
-            self.assertIsInstance(temp_dir, Path)
-            self.assertTrue(temp_dir.is_dir())
-            self.assertTrue(
-                temp_dir.name.startswith("debusine-fetch-exec-upload-")
-            )
-
-        # Ensure the temporary directory is deleted after the context is exited
-        self.assertFalse(temp_dir.exists())
-
-    def test_fetch_artifact(self):
-        """
-        fetch_artifact() download the artifact id and update variables.
-
-        Update: self._source_artifacts_ids
-        """
-        directory = self.create_temporary_directory()
-
-        artifact_id = 5
-        artifact_workspace = "test"
-
-        self.task.debusine = mock.create_autospec(spec=Debusine)
-
-        artifact_response = ArtifactResponse(
-            workspace=artifact_workspace,
-            id=5,
-            category="debusine:test",
-            created_at=datetime.datetime.now(),
-            data={},
-            download_tar_gz_url="https://example.com",
-            files_to_upload=[],
-        )
-
-        self.task.debusine.download_artifact.return_value = artifact_response
-
-        self.assertEqual(
-            self.task.fetch_artifact(artifact_id, directory), artifact_response
-        )
-
-        self.task.debusine.download_artifact.assert_called_with(
-            artifact_id, directory, tarball=False
-        )
-
-        self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
-
-    def test_task_succeeded(self):
-        """task_succeeded() in the Mixin return True by default."""
-        directory = self.create_temporary_directory()
-        self.assertTrue(self.task.task_succeeded(directory))
-
-    def test_check_directory_for_consistency(self):
-        """Default implementation return an empty list."""
-        self.assertEqual(
-            self.task.check_directory_for_consistency_errors(
-                self.create_temporary_directory()
-            ),
-            [],
-        )
-
-    def test_upload_artifacts_raise_not_implemented(self):
-        """Mixin raise NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
-            self.task.upload_artifacts(
-                self.create_temporary_directory(), execution_success=True
-            )
-
-    def test_cmdline_raise_not_implemented(self):
-        """Mixin raise NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
-            self.task._cmdline()
-
-    def test_fetch_input_raise_not_implemented(self):
-        """Mixin raise NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
-            self.task.fetch_input(self.create_temporary_directory())
-
-    def test_run_cmd_succeeded(self):
-        """run_cmd_succeeded() return True/False depending on returncode."""
-        self.assertTrue(self.task.run_cmd_succeeded(0))
-        self.assertFalse(self.task.run_cmd_succeeded(1))
-
-    def test_execute_configure_for_success_logs(self):
-        """_execute(): if configure_for_execution() raise an exc: log it."""
-        msg = "There is some exception"
-
-        exc = Exception(msg)
-
-        with mock.patch.object(self.task, "fetch_input", autospec=True):
-            with mock.patch.object(
-                self.task,
-                "configure_for_execution",
-                autospec=True,
-                side_effect=exc,
-            ):
-                self.assertFalse(self.task._execute())
-
-        log = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
-        ).read_text()
-
-        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
-
-        if sys.version_info >= (3, 10):  # pragma: no cover
-            # traceback.format_exception(exc) works on Python => 3.10
-            traceback_str = "".join(traceback.format_exception(exc))
-            self.assertIn(traceback_str, log)
-
-
-class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
-    """Used in TaskRunCommandMixinTests."""
+class RunCommandTaskForTesting(RunCommandTask):
+    """Used in TaskTests."""
 
     def __init__(
         self,
@@ -730,26 +596,138 @@ class TaskWithRunCommandMixin(TaskRunCommandMixin, Task):
             return result
 
 
-class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
-    """Test the TaskRunCommandMixin class."""
+class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+    """Tests for RunCommandTask methods in isolation."""
 
     stdout_output = "Something written to stdout"
     stderr_output = "Something written to stderr"
 
     def setUp(self) -> None:
-        """Set up test object."""
+        """Set up tests."""
         self.temp_directory = self.create_temporary_directory()
-        self.task: Optional[Task] = None
+        self.task = RunCommandTask()
+        self.task.data = {}
 
     def tearDown(self):
-        """
-        Cleanup self.task._debug_log_files_directory.
+        """Delete temporary directory, if it exists."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
 
-        Avoid ResourceWarning when self.task is destroyed.
+    def test_temporary_directory(self):
         """
-        self.task._debug_log_files_directory.cleanup()
+        _temporary_directory() return a directory.
 
-    def run_signal_logger(self, task, options) -> bool:
+        The directory is deleted when the context finishes.
+        """
+        with RunCommandTask._temporary_directory() as temp_dir:
+            self.assertIsInstance(temp_dir, Path)
+            self.assertTrue(temp_dir.is_dir())
+            self.assertTrue(
+                temp_dir.name.startswith("debusine-fetch-exec-upload-")
+            )
+
+        # Ensure the temporary directory is deleted after the context is exited
+        self.assertFalse(temp_dir.exists())
+
+    def test_fetch_artifact(self):
+        """
+        fetch_artifact() download the artifact id and update variables.
+
+        Update: self._source_artifacts_ids
+        """
+        directory = self.create_temporary_directory()
+
+        artifact_id = 5
+        artifact_workspace = "test"
+
+        self.task.debusine = mock.create_autospec(spec=Debusine)
+
+        artifact_response = ArtifactResponse(
+            workspace=artifact_workspace,
+            id=5,
+            category="debusine:test",
+            created_at=datetime.datetime.now(),
+            data={},
+            download_tar_gz_url="https://example.com",
+            files_to_upload=[],
+        )
+
+        self.task.debusine.download_artifact.return_value = artifact_response
+
+        self.assertEqual(
+            self.task.fetch_artifact(artifact_id, directory), artifact_response
+        )
+
+        self.task.debusine.download_artifact.assert_called_with(
+            artifact_id, directory, tarball=False
+        )
+
+        self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
+
+    def test_task_succeeded(self):
+        """task_succeeded() in the Mixin return True by default."""
+        directory = self.create_temporary_directory()
+        self.assertTrue(self.task.task_succeeded(directory))
+
+    def test_check_directory_for_consistency(self):
+        """Default implementation return an empty list."""
+        self.assertEqual(
+            self.task.check_directory_for_consistency_errors(
+                self.create_temporary_directory()
+            ),
+            [],
+        )
+
+    def test_upload_artifacts_raise_not_implemented(self):
+        """Mixin raise NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task.upload_artifacts(
+                self.create_temporary_directory(), execution_success=True
+            )
+
+    def test_cmdline_raise_not_implemented(self):
+        """Mixin raise NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task._cmdline()
+
+    def test_fetch_input_raise_not_implemented(self):
+        """Mixin raise NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task.fetch_input(self.create_temporary_directory())
+
+    def test_run_cmd_succeeded(self):
+        """run_cmd_succeeded() return True/False depending on returncode."""
+        self.assertTrue(self.task.run_cmd_succeeded(0))
+        self.assertFalse(self.task.run_cmd_succeeded(1))
+
+    def test_execute_configure_for_success_logs(self):
+        """_execute(): if configure_for_execution() raise an exc: log it."""
+        msg = "There is some exception"
+
+        exc = Exception(msg)
+
+        with mock.patch.object(self.task, "fetch_input", autospec=True):
+            with mock.patch.object(
+                self.task,
+                "configure_for_execution",
+                autospec=True,
+                side_effect=exc,
+            ):
+                self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        if sys.version_info >= (3, 10):  # pragma: no cover
+            # traceback.format_exception(exc) works on Python => 3.10
+            traceback_str = "".join(traceback.format_exception(exc))
+            self.assertIn(traceback_str, log)
+
+    def run_signal_logger(self, task: RunCommandTask, options) -> Optional[int]:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
@@ -765,14 +743,14 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
         return task.run_cmd(
             [
                 script_path,
-                self.temp_directory,
+                str(self.temp_directory),
                 str(os.getpid()),
                 *options,
             ],
             self.temp_directory,
         )
 
-    def run_success_failure(self, task: Task) -> int:
+    def run_success_failure(self, task: RunCommandTask) -> Optional[int]:
         """Run success/failure script in task."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
@@ -860,12 +838,12 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_execute_cmd_cancelled_killed_with_sigterm(self):
         """Execute script, kills with SIGTERM. No processes running after."""
-        self.task = TaskWithRunCommandMixin(abort_after_aborted_calls=2)
+        self.task = RunCommandTaskForTesting(abort_after_aborted_calls=2)
 
         # Create three processes
         result = self.run_signal_logger(self.task, ["3"])
 
-        # The processes were killed in Task.run_cmd (the task
+        # The processes were killed in RunCommandTask.run_cmd (the task
         # was aborted after two aborted calls)
         self.assert_processes_are_terminated(3)
 
@@ -873,7 +851,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_execute_cmd_cancelled_killed_with_sigkill(self):
         """Execute script, two children, killed by SIGKILL (not by SIGTERM)."""
-        self.task = TaskWithRunCommandMixin(abort_after_aborted_calls=1)
+        self.task = RunCommandTaskForTesting(abort_after_aborted_calls=1)
 
         result = self.run_signal_logger(self.task, ["2", "TERM"])
 
@@ -885,7 +863,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_execute_cmd_finished_before_killpg_sigterm(self):
         """Execute script. SIGTERM is called but processes were already dead."""
-        self.task = TaskWithRunCommandMixin(
+        self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=1,
             wait_popen_sigkill=True,
             pids_directory=self.temp_directory,
@@ -899,7 +877,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_execute_cmd_finished_before_killpg_sigkill(self):
         """Execute script. SIGKILL is called but processes were already dead."""
-        self.task = TaskWithRunCommandMixin(
+        self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=2,
             wait_popen_sigkill=True,
             pids_directory=self.temp_directory,
@@ -931,7 +909,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_command_finish_with_success(self):
         """Execute script. No abort, cmd return code is 0 (success)."""
-        self.task = TaskWithRunCommandMixin(
+        self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
             send_signal_to_cmd=signal.SIGHUP,
         )
@@ -950,7 +928,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_command_finish_with_failure(self):
         """Execute script. No abort, result and log file existence."""
-        self.task = TaskWithRunCommandMixin(
+        self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
             send_signal_to_cmd=signal.SIGUSR2,
         )
@@ -1086,7 +1064,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             "do echo -n 'o' && echo -n 'e' >&2; done",
         ]
 
-        self.task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
 
         returncode = self.task.run_cmd(command, self.temp_directory)
 
@@ -1099,7 +1077,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
 
     def test_run_cmd_output_appended(self):
         """If two run commands are used: output log is appended."""
-        self.task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
 
         self.task.run_cmd(["true"], self.temp_directory)
         self.task.run_cmd(["false"], self.temp_directory)
@@ -1122,7 +1100,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             "-c",
             f"echo -e '{stdout_output}'; echo -e '{stderr_output}' >&2",
         ]
-        self.task = TaskWithRunCommandMixin(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
 
         stdout_filename = "stdout.txt"
 
@@ -1149,7 +1127,7 @@ class TaskRunCommandMixinTests(TestHelpersMixin, TestCase):
             f"\n"
             f"Files in working directory:\n"
             f"stdout.txt\n"
-            f"{TaskRunCommandMixin.CMD_LOG_SEPARATOR}\n"
+            f"{RunCommandTask.CMD_LOG_SEPARATOR}\n"
         )
 
         log_file = (

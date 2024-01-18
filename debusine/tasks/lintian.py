@@ -19,8 +19,7 @@ from debian import debfile, debian_support  # type: ignore
 
 from debusine import utils
 from debusine.artifacts import LintianArtifact
-from debusine.tasks import Task
-from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
+from debusine.tasks import RunCommandTask
 
 
 class PackageType(Enum):
@@ -35,7 +34,7 @@ class LintianVersionParseError(Exception):
     """The output of "lintian --version" cannot be parsed."""
 
 
-class Lintian(TaskRunCommandMixin, FetchExecUploadMixin, Task):
+class Lintian(RunCommandTask):
     """Task to use lintian in debusine."""
 
     TASK_VERSION = 1

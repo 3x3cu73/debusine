@@ -27,16 +27,13 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import Task, TaskConfigError
-from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
+from debusine.tasks import RunCommandTask, TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
 
 
-class Sbuild(
-    SbuildValidatorMixin, TaskRunCommandMixin, FetchExecUploadMixin, Task
-):
+class Sbuild(SbuildValidatorMixin, RunCommandTask):
     """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1

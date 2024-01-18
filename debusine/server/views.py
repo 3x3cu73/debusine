@@ -58,7 +58,7 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
-from debusine.tasks import Task
+from debusine.tasks import BaseTask
 from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
@@ -294,8 +294,8 @@ class WorkRequestView(ListAPIView):
 
         task_name = data['task_name']
 
-        if not Task.is_valid_task_name(task_name):
-            valid_task_names = ', '.join(Task.task_names())
+        if not BaseTask.is_valid_task_name(task_name):
+            valid_task_names = ', '.join(BaseTask.task_names())
             logger.debug(
                 "Error creating work request (token key: %s). "
                 "Non-registered task name: %s",

@@ -17,11 +17,10 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 from pathlib import Path
 
 import debusine.utils
-from debusine.tasks import Task
-from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
+from debusine.tasks import RunCommandTask
 
 
-class Piuparts(TaskRunCommandMixin, FetchExecUploadMixin, Task):
+class Piuparts(RunCommandTask):
     """Test Debian binary packages using piuparts."""
 
     TASK_VERSION = 1
@@ -90,7 +89,8 @@ class Piuparts(TaskRunCommandMixin, FetchExecUploadMixin, Task):
             download_directory, [".deb"]
         )
         # Ensure we've got >=1 .deb file(s)
-        # Note: make Task.find_file_by_suffix() more generic and factor code
+        # Note: make BaseTask.find_file_by_suffix() more generic and factor
+        # code
         if len(self._deb_files) == 0:
             list_of_files = sorted(map(str, download_directory.iterdir()))
             self.append_to_log_file(

@@ -421,7 +421,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         mocked_analyze_executors.return_value = executors_metadata
 
         analyze_tasks_patcher = mock.patch(
-            'debusine.tasks.Task.analyze_worker_all_tasks', autospec=True
+            'debusine.tasks.BaseTask.analyze_worker_all_tasks', autospec=True
         )
         mocked_analyze_tasks = analyze_tasks_patcher.start()
         mocked_analyze_tasks.return_value = tasks_metadata
@@ -440,7 +440,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         # The server sends a 'request_dynamic_metadata' and the worker
         # sends Worker._system_metadata(), analyze_worker_all_executors, and
-        # Task.analyze_worker_all_tasks
+        # BaseTask.analyze_worker_all_tasks
 
         self.assertEqual(
             self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
@@ -506,7 +506,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             mocked_execute.call_args[0][0].workspace, "TestWorkspace"
         )
 
-        # Task.configure_server_access was called
+        # BaseTask.configure_server_access was called
         debusine_server = mocked_configure_server_access.mock_calls[0][1][1]
         self.assertIsInstance(debusine_server, Debusine)
         self.assertEqual(debusine_server.token, self.config.token)

@@ -64,7 +64,7 @@ import tenacity
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
-from debusine.tasks import Task, TaskConfigError
+from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.executors import analyze_worker_all_executors
 from debusine.worker import system_information
 from debusine.worker.config import ConfigHandler
@@ -109,10 +109,10 @@ class Worker:
 
         self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
 
-        # ThreadPool for Task.execute (e.g. Sbuild.exec)
+        # ThreadPool for BaseTask.execute (e.g. Sbuild.exec)
         self._task_executor = ThreadPoolExecutor()
 
-        # Task.execute (e.g. Sbuild.exec) future is stored here (avoids
+        # BaseTask.execute (e.g. Sbuild.exec) future is stored here (avoids
         # garbage collection deletion)
         self._task_exec_future: Optional[Future[bool]] = None
 
@@ -120,7 +120,7 @@ class Worker:
         self._main_event_loop = None
 
         # Running task
-        self._task_running: Optional[Task] = None
+        self._task_running: Optional[BaseTask] = None
 
         # Lock to protect from concurrent work request execution
         self._task_lock: Lock = Lock()
@@ -420,7 +420,7 @@ class Worker:
         metadata = {}
         metadata.update(self._system_metadata())
         metadata.update(analyze_worker_all_executors())
-        metadata.update(Task.analyze_worker_all_tasks())
+        metadata.update(BaseTask.analyze_worker_all_tasks())
 
         response = await self._async_http_client.put(
             dynamic_metadata_path, json=metadata
@@ -435,7 +435,7 @@ class Worker:
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequestResponse
     ):
-        self._task_running = Task.class_from_name(work_request.task_name)()
+        self._task_running = BaseTask.class_from_name(work_request.task_name)()
 
         logger = logging.getLogger()
 
@@ -484,8 +484,9 @@ class Worker:
         Send the result of the task to the debusine server.
 
         :param work_request_id: WorkRequest.id
-        :param task_exec_future: task_exec that executed the Task. This method
-          check the result via .result() or .exception() of this object
+        :param task_exec_future: task_exec that executed the BaseTask. This
+          method checks the result via .result() or .exception() of this
+          object
         """
         # This is called unconditionally after Task completion /
         # failure, on a separate thread (normally the Task thread),

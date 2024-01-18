@@ -6,17 +6,18 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""
+r"""
 Collection of tasks.
 
-The debusine.tasks module hierarchy hosts a collection of :class:`Task` that are
-used by workers to fulfill WorkRequest sent by the debusine scheduler.
+The debusine.tasks module hierarchy hosts a collection of :class:`BaseTask`
+that are used by workers to fulfill
+:class:`debusine.db.models.WorkRequest`\ s sent by the debusine scheduler.
 
 Creating a new task requires adding a new file containing a class inheriting
-from the :class:`Task` base class. The name of the class must be unique among
-all child classes.
+from the :class:`BaseTask` or :class:`RunCommandTask` base class. The name
+of the class must be unique among all child classes.
 
-A child class must, at the very least, override the :py:meth:`Task.execute`
+A child class must, at the very least, override the :py:meth:`BaseTask.execute`
 method.
 """
 import abc
@@ -87,11 +88,11 @@ class TaskConfigError(Exception):
         return self.args[0]
 
 
-class Task:
+class BaseTask:
     """
     Base class for tasks.
 
-    A Task object serves two purpose: encapsulating the logic of what
+    A BaseTask object serves two purpose: encapsulating the logic of what
     needs to be done to execute the task (cf :py:meth:`configure`
     and :py:meth:`execute` that are run on a worker), and supporting the
     scheduler by determining if a task is suitable for a given worker. That is
@@ -99,6 +100,9 @@ class Task:
     :py:meth:`analyze_worker` method that is run on a worker) and then,
     based on this metadata, see if a task is suitable (with
     :py:meth:`can_run_on` that is executed on the scheduler).
+
+    Most concrete task implementations should inherit from
+    :class:`RunCommandTask` instead.
     """
 
     #: Must be overridden by child classes to document the current version of
@@ -129,13 +133,13 @@ class Task:
 
     DEFAULT_BACKEND = "unshare"
 
-    _sub_tasks: dict[str, Type["Task"]] = {}
+    _sub_tasks: dict[str, Type["BaseTask"]] = {}
 
     def __init_subclass__(cls, **kwargs):
         """
-        Register the subclass into Task._sub_tasks.
+        Register the subclass into BaseTask._sub_tasks.
 
-        Used by Task.class_from_name() to return the class given the name.
+        Used by BaseTask.class_from_name() to return the class given the name.
         """
         super().__init_subclass__(**kwargs)
 
@@ -165,7 +169,7 @@ class Task:
     def __init__(self) -> None:
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
-        # Task generic data (e.g. "notifications")
+        # BaseTask generic data (e.g. "notifications")
         self.data: dict[str, Any] = {}
 
         #: The name of the task. It is computed by :py:meth:`__init__` by
@@ -183,12 +187,12 @@ class Task:
 
         # Workspace is used when uploading artifacts.
         # If it's None: the artifacts are created in the default workspace.
-        # When the worker instantiates the Task it should set self.workspace
+        # When the worker instantiates the task it should set self.workspace
         # (see issue #186).
         self.workspace: Optional[str] = None
 
         # fetch_input() add the downloaded artifacts. Used by
-        # `Task._upload_work_request_debug_logs()` and maybe by
+        # `BaseTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
         self._source_artifacts_ids: list[int] = []
 
@@ -281,9 +285,9 @@ class Task:
     @classmethod
     def analyze_worker_all_tasks(cls):
         """
-        Return dictionary with metadata for each task in Task._sub_tasks.
+        Return dictionary with metadata for each task in BaseTask._sub_tasks.
 
-        Subclasses of Task get registered in Task._sub_tasks. Return
+        Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
         a dictionary with the metadata of each of the subtasks.
 
         This method is executed in the worker when submitting the dynamic
@@ -424,16 +428,17 @@ class Task:
         return self._aborted
 
     @staticmethod
-    def class_from_name(sub_task_class_name: str) -> Type["Task"]:
+    def class_from_name(sub_task_class_name: str) -> Type["BaseTask"]:
         """
         Return class for :param sub_task_class_name (case-insensitive).
 
-        __init_subclass__() registers Task subclasses' into Task._sub_tasks.
+        __init_subclass__() registers BaseTask subclasses' into
+        BaseTask._sub_tasks.
         """
         sub_task_class_name_lowercase = sub_task_class_name.lower()
 
-        if sub_task_class_name_lowercase in Task._sub_tasks:
-            return Task._sub_tasks[sub_task_class_name_lowercase]
+        if sub_task_class_name_lowercase in BaseTask._sub_tasks:
+            return BaseTask._sub_tasks[sub_task_class_name_lowercase]
 
         raise ValueError(
             f"'{sub_task_class_name_lowercase}' is not a registered task_name"
@@ -442,12 +447,12 @@ class Task:
     @staticmethod
     def is_valid_task_name(task_name) -> bool:
         """Return True if task_name is registered (its class is imported)."""
-        return task_name.lower() in Task._sub_tasks
+        return task_name.lower() in BaseTask._sub_tasks
 
     @staticmethod
     def task_names() -> list[str]:
         """Return list of sub-task names."""
-        return sorted(Task._sub_tasks)
+        return sorted(BaseTask._sub_tasks)
 
     def _upload_work_request_debug_logs(self):
         """
@@ -532,39 +537,46 @@ class Task:
         return backend
 
 
-class FetchExecUploadMixin:
+class RunCommandTask(BaseTask):
     r"""
-    Fetch data for the tasks, execute self._cmdline() and upload artifacts.
+    A :class:`BaseTask` that can execute commands and upload artifacts.
 
-    In order to use this mixin, tasks must implement:
-    - ``configure_for_execution(self, download_directory: Path) -> bool``
-    - ``_cmdline(self) -> list[str]``
-    - ``run_cmd(cmd, execute_directory, capture_stdout_filename) -> bool``
-      (usually through ``TaskRunCommandMixin``)
-    - ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
+    Concrete subclasses must implement:
+
+    * ``configure_for_execution(self, download_directory: Path) -> bool``
+    * ``_cmdline(self) -> list[str]``
+    * ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
       The member variable self._source_artifacts_ids is set by
       ``fetch_input()`` and can be used to create the relations between
       uploaded artifacts and downloaded artifacts.
-    - ``fetch_input(self, destination) -> bool`` . Download the needed artifacts
-      into destination. Suggestion: can use fetch_artifact(artifact_id, dir)
-      to download them.
+    * ``fetch_input(self, destination) -> bool``. Download the needed
+      artifacts into destination. Suggestion: can use
+      ``fetch_artifact(artifact_id, dir)`` to download them.
 
-    - ``check_directory_for_consistency_errors(self, build_directory: Path)
+    * ``check_directory_for_consistency_errors(self, build_directory: Path)
       -> list[str]`` (defaults return an empty list: no-errors)
-    - ``task_succeeded(self, execute_directory: Path) -> bool`` (defaults to
-        True)
+    * ``task_succeeded(self, execute_directory: Path) -> bool`` (defaults to
+      True)
 
-    Use `self.append_to_log_file()` / `self.open_debug_log_file()` to provide
-    information for the user (it will be available as artifact to the user).
+    Use ``self.append_to_log_file()`` / ``self.open_debug_log_file()`` to
+    provide information for the user (it will be available to the user as an
+    artifact).
 
-    See the main entry point `_execute()` for the details in the
-    FetchExecUploadMixin flow.
-    """  # noqa: RST301, RST201
+    Command execution uses process groups to make sure that the command and
+    possible spawned commands are finished, and cancels the execution of the
+    command if ``BaseTask.aborted()`` is True.
+
+    See the main entry point ``_execute()`` for details of the
+    RunCommandTask flow.
+    """
 
     # If CAPTURE_OUTPUT_FILENAME is not None: self._execute() create a file
     # in the cwd of the command to save the stdout. The file is available
     # in the self.upload_artifacts().
     CAPTURE_OUTPUT_FILENAME: Optional[str] = None
+
+    CMD_LOG_SEPARATOR = "--------------------"
+    CMD_LOG_FILENAME = "cmd-output.log"
 
     def _execute(self) -> bool:
         """
@@ -667,27 +679,6 @@ class FetchExecUploadMixin:
         """
         raise NotImplementedError()
 
-    def run_cmd(
-        self,
-        cmd: list[str],
-        working_directory: Path,
-        *,
-        capture_stdout_filename: Optional[str] = None,
-    ) -> Optional[int]:
-        """
-        Run cmd in working_directory.
-
-        :param cmd: command to execute with its arguments.
-        :param working_directory: working directory where the command
-          is executed.
-        :param capture_stdout_filename: for some commands the output of the
-          command is the output of stdout (e.g. lintian) and not a set of files
-          generated by the command (e.g. sbuild). If capture_stdout is not None,
-          save the stdout into this file. The caller can then use it.
-        :return: returncode of the process or None if aborted
-        """
-        raise NotImplementedError()
-
     def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100
     ) -> list[str]:
@@ -695,11 +686,12 @@ class FetchExecUploadMixin:
         return []
 
     def _cmdline(self) -> list[str]:
+        """Return the command to execute, as a list of program arguments."""
         raise NotImplementedError()
 
     def fetch_input(self, destination: Path) -> bool:
         """
-        Download artifacts needed by the Task, update self.source_artifacts_ids.
+        Download artifacts needed by the task, update self.source_artifacts_ids.
 
         Task might use self.data["input"] to download the relevant artifacts.
 
@@ -737,19 +729,6 @@ class FetchExecUploadMixin:
         ) as directory:
             yield Path(directory)
 
-
-class TaskRunCommandMixin:
-    """
-    Mixin to run commands.
-
-    Use process groups to make sure that the command and possible spawned
-    commands are finished and if Task.aborted() is True cancels the
-    execution of the command.
-    """
-
-    CMD_LOG_SEPARATOR = "--------------------"
-    CMD_LOG_FILENAME = "cmd-output.log"
-
     @staticmethod
     def _write_utf8(file: BinaryIO, text: str) -> None:
         file.write(text.encode("utf-8", errors="replace") + b"\n")
@@ -768,7 +747,7 @@ class TaskRunCommandMixin:
         """
         Run cmd in working_directory. Create self.CMD_OUTPUT_FILE log file.
 
-        If Task.cancelled == True terminates the process.
+        If BaseTask.aborted == True terminates the process.
 
         :param cmd: command to execute with its arguments.
         :param working_directory: working directory where the command
@@ -785,6 +764,7 @@ class TaskRunCommandMixin:
             cmd_quoted = self._quote_cmd(cmd)
             self._write_utf8(cmd_log, f"cmd: {cmd_quoted}")
 
+            out_file: BinaryIO
             if capture_stdout_filename:
                 self._write_utf8(
                     cmd_log,

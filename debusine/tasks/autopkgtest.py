@@ -15,8 +15,7 @@ from typing import Optional
 
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
-from debusine.tasks import Task
-from debusine.tasks._task import FetchExecUploadMixin, TaskRunCommandMixin
+from debusine.tasks import RunCommandTask
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +23,7 @@ log = logging.getLogger(__name__)
 ParsedSummaryFile = dict[str, dict[str, str]]
 
 
-class Autopkgtest(TaskRunCommandMixin, FetchExecUploadMixin, Task):
+class Autopkgtest(RunCommandTask):
     """Task to use autopkgtest in debusine."""
 
     TASK_VERSION = 1

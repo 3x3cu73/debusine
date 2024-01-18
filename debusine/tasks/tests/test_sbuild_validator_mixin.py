@@ -12,13 +12,13 @@
 
 from unittest import TestCase
 
-from debusine.tasks import Task
+from debusine.tasks import BaseTask
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.test import TestHelpersMixin
 from debusine.utils import calculate_hash
 
 
-class TaskWithSbuildValidatorMixin(SbuildValidatorMixin, Task):
+class TaskWithSbuildValidatorMixin(SbuildValidatorMixin, BaseTask):
     """Minimum class to test SbuildValidatorMixin."""
 
 

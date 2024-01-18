@@ -19,7 +19,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from debusine.db.models import WorkRequest, Worker
-from debusine.tasks import Task, TaskConfigError
+from debusine.tasks import BaseTask, TaskConfigError
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
     for work_request in qs:
-        task = Task.class_from_name(work_request.task_name)()
+        task = BaseTask.class_from_name(work_request.task_name)()
         try:
             task.configure(work_request.task_data)
         except TaskConfigError as exc:
