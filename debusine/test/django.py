@@ -11,7 +11,7 @@
 
 import asyncio
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 from unittest.util import safe_repr
 
 from asgiref.sync import async_to_sync
@@ -114,6 +114,8 @@ class _DatabaseHelpersMixin:
         paths: Optional[list[str]] = None,
         files_size: int = 100,
         *,
+        category: str = "test",
+        data: Optional[dict[str, Any]] = None,
         expire_at: Optional[datetime] = None,
         work_request: Optional[WorkRequest] = None,
         created_by: Optional[User] = None,
@@ -125,6 +127,8 @@ class _DatabaseHelpersMixin:
 
         :param paths: list of paths to create (will contain random data)
         :param files_size: size of the test data
+        :param category: this artifact's category (see :ref:`artifacts`)
+        :param data: key-value data for this artifact (see :ref:`artifacts`)
         :param expire_at: set expire_at field
         :param work_request: work request that created this artifact
         :param created_by: set Artifact.created_by to it
@@ -142,8 +146,9 @@ class _DatabaseHelpersMixin:
             )
 
         artifact = Artifact.objects.create(
-            category="test",
+            category=category,
             workspace=default_workspace(),
+            data=data or {},
             expire_at=expire_at,
             created_by_work_request=work_request,
             created_by=created_by,
