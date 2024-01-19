@@ -51,7 +51,7 @@ class RequestsPutOrConnectionErrorTests(TestCase):
         mocked.side_effect = requests.exceptions.RequestException(request=None)
         self.addCleanup(patcher.stop)
 
-        with self.assertRaisesRegexp(
+        with self.assertRaisesRegex(
             ClientConnectionError, r"^Cannot connect\. Error: "
         ):
             requests_put_or_connection_error()
