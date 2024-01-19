@@ -325,12 +325,6 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
 
         return instance
 
-    def clean_expire_at(self):
-        """Validate expire_at field."""
-        expire_at = self.cleaned_data.get("expire_at")
-        Artifact.validate_expire_at(expire_at)
-        return expire_at
-
     def clean(self):
         """
         Create a LocalArtifact model and validate it.
@@ -382,7 +376,4 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
 
     class Meta:
         model = Artifact
-        fields = ["category", "workspace", "files", "data", "expire_at"]
-        widgets = {
-            "expire_at": DateTimeInputPicker(),
-        }
+        fields = ["category", "workspace", "files", "data", "expiration_delay"]

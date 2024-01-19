@@ -10,7 +10,6 @@
 """Common test-helper code involving django usage."""
 
 import asyncio
-from datetime import datetime
 from typing import Any, Optional
 from unittest.util import safe_repr
 
@@ -116,7 +115,7 @@ class _DatabaseHelpersMixin:
         *,
         category: str = "test",
         data: Optional[dict[str, Any]] = None,
-        expire_at: Optional[datetime] = None,
+        expiration_delay: Optional[int] = None,
         work_request: Optional[WorkRequest] = None,
         created_by: Optional[User] = None,
         create_files: bool = False,
@@ -149,7 +148,7 @@ class _DatabaseHelpersMixin:
             category=category,
             workspace=default_workspace(),
             data=data or {},
-            expire_at=expire_at,
+            expiration_delay=expiration_delay,
             created_by_work_request=work_request,
             created_by=created_by,
         )

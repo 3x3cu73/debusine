@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Tests for the forms."""
-import datetime
 import textwrap
 from pathlib import Path
 
@@ -16,7 +15,6 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
-from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 
 try:
@@ -34,7 +32,6 @@ from debusine.test import TestHelpersMixin
 from debusine.web.forms import (
     ArtifactForm,
     BootstrapMixin,
-    DateTimeInputPicker,
     TokenForm,
     WorkRequestForm,
     WorkspaceChoiceField,
@@ -362,14 +359,12 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         for name, contents in files_to_upload.items():
             simple_uploaded_files.append(SimpleUploadedFile(name, contents))
 
-        tomorrow = timezone.now() + datetime.timedelta(days=1)
-
         form_data = {
             "data": {
                 "category": category,
                 "workspace": workspace.id,
                 "data": {"a": "b"},
-                "expire_at": tomorrow,
+                "expiration_delay": 1,
             },
             "files": MultiValueDict({"files": simple_uploaded_files}),
         }
@@ -388,7 +383,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         self.assertEqual(
             artifact.fileinartifact_set.count(), len(files_to_upload)
         )
-        self.assertEqual(artifact.expire_at, tomorrow)
+        self.assertEqual(artifact.expiration_delay, 1)
 
         file_store = workspace.default_file_store.get_backend_object()
 
@@ -442,13 +437,12 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
 
     def test_form_expire_at_past_error(self):
         """Field expire_at is in the past: return an error."""
-        yesterday = datetime.datetime.now() - datetime.timedelta(days=1)
         form_data = {
             "data": {
                 "category": self.artifact_category,
                 "workspace": Workspace.objects.first().id,
                 "data": {"a": "b"},
-                "expire_at": yesterday,
+                "expiration_delay": -1,
             },
             "files": {
                 "files": [SimpleUploadedFile("file.txt", b"content.txt")]
@@ -458,7 +452,12 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         form = ArtifactForm(**form_data, user=self.user)
         self.assertFalse(form.is_valid())
         self.assertEqual(
-            form.errors, {"expire_at": ["expire_at must be in the future"]}
+            form.errors,
+            {
+                "expiration_delay": [
+                    "Ensure this value is greater than or equal to 0."
+                ]
+            },
         )
 
     def test_categories(self):
@@ -577,13 +576,6 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
 
         self.assertEqual(
             form.errors, {"files": [str(expected_error.args[0][0].exc)]}
-        )
-
-    def test_expire_at_widget(self):
-        """expire_at field is a date time input picker."""
-        form = ArtifactForm({}, user=self.user)
-        self.assertIsInstance(
-            form.fields["expire_at"].widget, DateTimeInputPicker
         )
 
 

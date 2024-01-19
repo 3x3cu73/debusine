@@ -20,7 +20,6 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date
 
@@ -631,7 +630,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         artifact, _ = self.create_artifact(
             paths,
             create_files=True,
-            expire_at=timezone.now() + timedelta(seconds=10),
+            expiration_delay=1,
             work_request=work_request,
         )
 

@@ -307,7 +307,9 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
     def test_create_artifact_expire_date(self):
         """create_artifact() set expire_at use correct expire_at.."""
         now = timezone.now()
-        artifact, _ = self.create_artifact(expire_at=now)
+        artifact, _ = self.create_artifact(expiration_delay=1)
+        artifact.created_at = now - timezone.timedelta(days=1)
+        artifact.save()
         artifact.refresh_from_db()
         self.assertEqual(artifact.expire_at, now)
 

@@ -429,7 +429,6 @@ class ArtifactView(views.APIView):
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
         artifact_deserialized = ArtifactSerializer(data=data)
-
         if not artifact_deserialized.is_valid():
             return ProblemResponse(
                 "Cannot deserialize artifact",
@@ -479,7 +478,7 @@ class ArtifactView(views.APIView):
             workspace=workspace,
             data=artifact_deserialized["data"].value,
             created_by_work_request_id=work_request_id,
-            expire_at=artifact_deserialized["expire_at"].value,
+            expiration_delay=artifact_deserialized["expiration_delay"].value,
             created_by=created_by,
         )
 

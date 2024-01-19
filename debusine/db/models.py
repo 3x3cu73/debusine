@@ -28,14 +28,19 @@ from django.core.validators import (
 )
 from django.db import IntegrityError, models, transaction
 from django.db.models import (
+    Case,
     CheckConstraint,
     Count,
+    ExpressionWrapper,
+    F,
     JSONField,
     Q,
     QuerySet,
     UniqueConstraint,
+    Value,
+    When,
 )
-from django.db.models.signals import post_init
+from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -738,8 +743,36 @@ class ArtifactManager(models.Manager):
         :return: artifacts that expire_at is None (do not expire) or
           expire_at is after the given datetime.
         """
-        return self.get_queryset().filter(
-            Q(expire_at__gt=at) | Q(expire_at__isnull=True)
+        return (
+            self.get_queryset()
+            .annotate(
+                effective_expiration_delay=Case(
+                    When(
+                        expiration_delay=None,
+                        then=F("workspace__default_expiration_delay"),
+                    ),
+                    default=F("expiration_delay"),
+                )
+            )
+            .filter(
+                Q(effective_expiration_delay=0)
+                | Q(
+                    created_at__gt=ExpressionWrapper(
+                        at
+                        - Cast(
+                            Concat(
+                                Cast(
+                                    F("effective_expiration_delay"),
+                                    output_field=models.CharField(),
+                                ),
+                                Value(" day"),
+                            ),
+                            output_field=models.DurationField(),
+                        ),
+                        output_field=models.DateTimeField(),
+                    )
+                )
+            )
         )
 
     def expired(self, at: datetime) -> QuerySet["Artifact"]:
@@ -749,7 +782,35 @@ class ArtifactManager(models.Manager):
         :param at: datetime to check if the artifacts are expired.
         :return: artifacts that expire_at is before the given datetime.
         """
-        return self.get_queryset().filter(expire_at__lt=at)
+        return (
+            self.get_queryset()
+            .annotate(
+                effective_expiration_delay=Case(
+                    When(
+                        expiration_delay=None,
+                        then=F("workspace__default_expiration_delay"),
+                    ),
+                    default=F("expiration_delay"),
+                )
+            )
+            .exclude(effective_expiration_delay=0)
+            .filter(
+                created_at__lte=ExpressionWrapper(
+                    at
+                    - Cast(
+                        Concat(
+                            Cast(
+                                F("effective_expiration_delay"),
+                                output_field=models.CharField(),
+                            ),
+                            Value(" day"),
+                        ),
+                        output_field=models.DurationField(),
+                    ),
+                    output_field=models.DateTimeField(),
+                )
+            )
+        )
 
 
 class Artifact(models.Model):
@@ -760,7 +821,7 @@ class Artifact(models.Model):
     files = models.ManyToManyField(File, through="FileInArtifact")
     data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    expire_at = models.DateTimeField(blank=True, null=True)
+    expiration_delay = models.PositiveIntegerField(blank=True, null=True)
     created_by = models.ForeignKey(
         "User", blank=True, null=True, on_delete=models.PROTECT
     )
@@ -770,6 +831,21 @@ class Artifact(models.Model):
 
     objects = ArtifactManager()
 
+    def effective_expiration_delay(self):
+        """Return expiration_delay, inherited if None."""
+        expiration_delay = self.expiration_delay
+        if self.expiration_delay is None:  # inherit
+            expiration_delay = self.workspace.default_expiration_delay
+        return expiration_delay
+
+    @property
+    def expire_at(self) -> datetime:
+        """Return computed expiration date."""
+        delay = self.effective_expiration_delay()
+        if delay == 0:
+            return None
+        return self.created_at + timezone.timedelta(days=delay)
+
     def expired(self, at: datetime) -> bool:
         """
         Return True if this artifact has expired at a given datetime.
@@ -778,13 +854,10 @@ class Artifact(models.Model):
         :return bool: True if the artifact's expire_at is on or earlier than
           the parameter at.
         """
-        return self.expire_at is not None and self.expire_at <= at
-
-    @staticmethod
-    def validate_expire_at(expire_at: datetime):
-        """Field expire_at must be in the future."""
-        if expire_at and expire_at <= timezone.now():
-            raise ValidationError("expire_at must be in the future")
+        expire_at = self.expire_at
+        if expire_at is None:
+            return False
+        return self.effective_expiration_delay() != 0 and expire_at <= at
 
     def __str__(self) -> str:
         """Return basic information of Artifact."""
@@ -793,22 +866,6 @@ class Artifact(models.Model):
             f"Category: {self.category} "
             f"Workspace: {self.workspace.id}"
         )
-
-
-def artifact_set_default_expiration(**kwargs):
-    """Apply workspace's default_expiration_delay on creation."""
-    instance = kwargs.get('instance')
-    if instance.expire_at is None:
-        # don't fail on transient Artifact tests
-        if hasattr(instance, 'workspace'):
-            delay = instance.workspace.default_expiration_delay
-            if delay > 0:
-                instance.expire_at = timezone.now() + timezone.timedelta(
-                    days=delay
-                )
-
-
-post_init.connect(artifact_set_default_expiration, Artifact)
 
 
 class FileInArtifact(models.Model):
