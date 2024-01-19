@@ -87,7 +87,7 @@ def get_url_contents_sha256sum(url: str, max_size: int) -> tuple[bytes, str]:
     """
     sha256sum = hashlib.sha256()
     contents: list[bytes] = []
-    with requests.get(url, stream=True, allow_redirects=True) as r:
+    with requests.get(url, stream=True) as r:
         r.raise_for_status()
         for chunk in r.iter_content():
             sha256sum.update(chunk)
