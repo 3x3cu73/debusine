@@ -1,0 +1,680 @@
+# Copyright 2023 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for SimpleSystemImageBuild class."""
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import MagicMock, call, patch
+
+import responses
+
+import yaml
+
+from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
+from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.test import TestHelpersMixin
+
+
+class SimpleSystemImageBuildTests(
+    TestHelpersMixin, TaskHelperMixin[SimpleSystemImageBuild], TestCase
+):
+    """Unit tests for SimpleSystemImageBuild class."""
+
+    SAMPLE_TASK_DATA = {
+        "bootstrap_options": {
+            "architecture": "amd64",
+        },
+        "bootstrap_repositories": [
+            {
+                "mirror": "https://deb.debian.org/debian",
+                "suite": "stable",
+            },
+        ],
+        "disk_image": {
+            "format": "raw",
+            "partitions": [
+                {
+                    "size": 2,
+                    "filesystem": "ext4",
+                },
+            ],
+        },
+    }
+
+    task_class = SimpleSystemImageBuild
+
+    def setUp(self):
+        """Initialize test."""
+        self.configure_task()
+
+    def test_configure_task(self):
+        """self.configure_task() does not raise any exception."""
+        self.configure_task(self.SAMPLE_TASK_DATA)
+
+    def test_configure_task_defaults(self):
+        """self.configure_task() set default values."""
+        bootstrap_options = {
+            "architecture": "amd64",
+            "extra_packages": ["hello", "bye"],
+        }
+
+        self.configure_task(override={"bootstrap_options": bootstrap_options})
+
+        self.assertEqual(
+            self.task.data,
+            {
+                'bootstrap_options': {
+                    'architecture': 'amd64',
+                    'extra_packages': ['hello', 'bye'],
+                },
+                'bootstrap_repositories': [
+                    {
+                        'mirror': 'https://deb.debian.org/debian',
+                        'suite': 'stable',
+                    }
+                ],
+                'disk_image': {
+                    'format': 'raw',
+                    'partitions': [{'size': 2, 'filesystem': 'ext4'}],
+                },
+            },
+        )
+
+    def test_analyze_worker(self):
+        """Test the analyze_worker() method."""
+        mock_result = MagicMock()
+        mock_result.stdout = b"arm64\n"
+        with patch('subprocess.run', autospec=True, return_value=mock_result):
+            self.mock_is_command_available(
+                {"debos": True, "/lib/systemd/systemd-resolved": True}
+            )
+            metadata = self.task.analyze_worker()
+            self.assertEqual(metadata["simplesystemimagebuild:available"], True)
+            self.assertEqual(
+                metadata["simplesystemimagebuild:architecture"], "arm64"
+            )
+
+    def test_analyze_worker_debos_not_available(self):
+        """analyze_worker() handles debos not being available."""
+        mock_result = MagicMock()
+        mock_result.stdout = b"arm64\n"
+        with patch('subprocess.run', autospec=True, return_value=mock_result):
+            self.mock_is_command_available(
+                {"debos": False, "/lib/systemd/systemd-resolved": True}
+            )
+            metadata = self.task.analyze_worker()
+            self.assertEqual(
+                metadata["simplesystemimagebuild:available"], False
+            )
+
+    def test_can_run_on(self):
+        """can_run_on returns True if debos is available."""
+        self.assertTrue(
+            self.task.can_run_on(
+                {
+                    "simplesystemimagebuild:available": True,
+                    "simplesystemimagebuild:version": self.task.TASK_VERSION,
+                    "simplesystemimagebuild:architecture": "amd64",
+                }
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self):
+        """can_run_on returns False for mismatched task versions."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "simplesystemimagebuild:available": True,
+                    "simplesystemimagebuild:version": (
+                        self.task.TASK_VERSION + 1
+                    ),
+                }
+            )
+        )
+
+    def test_can_run_on_missing_tool(self):
+        """can_run_on returns False if debos is not available."""
+        self.assertFalse(
+            self.task.can_run_on({"simplesystemimagebuild:available": False})
+        )
+
+    def test_can_run_different_architecture(self):
+        """can_run_on returns False if the architecture is different."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "simplesystemimagebuild:available": True,
+                    "simplesystemimagebuild:version": self.task.TASK_VERSION,
+                    "simplesystemimagebuild:architecture": "alpha",
+                }
+            )
+        )
+
+    def test_can_run_compatible_architecture(self):
+        """can_run_on returns True if the architecture is compatible."""
+        bootstrap_options = {"architecture": "i386"}
+
+        self.configure_task(override={"bootstrap_options": bootstrap_options})
+        self.assertTrue(
+            self.task.can_run_on(
+                {
+                    "simplesystemimagebuild:available": True,
+                    "simplesystemimagebuild:version": self.task.TASK_VERSION,
+                    "simplesystemimagebuild:architecture": "amd64",
+                }
+            )
+        )
+
+    def test_cmdline(self):
+        """Command line has minimum options."""
+        self.task._debos_recipe = Path("/somewhere/some-file.sources")
+
+        expected = ["debos", "--verbose", "/somewhere/some-file.sources"]
+
+        cmdline = self.task._cmdline()
+        self.assertEqual(cmdline, expected)
+
+    def test_fetch_input(self):
+        """Test fetch_input method."""
+        # Directory does not need to exist: it is not used
+        directory = Path()
+        self.assertIs(self.task.fetch_input(directory), True)
+
+    def test_configure_for_execution(self):
+        """Test configure_for_execution()."""
+        download_dir = self.create_temporary_directory()
+
+        # Assume that, in production code, the directory was created
+        # with restrictive permissions
+        download_dir.chmod(0o700)
+
+        self.configure_task()
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        expected = {
+            "actions": [
+                {
+                    "action": "debootstrap",
+                    "description": "Run debootstrap",
+                    "mirror": "https://deb.debian.org/debian",
+                    "suite": "stable",
+                },
+                {
+                    "action": "image-partition",
+                    "imagename": "root.img",
+                    "imagesize": "2.2560000000000002G",
+                    "mountpoints": [
+                        {"mountpoint": "/", "partition": "root"},
+                        {"mountpoint": "/efi", "partition": "EFI"},
+                    ],
+                    "partitions": [
+                        {
+                            "end": "256M",
+                            "fs": "vfat",
+                            "name": "EFI",
+                            "options": ["x-systemd.automount"],
+                            "partitiontype": (
+                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+                            ),
+                            "start": "0%",
+                        },
+                        {
+                            "end": "100%",
+                            "fs": "ext4",
+                            "name": "root",
+                            "partitiontype": (
+                                "4f68bce3-e8cd-4db1-96e7-fbcaf984b709"
+                            ),
+                            "start": "256M",
+                        },
+                    ],
+                    "partitiontype": "gpt",
+                },
+                {
+                    "action": "filesystem-deploy",
+                    "append-kernel-cmdline": (
+                        "console=ttyS0 rootwait rw fsck.mode=auto "
+                        "fsck.repair=yes"
+                    ),
+                    "setup-kernel-cmdline": True,
+                },
+                {
+                    "action": "run",
+                    "command": "echo debian > ${ROOTDIR}/etc/hostname",
+                    "description": "Set hostname",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install required packages",
+                    "packages": ["init", "systemd-resolved", "systemd-boot"],
+                },
+                {
+                    "action": "run",
+                    "chroot": True,
+                    "command": "bootctl install",
+                    "description": "Install systemd-boot to /efi",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install additional packages",
+                    "packages": ["linux-image-generic"],
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-networkd"
+                    ),
+                    "description": "Enable systemd-networkd",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "echo '[Match]\n"
+                        "Name=en*\n"
+                        "[Network]\n"
+                        "DHCP=yes' > "
+                        "${ROOTDIR}/etc/systemd/network/default.network"
+                    ),
+                    "description": "Setup network interface",
+                },
+                {
+                    "action": "run",
+                    "command": "passwd --root=${ROOTDIR} --delete root",
+                    "description": "Allow login without password",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "find ${ROOTDIR}/etc/apt/sources.list.d -type f "
+                        "-delete; rm -f ${ROOTDIR}/etc/apt/sources.list"
+                    ),
+                    "description": "Clean up apt sources.list",
+                },
+                {
+                    "action": "run",
+                    "command": "cat ${ROOTDIR}/etc/os-release",
+                    "description": "Get os-release",
+                },
+                {
+                    "action": "run",
+                    "command": "dpkg-query --root ${ROOTDIR} -W",
+                    "description": "Get package list",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "tar --create --auto-compress --file "
+                        "image.tar.xz root.img"
+                    ),
+                    "description": "tar image",
+                    "postprocess": True,
+                },
+            ],
+            "architecture": "amd64",
+        }
+
+        self.assertEqual(recipe, expected)
+
+    def test_configure_for_execution_variant(self):
+        """Test configure_for_execution() change variant."""
+        download_dir = self.create_temporary_directory()
+
+        task_data = {
+            "bootstrap_options": {
+                "architecture": "armhf",
+                "variant": "minbase",
+                "extra_packages": ["hello"],
+            },
+            "bootstrap_repositories": [
+                {
+                    "mirror": "http://ftp.de.debian.org/debian",
+                    "suite": "bullseye",
+                    "components": ["main", "contrib"],
+                    "keyring_package": "debian-archive-keyring",
+                },
+            ],
+            "disk_image": {
+                "format": "raw",
+                "filename": "debian.tar.xz",
+                "kernel_package": "linux-image-armmp",
+                "partitions": [
+                    {
+                        "size": 2,
+                        "filesystem": "ext4",
+                    },
+                ],
+            },
+        }
+        self.configure_task(task_data)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        expected = {
+            "actions": [
+                {
+                    "action": "debootstrap",
+                    "components": task_data["bootstrap_repositories"][0][
+                        "components"
+                    ],
+                    "description": "Run debootstrap",
+                    "mirror": task_data["bootstrap_repositories"][0]["mirror"],
+                    "suite": task_data["bootstrap_repositories"][0]["suite"],
+                    "variant": task_data["bootstrap_options"]["variant"],
+                    "keyring-package": task_data["bootstrap_repositories"][0][
+                        "keyring_package"
+                    ],
+                },
+                {
+                    "action": "image-partition",
+                    "imagename": "root.img",
+                    "imagesize": "2.2560000000000002G",
+                    "mountpoints": [
+                        {"mountpoint": "/", "partition": "root"},
+                        {"mountpoint": "/efi", "partition": "EFI"},
+                    ],
+                    "partitions": [
+                        {
+                            "end": "256M",
+                            "fs": "vfat",
+                            "name": "EFI",
+                            "options": ["x-systemd.automount"],
+                            "partitiontype": (
+                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+                            ),
+                            "start": "0%",
+                        },
+                        {
+                            "end": "100%",
+                            "fs": "ext4",
+                            "name": "root",
+                            "partitiontype": (
+                                "69dad710-2ce4-4e3c-b16c-21a1d49abed3"
+                            ),
+                            "start": "256M",
+                        },
+                    ],
+                    "partitiontype": "gpt",
+                },
+                {
+                    "action": "filesystem-deploy",
+                    "append-kernel-cmdline": (
+                        "console=ttyS0 rootwait rw "
+                        "fsck.mode=auto fsck.repair=yes"
+                    ),
+                    "setup-kernel-cmdline": True,
+                },
+                {
+                    "action": "run",
+                    "command": "echo debian > ${ROOTDIR}/etc/hostname",
+                    "description": "Set hostname",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install required packages",
+                    "packages": ["init"],
+                },
+                {"action": "overlay", "source": "overlays/systemd-boot"},
+                {
+                    "action": "run",
+                    "command": (
+                        "mkdir -p ${ROOTDIR}/efi/$(cat "
+                        "${ROOTDIR}/etc/machine-id)"
+                    ),
+                    "description": "Create loader entries directory",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
+                    ),
+                    "description": "Enable systemd-resolved",
+                },
+                {
+                    "action": "run",
+                    "chroot": True,
+                    "command": "bootctl install",
+                    "description": "Install systemd-boot to /efi",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install additional packages",
+                    "packages": [
+                        "hello",
+                        "linux-image-armmp",
+                        "debian-archive-keyring",
+                    ],
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-networkd"
+                    ),
+                    "description": "Enable systemd-networkd",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "echo '[Match]\n"
+                        "Name=en*\n"
+                        "[Network]\n"
+                        "DHCP=yes' > "
+                        "${ROOTDIR}/etc/systemd/network/default.network"
+                    ),
+                    "description": "Setup network interface",
+                },
+                {
+                    "action": "run",
+                    "command": "passwd --root=${ROOTDIR} --delete root",
+                    "description": "Allow login without password",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "find ${ROOTDIR}/etc/apt/sources.list.d -type f "
+                        "-delete; rm -f ${ROOTDIR}/etc/apt/sources.list"
+                    ),
+                    "description": "Clean up apt sources.list",
+                },
+                {
+                    "action": "run",
+                    "command": "cat ${ROOTDIR}/etc/os-release",
+                    "description": "Get os-release",
+                },
+                {
+                    "action": "run",
+                    "command": "dpkg-query --root ${ROOTDIR} -W",
+                    "description": "Get package list",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "tar --create --auto-compress --file "
+                        "debian.tar.xz root.img"
+                    ),
+                    "description": "tar image",
+                    "postprocess": True,
+                },
+            ],
+            "architecture": task_data["bootstrap_options"]["architecture"],
+        }
+
+        self.assertEqual(recipe, expected)
+
+    @responses.activate
+    def test_configure_for_execution_keyring(self):
+        """Test configure_for_execution() with keyring."""
+        download_dir = self.create_temporary_directory()
+
+        url_0 = "https://example.com/keyring1.asc"
+
+        repositories = [
+            {
+                "mirror": "https://deb.debian.org/debian",
+                "suite": "stable",
+                "keyring": {"url": url_0},
+            },
+        ]
+
+        keyring_contents_0 = b"The contents of the keyring 0"
+
+        responses.add(
+            responses.GET,
+            url_0,
+            body=keyring_contents_0,
+        )
+
+        self.configure_task(override={"bootstrap_repositories": repositories})
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        self.assertRegex(
+            recipe["actions"][0]["keyring-file"],
+            r"/.*/debusine-tests-.*/keyring-repo-.*\.asc",
+        )
+
+    def test_configure_for_execution_customization_script(self):
+        """Test configure_for_execution() write customization_script."""
+        download_dir = self.create_temporary_directory()
+
+        script = "#!/bin/sh\n\necho 'something'\n"
+        self.configure_task(
+            override={
+                "customization_script": script,
+            }
+        )
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        self.assertRegex(
+            recipe["actions"][-2]["command"],
+            r"/tmp/debusine-tests-.*/customization_script",
+        )
+
+        self.assertEqual(
+            Path(recipe["actions"][-2]["command"]).read_text(), script
+        )
+
+    def test_configure_for_execution_customization_script_autopkgtest(self):
+        """Test configure_for_execution() with autopkgtests setup-testbed."""
+        download_dir = self.create_temporary_directory()
+
+        self.configure_task(
+            override={
+                "customization_script": (
+                    "/usr/share/autopkgtest/setup-commands/setup-testbed"
+                ),
+            }
+        )
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        self.assertEqual(
+            recipe["actions"][-2]["command"],
+            "env AUTOPKGTEST_KEEP_APT_SOURCES=1 "
+            "/usr/share/autopkgtest/setup-commands/setup-testbed ${ROOTDIR}",
+        )
+
+    def test_upload_artifacts(self):
+        """Test upload_artifacts()."""
+        directory = self.create_temporary_directory()
+
+        debos_log = directory / SimpleSystemImageBuild.CAPTURE_OUTPUT_FILENAME
+        debos_log.write_text(
+            """
+Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
+2024/01/18 10:15:44 ==== Bootstrap stable minbase ====
+2024/01/18 10:15:44 Debootstrap | I: Target architecture can be executed
+2024/01/18 10:15:44 Debootstrap | I: Retrieving InRelease
+2024/01/18 10:16:56 apt | Building dependency tree...
+2024/01/18 10:16:56 apt | Reading state information...
+2024/01/18 10:16:56 ==== Clean up apt sources.list ====
+2024/01/18 10:16:56 ==== Get os-release ====
+2024/01/18 10:16:56 cat ${ROOTDIR}/etc/os-release | NAME="Debian GNU/Linux"
+2024/01/18 10:16:56 cat ${ROOTDIR}/etc/os-release | VERSION_ID="12"
+2024/01/18 10:16:56 cat ${ROOTDIR}/etc/os-release | VERSION="12 (bookworm)"
+2024/01/18 10:16:56 cat ${ROOTDIR}/etc/os-release | VERSION_CODENAME=bookworm
+2024/01/18 10:16:56 cat ${ROOTDIR}/etc/os-release | ID=debian
+2024/01/18 10:16:56 ==== Get package list ====
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | adduser	3.134
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | apt	2.6.1
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-files	12.4+deb12u4
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-passwd	3.6.1
+2024/01/18 10:16:56 ==== tar image ====
+2024/01/18 10:16:56 Compressing to /some/folder/image.tar.xz
+"""
+        )
+
+        system_image = directory / SimpleSystemImageBuild._OUTPUT_SYSTEM_FILE
+        system_image.write_bytes(b"Generated image")
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        self.task.upload_artifacts(directory, execution_success=True)
+
+        calls = []
+
+        expected_system_artifact = DebianSystemImageArtifact.create(
+            system_image
+        )
+
+        expected_system_artifact.data.update(
+            {
+                "variant": None,
+                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
+                    "architecture"
+                ],
+                "vendor": "debian",
+                "codename": "bookworm",
+                "pkglist": {
+                    "adduser": "3.134",
+                    "apt": "2.6.1",
+                    "base-files": "12.4+deb12u4",
+                    "base-passwd": "3.6.1",
+                },
+                "with_dev": True,
+                "with_init": True,
+                "mirror": self.SAMPLE_TASK_DATA["bootstrap_repositories"][0][
+                    "mirror"
+                ],
+                "image_format": "raw",
+                "filesystem": "ext4",
+                "size": 2e9,
+                "boot_mechanism": "efi",
+            }
+        )
+
+        calls.append(
+            call(
+                expected_system_artifact,
+                workspace=self.task.workspace,
+                work_request=self.task.work_request,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
+    def test_upload_artifacts_do_nothing(self):
+        """Test upload_artifacts() doing nothing: execution_success=False."""
+        self.mock_debusine()
+        self.task.upload_artifacts(Path(), execution_success=False)

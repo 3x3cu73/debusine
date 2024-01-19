@@ -396,8 +396,8 @@ The keys from ``bootstrap_options`` are mapped to command line options:
 The keys from ``bootstrap_repositories`` are used to build a sources.list
 file that is then fed to ``mmdebstrap`` as input.
 
-SimpleSystemImageBuild task (NOT IMPLEMENTED YET)
--------------------------------------------------
+SimpleSystemImageBuild task
+---------------------------
 
 The ``simplesystemimagebuild`` task implements the :ref:`SystemImageBuild
 <system-image-build-task>` interface except that it expects a single

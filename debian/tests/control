@@ -37,6 +37,25 @@ Depends:
  uidmap,
 Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-internet
 
+Tests: integration-tests-task-simplesystemimagebuild
+Depends:
+ debos,
+ debusine-client,
+ debusine-server,
+ debusine-worker,
+ dosfstools,
+ fakemachine,
+ libslirp-helper,
+ linux-image-generic,
+ nginx,
+ parted,
+ postgresql,
+ redis-server,
+ sudo,
+ user-mode-linux,
+ xz-utils,
+Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
+
 Tests: integration-tests-task-blhc
 Depends:
  blhc,

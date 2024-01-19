@@ -156,6 +156,7 @@ autopkgtest:
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian"
           - "--test-name=integration-tests-task-blhc"
+          - "--test-name=integration-tests-task-simplesystemimagebuild"
 
 autopkgtest-bullseye:
   extends: .test-autopkgtest
@@ -181,6 +182,7 @@ autopkgtest-trixie:
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-task-blhc"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian"
+          - "--test-name=integration-tests-task-simplesystemimagebuild"
   allow_failure: true
 
 pages:
