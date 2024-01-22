@@ -486,7 +486,6 @@ class BinaryPackages(LocalArtifact):
         srcpkg_version: str,
         version: str,
         architecture: str,
-        packages: list[str],
         files: list[Path],
     ) -> "BinaryPackages":
         """Return a BinaryPackages setting files and data."""
@@ -497,8 +496,10 @@ class BinaryPackages(LocalArtifact):
             "srcpkg-version": srcpkg_version,
             "version": version,
             "architecture": architecture,
-            "packages": packages,  # binary packages part of the
-            # build for architecture
+            # It might be better to get this from the metadata in the
+            # package, but that would be rather more effort and isn't
+            # currently vital.
+            "packages": [path.name.split("_", 1)[0] for path in files],
         }
 
         for file in files:

@@ -1062,7 +1062,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """upload_artifacts() called with a .deb but no .changes file."""
         build_directory = self.create_temporary_directory()
         self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
-        self.write_dsc_example_file(self.task._dsc_file)
+        dsc_data = self.write_dsc_example_file(self.task._dsc_file)
         (build_directory / "hello_amd64.deb").write_text("deb")
         debusine_mock = self.patch_sbuild_debusine()
         self.task.work_request = 8
@@ -1072,11 +1072,12 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         workspace = self.task.workspace
         expected_upload_artifact_calls = [
             call(
-                Sbuild._create_binary_package_local_artifact(
-                    self.task,
-                    build_directory,
-                    dsc=utils.read_dsc(self.task._dsc_file),
-                    suffixes=[".deb", ".udeb"],
+                BinaryPackages.create(
+                    srcpkg_name=dsc_data["Source"],
+                    srcpkg_version=dsc_data["Version"],
+                    version=dsc_data["Version"],
+                    architecture=dsc_data["Architecture"],
+                    files=[build_directory / "hello_amd64.deb"],
                 ),
                 workspace=workspace,
                 work_request=self.task.work_request,
@@ -1130,11 +1131,12 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 work_request=self.task.work_request,
             ),
             call(
-                Sbuild._create_binary_package_local_artifact(
-                    self.task,
-                    temp_directory,
-                    dsc=utils.read_dsc(self.task._dsc_file),
-                    suffixes=[".deb", ".udeb"],
+                BinaryPackages.create(
+                    srcpkg_name=dsc_data["Source"],
+                    srcpkg_version=dsc_data["Version"],
+                    version=dsc_data["Version"],
+                    architecture=dsc_data["Architecture"],
+                    files=[file1, file2],
                 ),
                 workspace=workspace,
                 work_request=self.task.work_request,
@@ -1408,7 +1410,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         dsc_data = self.write_dsc_example_file(dsc_file)
 
-        (package_file := build_directory / "package.deb").write_text("")
+        (package_file := build_directory / "package_amd64.deb").write_text("")
 
         binary_package = self.task._create_binary_package_local_artifact(
             build_directory, utils.read_dsc(dsc_file), suffixes=[".deb"]
@@ -1421,7 +1423,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 srcpkg_version=dsc_data["Version"],
                 version=dsc_data["Version"],
                 architecture=dsc_data["Architecture"],
-                packages=[],
                 files=[package_file],
             ),
         )
+        self.assertEqual(binary_package.data["packages"], ["package"])

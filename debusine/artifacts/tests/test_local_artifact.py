@@ -657,22 +657,19 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
         srcpkg_version = "2.10-2"
         version = "1.1.1"
         architecture = "amd64"
-        packages = ["hello-traditional", "hello-dbg"]
+        directory = self.create_temporary_directory()
         files = [
-            self.create_temporary_file(
-                prefix="debusine-artifact-test", suffix=".deb"
-            ),
-            self.create_temporary_file(
-                prefix="debusine-artifact-test", suffix=".udeb"
-            ),
+            directory / f"hello-traditional_{version}_amd64.deb",
+            directory / f"hello-dbg_{version}_amd64.deb",
         ]
+        for file in files:
+            file.touch()
 
         package = BinaryPackages.create(
             srcpkg_name=srcpkg_name,
             srcpkg_version=srcpkg_version,
             version=version,
             architecture=architecture,
-            packages=packages,
             files=files,
         )
 
@@ -682,7 +679,7 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
             "srcpkg-version": srcpkg_version,
             "version": version,
             "architecture": architecture,
-            "packages": packages,
+            "packages": ["hello-traditional", "hello-dbg"],
         }
         expected.files = {
             files[0].name: files[0],
@@ -732,7 +729,6 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
             srcpkg_version="2.10-2",
             version="2.10-2",
             architecture="amd64",
-            packages=["hello_amd64.deb"],
             files=[file],
         )
 
