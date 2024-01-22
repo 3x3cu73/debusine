@@ -53,7 +53,7 @@ code-linting:
   dependencies: []
   script:
     - *before-test
-    - tox -q -e black -e codespell -e flake8
+    - tox -q -e black -e codespell -e flake8 -e mypy
   except:
     - schedules
 

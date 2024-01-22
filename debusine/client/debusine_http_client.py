@@ -16,7 +16,7 @@ except ImportError:
     from pydantic import BaseModel, ValidationError  # type: ignore
 
 import requests
-from requests.compat import json  # noqa: I202  # type: ignore
+from requests.compat import json  # type: ignore  # noqa: I202
 
 from debusine.client import exceptions
 from debusine.client.models import PaginatedResponse

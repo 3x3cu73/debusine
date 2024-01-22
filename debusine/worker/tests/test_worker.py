@@ -236,7 +236,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
         self.assertTrue(self.server_latest_request.is_authenticated)
 
-    def disable_endless_retry(self) -> mock.MagicMock():
+    def disable_endless_retry(self) -> mock.MagicMock:
         """Disable Worker._try_again() raising tenacity.RetryAgain."""
         patcher = mock.patch.object(
             self.worker, "_raise_try_again", autospec=True

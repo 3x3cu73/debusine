@@ -3,7 +3,7 @@ PYTHON_ENVIRONMENT := PYTHONASYNCDEBUG=1 PYTHONDEBUG=1
 
 # Quick sanity check to run before each commit
 check:
-	tox -e black,flake8,codespell
+	tox -e black,flake8,codespell,mypy
 
 # Reformat the code and show changes made by black
 black:
