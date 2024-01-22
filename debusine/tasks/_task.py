@@ -715,6 +715,9 @@ class RunCommandTask(BaseTask):
 
         Add artifact_id to self._source_artifacts_ids.
         """
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
         artifact_response = self.debusine.download_artifact(
             artifact_id, destination, tarball=False
         )

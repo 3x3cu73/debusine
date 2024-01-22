@@ -664,6 +664,16 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
 
+    def test_fetch_artifact_without_configure_server_access(self):
+        """fetch_artifact() asserts that self.debusine is set."""
+        self.assertRaisesRegex(
+            AssertionError,
+            r"^self\.debusine not set",
+            self.task.fetch_artifact,
+            1,
+            self.create_temporary_directory(),
+        )
+
     def test_task_succeeded(self):
         """task_succeeded() in the Mixin return True by default."""
         directory = self.create_temporary_directory()

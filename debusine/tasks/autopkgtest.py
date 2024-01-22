@@ -386,6 +386,9 @@ class Autopkgtest(RunCommandTask):
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ):
         """Upload AutopkgtestArtifact with the files, data and relationships."""
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
         autopkgtest_artifact = AutopkgtestArtifact.create(
             execute_directory / self.ARTIFACT_DIR
         )
