@@ -881,7 +881,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
     def test_pagination(self):
         """Pagination is set up and rendered by the template."""
-        artifact, _ = self.create_artifact([])
+        artifact, _ = self.create_artifact(["foo"], create_files=True)
         response = self.get_artifact(artifact.id)
 
         self.assertGreaterEqual(DownloadPathView.paginate_by, 10)

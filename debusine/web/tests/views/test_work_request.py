@@ -347,6 +347,8 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
 
     def test_pagination(self):
         """Pagination is set up and rendered by the template."""
+        self.create_work_request(workspace=self.public_workspace)
+
         self.assertGreaterEqual(WorkRequestListView.paginate_by, 10)
         response = self.client.get(reverse("work-requests:list"))
         self.assertContains(response, '<nav aria-label="pagination">')
