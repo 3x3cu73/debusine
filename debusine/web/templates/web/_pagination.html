@@ -1,4 +1,5 @@
 {% load override_query_parameters %}
+{% if paginator.count %}
 <nav aria-label="pagination">
     <ul class="pagination">
         {% for page_number in elided_page_range %}
@@ -18,3 +19,4 @@
         {% endfor %}
     </ul>
 </nav>
+{% endif %}
