@@ -252,6 +252,7 @@ class PackageBuildLog(LocalArtifact):
 
         package.data["source"] = source
         package.data["version"] = version
+        package.data["filename"] = file.name
 
         return package
 
