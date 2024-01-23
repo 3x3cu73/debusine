@@ -17,7 +17,7 @@ from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -193,7 +193,9 @@ class WorkRequestMixin:
                 return None
             return date_time_to_isoformat_rest_framework(ts)
 
-        def _encode_cursor(reverse: bool = False, position: Any = None) -> str:
+        def _encode_cursor(
+            *, reverse: bool = False, position: Optional[str] = None
+        ) -> str:
             tokens = {}
             if reverse:
                 tokens['r'] = 1

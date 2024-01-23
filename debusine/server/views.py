@@ -239,7 +239,7 @@ class WorkRequestView(ListAPIView):
     pagination_class = WorkRequestPagination
     queryset = WorkRequest.objects.all()
 
-    def get(self, request, work_request_id: Optional[int] = None):  # noqa: U100
+    def get(self, request, work_request_id: Optional[int] = None):
         """Return status information for WorkRequest or not found."""
         if work_request_id is None:
             return super().get(request)
