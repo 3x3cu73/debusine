@@ -323,7 +323,6 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             version=dsc["version"],
             architecture=dsc["architecture"],
             files=deb_paths,
-            packages=[],
         )
 
     def _upload_binary_packages(

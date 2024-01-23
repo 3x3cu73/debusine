@@ -582,13 +582,11 @@ class Cli:
                     srcpkg_name = m.group("name")
                     srcpkg_version = m.group("version")
 
-                packages = [path.name.split("_", 1)[0] for path in debs]
                 binary_pkg = BinaryPackages.create(
                     srcpkg_name=srcpkg_name,
                     srcpkg_version=srcpkg_version,
                     version=parsed["Version"],
                     architecture=architecture,
-                    packages=packages,
                     files=debs,
                 )
                 artifacts.append(binary_pkg)
