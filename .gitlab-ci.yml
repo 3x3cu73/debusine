@@ -172,7 +172,6 @@ pages:
     - mv coverage/html public/coverage
     # Copy the repository created by aptly
     - (mkdir public/repository && cd aptly && cp -rfv . ../public/repository)
-  when: always
   artifacts:
     paths:
       - public
