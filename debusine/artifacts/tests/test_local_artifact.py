@@ -261,6 +261,7 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
         expected_data = {
             "source": source,
             "version": version,
+            "filename": "log.build",
         }
         expected_files = {self.build_filename: self.build_file}
 
