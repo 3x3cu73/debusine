@@ -591,11 +591,14 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                     }
                 )
 
-    def patch_subprocess_run_pkglist(self) -> list[str]:
-        """Patch subprocess.run() and return lit of packages."""
+    def patch_subprocess_run_pkglist(self) -> dict[str, str]:
+        """Patch subprocess.run() and return dictionary with name -> version."""
         mock_result = mock.MagicMock()
-        packages = ["aardvark-dns", "abcde"]
-        mock_result.stdout = "\n".join(packages) + "\n\n"
+        packages = {"aardvark-dns:amd64": "1.0.4", "abcde": "1:2.4.3"}
+
+        mock_result.stdout = (
+            "\n".join([f"{pkg}\t{ver}" for pkg, ver in packages.items()]) + "\n"
+        )
 
         patch = mock.patch(
             "subprocess.run", autospec=True, return_value=mock_result
