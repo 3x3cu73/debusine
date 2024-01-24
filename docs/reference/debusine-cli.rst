@@ -38,4 +38,28 @@ Sub-commands
 
    Document all the subcommands.
 
+.. code-block:: console
 
+    $ debusine --help
+    usage: debusine [-h] [--server SERVER] [--config-file CONFIG_FILE] [-s] [-d]
+                    {list-work-requests,show-work-request,create-work-request,create-artifact,import-debian-artifact,download-artifact,show-artifact,on-work-request-completed}
+                    ...
+
+    Interacts with a debusine server.
+
+    positional arguments:
+      {list-work-requests,show-work-request,create-work-request,create-artifact,import-debian-artifact,download-artifact,show-artifact,on-work-request-completed}
+                            Sub command
+        list-work-requests  List all work requests
+        show-work-request   Print the status of a work request
+        create-work-request
+                            Create a work request and schedule the execution. Work request is read from
+                            stdin in YAML format
+        create-artifact     Create an artifact
+        import-debian-artifact
+                            Import a Debian source/binary package
+        download-artifact   Download an artifact in .tar.gz format
+        show-artifact       Show artifact information
+        on-work-request-completed
+                            Execute a command when a work request is completed. Arguments to the command:
+                            WorkRequest.id and WorkRequest.result

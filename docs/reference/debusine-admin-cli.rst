@@ -213,6 +213,8 @@ using the web interface of debusine.
 
   Number of work requests: 2
 
+.. _debusine-admin-notification-channels:
+
 Manage notification channels
 ----------------------------
 
@@ -234,8 +236,7 @@ notification channels can be used when creating a work request.
 
 Currently only the type ``email`` is implemented.
 
-See the section :ref:`creating notification channels <creating-channel-to-send-emails>`
-for more information.
+See :ref:`configure-notifications` for more information.
 
 ``manage_notification_channel``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

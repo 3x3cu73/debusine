@@ -1,3 +1,5 @@
+.. _task-reference:
+
 =====
 Tasks
 =====
@@ -133,7 +135,7 @@ Task ``SystemImageBuild``
 This generic task is an extension of the :ref:`SystemBootstrap
 <system-bootstrap-task>` generic task: it should generate a disk image
 artifact complying with the :ref:`debian:system-image
-<system-image-artifact>` definition. That disk image contains a Debian-based
+<artifact-system-image>` definition. That disk image contains a Debian-based
 system matching the description provided by the SystemBootstrap interface.
 
 The following additional keys are supported:
@@ -336,6 +338,8 @@ The following keys from ``bootstrap_options`` are also mapped:
 * ``variant`` maps to ``--variant``
 * ``extra_packages`` maps to ``--include``
 
+.. _task-mmdebstrap:
+
 Mmdebstrap task
 ---------------
 
@@ -532,6 +536,8 @@ Each tag is represented with the following fields:
    And while ``classification`` is implemented like a low-severity issue,
    those tags do not represent real issues, they are just a convenient way
    to export data generated while doing the analysis.
+
+.. _task-sbuild:
 
 Sbuild task
 -----------

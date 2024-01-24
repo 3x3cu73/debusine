@@ -4,6 +4,8 @@
 Debusine concepts
 =================
 
+.. _explanation-artifacts:
+
 Artifacts
 =========
 
@@ -62,6 +64,8 @@ Files in artifacts are content-addressed (stored by hash) in the
 database, so a single file can be referenced in multiple places without
 unnecessary data duplication.
 
+.. _explanation-workspaces:
+
 Workspaces
 ==========
 
@@ -95,6 +99,8 @@ levels of access:
 * admin access: same as read-write and can also add/remove users to the
   workspace, and change generic properties of the workspace itself
 
+.. _explanation-tasks:
+
 Tasks
 =====
 
@@ -116,6 +122,8 @@ Tasks are required to use the public API to interact with artifacts. They
 are passed a dedicated token that has the proper permissions to retrieve
 the required artifacts and to upload the generated artifacts.
 
+.. _explanation-work-requests:
+
 Work Requests
 =============
 
@@ -125,6 +133,8 @@ their progress and success.
 A Work Request contains the task information, the processing status and the
 processing result, and once the task has been scheduled, the worker that has
 been allocated to run it.
+
+.. _explanation-workflows:
 
 Workflows
 =========

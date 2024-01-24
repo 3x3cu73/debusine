@@ -151,6 +151,8 @@ execute the command:
 If the email is not delivered: check ``/var/log/debusine/server/`` files
 and read the next section for the email settings.
 
+.. _smtp-configuration:
+
 Configuration for sending emails
 --------------------------------
 
@@ -184,41 +186,6 @@ are applied:
 .. code-block: console
 
   $ sudo systemctl restart debusine-server
-
-.. _creating-channel-to-send-emails:
-
-Creating channel to send emails
--------------------------------
-
-Channels are created by the debusine admin and can be used by debusine
-clients to set up email notifications.
-
-To create a notification channel with the name ``lts`` and type ``email`` (the
-only supported channel type at the moment) to send emails to ``lts@example.com``
-and subject ``Debusine work request {work_request_id}: {work_request_result}``.
-
-.. code-block:: console
-
-  $ sudo -u debusine-server debusine-admin create_notification_channel lts email << EOF
-  {
-    "from": "admin@example.com",
-    "to": ["lts@example.com"]
-  }
-  EOF
-
-``from`` and ``to`` are required fields. ``cc`` (list of emails) and ``subject``
-are optional fields. The default subject is ``WorkRequest {work_request_id}
-completed in {work_request_result}``, and the ``{work_request_id}``
-and ``{work_request_result}`` are replaced by the id and result (success,
-failure or error)
-
-Related commands of ``create_notification_channel`` are
-``delete_notification_channel``, ``list_notification_channels`` or
-``manage_notification_channel``.
-
-Refer to the debusine-client documentation to :ref:`create a work request with
-notifications <creating-work-request-with-notification>` to create a work
-request using a channel.
 
 Configuration with Nginx
 ------------------------
