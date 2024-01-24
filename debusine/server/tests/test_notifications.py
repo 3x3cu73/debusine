@@ -115,9 +115,9 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
             }
         }
         if notification_data is not None:
-            task_data["notifications"]["on_failure"][0].update(
-                notification_data
-            )
+            task_data["notifications"]["on_failure"][0][
+                "data"
+            ] = notification_data
 
         work_request: WorkRequest = self.create_work_request(
             status=WorkRequest.Statuses.RUNNING, task_data=task_data

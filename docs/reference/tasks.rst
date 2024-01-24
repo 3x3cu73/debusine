@@ -19,6 +19,32 @@ implementations that can run on one of the available workers.
 
 This section documents those generic tasks and their interface.
 
+There are some ``task_data`` keys that apply to all tasks:
+
+* ``notifications`` (optional): a dictionary containing:
+
+  * ``on_failure`` (required): a specification of what to do if the task
+    fails, formatted as an array of dictionaries as follows:
+
+    * ``channel`` (required): the ``NotificationChannel`` to use for this
+      notification
+    * ``data`` (optional): a dictionary as follows (for email channels; this
+      may change for other notification methods):
+
+      * ``from`` (optional): the email address to send this notification
+	from (defaults to the channel's ``from`` property)
+      * ``to`` (optional): a list of email addresses to send this
+	notification to (defaults to the channel's ``to`` property)
+      * ``cc`` (optional): a list of email addresses to CC this notification
+	to (defaults to the channel's ``cc`` property, if any)
+      * ``subject`` (optional): the subject line for this notification
+	(defaults to the channel's ``subject`` property, or failing that to
+	``WorkRequest $work_request_id completed in $work_request_result``);
+	the strings ``${work_request_id}`` and ``${work_request_result}``
+	(or ``$work_request_id`` and ``$work_request_result``, provided that
+	they are not followed by valid identifier characters) are replaced
+	by their values
+
 .. _package-build-task:
 
 Task ``PackageBuild``
