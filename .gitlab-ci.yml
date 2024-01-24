@@ -39,6 +39,7 @@ documentation-linting:
     - make -C docs html O="-w _build/warnings.txt"
     - rm -rf docs/_build/doctrees  # Save space in generated artifact
     - "! test -s docs/_build/warnings.txt || (echo 'ERROR: Sphinx generated warnings:' >&2; cat docs/_build/warnings.txt >&2; exit 1)"
+    - make -C docs linkcheck
   artifacts:
     expose_as: "generated documentation"
     paths:
@@ -149,14 +150,13 @@ autopkgtest-bullseye:
   extends: .test-autopkgtest
   variables:
     RELEASE: "bullseye-backports"
-    SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh --skip-test=debusine-doc-linkcheck'
+    SALSA_CI_AUTOPKGTEST_ARGS: '--setup-commands=ci/pin-django-from-backports.sh'
   allow_failure: true
 
 autopkgtest-trixie:
   extends: .test-autopkgtest
   variables:
     RELEASE: "trixie"
-    SALSA_CI_AUTOPKGTEST_ARGS: '--skip-test=debusine-doc-linkcheck'
   allow_failure: true
 
 pages:

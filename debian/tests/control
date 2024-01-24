@@ -21,7 +21,3 @@ Restrictions: allow-stderr, needs-root, isolation-container
 Tests: integration-tests-generic
 Depends: debusine-client, debusine-server, debusine-worker, postgresql, redis-server, sudo, nginx
 Restrictions: allow-stderr, needs-root
-
-Tests: debusine-doc-linkcheck
-Depends: debusine-doc, python3-sphinx, python3-sphinx-copybutton, python3-debusine-server
-Restrictions: allow-stderr, needs-internet
