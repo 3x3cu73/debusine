@@ -1,6 +1,0 @@
-#!/bin/sh
-
-set -e
-
-bin/quick-setup.sh create_directories
-make -C docs/ linkcheck
