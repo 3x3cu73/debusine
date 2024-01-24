@@ -20,37 +20,37 @@ class SpliyFullName(TestCase):
 
     def test_empty(self):
         """Split an empty name."""
-        self.assertEquals(split_full_name(""), ("", ""))
+        self.assertEqual(split_full_name(""), ("", ""))
 
     def test_single(self):
         """Split a single name."""
-        self.assertEquals(split_full_name("Test"), ("Test", ""))
+        self.assertEqual(split_full_name("Test"), ("Test", ""))
 
     def test_first_last(self):
         """Split a common First+Last name."""
-        self.assertEquals(split_full_name("First Last"), ("First", "Last"))
+        self.assertEqual(split_full_name("First Last"), ("First", "Last"))
 
     def test_middle(self):
         """Split a 3-part name."""
-        self.assertEquals(
+        self.assertEqual(
             split_full_name("First Middle Last"), ("First Middle", "Last")
         )
 
     def test_hispanic(self):
         """Split a 2+2 name as is common in hispanic countries."""
-        self.assertEquals(
+        self.assertEqual(
             split_full_name("First1 First2 Last1 Last2"),
             ("First1 First2", "Last1 Last2"),
         )
 
     def test_many(self):
         """Deal gracefully with larger numbers of names."""
-        self.assertEquals(
+        self.assertEqual(
             split_full_name("First1 First2 Last1 Last2 Last3"),
             ("First1 First2", "Last1 Last2 Last3"),
         )
 
-        self.assertEquals(
+        self.assertEqual(
             split_full_name("First1 First2 First3 Last1 Last2 Last3"),
             ("First1 First2 First3", "Last1 Last2 Last3"),
         )

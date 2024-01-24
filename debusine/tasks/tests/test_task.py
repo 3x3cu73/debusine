@@ -1126,7 +1126,7 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assertEqual(stdout_file.read_text(), stdout_output + "\n")
 
-        command_quoted = " ".join(shlex.quote(c) for c in command)
+        command_quoted = shlex.join(command)
 
         expected_log = (
             f"cmd: {command_quoted}\n"

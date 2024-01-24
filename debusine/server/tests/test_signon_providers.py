@@ -13,7 +13,8 @@ import contextlib
 import io
 import json
 import re
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any, Optional
 from unittest import mock
 
 import django.http

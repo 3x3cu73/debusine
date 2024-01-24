@@ -13,10 +13,11 @@ Local artifact's representation.
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
 import json
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence, Type, Union
+from typing import Any, Optional, Union
 
 import debian.deb822 as deb822
 
@@ -44,7 +45,7 @@ class LocalArtifact(StrictBaseModel):
     files: dict[str, Path] = {}
     data: dict = {}
 
-    _local_artifacts_category_to_class: dict[str, Type["LocalArtifact"]] = {}
+    _local_artifacts_category_to_class: dict[str, type["LocalArtifact"]] = {}
 
     def __init_subclass__(cls, **kwargs):
         """
@@ -62,7 +63,7 @@ class LocalArtifact(StrictBaseModel):
         return list(LocalArtifact._local_artifacts_category_to_class.keys())
 
     @staticmethod
-    def class_from_category(category: str) -> Type["LocalArtifact"]:
+    def class_from_category(category: str) -> type["LocalArtifact"]:
         """Return class sub_local_artifact."""
         return LocalArtifact._local_artifacts_category_to_class[category]
 

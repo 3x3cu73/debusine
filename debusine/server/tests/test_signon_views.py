@@ -14,7 +14,8 @@ import contextlib
 import datetime
 import html
 import re
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any, Optional
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 

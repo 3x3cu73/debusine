@@ -43,7 +43,8 @@ All listed restrictions must be met (i.e. they are AND-ed together).
 
 import functools
 import json
-from typing import Any, Optional, Sequence, TYPE_CHECKING, Type, Union
+from collections.abc import Sequence
+from typing import Any, Optional, TYPE_CHECKING, Union
 
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.crypto import constant_time_compare
@@ -122,7 +123,7 @@ class Provider:
     """Information about a signon identity provider."""
 
     # Class used to create a request-bound version
-    bound_class: Type["BoundProvider"] = BoundProvider
+    bound_class: type["BoundProvider"] = BoundProvider
 
     def __init__(
         self,

@@ -1329,7 +1329,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         for call_args, files in zip(
             upload_artifact_mock.call_args_list, expected_files
         ):
-            expected_filenames = set(file.name for file in files)
+            expected_filenames = {file.name for file in files}
             self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
 
     def test_upload_binary_packages_build_components_any(self):

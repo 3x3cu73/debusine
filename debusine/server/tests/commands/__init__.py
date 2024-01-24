@@ -12,7 +12,7 @@
 import io
 import sys
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from typing import IO, Tuple, Union
+from typing import IO, Union
 
 from django.core.management import call_command as django_call_command
 
@@ -23,7 +23,7 @@ def call_command(
     verbosity: int = 0,
     stdin: IO[str] = sys.stdin,
     **kwargs: ...,
-) -> Tuple[str, str, Union[int, str]]:
+) -> tuple[str, str, Union[int, str]]:
     """
     Call command cmd with arguments.
 

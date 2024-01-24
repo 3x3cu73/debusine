@@ -13,7 +13,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime
-from typing import Optional, Type
+from typing import Optional
 from urllib.parse import parse_qsl
 
 from channels.db import database_sync_to_async
@@ -79,7 +79,7 @@ class ConsumerMixin:
         logger.info("Consumer rejected. %s", reason)
 
     async def has_permission(
-        self, permission_class: Type[BasePermission]
+        self, permission_class: type[BasePermission]
     ) -> bool:
         """Return bool checking if the request has permission to connect."""
         token_header: str = self.get_header_value("token")

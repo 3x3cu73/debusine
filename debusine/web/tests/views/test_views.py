@@ -173,7 +173,7 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
         )
 
         # latest first
-        self.assertEquals(response.context["work_request_list"][0].id, 12)
+        self.assertEqual(response.context["work_request_list"][0].id, 12)
 
 
 class LoginViewTests(TestCase):
