@@ -101,7 +101,25 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             if pageno > 1:
                 body["previous"] = base_url + f"?page={pageno - 1}"
 
-            responses.add(responses.GET, url, json=body, match_querystring=True)
+            try:
+                # bookworm
+                from responses.matchers import query_string_matcher  # type: ignore # noqa: E501
+            except ModuleNotFoundError:  # pragma: no cover
+                # bullseye
+                responses.add(
+                    responses.GET, url, json=body, match_querystring=True
+                )
+
+            else:
+                # bookworm
+                url_without_query_string, _, query_string = url.partition("?")
+
+                responses.add(
+                    responses.GET,
+                    url_without_query_string,
+                    json=body,
+                    match=[query_string_matcher(query_string)],
+                )
 
             if not objects:
                 break
