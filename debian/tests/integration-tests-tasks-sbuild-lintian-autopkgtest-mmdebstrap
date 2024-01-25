@@ -34,7 +34,7 @@ debian_version=$(cat /etc/debian_version)
 
 if dpkg --compare-versions "$debian_version" ge 12.0
 then
-	# mmdebstrap runs on unshare, which needs /etc/subuid and /etc/suggid,
+	# mmdebstrap runs on unshare, which needs /etc/subuid and /etc/subgid,
 	# and this is only set up on our debusine-worker >= 12.0 (see
 	# debusine-worker.postinst for more information)
 
