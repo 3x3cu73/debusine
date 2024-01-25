@@ -10,9 +10,10 @@
 """Unit tests for SystemBootstrap class."""
 import copy
 import hashlib
+import textwrap
 from pathlib import Path
-from typing import Any, Optional
-from unittest import TestCase
+from typing import Any, Optional, Tuple
+from unittest import TestCase, mock
 
 import jsonschema
 
@@ -152,6 +153,28 @@ class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.assertEqual(actual, expected)
 
+    def test_deb822_source_no_components(self):
+        """Use components returned by _list_components_for_suite."""
+        repository = self.create_and_validate_repo("no-check")
+        del repository["components"]
+
+        components = ["main", "contrib"]
+        with mock.patch(
+            "debusine.tasks.systembootstrap.SystemBootstrap."
+            "_list_components_for_suite",
+            return_value=components,
+            autospec=True,
+        ) as mocked:
+            actual = self.task._deb822_source(
+                repository,
+                keyring_directory=self.create_temporary_directory(),
+                use_signed_by=False,
+            )
+
+        self.assertEqual(actual["components"], " ".join(components))
+
+        mocked.assert_called_with(repository["mirror"], repository["suite"])
+
     def test_deb822_source_signature_no_check(self):
         """Generate Deb822 with "trusted"."""
         repository = self.create_and_validate_repo("no-check")
@@ -280,3 +303,126 @@ class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                     )
                 else:
                     self.assertNotIn("Signed-By", sources[0])
+
+    @staticmethod
+    def add_responses_release_file(
+        components: list[str],
+    ) -> Tuple[str, str, str]:
+        """
+        Add a mock response for a Release file with Components: line.
+
+        :returns: mirror_url, suite, release_url.
+        """
+        mirror_url = "http://deb.debian.org/debian"
+        suite = "bookworm"
+
+        release_url = f"{mirror_url}/dists/{suite}/Release"
+
+        responses.add(
+            responses.GET,
+            release_url,
+            body=textwrap.dedent(
+                f"""\
+                Origin: Debian
+                Label: Debian
+                Suite: stable
+                Version: 12.4
+                Codename: bookworm
+                Date: Sun, 10 Dec 2023 17:43:24 UTC
+                Acquire-By-Hash: yes
+                No-Support-for-Architecture-all: Packages
+                Components: {' '.join(components)}
+                Description: Debian 12.4 Released 10 December 2023
+                MD5Sum:
+                 0ed6d4c8891eb86358b94bb35d9e4da4  1484322 contrib/Contents-all
+                 d0a0325a97c42fd5f66a8c3e29bcea64    981 contrib/Contents-all.gz
+                 58f32d515c66daafcdac2595fc984814   84179 contrib/Contents-amd64
+                """
+            ),
+            status=200,
+        )
+
+        return mirror_url, suite, release_url
+
+    @responses.activate
+    def test_list_components_for_suite(self):
+        """_list_components_for_suite get Release URL and return components."""
+        expected_components = [
+            "main",
+            "updates/main",
+            "updates/main/something",
+            "contrib",
+            "non-free-firmware",
+            "non-free",
+        ]
+
+        mirror_url, suite, _ = self.add_responses_release_file(
+            expected_components
+        )
+
+        actual_components = SystemBootstrap._list_components_for_suite(
+            mirror_url, suite
+        )
+        self.assertEqual(actual_components, expected_components)
+
+    @responses.activate
+    def test_list_components_for_suite_raise_value_error(self):
+        """
+        _list_components_for_suite get Release URL and raise exception.
+
+        The line containing "Components:" was not found.
+        """
+        mirror_url = "http://deb.debian.org/debian"
+
+        url = mirror_url + "/dists/bookworm/Release"
+
+        responses.add(
+            responses.GET,
+            url,
+            body="Some text not containing line starts with Component: ",
+            status=200,
+        )
+
+        msg = f"^Cannot find components in {url}"
+        with self.assertRaisesRegex(ValueError, msg):
+            SystemBootstrap._list_components_for_suite(mirror_url, "bookworm")
+
+    @responses.activate
+    def test_list_components_raise_value_error_invalid_character_dot(self):
+        """
+        _list_components_for_suite raise ValueError: invalid component name.
+
+        Components cannot have a ".".
+        """
+        component = "non.free"
+
+        mirror_url, suite, release_url = self.add_responses_release_file(
+            [component]
+        )
+
+        msg = (
+            rf'^Invalid component name from {release_url}: "{component}" '
+            r'must start with \[A-Za-z\] and have only \[-/A-Za-z\] characters'
+        )
+        with self.assertRaisesRegex(ValueError, msg):
+            SystemBootstrap._list_components_for_suite(mirror_url, suite)
+
+    @responses.activate
+    def test_list_components_raise_value_error_invalid_start_with_slash(self):
+        """
+        _list_components_for_suite raise ValueError: invalid component name.
+
+        Components cannot start with "/".
+        """
+        component = "/main"
+
+        mirror_url, suite, release_url = self.add_responses_release_file(
+            [component]
+        )
+
+        msg = (
+            rf'^Invalid component name from {release_url}: "{component}" '
+            r'must start with \[A-Za-z\] and have only \[-/A-Za-z\] characters'
+        )
+        with self.assertRaisesRegex(ValueError, msg):
+            SystemBootstrap._list_components_for_suite(mirror_url, suite)

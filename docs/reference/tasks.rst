@@ -101,7 +101,8 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``suite`` (required): name of the distribution's repository to
     use for the bootstrap
   * ``components`` (optional): list of components to use in the APT
-    repository (e.g. ``main``, ``contrib``, ``non-free``, ...)
+    repository (e.g. ``main``, ``contrib``, ``non-free``, ...). Defaults
+    to download the ``Release`` from the suite and using all the Components.
   * ``check_signature_with`` (optional, defaults to ``system``): indicates
     whether we want to check the repository signature with the system-wide
     keyrings (``system``), or with the external keyring documented in the
