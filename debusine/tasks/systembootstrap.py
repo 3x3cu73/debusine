@@ -9,10 +9,14 @@
 
 """Ontology definition of SystemBootstrap."""
 import abc
+import re
 import tempfile
 from pathlib import Path
+from urllib.parse import urljoin
 
-from debian.deb822 import Deb822
+from debian.deb822 import Deb822, Release
+
+import requests
 
 from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
@@ -120,9 +124,9 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
                         f"'check_signature_with' is set to 'external'"
                     )
 
-    @staticmethod
+    @classmethod
     def _deb822_source(
-        repository: dict, *, keyring_directory: Path, use_signed_by: bool
+        cls, repository: dict, *, keyring_directory: Path, use_signed_by: bool
     ) -> Deb822:
         """
         Create a deb822 from repository and return it.
@@ -138,7 +142,13 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
         deb822["Types"] = " ".join(repository["types"])
         deb822["URIs"] = repository["mirror"]
         deb822["Suites"] = repository["suite"]
-        deb822["Components"] = " ".join(repository["components"])
+
+        if (components := repository.get("components")) is None:
+            components = cls._list_components_for_suite(
+                repository["mirror"], repository["suite"]
+            )
+
+        deb822["Components"] = " ".join(components)
 
         if repository["check_signature_with"] == "no-check":
             deb822["Trusted"] = "yes"
@@ -203,3 +213,30 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
             )
 
         return deb822s
+
+    @classmethod
+    def _list_components_for_suite(
+        cls, mirror_url: str, suite: str
+    ) -> list[str]:
+        """
+        Return components listed in the Release file.
+
+        :raises ValueError: if components cannot be found or invalid names.
+        """
+        release_url = urljoin(mirror_url + "/", f"dists/{suite}/Release")
+        try:
+            components = Release(requests.get(release_url).iter_lines())[
+                "components"
+            ].split()
+        except KeyError:
+            raise ValueError(f"Cannot find components in {release_url}")
+
+        for component in components:
+            if re.search("^[A-Za-z][-/A-Za-z]*$", component) is None:
+                raise ValueError(
+                    f'Invalid component name from {release_url}: '
+                    f'"{component}" must start with [A-Za-z] and have only '
+                    f'[-/A-Za-z] characters'
+                )
+
+        return components
