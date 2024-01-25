@@ -19,7 +19,7 @@ import textwrap
 from collections.abc import Mapping
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Any, Optional, Type, Union
+from typing import Any, Optional, Union
 from unittest import mock
 from unittest.util import safe_repr
 
@@ -337,7 +337,7 @@ class _BaseTestHelpersMixin:
     @classmethod
     def write_deb822_file(
         cls,
-        file_type: Type[deb822.Deb822],
+        file_type: type[deb822.Deb822],
         path: Path,
         files: list[Path],
         binnmu: bool = False,
@@ -388,7 +388,7 @@ class _BaseTestHelpersMixin:
 
     @staticmethod
     def hash_deb822_files(
-        file_type: Type[deb822.Deb822],
+        file_type: type[deb822.Deb822],
         file_contents: dict[str, bytes],
         break_hashes: set[str] = frozenset(),
         break_sizes: set[str] = frozenset(),

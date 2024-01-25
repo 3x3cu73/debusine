@@ -24,8 +24,9 @@ import shutil
 import subprocess
 import tempfile
 import urllib
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Callable, Iterable, Optional
+from typing import Callable, Optional
 from urllib.parse import urlencode
 
 import aiohttp

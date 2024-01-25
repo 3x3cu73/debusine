@@ -10,14 +10,14 @@
 """Utils for the artifacts module."""
 
 from pathlib import Path
-from typing import Optional, Type
+from typing import Optional
 
 from debian import deb822 as deb822
 
 
 def files_in_meta_file_match_files(
     metafile_extension: str,
-    metafile_reader: Type[deb822.Deb822],
+    metafile_reader: type[deb822.Deb822],
     files: dict[str, Path],
 ):
     """

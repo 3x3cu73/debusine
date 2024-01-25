@@ -20,7 +20,7 @@ import tarfile
 import textwrap
 import urllib
 from pathlib import Path
-from typing import Any, Callable, Optional, Tuple
+from typing import Any, Callable, Optional
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
@@ -613,7 +613,7 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         return url
 
-    def script_write_parameters_to_file(self) -> Tuple[Path, Path]:
+    def script_write_parameters_to_file(self) -> tuple[Path, Path]:
         """
         Create a script that save its parameters into a file.
 

@@ -11,7 +11,8 @@
 """Logic to authenticate a request using signon Providers."""
 import functools
 import logging
-from typing import Iterable, Optional, TYPE_CHECKING, Tuple
+from collections.abc import Iterable
+from typing import Optional, TYPE_CHECKING
 
 import django.http
 from django.conf import settings
@@ -48,7 +49,7 @@ class Signon:
 
     def status(
         self,
-    ) -> Iterable[Tuple[providers.BoundProvider, Optional[Identity]]]:
+    ) -> Iterable[tuple[providers.BoundProvider, Optional[Identity]]]:
         """
         Query the status of remote authentication providers.
 

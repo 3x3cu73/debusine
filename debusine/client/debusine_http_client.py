@@ -8,7 +8,8 @@
 # contained in the LICENSE file.
 
 """DebusineHttpClient interact with the debusine server API."""
-from typing import Callable, Iterable, Optional, Type, TypeVar, overload
+from collections.abc import Iterable
+from typing import Callable, Optional, TypeVar, overload
 
 try:
     from pydantic.v1 import BaseModel, ValidationError
@@ -35,12 +36,12 @@ class DebusineHttpClient:
 
         self._session: Optional[requests.Session] = None
 
-    def get(self, path: str, expected_class: Type[ClientModel]) -> ClientModel:
+    def get(self, path: str, expected_class: type[ClientModel]) -> ClientModel:
         """Make an HTTP GET request to path, return object of expected_class."""
         return self._api_request("GET", self._api_url + path, expected_class)
 
     def iter_paginated_get(
-        self, path: str, expected_class: Type[ClientModel]
+        self, path: str, expected_class: type[ClientModel]
     ) -> Iterable[ClientModel]:
         """
         Iterate through a paginated listing endpoint.
@@ -65,7 +66,7 @@ class DebusineHttpClient:
     def post(
         self,
         path: str,
-        expected_class: Type[ClientModel],
+        expected_class: type[ClientModel],
         data: Optional[dict],
         *,
         expected_statuses: Optional[list[int]] = None,
@@ -86,7 +87,7 @@ class DebusineHttpClient:
     def put(
         self,
         path: str,
-        expected_class: Optional[Type[ClientModel]],
+        expected_class: Optional[type[ClientModel]],
         data: Optional[dict],
         *,
         expected_statuses: Optional[list[int]] = None,
@@ -122,7 +123,7 @@ class DebusineHttpClient:
     @staticmethod
     def _handle_response_content(
         response: requests.Response,
-        expected_class: Optional[Type[ClientModel]],
+        expected_class: Optional[type[ClientModel]],
         url: str,
     ) -> Optional[ClientModel]:
         if expected_class is None:
@@ -159,7 +160,7 @@ class DebusineHttpClient:
         self,
         method: str,
         url: str,
-        expected_class: Type[ClientModel],
+        expected_class: type[ClientModel],
         data: Optional[dict] = None,
         *,
         expected_statuses: Optional[list[int]] = None,
@@ -170,7 +171,7 @@ class DebusineHttpClient:
         self,
         method: str,
         url: str,
-        expected_class: Optional[Type[ClientModel]],
+        expected_class: Optional[type[ClientModel]],
         data: Optional[dict] = None,
         *,
         expected_statuses: Optional[list[int]] = None,

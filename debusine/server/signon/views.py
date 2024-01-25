@@ -15,7 +15,8 @@ Login and logout hooks are implemented as mixing for the normal
 django.contrib.auth.LoginView/LogoutView.
 """
 
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from django import http
 from django.conf import settings

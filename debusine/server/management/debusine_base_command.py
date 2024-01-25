@@ -10,7 +10,6 @@
 """DebusineBaseCommand extends BaseCommand with extra functionality."""
 
 import signal
-from typing import Type
 
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
@@ -71,7 +70,7 @@ class DebusineBaseCommand(BaseCommand):
         return data
 
     def get_model_or_exit(
-        self, model: Type[models.Model], error_message: str, **get_kwargs
+        self, model: type[models.Model], error_message: str, **get_kwargs
     ) -> models.Model:
         r"""
         Get and return model. If DoesNotExist raise CommandError.
@@ -97,7 +96,7 @@ class DebusineBaseCommand(BaseCommand):
         except ValidationError as exc:
             raise CommandError(f"Invalid data: {exc}", returncode=3)
 
-    def create_model_or_exit(self, model: Type[models.Model], **kwargs):
+    def create_model_or_exit(self, model: type[models.Model], **kwargs):
         """
         Create model or exit.
 

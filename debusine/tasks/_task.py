@@ -29,17 +29,16 @@ import signal
 import subprocess
 import tempfile
 import traceback
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import (
     Any,
     BinaryIO,
     IO,
-    Iterator,
     Optional,
     TYPE_CHECKING,
     TextIO,
-    Type,
     Union,
     overload,
 )
@@ -133,7 +132,7 @@ class BaseTask:
 
     DEFAULT_BACKEND = "unshare"
 
-    _sub_tasks: dict[str, Type["BaseTask"]] = {}
+    _sub_tasks: dict[str, type["BaseTask"]] = {}
 
     def __init_subclass__(cls, **kwargs):
         """
@@ -428,7 +427,7 @@ class BaseTask:
         return self._aborted
 
     @staticmethod
-    def class_from_name(sub_task_class_name: str) -> Type["BaseTask"]:
+    def class_from_name(sub_task_class_name: str) -> type["BaseTask"]:
         """
         Return class for :param sub_task_class_name (case-insensitive).
 

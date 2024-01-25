@@ -9,8 +9,9 @@
 
 """Utility functions for tests."""
 
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
-from typing import Iterator, Optional
+from typing import Optional
 
 from debusine.client.models import (
     ArtifactResponse,

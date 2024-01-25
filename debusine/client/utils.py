@@ -12,10 +12,11 @@
 import hashlib
 import logging
 import os
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Generator, Iterable, Type, Union
+from typing import Union
 from urllib.parse import urljoin, urlparse, urlunparse
 
 from debian.deb822 import Changes, Deb822, Dsc
@@ -191,7 +192,7 @@ class DGet:
     def _iter_referenced_files(
         self, path: Path
     ) -> Generator[tuple[str, int, str, str], None, None]:
-        parser: Type[Deb822]
+        parser: type[Deb822]
         if path.suffix == ".dsc":
             parser = Dsc
         elif path.suffix == ".changes":
