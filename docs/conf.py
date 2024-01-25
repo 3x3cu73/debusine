@@ -82,9 +82,13 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = None
 
-# Exclude line numbers, prompts and console output from text copied to clipboard
-# by copybutton
-copybutton_exclude = '.linenos, .gp, .go'
+# Tweak copybutton so that it copies only commands and not prompts or outputs
+copybutton_exclude = '.linenos, .gp'
+copybutton_here_doc_delimiter = "END"
+copybutton_line_continuation_character = "\\"
+copybutton_prompt_text = r"\$ |# |root@debusine:~# "
+copybutton_prompt_is_regexp = True
+copybutton_only_copy_prompt_lines = True
 
 # -- Options for HTML output -------------------------------------------------
 
