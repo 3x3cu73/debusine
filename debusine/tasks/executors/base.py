@@ -75,7 +75,14 @@ class ExecutorInterface(ABC):
 
     @abstractmethod
     def create(self) -> "InstanceInterface":
-        """Create / Launch an instance of the image."""
+        """
+        Create an InstanceInterface instance, using the image.
+
+        Returns a new, stopped InstanceInterface.
+
+        Each of these instances are pristine copies of the image, without any
+        shared state between them.
+        """
 
     @abstractmethod
     def autopkgtest_virt_args(self) -> list[str]:
@@ -91,15 +98,25 @@ class InstanceInterface(ABC):
     Interface for execution within an instance of an execution environment.
 
     All execution environments support this minimal interface.
+
+    Instances are ephemeral containers / VMs.
     """
 
     @abstractmethod
     def start(self) -> None:
-        """Start the environment, making it ready to run commands."""
+        """
+        Start the environment, making it ready to run commands.
+
+        VM backends and containers that run init will boot the instance.
+        """
 
     @abstractmethod
     def stop(self) -> None:
-        """Stop the environment."""
+        """Stop the environment, cleaning up afterwards."""
+
+    @abstractmethod
+    def reboot(self) -> None:
+        """Reboot the environment."""
 
     @abstractmethod
     def file_push(self, source: Path, target: PurePath) -> None:

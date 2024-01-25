@@ -222,6 +222,17 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(InstanceNotRunning, msg):
             self.instance.stop()
 
+    def test_reboot(self):
+        """reboot() is noop for a running instance."""
+        self.instance.start()
+        self.instance.reboot()
+
+    def test_reboot_instance_not_running(self):
+        """reboot() fails if the instance isn't running."""
+        msg = r"^UnshareInstance\.start\(\) must be called before rebooting$"
+        with self.assertRaisesRegex(InstanceNotRunning, msg):
+            self.instance.reboot()
+
     def test_file_push(self):
         """file_push() call _run_unshare_command."""
         self.instance.start()
