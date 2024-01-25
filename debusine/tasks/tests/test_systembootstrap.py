@@ -12,7 +12,7 @@ import copy
 import hashlib
 import textwrap
 from pathlib import Path
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 from unittest import TestCase, mock
 
 import jsonschema
@@ -307,7 +307,7 @@ class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     @staticmethod
     def add_responses_release_file(
         components: list[str],
-    ) -> Tuple[str, str, str]:
+    ) -> tuple[str, str, str]:
         """
         Add a mock response for a Release file with Components: line.
 
