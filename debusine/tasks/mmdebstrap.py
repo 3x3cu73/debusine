@@ -332,19 +332,25 @@ class MmDebstrap(SystemBootstrap):
         raise KeyError(key)
 
     @staticmethod
-    def _get_pkglist(var_lib_dpkg: Path) -> list[str]:
+    def _get_pkglist(var_lib_dpkg: Path) -> dict[str, str]:
         """
-        Execute dpkg-query --admindir=$downloaded_dir -W on var_lib_dpkg.
+        Execute dpkg-query --admindir=var_lib_dpkg/dpkg --show.
 
-        :return: list of packages.
+        :return: dictionary with package names and versions.
         """
         cmd = [
             "dpkg-query",
             f"--admindir={var_lib_dpkg}/dpkg",
             "--show",
-            "--showformat=${Package}\n",
         ]
 
-        result = subprocess.run(cmd, check=True, text=True, capture_output=True)
+        process = subprocess.run(
+            cmd, check=True, text=True, capture_output=True
+        )
 
-        return result.stdout.rstrip("\n").split("\n")
+        result = {}
+        for line in process.stdout.splitlines():
+            name, version = line.split("\t")
+            result[name] = version
+
+        return result
