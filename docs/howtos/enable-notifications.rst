@@ -76,9 +76,10 @@ a copy to ``qa-team@example.org``:
     environment_id: 534
     notifications:
         on_failure:
-            - channel: admin-team
+        - channel: admin-team
+          data:
               cc: ["qa-team@example.org"]
-              subject: "Work request {work_request_id}: result: {work_request_result}"
+              subject: "Work request ${work_request_id}: result: ${work_request_result}"
     END
 
 In this case, the main recipients (``To`` field) is defined by the
@@ -87,7 +88,7 @@ the ``Cc`` field (recipients in carbon copy) and the subject (with
 a templated value that works like the value that can be configured
 in the notification channel directly).
 
-The possible fields for email notifications are:
+The possible ``data`` fields for email notifications are:
 
 - ``from``: a default is provided by the debusine admin
 - ``to``: a default is provided by the debusine admin

@@ -110,7 +110,10 @@ def _send_work_request_completed_notification(
     if notification_channel.method != NotificationChannel.Methods.EMAIL:
         raise NotImplementedError()
 
-    email_data = {**notification_channel.data, **work_request_notification}
+    email_data = {
+        **notification_channel.data,
+        **work_request_notification.get("data", {}),
+    }
 
     subject = email_data.get(
         "subject",
