@@ -9,3 +9,4 @@ Tasks for administrators
    add-new-worker
    add-new-user
    enable-logins-with-gitlab
+   enable-notifications

@@ -7,5 +7,6 @@ Reference for debusine contributors
    design-goals
    Team organization <development-team-organization>
    coding-practices
+   documentation-practices
    internal-api/index
 

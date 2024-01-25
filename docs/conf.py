@@ -13,6 +13,7 @@
 import os
 import sys
 import django
+from datetime import date
 from django.conf import settings
 
 sys.path.insert(0, os.path.abspath('..'))
@@ -26,8 +27,8 @@ django.setup()
 # -- Project information -----------------------------------------------------
 
 project = 'Debusine'
-copyright = '2019-2023, Raphaël Hertzog and other Debusine contributors'
-author = 'Raphaël Hertzog and other Debusine contributors'
+copyright = f'2019-{date.today().year}, The Debusine developers'
+author = 'The Debusine developers'
 
 # The short X.Y version
 version = ''
@@ -81,9 +82,13 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = None
 
-# Exclude line numbers, prompts and console output from text copied to clipboard
-# by copybutton
-copybutton_exclude = '.linenos, .gp, .go'
+# Tweak copybutton so that it copies only commands and not prompts or outputs
+copybutton_exclude = '.linenos, .gp'
+copybutton_here_doc_delimiter = "END"
+copybutton_line_continuation_character = "\\"
+copybutton_prompt_text = r"\$ |# |root@debusine:~# "
+copybutton_prompt_is_regexp = True
+copybutton_only_copy_prompt_lines = True
 
 # -- Options for HTML output -------------------------------------------------
 
@@ -218,4 +223,5 @@ autodoc_default_options = {
 # -- Options for linkcheck extension -----------------------------------------
 linkcheck_ignore = [
     r'https://matrix\.to',
+    r'http://localhost',
 ]

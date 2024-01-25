@@ -16,6 +16,8 @@ Debian-based distribution. For each category, we explain:
 * what key-value data you can expect
 * what relationships with other artifacts are likely to exist
 
+.. _artifact-source-package:
+
 Category ``debian:source-package``
 ==================================
 
@@ -36,6 +38,8 @@ into ``debian:binary-packages`` artifact(s).
 * Files: for the ``dpkg`` type, a ``.dsc`` file and all the files
   referenced in that file
 * Relationships: none
+
+.. _artifact-binary-packages:
 
 Category ``debian:binary-packages``
 ===================================
@@ -68,6 +72,8 @@ architecture, listing only the binary packages for that architecture.
   * built-using: other ``debian:source-package`` (general case of Debian's
     ``Built-Using`` field)
 
+.. _artifact-upload:
+
 Category ``debian:upload``
 ==========================
 
@@ -97,6 +103,8 @@ debusine native internal upload).
   * extends: (optional) one ``debian:source-package``
   * extends: (optional) one or more ``debian:binary-packages``
 
+.. _artifact-package-build-log:
+
 Category ``debian:package-build-log``
 =====================================
 
@@ -121,6 +129,8 @@ for traceability and for diagnostic purposes.
   * relates-to: one (or more) ``debian:binary-packages`` built
   * relates-to: the corresponding ``debian:source-package`` (if built from a
     source package)
+
+.. _artifact-system-tarball:
 
 Category ``debian:system-tarball``
 ==================================
@@ -161,7 +171,7 @@ compressed with ``xz``.
    scheme used and that it should be compatible with ``tar
    --auto-compress``.
 
-.. _system-image-artifact:
+.. _artifact-system-image:
 
 Category ``debian:system-image``
 ================================
@@ -216,6 +226,8 @@ The ``filename`` field points to the tarball that should contain a
 ~~~~~~~~~~~~~~~~~~~~~~
 
 The ``filename`` field points directly to the ``qcow2`` image.
+
+.. _artifact-work-request-debug-logs:
 
 Category ``debusine:work-request-debug-logs``
 =============================================
