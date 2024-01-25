@@ -41,7 +41,7 @@ def setup_temp_data_directories():
     # We could send signals for tests that cache settings, and restore them:
     # https://docs.djangoproject.com/en/3.2/ref/signals/#django.test.signals.setting_changed
     # but we're early in the start-up process, this complexifies the code,
-    # and it's hard to assess the side effets, so let's not.
+    # and it's hard to assess the side effects, so let's not.
 
 
 class Command(test.Command):

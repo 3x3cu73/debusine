@@ -403,7 +403,7 @@ class SignonProviders(TestCase):
         self.assertSignonStateRemoved(request)
 
     def test_oidc_load_expired_token(self):
-        """An expired token is rejeced."""
+        """An expired token is rejected."""
         # Mock provider
         provider = SALSA_PROVIDER
         request = self._make_request()
