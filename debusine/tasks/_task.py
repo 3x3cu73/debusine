@@ -218,14 +218,12 @@ class BaseTask:
     @overload
     def open_debug_log_file(
         self, filename: str, *, mode: "OpenTextModeWriting" = "a"
-    ) -> TextIO:
-        ...
+    ) -> TextIO: ...
 
     @overload
     def open_debug_log_file(
         self, filename: str, *, mode: "OpenBinaryModeWriting"
-    ) -> BinaryIO:
-        ...
+    ) -> BinaryIO: ...
 
     def open_debug_log_file(
         self,

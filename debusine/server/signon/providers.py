@@ -193,9 +193,9 @@ class BoundOIDCProvider(BoundProvider):
         """Return an authorization URL for this provider."""
         url, state = self.oauth.authorization_url(self.provider.url_authorize)
         self.request.session[f"signon_state_{self.provider.name}"] = state
-        self.request.session[
-            f"signon_state_{self.provider.name}_options"
-        ] = options
+        self.request.session[f"signon_state_{self.provider.name}_options"] = (
+            options
+        )
         return url
 
     @functools.cached_property

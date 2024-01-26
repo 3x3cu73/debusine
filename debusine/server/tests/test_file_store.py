@@ -176,9 +176,9 @@ class LocalFileStoreTests(TestHelpersMixin, TestCase):
         local_store_directory = self.create_temporary_directory()
 
         local_store = FileStore.default()
-        local_store.configuration[
-            "base_directory"
-        ] = local_store_directory.as_posix()
+        local_store.configuration["base_directory"] = (
+            local_store_directory.as_posix()
+        )
         local_store.save()
 
         file_store = LocalFileStore(local_store)

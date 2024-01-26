@@ -110,9 +110,9 @@ class BootstrapMixin:
             bootstrap_class = "form-control"
 
         if bootstrap_class and bootstrap_class not in existing_class.split():
-            field.widget.attrs[
-                "class"
-            ] = f"{existing_class} {bootstrap_class}".strip()
+            field.widget.attrs["class"] = (
+                f"{existing_class} {bootstrap_class}".strip()
+            )
 
     def _adjust_bootstrap_classes_all_fields(self):
         """Adjust the CSS classes of form fields to be Bootstrap-compatible."""

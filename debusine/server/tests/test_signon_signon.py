@@ -333,9 +333,9 @@ class TestAuthentication(TestCase):
 
         # Simulate a valid existing login from a different auth backend
         self.request.user = user
-        self.request.session[
-            auth.BACKEND_SESSION_KEY
-        ] = "django.contrib.auth.backends.ModelBackend"
+        self.request.session[auth.BACKEND_SESSION_KEY] = (
+            "django.contrib.auth.backends.ModelBackend"
+        )
 
         ident = self._make_identity()
         with self.assertLogs("debusine.server.signon") as log:
@@ -451,9 +451,9 @@ class TestAuthentication(TestCase):
         # Log in using ModelBackend
         user = get_user_model().objects.create_user("test")
         self.request.user = user
-        self.request.session[
-            auth.BACKEND_SESSION_KEY
-        ] = "django.contrib.auth.backends.ModelBackend"
+        self.request.session[auth.BACKEND_SESSION_KEY] = (
+            "django.contrib.auth.backends.ModelBackend"
+        )
 
         # Also activate an identity mapped to user
         ident1 = self._make_identity(user=user)

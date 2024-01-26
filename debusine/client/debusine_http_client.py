@@ -152,8 +152,7 @@ class DebusineHttpClient:
         data: Optional[dict] = None,
         *,
         expected_statuses: Optional[list[int]] = None,
-    ) -> None:
-        ...
+    ) -> None: ...
 
     @overload
     def _api_request(
@@ -164,8 +163,7 @@ class DebusineHttpClient:
         data: Optional[dict] = None,
         *,
         expected_statuses: Optional[list[int]] = None,
-    ) -> ClientModel:
-        ...
+    ) -> ClientModel: ...
 
     def _api_request(
         self,

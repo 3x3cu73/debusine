@@ -444,9 +444,9 @@ class ArtifactView(views.APIView):
                 f'Workspace "{workspace_name}" cannot be found'
             )
 
-        work_request_id: Optional[
-            int
-        ] = artifact_deserialized.validated_data.get("work_request")
+        work_request_id: Optional[int] = (
+            artifact_deserialized.validated_data.get("work_request")
+        )
         created_by: Optional[User] = None
 
         if work_request_id is not None:
