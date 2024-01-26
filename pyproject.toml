@@ -30,3 +30,6 @@ ignore-words-list = 'buildd,bu,filetests'
 # Align isort with flake8
 order_by_type = false
 case_sensitive = true
+
+[tool.pylint.MAIN]
+max-line-length = 80
