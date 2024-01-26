@@ -7,8 +7,7 @@ check:
 
 # Reformat the code and show changes made by black
 black:
-	black --line-length 80 --skip-string-normalization --diff --quiet debusine/
-	black --line-length 80 --skip-string-normalization debusine/
+	tox -e format
 
 coverage:
 	python3 -m coverage erase
