@@ -1090,9 +1090,9 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             serialized = ArtifactSerializerResponse.from_artifact(
                 artifact, unused_request
             ).data
-            serialized[
-                "download_tar_gz_url"
-            ] = f"http://{hostname}{path}?archive=tar.gz"
+            serialized["download_tar_gz_url"] = (
+                f"http://{hostname}{path}?archive=tar.gz"
+            )
             return serialized
 
     def artifact_as_dict_request(self, work_request_id: int) -> dict[str, any]:

@@ -62,9 +62,7 @@ def download_file(
     with requests.get(url, stream=True) as r:
         r.raise_for_status()
         if "Content-Length" in r.headers:
-            log.info(
-                "Size: %.2f MiB", int(r.headers["Content-Length"]) / 2**20
-            )
+            log.info("Size: %.2f MiB", int(r.headers["Content-Length"]) / 2**20)
         with destination.open("xb") as f:
             for chunk in r.iter_content():
                 f.write(chunk)

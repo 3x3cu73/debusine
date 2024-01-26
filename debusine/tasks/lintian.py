@@ -202,9 +202,9 @@ class Lintian(RunCommandTask):
                 continue
 
             package_no_source_suffix = package.removesuffix(" source")
-            package_filename[
-                package_no_source_suffix
-            ] = self._package_name_to_filename[package]
+            package_filename[package_no_source_suffix] = (
+                self._package_name_to_filename[package]
+            )
 
             tags_for_packages.append(
                 {**tag, "package": package_no_source_suffix}

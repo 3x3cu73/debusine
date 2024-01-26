@@ -44,9 +44,9 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
         # Use the default FileStore using a new base_directory
         file_store = FileStore.default()
-        file_store.configuration[
-            "base_directory"
-        ] = settings.DEBUSINE_STORE_DIRECTORY
+        file_store.configuration["base_directory"] = (
+            settings.DEBUSINE_STORE_DIRECTORY
+        )
         file_store.save()
 
         # Use a new directory for the uploads

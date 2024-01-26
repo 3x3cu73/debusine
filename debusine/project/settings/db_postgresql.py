@@ -3,6 +3,7 @@ PostgreSQL settings.
 
 Defaults to unix socket with user auth.
 """
+
 import getpass
 
 DATABASES = {

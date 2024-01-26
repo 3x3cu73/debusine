@@ -790,9 +790,9 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         expected_autopkgtest_artifact.data["cmdline"] = self.task._quote_cmd(
             self.task._cmdline()
         )
-        expected_autopkgtest_artifact.data[
-            "source_package"
-        ] = self.task._source_package_information
+        expected_autopkgtest_artifact.data["source_package"] = (
+            self.task._source_package_information
+        )
         expected_autopkgtest_artifact.data["architecture"] = self.task.data[
             "architecture"
         ]
