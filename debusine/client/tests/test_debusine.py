@@ -276,7 +276,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         artifact_to_post = LocalArtifact(
-            category="debian:dsc", files=files, data={}
+            category="debian:source-package", files=files, data={}
         )
 
         actual_artifact_response = self.debusine.artifact_create(
@@ -354,7 +354,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_upload_artifact(self):
         """upload_artifact() uploads the artifact and associated files."""
-        category = "test"
+        category = "debusine:work-request-debug-logs"
         workspace = "the-workspace"
         work_request = 6
 

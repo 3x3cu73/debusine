@@ -65,7 +65,7 @@ class IntegrationTestHelpersMixin:
     def create_artifact_binary(cls, package_name: str) -> int:
         """Create a binary artifact."""
         return cls._create_artifact(
-            package_name, "download", "debian:binary-package"
+            package_name, "download", "debian:binary-packages"
         )
 
     @staticmethod
