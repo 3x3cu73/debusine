@@ -91,7 +91,7 @@ class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         image.system_image = ArtifactResponse(
             id=4,
             workspace="System",
-            category="debusine:system-image",
+            category="debian:system-image",
             created_at=datetime.now(),
             download_tar_gz_url="https://example.com/42",
             files_to_upload=[],
