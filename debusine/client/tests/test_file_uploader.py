@@ -13,6 +13,8 @@ import mmap
 from importlib.metadata import version
 from unittest import TestCase, mock
 
+from debian import debian_support  # type: ignore
+
 import requests
 
 import responses
@@ -34,7 +36,7 @@ def body_matcher(expected_body):  # pragma: no cover
         """Return True if request_body matches expected_body."""
         responses_version = version("responses")
 
-        if responses_version >= "0.18.0":
+        if debian_support.version_compare(responses_version, "0.18.0") >= 0:
             # bookworm
             if isinstance(request.body, mmap.mmap):
                 position = request.body.tell()
