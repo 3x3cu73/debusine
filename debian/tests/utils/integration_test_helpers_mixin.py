@@ -58,16 +58,14 @@ class IntegrationTestHelpersMixin:
     def create_artifact_source(cls, package_name: str) -> int:
         """Create a source artifact with hello files."""
         return cls._create_artifact(
-            package_name,
-            "source",
-            "debusine:source-package",
+            package_name, "source", "debian:source-package"
         )
 
     @classmethod
     def create_artifact_binary(cls, package_name: str) -> int:
         """Create a binary artifact."""
         return cls._create_artifact(
-            package_name, "download", "debusine:binary-package"
+            package_name, "download", "debian:binary-package"
         )
 
     @staticmethod
