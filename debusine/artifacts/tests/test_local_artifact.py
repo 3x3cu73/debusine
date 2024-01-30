@@ -34,12 +34,18 @@ from debusine.client.models import FileRequest
 from debusine.test import TestHelpersMixin
 
 
+class TestArtifact(LocalArtifact):
+    """Custom artifact for testing."""
+
+    _category = "test"
+
+
 class LocalArtifactTests(TestHelpersMixin, TestCase):
     """Tests for LocalArtifact class."""
 
     def setUp(self):
         """Set up test."""
-        self.category = "category"
+        self.category = TestArtifact._category
         self.data = {"time": "24"}
         self.files = {}
 
@@ -184,7 +190,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
     def test_validate_model_on_serialization(self):
         """serialize_for_create_artifact raise ValueError: invalid artifact."""
         file = self.create_temporary_file(suffix=".changes")
-        artifact = Upload(files={file.name: file}, category="Test")
+        artifact = Upload(files={file.name: file}, category=Upload._category)
 
         # Remove the only file. The "artifact" object will not validate
         artifact.files.popitem()
@@ -202,6 +208,17 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(serialized["work_request"], work_request)
+
+    def test_validate_category(self):
+        """Creating a new artifact validates its category."""
+        self.assertRaisesRegex(
+            ValueError,
+            r"Invalid category: 'nonexistent'",
+            LocalArtifact,
+            category="nonexistent",
+            files=self.files,
+            data=self.data,
+        )
 
     def test_validate_files_length(self):
         """_validate_files_length return the files."""
@@ -235,7 +252,7 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up for the tests."""
-        self.artifact = PackageBuildLog(category="Debian")
+        self.artifact = PackageBuildLog(category=PackageBuildLog._category)
 
         self.file = FileRequest(
             size=10, checksums={"sha256": "hash"}, type="file"

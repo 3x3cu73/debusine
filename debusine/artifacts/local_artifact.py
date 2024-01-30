@@ -62,6 +62,16 @@ class LocalArtifact(StrictBaseModel):
         """Return list of artifact categories."""
         return list(LocalArtifact._local_artifacts_category_to_class.keys())
 
+    @pydantic.validator("category")
+    def _validate_category(cls, category: str) -> str:
+        """Validate that the category is known."""
+        if category not in cls._local_artifacts_category_to_class:
+            raise ValueError(
+                f"Invalid category: '{category}'. Expected one of "
+                f"{', '.join(sorted(cls._local_artifacts_category_to_class))}."
+            )
+        return category
+
     @staticmethod
     def class_from_category(category: str) -> type["LocalArtifact"]:
         """Return class sub_local_artifact."""
@@ -219,8 +229,6 @@ class WorkRequestDebugLogs(LocalArtifact):
     """
 
     _category = "debusine:work-request-debug-logs"
-
-    category: str
 
     @classmethod
     def create(cls, *, files: Iterable[Path]) -> "WorkRequestDebugLogs":
