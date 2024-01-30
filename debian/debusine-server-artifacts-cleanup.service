@@ -1,0 +1,17 @@
+[Unit]
+Description=Daily debusine server artifact cleanup
+After=network.target
+
+[Service]
+Type=oneshot
+
+Nice=19
+
+User=debusine-server
+Group=debusine-server
+
+ExecStartPre=/usr/bin/debusine-admin check
+ExecStart=/usr/bin/debusine-admin delete_expired_artifacts
+
+WorkingDirectory=/var/lib/debusine/server/
+PrivateTmp=True
