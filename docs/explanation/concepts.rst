@@ -41,6 +41,7 @@ Artifacts are not deleted:
 * as long as their expiration date is not over
 * as long as they are not manually deleted (if they don't have any
   expiration date)
+* as long as they are referenced by items of a collection
 
 Artifacts can have additional properties:
 
@@ -63,6 +64,120 @@ The following operations are possible on artifacts:
 Files in artifacts are content-addressed (stored by hash) in the
 database, so a single file can be referenced in multiple places without
 unnecessary data duplication.
+
+.. _explanation-collections:
+
+Collections
+===========
+
+A Collection is a set of artifacts or other collections that are intended to
+be used together. The following are some example use cases:
+
+* A suite in the Debian archive (e.g. "Debian bookworm")
+* A Debian archive (a.k.a. repository) containing multiple suites
+* For a source package name, the latest version in each suite in Debian
+  (compare ``https://tracker.debian.org/pkg/foo``)
+* Results of a QA scan across all packages in unstable and experimental
+* Buildd-suitable ``debian:system-tarball`` artifacts for all Debian suites
+* Extracted ``.desktop`` files for each package name in a suite
+
+.. todo::
+
+   Another possible idea is to use collections for the output of each task,
+   either automatically or via a parameter to the task.
+
+Collections have the following properties:
+
+* ``category``: a string identifier indicating the structure of additional
+  data; see the :ref:`ontology <collections>`
+* ``name``: the name of the collection
+* ``workspace``: defines access control and file storage for this collection; at
+  present, all artifacts in the collection must be in the same workspace
+* ``full_history_retention_period``, ``metadata_only_retention_period``:
+  optional time intervals to configure the retention of items in the
+  collection after removal; see :ref:`explanation-collection-item-retention`
+  for details
+
+Collections are unique by category and name.  They may be looked up by
+category and name, providing starting points for further lookups within
+collections.
+
+Each item in a collection is a combination of some metadata and an optional
+reference to an artifact or another collection. The permitted categories for
+the artifact or collection are limited depending on the category of the
+containing collection. The metadata is as follows:
+
+* ``category``: the category of the artifact, copied for ease of lookup and
+  to preserve history
+* ``name``: a name identifying the item, which will normally be derived
+  automatically from some of its properties; only one item with a given
+  name and an unset removal timestamp (i.e. an active item) may exist in any
+  given collection
+* key-value data indicating additional properties of the item in the
+  collection, stored as a JSON-encoded dictionary with a structure
+  :ref:`depending on the category of the collection <collections>`; this
+  data can:
+
+  * provide additional data related to the item itself
+  * provide additional data related to the associated artifact in the
+    context of the collection (e.g. overrides for packages in suites)
+  * override some artifact metadata in the context of the collection (e.g.
+    vendor/codename of system tarballs)
+  * duplicate some artifact metadata, to make querying easier and to
+    preserve it as history even after the associated artifact has been
+    expired (e.g. architecture of system tarballs)
+
+* audit log fields for changes in the item's state:
+
+  * timestamp, user, and workflow for when it was created
+  * timestamp, user, and workflow for when it was removed
+
+This metadata may be retained even after a linked artifact has been expired
+(see :ref:`explanation-collection-item-retention`). This means that it is
+sometimes useful to design collection items to copy some basic information,
+such as package names and versions, from their linked artifacts for use when
+inspecting history.
+
+The same artifact or collection may be present more than once in the same
+containing collection, with different properties. For example, this is
+useful when debusine needs to use the same artifact in more than one similar
+situation, such as a single system tarball that should be used for builds
+for more than one suite.
+
+A collection may impose additional constraints on the items it contains,
+depending on its category. Some constraints may apply only to active items,
+while some may apply to all items. If a collection contains another
+collection, all relevant constraints are applied recursively.
+
+Collections can be compared: for example, a collection of outputs of QA
+tasks can be compared with the collection of inputs to those tasks, making
+it easy to see which new tasks need to be scheduled to stay up to date.
+
+.. _explanation-collection-item-retention:
+
+Retention of collection items
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Collection items and the artifacts they refer to may be retained in
+debusine's database for some time after the item is removed from the
+collection, depending on the values of ``full_history_retention_period`` and
+``metadata_only_retention_period``.  The sequence of events is as follows:
+
+* item is removed from collection: metadata and artifact are both still
+  present
+* after ``full_history_retention_period``, the link between the collection
+  item and the artifact is removed: metadata is still present, but the
+  artifact may be expired if nothing else prevents that from happening
+* after ``full_history_retention_period`` +
+  ``metadata_only_retention_period``, the collection item itself is deleted
+  from the database: metadata is no longer present, so the history of the
+  collection no longer records that the item in question was ever in the
+  collection
+
+If ``full_history_retention_period`` is not set, then artifacts in the
+collection and the files they contain are never expired.  If
+``metadata_only_retention_period`` is not set, then metadata-level history
+of items in the collection is never expired.
 
 .. _explanation-workspaces:
 
