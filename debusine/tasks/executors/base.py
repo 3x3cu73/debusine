@@ -20,6 +20,14 @@ from debusine.client.models import ArtifactResponse
 _backends = {}
 
 
+class InstanceRunning(Exception):
+    """Raised if the instance tries to start a started instance."""
+
+
+class InstanceNotRunning(Exception):
+    """Raised if the instance tries to use an instance that is not running."""
+
+
 class ImageNotDownloadedError(Exception):
     """Raised if an Executor tries to use an image before downloading it."""
 

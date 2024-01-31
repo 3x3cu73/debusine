@@ -8,10 +8,14 @@
 # contained in the LICENSE file.
 
 """The unshare executor backend."""
-
+import shlex
+import shutil
+import subprocess
+import tempfile
+from contextlib import ExitStack
 from pathlib import Path, PurePath
 from subprocess import CompletedProcess
-from typing import Optional
+from typing import Any, Optional
 
 from debusine import utils
 from debusine.client.debusine import Debusine
@@ -20,6 +24,8 @@ from debusine.tasks.executors.base import (
     ExecutorInterface,
     ImageNotDownloadedError,
     InstanceInterface,
+    InstanceNotRunning,
+    InstanceRunning,
 )
 from debusine.tasks.executors.images import ImageCache
 
@@ -43,12 +49,13 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         :param system_image_id: An artifact id pointing to the system tarball.
         """
         self._image_cache = ImageCache(debusine_api)
+        self._extracted: Optional[Path] = None
         self.system_image = self._image_cache.image_artifact(system_image_id)
 
-    @classmethod
-    def available(cls) -> bool:
+    @staticmethod
+    def available() -> bool:
         """Determine whether this executor is available for operation."""
-        return utils.is_command_available("unshare")
+        return utils.is_command_available(UnshareInstance.unshare_command)
 
     def download_image(self) -> str:
         """
@@ -63,8 +70,18 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         return str(self._local_path)
 
     def create(self) -> "UnshareInstance":
-        """Extract the image to prepare for execution."""
-        raise NotImplementedError("Not yet implemented")
+        """
+        Extract the image to prepare for execution.
+
+        Return a stopped UnshareInstance.
+        """
+        if self._local_path is None:
+            raise InstanceNotRunning(
+                "UnshareExecutor.download_image() should have "
+                "been called and set self._local_path"
+            )
+
+        return UnshareInstance(self._local_path)
 
     def autopkgtest_virt_args(self) -> list[str]:
         """Generate the arguments to pass to autopkgtest-virt-$backend."""
@@ -95,26 +112,176 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
 class UnshareInstance(InstanceInterface):
     """Support instances of the unshare(1) executor."""
 
+    unshare_command = "unshare"
+    _unshare_default_args = ["--map-users=auto", "--map-groups=auto"]
+
+    def __init__(self, image: Path):
+        """Initialize the object."""
+        super().__init__()
+        self._image = image
+        self._extracted: Optional[Path] = None
+
+    @property
+    def _root(self) -> Path:
+        if self._extracted is None:
+            raise InstanceNotRunning(
+                "UnshareInstance.start() must be called before using _root"
+            )
+        return self._extracted / "root"
+
     def start(self) -> None:
         """Start the instance, making it ready to run commands."""
-        raise NotImplementedError("Not yet implemented")
+        if self._extracted is not None:
+            raise InstanceRunning("Cannot start a started instance")
+
+        # extracted directory is deleted by UnshareInstance.stop()
+        self._extracted = Path(
+            tempfile.mkdtemp(prefix="debusine-executor-unshare-")
+        )
+
+        # The directory, by default, has permissions 700. To extract the
+        # file using subuids it needs wider permissions
+        # If the directory that mkdtemp() used is restricted to the invoking
+        # user (private tmp): then the permission of self._extracted.parent
+        # may be insufficient to allow extraction in that namespace.
+        self._extracted.chmod(0o755)
+
+        self._root.mkdir()
+
+        # Make / dir of the environment owned by "root:root" (1:1) in the
+        # environment namespace
+        # E.g. debusine-worker owns self._root. After the chown it's owned
+        # by the first subuid:subgid of the user (which will be root:root
+        # in the chroot)
+        self._run_unshare_command(
+            ["--map-root-user", "chown", "1:1", str(self._root)]
+        )
+        self._run_unshare_command(
+            [
+                "--setuid=0",
+                "--setgid=0",
+                "tar",
+                "-C",
+                str(self._root),
+                "--xz",
+                "-x",
+            ],
+            stdin_path=self._image,
+        )
 
     def stop(self) -> None:
-        """Stop the instance."""
-        raise NotImplementedError("Not yet implemented")
+        """Stop the instance: delete the directory."""
+        if self._extracted is None:
+            raise InstanceNotRunning("stop() cannot stop an stopped instance")
+
+        self._run_unshare_command(
+            ["--map-root-user", "rm", "-rf", str(self._root)]
+        )
+        shutil.rmtree(self._extracted)
+
+        self._extracted = None
+
+    @classmethod
+    def _inner_uid_gid(cls, target: Path) -> tuple[int, int]:
+        """Return the uid and gid of the file or directory."""
+        completed = cls._run_unshare_command(
+            ["stat", "--format=%u:%g", str(target)],
+            check=True,
+            text=True,
+        )
+
+        uid, gid = completed.stdout.strip("\n").split(":")
+        return int(uid), int(gid)
 
     def file_push(self, source: Path, target: PurePath) -> None:
         """Copy a file into the instance."""
-        raise NotImplementedError("Not yet implemented")
+        target_parent_directory = self._root / target.parent.relative_to("/")
+
+        uid_inner_file, gid_inner_file = self._inner_uid_gid(
+            target_parent_directory
+        )
+
+        inner_target = shlex.quote(str(self._root / target.relative_to("/")))
+
+        self._run_unshare_command(
+            [
+                f"--setuid={uid_inner_file}",
+                f"--setgid={gid_inner_file}",
+                "sh",
+                "-c",
+                f"cat > {inner_target}",
+            ],
+            stdin_path=source,
+            check=True,
+        )
 
     def file_pull(self, source: PurePath, target: Path) -> None:
         """Copy a file out of the instance."""
-        raise NotImplementedError("Not yet implemented")
+        self._run_unshare_command(
+            [
+                "--setuid=0",
+                "--setgid=0",
+                "--map-root-user",
+                "cp",
+                "--no-preserve=ownership,mode",
+                str(self._root / source.relative_to("/")),
+                str(target),
+            ],
+            check=True,
+        )
 
     def run(self, *args: list[str], **kwargs) -> CompletedProcess:
         """
-        Run a command in the instance.
+        Run a command (as root) in the instance.
 
         Arguments behave as if passed to `subprocess.run`.
         """
-        raise NotImplementedError("Not yet implemented")
+        root = shlex.quote(str(self._root))
+        args_quoted = shlex.join(*args)
+        shell_cmd = (
+            f"mount --rbind /dev {root}/dev && "
+            f"exec /usr/sbin/chroot {root} {args_quoted}"
+        )
+        return self._run_unshare_command(
+            [
+                "--setuid=0",
+                "--setgid=0",
+                "--kill-child",
+                "--pid",
+                "--mount",
+                f"--mount-proc={root}/proc",
+                "sh",
+                "-c",
+                shell_cmd,
+            ],
+            **kwargs,
+        )
+
+    @classmethod
+    def _run_unshare_command(
+        cls,
+        args: list[str],
+        *,
+        stdin_path: Optional[Path] = None,
+        **kwargs,
+    ) -> CompletedProcess:
+        """
+        Run args in unshare.
+
+        Use the class _unshare_command (for "unshare") and the class default
+        arguments.
+        """
+        cmd = [cls.unshare_command] + cls._unshare_default_args + args
+
+        extra_kwargs: dict[str, Any] = {
+            "stderr": subprocess.PIPE,
+            "stdout": subprocess.PIPE,
+        }
+        with ExitStack() as stack:
+            if stdin_path is not None:
+                extra_kwargs["stdin"] = stack.enter_context(
+                    stdin_path.open("rb")
+                )
+            return subprocess.run(cmd, **kwargs, **extra_kwargs)
+
+        assert False, "unreachable"  # pragma: no cover
