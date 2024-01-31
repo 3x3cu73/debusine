@@ -9,6 +9,8 @@
 
 """Tests for the management command create_workspace."""
 
+from datetime import timedelta
+
 from django.core.management import CommandError
 from django.test import TestCase
 
@@ -40,14 +42,14 @@ class CreateWorkspaceCommandTests(TestCase):
         workspace = Workspace.objects.get(name=name)
 
         self.assertTrue(workspace.public)
-        self.assertEqual(workspace.default_expiration_delay, 0)
+        self.assertEqual(workspace.default_expiration_delay, timedelta(0))
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
     def test_create_workspace_with_default_expiration_delay(self):
         """Creates a workspace with a default_expiration_delay."""
         name = "test"
-        default_expiration_delay = 7
+        default_expiration_delay = timedelta(days=7)
         stdout, stderr, exit_code = call_command(
             'create_workspace',
             name,

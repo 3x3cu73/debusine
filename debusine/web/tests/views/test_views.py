@@ -926,6 +926,17 @@ class WorkspaceListViewTests(TestHelpersMixin, TestCase):
 
         self.assertNotContains(response, self.only_public_workspaces_message)
 
+    def test_workspace_expiration(self):
+        """Render public workspace's non-NULL default expiration delay."""
+        self.workspace_public.default_expiration_delay = timedelta(400)
+        self.workspace_public.save()
+
+        response = self.client.get(reverse("workspaces:list"))
+
+        self.assertContains(
+            response, _workspace_html_row(self.workspace_public), html=True
+        )
+
     def test_get_not_authenticated_only_public_workspaces(self):
         """Only public Workspaces are listed (request without a user)."""
         response = self.client.get(reverse("workspaces:list"))
@@ -1492,7 +1503,7 @@ def _workspace_html_row(workspace: Workspace) -> str:
         f'<tr>'
         f'<td>{workspace.name}</td>'
         f'<td>{_html_check_icon(workspace.public)}</td>'
-        f'<td>{workspace.default_expiration_delay or "Never"}</td>'
+        f'<td>{workspace.default_expiration_delay.days or "Never"}</td>'
         f'<td><a href="{workrequest_list_url}">Work requests</a></td>'
         f'</tr>'
     )

@@ -9,6 +9,8 @@
 
 """debusine-admin command to manage workspaces."""
 
+from datetime import timedelta
+
 from django.core.management import CommandError
 
 from debusine.db.models import Workspace
@@ -51,9 +53,9 @@ class Command(DebusineBaseCommand):
         if options["public"] is not None:
             workspace.public = options["public"]
         if options["default_expiration_delay"] is not None:
-            workspace.default_expiration_delay = options[
-                "default_expiration_delay"
-            ]
+            workspace.default_expiration_delay = timedelta(
+                days=options["default_expiration_delay"]
+            )
         workspace.save()
 
         raise SystemExit(0)

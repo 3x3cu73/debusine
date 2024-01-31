@@ -9,6 +9,7 @@
 
 """Tests for the forms."""
 import textwrap
+from datetime import timedelta
 from pathlib import Path
 
 from django import forms
@@ -364,7 +365,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
                 "category": category,
                 "workspace": workspace.id,
                 "data": {"a": "b"},
-                "expiration_delay": 1,
+                "expiration_delay_in_days": 1,
             },
             "files": MultiValueDict({"files": simple_uploaded_files}),
         }
@@ -383,7 +384,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         self.assertEqual(
             artifact.fileinartifact_set.count(), len(files_to_upload)
         )
-        self.assertEqual(artifact.expiration_delay, 1)
+        self.assertEqual(artifact.expiration_delay, timedelta(days=1))
 
         file_store = workspace.default_file_store.get_backend_object()
 
@@ -442,7 +443,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
                 "category": self.artifact_category,
                 "workspace": Workspace.objects.first().id,
                 "data": {"a": "b"},
-                "expiration_delay": -1,
+                "expiration_delay_in_days": -1,
             },
             "files": {
                 "files": [SimpleUploadedFile("file.txt", b"content.txt")]
@@ -454,7 +455,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         self.assertEqual(
             form.errors,
             {
-                "expiration_delay": [
+                "expiration_delay_in_days": [
                     "Ensure this value is greater than or equal to 0."
                 ]
             },

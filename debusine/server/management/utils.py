@@ -75,7 +75,7 @@ def print_workspaces(output_file, workspaces):
             [
                 workspace.name,
                 workspace.public,
-                workspace.default_expiration_delay or "Never",
+                workspace.default_expiration_delay.days or "Never",
                 store_desc,
                 workspace.other_file_stores.count(),
             ]

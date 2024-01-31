@@ -14,7 +14,7 @@ import hashlib
 import logging
 import os
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Optional
@@ -28,19 +28,15 @@ from django.core.validators import (
 )
 from django.db import IntegrityError, models, transaction
 from django.db.models import (
-    Case,
     CheckConstraint,
     Count,
-    ExpressionWrapper,
     F,
     JSONField,
     Q,
     QuerySet,
     UniqueConstraint,
-    Value,
-    When,
 )
-from django.db.models.functions import Cast, Concat
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -711,9 +707,9 @@ class Workspace(models.Model):
         FileStore, related_name="other_workspaces"
     )
     public = models.BooleanField(default=False)
-    default_expiration_delay = models.PositiveIntegerField(
-        default=0,
-        help_text="minimal time (in days) that a new artifact is kept in the"
+    default_expiration_delay = models.DurationField(
+        default=timedelta(0),
+        help_text="minimal time that a new artifact is kept in the"
         " workspace before being expired",
     )
 
@@ -746,31 +742,15 @@ class ArtifactManager(models.Manager):
         return (
             self.get_queryset()
             .annotate(
-                effective_expiration_delay=Case(
-                    When(
-                        expiration_delay=None,
-                        then=F("workspace__default_expiration_delay"),
-                    ),
-                    default=F("expiration_delay"),
+                effective_expiration_delay=Coalesce(
+                    "expiration_delay",
+                    "workspace__default_expiration_delay",
                 )
             )
             .filter(
-                Q(effective_expiration_delay=0)
+                Q(effective_expiration_delay=timedelta(0))
                 | Q(
-                    created_at__gt=ExpressionWrapper(
-                        at
-                        - Cast(
-                            Concat(
-                                Cast(
-                                    F("effective_expiration_delay"),
-                                    output_field=models.CharField(),
-                                ),
-                                Value(" day"),
-                            ),
-                            output_field=models.DurationField(),
-                        ),
-                        output_field=models.DateTimeField(),
-                    )
+                    created_at__gt=at - F("effective_expiration_delay"),
                 )
             )
         )
@@ -785,30 +765,14 @@ class ArtifactManager(models.Manager):
         return (
             self.get_queryset()
             .annotate(
-                effective_expiration_delay=Case(
-                    When(
-                        expiration_delay=None,
-                        then=F("workspace__default_expiration_delay"),
-                    ),
-                    default=F("expiration_delay"),
+                effective_expiration_delay=Coalesce(
+                    "expiration_delay",
+                    "workspace__default_expiration_delay",
                 )
             )
-            .exclude(effective_expiration_delay=0)
+            .exclude(effective_expiration_delay=timedelta(0))
             .filter(
-                created_at__lte=ExpressionWrapper(
-                    at
-                    - Cast(
-                        Concat(
-                            Cast(
-                                F("effective_expiration_delay"),
-                                output_field=models.CharField(),
-                            ),
-                            Value(" day"),
-                        ),
-                        output_field=models.DurationField(),
-                    ),
-                    output_field=models.DateTimeField(),
-                )
+                created_at__lte=at - F("effective_expiration_delay"),
             )
         )
 
@@ -821,7 +785,7 @@ class Artifact(models.Model):
     files = models.ManyToManyField(File, through="FileInArtifact")
     data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    expiration_delay = models.PositiveIntegerField(blank=True, null=True)
+    expiration_delay = models.DurationField(blank=True, null=True)
     created_by = models.ForeignKey(
         "User", blank=True, null=True, on_delete=models.PROTECT
     )
@@ -842,9 +806,9 @@ class Artifact(models.Model):
     def expire_at(self) -> datetime:
         """Return computed expiration date."""
         delay = self.effective_expiration_delay()
-        if delay == 0:
+        if delay == timedelta(0):
             return None
-        return self.created_at + timezone.timedelta(days=delay)
+        return self.created_at + delay
 
     def expired(self, at: datetime) -> bool:
         """
@@ -857,7 +821,7 @@ class Artifact(models.Model):
         expire_at = self.expire_at
         if expire_at is None:
             return False
-        return self.effective_expiration_delay() != 0 and expire_at <= at
+        return expire_at <= at
 
     def __str__(self) -> str:
         """Return basic information of Artifact."""

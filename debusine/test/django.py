@@ -10,6 +10,7 @@
 """Common test-helper code involving django usage."""
 
 import asyncio
+from datetime import timedelta
 from typing import Any, Optional
 from unittest.util import safe_repr
 
@@ -148,7 +149,11 @@ class _DatabaseHelpersMixin:
             category=category,
             workspace=default_workspace(),
             data=data or {},
-            expiration_delay=expiration_delay,
+            expiration_delay=(
+                timedelta(expiration_delay)
+                if expiration_delay is not None
+                else None
+            ),
             created_by_work_request=work_request,
             created_by=created_by,
         )
