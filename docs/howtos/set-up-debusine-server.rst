@@ -86,6 +86,10 @@ Follow the steps below to finalize the set-up:
   #. Configure a webserver (see below for details on how to use
      Nginx with the default setup of debusine-server using daphne).
 
+     You can run ``sudo -u debusine-server debusine-admin info`` to check that
+     Debusine server configuration matches the expectations of your web server
+     setup.
+
 
 Debusine server commands
 ------------------------
