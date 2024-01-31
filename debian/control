@@ -29,6 +29,7 @@ Build-Depends:
  python3-psutil,
  python3-psycopg2,
  python3-pydantic,
+ python3-requests,
  python3-requests-oauthlib,
  python3-responses,
  python3-setuptools,
@@ -36,6 +37,7 @@ Build-Depends:
  python3-sphinx-copybutton,
  python3-sphinx-rtd-theme,
  python3-tabulate,
+ python3-tenacity,
  python3-yaml,
  redis-server,
 Standards-Version: 4.6.1
@@ -60,7 +62,6 @@ Package: python3-debusine-server
 Architecture: all
 Section: python
 Depends:
- python3-daphne,
  python3-debusine (= ${source:Version}),
  python3-django (>= 2:3.2),
  ${misc:Depends},
@@ -84,6 +85,7 @@ Recommends:
  nginx-core | httpd,
  postgresql,
  redis-server,
+ sensible-utils,
 Description: Services to run a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
