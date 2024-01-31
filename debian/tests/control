@@ -20,14 +20,25 @@ Depends:
  redis-server,
 Restrictions: allow-stderr, needs-root
 
-Tests: integration-tests-tasks-sbuild-lintian-autopkgtest-mmdebstrap
+Tests: integration-tests-task-lintian
+Depends:
+ debusine-client,
+ debusine-server,
+ debusine-worker,
+ lintian,
+ nginx,
+ postgresql,
+ redis-server,
+ sudo,
+Restrictions: allow-stderr, needs-root, isolation-container
+
+Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild
 Depends:
  autopkgtest,
  debootstrap,
  debusine-client,
  debusine-server,
  debusine-worker,
- lintian,
  mmdebstrap,
  nginx,
  postgresql,
@@ -36,7 +47,7 @@ Depends:
  schroot,
  sudo,
  uidmap,
-Restrictions: allow-stderr, needs-root, isolation-container
+Restrictions: allow-stderr, needs-root, isolation-container, skippable
 
 Tests: integration-tests-generic
 Depends:
