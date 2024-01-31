@@ -514,11 +514,6 @@ class BaseTask:
 
             return None
 
-    @staticmethod
-    def _quote_cmd(cmd: list[Any]) -> str:
-        """Return user readable cmd, passing each item to shlex.quote()."""
-        return " ".join(shlex.quote(str(c)) for c in cmd)
-
     def _prepare_executor(self):
         self.executor = executor(
             self.debusine, self.backend, self.data["environment_id"]
@@ -761,8 +756,7 @@ class RunCommandTask(BaseTask):
         with self.open_debug_log_file(
             self.CMD_LOG_FILENAME, mode="ab"
         ) as cmd_log:
-            cmd_quoted = self._quote_cmd(cmd)
-            self._write_utf8(cmd_log, f"cmd: {cmd_quoted}")
+            self._write_utf8(cmd_log, f"cmd: {shlex.join(cmd)}")
 
             out_file: BinaryIO
             if capture_stdout_filename:

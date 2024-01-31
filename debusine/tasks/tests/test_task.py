@@ -412,13 +412,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.task.debusine.upload_artifact.assert_not_called()
 
-    def test_quote_cmd(self):
-        """BaseTask._quote_cmd() returns the expected value."""
-        self.assertEqual(
-            BaseTask._quote_cmd(["/bin/ls", ">=category", 2, 'test"test']),
-            "/bin/ls '>=category' 2 'test\"test'",
-        )
-
     def test_abortion_flag(self):
         """BaseTask.abort() sets the aborted flag."""
         self.assertFalse(self.task.aborted)
@@ -752,7 +745,7 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         return task.run_cmd(
             [
-                script_path,
+                str(script_path),
                 str(self.temp_directory),
                 str(os.getpid()),
                 *options,
@@ -774,7 +767,7 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         script_path = self.write_success_failure()
 
         return task.run_cmd(
-            [script_path, str(os.getpid())], self.temp_directory
+            [str(script_path), str(os.getpid())], self.temp_directory
         )
 
     @staticmethod

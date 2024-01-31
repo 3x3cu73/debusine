@@ -10,6 +10,7 @@
 """Task to use autopkgtest in debusine."""
 import logging
 import re
+import shlex
 from pathlib import Path
 from typing import Optional
 
@@ -398,7 +399,7 @@ class Autopkgtest(RunCommandTask):
         autopkgtest_artifact.data.update(
             {
                 "results": self._parsed,
-                "cmdline": self._quote_cmd(self._cmdline()),
+                "cmdline": shlex.join(self._cmdline()),
                 "source_package": self._source_package_information,
                 "architecture": self.data["architecture"],
                 "distribution": f"{img_data['vendor']}:{img_data['codename']}",
