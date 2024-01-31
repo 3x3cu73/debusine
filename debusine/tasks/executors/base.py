@@ -86,7 +86,12 @@ class ExecutorInterface(ABC):
 
     @abstractmethod
     def autopkgtest_virt_args(self) -> list[str]:
-        """Generate the arguments to pass to autopkgtest-virt-$backend."""
+        """
+        Generate the arguments to pass to autopkgtest-virt-$backend.
+
+        Tasks using tools that support the autopkgtest-virt interface can call
+        this to generate the correct commandline for using this image.
+        """
 
     @abstractmethod
     def sbuild_args(self) -> list[str]:
