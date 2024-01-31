@@ -125,11 +125,22 @@ class InstanceInterface(ABC):
 
     @abstractmethod
     def file_push(self, source: Path, target: PurePath) -> None:
-        """Copy a file into the environment."""
+        """
+        Copy a file into the environment.
+
+        Only regular files are supported.
+        Files are owned by the same owner as their parent directory.
+        Timestamps are not expected to be retained.
+        """
 
     @abstractmethod
     def file_pull(self, source: PurePath, target: Path) -> None:
-        """Copy a file out of the environment."""
+        """
+        Copy a file out of the environment.
+
+        Only regular files are supported.
+        Timestamps are not expected to be retained.
+        """
 
     @abstractmethod
     def run(self, *args: list[str], **kwargs) -> CompletedProcess:
