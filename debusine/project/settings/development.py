@@ -8,7 +8,6 @@ from debusine.project.settings import defaults
 from debusine.project.settings.db_postgresql import DATABASES
 
 __all__ = [
-    'ALLOWED_HOSTS',
     'ADMINS',
     'CACHES',
     'DATABASES',
@@ -28,8 +27,6 @@ ADMINS = ()
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 SITE_URL = 'http://127.0.0.1:8000'
-
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
 
 CACHES = {
     'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}
