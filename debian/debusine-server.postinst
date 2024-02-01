@@ -28,7 +28,6 @@ case "$1" in
 	if [ ! -f "$secret_key_file" ]; then
 		(umask 077; python3 -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())' > "$secret_key_file")
 		chown "$user:$group" "$secret_key_file"
-		chmod 600 "$secret_key_file"
 	fi
 
 	# Collect the static files
