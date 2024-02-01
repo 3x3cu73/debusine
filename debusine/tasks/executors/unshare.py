@@ -71,9 +71,9 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
 
     def create(self) -> "UnshareInstance":
         """
-        Extract the image to prepare for execution.
+        Create an UnshareInstance using the downloaded image.
 
-        Return a stopped UnshareInstance.
+        Returns a new, stopped UnshareInstance.
         """
         if self._local_path is None:
             raise InstanceNotRunning(
@@ -192,6 +192,13 @@ class UnshareInstance(InstanceInterface):
 
         uid, gid = completed.stdout.strip("\n").split(":")
         return int(uid), int(gid)
+
+    def reboot(self) -> None:
+        """Reboot the environment (noop for unshare)."""
+        if self._extracted is None:
+            raise InstanceNotRunning(
+                "UnshareInstance.start() must be called before rebooting"
+            )
 
     def file_push(self, source: Path, target: PurePath) -> None:
         """Copy a file into the instance."""
