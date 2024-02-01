@@ -10,6 +10,7 @@
 """Unit tests for the Autopkgtest class."""
 import copy
 import datetime
+import shlex
 import textwrap
 from pathlib import Path
 from unittest import TestCase
@@ -787,7 +788,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         expected_autopkgtest_artifact = AutopkgtestArtifact.create(exec_dir)
         expected_autopkgtest_artifact.data["results"] = results
-        expected_autopkgtest_artifact.data["cmdline"] = self.task._quote_cmd(
+        expected_autopkgtest_artifact.data["cmdline"] = shlex.join(
             self.task._cmdline()
         )
         expected_autopkgtest_artifact.data["source_package"] = (
