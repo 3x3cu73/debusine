@@ -1,23 +1,50 @@
 Tests: unit-tests-tasks
-Depends: python3-debusine
+Depends:
+ python3-debusine,
 Restrictions: allow-stderr
 
 Tests: unit-tests-client
-Depends: debusine-client
+Depends:
+ debusine-client,
 Restrictions: allow-stderr
 
 Tests: unit-tests-worker
-Depends: debusine-worker
+Depends:
+ debusine-worker,
 Restrictions: allow-stderr
 
 Tests: unit-tests-server
-Depends: debusine-server, postgresql, redis-server
+Depends:
+ debusine-server,
+ postgresql,
+ redis-server,
 Restrictions: allow-stderr, needs-root
 
 Tests: integration-tests-tasks-sbuild-lintian-autopkgtest-mmdebstrap
-Depends: debusine-client, debusine-server, debusine-worker, postgresql, redis-server, schroot, debootstrap, sbuild, sudo, nginx, lintian, autopkgtest, mmdebstrap, uidmap
+Depends:
+ autopkgtest,
+ debootstrap,
+ debusine-client,
+ debusine-server,
+ debusine-worker,
+ lintian,
+ mmdebstrap,
+ nginx,
+ postgresql,
+ redis-server,
+ sbuild,
+ schroot,
+ sudo,
+ uidmap,
 Restrictions: allow-stderr, needs-root, isolation-container
 
 Tests: integration-tests-generic
-Depends: debusine-client, debusine-server, debusine-worker, postgresql, redis-server, sudo, nginx
+Depends:
+ debusine-client,
+ debusine-server,
+ debusine-worker,
+ nginx,
+ postgresql,
+ redis-server,
+ sudo,
 Restrictions: allow-stderr, needs-root
