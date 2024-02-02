@@ -226,9 +226,9 @@ There are two cases where we might set the Reviewer field:
 Final merge and approvals
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The final merge, if not done by a senior developer, should only happen
-after a :ref:`senior developer <team-organization>` approved the merge
-request and after all comments left by the senior developer (if any) have
+The final merge, if not done by a core developer, should only happen
+after a :ref:`core developer <team-organization>` has approved the merge
+request and after all comments left by the core developer (if any) have
 been addressed.
 
 Prior to merge, one should always ensure that all fixup commits have been
