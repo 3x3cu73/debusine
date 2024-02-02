@@ -27,14 +27,12 @@ from utils.worker import Worker
 
 import yaml
 
-from debusine.test import TestHelpersMixin
-
 
 logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskAutopkgtestTests(
-    TestHelpersMixin, IntegrationTestHelpersMixin, unittest.TestCase
+    IntegrationTestHelpersMixin, unittest.TestCase
 ):
     """
     Integration test for the autopkgtest task.
@@ -72,12 +70,12 @@ class IntegrationTaskAutopkgtestTests(
             self.skipTest("hello in bullseye does not have autopkgtest tests")
 
         source_artifact_id = self.create_artifact_source("hello")
-        binary_artifact_id = self.create_artifact_binary("hello")
+        upload_artifact_id = self.create_artifact_upload(["hello"])
 
         task_data = {
             "input": {
                 "source_artifact_id": source_artifact_id,
-                "binary_artifacts_ids": [binary_artifact_id],
+                "binary_artifacts_ids": [upload_artifact_id],
             },
             "architecture": self.architecture,
             "environment_id": self.environment_id,

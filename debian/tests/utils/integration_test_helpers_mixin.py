@@ -15,8 +15,10 @@ import requests
 
 from utils.client import Client
 
+from debusine.test import TestHelpersMixin
 
-class IntegrationTestHelpersMixin:
+
+class IntegrationTestHelpersMixin(TestHelpersMixin):
     """Utility methods for the integration tests."""
 
     @staticmethod
@@ -67,6 +69,31 @@ class IntegrationTestHelpersMixin:
         return cls._create_artifact(
             package_name, "download", "debian:binary-packages"
         )
+
+    @classmethod
+    def create_artifact_upload(cls, package_names: list[str]) -> int:
+        """Create an upload artifact containing some binary packages."""
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-integration-tests-"
+        ) as temp_directory:
+            temp_directory = Path(temp_directory)
+
+            for package_name in package_names:
+                subprocess.check_call(
+                    ["apt-get", "download", "--download-only", package_name],
+                    cwd=temp_directory,
+                )
+
+            files = sorted(temp_directory.iterdir())
+            changes_file = temp_directory / f"{package_names[0]}.changes"
+            cls.write_changes_file(changes_file, files)
+
+            return Client.execute_command(
+                "import-debian-artifact",
+                "--workspace",
+                "System",
+                changes_file,
+            )["artifact_id"]
 
     @staticmethod
     def print_work_request_debug_logs(work_request_id: int):

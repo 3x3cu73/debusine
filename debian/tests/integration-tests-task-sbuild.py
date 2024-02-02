@@ -31,13 +31,11 @@ from utils.worker import Worker
 
 import yaml
 
-from debusine.test import TestHelpersMixin
-
 logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskSbuildTests(
-    TestHelpersMixin, IntegrationTestHelpersMixin, unittest.TestCase
+    IntegrationTestHelpersMixin, unittest.TestCase
 ):
     """
     Integration test for the sbuild task.
