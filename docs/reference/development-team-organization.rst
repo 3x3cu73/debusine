@@ -75,11 +75,15 @@ Developers should prioritize code reviews over development work so as to not
 stall development work for others, and ensure timely and regular merge of
 new code.
 
-All merge requests have to be reviewed and approved by a senior developer.
-But (initial) code reviews can be picked up by any developer. We highly
-encourage junior developers to do such code reviews so as to get familiar
-with more parts of the codebase. To avoid duplication of work, developers
-should mark themselves as reviewer when they start a review.
+All non-trivial merge requests (such as new features) have to be reviewed and
+approved by a core developer or architect. Initial code reviews can be picked
+up by anyone. We highly encourage everyone to do such code reviews so as to get
+familiar with more parts of the codebase. To avoid duplication of work,
+reviewers should mark themselves as such when they start a review.
+
+If reviewers only review some aspect of the code, they should make
+that clear in their review comments. Developers should seek out extra reviewers
+as needed, based on the complexity of their change.
 
 During code reviews, you should ensure that:
 
@@ -135,15 +139,15 @@ Current team organization
 People in bold are the main actors for each role. The others are in support
 or as backup when the main person is not available.
 
-* Developer
+* Core developers
 
-  * Carles Pina (senior)
-  * Enrico Zini (senior)
-  * Colin Watson (senior)
-  * Jochen Sprickerhof
-  * Sylvain Beucler
+  * Carles Pina
+  * Colin Watson
   * Emilio Pozuelo Monfort
+  * Enrico Zini
+  * Jochen Sprickerhof
   * Stefano Rivera
+  * Sylvain Beucler
 
 * Project manager
 
