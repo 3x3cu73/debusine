@@ -34,17 +34,32 @@ from debusine.client.models import FileRequest
 from debusine.test import TestHelpersMixin
 
 
-class TestArtifact(LocalArtifact):
-    """Custom artifact for testing."""
+def unregister_local_artifact_subclass(category: str) -> None:
+    """
+    Unregister an artifact category.
 
-    _category = "test"
+    Note that the only way to register a category is to define a new subclass.
+    """
+    del LocalArtifact._local_artifacts_category_to_class[category]
 
 
 class LocalArtifactTests(TestHelpersMixin, TestCase):
     """Tests for LocalArtifact class."""
 
     def setUp(self):
-        """Set up test."""
+        """Set up test."""  # noqa: D202
+
+        # Register a custom artifact category, taking care that it doesn't
+        # pollute other tests.
+        class TestArtifact(LocalArtifact):
+            """Custom artifact for testing."""
+
+            _category = "test"
+
+        self.addCleanup(
+            unregister_local_artifact_subclass, TestArtifact._category
+        )
+
         self.category = TestArtifact._category
         self.data = {"time": "24"}
         self.files = {}
