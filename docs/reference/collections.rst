@@ -38,7 +38,7 @@ This collection represents a `Debian archive (a.k.a. repository)
 
   * ``debian:suite`` collections
 
-* Per-item data:
+* Per-item data: none
 
 * Lookup names:
 
@@ -145,7 +145,7 @@ distribution vendor with the collection name set to the name of the vendor
 (e.g. "debian"), so that it can be looked up by the vendor's name.  This is
 subject to change.
 
-* Data:
+* Data: none
 
 * Valid items:
 
