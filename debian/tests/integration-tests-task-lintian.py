@@ -23,13 +23,11 @@ from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 
-from debusine.test import TestHelpersMixin
-
 logger = logging.getLogger(__name__)
 
 
 class IntegrationTaskLintianTests(
-    TestHelpersMixin, IntegrationTestHelpersMixin, unittest.TestCase
+    IntegrationTestHelpersMixin, unittest.TestCase
 ):
     """
     Integration test for the Lintian task.
@@ -59,13 +57,13 @@ class IntegrationTaskLintianTests(
     def test_lintian_input_source_artifact(self):
         """Create lintian job: input is "hello" source package."""
         source_artifact_id = self.create_artifact_source("hello")
-        binary_artifact_id = self.create_artifact_binary("hello")
+        upload_artifact_id = self.create_artifact_upload(["hello"])
 
         task_data = textwrap.dedent(
             f'''\
             input:
               source_artifact_id: {source_artifact_id}
-              binary_artifacts_ids: [{binary_artifact_id}]
+              binary_artifacts_ids: [{upload_artifact_id}]
             '''
         )
 

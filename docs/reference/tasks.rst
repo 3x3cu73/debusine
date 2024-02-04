@@ -209,19 +209,21 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data:
 
-  * ``source_artifact_id`` (required): the ID of the artifact representing
-    the source package to be tested with autopkgtest
-  * ``binary_artifacts_ids`` (required): a list of ``debian:binary-packages``
-    artifact IDs representing the binary packages to be tested with
-    autopkgtest (they are expected to be part of the same source package
-    as the one identified with ``source_artifact_id``)
-  * ``context_artifacts_ids`` (optional): a list of ``debian:binary-packages``
-    artifact IDs representing a special context for the tests. This is
-    used to trigger autopkgtests of reverse dependencies, where
-    ``context_artifacts_ids`` is set to the artifacts of the updated
-    package whose reverse dependencies are tested, and source/binary artifact
-    IDs are one of the reverse dependency whose autopkgtests will be
-    executed.
+  * ``source_artifact_id`` (required): the ``debian:source-package`` or
+    ``debian:upload`` artifact ID representing the source package to be
+    tested with autopkgtest
+  * ``binary_artifacts_ids`` (required): a list of
+    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
+    representing the binary packages to be tested with autopkgtest (they are
+    expected to be part of the same source package as the one identified
+    with ``source_artifact_id``)
+  * ``context_artifacts_ids`` (optional): a list of
+    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
+    representing a special context for the tests. This is used to trigger
+    autopkgtests of reverse dependencies, where ``context_artifacts_ids`` is
+    set to the artifacts of the updated package whose reverse dependencies
+    are tested, and source/binary artifact IDs are one of the reverse
+    dependency whose autopkgtests will be executed.
 
 * ``architecture`` (required): the Debian architecture that will be used
   in the chroot or VM where tests are going to be run.  The packages
@@ -414,12 +416,14 @@ The ``task_data`` associated to this task can contain the following keys:
   one of the sub-keys is required but both can be given at the same time
   too.
 
-  * ``source_artifact_id`` (optional): the ID of the artifact representing
-    the source package to be tested with lintian
-  * ``binary_artifacts_ids`` (optional): a list of ``debian:binary-packages``
-    artifact IDs representing the binary packages to be tested with
-    lintian (they are expected to be part of the same source package
-    as the one identified with ``source_artifact_id``)
+  * ``source_artifact_id`` (optional): the ``debian:source-package`` or
+    ``debian:upload`` artifact ID representing the source package to be
+    tested with lintian
+  * ``binary_artifacts_ids`` (optional): a list of
+    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
+    representing the binary packages to be tested with lintian (they are
+    expected to be part of the same source package as the one identified
+    with ``source_artifact_id``)
 
 .. note::
 
@@ -621,9 +625,10 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``input`` (required): a dictionary describing the input data
 
   * ``binary_artifacts_ids`` (required): a list of
-    ``debian:binary-packages`` artifact IDs representing the binary
-    packages to be tested. Multiple Artifacts can be provided so as to
-    support e.g. testing binary packages from split indep/arch builds.
+    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
+    representing the binary packages to be tested. Multiple Artifacts can be
+    provided so as to support e.g. testing binary packages from split
+    indep/arch builds.
 
 * ``distribution`` (required): name of the target distribution.
 
