@@ -96,6 +96,41 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             )["artifact_id"]
 
     @staticmethod
+    def create_artifact_build_logs(package_name: str, architecture: str) -> int:
+        """
+        Create a build-log artifact.
+
+        :param package_name: package contained in the artifact.
+        :param architecture: architecture for the build log
+        """
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-integration-tests-"
+        ) as temp_directory:
+            temp_directory = Path(temp_directory)
+            artifact_type = "debian:package-build-log"
+
+            subprocess.check_call(
+                ["getbuildlog", package_name, "last", architecture],
+                cwd=temp_directory,
+            )
+
+            files = temp_directory.iterdir()
+            for f in files:
+                f.rename(f.with_suffix(".build"))
+            files = temp_directory.iterdir()
+
+            artifact_id = Client.execute_command(
+                "create-artifact",
+                artifact_type,
+                "--workspace",
+                "System",
+                "--upload",
+                *files,
+            )["artifact_id"]
+
+            return artifact_id
+
+    @staticmethod
     def print_work_request_debug_logs(work_request_id: int):
         """Print work request's log's - used for debugging."""
         work_request = Client.execute_command(

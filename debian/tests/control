@@ -30,6 +30,20 @@ Depends:
  postgresql,
  redis-server,
  sudo,
+Restrictions: allow-stderr, needs-internet, needs-root, isolation-container
+
+Tests: integration-tests-task-blhc
+Depends:
+ blhc,
+ debusine-client,
+ debusine-server,
+ debusine-worker,
+ devscripts,
+ nginx,
+ postgresql,
+ redis-server,
+ sudo,
+ wget,
 Restrictions: allow-stderr, needs-root, isolation-container
 
 Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild
