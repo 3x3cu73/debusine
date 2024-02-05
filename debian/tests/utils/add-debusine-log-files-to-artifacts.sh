@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Source this file from any script.
 # On exit of the script (success or error): it copies /var/log/debusine
 # to $AUTOPKGTEST_ARTIFACTS/logs/name_of_script making it available
