@@ -158,6 +158,44 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """can_run_on returns False if blhc is not available."""
         self.assertFalse(self.task.can_run_on({"blhc:available": False}))
 
+    def test_can_run_on_valid_blhc_version(self):
+        """Blhc.can_run_on() return False: invalid version."""
+        directory = self.create_temporary_directory()
+        self.create_temporary_file(suffix=".build", directory=directory)
+
+        worker_version = "0.0.2"
+        min_blhc_version = "0.0.1"
+
+        self.patch_get_blhc_version(worker_version)
+
+        self.configure_task(override={"min_blhc_version": min_blhc_version})
+        self.assertEqual(self.task.data["min_blhc_version"], min_blhc_version)
+
+        self.assertTrue(
+            self.task.can_run_on(
+                {"blhc:available": True, "blhc:version": worker_version}
+            )
+        )
+
+    def test_can_run_on_invalid_blhc_version(self):
+        """Blhc.can_run_on() return False: invalid version."""
+        directory = self.create_temporary_directory()
+        self.create_temporary_file(suffix=".build", directory=directory)
+
+        worker_version = "0.0.1"
+        min_blhc_version = "0.0.2"
+
+        self.patch_get_blhc_version(worker_version)
+
+        self.configure_task(override={"min_blhc_version": min_blhc_version})
+        self.assertEqual(self.task.data["min_blhc_version"], min_blhc_version)
+
+        self.assertFalse(
+            self.task.can_run_on(
+                {"blhc:available": True, "blhc:version": worker_version}
+            )
+        )
+
     def test_configure_for_execution_valid_blhc_version(self):
         """Blhc.configure_for_execution() return True: valid version."""
         directory = self.create_temporary_directory()
@@ -168,31 +206,6 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.configure_task(override={"min_blhc_version": min_version})
         self.assertTrue(self.task.configure_for_execution(directory))
-
-    def test_configure_for_execution_invalid_blhc_version(self):
-        """Blhc.configure_for_execution() return False: invalid version."""
-        directory = self.create_temporary_directory()
-        self.create_temporary_file(suffix=".build", directory=directory)
-
-        worker_version = "0.0.1"
-        min_blhc_version = "0.0.2"
-
-        self.patch_get_blhc_version(worker_version)
-
-        self.configure_task(override={"min_blhc_version": min_blhc_version})
-
-        self.assertFalse(self.task.configure_for_execution(directory))
-
-        log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
-        ).read_text()
-
-        self.assertEqual(
-            log_file_contents,
-            f"Requested minimal blhc version: {min_blhc_version} "
-            f"Worker blhc version: {worker_version}\n",
-        )
 
     def test_configure_additional_properties_in_input(self):
         """Assert no additional properties in task_data input."""

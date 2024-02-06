@@ -124,14 +124,40 @@ class Blhc(RunCommandTask):
         metadata = super().analyze_worker()
 
         available_key = self.prefix_with_task_name("available")
-        metadata[available_key] = utils.is_command_available("blhc")
+        blhc_is_available = utils.is_command_available("blhc")
+        metadata[available_key] = blhc_is_available
+
+        if blhc_is_available:
+            version_key = self.prefix_with_task_name("version")
+            metadata[version_key] = self._get_blhc_version()
 
         return metadata
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:  # noqa: U100
         """Check the specified worker can run the requested task."""
         available_key = self.prefix_with_task_name("available")
-        return worker_metadata.get(available_key, False)
+        if not worker_metadata.get(available_key, False):
+            return False
+
+        if min_blhc_version := self.data.get("min_blhc_version"):
+            version_key = self.prefix_with_task_name("version")
+            worker_blhc_version = worker_metadata[version_key]
+            if (
+                debian_support.version_compare(
+                    worker_blhc_version, min_blhc_version
+                )
+                < 0
+            ):
+                self.logger.warning(
+                    "blhc is installed at version %s, but task requests "
+                    "version %s",
+                    worker_blhc_version,
+                    min_blhc_version,
+                )
+
+                return False
+
+        return True
 
     def configure_for_execution(self, download_directory: Path) -> bool:
         """
@@ -139,31 +165,11 @@ class Blhc(RunCommandTask):
 
         Set self._blhc_target to the relevant file.
 
-        Verify that the blhc version is the minimal version.
-
         Verify that extra_flags are valid.
 
         :param download_directory: where to search the files
         :return: True if valid files were found
         """
-        if min_blhc_version := self.data.get("min_blhc_version"):
-            worker_blhc_version = self._get_blhc_version()
-            if (
-                debian_support.version_compare(
-                    worker_blhc_version, min_blhc_version
-                )
-                < 0
-            ):
-                #self.append_to_log_file(
-                #    "error.log",
-                #    [
-                #        f"Requested minimal blhc version: "
-                #        f"{min_blhc_version} Worker blhc "
-                #        f"version: {worker_blhc_version}"
-                #    ],
-                #)
-                return False
-
         if extra_flags := self.data.get("extra_flags"):
             for flag in extra_flags:
                 if flag not in self._known_flags:
