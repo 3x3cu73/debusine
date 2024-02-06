@@ -30,7 +30,7 @@ Depends:
  postgresql,
  redis-server,
  sudo,
-Restrictions: allow-stderr, needs-internet, needs-root, isolation-container
+Restrictions: allow-stderr, needs-root, isolation-container
 
 Tests: integration-tests-task-blhc
 Depends:

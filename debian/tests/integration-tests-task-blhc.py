@@ -53,8 +53,8 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
         )
 
     def test_blhc_input_source_artifact(self):
-        """Create blhc job: input is "hello" source package."""
-        artifact_id = self.create_artifact_build_logs("hello", "amd64")
+        """Create blhc job: input is an empty build log."""
+        artifact_id = self.create_artifact_build_logs("foo.build", "")
 
         task_data = textwrap.dedent(
             f'''\
