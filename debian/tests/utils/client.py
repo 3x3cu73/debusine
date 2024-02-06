@@ -14,6 +14,7 @@ import stat
 import tempfile
 import textwrap
 from pathlib import Path
+from typing import Any
 
 from utils import common
 from utils.common import RunResult
@@ -26,7 +27,7 @@ class Client:
 
     @staticmethod
     def execute_command(
-        command: str, *args: any, stdin=None, timeout=None
+        command: str, *args: Any, stdin=None, timeout=None
     ) -> RunResult:
         """
         Execute a debusine client command.
@@ -64,14 +65,12 @@ class Client:
         # delete=False and close the file: because if the file is open
         # bash does not execute it:
         # bash: /tmp/tmpmkgu_i0w: bin/bash: bad interpreter: Text file busy
-        on_work_request_completed_command = tempfile.NamedTemporaryFile(
+        temp_file = tempfile.NamedTemporaryFile(
             delete=False, prefix="debusine-integration-tests-"
         )
-        on_work_request_completed_command.close()
+        temp_file.close()
 
-        on_work_request_completed_command = Path(
-            on_work_request_completed_command.name
-        )
+        on_work_request_completed_command = Path(temp_file.name)
 
         # Result file to check that the work request was the correct one
         # and was completed.

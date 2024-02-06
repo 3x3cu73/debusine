@@ -20,7 +20,7 @@ import subprocess
 import time
 import unittest
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from utils import common
 from utils.client import Client
@@ -54,7 +54,7 @@ class IntegrationTaskSbuildTests(
 
     TASK_NAME = 'sbuild'
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self._sbuild_changes_file_path: Optional[Path] = None
 
@@ -250,7 +250,7 @@ class IntegrationTaskSbuildTests(
         distribution: Optional[str] = None,
     ) -> str:
         """Return valid task_data for an sbuild work request from artifact."""
-        data = {
+        data: dict[str, Any] = {
             "build_components": ["any", "all"],
             "host_architecture": architecture,
             "input": {"source_artifact_id": source_artifact_id},

@@ -36,14 +36,14 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         with tempfile.TemporaryDirectory(
             prefix="debusine-integration-tests-"
         ) as temp_directory:
-            temp_directory = Path(temp_directory)
+            temp_path = Path(temp_directory)
 
             subprocess.check_call(
                 ["apt-get", apt_get_command, "--download-only", package_name],
-                cwd=temp_directory,
+                cwd=temp_path,
             )
 
-            files = temp_directory.iterdir()
+            files = temp_path.iterdir()
 
             artifact_id = Client.execute_command(
                 "create-artifact",
@@ -76,16 +76,16 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         with tempfile.TemporaryDirectory(
             prefix="debusine-integration-tests-"
         ) as temp_directory:
-            temp_directory = Path(temp_directory)
+            temp_path = Path(temp_directory)
 
             for package_name in package_names:
                 subprocess.check_call(
                     ["apt-get", "download", "--download-only", package_name],
-                    cwd=temp_directory,
+                    cwd=temp_path,
                 )
 
-            files = sorted(temp_directory.iterdir())
-            changes_file = temp_directory / f"{package_names[0]}.changes"
+            files = sorted(temp_path.iterdir())
+            changes_file = temp_path / f"{package_names[0]}.changes"
             cls.write_changes_file(changes_file, files)
 
             return Client.execute_command(
