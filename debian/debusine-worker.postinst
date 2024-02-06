@@ -33,9 +33,11 @@ case "$1" in
 		# Create directories
 		directories="/etc/debusine/worker /var/log/debusine/worker"
 
+		# shellcheck disable=SC2086
 		mkdir -p $directories
 
 		# Change directory permissions
+		# shellcheck disable=SC2086
 		chown "$user:$group" $directories
 	;;
 esac

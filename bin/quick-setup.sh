@@ -5,7 +5,7 @@ set -e
 SUDO="sudo"
 SUDO_U="sudo -u"
 
-if [ $(whoami) = "root" ]; then
+if [ "$(whoami)" = "root" ]; then
     SUDO=""
     SUDO_U="runuser -u"
 fi
@@ -31,13 +31,7 @@ EOF
 
 verify_minimum_package_version() {
     package_name="$1"
-    minimum_version=$(
-        sed -Ene 's/.*# deb: //p' setup.cfg |
-        awk "/$package_name >=/ { print \$3 }"
-    )
-    if [ -z "$minimum_version" ]; then
-        return
-    fi
+    minimum_version="$2"
 
     installed_version=$(dpkg-query -W -f'${Version}' "$package_name")
 
@@ -65,15 +59,17 @@ install_packages() {
     echo ">>> Ensuring we have the required packages"
     packages="$(sed -Ene 's/.*# deb: (\S*).*/\1/p' setup.cfg)"
 
+    # shellcheck disable=SC2086
     if ! dpkg-query -W $packages >/dev/null; then
         echo ">>> Installing the required packages"
+        # shellcheck disable=SC2086
         $SUDO apt-get $APT_OPTIONS install $packages
     fi
 
     for package in $packages; do
         minver=$(sed -Ene "s/.*# deb: $package >= //p" setup.cfg)
         if [ -n "$minver" ]; then
-            verify_minimum_package_version $package $minver
+            verify_minimum_package_version "$package" "$minver"
         fi
     done
 }
@@ -85,9 +81,9 @@ setup_settings() {
 
 setup_database() {
     echo ">>> Configuring postgresql user and databases"
-    $SUDO_U postgres -- createuser -d $USER || true
+    $SUDO_U postgres -- createuser -d "$USER" || true
     if ! $SUDO_U postgres -- psql -A -l | grep -q '^debusine|'; then
-        $SUDO_U postgres -- createdb -O $USER -E UTF8 debusine
+        $SUDO_U postgres -- createdb -O "$USER" -E UTF8 debusine
     fi
 }
 

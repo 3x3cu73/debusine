@@ -54,6 +54,7 @@ code-linting:
   dependencies: []
   script:
     - *before-test
+    - apt-get install -y git
     - make check
   except:
     - schedules
