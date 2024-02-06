@@ -53,7 +53,18 @@ class Blhc(RunCommandTask):
             },
             "extra_flags": {
                 "type": "array",
-                "items": {"type": "string"},
+                "items": {
+                    "type": "string",
+                    "enum": [
+                        "--all",
+                        "--bindnow",
+                        "--buildd",
+                        "--color",
+                        "--debian",
+                        "--line-numbers",
+                        "--pie",
+                    ],
+                },
                 "description": "Passed to blhc",
             },
         },
@@ -165,24 +176,9 @@ class Blhc(RunCommandTask):
 
         Set self._blhc_target to the relevant file.
 
-        Verify that extra_flags are valid.
-
         :param download_directory: where to search the files
         :return: True if valid files were found
         """
-        if extra_flags := self.data.get("extra_flags"):
-            for flag in extra_flags:
-                if flag not in self._known_flags:
-                    valid_flags_str = ", ".join(self._known_flags)
-                    self.append_to_log_file(
-                        "configure_for_execution.log",
-                        [
-                            f"Invalid flag in extra_flags: {flag}. "
-                            f"Valid flags are: {valid_flags_str}"
-                        ],
-                    )
-                    return False
-
         build_files = utils.find_files_suffixes(download_directory, [".build"])
 
         if len(build_files) == 0:

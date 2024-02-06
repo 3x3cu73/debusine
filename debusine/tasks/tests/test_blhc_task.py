@@ -120,23 +120,8 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         directory = self.create_temporary_directory()
         (directory / "file.build").write_text("")
 
-        self.configure_task(override={"extra_flags": extra_flags})
-        self.assertEqual(self.task.data["extra_flags"], extra_flags)
-
-        self.assertFalse(self.task.configure_for_execution(directory))
-
-        log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
-        ).read_text()
-
-        valid_flags_str = ", ".join(self.task._known_flags)
-
-        self.assertEqual(
-            log_file_contents,
-            f"Invalid flag in extra_flags: {extra_flags[0]}. "
-            f"Valid flags are: {valid_flags_str}\n",
-        )
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(override={"extra_flags": extra_flags})
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""
