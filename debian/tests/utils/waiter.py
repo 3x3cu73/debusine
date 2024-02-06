@@ -11,13 +11,14 @@
 import time
 from datetime import datetime, timedelta
 from functools import partialmethod
+from typing import Any, Callable
 
 
 class Waiter:
     """Waits for a function to return True or fails."""
 
     @staticmethod
-    def _wait_for(expected: any, timeout: float, func: callable) -> bool:
+    def _wait_for(expected: Any, timeout: float, func: Callable) -> bool:
         """
         Execute func until it returns expected, or fails on timeout.
 

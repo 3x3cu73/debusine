@@ -12,6 +12,7 @@ import logging
 import subprocess
 import sys
 import unittest
+from typing import Any
 
 import yaml
 
@@ -37,10 +38,10 @@ class RunResult:
         self.returncode = returncode
         self.cmd = cmd
 
-        self._parsed_stdout_contents: any = None
+        self._parsed_stdout_contents: Any = None
         self._parsed_stdout: bool = False
 
-    def __getitem__(self, key: str) -> any:
+    def __getitem__(self, key: str) -> Any:
         """Return item from parsed stdout from the command."""
         if not self._parsed_stdout:
             # Parse it only once and only if trying to use __getitem__.

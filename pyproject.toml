@@ -3,7 +3,21 @@ requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.mypy]
-packages = ["debusine.client", "debusine.tasks", "debusine.utils", "debusine.worker"]
+mypy_path = ["debian/tests"]
+packages = [
+    "debusine.client",
+    "debusine.tasks",
+    "debusine.utils",
+    "debusine.worker",
+    "utils",
+]
+modules = [
+    "integration-tests-generic",
+    "integration-tests-task-autopkgtest",
+    "integration-tests-task-lintian",
+    "integration-tests-task-mmdebstrap",
+    "integration-tests-task-sbuild",
+]
 # This is a workaround for django still missing typing information
 follow_imports = "silent"
 # Occasionally uncomment this to check what is actually being skipped
