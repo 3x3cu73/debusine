@@ -130,7 +130,9 @@ class IntegrationTaskSbuildTests(
                 debian_binary_packages_artifacts += 1
 
                 self.assertEqual(artifact["data"]["srcpkg-name"], "hello")
-                self.assertEqual(artifact["data"]["architecture"], "any")
+                self.assertEqual(
+                    artifact["data"]["architecture"], self.architecture
+                )
 
                 version = artifact["data"]["version"]
                 self.assertCountEqual(

@@ -1086,7 +1086,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                     srcpkg_name=dsc_data["Source"],
                     srcpkg_version=dsc_data["Version"],
                     version=dsc_data["Version"],
-                    architecture=dsc_data["Architecture"],
+                    architecture="amd64",
                     files=[build_directory / "hello_amd64.deb"],
                 ),
                 workspace=workspace,
@@ -1145,7 +1145,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                     srcpkg_name=dsc_data["Source"],
                     srcpkg_version=dsc_data["Version"],
                     version=dsc_data["Version"],
-                    architecture=dsc_data["Architecture"],
+                    architecture="amd64",
                     files=[file1, file2],
                 ),
                 workspace=workspace,
@@ -1423,7 +1423,10 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         (package_file := build_directory / "package_amd64.deb").write_text("")
 
         binary_package = self.task._create_binary_package_local_artifact(
-            build_directory, utils.read_dsc(dsc_file), suffixes=[".deb"]
+            build_directory,
+            utils.read_dsc(dsc_file),
+            architecture="amd64",
+            suffixes=[".deb"],
         )
 
         self.assertEqual(
@@ -1432,7 +1435,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 srcpkg_name=dsc_data["Source"],
                 srcpkg_version=dsc_data["Version"],
                 version=dsc_data["Version"],
-                architecture=dsc_data["Architecture"],
+                architecture="amd64",
                 files=[package_file],
             ),
         )

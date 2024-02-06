@@ -311,7 +311,11 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
         )
 
     def _create_binary_package_local_artifact(
-        self, build_directory: Path, dsc: deb822.Dsc, suffixes: list[str]
+        self,
+        build_directory: Path,
+        dsc: deb822.Dsc,
+        architecture: str,
+        suffixes: list[str],
     ) -> BinaryPackages:
         deb_paths = debusine.utils.find_files_suffixes(
             build_directory, suffixes
@@ -321,7 +325,7 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             srcpkg_name=dsc["source"],
             srcpkg_version=dsc["version"],
             version=dsc["version"],
-            architecture=dsc["architecture"],
+            architecture=architecture,
             files=deb_paths,
         )
 
@@ -340,7 +344,10 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             prefix = "_" + host_arch
             packages.append(
                 self._create_binary_package_local_artifact(
-                    build_directory, dsc, [prefix + ".deb", prefix + ".udeb"]
+                    build_directory,
+                    dsc,
+                    host_arch,
+                    [prefix + ".deb", prefix + ".udeb"],
                 )
             )
 
@@ -348,7 +355,10 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             prefix = "_all"
             packages.append(
                 self._create_binary_package_local_artifact(
-                    build_directory, dsc, [prefix + ".deb", prefix + ".udeb"]
+                    build_directory,
+                    dsc,
+                    host_arch,
+                    [prefix + ".deb", prefix + ".udeb"],
                 )
             )
 
