@@ -87,7 +87,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
 
-    def mock_cmdline(self, cmdline: list):
+    def mock_cmdline(self, cmdline: list[str]):
         """Patch self.task to return cmdline."""
         patcher = mock.patch.object(self.task, "_cmdline")
         self.cmdline_mock = patcher.start()
@@ -375,7 +375,10 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         return temporary_directories
 
     def run_execute(
-        self, cmdline: list[str], *, configure_task: Optional[dict] = None
+        self,
+        cmdline: list[str],
+        *,
+        configure_task: Optional[dict[str, Any]] = None,
     ) -> bool:
         """Run Sbuild.execute() mocking cmdline. Return execute()."""
         self.mock_cmdline(cmdline)
@@ -886,7 +889,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertEqual(debusine_mock.upload_artifact.call_count, len(calls))
 
     def _test_configure_for_execution(
-        self, *, configure_task: dict, configure_for_execution_called
+        self, *, configure_task: dict[str, Any], configure_for_execution_called
     ):
         """Test configure_for_execution()."""
         # Set the backend

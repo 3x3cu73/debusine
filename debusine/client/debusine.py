@@ -26,7 +26,7 @@ import tempfile
 import urllib
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Optional, Protocol
 from urllib.parse import urlencode
 
 import aiohttp
@@ -49,6 +49,12 @@ from debusine.client.models import (
     WorkRequestRequest,
     WorkRequestResponse,
 )
+
+
+class _MessageProcessor(Protocol):
+    """A callable that processes a message from the server."""
+
+    def __call__(self, *, msg_content: dict[str, Any]) -> None: ...
 
 
 class Debusine:
@@ -266,10 +272,13 @@ class Debusine:
         )
 
     @staticmethod
-    def _get_fileobj_streaming(url: str, *, headers: dict):
+    def _get_fileobj_streaming(url: str, *, headers: dict[str, Optional[str]]):
         # Implemented to mock it in unit tests (since responses does not support
         # mocking when stream=True)
-        return requests.get(url, headers=headers, stream=True).raw
+        # TODO: Simplify to just requests.get once
+        # https://github.com/python/typeshed/pull/11370 has landed.
+        with requests.Session() as session:
+            return session.get(url, headers=headers, stream=True).raw
 
     def download_artifact(
         self,
@@ -517,7 +526,7 @@ class Debusine:
     @staticmethod
     async def process_async_message(
         msg: aiohttp.http_websocket.WSMessage,
-        msg_text_to_callable: dict["str", Callable],
+        msg_text_to_callable: dict["str", _MessageProcessor],
         logger: logging.Logger,
     ) -> bool:
         """

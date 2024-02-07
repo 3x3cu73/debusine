@@ -15,6 +15,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 """
 
 from pathlib import Path
+from typing import Any
 
 import debusine.utils
 from debusine.tasks import RunCommandTask
@@ -68,7 +69,7 @@ class Piuparts(RunCommandTask):
 
         return metadata
 
-    def can_run_on(self, worker_metadata: dict) -> bool:
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         available_key = self.prefix_with_task_name("available")
         return worker_metadata.get(available_key, False)

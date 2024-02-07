@@ -9,6 +9,8 @@
 
 """Exceptions used by debusine.client."""
 
+from typing import Any
+
 
 class NotFoundError(Exception):
     """
@@ -47,7 +49,7 @@ class DebusineError(Exception):
     The message is in the JSON content in "detail".
     """
 
-    def __init__(self, problem: dict):
+    def __init__(self, problem: dict[str, Any]):
         """Initialize the exception."""
         self.problem = problem
 

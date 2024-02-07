@@ -69,14 +69,14 @@ class RequestStorage:
 
     method: Optional[str] = None
     path: Optional[str] = None
-    json_content: Optional[dict] = None
+    json_content: Optional[dict[Any, Any]] = None
 
     # the token received from the Worker matched the registered_token
     # from the server's registered_token
     is_authenticated: bool = False
 
     # received headers
-    headers: Optional[CIMultiDictProxy] = None
+    headers: Optional[CIMultiDictProxy[str]] = None
 
 
 class DebusineAioHTTPTestCase(AioHTTPTestCase):

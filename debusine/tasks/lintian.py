@@ -172,7 +172,7 @@ class Lintian(RunCommandTask):
 
     def _create_analysis(
         self,
-        parsed_output: list[dict],
+        parsed_output: list[dict[str, str]],
         packages: set[str],
     ) -> dict[str, Any]:
         """
@@ -292,7 +292,7 @@ class Lintian(RunCommandTask):
         return parsed_tag
 
     @classmethod
-    def _parse_output(cls, lintian_output: Path) -> list[dict]:
+    def _parse_output(cls, lintian_output: Path) -> list[dict[str, str]]:
         """
         Parse output of lintian, return structured representation.
 
@@ -303,7 +303,7 @@ class Lintian(RunCommandTask):
         """
         tags = []
 
-        tag: Optional[dict] = None
+        tag: Optional[dict[str, str]] = None
         previous_line: Optional[str] = None
 
         in_comment = False
@@ -452,7 +452,7 @@ class Lintian(RunCommandTask):
 
         return metadata
 
-    def can_run_on(self, worker_metadata: dict) -> bool:  # noqa: U100
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:  # noqa: U100
         """Check the specified worker can run the requested task."""
         # TODO: which workers can run it? Check chroots with schroot --list?
         # Last discussed (IIRC): use the sbuild chroots for

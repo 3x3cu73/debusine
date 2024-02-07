@@ -101,7 +101,9 @@ class TestDebusineAsyncHttpClient(
                 'connect', '/api/endpoint'
             )
 
-    async def make_http_request(self, method: str, path: str) -> Optional[dict]:
+    async def make_http_request(
+        self, method: str, path: str
+    ) -> Optional[dict[str, str]]:
         """
         Make HTTP request, return data sent (or None if no data was sent).
 
@@ -120,7 +122,7 @@ class TestDebusineAsyncHttpClient(
         return data
 
     async def assert_http_request(
-        self, method: str, path: str, include_token: bool, data: dict
+        self, method: str, path: str, include_token: bool, data: dict[str, str]
     ):
         """
         Assert that Worker._make_http_request sends the data and token.

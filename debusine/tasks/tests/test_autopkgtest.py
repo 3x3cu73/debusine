@@ -53,7 +53,7 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task.executor.system_image = self.fake_system_tarball_artifact()
 
     def assert_parse_summary_file_expected(
-        self, autopkgtest_summary: str, expected: dict
+        self, autopkgtest_summary: str, expected: dict[str, dict[str, str]]
     ):
         """Call self.autopkgtest.parse_summary_file(summary), assert result."""
         summary_file = self.create_temporary_file(

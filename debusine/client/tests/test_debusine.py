@@ -566,7 +566,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
     def test_get_fileobj_streaming(self):
         """Test requests.get() is called as expected."""
-        patcher = mock.patch("requests.get", autospec=True)
+        patcher = mock.patch("requests.sessions.Session.get", autospec=True)
         mocker = patcher.start()
 
         expected_raw = b"test"
@@ -582,7 +582,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(r, expected_raw)
 
-        mocker.assert_called_with(url, headers=headers, stream=True)
+        mocker.assert_called_with(mock.ANY, url, headers=headers, stream=True)
 
 
 class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
@@ -603,7 +603,9 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.logger = mock.create_autospec(spec=logging.Logger)
         self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
-    def on_complete_url(self, *, params: Optional[dict] = None) -> str:
+    def on_complete_url(
+        self, *, params: Optional[dict[str, str]] = None
+    ) -> str:
         """Return the WebSocket on-completed-url."""
         url = self.api_url + "/ws/1.0/work-request/on-completed/"
         url = url.replace("http", "ws", 1)
@@ -665,8 +667,8 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     async def execute_wait_and_execute(
         self,
-        command_modifier: Callable,
-        working_directory: Callable,
+        command_modifier: Callable[[Path], Path],
+        working_directory: Callable[[Path], Path],
         on_completed_work_requests: int,
     ):
         """

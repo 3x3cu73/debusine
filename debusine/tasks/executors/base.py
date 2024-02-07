@@ -12,7 +12,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePath
 from subprocess import CompletedProcess
-from typing import Any
+from typing import Any, AnyStr, Literal, Union, overload
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
@@ -142,8 +142,23 @@ class InstanceInterface(ABC):
         Timestamps are not expected to be retained.
         """
 
+    @overload
     @abstractmethod
-    def run(self, *args: list[str], **kwargs) -> CompletedProcess:
+    def run(
+        self, *args: list[str], text: Literal[True], **kwargs
+    ) -> CompletedProcess[str]: ...
+
+    @overload
+    @abstractmethod
+    def run(
+        self,
+        *args: list[str],
+        text: Union[Literal[False], None] = None,
+        **kwargs,
+    ) -> CompletedProcess[bytes]: ...
+
+    @abstractmethod
+    def run(self, *args: list[str], **kwargs) -> CompletedProcess[AnyStr]:
         """
         Run a command in the environment.
 

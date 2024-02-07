@@ -34,6 +34,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import (
     Any,
+    AnyStr,
     BinaryIO,
     IO,
     Optional,
@@ -198,7 +199,7 @@ class BaseTask:
         self.debusine: Optional[Debusine] = None
 
         self._debug_log_files_directory: Optional[
-            tempfile.TemporaryDirectory
+            tempfile.TemporaryDirectory[str]
         ] = None
 
     def configure_server_access(self, debusine: Debusine):
@@ -251,7 +252,7 @@ class BaseTask:
         """:return: the ``text`` prefixed with the task name and a colon."""
         return f"{self.name}:{text}"
 
-    def analyze_worker(self) -> dict:
+    def analyze_worker(self) -> dict[str, Any]:
         """
         Return dynamic metadata about the current worker.
 
@@ -298,7 +299,7 @@ class BaseTask:
 
         return metadata
 
-    def can_run_on(self, worker_metadata: dict) -> bool:
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """
         Check if the specified worker can run the task.
 
@@ -728,7 +729,7 @@ class RunCommandTask(BaseTask):
     def _write_utf8(file: BinaryIO, text: str) -> None:
         file.write(text.encode("utf-8", errors="replace") + b"\n")
 
-    def _write_popen_result(self, file: BinaryIO, p: subprocess.Popen):
+    def _write_popen_result(self, file: BinaryIO, p: subprocess.Popen[AnyStr]):
         self._write_utf8(file, f"\naborted: {self.aborted}")
         self._write_utf8(file, f"returncode: {p.returncode}")
 
@@ -909,7 +910,7 @@ class RunCommandTask(BaseTask):
 
         return p.returncode
 
-    def _wait_popen(self, popen: subprocess.Popen, timeout: float):
+    def _wait_popen(self, popen: subprocess.Popen[AnyStr], timeout: float):
         return popen.wait(timeout)
 
     @staticmethod

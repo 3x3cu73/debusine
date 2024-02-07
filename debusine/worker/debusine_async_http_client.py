@@ -9,7 +9,7 @@
 
 """DebusineAsyncHttpClient: interact with the debusine server."""
 
-from typing import Optional
+from typing import Any, Optional
 
 import aiohttp
 from aiohttp import ClientSession
@@ -31,7 +31,7 @@ class DebusineAsyncHttpClient:
         """Make a GET request."""
         return self._make_http_request('GET', path)
 
-    def post(self, path: str, *, json: dict):
+    def post(self, path: str, *, json: dict[str, Any]):
         """
         Make a POST request.
 
@@ -40,7 +40,7 @@ class DebusineAsyncHttpClient:
         """
         return self._make_http_request('POST', path, json=json)
 
-    def put(self, path: str, *, json: dict):
+    def put(self, path: str, *, json: dict[str, Any]):
         """
         Make a PUT request.
 
