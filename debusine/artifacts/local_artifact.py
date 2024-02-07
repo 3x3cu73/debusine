@@ -78,8 +78,8 @@ class LocalArtifact(StrictBaseModel):
         return LocalArtifact._local_artifacts_category_to_class[category]
 
     @classmethod
-    def _create(cls) -> Any:
-        # Python 3.11: use typing.Self instead of Any
+    def _create(cls) -> "LocalArtifact":
+        # Python 3.11: use typing.Self instead of LocalArtifact
         return cls(category=cls._category)
 
     def add_local_file(
