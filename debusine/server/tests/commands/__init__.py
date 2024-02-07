@@ -22,7 +22,7 @@ def call_command(
     *args: str,
     verbosity: int = 0,
     stdin: IO[str] = sys.stdin,
-    **kwargs: ...,
+    **kwargs,
 ) -> tuple[str, str, Union[int, str]]:
     """
     Call command cmd with arguments.
