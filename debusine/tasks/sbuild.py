@@ -151,6 +151,9 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             executor_available_key = f"executor:{self.backend}:available"
             if not worker_metadata.get(executor_available_key, False):
                 return False
+            if self.backend != "unshare":
+                if not worker_metadata.get("autopkgtest:available", False):
+                    return False
 
         return True
 
@@ -257,6 +260,14 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
                     "--chroot-mode=unshare",
                     f"--chroot={self.executor.image_name()}",
                     f"--dist={distribution}",
+                ]
+            else:
+                cmd += [
+                    "--chroot-mode=autopkgtest",
+                    f"--autopkgtest-virt-server={self.executor.backend_name}",
+                ] + [
+                    f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
+                    for opt in self.executor.autopkgtest_virt_args()
                 ]
 
         cmd.extend(self.data["sbuild_options"])

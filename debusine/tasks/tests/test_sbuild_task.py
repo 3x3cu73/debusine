@@ -304,6 +304,37 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             expected_args,
         )
 
+    def test_cmdline_uses_autopkgtest_virtserver_build_args(self):
+        """Ensure cmdline supports autopkgtest-virt-server executors."""
+        executor_mocked = self.patch_executor()
+
+        autopkgtest_args = [
+            "--abc=123",
+            "--def=1%3",
+        ]
+        executor_mocked.backend_name = "fake"
+        executor_mocked.autopkgtest_virt_args.return_value = autopkgtest_args
+
+        # This is a hack to fall back into using autopkgtest-virt-unshare
+        # TODO: Replace with a real backend once available (e.g. incus)
+        self.task.data["backend"] = "incus"
+
+        cmdline = self.task._cmdline()
+
+        expected_args = [
+            "--chroot-mode=autopkgtest",
+            "--autopkgtest-virt-server=fake",
+            "--autopkgtest-virt-server-opt=--abc=123",
+            "--autopkgtest-virt-server-opt=--def=1%%3",
+        ]
+
+        start_index = cmdline.index(expected_args[0])
+
+        self.assertEqual(
+            cmdline[start_index : start_index + len(expected_args)],
+            expected_args,
+        )
+
     def test_cmdline_unshare_without_configure_for_execution(self):
         """_cmdline for unshare asserts that self.executor is set."""
         self.configure_task(
@@ -765,6 +796,37 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             override={"backend": "unshare", "environment_id": 42},
             remove=["distribution"],
         )
+
+        self.assertFalse(self.task.can_run_on(worker_metadata))
+
+    def test_can_run_on_incus(self):
+        """can_run_on returns True: with incus and autotpkgtest."""
+        worker_metadata = self.worker_metadata()
+        worker_metadata["executor:incus:available"] = True
+        worker_metadata["autopkgtest:available"] = True
+        worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+
+        # FIXME: Move to configure_task once incus is supported
+        self.task.data["backend"] = "incus"
+
+        self.assertTrue(self.task.can_run_on(worker_metadata))
+
+    def test_can_run_on_incus_requires_autopkgtest(self):
+        """can_run_on returns False: without autotpkgtest."""
+        worker_metadata = self.worker_metadata()
+        worker_metadata["executor:incus:available"] = True
+        worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+
+        # FIXME: Move to configure_task once incus is supported
+        self.task.data["backend"] = "incus"
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
