@@ -74,6 +74,10 @@ class ExecutorInterface(ABC):
         """
 
     @abstractmethod
+    def image_name(self) -> str:
+        """Return the path or name as returned from download_image()."""
+
+    @abstractmethod
     def create(self) -> "InstanceInterface":
         """
         Create an InstanceInterface instance, using the image.

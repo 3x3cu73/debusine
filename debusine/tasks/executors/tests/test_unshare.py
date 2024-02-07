@@ -62,11 +62,21 @@ class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def test_download_image(self):
         """Test that download_image calls ImageCache.download_image."""
+        response = self.executor.download_image()
+        expected_path = self.image_cache_path / "42/system.tar.xz"
+        self.assertEqual(self.executor._local_path, expected_path)
+        self.assertEqual(response, str(expected_path))
+
+    def test_image_name(self):
+        """Test that image_name returns the previously downloaded image path."""
         self.executor.download_image()
-        self.assertEqual(
-            self.executor._local_path,
-            self.image_cache_path / "42/system.tar.xz",
-        )
+        response = self.executor.image_name()
+        expected_path = self.image_cache_path / "42/system.tar.xz"
+        self.assertEqual(response, str(expected_path))
+
+    def test_image_name_not_downloaded(self):
+        """Test that image_name fails if there is no name."""
+        self.assertRaises(ImageNotDownloadedError, self.executor.image_name)
 
     def test_autopkgtest_virt_args(self):
         """Test that autopkgtest_virt_args returns sane arguments."""

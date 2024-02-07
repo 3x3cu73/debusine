@@ -67,6 +67,12 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         Return a path to the image or name, as appropriate for the backend.
         """
         self._local_path = self._image_cache.download_image(self.system_image)
+        return self.image_name()
+
+    def image_name(self) -> str:
+        """Return the path to the downloaded image."""
+        if self._local_path is None:
+            raise ImageNotDownloadedError()
         return str(self._local_path)
 
     def create(self) -> "UnshareInstance":
