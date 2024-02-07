@@ -23,24 +23,10 @@ def workspace_day_to_duration(apps, schema_editor):
     )
 
 
-def workspace_duration_to_day(apps, schema_editor):
-    Workspace = apps.get_model("db", "Workspace")
-    Workspace.objects.update(
-        default_expiration_delay_old=ExtractDay("default_expiration_delay")
-    )
-
-
 def artifact_expire_at_to_expiration_delay(apps, schema_editor):
     Artifact = apps.get_model("db", "Artifact")
     Artifact.objects.filter(expire_at__isnull=False).update(
         expiration_delay=F("expire_at") - F("created_at")
-    )
-
-
-def artifact_expiration_delay_to_expire_at(apps, schema_editor):
-    Artifact = apps.get_model("db", "Artifact")
-    Artifact.objects.filter(expiration_delay__isnull=False).update(
-        expire_at=F("created_at") + F("expiration_delay")
     )
 
 
@@ -56,10 +42,7 @@ class Migration(migrations.Migration):
             name='expiration_delay',
             field=models.DurationField(blank=True, null=True),
         ),
-        migrations.RunPython(
-            artifact_expire_at_to_expiration_delay,
-            artifact_expiration_delay_to_expire_at,
-        ),
+        migrations.RunPython(artifact_expire_at_to_expiration_delay),
         migrations.RemoveField(
             model_name='artifact',
             name='expire_at',
@@ -77,9 +60,7 @@ class Migration(migrations.Migration):
                 help_text='minimal time that a new artifact is kept in the workspace before being expired',
             ),
         ),
-        migrations.RunPython(
-            workspace_day_to_duration, workspace_duration_to_day
-        ),
+        migrations.RunPython(workspace_day_to_duration),
         migrations.RemoveField(
             model_name='workspace',
             name='default_expiration_delay_old',
