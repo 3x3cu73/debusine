@@ -23,6 +23,7 @@ follow_imports = "silent"
 # Occasionally uncomment this to check what is actually being skipped
 # follow_imports = "error"
 plugins = ["pydantic.mypy"]
+disallow_any_generics = true
 
 [[tool.mypy.overrides]]
 module = "debian.*"

@@ -16,7 +16,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packag
 
 import subprocess
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import debian.deb822 as deb822
 
@@ -134,7 +134,7 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
 
         return metadata
 
-    def can_run_on(self, worker_metadata: dict) -> bool:
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check the specified worker can run the requested task."""
         if not super().can_run_on(worker_metadata):
             return False

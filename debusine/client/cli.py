@@ -453,7 +453,7 @@ class Cli:
         return result
 
     @classmethod
-    def _parse_yaml_data(cls, data_yaml: Optional[str]) -> dict:
+    def _parse_yaml_data(cls, data_yaml: Optional[str]) -> dict[str, Any]:
         if data_yaml is not None:
             if data_yaml.strip() == "":
                 cls._fail("Error: data must be a dictionary. It is empty")

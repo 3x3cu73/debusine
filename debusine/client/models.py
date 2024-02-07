@@ -45,7 +45,7 @@ class WorkRequestRequest(StrictBaseModel):
 
     task_name: str
     workspace: Optional[str] = None
-    task_data: dict
+    task_data: dict[str, Any]
 
 
 class WorkRequestResponse(StrictBaseModel):
@@ -60,7 +60,7 @@ class WorkRequestResponse(StrictBaseModel):
     result: str
     worker: Optional[int] = None
     task_name: str
-    task_data: dict
+    task_data: dict[str, Any]
     artifacts: list[int]
     workspace: str
 
@@ -134,7 +134,7 @@ class ArtifactCreateRequest(StrictBaseModel):
     category: str
     workspace: Optional[str] = None
     files: FilesRequestType = FilesRequestType({})
-    data: dict = {}
+    data: dict[str, Any] = {}
     work_request: Optional[int] = None
     expire_at: Optional[datetime] = None
 
@@ -146,7 +146,7 @@ class ArtifactResponse(StrictBaseModel):
     workspace: str
     category: str
     created_at: datetime
-    data: dict
+    data: dict[str, Any]
     download_tar_gz_url: pydantic.AnyUrl
     files_to_upload: list[str]
     expire_at: Optional[datetime] = None
@@ -177,7 +177,9 @@ class RelationResponse(RelationCreateRequest):
     id: int
 
 
-def model_to_json_serializable_dict(model: pydantic.BaseModel) -> dict:
+def model_to_json_serializable_dict(
+    model: pydantic.BaseModel,
+) -> dict[Any, Any]:
     """
     Similar to model.dict() but the returned dictionary is JSON serializable.
 

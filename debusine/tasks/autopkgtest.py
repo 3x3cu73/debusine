@@ -12,7 +12,7 @@ import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
@@ -164,7 +164,7 @@ class Autopkgtest(RunCommandTask):
 
         return metadata
 
-    def can_run_on(self, worker_metadata: dict) -> bool:
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         executor_available_key = f"executor:{self.backend}:available"
         available_key = self.prefix_with_task_name("available")

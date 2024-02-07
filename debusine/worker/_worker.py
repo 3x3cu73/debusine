@@ -49,7 +49,7 @@ import signal
 import socket
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock
-from typing import Optional
+from typing import Any, Optional
 
 import aiohttp
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
@@ -385,7 +385,9 @@ class Worker:
          and it logs the reason.
         """
 
-        async def work_request_available(msg_content: dict):  # noqa: U100
+        async def work_request_available(
+            msg_content: dict[Any, Any]  # noqa: U100
+        ):
             await self._request_and_execute_work_request()
 
         return await Debusine.process_async_message(
@@ -432,7 +434,9 @@ class Worker:
         }
         return data
 
-    async def _send_dynamic_metadata(self, msg_content: dict):  # noqa: U100
+    async def _send_dynamic_metadata(
+        self, msg_content: dict[Any, Any]  # noqa: U100
+    ):
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
         metadata = {}

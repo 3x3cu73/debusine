@@ -14,7 +14,7 @@ import re
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 from debian import deb822
 
@@ -38,7 +38,9 @@ def _error_message_invalid_header(header_name, header_value):
     return f'Invalid {header_name} header: "{header_value}"'
 
 
-def parse_range_header(headers: CaseInsensitiveDict[str]) -> Optional[dict]:
+def parse_range_header(
+    headers: CaseInsensitiveDict[str],
+) -> Optional[dict[str, int]]:
     """Parse headers["Range"]. Return dictionary with information."""
     header_name = "Range"
     header_value = headers.get(header_name)
@@ -52,7 +54,9 @@ def parse_range_header(headers: CaseInsensitiveDict[str]) -> Optional[dict]:
     raise ValueError(_error_message_invalid_header(header_name, header_value))
 
 
-def parse_content_range_header(headers: dict[str, str]) -> Optional[dict]:
+def parse_content_range_header(
+    headers: dict[str, str]
+) -> Optional[dict[str, Union[int, str, None]]]:
     """Parse headers["Content-Range"]. Return dictionary with information."""
     header_name = "Content-Range"
     header_value = headers.get("Content-Range")

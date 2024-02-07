@@ -107,7 +107,7 @@ class BaseCliTests(TestHelpersMixin, TestCase):
 
     def capture_output(
         self,
-        func: Callable,
+        func: Callable[..., Any],
         args: Optional[list[Any]] = None,
         assert_system_exit_code: Optional[int] = None,
     ) -> tuple[str, str]:
@@ -488,7 +488,7 @@ class CliCreateArtifactTests(BaseCliTests):
         expire_at: Optional[datetime] = None,
         data: Optional[bytes] = None,
         data_file: Optional[Union[Path, Literal["-"]]] = None,
-        stdin: Optional[dict] = None,
+        stdin: Optional[dict[str, Any]] = None,
         create_artifact_return_value=None,
         create_artifact_side_effect=None,
         assert_system_exit_code: Optional[int] = None,
@@ -1030,7 +1030,9 @@ class CliImportDebianArtifactTests(BaseCliTests):
         workspace: Optional[str] = None,
         upload: Optional[str] = None,
         expire_at: Optional[datetime] = None,
-        upload_artifact_side_effect: Optional[Callable] = None,
+        upload_artifact_side_effect: Union[
+            BaseException, type[BaseException], None
+        ] = None,
         assert_system_exit_code: Optional[int] = None,
     ) -> tuple[str, str, MagicMock]:
         """

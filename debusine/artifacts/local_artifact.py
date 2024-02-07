@@ -43,7 +43,7 @@ class LocalArtifact(StrictBaseModel):
 
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = {}
-    data: dict = {}
+    data: dict[str, Any] = {}
 
     _local_artifacts_category_to_class: dict[str, type["LocalArtifact"]] = {}
 

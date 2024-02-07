@@ -18,7 +18,9 @@ class Waiter:
     """Waits for a function to return True or fails."""
 
     @staticmethod
-    def _wait_for(expected: Any, timeout: float, func: Callable) -> bool:
+    def _wait_for(
+        expected: Any, timeout: float, func: Callable[[], Any]
+    ) -> bool:
         """
         Execute func until it returns expected, or fails on timeout.
 

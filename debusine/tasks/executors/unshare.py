@@ -15,7 +15,7 @@ import tempfile
 from contextlib import ExitStack
 from pathlib import Path, PurePath
 from subprocess import CompletedProcess
-from typing import Any, Optional
+from typing import Any, AnyStr, Literal, Optional, Union, overload
 
 from debusine import utils
 from debusine.client.debusine import Debusine
@@ -237,7 +237,20 @@ class UnshareInstance(InstanceInterface):
             check=True,
         )
 
-    def run(self, *args: list[str], **kwargs) -> CompletedProcess:
+    @overload
+    def run(
+        self, *args: list[str], text: Literal[True], **kwargs
+    ) -> CompletedProcess[str]: ...
+
+    @overload
+    def run(
+        self,
+        *args: list[str],
+        text: Union[Literal[False], None] = None,
+        **kwargs,
+    ) -> CompletedProcess[bytes]: ...
+
+    def run(self, *args: list[str], **kwargs) -> CompletedProcess[AnyStr]:
         """
         Run a command (as root) in the instance.
 
@@ -264,6 +277,28 @@ class UnshareInstance(InstanceInterface):
             **kwargs,
         )
 
+    @overload
+    @classmethod
+    def _run_unshare_command(
+        cls,
+        args: list[str],
+        *,
+        stdin_path: Optional[Path] = None,
+        text: Literal[True],
+        **kwargs,
+    ) -> CompletedProcess[str]: ...
+
+    @overload
+    @classmethod
+    def _run_unshare_command(
+        cls,
+        args: list[str],
+        *,
+        stdin_path: Optional[Path] = None,
+        text: Union[Literal[False], None] = None,
+        **kwargs,
+    ) -> CompletedProcess[bytes]: ...
+
     @classmethod
     def _run_unshare_command(
         cls,
@@ -271,7 +306,7 @@ class UnshareInstance(InstanceInterface):
         *,
         stdin_path: Optional[Path] = None,
         **kwargs,
-    ) -> CompletedProcess:
+    ) -> CompletedProcess[AnyStr]:
         """
         Run args in unshare.
 

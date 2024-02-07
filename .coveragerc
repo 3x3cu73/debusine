@@ -31,6 +31,9 @@ exclude_lines =
     # Don't complain about overload stubs:
     @overload
 
+    # Don't complain about typing protocols:
+    class .*\bProtocol\):
+
 ignore_errors = True
 
 [html]

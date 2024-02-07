@@ -9,7 +9,7 @@
 
 """DebusineHttpClient interact with the debusine server API."""
 from collections.abc import Iterable
-from typing import Callable, Optional, TypeVar, overload
+from typing import Any, Callable, Optional, TypeVar, overload
 
 try:
     from pydantic.v1 import BaseModel, ValidationError
@@ -67,7 +67,7 @@ class DebusineHttpClient:
         self,
         path: str,
         expected_class: type[ClientModel],
-        data: Optional[dict],
+        data: Optional[dict[str, Any]],
         *,
         expected_statuses: Optional[list[int]] = None,
     ) -> ClientModel:
@@ -88,7 +88,7 @@ class DebusineHttpClient:
         self,
         path: str,
         expected_class: Optional[type[ClientModel]],
-        data: Optional[dict],
+        data: Optional[dict[str, Any]],
         *,
         expected_statuses: Optional[list[int]] = None,
     ) -> Optional[ClientModel]:
@@ -105,10 +105,10 @@ class DebusineHttpClient:
             expected_statuses=expected_statuses,
         )
 
-    def _method(self, method: str) -> Callable:
+    def _method(self, method: str) -> Callable[..., requests.Response]:
         if not self._session:
             raise AssertionError("self._session not set")
-        method_to_func: dict[str, Callable] = {
+        method_to_func: dict[str, Callable[..., requests.Response]] = {
             'GET': self._session.get,
             'POST': self._session.post,
             'PUT': self._session.put,
@@ -149,7 +149,7 @@ class DebusineHttpClient:
         method: str,
         url: str,
         expected_class: None,
-        data: Optional[dict] = None,
+        data: Optional[dict[str, Any]] = None,
         *,
         expected_statuses: Optional[list[int]] = None,
     ) -> None: ...
@@ -160,7 +160,7 @@ class DebusineHttpClient:
         method: str,
         url: str,
         expected_class: type[ClientModel],
-        data: Optional[dict] = None,
+        data: Optional[dict[str, Any]] = None,
         *,
         expected_statuses: Optional[list[int]] = None,
     ) -> ClientModel: ...
@@ -170,7 +170,7 @@ class DebusineHttpClient:
         method: str,
         url: str,
         expected_class: Optional[type[ClientModel]],
-        data: Optional[dict] = None,
+        data: Optional[dict[str, Any]] = None,
         *,
         expected_statuses: Optional[list[int]] = None,
     ) -> Optional[ClientModel]:
@@ -244,7 +244,7 @@ class DebusineHttpClient:
             self._session = requests.Session()
 
     @staticmethod
-    def _debusine_problem(response) -> Optional[dict]:
+    def _debusine_problem(response) -> Optional[dict[Any, Any]]:
         """If response is an application/problem+json returns the body JSON."""
         if response.headers["content-type"] == "application/problem+json":
             try:

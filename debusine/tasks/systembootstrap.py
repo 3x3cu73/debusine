@@ -12,6 +12,7 @@ import abc
 import re
 import tempfile
 from pathlib import Path
+from typing import Any
 from urllib.parse import urljoin
 
 from debian.deb822 import Deb822, Release
@@ -126,7 +127,13 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
 
     @classmethod
     def _deb822_source(
-        cls, repository: dict, *, keyring_directory: Path, use_signed_by: bool
+        cls,
+        # TODO: Give repository a more precise type once SystemBootstrap's
+        # task data schema has been converted to pydantic.
+        repository: dict[str, Any],
+        *,
+        keyring_directory: Path,
+        use_signed_by: bool,
     ) -> Deb822:
         """
         Create a deb822 from repository and return it.
@@ -190,7 +197,9 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
 
     def _generate_deb822_sources(
         self,
-        repositories: list[dict],
+        # TODO: Give repositories a more precise type once SystemBootstrap's
+        # task data schema has been converted to pydantic.
+        repositories: list[dict[str, Any]],
         *,
         keyrings_dir: Path,
         use_signed_by: bool,

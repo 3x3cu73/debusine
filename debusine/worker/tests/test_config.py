@@ -376,7 +376,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
 
     @classmethod
     @contextlib.contextmanager
-    def configuration_temp_directory(cls, configuration: dict):
+    def configuration_temp_directory(cls, configuration: dict[str, str]):
         """
         Create a context to create a configuration file in a new directory.
 

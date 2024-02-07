@@ -16,7 +16,7 @@ import logging
 import signal
 import socket
 import threading
-from typing import Optional
+from typing import Any, Optional
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -981,7 +981,10 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
                     await sig_handler
 
     def assert_logging_setup(
-        self, argv_setup: dict, config_setup: dict, expected: dict
+        self,
+        argv_setup: dict[str, Any],
+        config_setup: dict[str, Any],
+        expected: dict[str, Any],
     ):
         """
         Assert logging setup for argv_setup and config_setup.

@@ -67,7 +67,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
-    def assert_parse_output(self, output: str, expected: list):
+    def assert_parse_output(self, output: str, expected: list[dict[str, str]]):
         """
         Assert parsed output from Lintian._parse_output is as expected.
 
@@ -502,7 +502,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def assert_package_type_to_analysis(
         self,
         output_config: dict[str, bool],
-        expected_package_type_to_analysis: dict[PackageType, dict],
+        expected_package_type_to_analysis: dict[PackageType, dict[str, Any]],
     ):
         """
         _create_package_type_to_analysis return the expected output.
@@ -1098,7 +1098,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertEqual(actual, expected)
 
     def run_fetch_input(
-        self, input_override: dict, expected_artifact_ids: list[int]
+        self, input_override: dict[str, Any], expected_artifact_ids: list[int]
     ):
         """Verify that Lintian.fetch_input() downloads artifacts."""
         debusine_mock = self.mock_debusine()
