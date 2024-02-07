@@ -147,6 +147,10 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             chroot_key = self.prefix_with_task_name("chroots")
             if self.chroot_name not in worker_metadata.get(chroot_key, []):
                 return False
+        else:
+            executor_available_key = f"executor:{self.backend}:available"
+            if not worker_metadata.get(executor_available_key, False):
+                return False
 
         return True
 
@@ -247,7 +251,13 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             # set in configure_for_execution
             if self.executor is None:
                 raise AssertionError("self.executor not set")
-            cmd.extend(self.executor.sbuild_args())
+            if self.backend == "unshare":
+                distribution = self.executor.system_image.data["codename"]
+                cmd += [
+                    "--chroot-mode=unshare",
+                    f"--chroot={self.executor.image_name()}",
+                    f"--dist={distribution}",
+                ]
 
         cmd.extend(self.data["sbuild_options"])
         cmd.append(str(self._dsc_file))

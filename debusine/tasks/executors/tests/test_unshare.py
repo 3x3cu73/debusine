@@ -10,7 +10,6 @@
 """Unit tests for the UnshareExecutor class."""
 import shlex
 import stat
-from datetime import datetime
 from pathlib import Path, PurePath
 from subprocess import CompletedProcess
 from typing import Any
@@ -18,7 +17,6 @@ from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
     InstanceNotRunning,
@@ -97,34 +95,6 @@ class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Test that autopkgtest_virt_args requires download."""
         self.assertRaises(
             ImageNotDownloadedError, self.executor.autopkgtest_virt_args
-        )
-
-    def test_sbuild_args_before_download(self):
-        """Test that sbuild_args requires download."""
-        self.assertRaises(ImageNotDownloadedError, self.executor.sbuild_args)
-
-    def test_sbuild_args(self):
-        """Test that sbuild_args returns sane arguments."""
-        self.executor._local_path = Path("/not/used/path/system.tar.xz")
-        codename = "bookworm"
-        data = {"codename": codename}
-        self.executor.system_image = ArtifactResponse(
-            id=4,
-            workspace="System",
-            category="debian:system-image",
-            created_at=datetime.now(),
-            download_tar_gz_url="https://example.com/42",
-            files_to_upload=[],
-            data=data,
-        )
-
-        self.assertEqual(
-            self.executor.sbuild_args(),
-            [
-                "--chroot-mode=unshare",
-                f"--chroot={self.executor._local_path}",
-                f"--dist={codename}",
-            ],
         )
 
     def test_executor_instantiates_unshare(self):

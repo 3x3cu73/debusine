@@ -102,18 +102,6 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
             str(self._local_path),
         ]
 
-    def sbuild_args(self) -> list[str]:
-        """Generate the arguments to pass to sbuild."""
-        if self._local_path is None:
-            raise ImageNotDownloadedError()
-
-        distribution = self.system_image.data["codename"]
-        return [
-            "--chroot-mode=unshare",
-            f"--chroot={self._local_path}",
-            f"--dist={distribution}",
-        ]
-
 
 class UnshareInstance(InstanceInterface):
     """Support instances of the unshare(1) executor."""

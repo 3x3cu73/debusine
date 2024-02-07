@@ -97,10 +97,6 @@ class ExecutorInterface(ABC):
         this to generate the correct commandline for using this image.
         """
 
-    @abstractmethod
-    def sbuild_args(self) -> list[str]:
-        """Generate the arguments to pass to sbuild."""
-
 
 class InstanceInterface(ABC):
     """
