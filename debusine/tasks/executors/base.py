@@ -40,6 +40,7 @@ class ExecutorInterface(ABC):
     """
 
     system_image: ArtifactResponse
+    backend_name: str
 
     def __init_subclass__(cls, /, backend_name, **kwargs):
         """Register the backend in _backends."""
