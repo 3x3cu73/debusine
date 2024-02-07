@@ -95,11 +95,11 @@ class Cli:
         subparsers = parser.add_subparsers(
             help='Sub command', dest='sub-command', required=True
         )
-        show_work_request = subparsers.add_parser(
+        list_work_requests = subparsers.add_parser(
             'list-work-requests',
             help='List all work requests',
         )
-        show_work_request.add_argument(
+        list_work_requests.add_argument(
             '--limit',
             type=int,
             metavar="LIMIT",
