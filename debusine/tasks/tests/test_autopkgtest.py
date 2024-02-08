@@ -93,6 +93,7 @@ class AutopkgtestTests(
         """Set up a fake unshare executor."""
         self.task.executor = create_autospec(UnshareExecutor, instance=True)
         self.task.executor.system_image = self.fake_system_tarball_artifact()
+        self.task.executor.autopkgtest_virt_server.return_value = "unshare"
 
     def assert_parse_summary_file_expected(
         self, autopkgtest_summary: str, expected: dict[str, dict[str, str]]

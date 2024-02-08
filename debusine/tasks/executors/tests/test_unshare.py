@@ -79,6 +79,10 @@ class UnshareExecutorTests(
         """Test that image_name fails if there is no name."""
         self.assertRaises(ImageNotDownloadedError, self.executor.image_name)
 
+    def test_autopkgtest_virt_server(self):
+        """Test that autopkgtest_virt_server returns unshare."""
+        self.assertEqual(self.executor.autopkgtest_virt_server(), "unshare")
+
     def test_autopkgtest_virt_args(self):
         """Test that autopkgtest_virt_args returns sane arguments."""
         self.executor._local_path = Path("/not/used/path/system.tar.xz")

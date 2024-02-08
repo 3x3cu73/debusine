@@ -89,8 +89,12 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
 
         return UnshareInstance(self._local_path)
 
+    def autopkgtest_virt_server(self) -> str:
+        """Return the name of the autopkgtest-virt-server for this backend."""
+        return "unshare"
+
     def autopkgtest_virt_args(self) -> list[str]:
-        """Generate the arguments to pass to autopkgtest-virt-$backend."""
+        """Generate the arguments to drive an autopkgtest-virt-server."""
         if self._local_path is None:
             raise ImageNotDownloadedError()
         return [
