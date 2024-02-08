@@ -39,6 +39,7 @@ class ExecutorInterface(ABC):
     """
 
     system_image: ArtifactResponse
+    backend_name: str
 
     def __init_subclass__(cls, /, backend_name, **kwargs):
         """Register the backend in _backends."""
@@ -73,6 +74,10 @@ class ExecutorInterface(ABC):
         """
 
     @abstractmethod
+    def image_name(self) -> str:
+        """Return the path or name as returned from download_image()."""
+
+    @abstractmethod
     def create(self) -> "InstanceInterface":
         """
         Create an InstanceInterface instance, using the image.
@@ -91,10 +96,6 @@ class ExecutorInterface(ABC):
         Tasks using tools that support the autopkgtest-virt interface can call
         this to generate the correct commandline for using this image.
         """
-
-    @abstractmethod
-    def sbuild_args(self) -> list[str]:
-        """Generate the arguments to pass to sbuild."""
 
 
 class InstanceInterface(ABC):

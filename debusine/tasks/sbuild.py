@@ -144,6 +144,13 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             chroot_key = self.prefix_with_task_name("chroots")
             if self.chroot_name not in worker_metadata.get(chroot_key, []):
                 return False
+        else:
+            executor_available_key = f"executor:{self.backend}:available"
+            if not worker_metadata.get(executor_available_key, False):
+                return False
+            if self.backend != "unshare":
+                if not worker_metadata.get("autopkgtest:available", False):
+                    return False
 
         return True
 
@@ -244,7 +251,21 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             # set in configure_for_execution
             if self.executor is None:
                 raise AssertionError("self.executor not set")
-            cmd.extend(self.executor.sbuild_args())
+            if self.backend == "unshare":
+                distribution = self.executor.system_image.data["codename"]
+                cmd += [
+                    "--chroot-mode=unshare",
+                    f"--chroot={self.executor.image_name()}",
+                    f"--dist={distribution}",
+                ]
+            else:
+                cmd += [
+                    "--chroot-mode=autopkgtest",
+                    f"--autopkgtest-virt-server={self.executor.backend_name}",
+                ] + [
+                    f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
+                    for opt in self.executor.autopkgtest_virt_args()
+                ]
 
         cmd.extend(self.data["sbuild_options"])
         cmd.append(str(self._dsc_file))

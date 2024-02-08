@@ -279,27 +279,60 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertIn(f"--dist={distribution}", cmdline)
 
     def test_cmdline_contains_executor_unshare_build_args(self):
-        """Ensure cmdline has the arguments returned by the executor."""
-        executor_mocked = self.patch_executor()
-        sbuild_executor_args = [
-            "--chroot-mode=unshare",
-            "--chroot=/tmp/some_path",
-        ]
-        executor_mocked.sbuild_args.return_value = sbuild_executor_args
+        """Ensure cmdline builds correct arguments for unshare executor."""
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
 
         self.configure_task(
             override={"backend": "unshare", "environment_id": 42},
             remove=["distribution"],
         )
 
+        self.task._prepare_executor()
         cmdline = self.task._cmdline()
 
-        start_index = cmdline.index(sbuild_executor_args[0])
+        expected_args = [
+            "--chroot-mode=unshare",
+            f"--chroot={self.image_cache_path}/42/system.tar.xz",
+            "--dist=bookworm",
+        ]
 
-        # Args returned by executor.sbuild_args are in cmdline
+        start_index = cmdline.index(expected_args[0])
+
         self.assertEqual(
-            cmdline[start_index : start_index + len(sbuild_executor_args)],
-            sbuild_executor_args,
+            cmdline[start_index : start_index + len(expected_args)],
+            expected_args,
+        )
+
+    def test_cmdline_uses_autopkgtest_virtserver_build_args(self):
+        """Ensure cmdline supports autopkgtest-virt-server executors."""
+        executor_mocked = self.patch_executor()
+
+        autopkgtest_args = [
+            "--abc=123",
+            "--def=1%3",
+        ]
+        executor_mocked.backend_name = "fake"
+        executor_mocked.autopkgtest_virt_args.return_value = autopkgtest_args
+
+        # This is a hack to fall back into using autopkgtest-virt-unshare
+        # TODO: Replace with a real backend once available (e.g. incus)
+        self.task.data["backend"] = "incus"
+
+        cmdline = self.task._cmdline()
+
+        expected_args = [
+            "--chroot-mode=autopkgtest",
+            "--autopkgtest-virt-server=fake",
+            "--autopkgtest-virt-server-opt=--abc=123",
+            "--autopkgtest-virt-server-opt=--def=1%%3",
+        ]
+
+        start_index = cmdline.index(expected_args[0])
+
+        self.assertEqual(
+            cmdline[start_index : start_index + len(expected_args)],
+            expected_args,
         )
 
     def test_cmdline_unshare_without_configure_for_execution(self):
@@ -744,15 +777,58 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
     def test_can_run_return_true_missing_schroot_but_unshare(self):
-        """can_run_returns True: missing distribution but using unshare."""
+        """can_run_on returns True: missing distribution but using unshare."""
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
+        worker_metadata["executor:unshare:available"] = True
         self.configure_task(
             override={"backend": "unshare", "environment_id": 42},
             remove=["distribution"],
         )
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
+
+    def test_can_run_on_unshare_requires_unshare(self):
+        """can_run_on returns False: missing unshare executor."""
+        worker_metadata = self.worker_metadata()
+        worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+
+        self.assertFalse(self.task.can_run_on(worker_metadata))
+
+    def test_can_run_on_incus(self):
+        """can_run_on returns True: with incus and autotpkgtest."""
+        worker_metadata = self.worker_metadata()
+        worker_metadata["executor:incus:available"] = True
+        worker_metadata["autopkgtest:available"] = True
+        worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+
+        # FIXME: Move to configure_task once incus is supported
+        self.task.data["backend"] = "incus"
+
+        self.assertTrue(self.task.can_run_on(worker_metadata))
+
+    def test_can_run_on_incus_requires_autopkgtest(self):
+        """can_run_on returns False: without autotpkgtest."""
+        worker_metadata = self.worker_metadata()
+        worker_metadata["executor:incus:available"] = True
+        worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
+        self.configure_task(
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
+
+        # FIXME: Move to configure_task once incus is supported
+        self.task.data["backend"] = "incus"
+
+        self.assertFalse(self.task.can_run_on(worker_metadata))
 
     def test_can_run_missing_distribution(self):
         """can_run_on returns False if sbuild:chroots is not in the metadata."""

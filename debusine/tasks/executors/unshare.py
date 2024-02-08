@@ -67,6 +67,12 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         Return a path to the image or name, as appropriate for the backend.
         """
         self._local_path = self._image_cache.download_image(self.system_image)
+        return self.image_name()
+
+    def image_name(self) -> str:
+        """Return the path to the downloaded image."""
+        if self._local_path is None:
+            raise ImageNotDownloadedError()
         return str(self._local_path)
 
     def create(self) -> "UnshareInstance":
@@ -94,18 +100,6 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
             self.system_image.data["codename"],
             "--tarball",
             str(self._local_path),
-        ]
-
-    def sbuild_args(self) -> list[str]:
-        """Generate the arguments to pass to sbuild."""
-        if self._local_path is None:
-            raise ImageNotDownloadedError()
-
-        distribution = self.system_image.data["codename"]
-        return [
-            "--chroot-mode=unshare",
-            f"--chroot={self._local_path}",
-            f"--dist={distribution}",
         ]
 
 
