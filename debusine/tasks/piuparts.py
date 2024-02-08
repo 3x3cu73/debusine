@@ -57,11 +57,12 @@ class Piuparts(RunCommandTask):
         # *.deb paths. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
 
-    def analyze_worker(self):
+    @classmethod
+    def analyze_worker(cls):
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
-        available_key = self.prefix_with_task_name("available")
+        available_key = cls.prefix_with_task_name("available")
         # Don't assume /usr/sbin is on $PATH.
         metadata[available_key] = debusine.utils.is_command_available(
             "/usr/sbin/piuparts"

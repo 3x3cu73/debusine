@@ -60,11 +60,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         return patcher
 
     def test_get_blhc_version(self):
-        """
-        _get_blhc_version() returns the correct blhc version.
-
-        It also sets self.task._blhc_version and uses it if called again.
-        """
+        """_get_blhc_version() returns the correct blhc version."""
         self._get_blhc_version_patcher.stop()
         patcher = mock.patch("debusine.tasks.blhc.subprocess.check_output")
         mocked = patcher.start()
@@ -72,10 +68,6 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         mocked.return_value = f"blhc {version}  Copyright (C)"
         self.addCleanup(patcher.stop)
         self.assertEqual(self.task._get_blhc_version(), version)
-        self.assertEqual(self.task._blhc_version, version)
-
-        self.assertEqual(self.task._get_blhc_version(), version)
-        self.assertEqual(mocked.call_count, 1)
 
     def test_get_blhc_version_odd_output(self):
         """_get_blhc_version() raises an exception on a parsing error."""
@@ -90,6 +82,21 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             r"^nonsense$",
             self.task._get_blhc_version,
         )
+
+    def test_blhc_version(self):
+        """_blhc_version is a cached property."""
+        self._get_blhc_version_patcher.stop()
+        patcher = mock.patch("debusine.tasks.blhc.subprocess.check_output")
+        mocked = patcher.start()
+        version = "0.12"
+        mocked.return_value = f"blhc {version}  Copyright (C)"
+        self.addCleanup(patcher.stop)
+
+        self.assertEqual(mocked.call_count, 0)
+        self.assertEqual(self.task._blhc_version, version)
+        self.assertEqual(mocked.call_count, 1)
+        self.assertEqual(self.task._blhc_version, version)
+        self.assertEqual(mocked.call_count, 1)
 
     def test_configure_fails_with_missing_required_data(self):  # noqa: D102
         with self.assertRaises(TaskConfigError):

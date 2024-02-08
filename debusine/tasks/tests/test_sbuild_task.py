@@ -67,14 +67,14 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task.configure(self.configuration("amd64", ["any"]))
 
         task_call_schroot_list_patcher = mock.patch.object(
-            self.task, "_call_schroot_list"
+            Sbuild, "_call_schroot_list"
         )
         self.schroot_list_mock = task_call_schroot_list_patcher.start()
         self.schroot_list_mock.return_value = "chroot:bullseye-amd64-sbuild"
         self.addCleanup(task_call_schroot_list_patcher.stop)
 
         task_call_dpkg_architecture_patcher = mock.patch.object(
-            self.task, "_call_dpkg_architecture"
+            Sbuild, "_call_dpkg_architecture"
         )
         self.dpkg_architecture_mock = (
             task_call_dpkg_architecture_patcher.start()

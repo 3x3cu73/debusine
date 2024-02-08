@@ -255,11 +255,14 @@ class BaseTask:
         debug_file = Path(self._debug_log_files_directory.name) / filename
         return debug_file.open(mode)
 
-    def prefix_with_task_name(self, text: str) -> str:
+    @classmethod
+    def prefix_with_task_name(cls, text: str) -> str:
         """:return: the ``text`` prefixed with the task name and a colon."""
-        return f"{self.name}:{text}"
+        name = cls.__name__.lower()
+        return f"{name}:{text}"
 
-    def analyze_worker(self) -> dict[str, Any]:
+    @classmethod
+    def analyze_worker(cls) -> dict[str, Any]:
         """
         Return dynamic metadata about the current worker.
 
@@ -282,9 +285,9 @@ class BaseTask:
         :return: a dictionary describing the worker.
         :rtype: dict.
         """
-        version_key_name = self.prefix_with_task_name("version")
+        version_key_name = cls.prefix_with_task_name("version")
         return {
-            version_key_name: self.TASK_VERSION,
+            version_key_name: cls.TASK_VERSION,
         }
 
     @classmethod
@@ -301,8 +304,7 @@ class BaseTask:
         metadata = {}
 
         for task_class in cls._sub_tasks.values():
-            task = task_class()
-            metadata.update(task.analyze_worker())
+            metadata.update(task_class.analyze_worker())
 
         return metadata
 

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use blhc in debusine."""
+import functools
 import re
 import subprocess
 from pathlib import Path
@@ -80,9 +81,6 @@ class Blhc(RunCommandTask):
         # list of build logs to be checked
         self._blhc_target: Optional[Path] = None
 
-        # Used by _get_blhc_version() to cache the blhc version
-        self._blhc_version: Optional[str] = None
-
         self._known_flags = [
             "--all",
             "--bindnow",
@@ -130,17 +128,18 @@ class Blhc(RunCommandTask):
 
         return True
 
-    def analyze_worker(self):
+    @classmethod
+    def analyze_worker(cls):
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
-        available_key = self.prefix_with_task_name("available")
+        available_key = cls.prefix_with_task_name("available")
         blhc_is_available = utils.is_command_available("blhc")
         metadata[available_key] = blhc_is_available
 
         if blhc_is_available:
-            version_key = self.prefix_with_task_name("version")
-            metadata[version_key] = self._get_blhc_version()
+            version_key = cls.prefix_with_task_name("version")
+            metadata[version_key] = cls._get_blhc_version()
 
         return metadata
 
@@ -239,10 +238,8 @@ class Blhc(RunCommandTask):
         """
         return returncode in [0, 1]
 
-    def _get_blhc_version(self) -> str:
-        if self._blhc_version is not None:
-            return self._blhc_version
-
+    @classmethod
+    def _get_blhc_version(cls) -> str:
         out = subprocess.check_output(
             ["blhc", "--version"],
             encoding="utf-8",
@@ -255,5 +252,8 @@ class Blhc(RunCommandTask):
         if m is None:
             raise BlhcVersionParseError(out)
 
-        self._blhc_version = m.group(1)
-        return self._blhc_version
+        return m.group(1)
+
+    @functools.cached_property
+    def _blhc_version(self) -> str:
+        return self._get_blhc_version()
