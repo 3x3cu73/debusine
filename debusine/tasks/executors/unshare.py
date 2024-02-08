@@ -8,11 +8,11 @@
 # contained in the LICENSE file.
 
 """The unshare executor backend."""
+import os
 import shlex
 import shutil
 import subprocess
 import tempfile
-from contextlib import ExitStack
 from pathlib import Path, PurePath
 from subprocess import CompletedProcess
 from typing import Any, AnyStr, Literal, Optional, Union, overload
@@ -52,8 +52,8 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         self._extracted: Optional[Path] = None
         self.system_image = self._image_cache.image_artifact(system_image_id)
 
-    @staticmethod
-    def available() -> bool:
+    @classmethod
+    def available(cls) -> bool:
         """Determine whether this executor is available for operation."""
         return utils.is_command_available(UnshareInstance.unshare_command)
 
@@ -156,18 +156,20 @@ class UnshareInstance(InstanceInterface):
         self._run_unshare_command(
             ["--map-root-user", "chown", "1:1", str(self._root)]
         )
-        self._run_unshare_command(
-            [
-                "--setuid=0",
-                "--setgid=0",
-                "tar",
-                "-C",
-                str(self._root),
-                "--xz",
-                "-x",
-            ],
-            stdin_path=self._image,
-        )
+
+        with self._image.open("rb") as image:
+            self._run_unshare_command(
+                [
+                    "--setuid=0",
+                    "--setgid=0",
+                    "tar",
+                    "-C",
+                    str(self._root),
+                    "--xz",
+                    "-x",
+                ],
+                stdin=image,
+            )
 
     def stop(self) -> None:
         """Stop the instance: delete the directory."""
@@ -181,14 +183,17 @@ class UnshareInstance(InstanceInterface):
 
         self._extracted = None
 
-    @classmethod
-    def _inner_uid_gid(cls, target: Path) -> tuple[int, int]:
+    def _inner_uid_gid(self, target: PurePath) -> tuple[int, int]:
         """Return the uid and gid of the file or directory."""
-        completed = cls._run_unshare_command(
-            ["stat", "--format=%u:%g", str(target)],
-            check=True,
+        completed = self._run_unshare_command(
+            ["stat", "--format=%u:%g", str(self._root / target)],
             text=True,
         )
+
+        if completed.returncode != 0:
+            raise FileNotFoundError(
+                f'File "{target}" does not exist in unshare chroot'
+            )
 
         uid, gid = completed.stdout.strip("\n").split(":")
         return int(uid), int(gid)
@@ -210,17 +215,18 @@ class UnshareInstance(InstanceInterface):
 
         inner_target = shlex.quote(str(self._root / target.relative_to("/")))
 
-        self._run_unshare_command(
-            [
-                f"--setuid={uid_inner_file}",
-                f"--setgid={gid_inner_file}",
-                "sh",
-                "-c",
-                f"cat > {inner_target}",
-            ],
-            stdin_path=source,
-            check=True,
-        )
+        with source.open("rb") as stdin:
+            self._run_unshare_command(
+                [
+                    f"--setuid={uid_inner_file}",
+                    f"--setgid={gid_inner_file}",
+                    "sh",
+                    "-c",
+                    f"cat > {inner_target}",
+                ],
+                stdin=stdin,
+                check=True,
+            )
 
     def file_pull(self, source: PurePath, target: Path) -> None:
         """Copy a file out of the instance."""
@@ -237,31 +243,79 @@ class UnshareInstance(InstanceInterface):
             check=True,
         )
 
+    def directory_push(self, source: Path, target: PurePath) -> None:
+        """
+        Copy a directory (recursively) into the environment.
+
+        Only regular files are supported.
+        Timestamps are not expected to be retained.
+        New directories and files are owned by the same owner as their parent
+        directory.
+        """
+        target = self._root / target
+        self._mkdir(target)
+
+        for absolute_path_str, dir_names, file_names in os.walk(source):
+            dir_path = Path(absolute_path_str)
+            target_relative_dir_path = dir_path.relative_to(source)
+
+            for dir_name in dir_names:
+                target_dir = target / target_relative_dir_path / dir_name
+                self._mkdir(target_dir)
+
+            for file_name in file_names:
+                source_file_path = dir_path / file_name
+                target_file_path = target / target_relative_dir_path / file_name
+
+                self.file_push(source_file_path, target_file_path)
+
     @overload
     def run(
-        self, *args: list[str], text: Literal[True], **kwargs
+        self,
+        args: list[str],
+        text: Literal[True],
+        run_as_root: bool = False,
+        **kwargs,
     ) -> CompletedProcess[str]: ...
 
     @overload
     def run(
         self,
-        *args: list[str],
+        args: list[str],
         text: Union[Literal[False], None] = None,
+        run_as_root: bool = False,
         **kwargs,
     ) -> CompletedProcess[bytes]: ...
 
-    def run(self, *args: list[str], **kwargs) -> CompletedProcess[AnyStr]:
+    def run(
+        self,
+        args: list[str],
+        text: Union[Literal[False], Literal[True], None] = None,
+        run_as_root: bool = False,
+        **kwargs,
+    ) -> CompletedProcess[AnyStr]:
         """
         Run a command (as root) in the instance.
 
         Arguments behave as if passed to `subprocess.run`.
         """
+        if not run_as_root:
+            username = "_debusine"
+            self.run(
+                ["sh", "-c", f"id {username} || /usr/sbin/useradd {username}"],
+                run_as_root=True,
+            )
+            args = ["/usr/sbin/runuser", "-u", username, "--"] + args
+
         root = shlex.quote(str(self._root))
-        args_quoted = shlex.join(*args)
+        args_quoted = shlex.join(args)
         shell_cmd = (
             f"mount --rbind /dev {root}/dev && "
             f"exec /usr/sbin/chroot {root} {args_quoted}"
         )
+
+        kwargs_with_text: dict[str, Any] = {**kwargs, "text": text}
+
         return self._run_unshare_command(
             [
                 "--setuid=0",
@@ -274,7 +328,42 @@ class UnshareInstance(InstanceInterface):
                 "-c",
                 shell_cmd,
             ],
-            **kwargs,
+            **kwargs_with_text,
+        )
+
+    def _mkdir(self, target: PurePath) -> None:
+        """
+        Create directory with its parents.
+
+        Set the UID/GID to the same as the deeper directory.
+
+        E.g. for target = /var/www/html/public if only /var/www exist:
+        - create /var/www/html/public
+        - chown -R uid_of_www:gid_of_www /var/www/html
+
+        If target exists: raise FileExistsError().
+        """
+        inner_target = self._root / target.relative_to("/")
+
+        if inner_target.exists():
+            raise FileExistsError(
+                f'Cannot create directory: "{target}" already exists'
+            )
+
+        # pragma: no cover: because the loop never finishes (always breaks)
+        # For any directory, at least the "/" will exist.
+        for deeper_existing_parent in inner_target.parents:  # pragma: no cover
+            try:
+                uid, gid = self._inner_uid_gid(deeper_existing_parent)
+                break
+            except FileNotFoundError:
+                pass
+
+        self.run(["mkdir", "--parents", str(target)], run_as_root=True)
+        # Set uid:gid on the first new subdirectory
+        self.run(
+            ["chown", "-R", f"{uid}:{gid}", str(deeper_existing_parent)],
+            run_as_root=True,
         )
 
     @overload
@@ -301,29 +390,25 @@ class UnshareInstance(InstanceInterface):
 
     @classmethod
     def _run_unshare_command(
-        cls,
-        args: list[str],
-        *,
-        stdin_path: Optional[Path] = None,
-        **kwargs,
+        cls, args: list[str], **kwargs: Any
     ) -> CompletedProcess[AnyStr]:
         """
         Run args in unshare.
 
-        Use the class _unshare_command (for "unshare") and the class default
-        arguments.
+        kwargs are passed to subprocess.run. By default, "stdout" and "stderr"
+        are subprocess.PIPE.
+
+        Uses cls.unshare_command and cls._unshare_default_args for the command
+        and default arguments.
         """
         cmd = [cls.unshare_command] + cls._unshare_default_args + args
 
-        extra_kwargs: dict[str, Any] = {
-            "stderr": subprocess.PIPE,
-            "stdout": subprocess.PIPE,
-        }
-        with ExitStack() as stack:
-            if stdin_path is not None:
-                extra_kwargs["stdin"] = stack.enter_context(
-                    stdin_path.open("rb")
-                )
-            return subprocess.run(cmd, **kwargs, **extra_kwargs)
+        extra_kwargs: dict[str, Any] = {}
 
-        assert False, "unreachable"  # pragma: no cover
+        if "stderr" not in kwargs:
+            extra_kwargs["stderr"] = subprocess.PIPE
+
+        if "stdout" not in kwargs:
+            extra_kwargs["stdout"] = subprocess.PIPE
+
+        return subprocess.run(cmd, **kwargs, **extra_kwargs)

@@ -432,6 +432,13 @@ The ``task_data`` associated to this task can contain the following keys:
    related artifacts to have the best test coverage as some tags can only
    be emitted when lintian has access to all of them at the same time.
 
+* ``environment_id`` (required): Artifact ID of the ``debian:system-tarball``
+  that will be used to run lintian. Must have ``lintian`` installed.
+
+* ``backend`` (optional): the virtualization backend to use, defaults to
+  ``auto`` where the task is free to use the most suitable backend. Currently
+  the only option is ``unshare``.
+
 * ``output`` (optional): a dictionary of values controlling some aspects
   of the generated artifacts
 

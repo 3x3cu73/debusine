@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Interface for executor backends."""
-
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePath
 from subprocess import CompletedProcess
@@ -142,23 +141,45 @@ class InstanceInterface(ABC):
         Timestamps are not expected to be retained.
         """
 
+    @abstractmethod
+    def directory_push(self, source: Path, target: PurePath) -> None:
+        """
+        Copy a directory (recursively) into the environment.
+
+        Only regular files are supported.
+        Timestamps are not expected to be retained.
+        New directories and files are owned by the same owner as their parent
+        directory.
+        """
+
     @overload
     @abstractmethod
     def run(
-        self, *args: list[str], text: Literal[True], **kwargs
+        self,
+        args: list[str],
+        text: Literal[True],
+        run_as_root: bool = False,
+        **kwargs,
     ) -> CompletedProcess[str]: ...
 
     @overload
     @abstractmethod
     def run(
         self,
-        *args: list[str],
+        args: list[str],
         text: Union[Literal[False], None] = None,
+        run_as_root: bool = False,
         **kwargs,
     ) -> CompletedProcess[bytes]: ...
 
     @abstractmethod
-    def run(self, *args: list[str], **kwargs) -> CompletedProcess[AnyStr]:
+    def run(
+        self,
+        args: list[str],
+        text: Union[Literal[False], Literal[True], None] = None,
+        run_as_root: bool = False,
+        **kwargs,
+    ) -> CompletedProcess[AnyStr]:
         """
         Run a command in the environment.
 
@@ -168,13 +189,15 @@ class InstanceInterface(ABC):
 
 def executor(
     debusine_api: Debusine, backend: str, environment_id: int
-) -> InstanceInterface:
+) -> ExecutorInterface:
     """
     Instantiate the Executor instance.
 
+    :param debusine_api: Debusine API used by ExecutorInterface
+      (e.g. to download the environment)
     :param backend: The name of the executor backend.
     :param environment_id: The Artifact ID of the execution environment.
-    :return: An instantiated InstanceInterface.
+    :return: An instantiated ExecutorInterface.
     """
     if backend not in _backends:
         raise NotImplementedError(

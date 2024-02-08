@@ -30,6 +30,7 @@ from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import BaseTask, RunCommandTask, TaskConfigError
+from debusine.tasks.executors import ExecutorInterface, InstanceInterface
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
@@ -443,6 +444,81 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(self.task.backend, backend)
 
+    def patch_executor(self) -> MagicMock:
+        """Patch debusine.tasks._task.executor(), return its mock."""
+        patcher = mock.patch("debusine.tasks._task.executor", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def setup_task_with_mocked_executor(self) -> MagicMock:
+        """
+        Set up common task environment for preparing executor tests.
+
+        Return mock of executor().
+        """
+        backend = "unshare"
+        environment_id = 89
+
+        self.task.data = {"backend": backend, "environment_id": environment_id}
+        self.task.debusine = MagicMock(spec=Debusine)
+        return self.patch_executor()
+
+    def test_prepare_executor(self):
+        """BaseTask._prepare_executor() create an executor, download image."""
+        executor_mocked = self.setup_task_with_mocked_executor()
+        executor_instance_mock = executor_mocked.return_value
+
+        self.task._prepare_executor()
+
+        # Function executor() is called with the right parameters
+        executor_mocked.assert_called_with(
+            self.task.debusine,
+            self.task.data["backend"],
+            self.task.data["environment_id"],
+        )
+
+        # Executor's download_image() is called
+        executor_instance_mock.download_image.assert_called_with()
+
+        # self.task.executor is the executor
+        self.assertIs(self.task.executor, executor_instance_mock)
+
+    def test_prepare_executor_instance_executor_is_none(self):
+        """
+        BaseTask._prepare_executor_instance() create an instance, set it.
+
+        Task.executor was None: create the executor as well.
+        """
+        self.task.executor = None
+        executor_mocked = self.setup_task_with_mocked_executor()
+
+        # executor_mocked.create() will be called, set up mock to verify
+        executor_instance_mock = MagicMock(spec=InstanceInterface)
+        executor_mocked.return_value.create.return_value = (
+            executor_instance_mock
+        )
+
+        self.task._prepare_executor_instance()
+
+        executor_mocked.assert_called()
+        self.assertIs(self.task.executor_instance, executor_instance_mock)
+        executor_instance_mock.start.assert_called_with()
+
+    def test_prepare_executor_instance(self):
+        """BaseTask._prepare_executor_instance() create an instance, set it."""
+        self.task.executor = MagicMock(spec=ExecutorInterface)
+        executor_instance_mock = MagicMock(spec=InstanceInterface)
+        self.task.executor.create.return_value = executor_instance_mock
+
+        self.task._prepare_executor_instance()
+
+        # In this case, executor_mocked should not be called
+        self.task.executor.assert_not_called()
+
+        self.assertIs(self.task.executor_instance, executor_instance_mock)
+        executor_instance_mock.start.assert_called_with()
+
 
 class TestsTaskConfigError(TestCase):
     """Tests for TaskConfigError."""
@@ -709,14 +785,11 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(self.task, "fetch_input", autospec=True):
-            with mock.patch.object(
-                self.task,
-                "configure_for_execution",
-                autospec=True,
-                side_effect=exc,
-            ):
-                self.assertFalse(self.task._execute())
+        self.patch_fetch_input()
+        configure_for_execution_mocked = self.patch_configure_for_execution()
+        configure_for_execution_mocked.side_effect = exc
+
+        self.assertFalse(self.task._execute())
 
         log = (
             Path(self.task._debug_log_files_directory.name)
@@ -729,6 +802,43 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             # traceback.format_exception(exc) works on Python => 3.10
             traceback_str = "".join(traceback.format_exception(exc))
             self.assertIn(traceback_str, log)
+
+    def patch_fetch_input(self) -> MagicMock:
+        """Patch self.task.fetch_input, return its mock."""
+        patcher = mock.patch.object(self.task, "fetch_input", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def patch_configure_for_execution(self) -> MagicMock:
+        """Patch self.task.configure_for_execution, return its mock."""
+        patcher = mock.patch.object(
+            self.task, "configure_for_execution", autospec=True
+        )
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def test_execute_call_directory_push(self):
+        """_execute(): self.executor is not None: call directory_push()."""
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+
+        fetch_input_mocked = self.patch_fetch_input()
+        fetch_input_mocked.return_value = True
+        self.patch_configure_for_execution()
+
+        with mock.patch.object(
+            self.task, "_cmdline", autospec=True, return_value=["ls"]
+        ):
+            with mock.patch.object(
+                self.task, "upload_artifacts", autospec=True
+            ):
+                self.task._execute()
+
+        download_directory = fetch_input_mocked.call_args[0][0]
+        self.task.executor_instance.directory_push(
+            download_directory, download_directory
+        )
 
     def run_signal_logger(self, task: RunCommandTask, options) -> Optional[int]:
         """Run signal logger in task with options."""
@@ -1051,6 +1161,33 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         script_file.chmod(0o700)
 
         return script_file
+
+    def test_run_cmd_uses_executor(self):
+        """_run_cmd() uses executor_instance to run the command."""
+        cmd = ["echo", "test"]
+        temp_directory = self.create_temporary_directory()
+        expected_returncode = 5
+
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = (
+            expected_returncode
+        )
+
+        with self.create_temporary_file().open(
+            "wb"
+        ) as cmd_log, self.create_temporary_file().open("wb") as out_file:
+            actual_returncode = self.task._run_cmd(
+                cmd, temp_directory, cmd_log=cmd_log, out_file=out_file
+            )
+
+            self.task.executor_instance.run.assert_called_with(
+                cmd,
+                cwd=temp_directory,
+                stderr=cmd_log.fileno(),
+                stdout=out_file.fileno(),
+            )
+
+            self.assertEqual(actual_returncode, expected_returncode)
 
     def test_run_cmd_large_stdout_stderr(self):
         """

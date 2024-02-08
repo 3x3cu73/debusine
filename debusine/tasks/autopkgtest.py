@@ -288,6 +288,12 @@ class Autopkgtest(RunCommandTask):
 
         Use configuration of self.data.
         """
+        if not self.executor:
+            raise AssertionError(
+                "self.executor not set - self._prepare_for_execution() "
+                "must be called before _cmdline()"
+            )
+
         cmd = [
             "autopkgtest",
             "--apt-upgrade",
@@ -323,7 +329,7 @@ class Autopkgtest(RunCommandTask):
         cmd.extend(map(str, self._autopkgtest_targets))
 
         cmd.append("--")
-        cmd.append(self.executor.backend_name)
+        cmd.append(self.backend)
         cmd.extend(self.executor.autopkgtest_virt_args())
 
         return cmd
@@ -391,6 +397,12 @@ class Autopkgtest(RunCommandTask):
         """Upload AutopkgtestArtifact with the files, data and relationships."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")
+
+        if not self.executor:
+            raise AssertionError(
+                "self.executor not set - self._prepare_for_execution() "
+                "must be called before upload_artifacts()"
+            )
 
         autopkgtest_artifact = AutopkgtestArtifact.create(
             execute_directory / self.ARTIFACT_DIR
