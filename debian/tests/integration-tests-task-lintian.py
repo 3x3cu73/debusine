@@ -54,6 +54,8 @@ class IntegrationTaskLintianTests(
             f'{Configuration.BASE_URL}) before the integration tests are ran',
         )
 
+        self._environment_id = self.find_system_image(suite="bookworm")
+
     def test_lintian_input_source_artifact(self):
         """Create lintian job: input is "hello" source package."""
         source_artifact_id = self.create_artifact_source("hello")
@@ -64,6 +66,7 @@ class IntegrationTaskLintianTests(
             input:
               source_artifact_id: {source_artifact_id}
               binary_artifacts_ids: [{upload_artifact_id}]
+            environment_id: {self._environment_id}
             '''
         )
 

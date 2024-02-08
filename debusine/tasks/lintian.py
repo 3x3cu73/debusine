@@ -10,7 +10,6 @@
 """Task to use lintian in debusine."""
 import json
 import re
-import subprocess
 from enum import Enum, auto
 from pathlib import Path
 from typing import Any, Optional
@@ -67,6 +66,13 @@ class Lintian(RunCommandTask):
                 },
                 "additionalProperties": False,
             },
+            "backend": {
+                "type": "string",
+                "enum": ["auto", "unshare"],
+            },
+            "environment_id": {
+                "type": "integer",
+            },
             "target_distribution": {
                 "type": "string",
             },
@@ -98,7 +104,7 @@ class Lintian(RunCommandTask):
                 "higher, the task will return 'failure' instead of 'success'",
             },
         },
-        "required": ["input"],
+        "required": ["input", "environment_id"],
         "additionalProperties": False,
     }
 
@@ -155,6 +161,7 @@ class Lintian(RunCommandTask):
         # Handle default values
         self.data.setdefault("fail_on_severity", "none")
         self.data.setdefault("target_distribution", "debian:unstable")
+        self.data.setdefault("backend", "auto")
 
         self.data.setdefault("output", {})
         self.data["output"].setdefault("source_analysis", True)
@@ -443,23 +450,6 @@ class Lintian(RunCommandTask):
 
         return True
 
-    def analyze_worker(self):
-        """Report metadata for this task on this worker."""
-        metadata = super().analyze_worker()
-
-        available_key = self.prefix_with_task_name("available")
-        metadata[available_key] = utils.is_command_available("lintian")
-
-        return metadata
-
-    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:  # noqa: U100
-        """Check the specified worker can run the requested task."""
-        # TODO: which workers can run it? Check chroots with schroot --list?
-        # Last discussed (IIRC): use the sbuild chroots for
-        # testing/unstable/stable?
-        available_key = self.prefix_with_task_name("available")
-        return worker_metadata.get(available_key, False)
-
     def configure_for_execution(self, download_directory: Path) -> bool:
         """
         Find a .dsc, .deb and .udeb files in download_directory.
@@ -471,6 +461,20 @@ class Lintian(RunCommandTask):
         :param download_directory: where to search the files
         :return: True if valid files were found
         """
+        self._prepare_executor_instance()
+
+        if self.executor_instance is None:
+            raise AssertionError("self.executor_instance cannot be None")
+
+        self.executor_instance.run(
+            ["apt-get", "update"], run_as_root=True, check=True
+        )
+        self.executor_instance.run(
+            ["apt-get", "--yes", "install", "lintian"],
+            run_as_root=True,
+            check=True,
+        )
+
         if min_lintian_version := self.data.get("min_lintian_version"):
             worker_lintian_version = self._get_lintian_version()
             if (
@@ -518,8 +522,8 @@ class Lintian(RunCommandTask):
                 ],
             )
             return False
-        else:
-            return True
+
+        return True
 
     def execution_consistency_errors(
         self, build_directory: Path  # noqa: U100
@@ -649,12 +653,19 @@ class Lintian(RunCommandTask):
         if self._lintian_version is not None:
             return self._lintian_version
 
-        out = subprocess.check_output(
+        if not self.executor_instance:
+            raise AssertionError(
+                "Task.executor_instance must be set before calling "
+                "_get_lintian_version()"
+            )
+
+        out = self.executor_instance.run(
             ["lintian", "--version"],
             encoding="utf-8",
             errors="ignore",
             text=True,
-        )
+            check=True,
+        ).stdout
 
         m = re.match("Lintian v(.*)", out)
         if m is None:

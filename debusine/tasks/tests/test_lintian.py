@@ -13,6 +13,7 @@ import itertools
 import json
 import textwrap
 from pathlib import Path
+from subprocess import CompletedProcess
 from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
@@ -32,6 +33,11 @@ from debusine.client.models import (
     StrMaxLength255,
 )
 from debusine.tasks import TaskConfigError
+from debusine.tasks.executors import (
+    ExecutorInterface,
+    InstanceInterface,
+    UnshareInstance,
+)
 from debusine.tasks.lintian import (
     Lintian,
     LintianVersionParseError,
@@ -48,6 +54,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         "input": {
             "source_artifact_id": 5,
         },
+        "environment_id": 42,
     }
 
     def setUp(self):
@@ -616,6 +623,16 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             },
         )
 
+    def test_configure_without_backend(self):
+        """Configuration does not include "backend". Check default is "auto"."""
+        self.configure_task()
+        self.assertEqual(self.task.data["backend"], "auto")
+
+    def test_configure_include_backend_unshare(self):
+        """Configuration with backend unshare is valid."""
+        self.configure_task(override={"backend": "unshare"})
+        self.assertEqual(self.task.data["backend"], "unshare")
+
     def test_configure_without_any_input(self):
         """Configuration invalid: needs a source."""
         with self.assertRaises(TaskConfigError):
@@ -679,25 +696,20 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.task._lintian_targets = [self.create_temporary_file()]
         self.assertIn(f"--suppress-tags={','.join(tags)}", self.task._cmdline())
 
-    def test_analyze_worker(self):
-        """Test the analyze_worker() method."""
-        self.mock_is_command_available({"lintian": True})
-        metadata = self.task.analyze_worker()
-        self.assertEqual(metadata["lintian:available"], True)
+    def patch_prepare_executor_instance(self) -> MagicMock:
+        """Patch self.task._prepare_executor_instance(), return its mock."""
+        patcher = mock.patch.object(
+            self.task, "_prepare_executor_instance", autospec=True
+        )
+        mocked = patcher.start()
 
-    def test_analyze_worker_lintian_not_available(self):
-        """analyze_worker() handles lintian not being available."""
-        self.mock_is_command_available({"lintian": False})
-        metadata = self.task.analyze_worker()
-        self.assertEqual(metadata["lintian:available"], False)
+        def mock_executor_executor_instance():
+            self.task.executor = MagicMock(spec=ExecutorInterface)
+            self.task.executor_instance = MagicMock(spec=UnshareInstance)
 
-    def test_can_run_on(self):
-        """can_run_on returns True if lintian is available."""
-        self.assertTrue(self.task.can_run_on({"lintian:available": True}))
-
-    def test_can_run_on_missing_tool(self):
-        """can_run_on returns False if lintian is not available."""
-        self.assertFalse(self.task.can_run_on({"lintian:available": False}))
+        mocked.side_effect = mock_executor_executor_instance
+        self.addCleanup(patcher.stop)
+        return mocked
 
     def test_configure_for_execution_set_lintian_target(self):
         """One .dsc file: self.task._lintian_targets set to it."""
@@ -708,7 +720,24 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.patch_extract_package_name_type().return_value = None, None
 
+        prepare_executor_instance_mocked = (
+            self.patch_prepare_executor_instance()
+        )
+
         self.assertTrue(self.task.configure_for_execution(directory))
+
+        prepare_executor_instance_mocked.assert_called_with()
+
+        self.task.executor_instance.assert_has_calls(
+            [
+                call.run(["apt-get", "update"], run_as_root=True, check=True),
+                call.run(
+                    ["apt-get", "--yes", "install", "lintian"],
+                    run_as_root=True,
+                    check=True,
+                ),
+            ]
+        )
 
         self.assertEqual(self.task._lintian_targets, [dsc])
 
@@ -717,6 +746,8 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         download_directory = self.create_temporary_directory()
 
         ignored_file = "test.txt"
+
+        self.patch_prepare_executor_instance()
 
         (download_directory / ignored_file).write_text("ignored content")
 
@@ -751,6 +782,8 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         file2 = self.create_temporary_file(suffix=".udeb", directory=directory)
 
         self.patch_extract_package_name_type().return_value = None, None
+
+        self.patch_prepare_executor_instance()
 
         success = self.task.configure_for_execution(directory)
 
@@ -794,6 +827,8 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             lambda file: filename_to_package_name_type.get(file.name)
         )
         self.addCleanup(extract_package_name_type_patcher.stop)
+
+        self.patch_prepare_executor_instance()
 
         self.task.configure_for_execution(directory)
 
@@ -841,11 +876,15 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.configure_task(override={"min_lintian_version": min_version})
 
+        self.patch_prepare_executor_instance()
+
         self.assertTrue(self.task.configure_for_execution(directory))
 
     def test_configure_for_execution_invalid_lintian_version(self):
         """Lintian.configure_for_execution() return False: non-valid lintian."""
         directory = self.create_temporary_directory()
+
+        self.patch_prepare_executor_instance()
 
         self.create_temporary_file(suffix=".deb", directory=directory)
 
@@ -875,12 +914,12 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         """Assert no additional properties in task_data input."""
         with self.assertRaises(TaskConfigError) as exc:
             self.configure_task(
-                task_data={
+                override={
                     "input": {
                         "source_artifact_id": 5,
                         "binary_artifacts_ids": [],
                         "some_additional_property": 87,
-                    }
+                    },
                 }
             )
 
@@ -994,6 +1033,21 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         debusine_mock.upload_artifact.assert_has_calls(upload_artifact_calls)
         debusine_mock.relation_create.assert_has_calls(relation_create_calls)
 
+    def test_get_lintian_version_raise_assertion(self):
+        """
+        _get_lintian_version() raise AssertionError.
+
+        self.task.executor_instance is None.
+        """
+        self._get_lintian_version_patcher.stop()
+        msg = (
+            r"^Task\.executor_instance must be set before "
+            r"calling _get_lintian_version\(\)$"
+        )
+        self.assertRaisesRegex(
+            AssertionError, msg, self.task._get_lintian_version
+        )
+
     def test_get_lintian_version(self):
         """
         _get_lintian_version() return the correct Lintian version.
@@ -1001,24 +1055,45 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         It also set self.task._lintian_version and use it if called again.
         """
         self._get_lintian_version_patcher.stop()
-        patcher = mock.patch("debusine.tasks.lintian.subprocess.check_output")
-        mocked = patcher.start()
         version = "2.22.33"
-        mocked.return_value = f"Lintian v{version}"
-        self.addCleanup(patcher.stop)
+
+        self.task.executor_instance = mock.Mock(spec=InstanceInterface)
+
+        run_result = mock.Mock(spec=CompletedProcess)
+        run_result.stdout = f"Lintian v{version}"
+
+        self.task.executor_instance.run.return_value = run_result
+
         self.assertEqual(self.task._get_lintian_version(), version)
         self.assertEqual(self.task._lintian_version, version)
 
+        self.task.executor_instance.run.assert_called_with(
+            ["lintian", "--version"],
+            encoding="utf-8",
+            errors="ignore",
+            text=True,
+            check=True,
+        )
+
+    def test_get_lintian_version_cached(self):
+        """_get_lintian_version() return cached Task._lintian_version."""
+        self._get_lintian_version_patcher.stop()
+
+        version = "1.0.0"
+        self.task._lintian_version = version
+        self._get_lintian_version_patcher.stop()
         self.assertEqual(self.task._get_lintian_version(), version)
-        self.assertEqual(mocked.call_count, 1)
 
     def test_get_lintian_version_odd_output(self):
         """_get_lintian_version() raises an exception on a parsing error."""
         self._get_lintian_version_patcher.stop()
-        patcher = mock.patch("debusine.tasks.lintian.subprocess.check_output")
-        mocked = patcher.start()
-        mocked.return_value = "nonsense"
-        self.addCleanup(patcher.stop)
+
+        self.task.executor_instance = mock.Mock(spec=InstanceInterface)
+
+        run_result = mock.Mock(spec=CompletedProcess)
+        run_result.stdout = "nonsense"
+
+        self.task.executor_instance.run.return_value = run_result
 
         self.assertRaisesRegex(
             LintianVersionParseError,

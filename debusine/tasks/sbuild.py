@@ -28,7 +28,6 @@ from debusine.artifacts import (
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import RunCommandTask, TaskConfigError
-from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
 
@@ -98,8 +97,6 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
 
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Optional[Path] = None
-
-        self.executor: Optional[ExecutorInterface] = None
 
     @property
     def chroot_name(self) -> str:

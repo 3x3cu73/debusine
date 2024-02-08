@@ -8,14 +8,55 @@
 # contained in the LICENSE file.
 
 """Unit tests for the Executor basic interface."""
-
+from pathlib import Path, PurePath
+from subprocess import CompletedProcess
+from typing import Any, AnyStr, Literal, Union
 from unittest import TestCase
 
 from debusine.tasks.executors.base import (
+    InstanceInterface,
     _backends,
     analyze_worker_all_executors,
 )
 from debusine.test import TestHelpersMixin
+
+
+class TestInstance(InstanceInterface):
+    """Instance used for testing."""
+
+    def start(self):
+        """Not implemented."""
+        raise NotImplementedError()
+
+    def stop(self):
+        """Not implemented."""
+        raise NotImplementedError()
+
+    def file_push(self, source: Path, target: PurePath) -> None:
+        """Not implemented."""
+        raise NotImplementedError()
+
+    def file_pull(self, source: PurePath, target: Path) -> None:
+        """Not implemented."""
+        raise NotImplementedError()
+
+    def run(
+        self,
+        args: list[str],
+        text: Union[Literal[True], Literal[False], None] = None,
+        run_as_root: bool = False,
+        **kwargs: Any
+    ) -> CompletedProcess[AnyStr]:
+        """Not implemented."""
+        raise NotImplementedError()
+
+    def reboot(self):
+        """Not implemented."""
+        raise NotImplementedError()
+
+    def directory_push(self, source: Path, target: PurePath) -> None:
+        """No implemented."""
+        raise NotImplementedError()
 
 
 class ExecutorTests(TestHelpersMixin, TestCase):

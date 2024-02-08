@@ -33,10 +33,12 @@ mkdir /lib/systemd/system/debusine-worker.service.d/
 systemctl daemon-reload
 systemctl restart debusine-worker
 
-# The autopkgtest and sbuild tests depend on the mmdebstrap tests having run
-# first (see find_system_image).
+# The autopkgtest, sbuild and lintian  tests depend on the mmdebstrap tests
+# having run first (see find_system_image).
 debian/tests/integration-tests-task-mmdebstrap.py -v
 
 debian/tests/integration-tests-task-autopkgtest.py -v
 
 debian/tests/integration-tests-task-sbuild.py -v
+
+debian/tests/integration-tests-task-lintian.py -v

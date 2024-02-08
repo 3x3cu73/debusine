@@ -14,9 +14,10 @@ import shlex
 import textwrap
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import call, create_autospec
+from unittest.mock import MagicMock, call, create_autospec
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
+from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import Autopkgtest
@@ -411,6 +412,14 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
                 }
             )
         )
+
+    def test_cmdline_executor_not_set(self):
+        """Raise AssertionError: self.executor is not set."""
+        msg = (
+            r"^self\.executor not set - self\._prepare_for_execution\(\) "
+            r"must be called before _cmdline\(\)$"
+        )
+        self.assertRaisesRegex(AssertionError, msg, self.task._cmdline)
 
     def test_cmdline_minimum_options(self):
         """Command line has the minimum options."""
@@ -814,6 +823,22 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         self.assertRaisesRegex(
             AssertionError,
             r"^self\.debusine not set",
+            self.task.upload_artifacts,
+            self.create_temporary_directory(),
+            execution_success=True,
+        )
+
+    def test_upload_artifacts_without_executor(self):
+        """upload_artifacts() asserts that self.executor is set."""
+        self.task.debusine = MagicMock(spec=Debusine)
+
+        msg = (
+            r"^self\.executor not set - self\._prepare_for_execution\(\) "
+            r"must be called before upload_artifacts\(\)$"
+        )
+        self.assertRaisesRegex(
+            AssertionError,
+            msg,
             self.task.upload_artifacts,
             self.create_temporary_directory(),
             execution_success=True,

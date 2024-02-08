@@ -166,6 +166,8 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         """start() uncompress the image."""
         _, run_unshare_command_mocked = self.patch_run_unshare_command()
 
+        self.instance._image = MagicMock(spec=Path)
+
         self.instance.start()
 
         self.assertEqual(
@@ -173,6 +175,10 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         )
 
         root = str(self.instance._root)
+
+        image_file_open_context = self.instance._image.open(
+            "rb"
+        ).__enter__.return_value
 
         expected_calls = [
             call(["--map-root-user", "chown", "1:1", root]),
@@ -186,9 +192,10 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                     "--xz",
                     "-x",
                 ],
-                stdin_path=self.instance._image,
+                stdin=image_file_open_context,
             ),
         ]
+
         run_unshare_command_mocked.assert_has_calls(expected_calls)
 
     def test_start_raise_instance_running(self):
@@ -233,15 +240,93 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(InstanceNotRunning, msg):
             self.instance.reboot()
 
+    def test_mkdir_exists(self):
+        """_mkdir() raise FileExistsError."""
+        self.instance.start()
+
+        target = PurePath("/some/directory")
+
+        (self.instance._root / target.relative_to("/")).mkdir(parents=True)
+
+        msg = rf'^Cannot create directory: "{target}" already exists$'
+        self.assertRaisesRegex(
+            FileExistsError, msg, self.instance._mkdir, target
+        )
+
+    def test_mkdir(self):
+        """_mkdir() use run() as expected."""
+        self.instance.start()
+
+        uid = 0
+        gid = 101
+
+        target = PurePath("/etc/dir1/dir2/dir3/dir4")
+
+        # the first directory that exist is /etc/dir1
+        # It will do:
+        # mkdir --parents /etc/dir1/dir2/dir3
+        # chown -R uid:gid /etc/dir1/dir2 with "uid:gid" of "/etc/dir1"
+
+        inner_uid_gid_side_effects = [
+            FileNotFoundError,  # /etc/dir1/dir2/dir3
+            FileNotFoundError,  # /etc/dir1/dir2
+            (uid, gid),  # /etc/dir1
+        ]
+
+        with mock.patch.object(
+            self.instance,
+            "_inner_uid_gid",
+            side_effect=inner_uid_gid_side_effects,
+        ) as inner_uid_gid_mocked:
+            with mock.patch.object(self.instance, "run") as run_mocked:
+                self.instance._mkdir(target)
+
+        run_expected_calls = [
+            call(["mkdir", "--parents", str(target)], run_as_root=True),
+            # /etc/dir1 is the first new subdirectory (based on the result
+            # of the mocked calls _inner_uid_gid().
+            call(
+                [
+                    "chown",
+                    "-R",
+                    f"{uid}:{gid}",
+                    f"{self.instance._root}/etc/dir1",
+                ],
+                run_as_root=True,
+            ),
+        ]
+        run_mocked.assert_has_calls(run_expected_calls)
+
+        inner_uid_gid_expected_calls = [
+            call(Path(f"{self.instance._root}/etc/dir1/dir2/dir3")),
+            call(Path(f"{self.instance._root}/etc/dir1/dir2")),
+            call(Path(f"{self.instance._root}/etc/dir1")),
+        ]
+        inner_uid_gid_mocked.assert_has_calls(inner_uid_gid_expected_calls)
+
+    def test_inner_uid_gid_raise_file_not_found_error(self):
+        """_inner_uid_gid() raise FileNotFoundError: run_unshare returned 1."""
+        self.instance.start()
+        target = PurePath("/etc/some-file")
+
+        self.run_unshare_command_mocked.return_value = CompletedProcess(
+            args=[], returncode=1
+        )
+
+        msg = fr'^File "{target}" does not exist in unshare chroot$'
+        self.assertRaisesRegex(
+            FileNotFoundError, msg, self.instance._inner_uid_gid, target
+        )
+
     def test_file_push(self):
         """file_push() call _run_unshare_command."""
         self.instance.start()
-        source = self.create_temporary_file()
 
-        uid = str(0)
-        gid = str(101)
+        uid = 0
+        gid = 101
+
         self.run_unshare_command_mocked.side_effect = [
-            CompletedProcess(stdout=f"{uid}:{gid}", args=[], returncode=0),
+            CompletedProcess(args=[], stdout=f"{uid}:{gid}", returncode=0),
             CompletedProcess(args=[], returncode=0),
         ]
 
@@ -251,6 +336,9 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
 
         inner_parent_directory = inner_file.parent
         inner_parent_directory.mkdir(parents=True)
+
+        source = MagicMock(spec=Path)
+        source_open_context = source.open("rb").__enter__.return_value
 
         self.instance.file_push(source, target)
 
@@ -263,7 +351,7 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         ]
 
         self.run_unshare_command_mocked.assert_called_with(
-            expected_args, stdin_path=source, check=True
+            expected_args, stdin=source_open_context, check=True
         )
 
     def test_file_pull(self):
@@ -288,25 +376,100 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
             check=True,
         )
 
+    def test_directory_push(self):
+        """directory_push create the directories and copies the files."""
+        self.instance.start()
+
+        source_directory = self.create_temporary_directory()
+        (sub_directory := source_directory / "sub-directory").mkdir()
+        (sub_directory / "sub-sub-directory").mkdir()
+
+        (file1 := source_directory / "file1.txt").touch()
+        (file2 := sub_directory / "file2.txt").touch()
+
+        target = PurePath("/somewhere")
+
+        with mock.patch.object(
+            self.instance, "_mkdir", autospec=True
+        ) as mkdir_mocked, mock.patch.object(
+            self.instance, "file_push", autospec=True
+        ) as file_push_mocked:
+            self.instance.directory_push(source_directory, target)
+
+            file_push_mocked.assert_has_calls(
+                [
+                    call(
+                        file1,
+                        PurePath("/somewhere/file1.txt"),
+                    ),
+                    call(
+                        file2,
+                        PurePath("/somewhere/sub-directory/file2.txt"),
+                    ),
+                ]
+            )
+
+        mkdir_mocked.assert_has_calls(
+            [
+                call(PurePath("/somewhere")),
+                call(PurePath("/somewhere/sub-directory")),
+                call(PurePath("/somewhere/sub-directory/sub-sub-directory")),
+            ]
+        )
+        file_push_mocked.assert_has_calls(
+            [
+                call(
+                    Path(source_directory / "file1.txt"),
+                    PurePath("/somewhere/file1.txt"),
+                ),
+                call(
+                    Path(source_directory / "sub-directory/file2.txt"),
+                    PurePath("/somewhere/sub-directory/file2.txt"),
+                ),
+            ]
+        )
+
     def test_run(self):
         """run(): call _run_unshare_command and return its return value."""
         self.instance.start()
         cmd = ["lintian", "--info"]
         actual = self.instance.run(cmd)
         root = shlex.quote(str(self.instance._root))
-        self.run_unshare_command_mocked.assert_called_with(
+        self.run_unshare_command_mocked.assert_has_calls(
             [
-                "--setuid=0",
-                "--setgid=0",
-                "--kill-child",
-                "--pid",
-                "--mount",
-                f"--mount-proc={self.instance._root}/proc",
-                "sh",
-                "-c",
-                f"mount --rbind /dev {root}/dev && "
-                f"exec /usr/sbin/chroot {root} {' '.join(cmd)}",
-            ]
+                call(
+                    [
+                        "--setuid=0",
+                        "--setgid=0",
+                        "--kill-child",
+                        "--pid",
+                        "--mount",
+                        f"--mount-proc={self.instance._root}/proc",
+                        "sh",
+                        "-c",
+                        f"mount --rbind /dev {root}/dev && "
+                        f"exec /usr/sbin/chroot {root} sh -c "
+                        "'id _debusine || /usr/sbin/useradd _debusine'",
+                    ],
+                    text=None,
+                ),
+                call(
+                    [
+                        "--setuid=0",
+                        "--setgid=0",
+                        "--kill-child",
+                        "--pid",
+                        "--mount",
+                        f"--mount-proc={self.instance._root}/proc",
+                        "sh",
+                        "-c",
+                        f"mount --rbind /dev {root}/dev && "
+                        f"exec /usr/sbin/chroot {root} "
+                        f"/usr/sbin/runuser -u _debusine -- {' '.join(cmd)}",
+                    ],
+                    text=None,
+                ),
+            ],
         )
 
         self.assertEqual(actual, self.run_unshare_command_mocked.return_value)
@@ -340,17 +503,31 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         self.assertEqual(completed.stdout, output)
         self.assertEqual(completed.returncode, 0)
 
-    def test_run_unshare_command_with_stdin(self):
-        """run_unshare_command() runs a command passing a file to stdin."""
+    def test_run_unshare_command_with_stderr_stdout(self):
+        """run_unshare_command() runs a command with stderr and stdout."""
         self.run_unshare_command_patcher.stop()
-        contents = b"testing stdin"
-        file = self.create_temporary_file(contents=contents)
 
-        self.patch_unshare_command_args("cat", [])
+        self.patch_unshare_command_args("sh", ["-c"])
 
-        completed = UnshareInstance._run_unshare_command([], stdin_path=file)
+        stderr_contents = "hello stderr"
+        stdout_contents = "hello stdout"
 
-        self.assertEqual(completed.stdout, contents)
+        stderr_file_path = self.create_temporary_file()
+        stdout_file_path = self.create_temporary_file()
+
+        with stderr_file_path.open("wb") as stderr_file:
+            with stdout_file_path.open("wb") as stdout_file:
+                UnshareInstance._run_unshare_command(
+                    [
+                        f"printf %s '{stderr_contents}' 1>&2; "
+                        f"printf %s '{stdout_contents}'",
+                    ],
+                    stderr=stderr_file.fileno(),
+                    stdout=stdout_file.fileno(),
+                )
+
+        self.assertEqual(stderr_file_path.read_text(), stderr_contents)
+        self.assertEqual(stdout_file_path.read_text(), stdout_contents)
 
     def test_root(self):
         """_root property returns self._extracted / root."""

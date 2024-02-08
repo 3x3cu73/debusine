@@ -53,7 +53,11 @@ from debusine import utils
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
-from debusine.tasks.executors import executor
+from debusine.tasks.executors import (
+    ExecutorInterface,
+    InstanceInterface,
+    executor,
+)
 
 
 class TaskConfigError(Exception):
@@ -197,6 +201,9 @@ class BaseTask:
         self._source_artifacts_ids: list[int] = []
 
         self.debusine: Optional[Debusine] = None
+
+        self.executor: Optional[ExecutorInterface] = None
+        self.executor_instance: Optional[InstanceInterface] = None
 
         self._debug_log_files_directory: Optional[
             tempfile.TemporaryDirectory[str]
@@ -516,10 +523,32 @@ class BaseTask:
             return None
 
     def _prepare_executor(self):
+        """
+        Prepare the executor.
+
+        * Set self.executor to the new executor with self.backend and
+          self.data["environment_id"]
+        * Download the image
+        """
         self.executor = executor(
             self.debusine, self.backend, self.data["environment_id"]
         )
         self.executor.download_image()
+
+    def _prepare_executor_instance(self):
+        """
+        Create and start an executor instance.
+
+        If self.executor is None: call self._prepare_executor()
+
+        Set self.executor_instance to the new executor instance, starts
+        the instance.
+        """
+        if self.executor is None:
+            self._prepare_executor()
+
+        self.executor_instance = self.executor.create()
+        self.executor_instance.start()
 
     @property
     def backend(self) -> str:
@@ -622,6 +651,11 @@ class RunCommandTask(BaseTask):
                     "configure_for_execution.log", log_message
                 )
                 return False
+
+            if self.executor_instance:
+                self.executor_instance.directory_push(
+                    download_directory, download_directory
+                )
 
             cmd = self._cmdline()
             self.logger.info("Executing: %s", " ".join(cmd))
@@ -822,13 +856,17 @@ class RunCommandTask(BaseTask):
         cmd_log.flush()
         out_file.flush()
 
-        p = subprocess.Popen(
-            cmd,
-            start_new_session=True,
-            cwd=working_directory,
-            stderr=cmd_log.fileno(),
-            stdout=out_file.fileno(),
-        )
+        run_kwargs: dict[str, Any] = {
+            "cwd": working_directory,
+            "stderr": cmd_log.fileno(),
+            "stdout": out_file.fileno(),
+        }
+
+        if self.executor_instance:
+            return self.executor_instance.run(cmd, **run_kwargs).returncode
+
+        p = subprocess.Popen(cmd, start_new_session=True, **run_kwargs)
+
         process_group = os.getpgid(p.pid)
 
         while True:
