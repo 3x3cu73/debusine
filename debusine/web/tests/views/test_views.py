@@ -384,11 +384,11 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         file_in_artifact = self.artifact.fileinartifact_set.all().first()
 
         sub_tests = [
-            ("build.changes", "text/plain"),
-            ("file.log", "text/plain"),
-            ("hello.build", "text/plain"),
-            ("hello.buildinfo", "text/plain"),
-            ("file.sources", "text/plain"),
+            ("build.changes", "text/plain; charset=utf-8"),
+            ("file.log", "text/plain; charset=utf-8"),
+            ("hello.build", "text/plain; charset=utf-8"),
+            ("hello.buildinfo", "text/plain; charset=utf-8"),
+            ("file.sources", "text/plain; charset=utf-8"),
             ("readme.md", "text/markdown"),
             ("a.out", "application/octet-stream"),
         ]

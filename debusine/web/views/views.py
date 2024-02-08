@@ -314,7 +314,7 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
             ".changes",
             ".sources",
         ):
-            response["Content-Type"] = "text/plain"
+            response["Content-Type"] = "text/plain; charset=utf-8"
 
     def get_queryset(self) -> list[dict]:
         """Return list containing only files/dirs for self._subdirectory."""
