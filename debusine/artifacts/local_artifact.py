@@ -639,3 +639,18 @@ class DebianSystemTarballArtifact(LocalArtifact):
             raise ValueError(f"Invalid file name: '{name}'. Expected .tar.xz")
 
         return files
+
+
+class BlhcArtifact(LocalArtifact):
+    """BlhcArtifact: encapsulate result of the blhc run."""
+
+    _category = "debian:blhc"
+
+    @classmethod
+    def create(cls, blhc_output: Path) -> "BlhcArtifact":
+        """Return a BlhcArtifact with the files set."""
+        artifact = super()._create()
+
+        artifact.add_local_file(blhc_output, override_name="blhc.txt")
+
+        return artifact

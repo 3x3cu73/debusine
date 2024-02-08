@@ -548,8 +548,8 @@ class RunCommandTask(BaseTask):
 
     * ``check_directory_for_consistency_errors(self, build_directory: Path)
       -> list[str]`` (defaults return an empty list: no-errors)
-    * ``task_succeeded(self, execute_directory: Path) -> bool`` (defaults to
-      True)
+    * ``task_succeeded(self, returncode: Optional[int], execute_directory: Path)
+      -> bool`` (defaults to True)
 
     Use ``self.append_to_log_file()`` / ``self.open_debug_log_file()`` to
     provide information for the user (it will be available to the user as an
@@ -641,7 +641,9 @@ class RunCommandTask(BaseTask):
                 self.append_to_log_file("consistency.log", sorted(errors))
                 return False
 
-            execution_succeeded = self.task_succeeded(execute_directory)
+            execution_succeeded = self.task_succeeded(
+                returncode, execute_directory
+            )
 
             self.upload_artifacts(
                 execute_directory, execution_success=execution_succeeded
@@ -649,12 +651,17 @@ class RunCommandTask(BaseTask):
 
             return execution_succeeded
 
-    def task_succeeded(self, execute_directory: Path) -> bool:  # noqa: U100
+    def task_succeeded(
+        self,  # noqa: U100
+        returncode: Optional[int],  # noqa: U100
+        execute_directory: Path,  # noqa: U100
+    ) -> bool:
         """
         Sub-tasks can evaluate if the task was a success or failure.
 
         By default, return True (success). Sub-classes can re-implement it.
 
+        :param returncode: return code of the command, or None if aborted
         :param execute_directory: directory with the output of the task
         :return: True (if success) or False (if failure).
         """

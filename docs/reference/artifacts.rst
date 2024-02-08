@@ -242,3 +242,16 @@ Category ``debusine:work-request-debug-logs``
 
   * relates-to: the corresponding ``debian:source-package`` (if built from a
     source package)
+
+.. _artifact-blhc:
+
+Category ``debian:blhc``
+========================
+
+* Files:
+
+  * One blhc output file for the corresponding input build log.
+
+* Relationships:
+
+  * relates-to: the corresponding ``debian:package-build-log`` input artifact.

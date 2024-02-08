@@ -422,7 +422,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
 
         self.configure_task(override={"fail_on_severity": "warning"})
-        self.assertTrue(self.task.task_succeeded(directory))
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_task_succeed_severity_less_than_fail_on_return_true(self):
         """task_succeeded() severity < than fail_on_severity: return True."""
@@ -437,7 +437,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
         self.configure_task(override={"fail_on_severity": "error"})
 
-        self.assertTrue(self.task.task_succeeded(directory))
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_severity_equal_as_fail_on_return_false(self):
         """task_succeeded() severity == fail_on_severity: return False."""
@@ -456,7 +456,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
             "cynthiune.app"
         }
 
-        self.assertFalse(self.task.task_succeeded(directory))
+        self.assertFalse(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_fail_on_none(self):
         """task_succeeded() fail_on_severity == "none": return True."""
@@ -473,7 +473,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         }
 
         # Succeeded (fail_on_severity: none)
-        self.assertTrue(self.task.task_succeeded(directory))
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     @staticmethod
     def get_analysis_no_tags() -> dict[str, Any]:

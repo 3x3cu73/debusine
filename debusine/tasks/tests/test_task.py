@@ -670,7 +670,7 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def test_task_succeeded(self):
         """task_succeeded() in the Mixin return True by default."""
         directory = self.create_temporary_directory()
-        self.assertTrue(self.task.task_succeeded(directory))
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_check_directory_for_consistency(self):
         """Default implementation return an empty list."""

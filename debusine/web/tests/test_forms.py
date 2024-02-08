@@ -469,6 +469,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
             [
                 "debian:autopkgtest",
                 "debian:binary-packages",
+                "debian:blhc",
                 "debian:lintian",
                 "debian:package-build-log",
                 "debian:source-package",

@@ -11,6 +11,7 @@
 from debusine.artifacts.local_artifact import (  # noqa: F401
     AutopkgtestArtifact,
     BinaryPackages,
+    BlhcArtifact,
     DebianSystemTarballArtifact,
     LintianArtifact,
     LocalArtifact,

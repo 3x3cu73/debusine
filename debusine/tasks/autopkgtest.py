@@ -361,7 +361,9 @@ class Autopkgtest(RunCommandTask):
 
         return True
 
-    def task_succeeded(self, execute_directory: Path) -> bool:
+    def task_succeeded(
+        self, returncode: Optional[int], execute_directory: Path  # noqa: U100
+    ) -> bool:
         """
         Parse the summary file and return success.
 

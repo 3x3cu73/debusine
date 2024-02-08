@@ -154,6 +154,7 @@ autopkgtest:
       - SALSA_CI_AUTOPKGTEST_ARGS:
           - "--test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server"
           - "--test-name=integration-tests-generic"
+          - "--test-name=integration-tests-task-blhc"
           - "--test-name=integration-tests-task-lintian"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild"
 
@@ -167,6 +168,7 @@ autopkgtest-bullseye:
           - "--setup-commands=ci/pin-django-from-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server"
           # skip integration tests that require unshare
           - "--setup-commands=ci/pin-django-from-backports.sh --test-name=integration-tests-generic"
+          - "--setup-commands=ci/pin-django-from-backports.sh --test-name=integration-tests-task-blhc"
           - "--setup-commands=ci/pin-django-from-backports.sh --test-name=integration-tests-task-lintian"
   allow_failure: true
 
@@ -179,6 +181,7 @@ autopkgtest-trixie:
       - SALSA_CI_AUTOPKGTEST_ARGS:
           - "--test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server"
           - "--test-name=integration-tests-generic"
+          - "--test-name=integration-tests-task-blhc"
           - "--test-name=integration-tests-task-lintian"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild"
   allow_failure: true
