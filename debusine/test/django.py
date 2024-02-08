@@ -129,7 +129,7 @@ class _DatabaseHelpersMixin:
         :param files_size: size of the test data
         :param category: this artifact's category (see :ref:`artifacts`)
         :param data: key-value data for this artifact (see :ref:`artifacts`)
-        :param expire_at: set expire_at field
+        :param expiration_delay: set expiration_delay field (in days)
         :param work_request: work request that created this artifact
         :param created_by: set Artifact.created_by to it
         :param create_files: create a file and add it into the LocalFileStore
