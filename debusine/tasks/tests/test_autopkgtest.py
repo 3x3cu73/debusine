@@ -26,7 +26,9 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class AutopkgtestTests(
+    TestHelpersMixin, TaskHelperMixin[Autopkgtest], TestCase
+):
     """Tests for Autopkgtest."""
 
     SAMPLE_TASK_DATA = {
@@ -38,9 +40,10 @@ class AutopkgtestTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         "environment_id": 42,
     }
 
+    task_class = Autopkgtest
+
     def setUp(self):
         """Initialize test."""
-        self.task = Autopkgtest()
         self.configure_task()
 
     def tearDown(self):

@@ -17,7 +17,7 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
     """Test the Piuparts Task class."""
 
     SAMPLE_TASK_DATA = {
@@ -27,8 +27,7 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     }
 
     def setUp(self):  # noqa: D102
-        self.task = Piuparts()
-        self.task.configure(self.SAMPLE_TASK_DATA)
+        self.task = Piuparts(self.SAMPLE_TASK_DATA)
 
     def tearDown(self):
         """Delete directory to avoid ResourceWarning with python -m unittest."""

@@ -24,7 +24,7 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
     """Test the Blhc Task class."""
 
     SAMPLE_TASK_DATA = {
@@ -32,8 +32,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     }
 
     def setUp(self):  # noqa: D102
-        self.task = Blhc()
-        self.task.configure(self.SAMPLE_TASK_DATA)
+        self.task = Blhc(self.SAMPLE_TASK_DATA)
 
         # Different tests might try to get the blhc version when
         # preparing the summary. It's not relevant and the CI system

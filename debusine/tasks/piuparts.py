@@ -51,9 +51,9 @@ class Piuparts(RunCommandTask):
         "additionalProperties": False,
     }
 
-    def __init__(self) -> None:
+    def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize (constructor)."""
-        super().__init__()
+        super().__init__(task_data)
         # *.deb paths. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
 

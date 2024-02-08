@@ -49,9 +49,9 @@ class MmDebstrap(SystemBootstrap):
     _VAR_LIB_DPKG = "var_lib_dpkg"
     _TEST_SBIN_INIT_RETURN_CODE_FILE = "test-sbin-init"
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize MmDebstrap."""
-        super().__init__(*args, **kwargs)
+        super().__init__(task_data)
 
         self._host_sources_file: Optional[Path] = None
         self._chroot_sources_file: Optional[Path] = None

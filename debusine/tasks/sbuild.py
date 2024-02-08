@@ -89,9 +89,9 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
         "additionalProperties": False,
     }
 
-    def __init__(self) -> None:
+    def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize the sbuild task."""
-        super().__init__()
+        super().__init__(task_data)
         self.chroots = None
         self.builder = "sbuild"
 

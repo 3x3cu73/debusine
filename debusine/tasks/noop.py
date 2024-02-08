@@ -9,6 +9,8 @@
 
 """no operation task. Waits and returns. Used in the integration tests."""
 
+from typing import Any
+
 from debusine.tasks import BaseTask
 
 
@@ -29,9 +31,9 @@ class Noop(BaseTask):
         "additionalProperties": False,
     }
 
-    def __init__(self):
+    def __init__(self, task_data: dict[str, Any]):
         """Initialize the noop task."""
-        super().__init__()
+        super().__init__(task_data)
 
     def execute(self) -> bool:
         """Return self.data['result'] (was sent by the client)."""

@@ -70,9 +70,10 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
     for work_request in qs:
-        task = BaseTask.class_from_name(work_request.task_name)()
         try:
-            task.configure(work_request.task_data)
+            task = BaseTask.class_from_name(work_request.task_name)(
+                work_request.task_data
+            )
         except TaskConfigError as exc:
             logger.warning(  # noqa: G200
                 "WorkRequest %s failed to configure, aborting it. "

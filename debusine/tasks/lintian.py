@@ -125,9 +125,9 @@ class Lintian(RunCommandTask):
 
     CAPTURE_OUTPUT_FILENAME = "lintian.txt"
 
-    def __init__(self) -> None:
+    def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize object."""
-        super().__init__()
+        super().__init__(task_data)
 
         # In the lintian cmd: the target that is tested (local file, .dsc
         # or .changes)

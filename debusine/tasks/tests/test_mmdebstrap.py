@@ -25,7 +25,7 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
     """Unit tests for MmDebstrap class."""
 
     SAMPLE_TASK_DATA = {
@@ -52,9 +52,10 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         ],
     }
 
+    task_class = MmDebstrap
+
     def setUp(self):
         """Initialize test."""
-        self.task = MmDebstrap()
         self.configure_task()
 
     def tearDown(self):

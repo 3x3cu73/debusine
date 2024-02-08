@@ -176,11 +176,12 @@ class BaseTask:
 
         cls._sub_tasks[sub_task_name_lowercase] = cls
 
-    def __init__(self) -> None:
+    def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
         # BaseTask generic data (e.g. "notifications")
-        self.data: dict[str, Any] = {}
+        self.data: dict[str, Any]
+        self.configure(task_data)
 
         #: A :class:`logging.Logger` instance that can be used in child classes
         #: when you override methods to implement the task.

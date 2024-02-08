@@ -74,9 +74,9 @@ class Blhc(RunCommandTask):
 
     CAPTURE_OUTPUT_FILENAME = "blhc.txt"
 
-    def __init__(self) -> None:
+    def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize object."""
-        super().__init__()
+        super().__init__(task_data)
 
         # list of build logs to be checked
         self._blhc_target: Optional[Path] = None

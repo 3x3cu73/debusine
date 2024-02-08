@@ -47,7 +47,7 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
     """Tests for Lintian."""
 
     SAMPLE_TASK_DATA = {
@@ -59,8 +59,7 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin, TestCase):
 
     def setUp(self):
         """Initialize test objects."""
-        self.task = Lintian()
-        self.task.configure(self.SAMPLE_TASK_DATA)
+        self.task = Lintian(self.SAMPLE_TASK_DATA)
 
         # Different tests might try to get the lintian version when
         # preparing the summary. It's not relevant and the CI system

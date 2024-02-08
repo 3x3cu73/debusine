@@ -20,7 +20,7 @@ class NoopTaskTests(TestCase):
 
     def setUp(self):
         """Initialize test."""
-        self._noop = Noop()
+        self._noop = Noop({"result": False})
 
     def test_execute_true(self):
         """Assert execute() return True (result is True)."""
