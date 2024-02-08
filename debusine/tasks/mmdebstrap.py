@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """MMDebstrap task, extending the SystemBootstrap ontology."""
+import copy
 import shlex
 import subprocess
 from pathlib import Path
@@ -20,6 +21,28 @@ from debusine.tasks.systembootstrap import SystemBootstrap
 
 class MmDebstrap(SystemBootstrap):
     """Implement MmDebstrap: extends the ontology SystemBootstrap."""
+
+    # Task MmDebstrap extends SystemBootstrap with a new property
+    # in "bootstrap_options": "use_signed_by"
+    TASK_DATA_SCHEMA = copy.deepcopy(SystemBootstrap.TASK_DATA_SCHEMA)
+    TASK_DATA_SCHEMA["properties"]["bootstrap_options"]["properties"][
+        "use_signed_by"
+    ] = {"type": "boolean"}
+    TASK_DATA_SCHEMA["properties"]["bootstrap_options"]["properties"][
+        "variant"
+    ]["enum"].extend(
+        [
+            "-",
+            "apt",
+            "custom",
+            "debootstrap",
+            "essential",
+            "extract",
+            "important",
+            "required",
+            "standard",
+        ]
+    )
 
     _OUTPUT_SYSTEM_FILE = "system.tar.xz"
     _OS_RELEASE_FILE = "os-release"
@@ -41,28 +64,6 @@ class MmDebstrap(SystemBootstrap):
 
         # customization_script file
         self._customization_script: Optional[Path] = None
-
-        # Task MmDebstrap extends SystemBootstrap with a new property
-        # in "bootstrap_options": "use_signed_by"
-        self.TASK_DATA_SCHEMA["properties"]["bootstrap_options"]["properties"][
-            "use_signed_by"
-        ] = {"type": "boolean"}
-
-        self.TASK_DATA_SCHEMA["properties"]["bootstrap_options"]["properties"][
-            "variant"
-        ]["enum"].extend(
-            [
-                "-",
-                "apt",
-                "custom",
-                "debootstrap",
-                "essential",
-                "extract",
-                "important",
-                "required",
-                "standard",
-            ]
-        )
 
     def analyze_worker(self):
         """Report metadata for this task on this worker."""
