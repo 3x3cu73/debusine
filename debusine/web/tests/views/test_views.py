@@ -386,6 +386,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         sub_tests = [
             ("build.changes", "text/plain; charset=utf-8"),
             ("file.log", "text/plain; charset=utf-8"),
+            ("file.txt", "text/plain; charset=utf-8"),
             ("hello.build", "text/plain; charset=utf-8"),
             ("hello.buildinfo", "text/plain; charset=utf-8"),
             ("file.sources", "text/plain; charset=utf-8"),

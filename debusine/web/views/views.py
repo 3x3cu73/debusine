@@ -308,6 +308,7 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
         preferred to view them in the browser (so text/plain).
         """
         if filename.suffix in (
+            ".txt",
             ".log",
             ".build",
             ".buildinfo",
