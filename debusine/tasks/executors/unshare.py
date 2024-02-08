@@ -48,7 +48,7 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         :param debusine_api: The object to use the debusine client API.
         :param system_image_id: An artifact id pointing to the system tarball.
         """
-        self._image_cache = ImageCache(debusine_api)
+        self._image_cache = ImageCache(debusine_api, "debian:system-tarball")
         self._extracted: Optional[Path] = None
         self.system_image = self._image_cache.image_artifact(system_image_id)
 

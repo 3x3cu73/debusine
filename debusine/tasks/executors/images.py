@@ -24,14 +24,17 @@ class ImageCache:
     """Download image artifacts to a local cache."""
 
     image_cache_path: Path = Path.home() / "system-images"
+    image_category: str
 
-    def __init__(self, debusine_api: Debusine, **kwargs):
+    def __init__(self, debusine_api: Debusine, image_category: str):
         """
         Instantiate an ImageCache.
 
-        debusine_api is the object to use the debusine client API
+        :param debusine_api: object to use the debusine client API
+        :param image_category: artifact category of supported images
         """
         self.debusine_api = debusine_api
+        self.image_category = image_category
 
     def _cache_path(self, artifact_id: int) -> Path:
         return self.image_cache_path / str(artifact_id)
@@ -39,10 +42,7 @@ class ImageCache:
     def image_artifact(self, artifact_id: int) -> ArtifactResponse:
         """Retrieve the Artifact for artifact_id."""
         r = self.debusine_api.artifact_get(artifact_id)
-        if r.category not in (
-            "debian:system-tarball",
-            "debian:system-image",
-        ):
+        if r.category != self.image_category:
             raise ValueError(f"Unexpected artifact type: {r.category}")
         return r
 

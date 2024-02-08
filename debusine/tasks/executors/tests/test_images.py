@@ -27,7 +27,9 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
     def setUp(self):
         """Mock the Debusine API for tests."""
         self.debusine_api = create_autospec(Debusine)
-        self.image_cache = ImageCache(self.debusine_api)
+        self.image_cache = ImageCache(
+            self.debusine_api, "debian:system-tarball"
+        )
         self.artifact = self.fake_system_tarball_artifact()
         self.debusine_api.artifact_get.return_value = self.artifact
 
@@ -37,10 +39,10 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_image_artifact_incorrect_category(self):
         """Test that image_artifact rejects the wrong kind of artifact."""
-        self.artifact.category = "debian:package-build-log"
+        self.artifact.category = "debian:system-image"
 
         with self.assertRaisesRegex(
-            ValueError, r"^Unexpected artifact type: debian:package-build-log$"
+            ValueError, r"^Unexpected artifact type: debian:system-image$"
         ):
             self.image_cache.image_artifact(42)
 
