@@ -35,7 +35,7 @@ Depends:
  schroot,
  sudo,
  uidmap,
-Restrictions: allow-stderr, needs-root, isolation-container, skippable
+Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-internet
 
 Tests: integration-tests-task-blhc
 Depends:
