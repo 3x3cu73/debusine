@@ -36,6 +36,7 @@ from typing import (
     Any,
     AnyStr,
     BinaryIO,
+    ClassVar,
     IO,
     Optional,
     TYPE_CHECKING,
@@ -137,6 +138,7 @@ class BaseTask:
 
     DEFAULT_BACKEND = "unshare"
 
+    name: ClassVar[str]
     _sub_tasks: dict[str, type["BaseTask"]] = {}
 
     def __init_subclass__(cls, **kwargs):
@@ -146,6 +148,10 @@ class BaseTask:
         Used by BaseTask.class_from_name() to return the class given the name.
         """
         super().__init_subclass__(**kwargs)
+
+        #: The name of the task. It is computed by :py:meth:`__init__` by
+        #: converting the class name to lowercase.
+        cls.name = cls.__name__.lower()
 
         if abc.ABC in cls.__bases__:
             # Ideally we would check cls.__abstractmethods__: classes
@@ -176,9 +182,6 @@ class BaseTask:
         # BaseTask generic data (e.g. "notifications")
         self.data: dict[str, Any] = {}
 
-        #: The name of the task. It is computed by :py:meth:`__init__` by
-        #: converting the class name to lowercase.
-        self.name = self.__class__.__name__.lower()
         #: A :class:`logging.Logger` instance that can be used in child classes
         #: when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
@@ -258,8 +261,7 @@ class BaseTask:
     @classmethod
     def prefix_with_task_name(cls, text: str) -> str:
         """:return: the ``text`` prefixed with the task name and a colon."""
-        name = cls.__name__.lower()
-        return f"{name}:{text}"
+        return f"{cls.name}:{text}"
 
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
