@@ -64,8 +64,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
     def setUp(self) -> None:
         """Create the shared attributes."""
-        self.task = TestBaseTask()
-        self.task2 = TestBaseTask2()
+        self.task = TestBaseTask({})
+        self.task2 = TestBaseTask2({"foo": "bar"})
 
     def tearDown(self):
         """Delete directory to avoid ResourceWarning."""
@@ -117,7 +117,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.task2.configure(task_data)
         # Ensure the data attribute is only set after a successful validation
-        self.assertEqual(self.task2.data, {})
+        self.assertEqual(self.task2.data, {"foo": "bar"})
 
     def test_configure_works_with_good_schema(self):
         """configure() doesn't raise TaskConfigError."""
@@ -571,7 +571,7 @@ class RunCommandTaskForTesting(RunCommandTask):
           run the command normally. When self.aborted is accessed twice it
           will send the signal to the command
         """
-        super().__init__()
+        super().__init__({})
 
         self._abort_after_aborted_calls = abort_after_aborted_calls
         self._wait_popen_sigkill = wait_popen_sigkill
@@ -665,7 +665,9 @@ class RunCommandTaskForTesting(RunCommandTask):
             return result
 
 
-class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class RunCommandTaskTests(
+    TestHelpersMixin, TaskHelperMixin[RunCommandTask], TestCase
+):
     """Tests for RunCommandTask methods in isolation."""
 
     stdout_output = "Something written to stdout"
@@ -674,8 +676,7 @@ class RunCommandTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
     def setUp(self) -> None:
         """Set up tests."""
         self.temp_directory = self.create_temporary_directory()
-        self.task = RunCommandTask()
-        self.task.data = {}
+        self.task = RunCommandTask({})
 
     def tearDown(self):
         """Delete temporary directory, if it exists."""

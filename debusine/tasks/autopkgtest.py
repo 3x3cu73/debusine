@@ -145,9 +145,9 @@ class Autopkgtest(RunCommandTask):
     ARTIFACT_DIR = "artifact-dir"
     SUMMARY_FILE = "artifact-dir/summary"
 
-    def __init__(self) -> None:
+    def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize object."""
-        super().__init__()
+        super().__init__(task_data)
 
         self._source_package_information: dict[str, str] = {}
         self._source_package_path: Optional[str] = None

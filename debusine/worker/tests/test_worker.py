@@ -35,6 +35,7 @@ from yarl import URL
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.tasks import TaskConfigError
+from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 from debusine.worker import Worker, system_information
@@ -1100,12 +1101,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             self.patch_debusine_work_request_completed_update()
         )
 
-        self.worker._task_name = "Sbuild"
-        self.worker._task_running = Sbuild()
+        self.worker._task_name = "Noop"
+        self.worker._task_running = Noop({"result": False})
         self.worker._task_running.abort()
 
         with self.assertLogsContains(
-            "Task: Sbuild has been aborted", level=logging.INFO
+            "Task: Noop has been aborted", level=logging.INFO
         ):
             self.worker._send_task_result(11, None)
 
@@ -1129,7 +1130,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_signal_int_term_handler_cancels_task(self):
         """Test signal handler aborts() the task."""
         self.setup_worker()
-        self.worker._task_running = Sbuild()
+        self.worker._task_running = Noop({"result": False})
 
         self.assertFalse(self.worker._task_running.aborted)
 

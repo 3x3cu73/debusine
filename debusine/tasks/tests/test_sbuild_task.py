@@ -30,7 +30,7 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
     """Test the SbuildTask class."""
 
     SAMPLE_TASK_DATA = {
@@ -56,15 +56,13 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         If the worker is moved to a separate source package, this will
         need to be updated.
         """
-        self.task = Sbuild()
+        self.task = Sbuild(self.configuration("amd64", ["any"]))
 
         self.task._sbuild_package = (
             "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc"
         )
 
         self.task.logger.disabled = True
-
-        self.task.configure(self.configuration("amd64", ["any"]))
 
         task_call_schroot_list_patcher = mock.patch.object(
             Sbuild, "_call_schroot_list"

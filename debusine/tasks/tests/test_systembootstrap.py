@@ -32,7 +32,9 @@ class SystemBootstrapImpl(SystemBootstrap):
         return []  # pragma: no cover
 
 
-class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class SystemBootstrapTests(
+    TestHelpersMixin, TaskHelperMixin[SystemBootstrapImpl], TestCase
+):
     """Tests SystemBootstrap class."""
 
     SAMPLE_TASK_DATA = {
@@ -58,9 +60,10 @@ class SystemBootstrapTests(TestHelpersMixin, TaskHelperMixin, TestCase):
         ],
     }
 
+    task_class = SystemBootstrapImpl
+
     def setUp(self):
         """Initialize test."""
-        self.task = SystemBootstrapImpl()
         self.configure_task()
 
     def test_configure_task(self):

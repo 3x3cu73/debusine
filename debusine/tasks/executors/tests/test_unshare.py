@@ -17,6 +17,7 @@ from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
 from debusine.client.debusine import Debusine
+from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
     InstanceNotRunning,
@@ -30,7 +31,7 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin, TestCase):
+class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin[Noop], TestCase):
     """Unit tests for UnshareExecutor."""
 
     def setUp(self):

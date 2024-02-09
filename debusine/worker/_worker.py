@@ -457,7 +457,19 @@ class Worker:
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequestResponse
     ):
-        self._task_running = BaseTask.class_from_name(work_request.task_name)()
+        try:
+            self._task_running = BaseTask.class_from_name(
+                work_request.task_name
+            )(work_request.task_data)
+        except TaskConfigError as exc:
+            logging.error(  # noqa: G200
+                'Task: %s Error configure: %s', work_request.task_name, exc
+            )
+            self._debusine.work_request_completed_update(
+                work_request.id, "error"
+            )
+            self._reset_state()
+            return
 
         logger = logging.getLogger()
 
@@ -466,18 +478,6 @@ class Worker:
         )
         self._task_running.work_request = work_request.id
         self._task_running.workspace = work_request.workspace
-
-        try:
-            self._task_running.configure(work_request.task_data)
-        except TaskConfigError as exc:
-            logging.error(  # noqa: G200
-                'Task: %s Error configure: %s', self._task_running.name, exc
-            )
-            self._debusine.work_request_completed_update(
-                work_request.id, "error"
-            )
-            self._reset_state()
-            return
 
         self._task_name = self._task_running.name
 

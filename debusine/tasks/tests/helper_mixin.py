@@ -12,7 +12,7 @@ import datetime
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Optional, Protocol, cast
+from typing import Any, Generic, Optional, Protocol, TypeVar, cast
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -32,18 +32,25 @@ from debusine.client.models import (
 from debusine.tasks import BaseTask
 
 
-class TaskTestProtocol(Protocol):
+TaskClass = TypeVar("TaskClass", bound=BaseTask)
+
+
+class TaskTestProtocol(Protocol, Generic[TaskClass]):
     """Attributes that tests using :class:`TaskHelperMixin` must provide."""
 
     SAMPLE_TASK_DATA: dict[str, Any]
-    task: BaseTask
+    task_class: type[TaskClass]
+    task: TaskClass
 
 
-class TaskHelperMixin:
+class TaskHelperMixin(Generic[TaskClass]):
     """Helper mixin for Task tests."""
 
+    task_class: type[TaskClass]
+    task: TaskClass
+
     def configure_task(
-        self: TaskTestProtocol,
+        self: TaskTestProtocol[TaskClass],
         task_data: Optional[dict[str, Any]] = None,
         override: Optional[dict[str, Any]] = None,
         remove: Optional[list[str]] = None,
@@ -68,9 +75,13 @@ class TaskHelperMixin:
         if remove:
             for key in remove:
                 task_data.pop(key, None)
-        self.task.configure(task_data)
 
-    def mock_debusine(self: TaskTestProtocol) -> MagicMock:
+        if not hasattr(self, "task"):
+            self.task = self.task_class(task_data)
+        else:
+            self.task.configure(task_data)
+
+    def mock_debusine(self: TaskTestProtocol[TaskClass]) -> MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
 
