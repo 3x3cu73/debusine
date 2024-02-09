@@ -48,3 +48,6 @@ case_sensitive = true
 
 [tool.pylint.MAIN]
 max-line-length = 80
+
+[tool.pylint.'MESSAGES CONTROL']
+disable = "too-many-instance-attributes,too-many-locals,too-many-public-methods,too-few-public-methods"
