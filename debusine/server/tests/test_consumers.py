@@ -395,13 +395,13 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.send_input({"type": "worker.disabled"})
 
-        key = await database_sync_to_async(lambda: worker.token.key)()
+        hash_ = await database_sync_to_async(lambda: worker.token.hash)()
 
         self.assertEqual(
             await communicator.receive_json_from(),
             {
                 "type": "connection_closed",
-                "reason": f'Token has been disabled (token: "{key}")',
+                "reason": f'Token has been disabled (token hash: "{hash_}")',
                 "reason_code": "TOKEN_DISABLED",
             },
         )

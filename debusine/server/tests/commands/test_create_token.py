@@ -28,7 +28,11 @@ class CreateTokenCommandTests(TestCase):
 
         token = Token.objects.first()
 
-        self.assertEqual(stdout, f'{token.key}\n')
+        # The token key is not stored in the db, so we need to hash the token
+        # we got.
+        token_hash = Token._generate_hash(stdout.strip())
+
+        self.assertEqual(token_hash, token.hash)
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
         self.assertTrue(token.enabled)

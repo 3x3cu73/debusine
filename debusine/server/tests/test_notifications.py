@@ -42,7 +42,7 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
 
     async def test_message_is_not_sent(self):
         """Test Token with an associated worker: message is sent."""
-        channel = await self.create_channel(self.token.key)
+        channel = await self.create_channel(self.token.hash)
 
         await sync_to_async(self.token.disable)()
 
@@ -54,7 +54,7 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
             fqdn="debusine", token=self.token
         )
 
-        channel = await self.create_channel(self.token.key)
+        channel = await self.create_channel(self.token.hash)
 
         await sync_to_async(self.token.disable)()
 
@@ -90,7 +90,7 @@ class NotifyWorkRequestAssigned(
             "debusine", token=token
         )
 
-        channel = await self.create_channel(token.key)
+        channel = await self.create_channel(token.hash)
 
         await sync_to_async(self.work_request.assign_worker)(worker)
 

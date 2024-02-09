@@ -24,7 +24,7 @@
         <table class="table table-sm">
             <thead>
             <tr>
-                <th>Token</th>
+                <th>Token hash</th>
                 <th>Enabled</th>
                 <th>Created at</th>
                 <th>Comment</th>
@@ -35,7 +35,7 @@
             {% for token in token_list %}
                 <tr>
                     <td>
-                        {% include "web/_token-collapse.html" with key=token.key only %}
+                        {% include "web/_token-collapse.html" with hash=token.hash only %}
                     </td>
                     <td>{% include "web/_check_icon.html" with value=token.enabled only %}</td>
                     <td>{{ token.created_at }}</td>

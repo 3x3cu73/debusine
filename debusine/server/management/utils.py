@@ -14,13 +14,13 @@ from tabulate import tabulate
 
 def print_tokens(output_file, tokens):
     """Print tokens (table formatted) to output_file."""
-    headers = ['Token', 'User', 'Created', 'Enabled', 'Comment']
+    headers = ['Token hash', 'User', 'Created', 'Enabled', 'Comment']
     table = []
 
     for token in tokens.order_by('user__username', 'created_at'):
         table.append(
             [
-                token.key,
+                token.hash,
                 token.user.username if token.user is not None else "-",
                 token.created_at.isoformat(),
                 token.enabled,
@@ -35,7 +35,7 @@ def print_tokens(output_file, tokens):
 
 def print_workers(output_file, workers):
     """Print workers (table formatted) to output_file."""
-    headers = ['Name', 'Registered', 'Connected', 'Token', 'Enabled']
+    headers = ['Name', 'Registered', 'Connected', 'Token hash', 'Enabled']
     table = []
 
     for worker in workers.order_by('registered_at'):
@@ -45,7 +45,7 @@ def print_workers(output_file, workers):
                 worker.name,
                 datetime_to_isoformat(worker.registered_at),
                 datetime_to_isoformat(worker.connected_at),
-                token.key if token is not None else "-",
+                token.hash if token is not None else "-",
                 token.enabled if token is not None else True,
             ]
         )

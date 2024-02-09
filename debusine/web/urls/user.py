@@ -13,6 +13,7 @@ from django.urls import path
 
 from debusine.web.views import (
     UserTokenCreateView,
+    UserTokenCreatedView,
     UserTokenDeleteView,
     UserTokenListView,
     UserTokenUpdateView,
@@ -30,6 +31,11 @@ urlpatterns = [
         "token/create/",
         UserTokenCreateView.as_view(),
         name="token-create",
+    ),
+    path(
+        "token/<int:pk>/view/",
+        UserTokenCreatedView.as_view(),
+        name="token-created",
     ),
     path(
         "token/<int:pk>/edit/",

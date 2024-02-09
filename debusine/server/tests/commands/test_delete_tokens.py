@@ -30,8 +30,8 @@ class DeleteTokensCommandTests(TestHelpersMixin, TestCase):
             'delete_tokens', '--yes', '--token', token.key
         )
 
-        self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
-        self.assertIn(token.key, stdout)
+        self.assertEqual(Token.objects.filter(hash=token.hash).count(), 0)
+        self.assertIn(token.hash, stdout)
 
     def test_delete_tokens_no_tokens(self):
         """delete_tokens does not exist: raise CommandError."""
@@ -65,14 +65,16 @@ class DeleteTokensCommandTests(TestHelpersMixin, TestCase):
             "delete_tokens", '--token', token.key, stdin=io.StringIO("N\n")
         )
 
-        self.assertQuerysetEqual(Token.objects.filter(key=token.key), [token])
+        self.assertQuerysetEqual(Token.objects.filter(hash=token.hash), [token])
 
     def test_delete_tokens_confirmed(self):
         """delete_tokens delete the token (confirmed by the user)."""
         token = Token.objects.create()
 
+        self.assertEqual(Token.objects.filter(hash=token.hash).count(), 1)
+
         call_command(
             "delete_tokens", '--token', token.key, stdin=io.StringIO("y\n")
         )
 
-        self.assertEqual(Token.objects.filter(key=token.key).count(), 0)
+        self.assertEqual(Token.objects.filter(hash=token.hash).count(), 0)

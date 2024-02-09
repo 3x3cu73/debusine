@@ -74,7 +74,8 @@ class TokenManager(models.Manager["Token"]):
             tokens = tokens.filter(user__username=username)
 
         if key:
-            tokens = tokens.filter(key=key)
+            token_hash = hashlib.sha256(key.encode()).hexdigest()
+            tokens = tokens.filter(hash=token_hash)
 
         return tokens
 
@@ -82,8 +83,10 @@ class TokenManager(models.Manager["Token"]):
         """Return the token with token_key or None."""
         assert isinstance(token_key, str)
 
+        token_hash = hashlib.sha256(token_key.encode()).hexdigest()
+
         try:
-            return self.select_related('worker').get(key=token_key)
+            return self.select_related('worker').get(hash=token_hash)
         except Token.DoesNotExist:
             return None
 
@@ -100,10 +103,10 @@ class Token(models.Model):
     the rest_framework owner is a OneToOne foreign key to a user.
     """
 
-    key = models.CharField(
+    hash = models.CharField(
         max_length=64,
         unique=True,
-        verbose_name='Hexadecimal key, length is 64 chars',
+        verbose_name='Hexadecimal hash, length is 64 chars',
         validators=[MaxLengthValidator(64), MinLengthValidator(64)],
     )
     user = models.ForeignKey(
@@ -122,10 +125,13 @@ class Token(models.Model):
 
     enabled = models.BooleanField(default=False)
 
+    key: str
+
     def save(self, *args, **kwargs) -> None:
-        """Save the token. If key is empty it generates a key."""
-        if not self.key:
+        """Save the token. If it's a new token it generates a key."""
+        if not self.hash:
             self.key = self._generate_key()
+            self.hash = self._generate_hash(self.key)
         super().save(*args, **kwargs)
 
     def enable(self) -> None:
@@ -141,13 +147,18 @@ class Token(models.Model):
         notifications.notify_worker_token_disabled(self)
 
     def __str__(self) -> str:
-        """Return the key of the Token."""
-        return self.key
+        """Return the hash of the Token."""
+        return self.hash
 
     @classmethod
     def _generate_key(cls) -> str:
         """Create and return a key."""
         return secrets.token_hex(32)
+
+    @classmethod
+    def _generate_hash(cls, secret: str) -> str:
+        """Hash the given secret."""
+        return hashlib.sha256(secret.encode()).hexdigest()
 
     objects = TokenManager()
 
@@ -230,7 +241,8 @@ class WorkerManager(models.Manager["Worker"]):
     ) -> Optional["Worker"]:
         """Return a Worker identified by its associated secret token."""
         try:
-            return Worker.objects.get(token__key=token_key)
+            token_hash = hashlib.sha256(token_key.encode()).hexdigest()
+            return Worker.objects.get(token__hash=token_hash)
         except Worker.DoesNotExist:
             return None
 
