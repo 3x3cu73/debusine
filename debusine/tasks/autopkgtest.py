@@ -22,7 +22,12 @@ except ImportError:
 
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
-from debusine.tasks import BaseTaskData, RunCommandTask
+from debusine.tasks import (
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+)
 
 log = logging.getLogger(__name__)
 
@@ -63,22 +68,6 @@ class AutopkgtestTimeout(str, enum.Enum):
 
 
 # Convert to StrEnum on python 3.11+
-class AutopkgtestBackend(str, enum.Enum):
-    """Possible values for backend."""
-
-    AUTO = "auto"
-    SCHROOT = "schroot"
-    LXC = "lxc"
-    QEMU = "qemu"
-    PODMAN = "podman"
-    UNSHARE = "unshare"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-# Convert to StrEnum on python 3.11+
 class AutopkgtestNeedsInternet(str, enum.Enum):
     """Possible values for needs_internet."""
 
@@ -91,13 +80,11 @@ class AutopkgtestNeedsInternet(str, enum.Enum):
         return self.value
 
 
-class AutopkgtestData(BaseTaskData):
+class AutopkgtestData(BaseTaskDataWithExecutor):
     """In memory task data for the Autopkgtest task."""
 
     input: AutopkgtestInput
     architecture: str
-    environment_id: int
-    backend: AutopkgtestBackend = AutopkgtestBackend.AUTO
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
     debug_level: int = 0
@@ -129,7 +116,7 @@ class AutopkgtestData(BaseTaskData):
         return value
 
 
-class Autopkgtest(RunCommandTask):
+class Autopkgtest(RunCommandTask, BaseTaskWithExecutor):
     """Task to use autopkgtest in debusine."""
 
     task_data_type = AutopkgtestData

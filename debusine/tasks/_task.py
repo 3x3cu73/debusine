@@ -22,6 +22,7 @@ method.
 """
 import abc
 import copy
+import enum
 import logging
 import os
 import shlex
@@ -560,6 +561,36 @@ class BaseTask:
                 )
 
             return None
+
+
+# Convert to StrEnum on python 3.11+
+class BackendType(str, enum.Enum):
+    """Possible values for backend."""
+
+    AUTO = "auto"
+    UNSHARE = "unshare"
+    SCHROOT = "schroot"
+    INCUS = "incus"
+    LXC = "lxc"
+    QEMU = "qemu"
+    PODMAN = "podman"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class BaseTaskDataWithExecutor(BaseTaskData):
+    """Base task data with fields used to configure executors."""
+
+    backend: BackendType = BackendType.AUTO
+    environment_id: Optional[int] = None
+
+
+class BaseTaskWithExecutor(BaseTask):
+    """Base for tasks with executor capabilities."""
+
+    task_data_type: type[BaseTaskDataWithExecutor]
 
     def _prepare_executor(self):
         """

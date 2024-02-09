@@ -34,7 +34,14 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import BaseTaskData, RunCommandTask, TaskConfigError
+from debusine.tasks import (
+    BackendType,
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+    TaskConfigError,
+)
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
 
@@ -43,20 +50,6 @@ class SbuildInput(BaseTaskData):
     """Input for a sbuild task."""
 
     source_artifact_id: int
-
-
-# Convert to StrEnum on python 3.11+
-class SbuildBackend(str, enum.Enum):
-    """Possible values for backend."""
-
-    AUTO = "auto"
-    UNSHARE = "unshare"
-    SCHROOT = "schroot"
-    INCUS = "incus"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 # Convert to StrEnum on python 3.11+
@@ -72,14 +65,12 @@ class SbuildBuildComponent(str, enum.Enum):
         return self.value
 
 
-class SbuildData(BaseTaskData):
+class SbuildData(BaseTaskDataWithExecutor):
     """In memory task data for the Sbuild task."""
 
     input: SbuildInput
     host_architecture: str
     distribution: Optional[str] = None
-    environment_id: Optional[int] = None
-    backend: SbuildBackend = SbuildBackend.AUTO
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
@@ -91,7 +82,7 @@ class SbuildData(BaseTaskData):
     @pydantic.root_validator
     def check_one_of_backend_or_environment(cls, values):  # noqa: U100
         """Make sure that backends have the arguments they need."""
-        if values.get("backend") == SbuildBackend.SCHROOT:
+        if values.get("backend") == BackendType.SCHROOT:
             if values.get("distribution") is None:
                 raise ValueError(
                     'The backend "schroot" requires "distribution" to be set'
@@ -104,7 +95,7 @@ class SbuildData(BaseTaskData):
         return values
 
 
-class Sbuild(SbuildValidatorMixin, RunCommandTask):
+class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
     """Task implementing a Debian package build with sbuild."""
 
     task_data_type = SbuildData

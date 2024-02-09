@@ -26,7 +26,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.sbuild import Sbuild, SbuildBackend, SbuildBuildComponent
+from debusine.tasks.sbuild import Sbuild, SbuildBuildComponent
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -36,7 +36,7 @@ class SbuildTaskDataTests(TestCase):
 
     def test_enums_str(self):
         """Test enum stringification."""
-        for enum_cls in (SbuildBackend, SbuildBuildComponent):
+        for enum_cls in (SbuildBuildComponent,):
             with self.subTest(enum_cls=enum_cls):
                 for el in enum_cls:
                     with self.subTest(el=el):

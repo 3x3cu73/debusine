@@ -22,7 +22,6 @@ from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import (
     Autopkgtest,
-    AutopkgtestBackend,
     AutopkgtestData,
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
@@ -38,7 +37,6 @@ class AutopkgtestDataTests(TestCase):
     def test_enums_str(self):
         """Test enum stringification."""
         for enum_cls in (
-            AutopkgtestBackend,
             AutopkgtestNeedsInternet,
             AutopkgtestTimeout,
         ):

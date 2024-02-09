@@ -20,8 +20,11 @@ import sys
 from typing import cast
 
 from debusine.tasks._task import (
+    BackendType,
     BaseTask,
     BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
 )
@@ -44,8 +47,11 @@ from debusine.tasks.simplesystemimagebuild import (  # noqa: F401, I202
 __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 
 __all__ = [
+    "BackendType",
     "BaseTaskData",
+    "BaseTaskDataWithExecutor",
     "BaseTask",
+    "BaseTaskWithExecutor",
     "RunCommandTask",
     "TaskConfigError",
 ]

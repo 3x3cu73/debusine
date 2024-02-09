@@ -24,7 +24,12 @@ except ImportError:
 
 from debusine import utils
 from debusine.artifacts import LintianArtifact
-from debusine.tasks import BaseTaskData, RunCommandTask
+from debusine.tasks import (
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+)
 
 
 class PackageType(Enum):
@@ -86,24 +91,11 @@ class LintianFailOnSeverity(str, enum.Enum):
         return self.value
 
 
-# Convert to StrEnum on python 3.11+
-class LintianBackend(str, enum.Enum):
-    """Possible values for backend."""
-
-    AUTO = "auto"
-    UNSHARE = "unshare"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class LintianData(BaseTaskData):
+class LintianData(BaseTaskDataWithExecutor):
     """In memory task data for the Lintian task."""
 
     input: LintianInput
     output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
-    backend: LintianBackend = LintianBackend.AUTO
     target_distribution: str = "debian:unstable"
     min_lintian_version: Optional[str] = None
     # Passed to --tags to lintian
@@ -115,7 +107,7 @@ class LintianData(BaseTaskData):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
 
-class Lintian(RunCommandTask):
+class Lintian(RunCommandTask, BaseTaskWithExecutor):
     """Task to use lintian in debusine."""
 
     task_data_type = LintianData
