@@ -29,7 +29,12 @@ import psutil
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
-from debusine.tasks import BaseTask, RunCommandTask, TaskConfigError
+from debusine.tasks import (
+    BaseTask,
+    BaseTaskData,
+    RunCommandTask,
+    TaskConfigError,
+)
 from debusine.tasks.executors import ExecutorInterface, InstanceInterface
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -39,9 +44,21 @@ from debusine.test import TestHelpersMixin
 class TestBaseTask(BaseTask):
     """Sample class to test BaseTask class."""
 
+    task_data_type = BaseTaskData
+
+
+class TestBaseTask2Data(BaseTaskData):
+    """Data representation for TestBaseTask2."""
+
+    foo: str
+    bar: Optional[float] = None
+
 
 class TestBaseTask2(BaseTask):
     """Test BaseTask class with jsonschema validation."""
+
+    task_data_type = TestBaseTask2Data
+    data: TestBaseTask2Data
 
     TASK_VERSION = 1
 
@@ -101,7 +118,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.task.configure({**task_data, **task_data_notifications})
 
-        self.assertEqual(self.task.data, task_data)
+        self.assertEqual(self.task.data, BaseTaskData())
 
     def test_configure_task_data_notification_drop(self):
         """Raise TaskConfigError: "notifications" is not valid."""
@@ -117,7 +134,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.task2.configure(task_data)
         # Ensure the data attribute is only set after a successful validation
-        self.assertEqual(self.task2.data, {"foo": "bar"})
+        self.assertEqual(self.task2.data, TestBaseTask2Data(foo="bar"))
 
     def test_configure_works_with_good_schema(self):
         """configure() doesn't raise TaskConfigError."""
@@ -548,6 +565,8 @@ class TestsTaskConfigError(TestCase):
 class RunCommandTaskForTesting(RunCommandTask):
     """Used in TaskTests."""
 
+    task_data_type = BaseTaskData
+
     def __init__(
         self,
         abort_after_aborted_calls: Union[int, float] = math.inf,
@@ -676,7 +695,7 @@ class RunCommandTaskTests(
     def setUp(self) -> None:
         """Set up tests."""
         self.temp_directory = self.create_temporary_directory()
-        self.task = RunCommandTask({})
+        self.task = RunCommandTaskForTesting()
 
     def tearDown(self):
         """Delete temporary directory, if it exists."""
@@ -841,7 +860,9 @@ class RunCommandTaskTests(
             download_directory, download_directory
         )
 
-    def run_signal_logger(self, task: RunCommandTask, options) -> Optional[int]:
+    def run_signal_logger(
+        self, task: RunCommandTaskForTesting, options
+    ) -> Optional[int]:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
@@ -864,7 +885,9 @@ class RunCommandTaskTests(
             self.temp_directory,
         )
 
-    def run_success_failure(self, task: RunCommandTask) -> Optional[int]:
+    def run_success_failure(
+        self, task: RunCommandTaskForTesting
+    ) -> Optional[int]:
         """Run success/failure script in task."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it

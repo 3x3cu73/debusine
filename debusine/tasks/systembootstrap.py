@@ -9,19 +9,160 @@
 
 """Ontology definition of SystemBootstrap."""
 import abc
+import enum
 import re
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 from urllib.parse import urljoin
 
 from debian.deb822 import Deb822, Release
 
 import requests
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
-from debusine.tasks import RunCommandTask
+from debusine.tasks import BaseTaskData, RunCommandTask
+
+
+# Convert to StrEnum on python 3.11+
+class SystemBootstrapOptionsVariant(str, enum.Enum):
+    """Possible values for system bootstrap variant."""
+
+    BUILDD = "buildd"
+    MINBASE = "minbase"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class SystemBootstrapOptions(BaseTaskData):
+    """Structure of SystemBootstrap options."""
+
+    architecture: str
+    variant: Optional[SystemBootstrapOptionsVariant] = None
+    extra_packages: list[str] = pydantic.Field(default_factory=list)
+
+
+# Convert to StrEnum on python 3.11+
+class SystemBootstrapRepositoryType(str, enum.Enum):
+    """Possible values for repository types."""
+
+    DEB = "deb"
+    DEB_SRC = "deb-src"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+# Convert to StrEnum on python 3.11+
+class SystemBootstrapRepositoryCheckSignatureWith(str, enum.Enum):
+    """Possible values for check_signature_with."""
+
+    SYSTEM = "system"
+    EXTERNAL = "external"
+    NO_CHECK = "no-check"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class SystemBootstrapRepositoryKeyring(BaseTaskData):
+    """Description of a repository keyring."""
+
+    url: pydantic.AnyUrl
+    sha256sum: Optional[str] = None
+    install: bool = False
+
+
+class SystemBootstrapRepository(BaseTaskData):
+    """Description of one repository in SystemBootstrapData."""
+
+    mirror: str
+    suite: str
+    types: list[SystemBootstrapRepositoryType] = pydantic.Field(
+        default_factory=lambda: [SystemBootstrapRepositoryType.DEB]
+    )
+    components: list[str] = pydantic.Field(default_factory=list)
+    check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
+        SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
+    )
+    keyring_package: Optional[str] = None
+    keyring: Optional[SystemBootstrapRepositoryKeyring] = None
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.validator("types", "components")
+    def _check_not_empty(cls, value: list[Any]) -> list[Any]:  # noqa: U100
+        """Enforce a list to not be empty."""
+        if not value:
+            # FIXME: I have not found a way to test this, and at the same time
+            # not found a guarantee in pydantic 1 documentation that a
+            # mandatory list is always enforced as non-empty
+            raise ValueError("list must not be empty")  # pragma: no cover
+        return value
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.validator("types", "components")
+    def _check_unique(cls, value: list[Any]) -> list[Any]:  # noqa: U100
+        """Enforce uniqueness in list elements."""
+        seen: set[Any] = set()
+        for val in value:
+            if val in seen:
+                raise ValueError(
+                    f"list must have unique values ({val!r} repeats)"
+                )
+            seen.add(val)
+        return value
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.root_validator
+    def _check_external_keyring(cls, values: Any) -> Any:  # noqa: U100
+        """Require keyring if check_signature_with is external."""
+        if (
+            values.get("check_signature_with")
+            == SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL
+        ):
+            if values.get("keyring") is None:
+                raise ValueError(
+                    "repository requires 'keyring': "
+                    "'check_signature_with' is set to 'external'"
+                )
+        return values
+
+
+class SystemBootstrapData(BaseTaskData):
+    """Base for in-memory class data for SystemBootstrap tasks."""
+
+    bootstrap_options: SystemBootstrapOptions
+    bootstrap_repositories: list[SystemBootstrapRepository]
+    customization_script: Optional[str] = None
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.validator("bootstrap_repositories")
+    def _check_not_empty(cls, value: list[Any]) -> list[Any]:  # noqa: U100
+        """Enforce a list to not be empty."""
+        if not value:
+            # FIXME: I have not found a way to test this, and at the same time
+            # not found a guarantee in pydantic 1 documentation that a
+            # mandatory list is always enforced as non-empty
+            raise ValueError("list must not be empty")  # pragma: no cover
+        return value
 
 
 class SystemBootstrap(abc.ABC, RunCommandTask):
@@ -106,24 +247,6 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
             },
         },
     }
-
-    def configure(self, task_data):
-        """Handle SystemBootstrap configuration."""
-        super().configure(task_data)
-
-        # Handle default values
-        for i, repository in enumerate(self.data["bootstrap_repositories"]):
-            repository.setdefault("types", ["deb"])
-            repository.setdefault("check_signature_with", "system")
-            if (keyring := repository.get("keyring")) is not None:
-                keyring.setdefault("install", False)
-
-            if repository["check_signature_with"] == "external":
-                if "keyring" not in repository:
-                    raise ValueError(
-                        f"repository['{i}'] requires 'keyring': "
-                        f"'check_signature_with' is set to 'external'"
-                    )
 
     @staticmethod
     def _download_key(

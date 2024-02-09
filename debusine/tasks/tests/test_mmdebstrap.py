@@ -20,9 +20,22 @@ from debian.deb822 import Deb822
 import responses
 
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks.mmdebstrap import MmDebstrap
+from debusine.tasks.mmdebstrap import (
+    MmDebstrap,
+    MmDebstrapBootstrapOptionsVariant,
+)
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
+
+
+class MmDebstrapDataTests(TestCase):
+    """Tests for MmDebstrap task data."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for el in MmDebstrapBootstrapOptionsVariant:
+            with self.subTest(el=el):
+                self.assertEqual(str(el), el.value)
 
 
 class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
@@ -208,6 +221,20 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
         self.task._host_sources_file = Path("some-file.sources")
         cmdline = self.task._cmdline()
         self.assertIn("--variant=essential", cmdline)
+
+    def test_cmdline_no_extra_packages(self):
+        """_cmdline() without extra_packages."""
+        bootstrap_options = {
+            "architecture": "amd64",
+            "variant": "essential",
+            "use_signed_by": True,
+        }
+
+        self.configure_task(override={"bootstrap_options": bootstrap_options})
+        self.task._host_sources_file = Path("some-file.sources")
+        cmdline = self.task._cmdline()
+        for arg in cmdline:
+            assert not arg.startswith("--include=")
 
     def test_cmdline_extra_packages(self):
         """_cmdline() include --include=extra_packages."""

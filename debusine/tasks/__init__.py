@@ -19,7 +19,12 @@ Debusine tasks such as sbuild become available
 import sys
 from typing import cast
 
-from debusine.tasks._task import BaseTask, RunCommandTask, TaskConfigError
+from debusine.tasks._task import (
+    BaseTask,
+    BaseTaskData,
+    RunCommandTask,
+    TaskConfigError,
+)
 
 # Sub-tasks need to be imported in order to be available to BaseTask
 # (e.g. for BaseTask.is_valid_task_name). They are registered via
@@ -39,6 +44,7 @@ from debusine.tasks.simplesystemimagebuild import (  # noqa: F401, I202
 __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 
 __all__ = [
+    "BaseTaskData",
     "BaseTask",
     "RunCommandTask",
     "TaskConfigError",

@@ -18,11 +18,28 @@ from pathlib import Path
 from typing import Any
 
 import debusine.utils
-from debusine.tasks import RunCommandTask
+from debusine.tasks import BaseTaskData, RunCommandTask
+
+
+class PiupartsDataInput(BaseTaskData):
+    """Input for a piuparts task."""
+
+    binary_artifacts_ids: list[int]
+
+
+class PiupartsData(BaseTaskData):
+    """In memory task data for the Piuparts task."""
+
+    input: PiupartsDataInput
+    distribution: str
+    host_architecture: str
 
 
 class Piuparts(RunCommandTask):
     """Test Debian binary packages using piuparts."""
+
+    task_data_type = PiupartsData
+    data: PiupartsData
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {

@@ -40,11 +40,37 @@ from debusine.tasks.executors import (
 )
 from debusine.tasks.lintian import (
     Lintian,
+    LintianFailOnSeverity,
+    LintianInput,
     LintianVersionParseError,
     PackageType,
 )
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
+
+
+class LintianDataTests(TestCase):
+    """Tests for Lintian task data."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for el in LintianFailOnSeverity:
+            with self.subTest(el=el):
+                self.assertEqual(str(el), el.value)
+
+    def test_input_validation(self):
+        """Test LintianInput validation."""
+        LintianInput(source_artifact_id=1)
+        LintianInput(binary_artifacts_ids=[1])
+        LintianInput(binary_artifacts_ids=[1, 2])
+
+        error_msg = (
+            "One of source_artifact_id or binary_artifacts_ids must be set"
+        )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            LintianInput()
+        with self.assertRaisesRegex(ValueError, error_msg):
+            LintianInput(binary_artifacts_ids=[])
 
 
 class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):

@@ -26,9 +26,21 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.sbuild import Sbuild
+from debusine.tasks.sbuild import Sbuild, SbuildBackend, SbuildBuildComponent
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
+
+
+class SbuildTaskDataTests(TestCase):
+    """Test the Sbuild task data."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for enum_cls in (SbuildBackend, SbuildBuildComponent):
+            with self.subTest(enum_cls=enum_cls):
+                for el in enum_cls:
+                    with self.subTest(el=el):
+                        self.assertEqual(str(el), el.value)
 
 
 class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
@@ -150,7 +162,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
     def test_configure_fails_backend_schroot_no_distribution(self):
         """Configure fails: backend "schroot" requires "distribution"."""
-        msg = '^The backend "schroot" requires "distribution" option$'
+        msg = 'The backend "schroot" requires "distribution" to be set'
         with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(
                 override={"environment_id": 42, "backend": "schroot"},
@@ -160,7 +172,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
     def test_configure_fails_backend_unshare_no_environment_id(self):
         """Configure fails: backend "unshare" requires "environment_id"."""
         backend = "unshare"
-        msg = f'^The backend "{backend}" requires "environment_id" option$'
+        msg = f'The backend "{backend}" requires "environment_id" to be set'
         with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(
                 override={"distribution": "bookworm", "backend": backend},
@@ -316,7 +328,9 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
         # This is a hack to fall back into using autopkgtest-virt-unshare
         # TODO: Replace with a real backend once available (e.g. incus)
-        self.task.data["backend"] = "incus"
+        # TODO: environment_id is required to set incus as a backend
+        self.task.data.environment_id = 1
+        self.task.data.backend = "incus"
 
         cmdline = self.task._cmdline()
 
@@ -810,7 +824,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         )
 
         # FIXME: Move to configure_task once incus is supported
-        self.task.data["backend"] = "incus"
+        self.task.data.backend = "incus"
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
@@ -825,7 +839,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         )
 
         # FIXME: Move to configure_task once incus is supported
-        self.task.data["backend"] = "incus"
+        self.task.data.backend = "incus"
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
@@ -1016,7 +1030,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
         dsc_files = sorted([str(dsc_file1), str(dsc_file2)])
 
-        self.task.data["input"] = {"artifact_id": 17}
+        self.task.data.input.source_artifact_id = 17
 
         with mock.patch.object(
             self.task, "_prepare_executor", autospec=True

@@ -20,13 +20,76 @@ import jsonschema
 import responses
 
 from debusine.client.exceptions import ContentValidationError
-from debusine.tasks.systembootstrap import SystemBootstrap
+from debusine.tasks import TaskConfigError
+from debusine.tasks.systembootstrap import (
+    SystemBootstrap,
+    SystemBootstrapData,
+    SystemBootstrapOptionsVariant,
+    SystemBootstrapRepository,
+    SystemBootstrapRepositoryCheckSignatureWith,
+    SystemBootstrapRepositoryType,
+)
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
+class SystemBootstrapDataTests(TestCase):
+    """Tests for SystemBootstrap task data."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for enum_cls in (
+            SystemBootstrapOptionsVariant,
+            SystemBootstrapRepositoryType,
+            SystemBootstrapRepositoryCheckSignatureWith,
+        ):
+            with self.subTest(enum_cls=enum_cls):
+                for el in enum_cls:
+                    with self.subTest(el=el):
+                        self.assertEqual(str(el), el.value)
+
+    def test_repository_validation(self):
+        """Test SystemBootstrapRepository validation."""
+        common_kwargs = {
+            "mirror": "https://deb.debian.org/deb",
+            "suite": "bookworm",
+        }
+
+        SystemBootstrapRepository(**common_kwargs)
+
+        error_msg = "list must not be empty"
+        with self.assertRaisesRegex(ValueError, error_msg):
+            SystemBootstrapRepository(types=[], **common_kwargs)
+
+        error_msg = "list must have unique values"
+        with self.assertRaisesRegex(ValueError, error_msg):
+            SystemBootstrapRepository(types=["deb", "deb"], **common_kwargs)
+        with self.assertRaisesRegex(ValueError, error_msg):
+            SystemBootstrapRepository(
+                components=["main", "main"], **common_kwargs
+            )
+
+        SystemBootstrapRepository(
+            check_signature_with="external",
+            keyring={"url": "https://example.com/keyring_file.txt"},
+            **common_kwargs,
+        )
+
+        error_msg = (
+            "repository requires 'keyring':"
+            " 'check_signature_with' is set to 'external'"
+        )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            SystemBootstrapRepository(
+                check_signature_with="external", **common_kwargs
+            )
+
+
 class SystemBootstrapImpl(SystemBootstrap):
     """Implementation of SystemBootstrap ontology."""
+
+    task_data_type = SystemBootstrapData
+    data: SystemBootstrapData
 
     def _cmdline(self) -> list[str]:
         return []  # pragma: no cover
@@ -99,11 +162,11 @@ class SystemBootstrapTests(
         ] = "external"
 
         msg = (
-            r"repository\['0'\] requires 'keyring': 'check_signature_with' "
-            r"is set to 'external'"
+            r"repository requires 'keyring':"
+            r" 'check_signature_with' is set to 'external'"
         )
 
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(task_data)
 
     def create_and_validate_repo(

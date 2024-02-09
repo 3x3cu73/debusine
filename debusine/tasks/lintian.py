@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use lintian in debusine."""
+import enum
 import json
 import re
 from enum import Enum, auto
@@ -16,9 +17,14 @@ from typing import Any, Optional
 
 from debian import debfile, debian_support  # type: ignore
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine import utils
 from debusine.artifacts import LintianArtifact
-from debusine.tasks import RunCommandTask
+from debusine.tasks import BaseTaskData, RunCommandTask
 
 
 class PackageType(Enum):
@@ -33,8 +39,87 @@ class LintianVersionParseError(Exception):
     """The output of "lintian --version" cannot be parsed."""
 
 
+class LintianInput(BaseTaskData):
+    """Input for a lintian task."""
+
+    source_artifact_id: Optional[int] = None
+    binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.root_validator
+    def check_one_of_source_or_binary(cls, values):  # noqa: U100
+        """Ensure a source or binary artifact is present."""
+        if values.get("source_artifact_id") is None and (
+            values.get("binary_artifacts_ids") is None
+            or not bool(values.get("binary_artifacts_ids"))
+        ):
+            raise ValueError(
+                'One of source_artifact_id or binary_artifacts_ids must be set'
+            )
+        return values
+
+
+class LintianOutput(BaseTaskData):
+    """Output configuration for a Lintian task."""
+
+    source_analysis: bool = True
+    binary_all_analysis: bool = True
+    binary_any_analysis: bool = True
+
+
+# Convert to StrEnum on python 3.11+
+class LintianFailOnSeverity(str, enum.Enum):
+    """Possible values for fail_on_severity."""
+
+    ERROR = "error"
+    WARNING = "warning"
+    INFO = "info"
+    PEDANTIC = "pedantic"
+    EXPERIMENTAL = "experimental"
+    OVERRIDDEN = "overridden"
+    NONE = "none"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+# Convert to StrEnum on python 3.11+
+class LintianBackend(str, enum.Enum):
+    """Possible values for backend."""
+
+    AUTO = "auto"
+    UNSHARE = "unshare"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class LintianData(BaseTaskData):
+    """In memory task data for the Lintian task."""
+
+    input: LintianInput
+    output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
+    backend: LintianBackend = LintianBackend.AUTO
+    target_distribution: str = "debian:unstable"
+    min_lintian_version: Optional[str] = None
+    # Passed to --tags to lintian
+    include_tags: list[str] = pydantic.Field(default_factory=list)
+    # Passed to --suppress-tags to lintian
+    exclude_tags: list[str] = pydantic.Field(default_factory=list)
+    # If the analysis emits tags of this severity or higher, the task will
+    # return 'failure' instead of 'success'
+    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+
+
 class Lintian(RunCommandTask):
     """Task to use lintian in debusine."""
+
+    task_data_type = LintianData
+    data: LintianData
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {
@@ -153,20 +238,6 @@ class Lintian(RunCommandTask):
             reversed(self._SEVERITY_SHORT_TO_LONG.values())
         ):
             self._severities_to_level[severity] = ranking
-
-    def configure(self, task_data):
-        """Handle lintian-specific configuration."""
-        super().configure(task_data)
-
-        # Handle default values
-        self.data.setdefault("fail_on_severity", "none")
-        self.data.setdefault("target_distribution", "debian:unstable")
-        self.data.setdefault("backend", "auto")
-
-        self.data.setdefault("output", {})
-        self.data["output"].setdefault("source_analysis", True)
-        self.data["output"].setdefault("binary_all_analysis", True)
-        self.data["output"].setdefault("binary_any_analysis", True)
 
     @classmethod
     def generate_severity_count_zero(cls) -> dict[str, int]:

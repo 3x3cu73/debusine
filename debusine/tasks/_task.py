@@ -50,6 +50,11 @@ if TYPE_CHECKING:
 
 import jsonschema
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine import utils
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
@@ -93,6 +98,29 @@ class TaskConfigError(Exception):
         return self.args[0]
 
 
+class BaseTaskData(pydantic.BaseModel):
+    """
+    Base class for task data.
+
+    Task data is encoded as JSON in the database and in the API, and it is
+    modeled as a pydantic data structure in memory for both ease of access and
+    validation.
+    """
+
+    class Config:
+        """Set up stricter pedantic Config."""
+
+        validate_assignment = True
+
+    def __getitem__(self, key: str):
+        """Compatibility accessor for the old dict interface."""
+        return getattr(self, key)
+
+    def get(self, key: str, default=None):
+        """Compatibility accessor for the old dict interface."""
+        return getattr(self, key, default)
+
+
 class BaseTask:
     """
     Base class for tasks.
@@ -109,6 +137,9 @@ class BaseTask:
     Most concrete task implementations should inherit from
     :class:`RunCommandTask` instead.
     """
+
+    #: Class used as the in-memory representation of task data.
+    task_data_type: type[BaseTaskData]
 
     #: Must be overridden by child classes to document the current version of
     #: the task's code. A task will only be scheduled on a worker if its task
@@ -180,7 +211,7 @@ class BaseTask:
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
         # BaseTask generic data (e.g. "notifications")
-        self.data: dict[str, Any]
+        self.data: BaseTaskData
         self.configure(task_data)
 
         #: A :class:`logging.Logger` instance that can be used in child classes
@@ -346,7 +377,7 @@ class BaseTask:
 
         return True
 
-    def configure(self, task_data):
+    def configure(self, task_data: dict[str, Any]):
         """
         Configure the task with the supplied ``task_data``.
 
@@ -381,7 +412,10 @@ class BaseTask:
         except jsonschema.ValidationError as exc:
             raise TaskConfigError(exc.message, original_exception=exc)
 
-        self.data = task_data
+        try:
+            self.data = self.task_data_type(**task_data)
+        except ValueError as exc:
+            raise TaskConfigError(str(exc), original_exception=exc)
 
     def execute_logging_exceptions(self) -> bool:
         """Execute self.execute() logging any raised exceptions."""
