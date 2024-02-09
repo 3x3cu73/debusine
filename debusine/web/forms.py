@@ -11,6 +11,7 @@
 import functools
 import shutil
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from typing import Union
 
@@ -23,6 +24,7 @@ from django.forms import (
     DateTimeInput,
     Field,
     FileField,
+    IntegerField,
     ModelChoiceField,
     ModelForm,
     Textarea,
@@ -278,6 +280,9 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
 
     files = MultipleFileField()
     category = ChoiceField()
+    expiration_delay_in_days = IntegerField(
+        min_value=0, initial=None, required=None
+    )
 
     yaml_fields = ["data"]
 
@@ -303,6 +308,10 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
         """Create the artifact."""
         instance = super().save(commit=False)
         instance.created_by = self.user
+        if self.cleaned_data["expiration_delay_in_days"] is not None:
+            instance.expiration_delay = timedelta(
+                days=self.cleaned_data["expiration_delay_in_days"]
+            )
 
         if commit:
             instance.save()
@@ -324,12 +333,6 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
                 instance.files.add(file_obj)
 
         return instance
-
-    def clean_expire_at(self):
-        """Validate expire_at field."""
-        expire_at = self.cleaned_data.get("expire_at")
-        Artifact.validate_expire_at(expire_at)
-        return expire_at
 
     def clean(self):
         """
@@ -382,7 +385,4 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
 
     class Meta:
         model = Artifact
-        fields = ["category", "workspace", "files", "data", "expire_at"]
-        widgets = {
-            "expire_at": DateTimeInputPicker(),
-        }
+        fields = ["category", "workspace", "files", "data"]

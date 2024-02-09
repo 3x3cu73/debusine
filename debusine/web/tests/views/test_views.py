@@ -20,7 +20,6 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date
 
@@ -631,7 +630,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         artifact, _ = self.create_artifact(
             paths,
             create_files=True,
-            expire_at=timezone.now() + timedelta(seconds=10),
+            expiration_delay=1,
             work_request=work_request,
         )
 
@@ -926,6 +925,17 @@ class WorkspaceListViewTests(TestHelpersMixin, TestCase):
         )
 
         self.assertNotContains(response, self.only_public_workspaces_message)
+
+    def test_workspace_expiration(self):
+        """Render public workspace's non-NULL default expiration delay."""
+        self.workspace_public.default_expiration_delay = timedelta(400)
+        self.workspace_public.save()
+
+        response = self.client.get(reverse("workspaces:list"))
+
+        self.assertContains(
+            response, _workspace_html_row(self.workspace_public), html=True
+        )
 
     def test_get_not_authenticated_only_public_workspaces(self):
         """Only public Workspaces are listed (request without a user)."""
@@ -1493,7 +1503,7 @@ def _workspace_html_row(workspace: Workspace) -> str:
         f'<tr>'
         f'<td>{workspace.name}</td>'
         f'<td>{_html_check_icon(workspace.public)}</td>'
-        f'<td>{workspace.default_expiration_delay or "Never"}</td>'
+        f'<td>{workspace.default_expiration_delay.days or "Never"}</td>'
         f'<td><a href="{workrequest_list_url}">Work requests</a></td>'
         f'</tr>'
     )

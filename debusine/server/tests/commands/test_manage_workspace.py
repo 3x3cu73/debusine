@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """Tests for the management command manage_workspace."""
+from datetime import timedelta
+
 from django.core.management import CommandError
 from django.test import TestCase
 
@@ -41,7 +43,8 @@ class ManageWorkspaceCommandTests(TestCase):
         self.workspace.refresh_from_db()
         self.assertTrue(self.workspace.public)
         self.assertEqual(
-            self.workspace.default_expiration_delay, default_expiration_delay
+            self.workspace.default_expiration_delay,
+            timedelta(default_expiration_delay),
         )
 
     def test_change_public(self):
@@ -99,7 +102,8 @@ class ManageWorkspaceCommandTests(TestCase):
 
         self.workspace.refresh_from_db()
         self.assertEqual(
-            self.workspace.default_expiration_delay, default_expiration_delay
+            self.workspace.default_expiration_delay,
+            timedelta(default_expiration_delay),
         )
 
         # Ensure "0" isn't confused with "no value given"
@@ -114,7 +118,8 @@ class ManageWorkspaceCommandTests(TestCase):
 
         self.workspace.refresh_from_db()
         self.assertEqual(
-            self.workspace.default_expiration_delay, default_expiration_delay
+            self.workspace.default_expiration_delay,
+            timedelta(default_expiration_delay),
         )
 
     def test_change_all(self):
@@ -134,5 +139,6 @@ class ManageWorkspaceCommandTests(TestCase):
         self.workspace.refresh_from_db()
         self.assertTrue(self.workspace.public)
         self.assertEqual(
-            self.workspace.default_expiration_delay, default_expiration_delay
+            self.workspace.default_expiration_delay,
+            timedelta(default_expiration_delay),
         )

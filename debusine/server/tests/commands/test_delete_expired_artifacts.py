@@ -12,6 +12,7 @@
 import io
 import threading
 from collections.abc import Iterable
+from datetime import timedelta
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
@@ -40,7 +41,7 @@ from debusine.server.management.commands.delete_expired_artifacts import (
 )
 from debusine.server.tests.commands import call_command
 from debusine.test import TestHelpersMixin
-from debusine.test.utils import tomorrow, yesterday
+from debusine.test.utils import tomorrow
 
 
 class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
@@ -48,8 +49,12 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up common objects for the tests."""
-        artifact_1, _ = self.create_artifact(expire_at=yesterday())
-        artifact_2, _ = self.create_artifact(expire_at=yesterday())
+        artifact_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.save()
+        artifact_2, _ = self.create_artifact(expiration_delay=1)
+        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.save()
 
         ArtifactRelation.objects.create(
             artifact=artifact_1,
@@ -77,8 +82,10 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
 
         # Add an artifact with a file
         artifact_id_3, _ = self.create_artifact(
-            paths=["README"], create_files=True, expire_at=yesterday()
+            paths=["README"], create_files=True, expiration_delay=1
         )
+        artifact_id_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_id_3.save()
 
         self.assertEqual(Artifact.objects.count(), 3)
         self.assertEqual(ArtifactRelation.objects.count(), 1)
@@ -130,7 +137,7 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_expired_artifacts_verbose_nothing_deleted(self):
         """Test delete_expired_artifacts verbose: print no artifact expired."""
-        Artifact.objects.update(expire_at=tomorrow())
+        Artifact.objects.update(created_at=tomorrow())
         stdout, stderr, retval = call_command(
             "delete_expired_artifacts", verbosity=2
         )
@@ -151,16 +158,16 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.delete_expired_artifacts._initial_time = timezone.now()
 
     def test_mark_to_keep_artifact_no_expiration_date(self):
-        """One artifact, not expired (expire_at=None): keep it."""
-        artifact, _ = self.create_artifact(expire_at=None)
+        """One artifact, not expired: keep it."""
+        artifact, _ = self.create_artifact(expiration_delay=0)
 
         self.assertEqual(
             self.delete_expired_artifacts._mark_to_keep(), {artifact.id}
         )
 
     def test_mark_to_keep_artifact_expires_tomorrow(self):
-        """One artifact, not expired (expire_at=tomorrow): keep it."""
-        artifact, _ = self.create_artifact(expire_at=tomorrow())
+        """One artifact, not expired (expires tomorrow): keep it."""
+        artifact, _ = self.create_artifact(expiration_delay=1)
 
         self.assertEqual(
             self.delete_expired_artifacts._mark_to_keep(), {artifact.id}
@@ -168,14 +175,18 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_mark_to_keep_only_artifact_is_expired(self):
         """One artifact, expired yesterday. No artifacts are kept."""
-        self.create_artifact(expire_at=yesterday())
+        artifact_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.save()
 
         self.assertEqual(self.delete_expired_artifacts._mark_to_keep(), set())
 
     def test_mark_to_keep_all_artifacts_non_expired_or_targeted(self):
         """Keep both artifacts: the expired is targeted by the not-expired."""
-        artifact_expired, _ = self.create_artifact(expire_at=yesterday())
-        artifact_not_expired, _ = self.create_artifact(expire_at=tomorrow())
+        artifact_expired, _ = self.create_artifact(expiration_delay=1)
+        artifact_expired.created_at = timezone.now() - timedelta(days=2)
+        artifact_expired.save()
+        artifact_not_expired, _ = self.create_artifact(expiration_delay=1)
 
         self.create_artifact_relation(artifact_not_expired, artifact_expired)
 
@@ -186,8 +197,12 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_mark_to_keep_no_artifact_all_expired_two(self):
         """Two artifacts (related), both expired."""
-        artifact_expired_1, _ = self.create_artifact(expire_at=yesterday())
-        artifact_expired_2, _ = self.create_artifact(expire_at=yesterday())
+        artifact_expired_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_expired_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_expired_1.save()
+        artifact_expired_2, _ = self.create_artifact(expiration_delay=1)
+        artifact_expired_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_expired_2.save()
 
         self.create_artifact_relation(artifact_expired_1, artifact_expired_2)
 
@@ -195,9 +210,15 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_mark_to_keep_no_artifact_all_expired_three(self):
         """All artifacts are expired."""
-        artifact_1, _ = self.create_artifact(expire_at=yesterday())
-        artifact_2, _ = self.create_artifact(expire_at=yesterday())
-        artifact_3, _ = self.create_artifact(expire_at=yesterday())
+        artifact_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.save()
+        artifact_2, _ = self.create_artifact(expiration_delay=1)
+        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.save()
+        artifact_3, _ = self.create_artifact(expiration_delay=1)
+        artifact_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_3.save()
 
         self.create_artifact_relation(artifact_2, artifact_1)
         self.create_artifact_relation(artifact_3, artifact_2)
@@ -206,9 +227,13 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_mark_to_keep_two_artifacts_non_expired_and_targeted(self):
         """Three artifacts, keep two (non-expired and target of non-expired)."""
-        artifact_1, _ = self.create_artifact(expire_at=yesterday())
-        artifact_2, _ = self.create_artifact(expire_at=None)
-        artifact_3, _ = self.create_artifact(expire_at=yesterday())
+        artifact_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.save()
+        artifact_2, _ = self.create_artifact(expiration_delay=0)
+        artifact_3, _ = self.create_artifact(expiration_delay=1)
+        artifact_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_3.save()
 
         self.create_artifact_relation(artifact_2, artifact_1)
         self.create_artifact_relation(artifact_3, artifact_2)
@@ -220,9 +245,13 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_mark_to_keep_isolated(self):
         """Two expired and one non-expired isolated."""
-        artifact_1, _ = self.create_artifact(expire_at=yesterday())
-        artifact_2, _ = self.create_artifact(expire_at=yesterday())
-        artifact_3, _ = self.create_artifact(expire_at=None)
+        artifact_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.save()
+        artifact_2, _ = self.create_artifact(expiration_delay=1)
+        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.save()
+        artifact_3, _ = self.create_artifact(expiration_delay=0)
 
         self.create_artifact_relation(artifact_2, artifact_1)
         self.create_artifact_relation(artifact_1, artifact_2)
@@ -233,8 +262,8 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_mark_to_keep_artifacts_circular_dependency(self):
         """Artifacts are not expired (keep), have a circular dependency."""
-        artifact_1, _ = self.create_artifact(expire_at=None)
-        artifact_2, _ = self.create_artifact(expire_at=None)
+        artifact_1, _ = self.create_artifact(expiration_delay=0)
+        artifact_2, _ = self.create_artifact(expiration_delay=0)
 
         self.create_artifact_relation(artifact_2, artifact_1)
         self.create_artifact_relation(artifact_1, artifact_2)
@@ -246,14 +275,20 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_sweep_delete_artifacts(self):
         """Sweep() delete the artifacts and print progress."""
-        artifact_1, _ = self.create_artifact(expire_at=yesterday())
-        artifact_2, _ = self.create_artifact(expire_at=yesterday())
+        artifact_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.save()
+        artifact_2, _ = self.create_artifact(expiration_delay=1)
+        artifact_2.created_at = timezone.now() - timedelta(days=2)
+        artifact_2.save()
 
         self.create_artifact_relation(artifact_2, artifact_1)
         self.create_artifact_relation(artifact_1, artifact_2)
 
-        artifact_3, _ = self.create_artifact(expire_at=yesterday())
-        artifact_4, _ = self.create_artifact(expire_at=None)
+        artifact_3, _ = self.create_artifact(expiration_delay=1)
+        artifact_3.created_at = timezone.now() - timedelta(days=2)
+        artifact_3.save()
+        artifact_4, _ = self.create_artifact(expiration_delay=0)
 
         self.create_artifact_relation(artifact_4, artifact_3)
 
@@ -363,9 +398,9 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
     def test_delete_artifact_dry_run(self):
         """_delete_artifact() does nothing: running in dry-run."""
-        artifact, _ = self.create_artifact(
-            paths=["README"], create_files=True, expire_at=yesterday()
-        )
+        artifact, _ = self.create_artifact(expiration_delay=1)
+        artifact.created_at = timezone.now() - timedelta(days=2)
+        artifact.save()
 
         # By default DeleteExpiredArtifacts runs in dry-run
         self.assertTrue(self.delete_expired_artifacts._dry_run)
@@ -448,9 +483,13 @@ class DeleteExpiredArtifactsTransactionTests(
         )
 
         self.artifact_1, _ = self.create_artifact(
-            expire_at=yesterday(), paths=["README"], create_files=True
+            expiration_delay=1, paths=["README"], create_files=True
         )
-        self.artifact_2, _ = self.create_artifact(expire_at=yesterday())
+        self.artifact_1.created_at = timezone.now() - timedelta(days=2)
+        self.artifact_1.save()
+        self.artifact_2, _ = self.create_artifact(expiration_delay=1)
+        self.artifact_2.created_at = timezone.now() - timedelta(days=2)
+        self.artifact_2.save()
 
         self.artifact_relation = self.create_artifact_relation(
             self.artifact_1, self.artifact_2
@@ -585,8 +624,10 @@ class DeleteExpiredArtifactsTransactionTests(
     def test_on_commit_cleanup_delete_files(self):
         """File is deleted from the store if the transaction is committed."""
         artifact, _ = self.create_artifact(
-            paths=["README"], create_files=True, expire_at=yesterday()
+            paths=["README"], create_files=True, expiration_delay=1
         )
+        artifact.created_at = timezone.now() - timedelta(days=2)
+        artifact.save()
 
         message_artifacts_deleted = _format_deleted_artifacts(
             Artifact.objects.all()
@@ -618,7 +659,7 @@ class DeleteExpiredArtifactsTransactionTests(
         # that expires tomorrow. This is to simplify the test
         self.artifact_relation.delete()
         self.artifact_2.delete()
-        self.create_artifact(expire_at=tomorrow())
+        self.create_artifact(expiration_delay=1)
 
         patcher = mock.patch.object(
             self.delete_expired_artifacts,

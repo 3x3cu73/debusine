@@ -142,7 +142,9 @@ class ArtifactSerializer(serializers.Serializer):
     files = serializers.DictField(child=FileSerializer())
     data = serializers.DictField()
     work_request = serializers.IntegerField(allow_null=True, required=False)
-    expire_at = serializers.DateTimeField(allow_null=True, required=False)
+    expiration_delay = serializers.DurationField(
+        allow_null=True, required=False
+    )
 
 
 class ArtifactSerializerResponse(serializers.ModelSerializer):

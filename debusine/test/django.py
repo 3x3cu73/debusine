@@ -10,7 +10,7 @@
 """Common test-helper code involving django usage."""
 
 import asyncio
-from datetime import datetime
+from datetime import timedelta
 from typing import Any, Optional
 from unittest.util import safe_repr
 
@@ -116,7 +116,7 @@ class _DatabaseHelpersMixin:
         *,
         category: str = "test",
         data: Optional[dict[str, Any]] = None,
-        expire_at: Optional[datetime] = None,
+        expiration_delay: Optional[int] = None,
         work_request: Optional[WorkRequest] = None,
         created_by: Optional[User] = None,
         create_files: bool = False,
@@ -129,7 +129,7 @@ class _DatabaseHelpersMixin:
         :param files_size: size of the test data
         :param category: this artifact's category (see :ref:`artifacts`)
         :param data: key-value data for this artifact (see :ref:`artifacts`)
-        :param expire_at: set expire_at field
+        :param expiration_delay: set expiration_delay field (in days)
         :param work_request: work request that created this artifact
         :param created_by: set Artifact.created_by to it
         :param create_files: create a file and add it into the LocalFileStore
@@ -149,7 +149,11 @@ class _DatabaseHelpersMixin:
             category=category,
             workspace=default_workspace(),
             data=data or {},
-            expire_at=expire_at,
+            expiration_delay=(
+                timedelta(expiration_delay)
+                if expiration_delay is not None
+                else None
+            ),
             created_by_work_request=work_request,
             created_by=created_by,
         )

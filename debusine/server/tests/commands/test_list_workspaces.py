@@ -10,6 +10,7 @@
 """Tests for the management command list_workspaces."""
 
 import re
+from datetime import timedelta
 
 from django.test import TestCase
 
@@ -45,7 +46,7 @@ class ListWorkspacesCommandTests(TestCase):
         workspace_4 = Workspace.objects.create_with_name(
             "TestWorkspace4WithExpiration"
         )
-        workspace_4.default_expiration_delay = 7
+        workspace_4.default_expiration_delay = timedelta(days=400)
         workspace_4.save()
 
         stdout, stderr, _ = call_command('list_workspaces')
@@ -76,7 +77,7 @@ class ListWorkspacesCommandTests(TestCase):
             "Never"
             ".*Never"
             ".*Never"
-            f".*{workspace_4.default_expiration_delay}",
+            f".*{workspace_4.default_expiration_delay.days}  ",
             re.DOTALL,
         )
         self.assertRegex(stdout, other_regex)

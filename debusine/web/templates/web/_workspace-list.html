@@ -13,7 +13,7 @@
             <tr>
                 <td>{{ workspace.name }}</td>
                 <td>{% include "web/_check_icon.html" with value=workspace.public only %}</td>
-                <td>{{ workspace.default_expiration_delay|default:"Never" }}
+                <td>{{ workspace.default_expiration_delay.days|default:"Never" }}
 		</td>
                 <td><a
                         href="{% url "work-requests:list" %}?workspace={{ workspace.name }}">Work
