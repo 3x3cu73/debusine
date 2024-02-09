@@ -363,7 +363,9 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self.assertFileResponse(
             response, status.HTTP_200_OK, 0, self.file_size - 1
         )
-        self.assertEqual(response.headers["content-type"], "text/markdown")
+        self.assertEqual(
+            response.headers["content-type"], "text/markdown; charset=utf-8"
+        )
 
     def test_get_empty_file(self):
         """Test empty downloadable file (which mmap doesn't support)."""
@@ -390,7 +392,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             ("hello.build", "text/plain; charset=utf-8"),
             ("hello.buildinfo", "text/plain; charset=utf-8"),
             ("file.sources", "text/plain; charset=utf-8"),
-            ("readme.md", "text/markdown"),
+            ("readme.md", "text/markdown; charset=utf-8"),
             ("a.out", "application/octet-stream"),
         ]
 
