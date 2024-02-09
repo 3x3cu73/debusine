@@ -15,6 +15,7 @@ Copyright: 2011-2023 The Bootstrap Authors (https://github.com/twbs/bootstrap/gr
 License: Expat
 
 Files: debusine/tasks/data/overlays/incus-agent/*
+       debusine/tasks/executors/data/lxc.generator
 Copyright: 2020-2024, The Distrobuilder Authors (https://github.com/lxc/distrobuilder/graphs/contributors)
 License: Apache-2.0
 

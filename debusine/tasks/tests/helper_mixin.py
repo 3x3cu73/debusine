@@ -115,16 +115,22 @@ class ExternalTaskHelperMixin(
         self,
         debusine_mock: MagicMock,
         create_image: bool = False,
+        system_image: bool = False,
     ) -> ArtifactResponse:
         """
-        Configure a fake ImageCache path and fake_system_tarball_artifact.
+        Configure a fake ImageCache path and fake_system_*_artifact.
 
         The tarball itself isn't faked, unless create_image is set.
+
+        If system_image is set, a system-image is faked instead of a tarball.
         """
-        artifact_response = self.fake_system_tarball_artifact()
+        if system_image:
+            artifact_response = self.fake_system_image_artifact()
+        else:
+            artifact_response = self.fake_system_tarball_artifact()
         debusine_mock.artifact_get.return_value = artifact_response
 
-        def download_artifact(
+        def download_tarball(
             artifact_id: int,  # noqa: U100
             filename: str,  # noqa: U100
             destination: Path,
@@ -133,6 +139,14 @@ class ExternalTaskHelperMixin(
                 tarinfo = tarfile.TarInfo("fake-image-root")
                 tarinfo.size = 3
                 f.addfile(tarinfo, BytesIO(b"123"))
+
+        def download_image(
+            artifact_id: int,  # noqa: U100
+            filename: str,  # noqa: U100
+            destination: Path,
+        ):
+            with destination.open("wb") as f:
+                f.write(b"qcow!")
 
         self.image_cache_path = Path(
             mkdtemp(prefix="debusine-testsuite-images-")
@@ -154,7 +168,10 @@ class ExternalTaskHelperMixin(
         cast(TestCase, self).addCleanup(patcher.stop)
 
         if create_image:
-            self.download_image_artifact_mock.side_effect = download_artifact
+            if system_image:
+                self.download_image_artifact_mock.side_effect = download_image
+            else:
+                self.download_image_artifact_mock.side_effect = download_tarball
 
         return artifact_response
 
@@ -184,7 +201,9 @@ class ExternalTaskHelperMixin(
             id=42,
             workspace="Testing",
             category="debian:system-tarball",
-            created_at=datetime.datetime.now(),
+            created_at=datetime.datetime(
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+            ),
             data={
                 "architecture": "amd64",
                 "codename": "bookworm",
@@ -207,6 +226,48 @@ class ExternalTaskHelperMixin(
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
                             "https://example.com/download-system.tar.xz",
+                        ),
+                    ),
+                }
+            ),
+            files_to_upload=[],
+        )
+
+    def fake_system_image_artifact(self) -> ArtifactResponse:
+        """Create a fake ArtifactResponse for a debian:system-image."""
+        return ArtifactResponse(
+            id=42,
+            workspace="Testing",
+            category="debian:system-image",
+            created_at=datetime.datetime(
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+            ),
+            data={
+                "architecture": "amd64",
+                "codename": "bookworm",
+                "filename": "image.qcow2",
+                "vendor": "debian",
+                "image_format": "qcow2",
+                "filesystem": "ext4",
+                "size": 2 * 1024 * 1024 * 1024,
+                "boot_mechanism": "efi",
+            },
+            download_tar_gz_url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://example.com/download-42/"
+            ),
+            files=FilesResponseType(
+                {
+                    "image.qcow2": FileResponse(
+                        size=pydantic.parse_obj_as(NonNegativeInt, 4001),
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            ),
+                        },
+                        type="file",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl,
+                            "https://example.com/download-image.qcow2",
                         ),
                     ),
                 }

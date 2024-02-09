@@ -72,8 +72,9 @@ The ``task_data`` associated to this task can contain the following keys:
    distribution.
 * ``environment_id`` (required if ``backend`` is not ``schroot``): ID of an
   artifact of category ``debian:system-tarball``. Backend will use it.
-* ``backend`` (optional, defaults to ``unshare``): one of ``schroot``, ``unshare``, ``auto``.
+* ``backend`` (optional, defaults to ``unshare``):
   If ``auto``, the task uses the default.
+  Supported backends: ``incus-lxc``, ``incus-vm``, ``schroot``, and ``unshare``.
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by a dictionary with the following
   possible keys:
@@ -246,8 +247,8 @@ The ``task_data`` associated to this task can contain the following keys:
   for the selected backend) that will be used to run the tests.
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
-  ``auto`` where the task is free to use the most suitable backend. Other
-  valid options are ``unshare``.
+  ``auto`` where the task is free to use the most suitable backend.
+  Supported: ``incus-lxc``, ``incus-vm``, and ``unshare``.
 
 * ``include_tests`` (optional): a list of the tests that will be executed.
   If not provided (or empty), defaults to all tests being executed. Translates into
@@ -412,8 +413,8 @@ The ``task_data`` associated to this task can contain the following keys:
   that will be used to run lintian. Must have ``lintian`` installed.
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
-  ``auto`` where the task is free to use the most suitable backend. Currently
-  the only option is ``unshare``.
+  ``auto`` where the task is free to use the most suitable backend.
+  Supported options: ``incus-lxc``, ``incus-vm``, ``unshare``.
 
 * ``output`` (optional): a dictionary of values controlling some aspects
   of the generated artifacts
@@ -536,8 +537,9 @@ The ``task_data`` associated to this task can contain the following keys:
     provided so as to support e.g. testing binary packages from split
     indep/arch builds.
 
-* ``backend`` (optional, defaults to ``unshare``): one of ``unshare``, ``auto``.
+* ``backend`` (optional, defaults to ``unshare``).
   If ``auto``, the task uses the default.
+  Supported backends: ``incus-lxc``, ``incus-vm``, ``schroot``, and ``unshare``.
 * ``environment_id`` (required): ID of an artifact of category
   ``debian:system-tarball``. Backend will use it.
 * ``base_tgz_id`` (required): ID of an artifact of category
