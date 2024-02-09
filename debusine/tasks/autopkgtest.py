@@ -155,11 +155,12 @@ class Autopkgtest(RunCommandTask):
         self._parsed: Optional[ParsedSummaryFile] = None
         self._autopkgtest_targets: list[Path] = []
 
-    def analyze_worker(self):
+    @classmethod
+    def analyze_worker(cls):
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
-        available_key = self.prefix_with_task_name("available")
+        available_key = cls.prefix_with_task_name("available")
         metadata[available_key] = utils.is_command_available("autopkgtest")
 
         return metadata

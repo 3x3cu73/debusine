@@ -114,20 +114,20 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             .strip()
         )
 
-    def analyze_worker(self):
+    @classmethod
+    def analyze_worker(cls):
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
-        available_key = self.prefix_with_task_name("available")
+        available_key = cls.prefix_with_task_name("available")
         metadata[available_key] = debusine.utils.is_command_available("sbuild")
 
         if debusine.utils.is_command_available("schroot"):
-            self._update_chroots_list()
-            chroots_key = self.prefix_with_task_name("chroots")
-            metadata[chroots_key] = self.chroots.copy()
+            chroots_key = cls.prefix_with_task_name("chroots")
+            metadata[chroots_key] = cls._list_chroots()
 
-        host_arch_key = self.prefix_with_task_name("host_architecture")
-        metadata[host_arch_key] = self._call_dpkg_architecture()
+        host_arch_key = cls.prefix_with_task_name("host_architecture")
+        metadata[host_arch_key] = cls._call_dpkg_architecture()
 
         return metadata
 
@@ -162,23 +162,32 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             .strip()
         )
 
-    def _update_chroots_list(self):
+    @classmethod
+    def _list_chroots(cls) -> list[str]:
         """
         Provide support for finding available chroots.
 
         Ensure that aliases are supported as the DSC may explicitly refer to
         <codename>-security (or -backports) etc.
 
-        Populates the self.chroots list, if the list is empty.
+        Return the list of detected chroots.
+        """
+        chroots = []
+        output = cls._call_schroot_list()
+        for line in output.split("\n"):
+            if line.startswith("chroot:") and line.endswith("-sbuild"):
+                chroots.append(line[7:-7])
+        return chroots
+
+    def _update_chroots_list(self):
+        """
+        Populate the self.chroots list, if the list is empty.
+
         No return value, this is a find, not a get.
         """
         if self.chroots is not None:
             return
-        self.chroots = []
-        output = self._call_schroot_list()
-        for line in output.split("\n"):
-            if line.startswith("chroot:") and line.endswith("-sbuild"):
-                self.chroots.append(line[7:-7])
+        self.chroots = self._list_chroots()
 
     def _verify_schroot(self):
         """Verify a suitable schroot exists."""
