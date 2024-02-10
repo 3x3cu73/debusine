@@ -23,6 +23,7 @@ from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
     InstanceNotRunning,
     InstanceRunning,
+    executor,
 )
 from debusine.tasks.executors.unshare import (
     UnshareExecutor,
@@ -107,7 +108,8 @@ class UnshareExecutorTests(
 
     def test_executor_instantiates_unshare(self):
         """Test that executor() supports unshare."""
-        self.assertIsInstance(self.executor, UnshareExecutor)
+        instance = executor(self.debusine_api, "unshare", 42)
+        self.assertIsInstance(instance, UnshareExecutor)
 
     def test_create(self):
         """Test create() return UnshareInstance instance."""
