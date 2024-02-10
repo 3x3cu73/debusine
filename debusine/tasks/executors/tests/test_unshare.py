@@ -11,6 +11,7 @@
 import shlex
 import stat
 from pathlib import Path, PurePath
+from shutil import rmtree
 from subprocess import CompletedProcess
 from typing import Any
 from unittest import TestCase, mock
@@ -137,6 +138,11 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
             self.run_unshare_command_patcher,
             self.run_unshare_command_mocked,
         ) = self.patch_run_unshare_command()
+
+    def tearDown(self):
+        """Remove any unpacked instances during tests."""
+        if self.instance._extracted:
+            rmtree(self.instance._extracted)
 
     def patch_run_unshare_command(self) -> tuple[Any, MagicMock]:
         """Patch _run_share_cmd() and return its patcher and mock."""
