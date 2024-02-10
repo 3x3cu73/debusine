@@ -9,6 +9,8 @@
 
 """Common test-helper code involving Tasks."""
 import datetime
+import tarfile
+from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
@@ -109,31 +111,50 @@ class ExternalTaskHelperMixin(
 
         return debusine_mock
 
-    def mock_image_download(self, debusine_mock: MagicMock) -> ArtifactResponse:
-        """Configure a fake ImageCache path and fake_system_tarball_artifact."""
+    def mock_image_download(
+        self,
+        debusine_mock: MagicMock,
+        create_image: bool = False,
+    ) -> ArtifactResponse:
+        """
+        Configure a fake ImageCache path and fake_system_tarball_artifact.
+
+        The tarball itself isn't faked, unless create_image is set.
+        """
         artifact_response = self.fake_system_tarball_artifact()
         debusine_mock.artifact_get.return_value = artifact_response
+
+        def download_artifact(
+            artifact_id: int,  # noqa: U100
+            filename: str,  # noqa: U100
+            destination: Path,
+        ):
+            with tarfile.open(destination, "w:xz") as f:
+                tarinfo = tarfile.TarInfo("fake-image-root")
+                tarinfo.size = 3
+                f.addfile(tarinfo, BytesIO(b"123"))
 
         self.image_cache_path = Path(
             mkdtemp(prefix="debusine-testsuite-images-")
         )
         cast(TestCase, self).addCleanup(rmtree, self.image_cache_path)
 
-        self.image_cache_patcher = mock.patch(
+        img_cache_patcher = mock.patch(
             "debusine.tasks.executors.images.ImageCache.image_cache_path",
             self.image_cache_path,
         )
-        self.image_cache_patcher.start()
-        cast(TestCase, self).addCleanup(self.image_cache_patcher.stop)
+        img_cache_patcher.start()
+        cast(TestCase, self).addCleanup(img_cache_patcher.stop)
 
-        self.download_image_artifact_patcher = mock.patch(
+        patcher = mock.patch(
             "debusine.tasks.executors.images.ImageCache"
             "._download_image_artifact"
         )
-        self.download_image_artifact_patcher.start()
-        cast(TestCase, self).addCleanup(
-            self.download_image_artifact_patcher.stop
-        )
+        self.download_image_artifact_mock = patcher.start()
+        cast(TestCase, self).addCleanup(patcher.stop)
+
+        if create_image:
+            self.download_image_artifact_mock.side_effect = download_artifact
 
         return artifact_response
 
