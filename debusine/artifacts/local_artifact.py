@@ -77,11 +77,6 @@ class LocalArtifact(StrictBaseModel):
         """Return class sub_local_artifact."""
         return LocalArtifact._local_artifacts_category_to_class[category]
 
-    @classmethod
-    def _create(cls) -> "LocalArtifact":
-        # Python 3.11: use typing.Self instead of LocalArtifact
-        return cls(category=cls._category)
-
     def add_local_file(
         self,
         file: Path,
@@ -233,12 +228,12 @@ class WorkRequestDebugLogs(LocalArtifact):
     @classmethod
     def create(cls, *, files: Iterable[Path]) -> "WorkRequestDebugLogs":
         """Return a WorkRequestDebugLogs."""
-        package = super()._create()
+        artifact = WorkRequestDebugLogs(category=cls._category)
 
         for file in files:
-            package.add_local_file(file)
+            artifact.add_local_file(file)
 
-        return package
+        return artifact
 
 
 class PackageBuildLog(LocalArtifact):
@@ -255,15 +250,14 @@ class PackageBuildLog(LocalArtifact):
         version: str,
     ) -> "PackageBuildLog":
         """Return a PackageBuildLog."""
-        package = super()._create()
+        artifact = cls(
+            category=cls._category,
+            data={"source": source, "version": version, "filename": file.name},
+        )
 
-        package.add_local_file(file)
+        artifact.add_local_file(file)
 
-        package.data["source"] = source
-        package.data["version"] = version
-        package.data["filename"] = file.name
-
-        return package
+        return artifact
 
     @pydantic.validator("files")
     def validate_files_length_is_one(
@@ -325,26 +319,27 @@ class Upload(LocalArtifact):
         :param exclude_files: do not add them in files even if listed in the
           Files section in the changes_file.
         """
-        package = super()._create()
-
-        package.add_local_file(changes_file)
-
-        package.data["type"] = cls._type
-
         with changes_file.open() as changes_obj:
-            package.data["changes-fields"] = deb822dict_to_dict(
-                deb822.Changes(changes_obj)
-            )
+            data = {
+                "type": cls._type,
+                "changes-fields": deb822dict_to_dict(
+                    deb822.Changes(changes_obj)
+                ),
+            }
+
+        artifact = cls(category=cls._category, data=data)
+
+        artifact.add_local_file(changes_file)
 
         # Add any files referenced by .changes (excluding the exclude_files)
         base_directory = changes_file.parent
-        for file in package.data["changes-fields"].get("Files", []):
+        for file in data["changes-fields"].get("Files", []):
             file = base_directory / file["name"]
 
             if file not in exclude_files:
-                package.add_local_file(file)
+                artifact.add_local_file(file)
 
-        return package
+        return artifact
 
     @classmethod
     def _changes_architectures(
@@ -449,24 +444,24 @@ class SourcePackage(LocalArtifact):
         cls, *, name: str, version: str, files: list[Path]
     ) -> "SourcePackage":
         """Return a SourcePackage setting files and data."""
-        package = super()._create()
-
         dsc_fields = {}
         for file in files:
             if file.suffix == ".dsc":
                 dsc_fields = deb822dict_to_dict(utils.read_dsc(file))
 
-        package.data = {
+        data = {
             "name": name,
             "version": version,
             "type": "dpkg",
             "dsc-fields": dsc_fields,
         }
 
-        for file in files:
-            package.add_local_file(file)
+        artifact = cls(category=cls._category, data=data)
 
-        return package
+        for file in files:
+            artifact.add_local_file(file)
+
+        return artifact
 
     @pydantic.validator("files")
     def files_contain_one_dsc(cls, files: dict[str, Path]):
@@ -499,9 +494,7 @@ class BinaryPackages(LocalArtifact):
         files: list[Path],
     ) -> "BinaryPackages":
         """Return a BinaryPackages setting files and data."""
-        package = super()._create()
-
-        package.data = {
+        data = {
             "srcpkg-name": srcpkg_name,
             "srcpkg-version": srcpkg_version,
             "version": version,
@@ -512,10 +505,12 @@ class BinaryPackages(LocalArtifact):
             "packages": [path.name.split("_", 1)[0] for path in files],
         }
 
-        for file in files:
-            package.add_local_file(file)
+        artifact = cls(category=cls._category, data=data)
 
-        return package
+        for file in files:
+            artifact.add_local_file(file)
+
+        return artifact
 
     @pydantic.validator("files")
     def files_must_end_in_deb_or_udeb(
@@ -543,7 +538,7 @@ class LintianArtifact(LocalArtifact):
     @classmethod
     def create(cls, analysis: Path, lintian_output: Path) -> "LintianArtifact":
         """Return a LintianArtifact with the files set."""
-        artifact = super()._create()
+        artifact = cls(category=cls._category)
 
         artifact.add_local_file(analysis, override_name="analysis.json")
         artifact.add_local_file(lintian_output, override_name="lintian.txt")
@@ -594,7 +589,7 @@ class AutopkgtestArtifact(LocalArtifact):
     @classmethod
     def create(cls, artifact_directory: Path) -> "AutopkgtestArtifact":
         """Return AutopkgtestArtifact with the files and data set."""
-        package = super()._create()
+        artifact = cls(category=cls._category)
 
         for file in artifact_directory.rglob("*"):
             if not file.is_file():
@@ -605,9 +600,9 @@ class AutopkgtestArtifact(LocalArtifact):
                 # Skip binaries/
                 continue
 
-            package.add_local_file(file, artifact_base_dir=artifact_directory)
+            artifact.add_local_file(file, artifact_base_dir=artifact_directory)
 
-        return package
+        return artifact
 
 
 class DebianSystemTarballArtifact(LocalArtifact):
@@ -622,13 +617,11 @@ class DebianSystemTarballArtifact(LocalArtifact):
     @classmethod
     def create(cls, tarball: Path) -> "DebianSystemTarballArtifact":
         """Return a DebianSystemTarballArtifact with the tarball file."""
-        package = super()._create()
+        artifact = cls(category=cls._category, data={"filename": tarball.name})
 
-        package.add_local_file(tarball)
+        artifact.add_local_file(tarball)
 
-        package.data["filename"] = tarball.name
-
-        return package
+        return artifact
 
     @pydantic.validator("files")
     def _validate_file_name_ends_in_tar_xz(
@@ -649,7 +642,7 @@ class BlhcArtifact(LocalArtifact):
     @classmethod
     def create(cls, blhc_output: Path) -> "BlhcArtifact":
         """Return a BlhcArtifact with the files set."""
-        artifact = super()._create()
+        artifact = cls(category=cls._category)
 
         artifact.add_local_file(blhc_output, override_name="blhc.txt")
 

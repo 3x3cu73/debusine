@@ -19,9 +19,10 @@ import shutil
 import signal
 import sys
 from datetime import datetime
+from functools import partial
 from itertools import islice
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from dateutil.parser import isoparse
 
@@ -540,7 +541,7 @@ class Cli:
         with changes.open("rb") as f:
             parsed = Changes(f)
         architectures = parsed["Architecture"].split()
-        artifacts: list[LocalArtifact] = [Upload.create(changes_file=changes)]
+        artifact_factories: list[Callable[[], LocalArtifact]] = []
         for architecture in architectures:
             if architecture == "source":
                 dscs = [
@@ -553,8 +554,10 @@ class Cli:
                         f"Expecting exactly 1 .dsc in source package, "
                         f"found {len(dscs)}"
                     )
-                artifacts.append(
-                    self._prepare_dsc_for_upload(changes.parent / dscs[0])
+                artifact_factories.append(
+                    partial(
+                        self._prepare_dsc_for_upload, changes.parent / dscs[0]
+                    )
                 )
             else:
                 debs = [
@@ -582,14 +585,19 @@ class Cli:
                     srcpkg_name = m.group("name")
                     srcpkg_version = m.group("version")
 
-                binary_pkg = BinaryPackages.create(
-                    srcpkg_name=srcpkg_name,
-                    srcpkg_version=srcpkg_version,
-                    version=parsed["Version"],
-                    architecture=architecture,
-                    files=debs,
+                artifact_factories.append(
+                    partial(
+                        BinaryPackages.create,
+                        srcpkg_name=srcpkg_name,
+                        srcpkg_version=srcpkg_version,
+                        version=parsed["Version"],
+                        architecture=architecture,
+                        files=debs,
+                    )
                 )
-                artifacts.append(binary_pkg)
+        artifacts: list[LocalArtifact] = [
+            Upload.create(changes_file=changes)
+        ] + [factory() for factory in artifact_factories]
         return artifacts
 
     def _prepare_dsc_for_upload(self, dsc: Path) -> SourcePackage:
