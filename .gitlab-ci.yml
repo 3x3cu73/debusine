@@ -54,7 +54,7 @@ code-linting:
   dependencies: []
   script:
     - *before-test
-    - apt-get install -y git
+    - apt-get install -y git libpq-dev
     - make check
   except:
     - schedules

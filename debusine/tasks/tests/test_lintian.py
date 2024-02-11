@@ -1263,14 +1263,14 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
         package_name = self.write_dsc_example_file(file)["Source"]
 
         self.assertEqual(
-            Lintian._extract_package_name_type(file),
+            self.task._extract_package_name_type(file),
             (package_name + " source", PackageType.SOURCE),
         )
 
     def test_extract_package_name_type_raise_invalid_suffix(self):
         """Lintian._extract_package_name_type() invalid suffix: None, None."""
         self.assertEqual(
-            Lintian._extract_package_name_type(Path("name.tmp")), (None, None)
+            self.task._extract_package_name_type(Path("name.tmp")), (None, None)
         )
 
     def test_extract_package_name_type_deb_udeb(self):
@@ -1306,8 +1306,26 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
                 for filename in filenames:
                     with self.subTest(filename=filename):
                         self.assertEqual(
-                            Lintian._extract_package_name_type(Path(filename)),
+                            self.task._extract_package_name_type(
+                                Path(filename)
+                            ),
                             (package_name, package_type[0]),
                         )
 
                         debfile_mocked.assert_called_with(Path(filename))
+
+    def test_configure_for_execution_invalid_dsc(self):
+        """Lintian._extract_package_name_type() handles an invalid .dsc file."""
+        directory = self.create_temporary_directory()
+        dsc = directory / "hello.dsc"
+        dsc.touch()
+
+        self.assertEqual(
+            self.task._extract_package_name_type(dsc), (None, None)
+        )
+
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+        self.assertEqual(log_file_contents, f"{dsc} is not a valid .dsc file\n")
