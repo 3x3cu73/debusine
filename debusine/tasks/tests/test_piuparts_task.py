@@ -52,11 +52,36 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
 
     def test_can_run_on(self):
         """can_run_on returns True if piuparts is available."""
-        self.assertTrue(self.task.can_run_on({"piuparts:available": True}))
+        self.assertTrue(
+            self.task.can_run_on(
+                {
+                    "piuparts:available": True,
+                    "piuparts:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self):
+        """can_run_on returns False for mismatched task versions."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "piuparts:available": True,
+                    "piuparts:version": self.task.TASK_VERSION + 1,
+                }
+            )
+        )
 
     def test_can_run_on_missing_tool(self):
         """can_run_on returns False if piuparts is not available."""
-        self.assertFalse(self.task.can_run_on({"piuparts:available": False}))
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "piuparts:available": False,
+                    "piuparts:version": self.task.TASK_VERSION,
+                }
+            )
+        )
 
     def test_configure_for_execution_from_artifact_id_error_no_debs(self):
         """configure_for_execution() no .deb-s: return False."""

@@ -72,6 +72,9 @@ class Piuparts(RunCommandTask):
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
+        if not super().can_run_on(worker_metadata):
+            return False
+
         available_key = self.prefix_with_task_name("available")
         return worker_metadata.get(available_key, False)
 

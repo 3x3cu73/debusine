@@ -95,11 +95,36 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
 
     def test_can_run_on(self):
         """can_run_on returns True if mmdebstrap is available."""
-        self.assertTrue(self.task.can_run_on({"mmdebstrap:available": True}))
+        self.assertTrue(
+            self.task.can_run_on(
+                {
+                    "mmdebstrap:available": True,
+                    "mmdebstrap:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self):
+        """can_run_on returns False for mismatched task versions."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "mmdebstrap:available": True,
+                    "mmdebstrap:version": self.task.TASK_VERSION + 1,
+                }
+            )
+        )
 
     def test_can_run_on_missing_tool(self):
         """can_run_on returns False if mmdebstrap is not available."""
-        self.assertFalse(self.task.can_run_on({"mmdebstrap:available": False}))
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "mmdebstrap:available": False,
+                    "mmdebstrap:version": self.task.TASK_VERSION,
+                }
+            )
+        )
 
     def test_cmdline_add_keyrings(self):
         """Command line has the keyring files."""
