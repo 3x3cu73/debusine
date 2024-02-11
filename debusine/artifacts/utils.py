@@ -33,12 +33,17 @@ def files_in_meta_file_match_files(
     """
     metafile: Optional[Path] = None
 
-    # Find the .dsc file. Is always available because a previous
-    # validator verified it.
+    # Find the .dsc file.
     for file_name, file_path in files.items():
         if file_name.endswith(metafile_extension):
             metafile = file_path
             break
+    # Always available because a previous validator verified it.
+    if metafile is None:
+        raise AssertionError(
+            f"{files} does not contain any file ending with "
+            f"{metafile_extension}"
+        )
 
     with metafile.open() as metafile_obj:
         metafile_files = metafile_reader(metafile_obj)
@@ -48,10 +53,7 @@ def files_in_meta_file_match_files(
     for file in metafile_files.get("Files", []):
         files_in_metafile.add(file["name"])
 
-    names_in_files = filter(
-        lambda f: not f.endswith(metafile_extension), files.keys()
-    )
-    names_in_files = set(names_in_files)
+    names_in_files = {f for f in files if not f.endswith(metafile_extension)}
 
     if names_in_files != files_in_metafile:
         raise ValueError(

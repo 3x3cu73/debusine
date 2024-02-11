@@ -24,13 +24,14 @@ import debian.deb822 as deb822
 try:
     import pydantic.v1 as pydantic
 except ImportError:
-    import pydantic
+    import pydantic  # type: ignore
 
 from debusine import utils
 from debusine.artifacts.utils import files_in_meta_file_match_files
 from debusine.client.models import (
     ArtifactCreateRequest,
     FileRequest,
+    FilesRequestType,
     StrictBaseModel,
     model_to_json_serializable_dict,
 )
@@ -151,9 +152,9 @@ class LocalArtifact(StrictBaseModel):
         workspace: Optional[str],
         work_request: Optional[int] = None,
         expire_at: Optional[datetime] = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Return dictionary to be used by the API to create an artifact."""
-        files: dict[str, FileRequest] = {}
+        files: FilesRequestType = FilesRequestType({})
         for artifact_path, local_path in self.files.items():
             files[artifact_path] = FileRequest.create_from(local_path)
 
