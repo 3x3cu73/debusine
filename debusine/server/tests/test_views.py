@@ -453,7 +453,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
                 "api:work-request-detail",
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
-            HTTP_TOKEN=token,
+            HTTP_TOKEN=token.key,
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -1262,7 +1262,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         artifact_serialized = {}
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user(), data=artifact_serialized
+            token_key=self.create_token_user().key, data=artifact_serialized
         )
 
         self.assertResponseProblem(response, "Cannot deserialize artifact")
@@ -1686,7 +1686,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
                     },
                 ),
                 content_type="application/octet-stream",
-                HTTP_TOKEN=self.token,
+                HTTP_TOKEN=self.token.key,
                 **parameters,
             )
 

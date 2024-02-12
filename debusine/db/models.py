@@ -71,6 +71,8 @@ class TokenManager(models.Manager):
 
     def get_token_or_none(self, token_key: str) -> Optional["Token"]:
         """Return the token with token_key or None."""
+        assert isinstance(token_key, str)
+
         try:
             return self.select_related('worker').get(key=token_key)
         except Token.DoesNotExist:
