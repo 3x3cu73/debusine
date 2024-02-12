@@ -257,7 +257,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             path_file = self.path_in_artifact
 
         if include_token:
-            headers["HTTP_TOKEN"] = self.token
+            headers["HTTP_TOKEN"] = self.token.key
 
         return self.client.get(
             reverse(
@@ -536,7 +536,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         return self.client.get(
             reverse(viewname, kwargs=reverse_kwargs),
             get_kwargs,
-            HTTP_TOKEN=self.token,
+            HTTP_TOKEN=self.token.key,
         )
 
     def test_get_subdirectory_does_not_exist_404(self):
