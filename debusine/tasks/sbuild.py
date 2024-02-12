@@ -201,12 +201,12 @@ class Sbuild(
             # set in configure_for_execution
             if self.executor is None:
                 raise AssertionError("self.executor not set")
+            distribution = self.executor.system_image.data["codename"]
+            cmd.append(f"--dist={distribution}")
             if self.backend == "unshare":
-                distribution = self.executor.system_image.data["codename"]
                 cmd += [
                     "--chroot-mode=unshare",
                     f"--chroot={self.executor.image_name()}",
-                    f"--dist={distribution}",
                 ]
             else:
                 virt_server = self.executor.autopkgtest_virt_server()
