@@ -1384,6 +1384,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         )
 
         dsc = utils.read_dsc(dsc_file)
+        assert dsc is not None
 
         debusine_mock = self.patch_sbuild_debusine()
 

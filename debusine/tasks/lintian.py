@@ -404,8 +404,8 @@ class Lintian(RunCommandTask):
 
         return cmd
 
-    @staticmethod
     def _extract_package_name_type(
+        self,
         file: Path,
     ) -> tuple[Optional[str], Optional[PackageType]]:
         """
@@ -413,7 +413,7 @@ class Lintian(RunCommandTask):
 
         :param file: if file ends in .deb or .udeb: use debfile.DebFile
             to return control["Package"]. If it's a .dsc: return
-            pkg["Source"] + source. For other file extensions: return None.
+            dsc["Source"] + source. For other file extensions: return None.
         :return: package filename.
         """
         if file.suffix in (".deb", ".udeb"):
@@ -427,10 +427,18 @@ class Lintian(RunCommandTask):
                 package_type = PackageType.BINARY_ANY
 
         elif file.suffix in ".dsc":
-            pkg = utils.read_dsc(file)
+            dsc = utils.read_dsc(file)
+
+            if dsc is None:
+                self.append_to_log_file(
+                    "configure_for_execution.log",
+                    [f"{file} is not a valid .dsc file"],
+                )
+                return None, None
+
             # Lintian identifies the binary package Vs. source package with
             # the string " source". This is removed when presented to the user
-            package_name = pkg["Source"] + " source"
+            package_name = dsc["Source"] + " source"
             package_type = PackageType.SOURCE
         else:
             package_name = None

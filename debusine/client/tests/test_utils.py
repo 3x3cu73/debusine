@@ -114,10 +114,15 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         break_hashes: set[str] = set(),
         break_sizes: set[str] = set(),
     ):
+        file_type: type[Deb822]
+        if filename.endswith(".changes"):
+            file_type = Changes
+        else:
+            file_type = Deb822
         full_body = (
             body
             + self.hash_deb822_files(
-                file_type=Changes if filename.endswith(".changes") else Deb822,
+                file_type=file_type,
                 file_contents={file: self.bodies[file] for file in files},
                 break_hashes=break_hashes,
                 break_sizes=break_sizes,

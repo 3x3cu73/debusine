@@ -156,7 +156,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         # The posted (over the wire) WorkRequestRequest does not contain
         # "workspace" if it was None
         self.assertEqual(
-            json.loads(responses.calls[0].request.body),
+            json.loads(responses.calls[0].request.body or "null"),
             work_request_to_post.dict(include=fields_to_post),
         )
 
