@@ -98,7 +98,7 @@ class Piuparts(RunCommandTask):
     def fetch_input(self, destination: Path) -> bool:
         # FetchBuildUploadMixin method
         """Populate work directory with user-specified binary artifact(s)."""
-        for artifact_id in self.data["input"]["binary_artifacts_ids"]:
+        for artifact_id in self.data.input.binary_artifacts_ids:
             ret = self.fetch_artifact(artifact_id, destination)
             if not ret:
                 return False
@@ -134,12 +134,12 @@ class Piuparts(RunCommandTask):
         cmdline.append("sudo")
         cmdline.append("/usr/sbin/piuparts")
         # Always set distribution, otherwise it defaults to 'sid'
-        cmdline.append(f"--distribution={self.data['distribution']}")
+        cmdline.append(f"--distribution={self.data.distribution}")
         # Use schroots from the sbuild task, pending #189 conclusion;
         # also supports non-standard environments/keyrings such as ELTS
         cmdline.append(
-            f"--schroot={self.data['distribution']}"
-            f"-{self.data['host_architecture']}"
+            f"--schroot={self.data.distribution}"
+            f"-{self.data.host_architecture}"
             "-sbuild"
         )
         # Common options used in Debian piuparts services/CI
