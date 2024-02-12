@@ -30,6 +30,7 @@ import signal
 import subprocess
 import tempfile
 import traceback
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -115,10 +116,20 @@ class BaseTaskData(pydantic.BaseModel):
 
     def __getitem__(self, key: str):
         """Compatibility accessor for the old dict interface."""
+        warnings.warn(
+            f"dict access deprecated: use .{key} instead of [\"{key}\"]",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return getattr(self, key)
 
     def get(self, key: str, default=None):
         """Compatibility accessor for the old dict interface."""
+        warnings.warn(
+            f"dict access deprecated: use .{key} instead of .get(\"{key}\")",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return getattr(self, key, default)
 
 
