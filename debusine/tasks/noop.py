@@ -45,5 +45,5 @@ class Noop(BaseTask):
         super().__init__(task_data)
 
     def execute(self) -> bool:
-        """Return self.data['result'] (was sent by the client)."""
-        return self.data['result']
+        """Return self.data.result (was sent by the client)."""
+        return self.data.result
