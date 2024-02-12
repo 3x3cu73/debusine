@@ -179,8 +179,6 @@ class BaseTask:
         "required": ["on_failure"],
     }
 
-    DEFAULT_BACKEND = "unshare"
-
     name: ClassVar[str]
     _sub_tasks: dict[str, type["BaseTask"]] = {}
 
@@ -601,18 +599,21 @@ class BaseTaskDataWithExecutor(BaseTaskData):
 class BaseTaskWithExecutor(BaseTask):
     """Base for tasks with executor capabilities."""
 
+    DEFAULT_BACKEND = BackendType.UNSHARE
+
     task_data_type: type[BaseTaskDataWithExecutor]
+    data: BaseTaskDataWithExecutor
 
     def _prepare_executor(self):
         """
         Prepare the executor.
 
         * Set self.executor to the new executor with self.backend and
-          self.data["environment_id"]
+          self.data.environment_id
         * Download the image
         """
         self.executor = executor(
-            self.debusine, self.backend, self.data["environment_id"]
+            self.debusine, self.backend, self.data.environment_id
         )
         self.executor.download_image()
 
@@ -634,7 +635,7 @@ class BaseTaskWithExecutor(BaseTask):
     @property
     def backend(self) -> str:
         """Return the backend name to use."""
-        backend = self.data["backend"]
+        backend = self.data.backend
         if backend == "auto":
             backend = self.DEFAULT_BACKEND
         return backend
@@ -808,7 +809,7 @@ class RunCommandTask(BaseTask):
         """
         Download artifacts needed by the task, update self.source_artifacts_ids.
 
-        Task might use self.data["input"] to download the relevant artifacts.
+        Task might use self.data.input to download the relevant artifacts.
 
         The method self.download_artifact(artifact_id, destination) might be
         used to download the relevant artifacts and update
