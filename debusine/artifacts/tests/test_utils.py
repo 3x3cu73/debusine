@@ -98,5 +98,5 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
         Implemented here to have 100% branch coverage.
         """
-        with self.assertRaises(AttributeError):
+        with self.assertRaises(AssertionError):
             utils.files_in_meta_file_match_files("no_exist", deb822.Dsc, {})
