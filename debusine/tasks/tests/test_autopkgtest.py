@@ -281,7 +281,7 @@ class AutopkgtestTests(
     def test_configure_backend_default_value(self):
         """Field "backend" default value is "auto"."""
         self.configure_task(remove=["backend"])
-        self.assertEqual(self.task.data["backend"], "auto")
+        self.assertEqual(self.task.data.backend, "auto")
 
     def test_configure_backend_include_tests(self):
         """Field "include_tests" is allowed."""
@@ -306,7 +306,7 @@ class AutopkgtestTests(
     def test_configure_debug_level_default_to_0(self):
         """Field "debug_level" default value is 0."""
         self.configure_task()
-        self.assertEqual(self.task.data["debug_level"], 0)
+        self.assertEqual(self.task.data.debug_level, 0)
 
     def test_configure_extra_apt_sources(self):
         """Field "extra_apt_sources" is allowed."""
@@ -321,7 +321,7 @@ class AutopkgtestTests(
     def test_configure_use_packages_from_base_repository_default_is_false(self):
         """Field "use_package_from_base_repository" default value is False."""
         self.configure_task()
-        self.assertFalse(self.task.data["use_packages_from_base_repository"])
+        self.assertFalse(self.task.data.use_packages_from_base_repository)
 
     def test_configure_needs_internet_accepted_values(self):
         """Field "needs_internet" accept valid values."""
@@ -336,7 +336,7 @@ class AutopkgtestTests(
     def test_configure_needs_internet_default_value(self):
         """Field "needs_internet" default value is "run"."""
         self.configure_task()
-        self.assertEqual(self.task.data["needs_internet"], "run")
+        self.assertEqual(self.task.data.needs_internet, "run")
 
     def test_configure_environment(self):
         """Field "environment" is accepted."""
@@ -348,7 +348,7 @@ class AutopkgtestTests(
         """Field "fail_on" default values are the expected ones."""
         self.configure_task()
         self.assertEqual(
-            dict(self.task.data["fail_on"]),
+            dict(self.task.data.fail_on),
             {"failed_test": True, "flaky_test": False, "skipped_test": False},
         )
 
@@ -357,7 +357,7 @@ class AutopkgtestTests(
         self.configure_task(override={"fail_on": {"flaky_test": False}})
 
         self.assertEqual(
-            dict(self.task.data["fail_on"]),
+            dict(self.task.data.fail_on),
             {"failed_test": True, "flaky_test": False, "skipped_test": False},
         )
 
@@ -366,7 +366,7 @@ class AutopkgtestTests(
         self.configure_task(override={"fail_on": {"failed_test": False}})
 
         self.assertEqual(
-            dict(self.task.data["fail_on"]),
+            dict(self.task.data.fail_on),
             {"failed_test": False, "flaky_test": False, "skipped_test": False},
         )
 
@@ -703,10 +703,10 @@ class AutopkgtestTests(
         data_input = self.task.data.input
 
         calls = [
-            call(data_input["source_artifact_id"], destination, tarball=False)
+            call(data_input.source_artifact_id, destination, tarball=False)
         ]
 
-        for binary_artifact_id in data_input["binary_artifacts_ids"]:
+        for binary_artifact_id in data_input.binary_artifacts_ids:
             calls.append(call(binary_artifact_id, destination, tarball=False))
 
         debusine_mock.download_artifact.assert_has_calls(calls)
@@ -729,7 +729,7 @@ class AutopkgtestTests(
         self.task.fetch_input(destination)
 
         calls = []
-        for context_artifact_id in data_input["context_artifacts_ids"]:
+        for context_artifact_id in data_input.context_artifacts_ids:
             calls.append(call(context_artifact_id, destination, tarball=False))
 
         debusine_mock.download_artifact.assert_has_calls(calls)
@@ -860,9 +860,9 @@ class AutopkgtestTests(
         expected_autopkgtest_artifact.data["source_package"] = (
             self.task._source_package_information
         )
-        expected_autopkgtest_artifact.data["architecture"] = self.task.data[
-            "architecture"
-        ]
+        expected_autopkgtest_artifact.data["architecture"] = (
+            self.task.data.architecture
+        )
         expected_autopkgtest_artifact.data["distribution"] = "debian:bookworm"
 
         calls.append(
