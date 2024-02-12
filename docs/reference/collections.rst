@@ -20,6 +20,8 @@ an item may be accessible via more than one name.  The existence of multiple
 "lookup names" that resolve to an item does not imply duplicates of that
 item or any associated artifacts.
 
+.. _collection-archive:
+
 Category ``debian:archive``
 ===========================
 
@@ -62,6 +64,8 @@ This collection represents a `Debian archive (a.k.a. repository)
   * if ``may_reuse_versions`` is false, then each poolified file name in the
     collection may only refer to at most one concrete file, regardless of
     whether conflicting files are active or removed
+
+.. _collection-suite:
 
 Category ``debian:suite``
 =========================
@@ -125,6 +129,8 @@ archive. Its ``name`` is the name of the suite.
   * if ``may_reuse_versions`` is false, then each poolified file name in the
     collection may only refer to at most one concrete file, regardless of
     whether conflicting files are active or removed
+
+.. _collection-environments:
 
 Category ``debian:environments``
 ================================
