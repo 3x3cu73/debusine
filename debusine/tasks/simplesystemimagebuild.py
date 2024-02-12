@@ -107,7 +107,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
 
         available_key = self.prefix_with_task_name("available")
         arch_key = self.prefix_with_task_name("architecture")
-        request_arch = self.data["bootstrap_options"]["architecture"]
+        request_arch = self.data.bootstrap_options.architecture
         host_arch = worker_metadata.get(arch_key)
         # TODO move the architecture comparison to a general place in Debusin
         return worker_metadata.get(available_key, False) and (
@@ -134,31 +134,27 @@ class SimpleSystemImageBuild(SystemImageBuild):
         """Prepare debos recipe."""
         self._debos_recipe = download_dir / "debusine.yaml"
 
-        recipe = {
-            "architecture": self.data["bootstrap_options"]["architecture"],
+        recipe: dict[str, Any] = {
+            "architecture": self.data.bootstrap_options.architecture,
             "actions": [],
         }
-        bootstrap = {
+        bootstrap: dict[str, Any] = {
             "action": "debootstrap",
             "description": "Run debootstrap",
-            "mirror": self.data["bootstrap_repositories"][0]["mirror"],
-            "suite": self.data["bootstrap_repositories"][0]["suite"],
+            "mirror": self.data.bootstrap_repositories[0].mirror,
+            "suite": self.data.bootstrap_repositories[0].suite,
         }
         recipe["actions"].append(bootstrap)
 
-        if components := self.data["bootstrap_repositories"][0].get(
-            "components"
-        ):
+        if components := self.data.bootstrap_repositories[0].components:
             bootstrap["components"] = components
 
-        if (
-            variant := self.data["bootstrap_options"].get("variant")
-        ) is not None:
+        if (variant := self.data.bootstrap_options.variant) is not None:
             bootstrap["variant"] = variant
 
         if self.data.bootstrap_repositories[0].keyring:
             bootstrap["keyring-file"] = SystemBootstrap._download_key(
-                self.data["bootstrap_repositories"][0],
+                self.data.bootstrap_repositories[0],
                 keyring_directory=download_dir,
             )
 
@@ -166,8 +162,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
 
         efi_size_mb = 256
         image_size = (
-            self.data["disk_image"]["partitions"][0]["size"]
-            + efi_size_mb * 0.001
+            self.data.disk_image.partitions[0].size + efi_size_mb * 0.001
         )
 
         recipe["actions"].extend(
@@ -200,15 +195,11 @@ class SimpleSystemImageBuild(SystemImageBuild):
                         },
                         {
                             "name": "root",
-                            "fs": self.data["disk_image"]["partitions"][0][
-                                "filesystem"
-                            ],
+                            "fs": self.data.disk_image.partitions[0].filesystem,
                             "partitiontype": self.DPS_TO_GPT_ROOT[
                                 "SD_GPT_ROOT_"
                                 + self.ARCH_DEB_TO_DPS[
-                                    self.data["bootstrap_options"][
-                                        "architecture"
-                                    ]
+                                    self.data.bootstrap_options.architecture
                                 ]
                             ],
                             "start": f"{efi_size_mb}M",
@@ -241,7 +232,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
 
         # In bullseye and below,
         # systemd-{resolved,boot} are part of the systemd package
-        if self.data["bootstrap_repositories"][0]["suite"] not in (
+        if self.data.bootstrap_repositories[0].suite not in (
             "jessie",
             "stretch",
             "buster",
@@ -283,21 +274,15 @@ class SimpleSystemImageBuild(SystemImageBuild):
             }
         )
 
-        extra_packages = self.data["bootstrap_options"].get(
-            "extra_packages", []
-        )
+        extra_packages = self.data.bootstrap_options.extra_packages
         # kernel install needs to happen after bootctl install
-        if (
-            kernel := self.data["disk_image"].get("kernel_package")
-        ) is not None:
+        if (kernel := self.data.disk_image.kernel_package) is not None:
             extra_packages.append(kernel)
         else:
             extra_packages.append("linux-image-generic")
-        if (
-            keyring_package := self.data["bootstrap_repositories"][0].get(
-                "keyring_package"
-            )
-        ) is not None:
+        if keyring_package := self.data.bootstrap_repositories[
+            0
+        ].keyring_package:
             bootstrap["keyring-package"] = keyring_package
             extra_packages.append(keyring_package)
 
@@ -348,7 +333,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
             ]
         )
 
-        if (cscript := self.data.get("customization_script")) is not None:
+        if (cscript := self.data.customization_script) is not None:
             script = {
                 "action": "run",
                 "description": "Run customization_script",
@@ -411,8 +396,8 @@ class SimpleSystemImageBuild(SystemImageBuild):
 
         artifact.data.update(
             {
-                "variant": self.data["bootstrap_options"].get("variant"),
-                "architecture": self.data["bootstrap_options"]["architecture"],
+                "variant": self.data.bootstrap_options.variant,
+                "architecture": self.data.bootstrap_options.architecture,
                 "vendor": os_release["ID"],
                 "codename": os_release["VERSION_CODENAME"],
                 "pkglist": pkglist,
@@ -421,14 +406,10 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 # TODO / XXX: is "mirror" meant to be the first repository?
                 # or "mirrors" and list all of them?
                 # Or we could duplicate all the bootstrap_repositories...
-                "mirror": self.data["bootstrap_repositories"][0]["mirror"],
+                "mirror": self.data.bootstrap_repositories[0].mirror,
                 "image_format": "raw",
-                "filesystem": self.data["disk_image"]["partitions"][0][
-                    "filesystem"
-                ],
-                "size": (
-                    self.data["disk_image"]["partitions"][0]["size"] * 10**9
-                ),
+                "filesystem": self.data.disk_image.partitions[0].filesystem,
+                "size": (self.data.disk_image.partitions[0].size * 10**9),
                 "boot_mechanism": "efi",
             }
         )

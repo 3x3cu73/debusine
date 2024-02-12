@@ -182,8 +182,8 @@ class MmDebstrap(SystemBootstrap):
         for keyring in self._keyrings:
             cmd.append(f"--keyring={keyring}")
 
-        for repository in self.data["bootstrap_repositories"]:
-            if (package := repository.get("keyring_package")) is not None:
+        for repository in self.data.bootstrap_repositories:
+            if package := repository.keyring_package:
                 cmd.append(f"--include={package}")
         # End deal with the keyrings
 
@@ -222,14 +222,10 @@ class MmDebstrap(SystemBootstrap):
             ]
         )
 
-        if (
-            variant := self.data["bootstrap_options"].get("variant")
-        ) is not None:
+        if variant := self.data.bootstrap_options.variant:
             cmd.append(f"--variant={variant}")
 
-        if extra_packages := self.data["bootstrap_options"].get(
-            "extra_packages"
-        ):
+        if extra_packages := self.data.bootstrap_options.extra_packages:
             cmd.append("--include=" + ",".join(extra_packages))
 
         cmd.extend(
@@ -259,9 +255,9 @@ class MmDebstrap(SystemBootstrap):
         keyrings_dir.mkdir(mode=0o755)
 
         host_sources = self._generate_deb822_sources(
-            self.data["bootstrap_repositories"],
+            self.data.bootstrap_repositories,
             keyrings_dir=keyrings_dir,
-            use_signed_by=self.data["bootstrap_options"]["use_signed_by"],
+            use_signed_by=self.data.bootstrap_options.use_signed_by,
         )
 
         # Make the files readable by any user (same reason as
@@ -276,13 +272,17 @@ class MmDebstrap(SystemBootstrap):
         # Change the path of the keyrings from the host paths to the
         # chroot path
         for chroot_source, task_repository in zip(
-            chroot_sources, self.data["bootstrap_repositories"]
+            chroot_sources, self.data.bootstrap_repositories
         ):
             if (signed_by := chroot_source.get("Signed-By")) is None:
                 # Nothing needs to be done
                 continue
 
-            if task_repository["keyring"]["install"]:
+            # If Signed-By has been set by _generate_deb822_sources, it means
+            # that the repository specified a keyring
+            assert task_repository.keyring is not None
+
+            if task_repository.keyring.install:
                 signed_by_path = Path(signed_by)
                 filename = signed_by_path.name
                 chroot_source["Signed-By"] = (
@@ -310,7 +310,7 @@ class MmDebstrap(SystemBootstrap):
             self._chroot_sources_file.read_text().splitlines(),
         )
 
-        if (script := self.data.get("customization_script")) is not None:
+        if script := self.data.customization_script:
             self._customization_script = download_dir / "customization_script"
             self._customization_script.write_text(script)
 
@@ -325,7 +325,7 @@ class MmDebstrap(SystemBootstrap):
             system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
             artifact = DebianSystemTarballArtifact.create(system_file)
 
-            bootstrap_options = self.data["bootstrap_options"]
+            bootstrap_options = self.data.bootstrap_options
             vendor = self._get_value_os_release(
                 execute_dir / self._OS_RELEASE_FILE, "ID"
             )
@@ -340,8 +340,8 @@ class MmDebstrap(SystemBootstrap):
 
             artifact.data.update(
                 {
-                    "variant": bootstrap_options.get("variant"),
-                    "architecture": bootstrap_options["architecture"],
+                    "variant": bootstrap_options.variant,
+                    "architecture": bootstrap_options.architecture,
                     "vendor": vendor,
                     "codename": codename,
                     "pkglist": pkglist,
@@ -352,7 +352,7 @@ class MmDebstrap(SystemBootstrap):
                     # TODO / XXX: is "mirror" meant to be the first repository?
                     # or "mirrors" and list all of them?
                     # Or we could duplicate all the bootstrap_repositories...
-                    "mirror": self.data["bootstrap_repositories"][0]["mirror"],
+                    "mirror": self.data.bootstrap_repositories[0].mirror,
                 }
             )
 
