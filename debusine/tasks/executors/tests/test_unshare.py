@@ -21,11 +21,10 @@ from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
-    InstanceNotRunning,
-    InstanceRunning,
     executor,
 )
 from debusine.tasks.executors.unshare import (
+    InstanceNotRunning,
     UnshareExecutor,
     UnshareInstance,
 )
@@ -121,9 +120,9 @@ class UnshareExecutorTests(
         self.assertEqual(unshare_instance._image, self.executor._local_path)
 
     def test_create_raise_runtime_error(self):
-        """Test create() raise InstanceNotRunning: _local_path is None."""
+        """Test create() raise ImageNotDownloadedError: _local_path is None."""
         msg_starts_with = r"^UnshareExecutor\.download_image\(\) should have"
-        with self.assertRaisesRegex(InstanceNotRunning, msg_starts_with):
+        with self.assertRaisesRegex(ImageNotDownloadedError, msg_starts_with):
             self.executor.create()
 
 
@@ -193,15 +192,6 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
 
         run_unshare_command_mocked.assert_has_calls(expected_calls)
 
-    def test_start_raise_instance_running(self):
-        """start() is called but was already started: raise InstanceRunning."""
-        self.instance._extracted = self.create_temporary_directory()
-
-        with self.assertRaisesRegex(
-            InstanceRunning, "^Cannot start a started instance$"
-        ):
-            self.instance.start()
-
     def test_stop(self):
         """stop() delete the contents using unshare."""
         self.instance.start()
@@ -218,22 +208,10 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         self.assertIsNone(self.instance._extracted)
         self.assertFalse(extracted.exists())
 
-    def test_stop_raise_instance_not_running(self):
-        """stop() raise InstanceNotRunning: instance not running."""
-        msg = r"^stop\(\) cannot stop an stopped instance$"
-        with self.assertRaisesRegex(InstanceNotRunning, msg):
-            self.instance.stop()
-
     def test_reboot(self):
         """reboot() is noop for a running instance."""
         self.instance.start()
         self.instance.reboot()
-
-    def test_reboot_instance_not_running(self):
-        """reboot() fails if the instance isn't running."""
-        msg = r"^UnshareInstance\.start\(\) must be called before rebooting$"
-        with self.assertRaisesRegex(InstanceNotRunning, msg):
-            self.instance.reboot()
 
     def test_mkdir_exists(self):
         """_mkdir() raise FileExistsError."""

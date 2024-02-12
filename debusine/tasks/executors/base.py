@@ -112,22 +112,48 @@ class InstanceInterface(ABC):
     """
 
     @abstractmethod
+    def is_started(self) -> bool:
+        """Determine if the instance is started."""
+
     def start(self) -> None:
         """
         Start the environment, making it ready to run commands.
 
         VM backends and containers that run init will boot the instance.
         """
+        if self.is_started():
+            raise InstanceRunning("Cannot start a started instance")
+        self.do_start()
 
     @abstractmethod
+    def do_start(self) -> None:
+        """
+        Start the environment, making it ready to run commands.
+
+        VM backends and containers that run init will boot the instance.
+        Called by start().
+        """
+
     def stop(self) -> None:
         """Stop the environment, cleaning up afterwards."""
+        if not self.is_started():
+            raise InstanceNotRunning("Cannot stop a stopped instance")
+        self.do_stop()
 
     @abstractmethod
+    def do_stop(self) -> None:
+        """Stop the environment, cleaning up afterwards."""
+
     def reboot(self) -> None:
         """Reboot the environment."""
+        if not self.is_started():
+            raise InstanceNotRunning("Cannot reboot a stopped instance")
+        self.do_reboot()
 
     @abstractmethod
+    def do_reboot(self) -> None:
+        """Reboot the environment."""
+
     def file_push(self, source: Path, target: PurePath) -> None:
         """
         Copy a file into the environment.
@@ -136,8 +162,20 @@ class InstanceInterface(ABC):
         Files are owned by the same owner as their parent directory.
         Timestamps are not expected to be retained.
         """
+        if not self.is_started():
+            raise InstanceNotRunning("Cannot push files to a stopped instance")
+        self.do_file_push(source, target)
 
     @abstractmethod
+    def do_file_push(self, source: Path, target: PurePath) -> None:
+        """
+        Copy a file into the environment.
+
+        Only regular files are supported.
+        Files are owned by the same owner as their parent directory.
+        Timestamps are not expected to be retained.
+        """
+
     def file_pull(self, source: PurePath, target: Path) -> None:
         """
         Copy a file out of the environment.
@@ -145,9 +183,36 @@ class InstanceInterface(ABC):
         Only regular files are supported.
         Timestamps are not expected to be retained.
         """
+        if not self.is_started():
+            raise InstanceNotRunning(
+                "Cannot pull files from a stopped instance"
+            )
+        self.do_file_pull(source, target)
 
     @abstractmethod
+    def do_file_pull(self, source: PurePath, target: Path) -> None:
+        """
+        Copy a file out of the environment.
+
+        Only regular files are supported.
+        Timestamps are not expected to be retained.
+        """
+
     def directory_push(self, source: Path, target: PurePath) -> None:
+        """
+        Copy a directory (recursively) into the environment.
+
+        Only regular files are supported.
+        Timestamps are not expected to be retained.
+        New directories and files are owned by the same owner as their parent
+        directory.
+        """
+        if not self.is_started():
+            raise InstanceNotRunning("Cannot push files to a stopped instance")
+        self.do_directory_push(source, target)
+
+    @abstractmethod
+    def do_directory_push(self, source: Path, target: PurePath) -> None:
         """
         Copy a directory (recursively) into the environment.
 
@@ -158,8 +223,44 @@ class InstanceInterface(ABC):
         """
 
     @overload
-    @abstractmethod
     def run(
+        self,
+        args: list[str],
+        *,
+        text: Literal[True],
+        run_as_root: bool = False,
+        **kwargs,
+    ) -> CompletedProcess[str]: ...
+
+    @overload
+    def run(
+        self,
+        args: list[str],
+        *,
+        text: Union[Literal[False], None] = None,
+        run_as_root: bool = False,
+        **kwargs,
+    ) -> CompletedProcess[bytes]: ...
+
+    def run(
+        self,
+        args: list[str],
+        **kwargs,
+    ) -> CompletedProcess[AnyStr]:
+        """
+        Run a command in the environment.
+
+        Arguments behave as if passed to `subprocess.run`.
+        """
+        if not self.is_started():
+            raise InstanceNotRunning(
+                "Cannot run commands on a stopped instance"
+            )
+        return self.do_run(args, **kwargs)
+
+    @overload
+    @abstractmethod
+    def do_run(
         self,
         args: list[str],
         text: Literal[True],
@@ -169,7 +270,7 @@ class InstanceInterface(ABC):
 
     @overload
     @abstractmethod
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Union[Literal[False], None] = None,
@@ -178,7 +279,7 @@ class InstanceInterface(ABC):
     ) -> CompletedProcess[bytes]: ...
 
     @abstractmethod
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Union[Literal[False], Literal[True], None] = None,

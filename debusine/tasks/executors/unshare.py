@@ -25,7 +25,6 @@ from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
     InstanceInterface,
     InstanceNotRunning,
-    InstanceRunning,
 )
 from debusine.tasks.executors.images import ImageCache
 
@@ -82,7 +81,7 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         Returns a new, stopped UnshareInstance.
         """
         if self._local_path is None:
-            raise InstanceNotRunning(
+            raise ImageNotDownloadedError(
                 "UnshareExecutor.download_image() should have "
                 "been called and set self._local_path"
             )
@@ -127,11 +126,12 @@ class UnshareInstance(InstanceInterface):
             )
         return self._extracted / "root"
 
-    def start(self) -> None:
-        """Start the instance, making it ready to run commands."""
-        if self._extracted is not None:
-            raise InstanceRunning("Cannot start a started instance")
+    def is_started(self) -> bool:
+        """Determine if the instance is started."""
+        return self._extracted is not None
 
+    def do_start(self) -> None:
+        """Start the instance, making it ready to run commands."""
         # extracted directory is deleted by UnshareInstance.stop()
         self._extracted = Path(
             tempfile.mkdtemp(prefix="debusine-executor-unshare-")
@@ -169,11 +169,9 @@ class UnshareInstance(InstanceInterface):
                 stdin=image,
             )
 
-    def stop(self) -> None:
+    def do_stop(self) -> None:
         """Stop the instance: delete the directory."""
-        if self._extracted is None:
-            raise InstanceNotRunning("stop() cannot stop an stopped instance")
-
+        assert self._extracted is not None
         self._run_unshare_command(
             ["--map-root-user", "rm", "-rf", str(self._root)]
         )
@@ -196,14 +194,11 @@ class UnshareInstance(InstanceInterface):
         uid, gid = completed.stdout.strip("\n").split(":")
         return int(uid), int(gid)
 
-    def reboot(self) -> None:
+    def do_reboot(self) -> None:
         """Reboot the environment (noop for unshare)."""
-        if self._extracted is None:
-            raise InstanceNotRunning(
-                "UnshareInstance.start() must be called before rebooting"
-            )
+        pass
 
-    def file_push(self, source: Path, target: PurePath) -> None:
+    def do_file_push(self, source: Path, target: PurePath) -> None:
         """Copy a file into the instance."""
         target_parent_directory = self._root / target.parent.relative_to("/")
 
@@ -226,7 +221,7 @@ class UnshareInstance(InstanceInterface):
                 check=True,
             )
 
-    def file_pull(self, source: PurePath, target: Path) -> None:
+    def do_file_pull(self, source: PurePath, target: Path) -> None:
         """Copy a file out of the instance."""
         self._run_unshare_command(
             [
@@ -241,7 +236,7 @@ class UnshareInstance(InstanceInterface):
             check=True,
         )
 
-    def directory_push(self, source: Path, target: PurePath) -> None:
+    def do_directory_push(self, source: Path, target: PurePath) -> None:
         """
         Copy a directory (recursively) into the environment.
 
@@ -268,7 +263,7 @@ class UnshareInstance(InstanceInterface):
                 self.file_push(source_file_path, target_file_path)
 
     @overload
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Literal[True],
@@ -277,7 +272,7 @@ class UnshareInstance(InstanceInterface):
     ) -> CompletedProcess[str]: ...
 
     @overload
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Union[Literal[False], None] = None,
@@ -285,7 +280,7 @@ class UnshareInstance(InstanceInterface):
         **kwargs,
     ) -> CompletedProcess[bytes]: ...
 
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Union[Literal[False], Literal[True], None] = None,
