@@ -37,6 +37,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
     ExecutorInterface,
+    ImageImportError,
     InstanceInterface,
 )
 from debusine.tasks.executors.images import ImageCache
@@ -261,14 +262,24 @@ class IncusLXCImageCache(IncusImageCache):
             rootfs / "etc/systemd/system-generators": False,
             rootfs / "etc/systemd/system/multi-user.target.wants": False,
         }
+        has_init = False
+        init_paths = {
+            rootfs / "sbin/init",
+            rootfs / "usr/sbin/init",
+        }
 
         # Copy tarball contents into rootfs/
         # We assume it starts with a root directory
         with tarfile.open(source) as source_tar:
             for entry in source_tar:
                 dest_path = rootfs / entry.name.lstrip("/")
+
+                if dest_path in init_paths:
+                    has_init = True
+
                 if dest_path in parent_directories:
                     parent_directories[dest_path] = True
+
                 # Can be replaced with entry.replace(name=...) in Python 3.12
                 dest_entry = copy(entry)
                 dest_entry.name = str(dest_path)
@@ -283,6 +294,11 @@ class IncusLXCImageCache(IncusImageCache):
                     dest.addfile(dest_entry)
                 else:
                     dest.addfile(dest_entry)
+
+        if not has_init:
+            raise ImageImportError(
+                "Image doesn't contain an init, not bootable in LXC"
+            )
 
         # Create parent directories for the additions below
         for path, present in parent_directories.items():

@@ -136,7 +136,13 @@ class ExternalTaskHelperMixin(
             destination: Path,
         ):
             with tarfile.open(destination, "w:xz") as f:
-                tarinfo = tarfile.TarInfo("fake-image-root")
+                tarinfo = tarfile.TarInfo("./")
+                tarinfo.type = tarfile.DIRTYPE
+                f.addfile(tarinfo)
+                tarinfo = tarfile.TarInfo("./sbin")
+                tarinfo.type = tarfile.DIRTYPE
+                f.addfile(tarinfo)
+                tarinfo = tarfile.TarInfo("./sbin/init")
                 tarinfo.size = 3
                 f.addfile(tarinfo, BytesIO(b"123"))
 

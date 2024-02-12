@@ -25,6 +25,7 @@ from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ExecutorInterface,
+    ImageImportError,
     executor,
 )
 from debusine.tasks.executors.incus import (
@@ -72,8 +73,8 @@ class IncusImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
     def create_tar(
         self,
         path: Optional[Path] = None,
-        dirs: tuple[str] = ("./",),
-        files: tuple[str] = ("./test-file",),
+        dirs: tuple[str, ...] = ("./", "./sbin"),
+        files: tuple[str, ...] = ("./test-file", "./sbin/init"),
         special_files: bool = False,
     ) -> Path:
         """
@@ -303,7 +304,9 @@ class IncusLXCImageCacheTests(
 
     def test_prepare_incus_image(self):
         """Test that prepare copies over the image and metadata."""
-        source = self.create_tar(dirs=("./", "./etc"), special_files=True)
+        source = self.create_tar(
+            dirs=("./", "./etc", "./sbin"), special_files=True
+        )
         dest_buf = BytesIO()
         with tarfile.TarFile(fileobj=dest_buf, mode="w") as dest_tar:
             self.image_cache.prepare_incus_image(
@@ -323,7 +326,9 @@ class IncusLXCImageCacheTests(
                     "templates/hostname.tpl",
                     "rootfs",
                     "rootfs/etc",
+                    "rootfs/sbin",
                     "rootfs/test-file",
+                    "rootfs/sbin/init",
                     "rootfs/special",
                     "rootfs/special/reg-file",
                     "rootfs/special/hard-link",
@@ -370,6 +375,28 @@ class IncusLXCImageCacheTests(
         self.assertEqual(
             metadata, self.image_cache._image_metadata(self.artifact)
         )
+
+    def test_prepare_incus_image_requires_init(self):
+        """Test that prepare only accepts bootable images."""
+        source = self.create_tar(files=())
+        dest_buf = BytesIO()
+        with tarfile.TarFile(fileobj=dest_buf, mode="w") as dest_tar:
+            with self.assertRaises(ImageImportError):
+                self.image_cache.prepare_incus_image(
+                    source, dest_tar, self.artifact
+                )
+
+    def test_prepare_incus_image_accepts_usrmerged_init(self):
+        """Test that prepare accepts a /usr/sbin/init."""
+        source = self.create_tar(
+            dirs=("./", "./usr", "./usr/sbin"),
+            files=("./usr/sbin/init",),
+        )
+        dest_buf = BytesIO()
+        with tarfile.TarFile(fileobj=dest_buf, mode="w") as dest_tar:
+            self.image_cache.prepare_incus_image(
+                source, dest_tar, self.artifact
+            )
 
 
 class IncusVMImageCacheTests(IncusImageCacheTestMixin, TestCase):

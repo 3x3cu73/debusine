@@ -33,6 +33,10 @@ class ImageNotDownloadedError(Exception):
     """Raised if an Executor tries to use an image before downloading it."""
 
 
+class ImageImportError(Exception):
+    """Raised if an Executor fails to import an environment image."""
+
+
 class ExecutorInterface(ABC):
     """
     Interface for managing an executor.
