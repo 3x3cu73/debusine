@@ -210,6 +210,9 @@ intersphinx_mapping = {
 # If true, `todo` and `todoList` produce output, else they produce nothing.
 todo_include_todos = True
 
+# If true, `todolist` produces output without file path and line.
+todo_link_only = True
+
 # -- Options for autodoc extension -------------------------------------------
 autodoc_default_options = {
     'members': True,
