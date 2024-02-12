@@ -143,11 +143,33 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
 
     def test_can_run_on(self):
         """can_run_on returns True if blhc is available."""
-        self.assertTrue(self.task.can_run_on({"blhc:available": True}))
+        self.assertTrue(
+            self.task.can_run_on(
+                {"blhc:available": True, "blhc:version": self.task.TASK_VERSION}
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self):
+        """can_run_on returns False for mismatched task versions."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "blhc:available": True,
+                    "blhc:version": self.task.TASK_VERSION + 1,
+                }
+            )
+        )
 
     def test_can_run_on_missing_tool(self):
         """can_run_on returns False if blhc is not available."""
-        self.assertFalse(self.task.can_run_on({"blhc:available": False}))
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "blhc:available": False,
+                    "blhc:version": self.task.TASK_VERSION,
+                }
+            )
+        )
 
     def test_can_run_on_valid_blhc_version(self):
         """Blhc.can_run_on() return False: invalid version."""
@@ -164,7 +186,11 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
 
         self.assertTrue(
             self.task.can_run_on(
-                {"blhc:available": True, "blhc:version": worker_version}
+                {
+                    "blhc:available": True,
+                    "blhc:blhc-version": worker_version,
+                    "blhc:version": self.task.TASK_VERSION,
+                }
             )
         )
 
@@ -189,7 +215,11 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         with self.assertLogsContains(log_message, logger="debusine.tasks"):
             self.assertFalse(
                 self.task.can_run_on(
-                    {"blhc:available": True, "blhc:version": worker_version}
+                    {
+                        "blhc:available": True,
+                        "blhc:blhc-version": worker_version,
+                        "blhc:version": self.task.TASK_VERSION,
+                    }
                 )
             )
 

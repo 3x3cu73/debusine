@@ -138,19 +138,22 @@ class Blhc(RunCommandTask):
         metadata[available_key] = blhc_is_available
 
         if blhc_is_available:
-            version_key = cls.prefix_with_task_name("version")
+            version_key = cls.prefix_with_task_name("blhc-version")
             metadata[version_key] = cls._get_blhc_version()
 
         return metadata
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:  # noqa: U100
         """Check the specified worker can run the requested task."""
+        if not super().can_run_on(worker_metadata):
+            return False
+
         available_key = self.prefix_with_task_name("available")
         if not worker_metadata.get(available_key, False):
             return False
 
         if min_blhc_version := self.data.get("min_blhc_version"):
-            version_key = self.prefix_with_task_name("version")
+            version_key = self.prefix_with_task_name("blhc-version")
             worker_blhc_version = worker_metadata[version_key]
             if (
                 debian_support.version_compare(

@@ -390,6 +390,19 @@ class AutopkgtestTests(
                 {
                     "executor:unshare:available": True,
                     "autopkgtest:available": True,
+                    "autopkgtest:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self):
+        """can_run_on returns False for mismatched task versions."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "executor:unshare:available": True,
+                    "autopkgtest:available": True,
+                    "autopkgtest:version": self.task.TASK_VERSION + 1,
                 }
             )
         )
@@ -401,6 +414,7 @@ class AutopkgtestTests(
                 {
                     "executor:unshare:available": False,
                     "autopkgtest:available": True,
+                    "autopkgtest:version": self.task.TASK_VERSION,
                 }
             )
         )
@@ -412,6 +426,7 @@ class AutopkgtestTests(
                 {
                     "executor:unshare:available": True,
                     "autopkgtest:available": False,
+                    "autopkgtest:version": self.task.TASK_VERSION,
                 }
             )
         )
