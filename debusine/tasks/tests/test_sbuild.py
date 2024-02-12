@@ -143,8 +143,8 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         """Optional task data have good default values."""
         self.configure_task(remove=["build_components", "sbuild_options"])
 
-        self.assertEqual(self.task.data.get("build_components"), ["any"])
-        self.assertEqual(self.task.data.get("sbuild_options"), [])
+        self.assertEqual(self.task.data.build_components, ["any"])
+        self.assertEqual(self.task.data.sbuild_options, [])
 
     def test_configure_fails_with_bad_build_components(self):
         """Configure fails with invalid build components."""
