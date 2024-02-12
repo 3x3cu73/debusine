@@ -31,6 +31,9 @@ from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
 from debusine.tasks.noop import Noop  # noqa: F401, I202
 from debusine.tasks.piuparts import Piuparts  # noqa: F401
 from debusine.tasks.sbuild import Sbuild  # noqa: F401, I202
+from debusine.tasks.simplesystemimagebuild import (  # noqa: F401, I202
+    SimpleSystemImageBuild,
+)
 
 # Import the documentation from where the code lives
 __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)

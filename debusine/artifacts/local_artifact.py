@@ -648,3 +648,22 @@ class BlhcArtifact(LocalArtifact):
         artifact.add_local_file(blhc_output, override_name="blhc.txt")
 
         return artifact
+
+
+class DebianSystemImageArtifact(DebianSystemTarballArtifact):
+    """
+    Contains a image.tar.xz file with a bootable Debian system.
+
+    Can be used by a VM.
+    """
+
+    _category = "debian:system-image"
+
+    @classmethod
+    def create(cls, image: Path) -> "DebianSystemImageArtifact":
+        """Return a DebianSystemImageArtifact with the image file."""
+        artifact = cls(category=cls._category, data={"filename": image.name})
+
+        artifact.add_local_file(image)
+
+        return artifact

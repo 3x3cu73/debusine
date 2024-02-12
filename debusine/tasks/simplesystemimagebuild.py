@@ -1,0 +1,442 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""SimpleSystemImageBuild Task, extending the SystemImageBuild ontology."""
+import re
+import subprocess
+from pathlib import Path
+from typing import Any, Optional
+
+import yaml
+
+from debusine import utils
+from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.tasks.systembootstrap import SystemBootstrap
+from debusine.tasks.systemimagebuild import SystemImageBuild
+
+
+class SimpleSystemImageBuild(SystemImageBuild):
+    """Implement SimpleSystemImageBuild using debos."""
+
+    _OUTPUT_SYSTEM_FILE = "image.tar.xz"
+    CAPTURE_OUTPUT_FILENAME = "debos.txt"
+
+    ARCH_DEB_TO_DPS = {
+        "amd64": "X86_64",
+        "arm64": "ARM64",
+        "armel": "ARM",
+        "armhf": "ARM",
+        "i386": "X86",
+        "mips64el": "MIPS64_LE",
+        "ppc64el": "PPC64_LE",
+        "riscv64": "RISCV64",
+        "s390x": "S390X",
+        "alpha": "ALPHA",
+        "hppa": "HPPA",
+        "hurd-amd64": "X86_64",
+        "hurd-i386": "X86",
+        "ia64": "IA64",
+        "loong64": "LOONGARCH64",
+        "powerpc": "PPC",
+        "ppc64": "PPC64",
+        "x32": "X86",
+    }
+
+    # taken from
+    # https://uapi-group.org/specifications/specs/discoverable_partitions_specification/
+    DPS_TO_GPT_ROOT = {
+        "SD_GPT_ROOT_ALPHA": "6523f8ae-3eb1-4e2a-a05a-18b695ae656f",
+        "SD_GPT_ROOT_ARC": "d27f46ed-2919-4cb8-bd25-9531f3c16534",
+        "SD_GPT_ROOT_ARM": "69dad710-2ce4-4e3c-b16c-21a1d49abed3",
+        "SD_GPT_ROOT_ARM64": "b921b045-1df0-41c3-af44-4c6f280d3fae",
+        "SD_GPT_ROOT_IA64": "993d8d3d-f80e-4225-855a-9daf8ed7ea97",
+        "SD_GPT_ROOT_LOONGARCH64": "77055800-792c-4f94-b39a-98c91b762bb6",
+        "SD_GPT_ROOT_MIPS_LE": "37c58c8a-d913-4156-a25f-48b1b64e07f0",
+        "SD_GPT_ROOT_MIPS64_LE": "700bda43-7a34-4507-b179-eeb93d7a7ca3",
+        "SD_GPT_ROOT_PARISC": "1aacdb3b-5444-4138-bd9e-e5c2239b2346",
+        "SD_GPT_ROOT_PPC": "1de3f1ef-fa98-47b5-8dcd-4a860a654d78",
+        "SD_GPT_ROOT_PPC64": "912ade1d-a839-4913-8964-a10eee08fbd2",
+        "SD_GPT_ROOT_PPC64_LE": "c31c45e6-3f39-412e-80fb-4809c4980599",
+        "SD_GPT_ROOT_RISCV32": "60d5a7fe-8e7d-435c-b714-3dd8162144e1",
+        "SD_GPT_ROOT_RISCV64": "72ec70a6-cf74-40e6-bd49-4bda08e8f224",
+        "SD_GPT_ROOT_S390": "08a7acea-624c-4a20-91e8-6e0fa67d23f9",
+        "SD_GPT_ROOT_S390X": "5eead9a9-fe09-4a1e-a1d7-520d00531306",
+        "SD_GPT_ROOT_TILEGX": "c50cdd70-3862-4cc3-90e1-809a8c93ee2c",
+        "SD_GPT_ROOT_X86": "44479540-f297-41b2-9af7-d131d5f0458a",
+        "SD_GPT_ROOT_X86_64": "4f68bce3-e8cd-4db1-96e7-fbcaf984b709",
+    }
+
+    def __init__(self, task_data: dict[str, Any]) -> None:
+        """Initialize SimpleSystemImageBuild."""
+        super().__init__(task_data)
+
+        self._debos_recipe: Optional[Path] = None
+
+    @classmethod
+    def analyze_worker(cls):
+        """Report metadata for this task on this worker."""
+        metadata = super().analyze_worker()
+
+        available_key = cls.prefix_with_task_name("available")
+        metadata[available_key] = utils.is_command_available(
+            "debos"
+        ) and utils.is_command_available("/lib/systemd/systemd-resolved")
+        arch_key = cls.prefix_with_task_name("architecture")
+        metadata[arch_key] = (
+            subprocess.run(
+                ["dpkg-architecture", "-qDEB_HOST_ARCH"], capture_output=True
+            )
+            .stdout.decode()
+            .strip()
+        )
+
+        return metadata
+
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
+        """Check if the specified worker can run the task."""
+        if not super().can_run_on(worker_metadata):
+            return False
+
+        available_key = self.prefix_with_task_name("available")
+        arch_key = self.prefix_with_task_name("architecture")
+        request_arch = self.data["bootstrap_options"]["architecture"]
+        host_arch = worker_metadata.get(arch_key)
+        # TODO move the architecture comparison to a general place in Debusin
+        return worker_metadata.get(available_key, False) and (
+            request_arch == host_arch
+            or (host_arch == "amd64" and request_arch == "i386")
+            or (host_arch == "arm64" and request_arch in ("armel", "armhf"))
+        )
+
+    def _cmdline(self) -> list[str]:
+        """
+        Return debos command line.
+
+        Use configuration of self.data.
+        """
+        cmd = ["debos", "--verbose", str(self._debos_recipe)]
+
+        return cmd
+
+    def fetch_input(self, destination: Path) -> bool:  # noqa: U100
+        """Do nothing: no artifacts need to be downloaded."""
+        return True
+
+    def configure_for_execution(self, download_dir: Path) -> bool:
+        """Prepare debos recipe."""
+        self._debos_recipe = download_dir / "debusine.yaml"
+
+        recipe = {
+            "architecture": self.data["bootstrap_options"]["architecture"],
+            "actions": [],
+        }
+        bootstrap = {
+            "action": "debootstrap",
+            "description": "Run debootstrap",
+            "mirror": self.data["bootstrap_repositories"][0]["mirror"],
+            "suite": self.data["bootstrap_repositories"][0]["suite"],
+        }
+        recipe["actions"].append(bootstrap)
+
+        if (
+            components := self.data["bootstrap_repositories"][0].get(
+                "components"
+            )
+        ) is not None:
+            bootstrap["components"] = components
+
+        if (
+            variant := self.data["bootstrap_options"].get("variant")
+        ) is not None:
+            bootstrap["variant"] = variant
+
+        if "keyring" in self.data["bootstrap_repositories"][0]:
+            bootstrap["keyring-file"] = SystemBootstrap._download_key(
+                self.data["bootstrap_repositories"][0],
+                keyring_directory=download_dir,
+            )
+
+        self.image_name = self.data["disk_image"].get(
+            "filename", self._OUTPUT_SYSTEM_FILE
+        )
+
+        efi_size_mb = 256
+        image_size = (
+            self.data["disk_image"]["partitions"][0]["size"]
+            + efi_size_mb * 0.001
+        )
+
+        recipe["actions"].extend(
+            [
+                {
+                    "action": "image-partition",
+                    "imagename": "root.img",
+                    "imagesize": f"{image_size}G",
+                    "partitiontype": "gpt",
+                    "mountpoints": [
+                        {
+                            "mountpoint": "/",
+                            "partition": "root",
+                        },
+                        {
+                            "mountpoint": "/efi",
+                            "partition": "EFI",
+                        },
+                    ],
+                    "partitions": [
+                        {
+                            "name": "EFI",
+                            "fs": "vfat",
+                            "partitiontype": (
+                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+                            ),
+                            "start": "0%",
+                            "end": f"{efi_size_mb}M",
+                            "options": ["x-systemd.automount"],
+                        },
+                        {
+                            "name": "root",
+                            "fs": self.data["disk_image"]["partitions"][0][
+                                "filesystem"
+                            ],
+                            "partitiontype": self.DPS_TO_GPT_ROOT[
+                                "SD_GPT_ROOT_"
+                                + self.ARCH_DEB_TO_DPS[
+                                    self.data["bootstrap_options"][
+                                        "architecture"
+                                    ]
+                                ]
+                            ],
+                            "start": f"{efi_size_mb}M",
+                            "end": "100%",
+                        },
+                    ],
+                },
+                {
+                    "action": "filesystem-deploy",
+                    "setup-kernel-cmdline": True,
+                    "append-kernel-cmdline": (
+                        "console=ttyS0 rootwait rw "
+                        "fsck.mode=auto fsck.repair=yes"
+                    ),
+                },
+                {
+                    "action": "run",
+                    "description": "Set hostname",
+                    "command": "echo debian > ${ROOTDIR}/etc/hostname",
+                },
+            ]
+        )
+
+        apt = {
+            "action": "apt",
+            "description": "Install required packages",
+            "packages": ["init"],
+        }
+        recipe["actions"].append(apt)
+
+        # In bullseye and below,
+        # systemd-{resolved,boot} are part of the systemd package
+        if self.data["bootstrap_repositories"][0]["suite"] not in (
+            "jessie",
+            "stretch",
+            "buster",
+            "bullseye",
+        ):
+            apt["packages"].extend(  # type: ignore
+                ["systemd-resolved", "systemd-boot"]
+            )
+        else:
+            # bullseye and below require
+            # some manual configuration for systemd-boot
+            recipe["actions"].extend(
+                [
+                    {
+                        "action": "overlay",
+                        "source": "overlays/systemd-boot",
+                    },
+                    {
+                        "action": "run",
+                        "description": "Create loader entries directory",
+                        "command": "mkdir -p ${ROOTDIR}/efi/$(cat "
+                        "${ROOTDIR}/etc/machine-id)",
+                    },
+                    {
+                        "action": "run",
+                        "description": "Enable systemd-resolved",
+                        "command": "systemctl --root=${ROOTDIR} "
+                        "enable systemd-resolved",
+                    },
+                ]
+            )
+
+        recipe["actions"].append(
+            {
+                "action": "run",
+                "description": "Install systemd-boot to /efi",
+                "chroot": True,
+                "command": "bootctl install",
+            }
+        )
+
+        extra_packages = self.data["bootstrap_options"].get(
+            "extra_packages", []
+        )
+        # kernel install needs to happen after bootctl install
+        if (
+            kernel := self.data["disk_image"].get("kernel_package")
+        ) is not None:
+            extra_packages.append(kernel)
+        else:
+            extra_packages.append("linux-image-generic")
+        if (
+            keyring_package := self.data["bootstrap_repositories"][0].get(
+                "keyring_package"
+            )
+        ) is not None:
+            bootstrap["keyring-package"] = keyring_package
+            extra_packages.append(keyring_package)
+
+        recipe["actions"].extend(
+            [
+                {
+                    "action": "apt",
+                    "description": "Install additional packages",
+                    "packages": extra_packages,
+                },
+                {
+                    "action": "run",
+                    "description": "Enable systemd-networkd",
+                    "command": "systemctl --root=${ROOTDIR} "
+                    "enable systemd-networkd",
+                },
+                {
+                    "action": "run",
+                    "description": "Setup network interface",
+                    "command": (
+                        "echo '[Match]\nName=en*\n[Network]\nDHCP=yes' "
+                        "> ${ROOTDIR}/etc/systemd/network/default.network"
+                    ),
+                },
+                {
+                    "action": "run",
+                    "description": "Allow login without password",
+                    "command": "passwd --root=${ROOTDIR} --delete root",
+                },
+                {
+                    "action": "run",
+                    "description": "Clean up apt sources.list",
+                    "command": (
+                        "find ${ROOTDIR}/etc/apt/sources.list.d -type f -delete"
+                        "; rm -f ${ROOTDIR}/etc/apt/sources.list"
+                    ),
+                },
+                {
+                    "action": "run",
+                    "description": "Get os-release",
+                    "command": "cat ${ROOTDIR}/etc/os-release",
+                },
+                {
+                    "action": "run",
+                    "description": "Get package list",
+                    "command": "dpkg-query --root ${ROOTDIR} -W",
+                },
+            ]
+        )
+
+        if (cscript := self.data.get("customization_script")) is not None:
+            script = {
+                "action": "run",
+                "description": "Run customization_script",
+            }
+            recipe["actions"].append(script)
+
+            # work around setup-testbed not functioning in the debos chroot
+            if cscript == "/usr/share/autopkgtest/setup-commands/setup-testbed":
+                script["command"] = (
+                    "env AUTOPKGTEST_KEEP_APT_SOURCES=1 "
+                    "/usr/share/autopkgtest/setup-commands/setup-testbed "
+                    "${ROOTDIR}"
+                )
+            else:
+                customization_script = download_dir / "customization_script"
+                customization_script.write_text(cscript)
+
+                script["command"] = str(customization_script)
+                script["chroot"] = True  # type: ignore
+
+        recipe["actions"].append(
+            {
+                "action": "run",
+                "description": "tar image",
+                "postprocess": True,
+                "command": (
+                    f"tar --create --auto-compress --file {self.image_name} "
+                    "root.img"
+                ),
+            }
+        )
+
+        with open(self._debos_recipe, "w") as rf:
+            yaml.safe_dump(recipe, rf)
+
+        return True
+
+    def upload_artifacts(self, execute_dir: Path, *, execution_success: bool):
+        """Upload generated artifacts."""
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
+        if not execution_success:
+            return
+
+        debos_log = (execute_dir / self.CAPTURE_OUTPUT_FILENAME).read_text()
+        pkglist = dict(
+            re.findall(
+                r"dpkg-query --root \${ROOTDIR} -W \| (.*)\t(.*)", debos_log
+            )
+        )
+        os_release = dict(
+            re.findall(
+                r"cat \${ROOTDIR}/etc/os-release \| (.*)=(.*)", debos_log
+            )
+        )
+
+        system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
+        artifact = DebianSystemImageArtifact.create(system_file)
+
+        artifact.data.update(
+            {
+                "variant": self.data["bootstrap_options"].get("variant"),
+                "architecture": self.data["bootstrap_options"]["architecture"],
+                "vendor": os_release["ID"],
+                "codename": os_release["VERSION_CODENAME"],
+                "pkglist": pkglist,
+                "with_dev": True,
+                "with_init": True,
+                # TODO / XXX: is "mirror" meant to be the first repository?
+                # or "mirrors" and list all of them?
+                # Or we could duplicate all the bootstrap_repositories...
+                "mirror": self.data["bootstrap_repositories"][0]["mirror"],
+                "image_format": "raw",
+                "filesystem": self.data["disk_image"]["partitions"][0][
+                    "filesystem"
+                ],
+                "size": (
+                    self.data["disk_image"]["partitions"][0]["size"] * 10**9
+                ),
+                "boot_mechanism": "efi",
+            }
+        )
+
+        self.debusine.upload_artifact(
+            artifact,
+            workspace=self.workspace,
+            work_request=self.work_request,
+        )

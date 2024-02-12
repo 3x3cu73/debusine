@@ -125,6 +125,33 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
                         f"'check_signature_with' is set to 'external'"
                     )
 
+    @staticmethod
+    def _download_key(
+        repository: dict[str, Any], *, keyring_directory: Path
+    ) -> str:
+        keyring, actual_sha256sum = get_url_contents_sha256sum(
+            repository["keyring"]["url"], 100 * 1024 * 1024
+        )
+
+        if (expected := repository["keyring"].get("sha256sum")) is not None:
+            if actual_sha256sum != expected:
+                raise ContentValidationError(
+                    f"sha256 mismatch for keyring repository "
+                    f"{repository['mirror']}. "
+                    f"Actual: {actual_sha256sum} expected: {expected}"
+                )
+
+        # Disable auto-deletion: the file will be deleted together
+        # with keyring_directory when the RunCommandTask finishes
+        file = tempfile.NamedTemporaryFile(
+            dir=keyring_directory,
+            prefix="keyring-repo-",
+            suffix=".asc",
+            delete=False,
+        )
+        Path(file.name).write_bytes(keyring)
+        return file.name
+
     @classmethod
     def _deb822_source(
         cls,
@@ -161,30 +188,12 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
             deb822["Trusted"] = "yes"
 
         if repository["check_signature_with"] == "external":
-            keyring, actual_sha256sum = get_url_contents_sha256sum(
-                repository["keyring"]["url"], 100 * 1024 * 1024
+            key_file = SystemBootstrap._download_key(
+                repository, keyring_directory=keyring_directory
             )
-
-            if (expected := repository["keyring"].get("sha256sum")) is not None:
-                if actual_sha256sum != expected:
-                    raise ContentValidationError(
-                        f"sha256 mismatch for keyring repository "
-                        f"{repository['mirror']}. "
-                        f"Actual: {actual_sha256sum} expected: {expected}"
-                    )
-
-            # Disable auto-deletion: the file will be deleted together
-            # with keyring_directory when the RunCommandTask finishes
-            file = tempfile.NamedTemporaryFile(
-                dir=keyring_directory,
-                prefix="keyring-repo-",
-                suffix=".asc",
-                delete=False,
-            )
-            Path(file.name).write_bytes(keyring)
 
             if use_signed_by:
-                deb822["Signed-By"] = file.name
+                deb822["Signed-By"] = key_file
 
         return deb822
 
