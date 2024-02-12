@@ -614,33 +614,31 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
         """Configuration included "target_distribution". Saved no exceptions."""
         distribution = "bookworm"
         self.configure_task(override={"target_distribution": distribution})
-        self.assertEqual(self.task.data["target_distribution"], distribution)
+        self.assertEqual(self.task.data.target_distribution, distribution)
 
     def test_configure_with_lintian_version(self):
         """Configuration included "lintian_version". Saved, no exceptions."""
         version = "2.116.3"
         self.configure_task(override={"min_lintian_version": version})
-        self.assertEqual(self.task.data["min_lintian_version"], version)
+        self.assertEqual(self.task.data.min_lintian_version, version)
 
     def test_configure_with_fail_on_severity(self):
         """Configuration included "fail_on_severity". Saved, no exception."""
         severity = "warning"
         self.configure_task(override={"fail_on_severity": severity})
-        self.assertEqual(self.task.data["fail_on_severity"], severity)
+        self.assertEqual(self.task.data.fail_on_severity, severity)
 
     def test_configure_without_fail_on_severity(self):
         """Configuration does not include "fail_on_severity". Default is set."""
         self.configure_task()
-        self.assertEqual(self.task.data["fail_on_severity"], "none")
-        self.assertEqual(
-            self.task.data["target_distribution"], "debian:unstable"
-        )
+        self.assertEqual(self.task.data.fail_on_severity, "none")
+        self.assertEqual(self.task.data.target_distribution, "debian:unstable")
 
     def test_configure_without_output(self):
         """Configuration does not include "output". Check defaults."""
         self.configure_task()
         self.assertEqual(
-            self.task.data["output"],
+            self.task.data.output,
             {
                 "source_analysis": True,
                 "binary_all_analysis": True,
@@ -651,12 +649,12 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
     def test_configure_without_backend(self):
         """Configuration does not include "backend". Check default is "auto"."""
         self.configure_task()
-        self.assertEqual(self.task.data["backend"], "auto")
+        self.assertEqual(self.task.data.backend, "auto")
 
     def test_configure_include_backend_unshare(self):
         """Configuration with backend unshare is valid."""
         self.configure_task(override={"backend": "unshare"})
-        self.assertEqual(self.task.data["backend"], "unshare")
+        self.assertEqual(self.task.data.backend, "unshare")
 
     def test_configure_without_any_input(self):
         """Configuration invalid: needs a source."""
