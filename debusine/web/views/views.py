@@ -308,13 +308,16 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
         preferred to view them in the browser (so text/plain).
         """
         if filename.suffix in (
+            ".txt",
             ".log",
             ".build",
             ".buildinfo",
             ".changes",
             ".sources",
         ):
-            response["Content-Type"] = "text/plain"
+            response["Content-Type"] = "text/plain; charset=utf-8"
+        elif filename.suffix == '.md':
+            response["Content-Type"] = "text/markdown; charset=utf-8"
 
     def get_queryset(self) -> list[dict]:
         """Return list containing only files/dirs for self._subdirectory."""

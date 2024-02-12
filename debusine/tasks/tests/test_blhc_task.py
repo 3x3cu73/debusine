@@ -181,11 +181,17 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         self.configure_task(override={"min_blhc_version": min_blhc_version})
         self.assertEqual(self.task.data["min_blhc_version"], min_blhc_version)
 
-        self.assertFalse(
-            self.task.can_run_on(
-                {"blhc:available": True, "blhc:version": worker_version}
-            )
+        log_message = (
+            f"blhc is installed at version {worker_version}, "
+            f"but task requests version {min_blhc_version}"
         )
+
+        with self.assertLogsContains(log_message, logger="debusine.tasks"):
+            self.assertFalse(
+                self.task.can_run_on(
+                    {"blhc:available": True, "blhc:version": worker_version}
+                )
+            )
 
     def test_configure_for_execution_valid_blhc_version(self):
         """Blhc.configure_for_execution() return True: valid version."""
