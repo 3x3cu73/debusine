@@ -57,7 +57,6 @@ class SimpleSystemImageBuildTests(
         ],
         "disk_image": {
             "format": "raw",
-            "bootloader": "test-bootloader",
             "partitions": [
                 {
                     "size": 2,
@@ -110,11 +109,11 @@ class SimpleSystemImageBuildTests(
                 'customization_script': None,
                 'disk_image': {
                     'format': DiskImageFormat.RAW,
-                    'bootloader': 'test-bootloader',
+                    'bootloader': None,
                     'filename': 'image.tar.xz',
                     'kernel_package': None,
                     'partitions': [
-                        {'size': 2, 'filesystem': 'ext4', 'mountpoint': ''}
+                        {'size': 2, 'filesystem': 'ext4', 'mountpoint': 'none'}
                     ],
                 },
             },

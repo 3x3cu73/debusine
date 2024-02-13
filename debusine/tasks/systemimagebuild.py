@@ -41,7 +41,7 @@ class Partition(BaseTaskData):
 
     size: int
     filesystem: str
-    mountpoint: str = ""
+    mountpoint: str = "none"
 
 
 _OUTPUT_SYSTEM_FILE = "image.tar.xz"
@@ -53,7 +53,7 @@ class DiskImage(BaseTaskData):
     format: DiskImageFormat
     filename: str = _OUTPUT_SYSTEM_FILE
     kernel_package: Optional[str] = None
-    bootloader: str
+    bootloader: Optional[str] = None
     partitions: list[Partition] = pydantic.Field(min_items=1)
 
 
