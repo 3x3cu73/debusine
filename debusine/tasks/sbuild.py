@@ -16,12 +16,13 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packag
 
 import subprocess
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 import debian.deb822 as deb822
 
 import debusine.utils
 from debusine.artifacts import (
+    BinaryPackage,
     BinaryPackages,
     PackageBuildLog,
     Upload,
@@ -337,24 +338,30 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             work_request=self.work_request,
         )
 
-    def _create_binary_package_local_artifact(
+    def _create_binary_package_local_artifacts(
         self,
         build_directory: Path,
         dsc: deb822.Dsc,
         architecture: str,
         suffixes: list[str],
-    ) -> BinaryPackages:
+    ) -> list[Union[BinaryPackage, BinaryPackages]]:
         deb_paths = debusine.utils.find_files_suffixes(
             build_directory, suffixes
         )
 
-        return BinaryPackages.create(
-            srcpkg_name=dsc["source"],
-            srcpkg_version=dsc["version"],
-            version=dsc["version"],
-            architecture=architecture,
-            files=deb_paths,
+        artifacts: list[Union[BinaryPackage, BinaryPackages]] = []
+        for deb_path in deb_paths:
+            artifacts.append(BinaryPackage.create(file=deb_path))
+        artifacts.append(
+            BinaryPackages.create(
+                srcpkg_name=dsc["source"],
+                srcpkg_version=dsc["version"],
+                version=dsc["version"],
+                architecture=architecture,
+                files=deb_paths,
+            )
         )
+        return artifacts
 
     def _upload_binary_packages(
         self, build_directory: Path, dsc: deb822.Dsc
@@ -369,8 +376,8 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
 
         if "any" in self.data["build_components"]:
             prefix = "_" + host_arch
-            packages.append(
-                self._create_binary_package_local_artifact(
+            packages.extend(
+                self._create_binary_package_local_artifacts(
                     build_directory,
                     dsc,
                     host_arch,
@@ -380,8 +387,8 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
 
         if "all" in self.data["build_components"]:
             prefix = "_all"
-            packages.append(
-                self._create_binary_package_local_artifact(
+            packages.extend(
+                self._create_binary_package_local_artifacts(
                     build_directory,
                     dsc,
                     host_arch,

@@ -34,6 +34,7 @@ import yaml
 from yaml import YAMLError
 
 from debusine.artifacts import (
+    BinaryPackage,
     BinaryPackages,
     LocalArtifact,
     SourcePackage,
@@ -585,6 +586,13 @@ class Cli:
                     srcpkg_name = m.group("name")
                     srcpkg_version = m.group("version")
 
+                # Create artifacts for each individual .deb.
+                for deb in debs:
+                    artifact_factories.append(
+                        partial(BinaryPackage.create, file=deb)
+                    )
+                # For convenience, also create a grouped artifact for all
+                # the .debs.
                 artifact_factories.append(
                     partial(
                         BinaryPackages.create,

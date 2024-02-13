@@ -23,7 +23,7 @@ Category ``debian:source-package``
 
 This artifact represents a set of files that can be extracted in some
 way to provide a file hierarchy containing source code that can be built
-into ``debian:binary-packages`` artifact(s).
+into ``debian:binary-package`` artifact(s).
 
 * Data:
 
@@ -38,6 +38,37 @@ into ``debian:binary-packages`` artifact(s).
 * Files: for the ``dpkg`` type, a ``.dsc`` file and all the files
   referenced in that file
 * Relationships: none
+
+.. _artifact-binary-package:
+
+Category ``debian:binary-package``
+==================================
+
+This artifact represents a single binary package (a ``.deb`` file or
+similar) produced during the build of a source package for a given
+architecture.
+
+If the build of a source-package produces more than one binary for a given
+architecture, or binaries of more than one architecture, one
+``debian:binary-package`` artifact is created for each binary and
+architecture.
+
+* Data:
+
+  * srcpkg-name: the name of the source package
+  * srcpkg-version: the version of the source package
+  * deb-fields: a parsed version of the fields available in the ``.deb``'s
+    control file
+  * deb-control-files: a list of the files in the ``.deb``'s control part
+
+* Files: a ``.deb`` file
+* Relationships:
+
+  * built-using: the corresponding ``debian:source-package``
+  * built-using: other ``debian:binary-package`` (for example in the case of
+    signed packages duplicating the content of an unsigned package)
+  * built-using: other ``debian:source-package`` (general case of Debian's
+    ``Built-Using`` field)
 
 .. _artifact-binary-packages:
 
@@ -57,7 +88,9 @@ architecture, listing only the binary packages for that architecture.
   * srcpkg-name: the name of the source package
   * srcpkg-version: the version of the source package
   * version: the version used for the build (can be different from the
-    source version in case of binary-only rebuilds)
+    source version in case of binary-only rebuilds; note that individual
+    binary packages may have versions that differ from this if the source
+    package uses ``dpkg-gencontrol -v``)
   * architecture: the architecture that the packages have been built for.
     Can be any real Debian architecture or ``all``.
   * packages: the list of binary packages that are part of the build
@@ -67,7 +100,7 @@ architecture, listing only the binary packages for that architecture.
 * Relationships:
 
   * built-using: the corresponding ``debian:source-package``
-  * built-using: other ``debian:binary-packages`` (for example in the case of
+  * built-using: other ``debian:binary-package`` (for example in the case of
     signed packages duplicating the content of an unsigned package)
   * built-using: other ``debian:source-package`` (general case of Debian's
     ``Built-Using`` field)
@@ -101,7 +134,8 @@ debusine native internal upload).
 * Relationships:
 
   * extends: (optional) one ``debian:source-package``
-  * extends: (optional) one or more ``debian:binary-packages``
+  * extends: (optional) one or more ``debian:binary-package`` and/or
+    ``debian:binary-packages``
 
 .. _artifact-package-build-log:
 
@@ -126,7 +160,8 @@ for traceability and for diagnostic purposes.
 
 * Relationships:
 
-  * relates-to: one (or more) ``debian:binary-packages`` built
+  * relates-to: one (or more) ``debian:binary-package`` and/or
+    ``debian:binary-packages`` built
   * relates-to: the corresponding ``debian:source-package`` (if built from a
     source package)
 

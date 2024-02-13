@@ -13,13 +13,14 @@ Local artifact's representation.
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
 import json
+import re
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
 from typing import Any, Optional, Union
 
-import debian.deb822 as deb822
+from debian import deb822, debfile
 
 try:
     import pydantic.v1 as pydantic
@@ -479,8 +480,62 @@ class SourcePackage(LocalArtifact):
         return files_in_meta_file_match_files(".dsc", deb822.Dsc, files)
 
 
+class BinaryPackage(LocalArtifact):
+    r"""BinaryPackage: encapsulates a single \*.deb / \*.udeb."""
+
+    _category = "debian:binary-package"
+
+    @classmethod
+    def create(cls, *, file: Path) -> "BinaryPackage":
+        """Return a BinaryPackage setting file and data."""
+        pkg = debfile.DebFile(file)
+        try:
+            control = pkg.control.debcontrol()
+            control_files = sorted(
+                name.lstrip("./")
+                for name in pkg.control
+                if name.startswith("./")
+            )
+        finally:
+            pkg.close()
+        srcpkg_name = control.get("Source", control["Package"])
+        if (m := re.match(r"^(.*) \((.*)\)$", srcpkg_name)) is not None:
+            srcpkg_name, srcpkg_version = m.groups()
+        else:
+            srcpkg_version = control["Version"]
+        data = {
+            "srcpkg-name": srcpkg_name,
+            "srcpkg-version": srcpkg_version,
+            "deb-fields": deb822dict_to_dict(control),
+            "deb-control-files": control_files,
+        }
+
+        artifact = cls(category=cls._category, data=data)
+
+        artifact.add_local_file(file)
+
+        return artifact
+
+    @pydantic.validator("files")
+    def files_must_end_in_deb_or_udeb(
+        cls, files: dict[str, Path]  # noqa: U100
+    ) -> dict[str, Path]:
+        """Raise ValueError if a file does not end in .deb or .udeb."""
+        return super()._validate_files_end_in(files, [".deb", ".udeb"])
+
+    @pydantic.validator("files")
+    def files_exactly_one(
+        cls, files: dict[str, Path]  # noqa: U100
+    ) -> dict[str, Path]:
+        """Raise ValueError if len(files) != 1."""
+        if len(files) != 1:
+            raise ValueError("Must have exactly one file")
+
+        return files
+
+
 class BinaryPackages(LocalArtifact):
-    r"""BinaryPackages: encapsulates \*.deb / \*.udeb."""
+    r"""BinaryPackages: encapsulates a group of \*.deb / \*.udeb."""
 
     _category = "debian:binary-packages"
 
