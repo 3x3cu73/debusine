@@ -74,11 +74,6 @@ This collection represents a single `suite
 <https://wiki.debian.org/DebianRepository/Format#Suite>`_ in a Debian
 archive. Its ``name`` is the name of the suite.
 
-.. todo::
-
-   Using ``debian:binary-packages`` here is awkward, and may change.  See
-   `#269 <https://salsa.debian.org/freexian-team/debusine/-/issues/269>`_.
-
 * Data:
 
   * ``release_fields``: dictionary of static fields to set in this suite's
@@ -92,18 +87,28 @@ archive. Its ``name`` is the name of the suite.
 * Valid items:
 
   * ``debian:source-package`` artifacts
-  * ``debian:binary-packages`` artifacts
+  * ``debian:binary-package`` artifacts
 
 * Per-item data:
 
-  * ``overrides``: a dictionary mapping source/binary package names from the
-    artifact to dictionaries as follows:
-
-    * ``component``: the component (e.g. ``main`` or ``non-free``) in which
-      this package is published
-    * ``section``: the section (e.g. ``python``) for this package
-    * ``priority``: for binary packages, the priority (e.g. ``optional``)
-      for this package
+  * ``srcpkg-name``: for binary packages, the name of the corresponding
+    source package (copied from underlying artifact for ease of lookup and
+    to preserve history)
+  * ``srcpkg-version``: for binary packages, the version of the
+    corresponding source package (copied from underlying artifact for ease
+    of lookup and to preserve history)
+  * ``package``: the name from the package's ``Package:`` field (copied from
+    underlying artifact for ease of lookup and to preserve history)
+  * ``version``: the version of the package (copied from underlying artifact
+    for ease of lookup and to preserve history)
+  * ``architecture``: for binary packages, the architecture of the package
+    (copied from underlying artifact for ease of lookup and to preserve
+    history)
+  * ``component``: the component (e.g. ``main`` or ``non-free``) in which
+    this package is published
+  * ``section``: the section (e.g. ``python``) for this package
+  * ``priority``: for binary packages, the priority (e.g. ``optional``) for
+    this package
 
 * Lookup names:
 
