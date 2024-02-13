@@ -74,7 +74,8 @@ class IntegrationTaskSimpleSystemImageBuildTests(
                 }
             ],
             "disk_image": {
-                "format": "raw",
+                "filename": "debian",
+                "format": "qcow2",
                 "partitions": [
                     {
                         "size": 2,
@@ -107,8 +108,7 @@ class IntegrationTaskSimpleSystemImageBuildTests(
             if artifact["category"] == "debian:system-image":
                 debian_system_image_artifacts += 1
 
-                # Expected image.tar.xz in the artifact
-                self.assertIn("image.tar.xz", artifact["files"].keys())
+                self.assertIn("debian.qcow2", artifact["files"].keys())
 
         self.assertEqual(debian_system_image_artifacts, 1)
 

@@ -50,6 +50,7 @@ Depends:
  nginx,
  parted,
  postgresql,
+ qemu-utils,
  redis-server,
  sudo,
  user-mode-linux,
