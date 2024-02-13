@@ -837,7 +837,7 @@ class RunCommandTask(BaseTask):
 
                 self._write_utf8(cmd_log, self.CMD_LOG_SEPARATOR)
                 if capture_stdout_filename:
-                    self._write_utf8(cmd_log, capture_stdout.open().read())
+                    self._write_utf8(cmd_log, capture_stdout.read_text())
                     self._write_utf8(cmd_log, self.CMD_LOG_SEPARATOR)
 
                 out_file.close()
