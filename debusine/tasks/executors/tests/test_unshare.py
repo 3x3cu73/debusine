@@ -353,7 +353,8 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         """directory_push create the directories and copies the files."""
         self.instance.start()
 
-        source_directory = self.create_temporary_directory()
+        temp = self.create_temporary_directory()
+        (source_directory := temp / "source").mkdir()
         (sub_directory := source_directory / "sub-directory").mkdir()
         (sub_directory / "sub-sub-directory").mkdir()
 
@@ -373,31 +374,35 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                 [
                     call(
                         file1,
-                        PurePath("/somewhere/file1.txt"),
+                        PurePath("/somewhere/source/file1.txt"),
                     ),
                     call(
                         file2,
-                        PurePath("/somewhere/sub-directory/file2.txt"),
+                        PurePath("/somewhere/source/sub-directory/file2.txt"),
                     ),
                 ]
             )
 
         mkdir_mocked.assert_has_calls(
             [
-                call(PurePath("/somewhere")),
-                call(PurePath("/somewhere/sub-directory")),
-                call(PurePath("/somewhere/sub-directory/sub-sub-directory")),
+                call(PurePath("/somewhere/source")),
+                call(PurePath("/somewhere/source/sub-directory")),
+                call(
+                    PurePath(
+                        "/somewhere/source/sub-directory/sub-sub-directory"
+                    )
+                ),
             ]
         )
         file_push_mocked.assert_has_calls(
             [
                 call(
                     Path(source_directory / "file1.txt"),
-                    PurePath("/somewhere/file1.txt"),
+                    PurePath("/somewhere/source/file1.txt"),
                 ),
                 call(
                     Path(source_directory / "sub-directory/file2.txt"),
-                    PurePath("/somewhere/sub-directory/file2.txt"),
+                    PurePath("/somewhere/source/sub-directory/file2.txt"),
                 ),
             ]
         )

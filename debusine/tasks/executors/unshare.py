@@ -199,7 +199,16 @@ class UnshareInstance(InstanceInterface):
         pass
 
     def do_file_push(self, source: Path, target: PurePath) -> None:
-        """Copy a file into the instance."""
+        """
+        Copy a file into the environment.
+
+        source is a regular file.
+        target is the target file-name within an existing directory in the
+        instance.
+
+        Files are owned by the same owner as their parent directory.
+        Timestamps are not expected to be retained.
+        """
         target_parent_directory = self._root / target.parent.relative_to("/")
 
         uid_inner_file, gid_inner_file = self._inner_uid_gid(
@@ -222,7 +231,15 @@ class UnshareInstance(InstanceInterface):
             )
 
     def do_file_pull(self, source: PurePath, target: Path) -> None:
-        """Copy a file out of the instance."""
+        """
+        Copy a file out of the environment.
+
+        source is a regular file.
+        target is the target file-name within an existing directory on the
+        host.
+
+        Timestamps are not expected to be retained.
+        """
         self._run_unshare_command(
             [
                 "--setuid=0",
@@ -240,12 +257,15 @@ class UnshareInstance(InstanceInterface):
         """
         Copy a directory (recursively) into the environment.
 
+        source is a directory.
+        target is an existing directory that source will be copied into.
+
         Only regular files are supported.
         Timestamps are not expected to be retained.
         New directories and files are owned by the same owner as their parent
         directory.
         """
-        target = self._root / target
+        target = self._root / target / source.name
         self._mkdir(target)
 
         for absolute_path_str, dir_names, file_names in os.walk(source):

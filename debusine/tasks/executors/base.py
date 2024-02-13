@@ -158,7 +158,10 @@ class InstanceInterface(ABC):
         """
         Copy a file into the environment.
 
-        Only regular files are supported.
+        source is a regular file.
+        target is the target file-name within an existing directory in the
+        instance.
+
         Files are owned by the same owner as their parent directory.
         Timestamps are not expected to be retained.
         """
@@ -171,7 +174,10 @@ class InstanceInterface(ABC):
         """
         Copy a file into the environment.
 
-        Only regular files are supported.
+        source is a regular file.
+        target is the target file-name within an existing directory in the
+        instance.
+
         Files are owned by the same owner as their parent directory.
         Timestamps are not expected to be retained.
         """
@@ -180,7 +186,10 @@ class InstanceInterface(ABC):
         """
         Copy a file out of the environment.
 
-        Only regular files are supported.
+        source is a regular file.
+        target is the target file-name within an existing directory on the
+        host.
+
         Timestamps are not expected to be retained.
         """
         if not self.is_started():
@@ -194,6 +203,10 @@ class InstanceInterface(ABC):
         """
         Copy a file out of the environment.
 
+        source is a regular file.
+        target is the target file-name within an existing directory on the
+        host.
+
         Only regular files are supported.
         Timestamps are not expected to be retained.
         """
@@ -202,10 +215,12 @@ class InstanceInterface(ABC):
         """
         Copy a directory (recursively) into the environment.
 
-        Only regular files are supported.
+        source is a directory.
+        target is an existing directory that source will be copied into.
+
+        Only regular files and directories are supported.
         Timestamps are not expected to be retained.
-        New directories and files are owned by the same owner as their parent
-        directory.
+        New directories and files are owned by the same owner as target.
         """
         if not self.is_started():
             raise InstanceNotRunning("Cannot push files to a stopped instance")
@@ -216,10 +231,12 @@ class InstanceInterface(ABC):
         """
         Copy a directory (recursively) into the environment.
 
-        Only regular files are supported.
+        source is a directory.
+        target is an existing directory that source will be copied into.
+
+        Only regular files and directories are supported.
         Timestamps are not expected to be retained.
-        New directories and files are owned by the same owner as their parent
-        directory.
+        New directories and files are owned by the same owner as target.
         """
 
     @overload

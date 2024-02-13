@@ -666,7 +666,7 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
             try:
                 if self.executor_instance:
                     self.executor_instance.directory_push(
-                        download_directory, download_directory
+                        download_directory, Path("/tmp")
                     )
 
                 cmd = self._cmdline()
