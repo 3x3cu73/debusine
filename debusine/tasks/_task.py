@@ -699,6 +699,13 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
                 self.upload_artifacts(
                     execute_directory, execution_success=execution_succeeded
                 )
+
+                # Some tasks use the executor in upload_artifacts
+                if (
+                    self.executor_instance
+                    and self.executor_instance.is_started()
+                ):
+                    self.executor_instance.stop()
             except Exception as exc:
                 self._log_exception(exc, stage="post_execution")
                 return False

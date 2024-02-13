@@ -861,6 +861,23 @@ class RunCommandTaskTests(
             download_directory, download_directory
         )
 
+    def test_run_cmd_shuts_down_remaining_executors(self):
+        """_execute() self.executor is not None: shut down executor."""
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.is_started.return_value = True
+
+        fetch_input_mocked = self.patch_task("fetch_input")
+        fetch_input_mocked.return_value = True
+        self.patch_task("configure_for_execution")
+
+        with mock.patch.object(
+            self.task, "_cmdline", autospec=True, return_value=["ls"]
+        ), mock.patch.object(self.task, "upload_artifacts", autospec=True):
+            self.task._execute()
+
+        self.task.executor_instance.stop.assert_called_once()
+
     def run_signal_logger(
         self, task: RunCommandTaskForTesting, options
     ) -> Optional[int]:
