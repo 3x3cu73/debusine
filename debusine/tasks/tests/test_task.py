@@ -1269,6 +1269,10 @@ class RunCommandTaskTests(
             f"Files in working directory:\n"
             f"stdout.txt\n"
             f"{RunCommandTask.CMD_LOG_SEPARATOR}\n"
+            f"this is the output\n"
+            f"second line\n"
+            f"\n"
+            f"{RunCommandTask.CMD_LOG_SEPARATOR}\n"
         )
 
         log_file = (
