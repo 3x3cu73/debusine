@@ -14,6 +14,9 @@ Highlights:
   packages they are preparing.  Those tasks can be scheduled through the API
   or through the web UI.
 
+Note that it is not possible to directly migrate a database installed using
+0.1.0.  Migrations from this release to future releases will be possible.
+
 Server
 ~~~~~~
 
@@ -95,6 +98,7 @@ Worker
 * Make tasks check whether their tools are installed.
 * Use a lock to protect execution of the work request.
 * Add ``blhc`` task.
+* Add ``simplesystemimagebuild`` task.
 
 Documentation
 ~~~~~~~~~~~~~
@@ -116,6 +120,7 @@ Documentation
 * Add documentation for ``debusine-admin`` commands.
 * Add "Install your first debusine instance" tutorial.
 * Add initial design for collections.
+* Refine design for workflows.
 
 Quality
 ~~~~~~~
