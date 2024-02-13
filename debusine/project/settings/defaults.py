@@ -168,7 +168,7 @@ TEMPLATES = [
     }
 ]
 
-MIDDLEWARE = [
+MIDDLEWARE: list[str] = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -203,7 +203,7 @@ ASGI_APPLICATION = "debusine.project.asgi.application"
 # proxy.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-INSTALLED_APPS = [
+INSTALLED_APPS: list[str] = [
     'daphne',
     'django.contrib.admin',
     'django.contrib.auth',

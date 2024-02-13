@@ -19,12 +19,13 @@ from rest_framework.request import Request
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    File,
     WorkRequest,
     Workspace,
 )
 
 
-class WorkRequestSerializer(serializers.ModelSerializer):
+class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
     """Serializer of a WorkRequest."""
 
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
@@ -98,7 +99,7 @@ class WorkerRegisterSerializer(serializers.Serializer):
     fqdn = serializers.CharField(max_length=400)
 
 
-class WorkRequestCompletedSerializer(serializers.ModelSerializer):
+class WorkRequestCompletedSerializer(serializers.ModelSerializer[WorkRequest]):
     """Serializer for the data when a work request is completed."""
 
     result = serializers.ChoiceField(choices=WorkRequest.Results)
@@ -118,7 +119,7 @@ class OnWorkRequestCompleted(serializers.Serializer):
     result = serializers.ChoiceField(choices=WorkRequest.Results)
 
 
-class FileSerializer(serializers.Serializer):
+class FileSerializer(serializers.Serializer[File]):
     """Serializer for the File class."""
 
     size = serializers.IntegerField(min_value=0)
@@ -147,7 +148,7 @@ class ArtifactSerializer(serializers.Serializer):
     )
 
 
-class ArtifactSerializerResponse(serializers.ModelSerializer):
+class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
     """Serializer for returning the information of an Artifact."""
 
     # Artifact's workspace
@@ -255,7 +256,9 @@ class ArtifactSerializerResponse(serializers.ModelSerializer):
         return serialized
 
 
-class ArtifactRelationResponseSerializer(serializers.ModelSerializer):
+class ArtifactRelationResponseSerializer(
+    serializers.ModelSerializer[ArtifactRelation]
+):
     """Serializer for relations between artifacts."""
 
     media_type = "application/json"

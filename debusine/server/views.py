@@ -15,11 +15,13 @@ import logging
 import tempfile
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
+from types import GenericAlias
+from typing import Optional, TYPE_CHECKING, TypeVar
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Model
 from django.http import (
     Http404,
     JsonResponse,
@@ -62,6 +64,29 @@ from debusine.tasks import BaseTask
 from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    CreateAPIViewBase = CreateAPIView
+    DestroyAPIViewBase = DestroyAPIView
+    ListAPIViewBase = ListAPIView
+else:
+    # REST framework's generic views don't support generic types at run-time
+    # yet.
+    class _CreateAPIViewBase:
+        def __class_getitem__(*args):
+            return CreateAPIView
+
+    class _DestroyAPIViewBase:
+        def __class_getitem__(*args):
+            return DestroyAPIView
+
+    class _ListAPIViewBase:
+        def __class_getitem__(*args):
+            return ListAPIView
+
+    CreateAPIViewBase = _CreateAPIViewBase
+    DestroyAPIViewBase = _DestroyAPIViewBase
+    ListAPIViewBase = _ListAPIViewBase
 
 
 class ProblemResponse(JsonResponse):
@@ -229,7 +254,7 @@ class WorkRequestPagination(CursorPagination):
     ordering = "-created_at"
 
 
-class WorkRequestView(ListAPIView):
+class WorkRequestView(ListAPIViewBase[WorkRequest]):
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [
@@ -837,8 +862,13 @@ class ArtifactInPublicWorkspace(BasePermission):
         return artifact.workspace.public
 
 
-class GetOrCreateAPIView(CreateAPIView):
+T = TypeVar("T", bound=Model, covariant=True)
+
+
+class GetOrCreateAPIView(CreateAPIViewBase[T]):
     """Class to create a new object (return 201 created) or return 200."""
+
+    __class_getitem__ = classmethod(GenericAlias)
 
     def create(self, request, *args, **kwargs):
         """
@@ -871,7 +901,11 @@ class GetOrCreateAPIView(CreateAPIView):
         return Response(response_data, status=response_status, headers=headers)
 
 
-class ArtifactRelationsView(GetOrCreateAPIView, DestroyAPIView, ListAPIView):
+class ArtifactRelationsView(
+    GetOrCreateAPIView[ArtifactRelation],
+    DestroyAPIViewBase[ArtifactRelation],
+    ListAPIViewBase[ArtifactRelation],
+):
     """Return, create and delete relations between artifacts."""
 
     serializer_class = ArtifactRelationResponseSerializer
