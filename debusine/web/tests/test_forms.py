@@ -468,6 +468,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         for category in sorted(
             [
                 "debian:autopkgtest",
+                "debian:binary-package",
                 "debian:binary-packages",
                 "debian:blhc",
                 "debian:lintian",

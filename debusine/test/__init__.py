@@ -14,6 +14,7 @@ import hashlib
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import textwrap
 from collections.abc import Mapping
@@ -325,14 +326,64 @@ class _BaseTestHelpersMixin:
         return deb822dict_to_dict(dsc)
 
     @classmethod
-    def write_dsc_file(cls, path: Path, files: list[Path]) -> dict:
-        return cls.write_deb822_file(deb822.Dsc, path, files)
+    def write_dsc_file(
+        cls, path: Path, files: list[Path], version: str = "2.10-5"
+    ) -> dict:
+        return cls.write_deb822_file(deb822.Dsc, path, files, version=version)
+
+    def write_deb_file(
+        self,
+        path: Path,
+        *,
+        source_name: Optional[str] = None,
+        source_version: Optional[str] = None,
+        control_file_names: Optional[list[str]] = None,
+    ) -> dict:
+        build_directory = self.create_temporary_directory()
+        (build_directory / "DEBIAN").mkdir()
+        if m := re.match(
+            r"([a-z][a-z0-9+-.]+)_([0-9][A-Za-z0-9+-.~:]*)_([a-z0-9-]+).u?deb$",
+            path.name,
+        ):
+            package, version, architecture = m.groups()
+        else:  # pragma: no cover
+            raise ValueError(f"Badly-formed .deb file name: {path}")
+        source = source_name if source_name is not None else package
+        if source_version is not None and source_version != version:
+            source += f" ({source_version})"
+
+        control_contents = textwrap.dedent(
+            f"""\
+            Package: {package}
+            Version: {version}
+            Architecture: {architecture}
+            Maintainer: Example Person <person@example.org>
+            Description: Example description
+            """
+        )
+        if source != package:
+            control_contents += f"Source: {source}\n"
+        (build_directory / "DEBIAN" / "control").write_text(control_contents)
+        for name in control_file_names or []:
+            (build_directory / "DEBIAN" / name).touch()
+        subprocess.run(
+            ["dpkg-deb", "--build", build_directory, path],
+            stdout=subprocess.DEVNULL,
+        )
+
+        return deb822dict_to_dict(deb822.Deb822(control_contents.encode()))
 
     @classmethod
     def write_changes_file(
-        cls, path: Path, files: list[Path], binnmu: bool = False
+        cls,
+        path: Path,
+        files: list[Path],
+        version: str = "2.10-5",
+        binnmu: bool = False,
     ) -> dict:
-        return cls.write_deb822_file(deb822.Changes, path, files, binnmu=binnmu)
+        return cls.write_deb822_file(
+            deb822.Changes, path, files, version=version, binnmu=binnmu
+        )
 
     @classmethod
     def write_deb822_file(
@@ -340,6 +391,7 @@ class _BaseTestHelpersMixin:
         file_type: type[deb822.Deb822],
         path: Path,
         files: list[Path],
+        version: str,
         binnmu: bool = False,
     ) -> dict:
         """Write changes file with files information."""
@@ -358,7 +410,6 @@ class _BaseTestHelpersMixin:
             raise NotImplementedError("Only Dsc and Changes are supported")
 
         source = "hello-traditional"
-        version = "2.10-5"
         if binnmu:
             source += f" ({version})"
             version += "+b1"

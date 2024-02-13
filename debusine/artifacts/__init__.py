@@ -10,6 +10,7 @@
 
 from debusine.artifacts.local_artifact import (  # noqa: F401
     AutopkgtestArtifact,
+    BinaryPackage,
     BinaryPackages,
     BlhcArtifact,
     DebianSystemTarballArtifact,

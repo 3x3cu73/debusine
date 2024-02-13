@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, call
 
 from debusine import utils
 from debusine.artifacts import (
+    BinaryPackage,
     BinaryPackages,
     PackageBuildLog,
     Upload,
@@ -1150,7 +1151,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         build_directory = self.create_temporary_directory()
         self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
         dsc_data = self.write_dsc_example_file(self.task._dsc_file)
-        (build_directory / "hello_amd64.deb").write_text("deb")
+        self.write_deb_file(build_directory / "hello_1.0_amd64.deb")
         debusine_mock = self.patch_sbuild_debusine()
         self.task.work_request = 8
 
@@ -1159,12 +1160,19 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         workspace = self.task.workspace
         expected_upload_artifact_calls = [
             call(
+                BinaryPackage.create(
+                    file=build_directory / "hello_1.0_amd64.deb",
+                ),
+                workspace=workspace,
+                work_request=self.task.work_request,
+            ),
+            call(
                 BinaryPackages.create(
                     srcpkg_name=dsc_data["Source"],
                     srcpkg_version=dsc_data["Version"],
                     version=dsc_data["Version"],
                     architecture="amd64",
-                    files=[build_directory / "hello_amd64.deb"],
+                    files=[build_directory / "hello_1.0_amd64.deb"],
                 ),
                 workspace=workspace,
                 work_request=self.task.work_request,
@@ -1194,8 +1202,8 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         debusine_mock = self.patch_sbuild_debusine()
 
         # Add two files: BinaryPackages is uploaded with them
-        (file1 := temp_directory / "hello_amd64.deb").write_text("deb")
-        (file2 := temp_directory / "hello_amd64.udeb").write_text("udeb")
+        self.write_deb_file(file1 := temp_directory / "hello_1.0_amd64.deb")
+        self.write_deb_file(file2 := temp_directory / "hello_1.0_amd64.udeb")
 
         # Add .changes file: Upload is uploaded
         changes_file = temp_directory / "python-network.changes"
@@ -1214,6 +1222,16 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
                     source=dsc_data["Source"],
                     version=dsc_data["Version"],
                 ),
+                workspace=workspace,
+                work_request=self.task.work_request,
+            ),
+            call(
+                BinaryPackage.create(file=file1),
+                workspace=workspace,
+                work_request=self.task.work_request,
+            ),
+            call(
+                BinaryPackage.create(file=file2),
                 workspace=workspace,
                 work_request=self.task.work_request,
             ),
@@ -1350,11 +1368,12 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
             "backend": "schroot",
         }
 
-    @staticmethod
-    def create_deb_udeb_files(directory: Path, *, architecture: str) -> None:
+    def create_deb_udeb_files(
+        self, directory: Path, *, architecture: str
+    ) -> None:
         """Create deb and udeb files for architecture."""
-        (directory / f"hello_{architecture}.deb").write_text("deb")
-        (directory / f"hello_{architecture}.udeb").write_text("udeb")
+        self.write_deb_file(directory / f"hello_1.0_{architecture}.deb")
+        self.write_deb_file(directory / f"hello_1.0_{architecture}.udeb")
 
     def create_and_upload_binary_packages(
         self,
@@ -1393,19 +1412,26 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         return debusine_mock.upload_artifact, temp_directory
 
     def assert_upload_binary_packages_with_files(
-        self, upload_artifact_mock: MagicMock, expected_files: list[set[Path]]
+        self, upload_artifact_mock: MagicMock, expected_files: list[list[Path]]
     ):
         """
         Assert debusine.upload_artifact() was called with expected artifacts.
 
-        Assert that the number of calls in upload_artifact_mock is the same
-        as len(expected_files); and assert that the file names on each
+        Assert that there is one call in upload_artifact_mock for each
+        individual path in expected_files, and one call for each of the
+        sub-lists of paths; and assert that the file names on each
         upload_artifact() are the expected ones (expected_files[i]).
         """
-        self.assertEqual(upload_artifact_mock.call_count, len(expected_files))
+        self.assertEqual(
+            upload_artifact_mock.call_count,
+            sum(len(files) for files in expected_files) + len(expected_files),
+        )
 
         for call_args, files in zip(
-            upload_artifact_mock.call_args_list, expected_files
+            upload_artifact_mock.call_args_list,
+            itertools.chain.from_iterable(
+                [[file] for file in files] + [files] for files in expected_files
+            ),
         ):
             expected_filenames = {file.name for file in files}
             self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
@@ -1423,7 +1449,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
             "amd64", ["any"], create_debs_for_architectures=["amd64", "all"]
         )
 
-        expected_files = temp_directory.glob("*_amd64.*deb")
+        expected_files = sorted(temp_directory.glob("*_amd64.*deb"))
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files]
@@ -1443,7 +1469,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
             "amd64", ["all"], create_debs_for_architectures=["amd64", "all"]
         )
 
-        expected_files = temp_directory.glob("*_all.*deb")
+        expected_files = sorted(temp_directory.glob("*_all.*deb"))
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files]
@@ -1460,8 +1486,8 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
             create_debs_for_architectures=["amd64", "all"],
         )
 
-        expected_files_amd64 = temp_directory.glob("*_amd64.*deb")
-        expected_files_all = temp_directory.glob("*_all.*deb")
+        expected_files_amd64 = sorted(temp_directory.glob("*_amd64.*deb"))
+        expected_files_all = sorted(temp_directory.glob("*_all.*deb"))
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64, expected_files_all]
@@ -1480,17 +1506,18 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
             "amd64", ["any", "all"], create_debs_for_architectures=["amd64"]
         )
 
-        expected_files_amd64 = temp_directory.glob("*_amd64.*deb")
+        expected_files_amd64 = sorted(temp_directory.glob("*_amd64.*deb"))
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64]
         )
 
-    def test_create_binary_package_local_artifact(self):
+    def test_create_binary_package_local_artifacts(self):
         """
-        _create_binary_package_local_artifact(): return BinaryPackage.
+        _create_binary_package_local_artifact(): return BinaryPackage(s).
 
-        Assert that return the expected BinaryPackages.
+        Assert that it returns the expected BinaryPackage and BinaryPackages
+        artifacts.
         """
         build_directory = self.create_temporary_directory()
 
@@ -1498,9 +1525,14 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
         dsc_data = self.write_dsc_example_file(dsc_file)
 
-        (package_file := build_directory / "package_amd64.deb").write_text("")
+        package_file = build_directory / "package_1.0_amd64.deb"
+        self.write_deb_file(
+            package_file,
+            source_name=dsc_data["Source"],
+            source_version=dsc_data["Version"],
+        )
 
-        binary_package = self.task._create_binary_package_local_artifact(
+        artifacts = self.task._create_binary_package_local_artifacts(
             build_directory,
             utils.read_dsc(dsc_file),
             architecture="amd64",
@@ -1508,13 +1540,37 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         )
 
         self.assertEqual(
-            binary_package,
-            BinaryPackages.create(
-                srcpkg_name=dsc_data["Source"],
-                srcpkg_version=dsc_data["Version"],
-                version=dsc_data["Version"],
-                architecture="amd64",
-                files=[package_file],
-            ),
+            artifacts,
+            [
+                BinaryPackage(
+                    category=BinaryPackage._category,
+                    files={package_file.name: package_file},
+                    data={
+                        "srcpkg-name": dsc_data["Source"],
+                        "srcpkg-version": dsc_data["Version"],
+                        "deb-fields": {
+                            "Package": "package",
+                            "Version": "1.0",
+                            "Architecture": "amd64",
+                            "Maintainer": "Example Person <person@example.org>",
+                            "Description": "Example description",
+                            "Source": (
+                                f"{dsc_data['Source']} ({dsc_data['Version']})"
+                            ),
+                        },
+                        "deb-control-files": ["control"],
+                    },
+                ),
+                BinaryPackages(
+                    category=BinaryPackages._category,
+                    files={package_file.name: package_file},
+                    data={
+                        "srcpkg-name": dsc_data["Source"],
+                        "srcpkg-version": dsc_data["Version"],
+                        "version": dsc_data["Version"],
+                        "architecture": "amd64",
+                        "packages": ["package"],
+                    },
+                ),
+            ],
         )
-        self.assertEqual(binary_package.data["packages"], ["package"])

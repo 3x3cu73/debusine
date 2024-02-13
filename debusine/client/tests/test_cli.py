@@ -870,20 +870,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
         orig = directory / "pkg_1.0.orig.tar.gz"
         orig.write_bytes(b"I'm a tarball")
         dsc = directory / "pkg_1.0.dsc"
-        self.write_dsc_file(dsc, [orig])
+        self.write_dsc_file(dsc, [orig], version="1.0")
         return [dsc, orig]
-
-    def create_deb(self, directory: Optional[Path] = None) -> list[Path]:
-        """
-        Create a simple Debian binary package in a temporary directory.
-
-        Return a list of the created Paths.
-        """
-        if not directory:  # pragma: no cover
-            directory = self.create_temporary_directory()
-        deb = directory / "pkg_1.0_all.deb"
-        deb.write_bytes(b"I'm a deb")
-        return [deb]
 
     def create_upload(
         self,
@@ -903,12 +891,17 @@ class CliImportDebianArtifactTests(BaseCliTests):
             files += self.create_dsc(directory)
         if extra_dsc:
             extra = directory / "foo_1.0.dsc"
-            self.write_dsc_file(extra, [])
+            self.write_dsc_file(extra, [], version="1.0")
             files.append(extra)
         if binary:
-            files += self.create_deb(directory)
+            deb_version = "1.0"
+            if binnmu:
+                deb_version += "+b1"
+            deb = directory / f"pkg_{deb_version}_all.deb"
+            self.write_deb_file(deb, source_version="1.0")
+            files.append(deb)
         changes = directory / "pkg.changes"
-        self.write_changes_file(changes, files, binnmu=binnmu)
+        self.write_changes_file(changes, files, version="1.0", binnmu=binnmu)
         return [changes] + files
 
     def patch_upload_artifact(self) -> MagicMock:
@@ -1120,7 +1113,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(artifact.category, "debian:source-package")
         self.assertEqual(artifact.data["name"], "hello-traditional")
         self.assertEqual(artifact.data["type"], "dpkg")
-        self.assertEqual(artifact.data["version"], "2.10-5")
+        self.assertEqual(artifact.data["version"], "1.0")
         self.assertEqual(
             artifact.data["dsc-fields"]["Source"], "hello-traditional"
         )
@@ -1128,20 +1121,49 @@ class CliImportDebianArtifactTests(BaseCliTests):
             set(artifact.files), {"pkg_1.0.dsc", "pkg_1.0.orig.tar.gz"}
         )
 
+    def assertBinaryPackage(
+        self, artifact: LocalArtifact, binnmu: bool = False
+    ):
+        """Assert that artifact is a .deb with expected metadata."""
+        self.assertEqual(artifact.category, "debian:binary-package")
+        version = "1.0"
+        if binnmu:
+            version += "+b1"
+        expected_deb_fields = {
+            "Package": "pkg",
+            "Version": version,
+            "Architecture": "all",
+            "Maintainer": "Example Person <person@example.org>",
+            "Description": "Example description",
+        }
+        if binnmu:
+            expected_deb_fields["Source"] = "pkg (1.0)"
+        expected = {
+            "srcpkg-name": "pkg",
+            "srcpkg-version": "1.0",
+            "deb-fields": expected_deb_fields,
+            "deb-control-files": ["control"],
+        }
+        self.assertEqual(artifact.data, expected)
+        self.assertEqual(set(artifact.files), {f"pkg_{version}_all.deb"})
+
     def assertBinaryPackages(
         self, artifact: LocalArtifact, binnmu: bool = False
     ):
         """Assert that artifact is a deb set with expected metadata."""
         self.assertEqual(artifact.category, "debian:binary-packages")
+        deb_version = "1.0"
+        if binnmu:
+            deb_version += "+b1"
         expected = {
             "srcpkg-name": "hello-traditional",
-            "srcpkg-version": "2.10-5",
-            "version": "2.10-5" + ("+b1" if binnmu else ""),
+            "srcpkg-version": "1.0",
+            "version": deb_version,
             "architecture": "all",
             "packages": ["pkg"],
         }
         self.assertEqual(artifact.data, expected)
-        self.assertEqual(set(artifact.files), {"pkg_1.0_all.deb"})
+        self.assertEqual(set(artifact.files), {f"pkg_{deb_version}_all.deb"})
 
     def assertUpload(
         self, artifact: LocalArtifact, file_names: set[str], binnmu=False
@@ -1151,7 +1173,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(artifact.data["type"], "dpkg")
         expected = "hello-traditional"
         if binnmu:
-            expected += " (2.10-5)"
+            expected += " (1.0)"
         self.assertEqual(artifact.data["changes-fields"]["Source"], expected)
         self.assertEqual(set(artifact.files), file_names)
 
@@ -1209,45 +1231,20 @@ class CliImportDebianArtifactTests(BaseCliTests):
         artifacts = self.assert_artifacts_are_uploaded(
             mocked_upload_artifact,
             expected_workspace=workspace,
-            expected_artifacts=2,
+            expected_artifacts=3,
             expected_files=len(files),
             stdout=stdout,
             stderr=stderr,
-            extended_artifacts=[11],
-            related_artifacts=[11],
+            extended_artifacts=[11, 12],
+            related_artifacts=[11, 12],
         )
         self.assertUpload(artifacts[0], {file.name for file in files})
-        self.assertBinaryPackages(artifacts[1])
+        self.assertBinaryPackage(artifacts[1])
+        self.assertBinaryPackages(artifacts[2])
 
     def test_import_debian_artifact_binnmu_changes(self):
         """Test import a binnmu binary upload from a local path."""
         files = self.create_upload(source=False, binary=True, binnmu=True)
-        workspace = "test"
-        self.patch_relation_create()
-        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
-            upload=str(files[0]),
-            workspace=workspace,
-        )
-
-        # Assert the call happened as expected
-        artifacts = self.assert_artifacts_are_uploaded(
-            mocked_upload_artifact,
-            expected_workspace=workspace,
-            expected_artifacts=2,
-            expected_files=len(files),
-            stdout=stdout,
-            stderr=stderr,
-            extended_artifacts=[11],
-            related_artifacts=[11],
-        )
-        self.assertUpload(
-            artifacts[0], {file.name for file in files}, binnmu=True
-        )
-        self.assertBinaryPackages(artifacts[1], binnmu=True)
-
-    def test_import_debian_artifact_mixed_changes(self):
-        """Test import a source+binary upload from a local path."""
-        files = self.create_upload(source=True, binary=True)
         workspace = "test"
         self.patch_relation_create()
         stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
@@ -1266,9 +1263,37 @@ class CliImportDebianArtifactTests(BaseCliTests):
             extended_artifacts=[11, 12],
             related_artifacts=[11, 12],
         )
+        self.assertUpload(
+            artifacts[0], {file.name for file in files}, binnmu=True
+        )
+        self.assertBinaryPackage(artifacts[1], binnmu=True)
+        self.assertBinaryPackages(artifacts[2], binnmu=True)
+
+    def test_import_debian_artifact_mixed_changes(self):
+        """Test import a source+binary upload from a local path."""
+        files = self.create_upload(source=True, binary=True)
+        workspace = "test"
+        self.patch_relation_create()
+        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+            upload=str(files[0]),
+            workspace=workspace,
+        )
+
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_upload_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=4,
+            expected_files=len(files),
+            stdout=stdout,
+            stderr=stderr,
+            extended_artifacts=[11, 12, 13],
+            related_artifacts=[11, 12, 13],
+        )
         self.assertUpload(artifacts[0], {file.name for file in files})
-        self.assertBinaryPackages(artifacts[1])
-        self.assertSourcePackage(artifacts[2])
+        self.assertBinaryPackage(artifacts[1])
+        self.assertBinaryPackages(artifacts[2])
+        self.assertSourcePackage(artifacts[3])
 
     def test_import_debian_artifact_fails_to_connect(self):
         """Debusine.upload_artifact fails: cannot connect to the server."""

@@ -17,6 +17,7 @@ from unittest import TestCase, mock
 import debian.deb822 as deb822
 
 from debusine.artifacts import (
+    BinaryPackage,
     BinaryPackages,
     BlhcArtifact,
     LintianArtifact,
@@ -680,6 +681,96 @@ class Deb822DictToDictTests(TestCase):
         to_convert = deb822dict_to_dict("all")
         expected = "all"
         self.assert_deb822dict_return_correct_value(to_convert, expected)
+
+
+class BinaryPackageTests(TestHelpersMixin, TestCase):
+    """Tests for BinaryPackage."""
+
+    def test_create(self):
+        """create() return the expected package: correct data and files."""
+        srcpkg_name = "hello-traditional"
+        srcpkg_version = "2.10-2"
+        version = "1.1.1"
+        architecture = "amd64"
+        directory = self.create_temporary_directory()
+        file = directory / f"hello_{version}_amd64.deb"
+        self.write_deb_file(
+            file,
+            source_name=srcpkg_name,
+            source_version=srcpkg_version,
+            control_file_names=["md5sums"],
+        )
+
+        package = BinaryPackage.create(file=file)
+
+        expected = BinaryPackage(category=BinaryPackage._category)
+        expected.data = {
+            "srcpkg-name": srcpkg_name,
+            "srcpkg-version": srcpkg_version,
+            "deb-fields": {
+                "Package": "hello",
+                "Version": version,
+                "Architecture": architecture,
+                "Maintainer": "Example Person <person@example.org>",
+                "Description": "Example description",
+                "Source": f"{srcpkg_name} ({srcpkg_version})",
+            },
+            "deb-control-files": ["control", "md5sums"],
+        }
+        expected.files = {file.name: file}
+
+        self.assertEqual(package, expected)
+
+    def test_files_must_end_in_deb_or_udeb(self):
+        """files_must_end_in_deb_or_udeb() returns the files."""
+        for name in ("hello_2.10-2_amd64.deb", "hello_2.10-2_amd64.udeb"):
+            self.assertEqual(
+                BinaryPackage.files_must_end_in_deb_or_udeb({name: None}),
+                {name: None},
+            )
+
+    def test_files_must_end_in_deb_raise_value_error(self):
+        """files_must_end_in_deb_or_udeb() raises ValueError."""
+        filename = "README.txt"
+        files = {filename: None}
+        with self.assertRaisesRegex(
+            ValueError,
+            rf"^Valid file suffixes: \['.deb', '.udeb'\]. "
+            rf"Invalid filename: \"{filename}\"$",
+        ):
+            BinaryPackage.files_must_end_in_deb_or_udeb(files)
+
+    def test_files_exactly_one(self):
+        """files_exactly_one() returns the files."""
+        files = {"hello.deb": None}
+
+        self.assertEqual(BinaryPackage.files_exactly_one(files), files)
+
+    def test_files_exactly_one_no_files(self):
+        """files_exactly_one() raises ValueError: zero files."""
+        with self.assertRaisesRegex(ValueError, "Must have exactly one file"):
+            BinaryPackage.files_exactly_one({})
+
+    def test_files_exactly_one_too_many_files(self):
+        """files_exactly_one() raises ValueError: too many files."""
+        with self.assertRaisesRegex(ValueError, "Must have exactly one file"):
+            BinaryPackage.files_exactly_one(
+                {"hello.deb": None, "hello2.deb": None}
+            )
+
+    def test_json_serializable(self):
+        """Artifact returned by create is JSON serializable."""
+        directory = self.create_temporary_directory()
+        file = directory / "hello_2.10-2_amd64.deb"
+        self.write_deb_file(file)
+        artifact = BinaryPackage.create(file=file)
+
+        # This is to verity that serialize_for_create_artifact() is
+        # not returning some object that might raise an exception on
+        # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
+        json.dumps(
+            artifact.serialize_for_create_artifact(workspace="some workspace")
+        )
 
 
 class BinaryPackagesTests(TestHelpersMixin, TestCase):
