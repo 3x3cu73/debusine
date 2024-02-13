@@ -48,7 +48,7 @@ from debusine.utils import calculate_hash
 logger = logging.getLogger(__name__)
 
 
-class TokenManager(models.Manager):
+class TokenManager(models.Manager["Token"]):
     """Manager for Token model."""
 
     def get_tokens(
@@ -143,7 +143,7 @@ class Token(models.Model):
     objects = TokenManager()
 
 
-class WorkerManager(models.Manager):
+class WorkerManager(models.Manager["Worker"]):
     """Manager for Worker model."""
 
     def connected(self) -> QuerySet["Worker"]:
@@ -281,7 +281,7 @@ class Worker(models.Model):
     objects = WorkerManager()
 
 
-class WorkRequestManager(models.Manager):
+class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
 
     def pending(
@@ -629,7 +629,7 @@ class FileStore(models.Model):
     name = models.CharField(max_length=255, unique=True)
     backend = models.CharField(max_length=5, choices=BackendChoices.choices)
     configuration = models.JSONField(default=dict, blank=True)
-    files = models.ManyToManyField(File, through="FileInStore")
+    files = models.ManyToManyField(File, through="db.FileInStore")
 
     @staticmethod
     def default() -> "FileStore":
@@ -677,7 +677,7 @@ class FileInStore(models.Model):
         )
 
 
-class WorkspaceManager(models.Manager):
+class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
 
     @classmethod
@@ -730,7 +730,7 @@ class Workspace(models.Model):
         return f"Id: {self.id} Name: {self.name}"
 
 
-class ArtifactManager(models.Manager):
+class ArtifactManager(models.Manager["Artifact"]):
     """Manager for the Artifact model."""
 
     def not_expired(self, at: datetime) -> QuerySet["Artifact"]:
@@ -784,7 +784,7 @@ class Artifact(models.Model):
 
     category = models.CharField(max_length=255)
     workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
-    files = models.ManyToManyField(File, through="FileInArtifact")
+    files = models.ManyToManyField(File, through="db.FileInArtifact")
     data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     expiration_delay = models.DurationField(blank=True, null=True)

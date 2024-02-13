@@ -7,6 +7,7 @@ mypy_path = ["debian/tests"]
 packages = [
     "debusine.artifacts",
     "debusine.client",
+    "debusine.project",
     "debusine.tasks",
     "debusine.utils",
     "debusine.worker",
@@ -23,16 +24,34 @@ modules = [
 follow_imports = "silent"
 # Occasionally uncomment this to check what is actually being skipped
 # follow_imports = "error"
-plugins = ["pydantic.mypy"]
+plugins = [
+    "mypy_django_plugin.main",
+    "mypy_drf_plugin.main",
+    "pydantic.mypy",
+]
 disallow_any_generics = true
+
+[[tool.mypy.overrides]]
+module = "channels.*"
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "debian.*"
 ignore_missing_imports = true
 
+# This might previously have existed such that there's still a .pyc file
+# lying around.  Just ignore it.
+[[tool.mypy.overrides]]
+module = "debusine.project.settings.local"
+ignore_missing_imports = true
+
 [[tool.mypy.overrides]]
 module = "responses"
 ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "debusine.project.settings"
+strict_settings = false
 
 [tool.black]
 line-length=80
