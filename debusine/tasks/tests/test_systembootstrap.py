@@ -57,11 +57,11 @@ class SystemBootstrapDataTests(TestCase):
 
         SystemBootstrapRepository(**common_kwargs)
 
-        error_msg = "list must not be empty"
+        error_msg = "ensure this value has at least 1 items"
         with self.assertRaisesRegex(ValueError, error_msg):
             SystemBootstrapRepository(types=[], **common_kwargs)
 
-        error_msg = "list must have unique values"
+        error_msg = "the list has duplicated items"
         with self.assertRaisesRegex(ValueError, error_msg):
             SystemBootstrapRepository(types=["deb", "deb"], **common_kwargs)
         with self.assertRaisesRegex(ValueError, error_msg):

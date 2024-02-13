@@ -99,42 +99,18 @@ class SystemBootstrapRepository(BaseTaskData):
     mirror: str
     suite: str
     types: list[SystemBootstrapRepositoryType] = pydantic.Field(
-        default_factory=lambda: [SystemBootstrapRepositoryType.DEB]
+        default_factory=lambda: [SystemBootstrapRepositoryType.DEB],
+        min_items=1,
+        unique_items=True,
     )
-    components: list[str] = pydantic.Field(default_factory=list)
+    components: list[str] = pydantic.Field(
+        default_factory=list, min_items=1, unique_items=True
+    )
     check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
         SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
     )
     keyring_package: Optional[str] = None
     keyring: Optional[SystemBootstrapRepositoryKeyring] = None
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.validator("types", "components")
-    def _check_not_empty(cls, value: list[Any]) -> list[Any]:  # noqa: U100
-        """Enforce a list to not be empty."""
-        if not value:
-            # FIXME: I have not found a way to test this, and at the same time
-            # not found a guarantee in pydantic 1 documentation that a
-            # mandatory list is always enforced as non-empty
-            raise ValueError("list must not be empty")  # pragma: no cover
-        return value
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.validator("types", "components")
-    def _check_unique(cls, value: list[Any]) -> list[Any]:  # noqa: U100
-        """Enforce uniqueness in list elements."""
-        seen: set[Any] = set()
-        for val in value:
-            if val in seen:
-                raise ValueError(
-                    f"list must have unique values ({val!r} repeats)"
-                )
-            seen.add(val)
-        return value
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
@@ -158,21 +134,10 @@ class SystemBootstrapData(BaseTaskData):
     """Base for in-memory class data for SystemBootstrap tasks."""
 
     bootstrap_options: SystemBootstrapOptions
-    bootstrap_repositories: list[SystemBootstrapRepository]
+    bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
+        min_items=1
+    )
     customization_script: Optional[str] = None
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.validator("bootstrap_repositories")
-    def _check_not_empty(cls, value: list[Any]) -> list[Any]:  # noqa: U100
-        """Enforce a list to not be empty."""
-        if not value:
-            # FIXME: I have not found a way to test this, and at the same time
-            # not found a guarantee in pydantic 1 documentation that a
-            # mandatory list is always enforced as non-empty
-            raise ValueError("list must not be empty")  # pragma: no cover
-        return value
 
 
 class SystemBootstrap(abc.ABC, RunCommandTask):

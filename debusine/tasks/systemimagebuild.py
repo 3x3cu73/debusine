@@ -10,7 +10,7 @@
 """Ontology definition of SystemImageBuild."""
 import abc
 import enum
-from typing import Any, Optional
+from typing import Optional
 
 try:
     import pydantic.v1 as pydantic
@@ -54,20 +54,7 @@ class DiskImage(BaseTaskData):
     filename: str = _OUTPUT_SYSTEM_FILE
     kernel_package: Optional[str] = None
     bootloader: str
-    partitions: list[Partition]
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.validator("partitions")
-    def _check_not_empty(cls, value: list[Any]) -> list[Any]:  # noqa: U100
-        """Enforce a list to not be empty."""
-        if not value:
-            # FIXME: I have not found a way to test this, and at the same time
-            # not found a guarantee in pydantic 1 documentation that a
-            # mandatory list is always enforced as non-empty
-            raise ValueError("list must not be empty")  # pragma: no cover
-        return value
+    partitions: list[Partition] = pydantic.Field(min_items=1)
 
 
 class SystemImageBuildData(BaseTaskData):
