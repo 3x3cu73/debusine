@@ -20,6 +20,8 @@ from debian.deb822 import Deb822, Release
 
 import requests
 
+import yaml
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -40,6 +42,14 @@ class SystemBootstrapOptionsVariant(str, enum.Enum):
     def __str__(self):
         """Use enum value as string representation."""
         return self.value
+
+
+# Currently needed by SimpleSystemImageBuild, workaround for
+# https://github.com/yaml/pyyaml/issues/722
+yaml.SafeDumper.add_representer(
+    SystemBootstrapOptionsVariant,
+    yaml.representer.SafeRepresenter.represent_str,
+)
 
 
 class SystemBootstrapOptions(BaseTaskData):
