@@ -11,7 +11,8 @@
 
 import asyncio
 from datetime import timedelta
-from typing import Any, Optional
+from typing import Any, Optional, cast
+from unittest import TestCase
 from unittest.util import safe_repr
 
 from asgiref.sync import async_to_sync
@@ -92,7 +93,7 @@ class _DatabaseHelpersMixin:
         fileobj = store.add_file(temporary_file)
 
         if remove_file_from_store:
-            self.addCleanup(store.remove_file, fileobj)
+            cast(TestCase, self).addCleanup(store.remove_file, fileobj)
 
         return fileobj
 
@@ -299,16 +300,20 @@ class ChannelsHelpersMixin:
         except asyncio.exceptions.TimeoutError:
             pass
         else:
-            self.fail("Expected nothing. Received: '%s'" % safe_repr(received))
+            cast(TestCase, self).fail(
+                "Expected nothing. Received: '%s'" % safe_repr(received)
+            )
 
     def assert_channel_received(self, channel: dict, data):
         """Assert that data is received in channel_layer, channel_name."""
         try:
-            self.assertEqual(
+            cast(TestCase, self).assertEqual(
                 async_to_sync(asyncio.wait_for)(
                     (channel["layer"].receive)(channel["name"]), timeout=0.1
                 ),
                 data,
             )
         except asyncio.exceptions.TimeoutError:
-            self.fail("Expected '%s' received nothing" % safe_repr(data))
+            cast(TestCase, self).fail(
+                "Expected '%s' received nothing" % safe_repr(data)
+            )

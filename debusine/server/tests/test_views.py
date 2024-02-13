@@ -17,7 +17,7 @@ from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Optional
+from typing import Optional, cast
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -160,7 +160,7 @@ class WorkRequestMixin:
             .values_list("id", flat=True)
         )
 
-        self.assertEqual(
+        cast(TestCase, self).assertEqual(
             response.json(),
             {
                 'id': work_request.pk,
@@ -229,7 +229,7 @@ class WorkRequestMixin:
                 )
             work_requests = work_requests[start : start + page_size]
 
-        self.assertEqual(
+        cast(TestCase, self).assertEqual(
             response.json(),
             {
                 'next': next_url,
