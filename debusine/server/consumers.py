@@ -82,7 +82,7 @@ class ConsumerMixin:
         self, permission_class: type[BasePermission]
     ) -> bool:
         """Return bool checking if the request has permission to connect."""
-        token_header: str = self.get_header_value("token")
+        token_header: Optional[str] = self.get_header_value("token")
         request_adaptor = RequestAdaptor(token_header)
 
         return await database_sync_to_async(permission_class().has_permission)(
@@ -123,7 +123,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             )
             return
 
-        token_header: str = self.get_header_value("token")
+        token_header: Optional[str] = self.get_header_value("token")
 
         self._worker = await database_sync_to_async(
             Worker.objects.select_related("token").get

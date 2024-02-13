@@ -232,7 +232,7 @@ class _BaseTestHelpersMixin:
         self,
         response: "ProblemResponse",  # noqa: F821
         title: str,
-        detail_pattern: str = None,
+        detail_pattern: Optional[str] = None,
         status_code: int = requests.codes.bad_request,
     ):
         """

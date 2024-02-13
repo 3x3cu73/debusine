@@ -11,7 +11,7 @@
 
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable, Union
+from typing import Callable, Optional, Union
 
 from django.utils import timezone
 
@@ -231,7 +231,7 @@ class Command(DebusineBaseCommand):
         *,
         files_only: bool = False,
         directories_only: bool = False,
-        filters: list[Callable] = None,
+        filters: Optional[list[Callable]] = None,
     ) -> set[Path]:
         if files_only and directories_only:
             raise ValueError(
