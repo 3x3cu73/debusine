@@ -13,7 +13,7 @@ import binascii
 import hashlib
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Optional, cast
 
 import django.db.utils
 from django.conf import settings
@@ -587,8 +587,8 @@ class FileHelpersMixin(TestHelpersMixin):
 
         file, _ = File.get_or_create(hash_digest=hashed, size=len(contents))
 
-        self.assertEqual(file.hash_digest, hashed)
-        self.assertEqual(file.size, len(contents))
+        cast(TestCase, self).assertEqual(file.hash_digest, hashed)
+        cast(TestCase, self).assertEqual(file.size, len(contents))
 
         return file
 

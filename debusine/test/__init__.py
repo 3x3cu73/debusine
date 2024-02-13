@@ -20,8 +20,8 @@ import textwrap
 from collections.abc import Mapping
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Any, Optional, Union
-from unittest import mock
+from typing import Any, Optional, Union, cast
+from unittest import TestCase, mock
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
@@ -59,7 +59,7 @@ class _BaseTestHelpersMixin:
 
             config_writer.write(config_file)
 
-        self.addCleanup(shutil.rmtree, temp_directory)
+        cast(TestCase, self).addCleanup(shutil.rmtree, temp_directory)
 
         return temp_directory
 
@@ -77,21 +77,21 @@ class _BaseTestHelpersMixin:
         The order of the arguments in TestCase.assertDictContainsSubset
         and this implementation differs.
         """
-        self.assertIsInstance(
+        cast(TestCase, self).assertIsInstance(
             dictionary, dict, 'First argument is not a dictionary'
         )
-        self.assertIsInstance(
+        cast(TestCase, self).assertIsInstance(
             subset, dict, 'Second argument is not a dictionary'
         )
 
         if dictionary != dictionary | subset:
-            msg = self._formatMessage(
+            msg = cast(TestCase, self)._formatMessage(
                 msg,
                 '%s does not contain the subset %s'
                 % (safe_repr(dictionary), safe_repr(subset)),
             )
 
-            raise self.failureException(msg)
+            raise cast(TestCase, self).failureException(msg)
 
     def assert_token_key_included_in_all_requests(self, expected_token):
         """Assert that the requests in responses.calls had the Token."""
@@ -150,7 +150,7 @@ class _BaseTestHelpersMixin:
         file.close()
         file_path = Path(file.name)
 
-        self.addCleanup(file_path.unlink, missing_ok=True)
+        cast(TestCase, self).addCleanup(file_path.unlink, missing_ok=True)
 
         return file_path
 
@@ -167,7 +167,7 @@ class _BaseTestHelpersMixin:
             prefix="debusine-tests-", dir=directory
         )
 
-        self.addCleanup(directory.cleanup)
+        cast(TestCase, self).addCleanup(directory.cleanup)
 
         return Path(directory.name)
 
@@ -221,7 +221,9 @@ class _BaseTestHelpersMixin:
 
     def assertResponse400(self, response, contents: str):
         """Assert that response is Http400 and contents is in response."""
-        self.assertContains(
+        from django.test import SimpleTestCase
+
+        cast(SimpleTestCase, self).assertContains(
             response,
             contents,
             status_code=400,
@@ -248,14 +250,14 @@ class _BaseTestHelpersMixin:
            response.data["detail"]. If None checks that response.data does not
            contain "detail".
         """
-        self.assertEqual(
+        cast(TestCase, self).assertEqual(
             response.status_code,
             status_code,
             f"response status {response.status_code} != {status_code}",
         )
 
         content_type = response.headers["Content-Type"]
-        self.assertEqual(
+        cast(TestCase, self).assertEqual(
             content_type,
             "application/problem+json",
             f'content_type "{content_type}" != ' f'"application/problem+json"',
@@ -263,25 +265,31 @@ class _BaseTestHelpersMixin:
 
         data = response.json()
 
-        self.assertIn("title", data, '"title" not found in response')
+        cast(TestCase, self).assertIn(
+            "title", data, '"title" not found in response'
+        )
 
         response_title = data["title"]
-        self.assertEqual(
+        cast(TestCase, self).assertEqual(
             response_title, title, f'title "{response_title}" != "{title}"'
         )
 
         if detail_pattern is not None:
-            self.assertIn("detail", data, '"detail" not found in response')
+            cast(TestCase, self).assertIn(
+                "detail", data, '"detail" not found in response'
+            )
 
             response_detail = str(data["detail"])
-            self.assertRegex(
+            cast(TestCase, self).assertRegex(
                 response_detail,
                 detail_pattern,
                 f'Detail regexp "{detail_pattern}" did not '
                 f'match "{response_detail}"',
             )
         else:
-            self.assertNotIn("detail", data, '"detail" is in the response')
+            cast(TestCase, self).assertNotIn(
+                "detail", data, '"detail" is in the response'
+            )
 
     @staticmethod
     def write_dsc_example_file(path: Path) -> dict[str, str]:
@@ -490,7 +498,7 @@ class _BaseTestHelpersMixin:
             side_effect=lambda cmd: commands.get(cmd, False),
         )
         patcher.start()
-        self.addCleanup(patcher.stop)
+        cast(TestCase, self).addCleanup(patcher.stop)
 
 
 if "DJANGO_SETTINGS_MODULE" in os.environ:

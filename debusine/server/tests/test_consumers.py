@@ -11,7 +11,7 @@
 
 import asyncio
 from datetime import timedelta
-from typing import Optional
+from typing import Optional, cast
 from unittest import mock
 from unittest.mock import PropertyMock
 from urllib.parse import urlencode
@@ -112,7 +112,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
         )
 
         connected, subprotocol = await communicator.connect()
-        self.assertTrue(connected)
+        cast(TestCase, self).assertTrue(connected)
 
         return communicator
 
@@ -181,9 +181,11 @@ class WorkerConsumerMixin(TestHelpersMixin):
         if reason_code is not None:
             msg["reason_code"] = reason_code
 
-        self.assertEqual(await communicator.receive_json_from(), msg)
+        cast(TestCase, self).assertEqual(
+            await communicator.receive_json_from(), msg
+        )
 
-        self.assertEqual(
+        cast(TestCase, self).assertEqual(
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
 
