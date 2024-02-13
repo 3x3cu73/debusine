@@ -805,7 +805,7 @@ class Artifact(models.Model):
         return expiration_delay
 
     @property
-    def expire_at(self) -> datetime:
+    def expire_at(self) -> Optional[datetime]:
         """Return computed expiration date."""
         delay = self.effective_expiration_delay()
         if delay == timedelta(0):

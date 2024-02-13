@@ -1613,9 +1613,9 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         range_end: Optional[int] = None,
         extra_put_params: Optional[dict] = None,
         *,
-        path_in_artifact: str = None,
-        artifact_id: int = None,
-        forced_data: bytes = None,
+        path_in_artifact: Optional[str] = None,
+        artifact_id: Optional[int] = None,
+        forced_data: Optional[bytes] = None,
         include_data=True,
     ):
         """

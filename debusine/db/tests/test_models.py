@@ -13,6 +13,7 @@ import binascii
 import hashlib
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Optional
 
 import django.db.utils
 from django.conf import settings
@@ -1108,7 +1109,10 @@ class FileInArtifactTests(FileHelpersMixin, TestHelpersMixin, TestCase):
     """Tests for the FileInArtifact class."""
 
     def create_file_in_artifact(
-        self, fileobj: File = None, artifact: Artifact = None, path=None
+        self,
+        fileobj: Optional[File] = None,
+        artifact: Optional[Artifact] = None,
+        path: Optional[str] = None,
     ) -> FileInArtifact:
         """Return FileInArtifact to be used in tests."""
         if fileobj is None:

@@ -11,6 +11,7 @@
 
 import inspect
 from datetime import timedelta
+from typing import Optional
 
 from channels.db import database_sync_to_async
 
@@ -70,7 +71,7 @@ class HelperMixin:
         return worker
 
     @classmethod
-    def create_work_request(cls, assign_to: Worker = None):
+    def create_work_request(cls, assign_to: Optional[Worker] = None):
         """Create and return a WorkRequest."""
         work_request = TestHelpersMixin.create_work_request(task_name='sbuild')
         work_request.task_data = cls.SAMPLE_TASK_DATA
