@@ -13,9 +13,14 @@ import hashlib
 import textwrap
 from pathlib import Path
 from typing import Any, Optional
-from unittest import TestCase, mock
+from unittest import SkipTest, TestCase, mock
 
 import jsonschema
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 import responses
 
@@ -61,14 +66,6 @@ class SystemBootstrapDataTests(TestCase):
         with self.assertRaisesRegex(ValueError, error_msg):
             SystemBootstrapRepository(types=[], **common_kwargs)
 
-        error_msg = "the list has duplicated items"
-        with self.assertRaisesRegex(ValueError, error_msg):
-            SystemBootstrapRepository(types=["deb", "deb"], **common_kwargs)
-        with self.assertRaisesRegex(ValueError, error_msg):
-            SystemBootstrapRepository(
-                components=["main", "main"], **common_kwargs
-            )
-
         SystemBootstrapRepository(
             check_signature_with="external",
             keyring={"url": "https://example.com/keyring_file.txt"},
@@ -82,6 +79,31 @@ class SystemBootstrapDataTests(TestCase):
         with self.assertRaisesRegex(ValueError, error_msg):
             SystemBootstrapRepository(
                 check_signature_with="external", **common_kwargs
+            )
+
+    def test_repository_validation_duplicate_list_items(self):
+        """Test SystemBootstrapRepository validation of duplicate list items."""
+        # This is separate from test_repository_validation in order to be
+        # skipped for bullseye. Enforcement of unique values in list was only
+        # introduced from pydantic 1.9.0, while bullseye has 1.7.4-1.
+        # This is a minor check that we have decided is not worth the effort to
+        # support in bullseye.
+        if pydantic.VERSION.startswith(("1.7.", "1.8.")):  # pragma: no cover
+            raise SkipTest("feature not present in bullseye")
+
+        common_kwargs = {
+            "mirror": "https://deb.debian.org/deb",
+            "suite": "bookworm",
+        }
+
+        SystemBootstrapRepository(**common_kwargs)
+
+        error_msg = "the list has duplicated items"
+        with self.assertRaisesRegex(ValueError, error_msg):
+            SystemBootstrapRepository(types=["deb", "deb"], **common_kwargs)
+        with self.assertRaisesRegex(ValueError, error_msg):
+            SystemBootstrapRepository(
+                components=["main", "main"], **common_kwargs
             )
 
 
