@@ -152,8 +152,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.task2.configure(task_data)
 
-        self.assertEqual(self.task2.data["foo"], "bar")
-        self.assertEqual(self.task2.data["bar"], 3.14)
+        self.assertEqual(self.task2.data.foo, "bar")
+        self.assertEqual(self.task2.data.bar, 3.14)
 
     def test_analyze_worker_without_task_version(self):
         """analyze_worker() reports an unknown task version."""
@@ -1261,14 +1261,14 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
     def test_backend_auto_default_backend(self):
         """If backend is "auto": BaseTask.backend return DEFAULT_BACKEND."""
-        self.task.data = {"backend": "auto"}
+        self.task.data.backend = "auto"
 
         self.assertEqual(self.task.backend, self.task.DEFAULT_BACKEND)
 
     def test_backend_return_backend(self):
         """BaseTask.backend return the backend."""
         backend = "schroot"
-        self.task.data = {"backend": backend}
+        self.task.data.backend = backend
 
         self.assertEqual(self.task.backend, backend)
 
@@ -1282,8 +1282,8 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         # Function executor() is called with the right parameters
         executor_mocked.assert_called_with(
             self.task.debusine,
-            self.task.data["backend"],
-            self.task.data["environment_id"],
+            self.task.data.backend,
+            self.task.data.environment_id,
         )
 
         # Executor's download_image() is called

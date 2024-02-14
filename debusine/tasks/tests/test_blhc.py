@@ -117,7 +117,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         """Configuration included "blhc_version". Saved, no exceptions."""
         version = "0.12"
         self.configure_task(override={"min_blhc_version": version})
-        self.assertEqual(self.task.data["min_blhc_version"], version)
+        self.assertEqual(self.task.data.min_blhc_version, version)
 
     def test_configure_with_extra_flag(self):
         """Configuration included "extra_flags". Saved, no exceptions."""
@@ -127,7 +127,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         (directory / "file.build").write_text("")
 
         self.configure_task(override={"extra_flags": extra_flags})
-        self.assertEqual(self.task.data["extra_flags"], extra_flags)
+        self.assertEqual(self.task.data.extra_flags, extra_flags)
 
         self.assertTrue(self.task.configure_for_execution(directory))
 
@@ -194,7 +194,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         self.patch_get_blhc_version(worker_version)
 
         self.configure_task(override={"min_blhc_version": min_blhc_version})
-        self.assertEqual(self.task.data["min_blhc_version"], min_blhc_version)
+        self.assertEqual(self.task.data.min_blhc_version, min_blhc_version)
 
         self.assertTrue(
             self.task.can_run_on(
@@ -217,7 +217,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         self.patch_get_blhc_version(worker_version)
 
         self.configure_task(override={"min_blhc_version": min_blhc_version})
-        self.assertEqual(self.task.data["min_blhc_version"], min_blhc_version)
+        self.assertEqual(self.task.data.min_blhc_version, min_blhc_version)
 
         log_message = (
             f"blhc is installed at version {worker_version}, "

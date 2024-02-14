@@ -17,7 +17,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packag
 import enum
 import subprocess
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Optional, Union, cast
 
 import debian.deb822 as deb822
 
@@ -169,8 +169,8 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
     def chroot_name(self) -> str:
         """Build name of required chroot."""
         return "%s-%s" % (
-            self.data["distribution"],
-            self.data["host_architecture"],
+            self.data.distribution,
+            self.data.host_architecture,
         )
 
     @staticmethod
@@ -272,7 +272,7 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the source artifact."""
-        source_artifact_id = self.data["input"]["source_artifact_id"]
+        source_artifact_id = self.data.input.source_artifact_id
         self.fetch_artifact(source_artifact_id, destination)
 
         return True
@@ -287,23 +287,25 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
             self.builder,
             "--no-clean",
         ]
-        if "any" in self.data["build_components"]:
+        if "any" in self.data.build_components:
             cmd.append("--arch-any")
         else:
             cmd.append("--no-arch-any")
-        if "all" in self.data["build_components"]:
+        if "all" in self.data.build_components:
             cmd.append("--arch-all")
         else:
             cmd.append("--no-arch-all")
-        if "source" in self.data["build_components"]:
+        if "source" in self.data.build_components:
             cmd.append("--source")
         else:
             cmd.append("--no-source")
 
-        cmd.append("--arch=" + self.data["host_architecture"])
+        cmd.append("--arch=" + self.data.host_architecture)
 
         if self.backend == "schroot":
-            cmd.append("--dist=" + self.data["distribution"])
+            # Using cast because SbuildTaskData validators enforce that
+            # distribution is not None if backend is schroot
+            cmd.append("--dist=" + cast(str, self.data.distribution))
         else:
             # set in configure_for_execution
             if self.executor is None:
@@ -324,7 +326,7 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
                     for opt in self.executor.autopkgtest_virt_args()
                 ]
 
-        cmd.extend(self.data["sbuild_options"])
+        cmd.extend(self.data.sbuild_options)
         cmd.append(str(self._dsc_file))
 
         return cmd
@@ -337,8 +339,8 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
         """  # noqa: D402
         if self.backend == "schroot" and not self._verify_schroot():
             raise TaskConfigError(
-                "No suitable schroot for %s-%s"
-                % (self.data["distribution"], self.data["host_architecture"])
+                "No suitable schroot for"
+                f" {self.data.distribution}-{self.data.host_architecture}"
             )
 
         return super().execute()
@@ -417,11 +419,11 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
-        host_arch = self.data["host_architecture"]
+        host_arch = self.data.host_architecture
 
         packages = []
 
-        if "any" in self.data["build_components"]:
+        if "any" in self.data.build_components:
             prefix = "_" + host_arch
             packages.extend(
                 self._create_binary_package_local_artifacts(
@@ -432,7 +434,7 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
                 )
             )
 
-        if "all" in self.data["build_components"]:
+        if "all" in self.data.build_components:
             prefix = "_all"
             packages.extend(
                 self._create_binary_package_local_artifacts(

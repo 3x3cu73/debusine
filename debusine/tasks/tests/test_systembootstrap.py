@@ -12,7 +12,7 @@ import copy
 import hashlib
 import textwrap
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 from unittest import SkipTest, TestCase, mock
 
 import jsonschema
@@ -32,6 +32,7 @@ from debusine.tasks.systembootstrap import (
     SystemBootstrapOptionsVariant,
     SystemBootstrapRepository,
     SystemBootstrapRepositoryCheckSignatureWith,
+    SystemBootstrapRepositoryKeyring,
     SystemBootstrapRepositoryType,
 )
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -157,23 +158,21 @@ class SystemBootstrapTests(
 
         # Test default options
         sample_repositories = self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-        actual_repositories = self.task.data["bootstrap_repositories"]
+        actual_repositories = self.task.data.bootstrap_repositories
 
         # First sample repository does not have "types" nor
         # "signed_signature_with"
         self.assertNotIn("types", sample_repositories[0])
         self.assertNotIn("signed_signature_with", sample_repositories[0])
         # They are assigned to the default values
-        self.assertEqual(actual_repositories[0]["types"], ["deb"])
-        self.assertEqual(
-            actual_repositories[0]["check_signature_with"], "system"
-        )
+        self.assertEqual(actual_repositories[0].types, ["deb"])
+        self.assertEqual(actual_repositories[0].check_signature_with, "system")
 
         #  Second sample repository has "types" / "signed_signature_with" as
         # per SAMPLE_TASK_DATA
         self.assertEqual(sample_repositories[1]["types"], ["deb-src"])
         self.assertEqual(
-            actual_repositories[1]["check_signature_with"], "no-check"
+            actual_repositories[1].check_signature_with, "no-check"
         )
 
     def test_configure_task_raise_value_error_missing_keyring(self):
@@ -193,28 +192,37 @@ class SystemBootstrapTests(
 
     def create_and_validate_repo(
         self,
-        check_signature_with: str,
+        check_signature_with: SystemBootstrapRepositoryCheckSignatureWith,
         *,
         keyring_url: Optional[str] = None,
-        keyring_sha256sum: Optional[str] = None,
-    ):
+        keyring_sha256sum: str = "",
+    ) -> SystemBootstrapRepository:
         """Create a basic repository, validates and return it."""
-        repository: dict[str, Any] = {
-            "types": ["deb"],
-            "mirror": "https://example.com",
-            "suite": "bullseye",
-            "components": ["main", "contrib"],
-            "check_signature_with": check_signature_with,
-        }
-
+        keyring: Optional[SystemBootstrapRepositoryKeyring] = None
         if keyring_url is not None:
-            repository["keyring"] = {"url": keyring_url}
+            keyring = SystemBootstrapRepositoryKeyring(
+                url=pydantic.parse_obj_as(pydantic.AnyUrl, keyring_url),
+                sha256sum=keyring_sha256sum,
+            )
+        repository = SystemBootstrapRepository(
+            types=[SystemBootstrapRepositoryType.DEB],
+            mirror="https://example.com",
+            suite="bullseye",
+            components=["main", "contrib"],
+            check_signature_with=check_signature_with,
+            keyring=keyring,
+        )
 
-        if keyring_sha256sum is not None:
-            repository["keyring"]["sha256sum"] = keyring_sha256sum
+        dict_to_validate = repository.dict()
+        # Tweak a distinction between a missing key in a dict (in json) and an
+        # optional value set to None (in pydantic)
+        if dict_to_validate["keyring"] is None:
+            del dict_to_validate["keyring"]
+        assert dict_to_validate["keyring_package"] is None
+        del dict_to_validate["keyring_package"]
 
         jsonschema.validate(
-            repository,
+            dict_to_validate,
             self.task.TASK_DATA_SCHEMA["properties"]["bootstrap_repositories"][
                 "items"
             ],
@@ -224,7 +232,9 @@ class SystemBootstrapTests(
 
     def test_deb822_source(self):
         """Generate a correct Deb822 sources file."""
-        repository = self.create_and_validate_repo("system")
+        repository = self.create_and_validate_repo(
+            SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
+        )
 
         actual = self.task._deb822_source(
             repository,
@@ -243,8 +253,10 @@ class SystemBootstrapTests(
 
     def test_deb822_source_no_components(self):
         """Use components returned by _list_components_for_suite."""
-        repository = self.create_and_validate_repo("no-check")
-        del repository["components"]
+        repository = self.create_and_validate_repo(
+            SystemBootstrapRepositoryCheckSignatureWith.NO_CHECK
+        )
+        repository.components = None
 
         components = ["main", "contrib"]
         with mock.patch(
@@ -261,11 +273,13 @@ class SystemBootstrapTests(
 
         self.assertEqual(actual["components"], " ".join(components))
 
-        mocked.assert_called_with(repository["mirror"], repository["suite"])
+        mocked.assert_called_with(repository.mirror, repository.suite)
 
     def test_deb822_source_signature_no_check(self):
         """Generate Deb822 with "trusted"."""
-        repository = self.create_and_validate_repo("no-check")
+        repository = self.create_and_validate_repo(
+            SystemBootstrapRepositoryCheckSignatureWith.NO_CHECK
+        )
 
         actual = self.task._deb822_source(
             repository,
@@ -283,11 +297,12 @@ class SystemBootstrapTests(
         keyring_directory = self.create_temporary_directory()
 
         repository = self.create_and_validate_repo(
-            "external", keyring_url=keyring_url
+            SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL,
+            keyring_url=keyring_url,
         )
 
         responses.add(
-            responses.GET, repository["keyring"]["url"], body=keyring_contents
+            responses.GET, repository.keyring.url, body=keyring_contents
         )
 
         actual = self.task._deb822_source(
@@ -310,19 +325,19 @@ class SystemBootstrapTests(
         expected_sha256 = "will be a mismatch"
 
         repository = self.create_and_validate_repo(
-            "external",
+            SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL,
             keyring_url=keyring_url,
             keyring_sha256sum=expected_sha256,
         )
 
         responses.add(
-            responses.GET, repository["keyring"]["url"], body=keyring_contents
+            responses.GET, repository.keyring.url, body=keyring_contents
         )
 
         actual_sha256 = hashlib.sha256(keyring_contents).hexdigest()
 
         expected = (
-            f"sha256 mismatch for keyring repository {repository['mirror']}. "
+            f"sha256 mismatch for keyring repository {repository.mirror}. "
             f"Actual: {actual_sha256} expected: {expected_sha256}"
         )
 
@@ -344,13 +359,13 @@ class SystemBootstrapTests(
         actual_sha256 = hashlib.sha256(keyring_contents).hexdigest()
 
         repository = self.create_and_validate_repo(
-            "external",
+            SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL,
             keyring_url=keyring_url,
             keyring_sha256sum=actual_sha256,
         )
 
         responses.add(
-            responses.GET, repository["keyring"]["url"], body=keyring_contents
+            responses.GET, repository.keyring.url, body=keyring_contents
         )
 
         self.task._deb822_source(
@@ -363,18 +378,18 @@ class SystemBootstrapTests(
         keyring_url = "https://example.com/keyring_1.gpg"
         responses.add(responses.GET, keyring_url)
 
-        repository = {
-            "types": ["deb"],
-            "mirror": "https://deb.debian.org/deb",
-            "suite": "bookworm",
-            "components": ["main", "contrib"],
-            "check_signature_with": "external",
-        }
+        repository = SystemBootstrapRepository(
+            types=["deb"],
+            mirror="https://deb.debian.org/deb",
+            suite="bookworm",
+            components=["main", "contrib"],
+            check_signature_with="external",
+            keyring={"url": keyring_url},
+        )
 
         for use_signed_by in [True, False]:
             with self.subTest(use_signed_by=use_signed_by):
                 directory = self.create_temporary_directory()
-                repository["keyring"] = {"url": keyring_url}
 
                 sources = self.task._generate_deb822_sources(
                     [repository],
@@ -382,7 +397,7 @@ class SystemBootstrapTests(
                     use_signed_by=use_signed_by,
                 )
 
-                self.assertEqual(sources[0]["URIs"], repository["mirror"])
+                self.assertEqual(sources[0]["URIs"], repository.mirror)
                 self.assertEqual(len(sources), 1)
 
                 if use_signed_by:

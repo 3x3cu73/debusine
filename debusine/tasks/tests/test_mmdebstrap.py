@@ -90,9 +90,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
 
         self.configure_task(override={"bootstrap_options": bootstrap_options})
 
-        self.assertIs(
-            self.task.data["bootstrap_options"]["use_signed_by"], True
-        )
+        self.assertIs(self.task.data.bootstrap_options.use_signed_by, True)
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""

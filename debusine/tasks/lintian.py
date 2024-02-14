@@ -295,7 +295,7 @@ class Lintian(RunCommandTask, BaseTaskWithExecutor):
             "tags_found": sorted(tags_found),
             "overridden_tags_found": sorted(overridden_tags_found),
             "lintian_version": self._get_lintian_version(),
-            "distribution": self.data["target_distribution"],
+            "distribution": self.data.target_distribution,
         }
 
         return {
@@ -437,7 +437,7 @@ class Lintian(RunCommandTask, BaseTaskWithExecutor):
 
         Use configuration of self.data and self._lintian_targets.
         """
-        if self.data["target_distribution"] == "jessie":
+        if self.data.target_distribution == "jessie":
             display_level = "pedantic"
         else:
             display_level = "classification"
@@ -452,13 +452,11 @@ class Lintian(RunCommandTask, BaseTaskWithExecutor):
             "--show-overrides",
         ]
 
-        if include_tags := self.data.get("include_tags"):
-            include_tags = ",".join(include_tags)
-            cmd.append(f"--tags={include_tags}")
+        if include_tags := self.data.include_tags:
+            cmd.append("--tags=" + ",".join(include_tags))
 
-        if exclude_tags := self.data.get("exclude_tags"):
-            exclude_tags = ",".join(exclude_tags)
-            cmd.append(f"--suppress-tags={exclude_tags}")
+        if exclude_tags := self.data.exclude_tags:
+            cmd.append("--suppress-tags=" + ",".join(exclude_tags))
 
         # Set by configure_for_execution, which is always run before this.
         assert self._lintian_targets is not None
@@ -511,12 +509,12 @@ class Lintian(RunCommandTask, BaseTaskWithExecutor):
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        data_input = self.data["input"]
+        data_input = self.data.input
 
-        if (artifact_id := data_input.get("source_artifact_id")) is not None:
+        if (artifact_id := data_input.source_artifact_id) is not None:
             self.fetch_artifact(artifact_id, destination)
 
-        for artifact_id in data_input.get("binary_artifacts_ids", []):
+        for artifact_id in data_input.binary_artifacts_ids:
             self.fetch_artifact(artifact_id, destination)
 
         return True
@@ -546,7 +544,7 @@ class Lintian(RunCommandTask, BaseTaskWithExecutor):
             check=True,
         )
 
-        if min_lintian_version := self.data.get("min_lintian_version"):
+        if min_lintian_version := self.data.min_lintian_version:
             worker_lintian_version = self._get_lintian_version()
             if (
                 debian_support.version_compare(
@@ -674,12 +672,12 @@ class Lintian(RunCommandTask, BaseTaskWithExecutor):
             PackageType.BINARY_ALL: "binary_all_analysis",
             PackageType.BINARY_ANY: "binary_any_analysis",
         }
-        output = self.data["output"]
+        output = self.data.output
 
         package_type_to_analysis: dict[PackageType, dict[str, Any]] = {}
 
         for package_type in PackageType:
-            if not output[package_analysis_mapping[package_type]]:
+            if not getattr(output, package_analysis_mapping[package_type]):
                 # self.data["output"]["source_analysis"] (or
                 # "binary_all_analysis", or "binary_any_analysis") was disabled
                 continue
@@ -702,7 +700,7 @@ class Lintian(RunCommandTask, BaseTaskWithExecutor):
 
         :return: True for success, False failure.
         """
-        fail_on_severity = self.data["fail_on_severity"]
+        fail_on_severity = self.data.fail_on_severity
 
         if fail_on_severity == "none":
             return True

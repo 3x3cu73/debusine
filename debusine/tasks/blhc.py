@@ -150,7 +150,7 @@ class Blhc(RunCommandTask):
             "--debian",
         ]
 
-        if extra_flags := self.data.get("extra_flags"):
+        if extra_flags := self.data.extra_flags:
             for flag in extra_flags:
                 # we already checked that the flags are sane...
                 cmd.append(flag)
@@ -161,9 +161,7 @@ class Blhc(RunCommandTask):
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        data_input = self.data["input"]
-
-        artifact_id = data_input.get("artifact_id")
+        artifact_id = self.data.input.artifact_id
         self.fetch_artifact(artifact_id, destination)
 
         return True
@@ -192,7 +190,7 @@ class Blhc(RunCommandTask):
         if not worker_metadata.get(available_key, False):
             return False
 
-        if min_blhc_version := self.data.get("min_blhc_version"):
+        if min_blhc_version := self.data.min_blhc_version:
             version_key = self.prefix_with_task_name("blhc-version")
             worker_blhc_version = worker_metadata[version_key]
             if (

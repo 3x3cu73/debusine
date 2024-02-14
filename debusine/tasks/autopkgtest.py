@@ -338,9 +338,9 @@ class Autopkgtest(RunCommandTask, BaseTaskWithExecutor):
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        data_input = self.data["input"]
+        data_input = self.data.input
         artifact = self.fetch_artifact(
-            data_input["source_artifact_id"], destination
+            data_input.source_artifact_id, destination
         )
 
         for file_path, file_data in artifact.files.items():
@@ -349,10 +349,10 @@ class Autopkgtest(RunCommandTask, BaseTaskWithExecutor):
                 self._source_package_path = file_path
                 break
 
-        for artifact_id in data_input["binary_artifacts_ids"]:
+        for artifact_id in data_input.binary_artifacts_ids:
             self.fetch_artifact(artifact_id, destination)
 
-        for artifact_id in data_input.get("context_artifacts_ids", []):
+        for artifact_id in data_input.context_artifacts_ids:
             self.fetch_artifact(artifact_id, destination)
 
         return True
@@ -448,19 +448,19 @@ class Autopkgtest(RunCommandTask, BaseTaskWithExecutor):
         """
         Parse the summary file and return success.
 
-        Use self.data["fail_on"].
+        Use self.data.fail_on.
         """
         self._parsed = self._parse_summary_file(
             execute_directory / self.SUMMARY_FILE
         )
 
-        fail_on = self.data["fail_on"]
+        fail_on = self.data.fail_on
 
         for result in self._parsed.values():
             if (
-                (result["status"] == "FAIL" and fail_on["failed_test"])
-                or (result["status"] == "FLAKY" and fail_on["flaky_test"])
-                or (result["status"] == "SKIP" and fail_on["skipped_test"])
+                (result["status"] == "FAIL" and fail_on.failed_test)
+                or (result["status"] == "FLAKY" and fail_on.flaky_test)
+                or (result["status"] == "SKIP" and fail_on.skipped_test)
             ):
                 return False
 
@@ -490,7 +490,7 @@ class Autopkgtest(RunCommandTask, BaseTaskWithExecutor):
                 "results": self._parsed,
                 "cmdline": shlex.join(self._cmdline()),
                 "source_package": self._source_package_information,
-                "architecture": self.data["architecture"],
+                "architecture": self.data.architecture,
                 "distribution": f"{img_data['vendor']}:{img_data['codename']}",
             }
         )

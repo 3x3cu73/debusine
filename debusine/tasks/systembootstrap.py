@@ -13,7 +13,7 @@ import enum
 import re
 import tempfile
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, cast
 from urllib.parse import urljoin
 
 from debian.deb822 import Deb822, Release
@@ -89,7 +89,7 @@ class SystemBootstrapRepositoryKeyring(BaseTaskData):
     """Description of a repository keyring."""
 
     url: pydantic.AnyUrl
-    sha256sum: Optional[str] = None
+    sha256sum: str = ""
     install: bool = False
 
 
@@ -103,9 +103,7 @@ class SystemBootstrapRepository(BaseTaskData):
         min_items=1,
         unique_items=True,
     )
-    components: list[str] = pydantic.Field(
-        default_factory=list, min_items=1, unique_items=True
-    )
+    components: Optional[list[str]] = pydantic.Field(None, unique_items=True)
     check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
         SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
     )
@@ -225,17 +223,22 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
 
     @staticmethod
     def _download_key(
-        repository: dict[str, Any], *, keyring_directory: Path
+        repository: SystemBootstrapRepository, *, keyring_directory: Path
     ) -> str:
+        # Using cast because repository's validator ensures keyring is set
+        # when using external repositories
+        repo_keyring = cast(
+            SystemBootstrapRepositoryKeyring, repository.keyring
+        )
         keyring, actual_sha256sum = get_url_contents_sha256sum(
-            repository["keyring"]["url"], 100 * 1024 * 1024
+            repo_keyring.url, 100 * 1024 * 1024
         )
 
-        if (expected := repository["keyring"].get("sha256sum")) is not None:
+        if expected := repo_keyring.sha256sum:
             if actual_sha256sum != expected:
                 raise ContentValidationError(
                     f"sha256 mismatch for keyring repository "
-                    f"{repository['mirror']}. "
+                    f"{repository.mirror}. "
                     f"Actual: {actual_sha256sum} expected: {expected}"
                 )
 
@@ -253,9 +256,7 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
     @classmethod
     def _deb822_source(
         cls,
-        # TODO: Give repository a more precise type once SystemBootstrap's
-        # task data schema has been converted to pydantic.
-        repository: dict[str, Any],
+        repository: SystemBootstrapRepository,
         *,
         keyring_directory: Path,
         use_signed_by: bool,
@@ -271,25 +272,27 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
         """
         deb822 = Deb822()
 
-        deb822["Types"] = " ".join(repository["types"])
-        deb822["URIs"] = repository["mirror"]
-        deb822["Suites"] = repository["suite"]
+        deb822["Types"] = " ".join(repository.types)
+        deb822["URIs"] = repository.mirror
+        deb822["Suites"] = repository.suite
 
-        if (components := repository.get("components")) is None:
+        if (components := repository.components) is None:
             components = cls._list_components_for_suite(
-                repository["mirror"], repository["suite"]
+                repository.mirror, repository.suite
             )
 
         deb822["Components"] = " ".join(components)
 
-        if repository["check_signature_with"] == "no-check":
+        if repository.check_signature_with == "no-check":
             deb822["Trusted"] = "yes"
 
-        if repository["check_signature_with"] == "external":
+        if (
+            repository.check_signature_with
+            == SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL
+        ):
             key_file = SystemBootstrap._download_key(
                 repository, keyring_directory=keyring_directory
             )
-
             if use_signed_by:
                 deb822["Signed-By"] = key_file
 
@@ -304,9 +307,7 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
 
     def _generate_deb822_sources(
         self,
-        # TODO: Give repositories a more precise type once SystemBootstrap's
-        # task data schema has been converted to pydantic.
-        repositories: list[dict[str, Any]],
+        repositories: list[SystemBootstrapRepository],
         *,
         keyrings_dir: Path,
         use_signed_by: bool,
