@@ -10,7 +10,7 @@
 """View for Lintian work request."""
 import json
 import uuid
-from typing import Union
+from typing import Any, Union
 
 from django.urls import reverse
 
@@ -63,7 +63,7 @@ class LintianView(WorkRequestPlugin):
         # "tags": intermediate data structure: contains each file (.dsc,
         # .deb, etc.) with each tag for the file with all the information
         # (explanation, pointer, comment, etc.).
-        tags: dict[str, dict[str, any]] = {}
+        tags: dict[str, dict[str, Any]] = {}
 
         # "tags_information": intermediate data structure with each tag_name
         # containing a dictionary with the common data: explanation, pointer
@@ -110,7 +110,7 @@ class LintianView(WorkRequestPlugin):
         return tags_with_information
 
     @classmethod
-    def _get_summaries(cls, artifacts) -> list[dict[str, any]]:
+    def _get_summaries(cls, artifacts) -> list[dict[str, Any]]:
         """Return list of all the artifacts.data["summary"] in artifacts."""
         return [artifact.data["summary"] for artifact in artifacts]
 
@@ -180,7 +180,7 @@ class LintianView(WorkRequestPlugin):
         ]
 
     @classmethod
-    def _get_request_data(cls, work_request: WorkRequest) -> dict[str, any]:
+    def _get_request_data(cls, work_request: WorkRequest) -> dict[str, Any]:
         """Prepare the requested data to be displayed."""
         request_data = {}
 

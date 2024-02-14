@@ -10,6 +10,7 @@
 """DebusineBaseCommand extends BaseCommand with extra functionality."""
 
 import signal
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
@@ -60,7 +61,7 @@ class DebusineBaseCommand(BaseCommand):
         if self.verbosity > 1:
             self.stdout.write(msg)
 
-    def parse_yaml_data(self, data_yaml: str) -> any:
+    def parse_yaml_data(self, data_yaml: str) -> Any:
         """Parse data_yaml. If not valid raise CommandError."""
         try:
             data = yaml.safe_load(data_yaml)

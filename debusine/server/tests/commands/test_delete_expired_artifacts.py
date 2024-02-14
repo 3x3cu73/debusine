@@ -509,7 +509,7 @@ class DeleteExpiredArtifactsTransactionTests(
         expected_artifact_relations: int,
         run_success: bool,
         timeout: float,
-        err: io.TextIOWrapper,
+        err: io.StringIO,
     ):
         """Assert result of deletion of artifacts when lock table failed."""
         self.assertEqual(Artifact.objects.all().count(), expected_artifacts)

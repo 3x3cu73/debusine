@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import tempfile
 import textwrap
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Any, Optional, Union, cast
@@ -449,8 +449,8 @@ class _BaseTestHelpersMixin:
     def hash_deb822_files(
         file_type: type[deb822.Deb822],
         file_contents: dict[str, bytes],
-        break_hashes: set[str] = frozenset(),
-        break_sizes: set[str] = frozenset(),
+        break_hashes: Set[str] = frozenset(),
+        break_sizes: Set[str] = frozenset(),
     ) -> str:
         """
         Build the file-manifest parts of a Deb822 file that we're generating.
