@@ -256,7 +256,7 @@ class SystemBootstrapTests(
         repository = self.create_and_validate_repo(
             SystemBootstrapRepositoryCheckSignatureWith.NO_CHECK
         )
-        repository.components = []
+        repository.components = None
 
         components = ["main", "contrib"]
         with mock.patch(

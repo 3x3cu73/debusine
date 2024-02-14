@@ -103,9 +103,7 @@ class SystemBootstrapRepository(BaseTaskData):
         min_items=1,
         unique_items=True,
     )
-    components: list[str] = pydantic.Field(
-        default_factory=list, unique_items=True
-    )
+    components: Optional[list[str]] = pydantic.Field(None, unique_items=True)
     check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
         SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
     )
@@ -278,7 +276,7 @@ class SystemBootstrap(abc.ABC, RunCommandTask):
         deb822["URIs"] = repository.mirror
         deb822["Suites"] = repository.suite
 
-        if not (components := repository.components):
+        if (components := repository.components) is None:
             components = cls._list_components_for_suite(
                 repository.mirror, repository.suite
             )

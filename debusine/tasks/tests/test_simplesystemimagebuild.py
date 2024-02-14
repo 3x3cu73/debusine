@@ -98,7 +98,7 @@ class SimpleSystemImageBuildTests(
                         'check_signature_with': (
                             SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
                         ),
-                        'components': [],
+                        'components': None,
                         'mirror': 'https://deb.debian.org/debian',
                         'suite': 'stable',
                         'keyring': None,
