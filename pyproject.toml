@@ -35,14 +35,18 @@ disallow_any_generics = true
 module = "channels.*"
 ignore_missing_imports = true
 
-[[tool.mypy.overrides]]
-module = "debian.*"
-ignore_missing_imports = true
-
 # This might previously have existed such that there's still a .pyc file
 # lying around.  Just ignore it.
 [[tool.mypy.overrides]]
 module = "debusine.project.settings.local"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "jwcrypto.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "requests_oauthlib"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
