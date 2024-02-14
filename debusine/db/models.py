@@ -17,7 +17,7 @@ import secrets
 from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -256,7 +256,7 @@ class Worker(models.Model):
         """Return True if the Worker is connected."""
         return self.connected_at is not None
 
-    def metadata(self) -> dict:
+    def metadata(self) -> dict[str, Any]:
         """
         Return all metadata with static_metadata and dynamic_metadata merged.
 
@@ -268,7 +268,7 @@ class Worker(models.Model):
             **copy.deepcopy(self.static_metadata),
         }
 
-    def set_dynamic_metadata(self, metadata: dict) -> None:
+    def set_dynamic_metadata(self, metadata: dict[str, Any]) -> None:
         """Save metadata and update dynamic_metadata_updated_at."""
         self.dynamic_metadata = metadata
         self.dynamic_metadata_updated_at = timezone.now()

@@ -13,7 +13,7 @@ import tarfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import GeneratorType
-from typing import Optional
+from typing import Optional, Union
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -810,9 +810,10 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         # Create list of the expected result (based on expected_paths
         # and FileInArtifact).
-        expected: list[dict] = []
+        expected: list[dict[str, Union[int, str]]] = []
         for path in expected_paths:
             name = Path(path).name
+            size: Union[int, str]
             if path.endswith("/"):
                 # it's a directory
                 path = path.removesuffix("/")

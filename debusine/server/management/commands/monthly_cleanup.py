@@ -231,7 +231,7 @@ class Command(DebusineBaseCommand):
         *,
         files_only: bool = False,
         directories_only: bool = False,
-        filters: Optional[list[Callable]] = None,
+        filters: Optional[list[Callable[[Path], bool]]] = None,
     ) -> set[Path]:
         if files_only and directories_only:
             raise ValueError(

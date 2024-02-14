@@ -135,7 +135,7 @@ class FileSerializerResponse(FileSerializer):
     url = serializers.URLField()
 
 
-class ArtifactSerializer(serializers.Serializer):
+class ArtifactSerializer(serializers.Serializer[Artifact]):
     """Serializer to deserialize the client request to create an artifact."""
 
     category = serializers.CharField(max_length=255)

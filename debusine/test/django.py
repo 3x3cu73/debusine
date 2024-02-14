@@ -279,7 +279,7 @@ class ChannelsHelpersMixin:
     Provides methods to setup a channel and assert messages or lack of messages.
     """
 
-    def create_channel(self, group_name) -> dict:
+    def create_channel(self, group_name) -> dict[str, Any]:
         """
         Create a channel and add it to the group named ``group_name``.
 
@@ -291,7 +291,7 @@ class ChannelsHelpersMixin:
 
         return {"layer": channel_layer, "name": channel_name}
 
-    def assert_channel_nothing_received(self, channel: dict):
+    def assert_channel_nothing_received(self, channel: dict[str, Any]):
         """Assert that nothing is received in channel."""
         try:
             received = async_to_sync(asyncio.wait_for)(
@@ -304,7 +304,7 @@ class ChannelsHelpersMixin:
                 "Expected nothing. Received: '%s'" % safe_repr(received)
             )
 
-    def assert_channel_received(self, channel: dict, data):
+    def assert_channel_received(self, channel: dict[str, Any], data):
         """Assert that data is received in channel_layer, channel_name."""
         try:
             cast(TestCase, self).assertEqual(

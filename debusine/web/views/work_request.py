@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine WorkRequest view."""
-from typing import Optional
+from typing import Any, Optional, TYPE_CHECKING
 
 from django.urls import reverse
 from django.views.generic import CreateView, DetailView, ListView
@@ -20,8 +20,30 @@ from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.web.forms import WorkRequestForm
 from debusine.web.views.mixins import PaginationMixin
 
+if TYPE_CHECKING:
+    CreateViewBase = CreateView
+    DetailViewBase = DetailView
+    ListViewBase = ListView
+else:
+    # Django's generic views don't support generic types at run-time yet.
+    class _CreateViewBase:
+        def __class_getitem__(*args):
+            return CreateView
 
-class WorkRequestDetailView(DetailView):
+    class _DetailViewBase:
+        def __class_getitem__(*args):
+            return DetailView
+
+    class _ListViewBase:
+        def __class_getitem__(*args):
+            return ListView
+
+    CreateViewBase = _CreateViewBase
+    DetailViewBase = _DetailViewBase
+    ListViewBase = _ListViewBase
+
+
+class WorkRequestDetailView(DetailViewBase[WorkRequest]):
     """List work requests."""
 
     model = WorkRequest
@@ -99,7 +121,7 @@ class WorkRequestPlugin:
         raise NotImplementedError()
 
 
-class WorkRequestListView(PaginationMixin, ListView):
+class WorkRequestListView(PaginationMixin, ListViewBase[WorkRequest]):
     """List work requests."""
 
     model = WorkRequest
@@ -146,7 +168,9 @@ class WorkRequestListView(PaginationMixin, ListView):
         return context
 
 
-class WorkRequestCreateView(ValidatePermissionsMixin, CreateView):
+class WorkRequestCreateView(
+    ValidatePermissionsMixin, CreateViewBase[WorkRequest, WorkRequestForm]
+):
     """Form view for creating a work request."""
 
     model = WorkRequest
@@ -158,7 +182,7 @@ class WorkRequestCreateView(ValidatePermissionsMixin, CreateView):
     )
     permission_classes = [IsUserAuthenticated]
 
-    def get_form_kwargs(self) -> dict:
+    def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user

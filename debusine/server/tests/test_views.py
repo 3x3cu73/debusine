@@ -17,7 +17,7 @@ from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Optional, cast
+from typing import Any, Optional, cast
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -888,7 +888,11 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         return fileobj
 
     def post_artifact_create(
-        self, *, token_key: str, data: dict, hostname: Optional[str] = None
+        self,
+        *,
+        token_key: str,
+        data: dict[str, Any],
+        hostname: Optional[str] = None,
     ) -> HttpResponse:
         """
         Call self.client.post() to api-artifact-create.
@@ -1611,7 +1615,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         self,
         range_start: Optional[int] = None,
         range_end: Optional[int] = None,
-        extra_put_params: Optional[dict] = None,
+        extra_put_params: Optional[dict[str, str]] = None,
         *,
         path_in_artifact: Optional[str] = None,
         artifact_id: Optional[int] = None,
@@ -2284,7 +2288,7 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
         *,
         artifact_id: Optional[int],
         target_artifact_id: Optional[int],
-        body: Optional[dict] = None,
+        body: Optional[dict[str, Any]] = None,
     ):
         """
         Call method with reverse("api:artifact-relation-list").

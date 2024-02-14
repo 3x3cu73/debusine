@@ -226,7 +226,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         # monitored, otherwise all the workspaces that the client has access to
         self._workspaces_only: Optional[list[int]] = None
 
-        self._query_string: dict = {}
+        self._query_string: dict[str, str] = {}
 
     async def _get_workspaces_from_query_params(self):
         workspace_names = self._query_string.get("workspaces")

@@ -11,7 +11,7 @@
 import io
 import mmap
 from pathlib import Path
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 from django.contrib.auth import views as auth_views
 from django.db.models.functions import Lower
@@ -54,6 +54,34 @@ from debusine.utils import parse_range_header
 from debusine.web.forms import ArtifactForm, TokenForm
 from debusine.web.views.mixins import PaginationMixin
 
+if TYPE_CHECKING:
+    CreateViewBase = CreateView
+    DeleteViewBase = DeleteView
+    ListViewBase = ListView
+    UpdateViewBase = UpdateView
+else:
+    # Django's generic views don't support generic types at run-time yet.
+    class _CreateViewBase:
+        def __class_getitem__(*args):
+            return CreateView
+
+    class _DeleteViewBase:
+        def __class_getitem__(*args):
+            return DeleteView
+
+    class _ListViewBase:
+        def __class_getitem__(*args):
+            return ListView
+
+    class _UpdateViewBase:
+        def __class_getitem__(*args):
+            return UpdateView
+
+    CreateViewBase = _CreateViewBase
+    DeleteViewBase = _DeleteViewBase
+    ListViewBase = _ListViewBase
+    UpdateViewBase = _UpdateViewBase
+
 
 class HomepageView(TemplateView):
     """Class for the homepage view."""
@@ -93,7 +121,7 @@ class LogoutView(SignonLogoutMixin, auth_views.LogoutView):
     """Class for the logout view."""
 
 
-class WorkspaceListView(ListView):
+class WorkspaceListView(ListViewBase[Workspace]):
     """List workspaces."""
 
     model = Workspace
@@ -109,7 +137,9 @@ class WorkspaceListView(ListView):
             return Workspace.objects.filter(public=True)
 
 
-class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
+class DownloadPathView(
+    ValidatePermissionsMixin, PaginationMixin, ListViewBase[FileInArtifact]
+):
     """View to download an artifact (in .tar.gz or list its files)."""
 
     model = FileInArtifact
@@ -418,7 +448,7 @@ class DownloadPathView(ValidatePermissionsMixin, PaginationMixin, ListView):
         return context
 
 
-class UserTokenListView(ValidatePermissionsMixin, ListView):
+class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
     """List tokens for the user."""
 
     model = Token
@@ -436,7 +466,9 @@ class UserTokenListView(ValidatePermissionsMixin, ListView):
         )
 
 
-class UserTokenCreateView(ValidatePermissionsMixin, CreateView):
+class UserTokenCreateView(
+    ValidatePermissionsMixin, CreateViewBase[Token, TokenForm]
+):
     """Form view for creating tokens."""
 
     template_name = "web/user_token-form.html"
@@ -459,7 +491,9 @@ class UserTokenCreateView(ValidatePermissionsMixin, CreateView):
         return context
 
 
-class UserTokenUpdateView(ValidatePermissionsMixin, UpdateView):
+class UserTokenUpdateView(
+    ValidatePermissionsMixin, UpdateViewBase[Token, TokenForm]
+):
     """Form view for creating tokens."""
 
     model = Token
@@ -487,7 +521,9 @@ class UserTokenUpdateView(ValidatePermissionsMixin, UpdateView):
         return context
 
 
-class UserTokenDeleteView(ValidatePermissionsMixin, DeleteView):
+class UserTokenDeleteView(
+    ValidatePermissionsMixin, DeleteViewBase[Token, TokenForm]
+):
     """View for deleting tokens."""
 
     model = Token
@@ -502,7 +538,9 @@ class UserTokenDeleteView(ValidatePermissionsMixin, DeleteView):
         return super().get_queryset().filter(user=self.request.user)
 
 
-class CreateArtifactView(ValidatePermissionsMixin, CreateView):
+class CreateArtifactView(
+    ValidatePermissionsMixin, CreateViewBase[Artifact, ArtifactForm]
+):
     """View to create an artifact (uploading files)."""
 
     template_name = "web/artifact-create.html"
