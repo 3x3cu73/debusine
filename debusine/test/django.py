@@ -101,9 +101,9 @@ class _DatabaseHelpersMixin:
     def create_artifact_relation(
         artifact: Artifact,
         target: Artifact,
-        relation_type: Optional[
-            ArtifactRelation.Relations
-        ] = ArtifactRelation.Relations.RELATES_TO,
+        relation_type: ArtifactRelation.Relations = (
+            ArtifactRelation.Relations.RELATES_TO
+        ),
     ) -> ArtifactRelation:
         """Create an ArtifactRelation."""
         return ArtifactRelation.objects.create(

@@ -98,7 +98,7 @@ def create_work_request_response(**kwargs) -> WorkRequestResponse:
 
 
 def create_listing_response(
-    *args: list[StrictBaseModel], next_url: Optional[str] = None
+    *args: StrictBaseModel, next_url: Optional[str] = None
 ) -> PaginatedResponse:
     """Return a single page of PaginatedResponse, containing args."""
     return PaginatedResponse(

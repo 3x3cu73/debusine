@@ -192,7 +192,7 @@ class WorkerManager(models.Manager["Worker"]):
         return new_name
 
     @classmethod
-    def create_with_fqdn(cls, fqdn: str, token: str) -> "Worker":
+    def create_with_fqdn(cls, fqdn: str, token: Token) -> "Worker":
         """Return a new Worker with its name based on fqdn, with token."""
         counter = 1
 
@@ -517,7 +517,7 @@ class WorkRequest(models.Model):
         notifications.notify_work_request_assigned(self)
 
     @property
-    def duration(self) -> Optional[int]:
+    def duration(self) -> Optional[float]:
         """Return duration in seconds between started_at and completed_at."""
         if self.started_at and self.completed_at:
             return (self.completed_at - self.started_at).total_seconds()

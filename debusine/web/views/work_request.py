@@ -83,7 +83,7 @@ class WorkRequestPlugin:
     - Must implement "get_context_data(work_request)"
     """
 
-    _work_request_plugins: dict[str, "DetailView"] = {}
+    _work_request_plugins: dict[str, "WorkRequestPlugin"] = {}
 
     def __init_subclass__(cls, **kwargs):  # noqa: U100
         """Register the plugin."""

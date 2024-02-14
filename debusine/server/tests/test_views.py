@@ -17,7 +17,7 @@ from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Optional, cast
+from typing import Any, Optional, cast
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -874,7 +874,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         Path(settings.DEBUSINE_STORE_DIRECTORY).mkdir()
 
     @staticmethod
-    def create_file(hash_digest: bin, size: int) -> File:
+    def create_file(hash_digest: bytes, size: int) -> File:
         """Create new file with hash_digest and size."""
         fileobj = File()
         fileobj.hash_digest = hash_digest
@@ -1076,7 +1076,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
     @staticmethod
     def artifact_as_dict_response(
         artifact: Artifact, hostname: str
-    ) -> dict[str, any]:
+    ) -> dict[str, Any]:
         """Return dict: server return to the client."""
         path = reverse("artifacts:detail", kwargs={"artifact_id": artifact.id})
 
@@ -1095,7 +1095,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             )
             return serialized
 
-    def artifact_as_dict_request(self, work_request_id: int) -> dict[str, any]:
+    def artifact_as_dict_request(self, work_request_id: int) -> dict[str, Any]:
         """Return dict: client post to the server to create an artifact."""
         return {
             "workspace": self.default_workspace_name,
