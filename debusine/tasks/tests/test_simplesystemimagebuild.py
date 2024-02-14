@@ -85,7 +85,6 @@ class SimpleSystemImageBuildTests(
 
         self.configure_task(override={"bootstrap_options": bootstrap_options})
 
-        self.maxDiff = None
         self.assertEqual(
             self.task.data.dict(),
             {
