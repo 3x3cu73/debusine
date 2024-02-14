@@ -44,8 +44,8 @@ class LocalArtifact(StrictBaseModel):
     category: str
 
     # Keys are paths in the artifact. Values the paths in the local system
-    files: dict[str, Path] = {}
-    data: dict[str, Any] = {}
+    files: dict[str, Path] = pydantic.Field(default_factory=dict)
+    data: dict[str, Any] = pydantic.Field(default_factory=dict)
 
     _local_artifacts_category_to_class: dict[str, type["LocalArtifact"]] = {}
 
