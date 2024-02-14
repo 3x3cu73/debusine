@@ -26,7 +26,7 @@ class StrictBaseModel(pydantic.BaseModel):
     """Stricter pydantic configuration."""
 
     class Config:
-        """Set up stricter pedantic Config."""
+        """Set up stricter pydantic Config."""
 
         validate_assignment = True
 

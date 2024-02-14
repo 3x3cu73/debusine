@@ -11,7 +11,13 @@
 
 from typing import Any
 
-from debusine.tasks import BaseTask
+from debusine.tasks import BaseTask, BaseTaskData
+
+
+class NoopData(BaseTaskData):
+    """In memory task data for the Noop task."""
+
+    result: bool
 
 
 class Noop(BaseTask):
@@ -20,6 +26,9 @@ class Noop(BaseTask):
 
     Used for integration testing.
     """
+
+    task_data_type = NoopData
+    data: NoopData
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {

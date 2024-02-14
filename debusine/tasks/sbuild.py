@@ -14,11 +14,17 @@ This task implements the PackageBuild generic task for its task_data:
 https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packagebuild
 """
 
+import enum
 import subprocess
 from pathlib import Path
 from typing import Any, Optional, Union
 
 import debian.deb822 as deb822
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 import debusine.utils
 from debusine.artifacts import (
@@ -28,15 +34,75 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import RunCommandTask, TaskConfigError
+from debusine.tasks import (
+    BackendType,
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+    TaskConfigError,
+)
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
 
 
-class Sbuild(SbuildValidatorMixin, RunCommandTask):
+class SbuildInput(BaseTaskData):
+    """Input for a sbuild task."""
+
+    source_artifact_id: int
+
+
+# Convert to StrEnum on python 3.11+
+class SbuildBuildComponent(str, enum.Enum):
+    """Possible values for build_components."""
+
+    ANY = "any"
+    ALL = "all"
+    SOURCE = "source"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class SbuildData(BaseTaskDataWithExecutor):
+    """In memory task data for the Sbuild task."""
+
+    input: SbuildInput
+    host_architecture: str
+    distribution: Optional[str] = None
+    build_components: list[SbuildBuildComponent] = pydantic.Field(
+        default_factory=lambda: [SbuildBuildComponent.ANY],
+    )
+    sbuild_options: list[str] = pydantic.Field(default_factory=list)
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.root_validator
+    def check_one_of_backend_or_environment(cls, values):  # noqa: U100
+        """Make sure that backends have the arguments they need."""
+        if values.get("backend") == BackendType.SCHROOT:
+            if values.get("distribution") is None:
+                raise ValueError(
+                    'The backend "schroot" requires "distribution" to be set'
+                )
+        elif values.get("environment_id") is None:
+            raise ValueError(
+                f'''The backend "{values.get('backend')}"'''
+                ' requires "environment_id" to be set'
+            )
+        return values
+
+
+class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
     """Task implementing a Debian package build with sbuild."""
 
+    task_data_type = SbuildData
+    data: SbuildData
+
     TASK_VERSION = 1
+    # TODO: this can be generated with SbuildTaskData.model_json_schema()
     TASK_DATA_SCHEMA = {
         "type": "object",
         "properties": {
@@ -58,7 +124,7 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
             },
             "backend": {
                 "type": "string",
-                "enum": ["auto", "unshare", "schroot"],
+                "enum": ["auto", "unshare", "schroot", "incus"],
             },
             "host_architecture": {
                 "type": "string",
@@ -203,25 +269,6 @@ class Sbuild(SbuildValidatorMixin, RunCommandTask):
 
         self.logger.error("No suitable chroot found for %s", self.chroot_name)
         return False
-
-    def configure(self, task_data):
-        """Handle sbuild-specific configuration."""
-        super().configure(task_data)
-
-        # Handle default values
-        self.data.setdefault("build_components", ["any"])
-        self.data.setdefault("sbuild_options", [])
-        self.data.setdefault("backend", "auto")
-
-        if self.backend == "schroot":
-            if "distribution" not in self.data:
-                raise TaskConfigError(
-                    'The backend "schroot" requires "distribution" option'
-                )
-        elif "environment_id" not in self.data:
-            raise TaskConfigError(
-                f'The backend "{self.backend}" requires "environment_id" option'
-            )
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the source artifact."""

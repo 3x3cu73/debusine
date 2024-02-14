@@ -20,10 +20,49 @@ from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
-from debusine.tasks.autopkgtest import Autopkgtest
+from debusine.tasks.autopkgtest import (
+    Autopkgtest,
+    AutopkgtestData,
+    AutopkgtestNeedsInternet,
+    AutopkgtestTimeout,
+)
 from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
+
+
+class AutopkgtestDataTests(TestCase):
+    """Tests for Autopkgtest task data."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for enum_cls in (
+            AutopkgtestNeedsInternet,
+            AutopkgtestTimeout,
+        ):
+            with self.subTest(enum_cls=enum_cls):
+                for el in enum_cls:
+                    with self.subTest(el=el):
+                        self.assertEqual(str(el), el.value)
+
+    def test_validation(self):
+        """Test AutopkgtestData validation."""
+        common_kwargs = {
+            "input": {
+                "source_artifact_id": 1,
+                "binary_artifacts_ids": [1, 2],
+            },
+            "architecture": "amd64",
+            "environment_id": 1,
+        }
+
+        AutopkgtestData(**common_kwargs)
+
+        for field in ("global", "factor", "short", "install", "test", "copy"):
+            with self.subTest(field=field):
+                error_msg = f"timeout value for '{field}' must be 0 or greater"
+                with self.assertRaisesRegex(ValueError, error_msg):
+                    AutopkgtestData(timeout={field: -1}, **common_kwargs)
 
 
 class AutopkgtestTests(
@@ -309,7 +348,7 @@ class AutopkgtestTests(
         """Field "fail_on" default values are the expected ones."""
         self.configure_task()
         self.assertEqual(
-            self.task.data["fail_on"],
+            dict(self.task.data["fail_on"]),
             {"failed_test": True, "flaky_test": False, "skipped_test": False},
         )
 
@@ -318,7 +357,7 @@ class AutopkgtestTests(
         self.configure_task(override={"fail_on": {"flaky_test": False}})
 
         self.assertEqual(
-            self.task.data["fail_on"],
+            dict(self.task.data["fail_on"]),
             {"failed_test": True, "flaky_test": False, "skipped_test": False},
         )
 
@@ -327,7 +366,7 @@ class AutopkgtestTests(
         self.configure_task(override={"fail_on": {"failed_test": False}})
 
         self.assertEqual(
-            self.task.data["fail_on"],
+            dict(self.task.data["fail_on"]),
             {"failed_test": False, "flaky_test": False, "skipped_test": False},
         )
 
@@ -457,7 +496,7 @@ class AutopkgtestTests(
         self.mock_executor()
         include_tests = ["test1", "test2"]
 
-        self.task.data["include_tests"] = include_tests
+        self.task.data.include_tests = include_tests
 
         cmdline = self.task._cmdline()
 
@@ -469,7 +508,7 @@ class AutopkgtestTests(
         self.mock_executor()
         exclude_tests = ["test1", "test2"]
 
-        self.task.data["exclude_tests"] = exclude_tests
+        self.task.data.exclude_tests = exclude_tests
 
         cmdline = self.task._cmdline()
 
@@ -479,7 +518,7 @@ class AutopkgtestTests(
     def test_cmdline_debug_level(self):
         """Command line include "-dd" (debug_level)."""
         self.mock_executor()
-        self.task.data["debug_level"] = 2
+        self.task.data.debug_level = 2
 
         cmdline = self.task._cmdline()
 
@@ -494,7 +533,7 @@ class AutopkgtestTests(
             "deb https://deb.debian.org/debian-security bookworm-security "
             "main non-free contrib",
         ]
-        self.task.data["extra_apt_sources"] = extra_apt_sources
+        self.task.data.extra_apt_sources = extra_apt_sources
 
         cmdline = self.task._cmdline()
 
@@ -504,14 +543,14 @@ class AutopkgtestTests(
     def test_cmdline_apt_default_release_not_included(self):
         """Command line NOT include "--apt-default-release={distribution}."""
         self.mock_executor()
-        self.task.data["use_packages_from_base_repository"] = False
+        self.task.data.use_packages_from_base_repository = False
         cmdline = self.task._cmdline()
         self.assertNotIn("--apt-default-release=bookworm", cmdline)
 
     def test_cmdline_apt_default_release_included(self):
         """Command line include --"apt-default-release=distribution"."""
         self.mock_executor()
-        self.task.data["use_packages_from_base_repository"] = True
+        self.task.data.use_packages_from_base_repository = True
         cmdline = self.task._cmdline()
         self.assertIn("--apt-default-release=bookworm", cmdline)
 
@@ -519,7 +558,7 @@ class AutopkgtestTests(
         """Command line include "--env=VAR=VALUE" for environment variables."""
         self.mock_executor()
         environment = {"DEBUG": "1", "LOG": "NONE"}
-        self.task.data["environment"] = environment
+        self.task.data.environment = environment
 
         cmdline = self.task._cmdline()
 
@@ -569,7 +608,7 @@ class AutopkgtestTests(
         self.mock_executor()
         needs_internet = "try"
 
-        self.task.data["needs_internet"] = needs_internet
+        self.task.data.needs_internet = needs_internet
 
         cmdline = self.task._cmdline()
 
@@ -580,7 +619,7 @@ class AutopkgtestTests(
         self.mock_executor()
         timeout = {"global": 60, "factor": 600}
 
-        self.task.data["timeout"] = timeout
+        self.task.data.timeout = timeout
 
         cmdline = self.task._cmdline()
 
@@ -592,7 +631,7 @@ class AutopkgtestTests(
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
 
-        self.task.data["backend"] = "auto"
+        self.task.data.backend = "auto"
 
         self.task._prepare_executor()
 
@@ -607,7 +646,7 @@ class AutopkgtestTests(
         self.mock_image_download(debusine_mock)
 
         # FIXME: Don't use the default when we support more backends.
-        self.task.data["backend"] = "unshare"
+        self.task.data.backend = "unshare"
 
         self.task._prepare_executor()
 
@@ -661,7 +700,7 @@ class AutopkgtestTests(
 
         self.task.fetch_input(destination)
 
-        data_input = self.task.data["input"]
+        data_input = self.task.data.input
 
         calls = [
             call(data_input["source_artifact_id"], destination, tarball=False)
@@ -683,9 +722,9 @@ class AutopkgtestTests(
 
         destination = self.create_temporary_directory()
 
-        data_input = self.task.data["input"]
+        data_input = self.task.data.input
 
-        data_input["context_artifacts_ids"] = [50, 51]
+        data_input.context_artifacts_ids = [50, 51]
 
         self.task.fetch_input(destination)
 

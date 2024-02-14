@@ -19,9 +19,21 @@ from debusine.client.models import (
     RemoteArtifact,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.blhc import Blhc, BlhcVersionParseError
+from debusine.tasks.blhc import Blhc, BlhcFlags, BlhcVersionParseError
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
+
+
+class BlhcDataTests(TestCase):
+    """Tests for Blhc task data."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for enum_cls in (BlhcFlags,):
+            with self.subTest(enum_cls=enum_cls):
+                for el in enum_cls:
+                    with self.subTest(el=el):
+                        self.assertEqual(str(el), el.value)
 
 
 class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):

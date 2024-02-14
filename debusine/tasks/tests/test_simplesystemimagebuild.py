@@ -17,9 +17,27 @@ import responses
 import yaml
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
-from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
+from debusine.tasks.simplesystemimagebuild import (
+    SimpleSystemImageBuild,
+    _OUTPUT_SYSTEM_FILE,
+)
+from debusine.tasks.systembootstrap import (
+    SystemBootstrapRepositoryCheckSignatureWith,
+    SystemBootstrapRepositoryType,
+)
+from debusine.tasks.systemimagebuild import DiskImageFormat
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
+
+
+class SystemImageBuildDataTests(TestCase):
+    """Tests for SystemImageBuild task data."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for el in DiskImageFormat:
+            with self.subTest(el=el):
+                self.assertEqual(str(el), el.value)
 
 
 class SimpleSystemImageBuildTests(
@@ -68,21 +86,35 @@ class SimpleSystemImageBuildTests(
         self.configure_task(override={"bootstrap_options": bootstrap_options})
 
         self.assertEqual(
-            self.task.data,
+            self.task.data.dict(),
             {
                 'bootstrap_options': {
                     'architecture': 'amd64',
                     'extra_packages': ['hello', 'bye'],
+                    'variant': None,
                 },
                 'bootstrap_repositories': [
                     {
+                        'check_signature_with': (
+                            SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
+                        ),
+                        'components': [],
                         'mirror': 'https://deb.debian.org/debian',
                         'suite': 'stable',
+                        'keyring': None,
+                        'keyring_package': None,
+                        'types': [SystemBootstrapRepositoryType.DEB],
                     }
                 ],
+                'customization_script': None,
                 'disk_image': {
-                    'format': 'raw',
-                    'partitions': [{'size': 2, 'filesystem': 'ext4'}],
+                    'format': DiskImageFormat.RAW,
+                    'bootloader': None,
+                    'filename': 'image.tar.xz',
+                    'kernel_package': None,
+                    'partitions': [
+                        {'size': 2, 'filesystem': 'ext4', 'mountpoint': 'none'}
+                    ],
                 },
             },
         )
@@ -347,6 +379,7 @@ class SimpleSystemImageBuildTests(
                 "format": "raw",
                 "filename": "debian.tar.xz",
                 "kernel_package": "linux-image-armmp",
+                "bootloader": "test-bootloader",
                 "partitions": [
                     {
                         "size": 2,
@@ -624,7 +657,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 """
         )
 
-        system_image = directory / SimpleSystemImageBuild._OUTPUT_SYSTEM_FILE
+        system_image = directory / _OUTPUT_SYSTEM_FILE
         system_image.write_bytes(b"Generated image")
 
         # Debusine.upload_artifact is mocked to verify the call only

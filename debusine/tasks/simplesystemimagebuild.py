@@ -18,13 +18,15 @@ import yaml
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.tasks.systembootstrap import SystemBootstrap
-from debusine.tasks.systemimagebuild import SystemImageBuild
+from debusine.tasks.systemimagebuild import (
+    SystemImageBuild,
+    _OUTPUT_SYSTEM_FILE,
+)
 
 
 class SimpleSystemImageBuild(SystemImageBuild):
     """Implement SimpleSystemImageBuild using debos."""
 
-    _OUTPUT_SYSTEM_FILE = "image.tar.xz"
     CAPTURE_OUTPUT_FILENAME = "debos.txt"
 
     ARCH_DEB_TO_DPS = {
@@ -144,11 +146,9 @@ class SimpleSystemImageBuild(SystemImageBuild):
         }
         recipe["actions"].append(bootstrap)
 
-        if (
-            components := self.data["bootstrap_repositories"][0].get(
-                "components"
-            )
-        ) is not None:
+        if components := self.data["bootstrap_repositories"][0].get(
+            "components"
+        ):
             bootstrap["components"] = components
 
         if (
@@ -156,15 +156,13 @@ class SimpleSystemImageBuild(SystemImageBuild):
         ) is not None:
             bootstrap["variant"] = variant
 
-        if "keyring" in self.data["bootstrap_repositories"][0]:
+        if self.data.bootstrap_repositories[0].keyring:
             bootstrap["keyring-file"] = SystemBootstrap._download_key(
                 self.data["bootstrap_repositories"][0],
                 keyring_directory=download_dir,
             )
 
-        self.image_name = self.data["disk_image"].get(
-            "filename", self._OUTPUT_SYSTEM_FILE
-        )
+        self.image_name = self.data.disk_image.filename
 
         efi_size_mb = 256
         image_size = (
@@ -408,7 +406,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
             )
         )
 
-        system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
+        system_file = execute_dir / _OUTPUT_SYSTEM_FILE
         artifact = DebianSystemImageArtifact.create(system_file)
 
         artifact.data.update(

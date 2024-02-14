@@ -29,7 +29,15 @@ import psutil
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
-from debusine.tasks import BaseTask, RunCommandTask, TaskConfigError
+from debusine.tasks import (
+    BackendType,
+    BaseTask,
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+    TaskConfigError,
+)
 from debusine.tasks.executors import ExecutorInterface, InstanceInterface
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -39,9 +47,28 @@ from debusine.test import TestHelpersMixin
 class TestBaseTask(BaseTask):
     """Sample class to test BaseTask class."""
 
+    task_data_type = BaseTaskData
+
+
+class TestBaseTaskWithExecutor(BaseTaskWithExecutor):
+    """Sample class to test BaseTask class."""
+
+    task_data_type = BaseTaskDataWithExecutor
+    data: BaseTaskDataWithExecutor
+
+
+class TestBaseTask2Data(BaseTaskData):
+    """Data representation for TestBaseTask2."""
+
+    foo: str
+    bar: Optional[float] = None
+
 
 class TestBaseTask2(BaseTask):
     """Test BaseTask class with jsonschema validation."""
+
+    task_data_type = TestBaseTask2Data
+    data: TestBaseTask2Data
 
     TASK_VERSION = 1
 
@@ -101,7 +128,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.task.configure({**task_data, **task_data_notifications})
 
-        self.assertEqual(self.task.data, task_data)
+        self.assertEqual(self.task.data, BaseTaskData())
 
     def test_configure_task_data_notification_drop(self):
         """Raise TaskConfigError: "notifications" is not valid."""
@@ -117,7 +144,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaises(TaskConfigError):
             self.task2.configure(task_data)
         # Ensure the data attribute is only set after a successful validation
-        self.assertEqual(self.task2.data, {"foo": "bar"})
+        self.assertEqual(self.task2.data, TestBaseTask2Data(foo="bar"))
 
     def test_configure_works_with_good_schema(self):
         """configure() doesn't raise TaskConfigError."""
@@ -431,94 +458,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """BaseTask.is_valid_task_name() with an invalid name."""
         self.assertFalse(self.task.is_valid_task_name("not_a_real_task"))
 
-    def test_backend_auto_default_backend(self):
-        """If backend is "auto": BaseTask.backend return DEFAULT_BACKEND."""
-        self.task.data = {"backend": "auto"}
-
-        self.assertEqual(self.task.backend, self.task.DEFAULT_BACKEND)
-
-    def test_backend_return_backend(self):
-        """BaseTask.backend return the backend."""
-        backend = "schroot"
-        self.task.data = {"backend": backend}
-
-        self.assertEqual(self.task.backend, backend)
-
-    def patch_executor(self) -> MagicMock:
-        """Patch debusine.tasks._task.executor(), return its mock."""
-        patcher = mock.patch("debusine.tasks._task.executor", autospec=True)
-        mocked = patcher.start()
-        self.addCleanup(patcher.stop)
-        return mocked
-
-    def setup_task_with_mocked_executor(self) -> MagicMock:
-        """
-        Set up common task environment for preparing executor tests.
-
-        Return mock of executor().
-        """
-        backend = "unshare"
-        environment_id = 89
-
-        self.task.data = {"backend": backend, "environment_id": environment_id}
-        self.task.debusine = MagicMock(spec=Debusine)
-        return self.patch_executor()
-
-    def test_prepare_executor(self):
-        """BaseTask._prepare_executor() create an executor, download image."""
-        executor_mocked = self.setup_task_with_mocked_executor()
-        executor_instance_mock = executor_mocked.return_value
-
-        self.task._prepare_executor()
-
-        # Function executor() is called with the right parameters
-        executor_mocked.assert_called_with(
-            self.task.debusine,
-            self.task.data["backend"],
-            self.task.data["environment_id"],
-        )
-
-        # Executor's download_image() is called
-        executor_instance_mock.download_image.assert_called_with()
-
-        # self.task.executor is the executor
-        self.assertIs(self.task.executor, executor_instance_mock)
-
-    def test_prepare_executor_instance_executor_is_none(self):
-        """
-        BaseTask._prepare_executor_instance() create an instance, set it.
-
-        Task.executor was None: create the executor as well.
-        """
-        self.task.executor = None
-        executor_mocked = self.setup_task_with_mocked_executor()
-
-        # executor_mocked.create() will be called, set up mock to verify
-        executor_instance_mock = MagicMock(spec=InstanceInterface)
-        executor_mocked.return_value.create.return_value = (
-            executor_instance_mock
-        )
-
-        self.task._prepare_executor_instance()
-
-        executor_mocked.assert_called()
-        self.assertIs(self.task.executor_instance, executor_instance_mock)
-        executor_instance_mock.start.assert_called_with()
-
-    def test_prepare_executor_instance(self):
-        """BaseTask._prepare_executor_instance() create an instance, set it."""
-        self.task.executor = MagicMock(spec=ExecutorInterface)
-        executor_instance_mock = MagicMock(spec=InstanceInterface)
-        self.task.executor.create.return_value = executor_instance_mock
-
-        self.task._prepare_executor_instance()
-
-        # In this case, executor_mocked should not be called
-        self.task.executor.assert_not_called()
-
-        self.assertIs(self.task.executor_instance, executor_instance_mock)
-        executor_instance_mock.start.assert_called_with()
-
 
 class TestsTaskConfigError(TestCase):
     """Tests for TaskConfigError."""
@@ -547,6 +486,8 @@ class TestsTaskConfigError(TestCase):
 
 class RunCommandTaskForTesting(RunCommandTask):
     """Used in TaskTests."""
+
+    task_data_type = BaseTaskData
 
     def __init__(
         self,
@@ -676,7 +617,7 @@ class RunCommandTaskTests(
     def setUp(self) -> None:
         """Set up tests."""
         self.temp_directory = self.create_temporary_directory()
-        self.task = RunCommandTask({})
+        self.task = RunCommandTaskForTesting()
 
     def tearDown(self):
         """Delete temporary directory, if it exists."""
@@ -841,7 +782,9 @@ class RunCommandTaskTests(
             download_directory, download_directory
         )
 
-    def run_signal_logger(self, task: RunCommandTask, options) -> Optional[int]:
+    def run_signal_logger(
+        self, task: RunCommandTaskForTesting, options
+    ) -> Optional[int]:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
@@ -864,7 +807,9 @@ class RunCommandTaskTests(
             self.temp_directory,
         )
 
-    def run_success_failure(self, task: RunCommandTask) -> Optional[int]:
+    def run_success_failure(
+        self, task: RunCommandTaskForTesting
+    ) -> Optional[int]:
         """Run success/failure script in task."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
@@ -1281,3 +1226,103 @@ class RunCommandTaskTests(
         )
 
         self.assertEqual(log_file.read_text(), expected_log)
+
+
+class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
+    """Unit tests for BaseTaskWithExecutor class."""
+
+    task_class = TestBaseTaskWithExecutor
+    task: TestBaseTaskWithExecutor
+
+    def setUp(self) -> None:
+        """Create the shared attributes."""
+        self.task = TestBaseTaskWithExecutor({})
+
+    def patch_executor(self) -> MagicMock:
+        """Patch debusine.tasks._task.executor(), return its mock."""
+        patcher = mock.patch("debusine.tasks._task.executor", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def setup_task_with_mocked_executor(self) -> MagicMock:
+        """
+        Set up common task environment for preparing executor tests.
+
+        Return mock of executor().
+        """
+        backend = BackendType.UNSHARE
+        environment_id = 89
+
+        self.task.data.backend = backend
+        self.task.data.environment_id = environment_id
+        self.task.debusine = MagicMock(spec=Debusine)
+        return self.patch_executor()
+
+    def test_backend_auto_default_backend(self):
+        """If backend is "auto": BaseTask.backend return DEFAULT_BACKEND."""
+        self.task.data = {"backend": "auto"}
+
+        self.assertEqual(self.task.backend, self.task.DEFAULT_BACKEND)
+
+    def test_backend_return_backend(self):
+        """BaseTask.backend return the backend."""
+        backend = "schroot"
+        self.task.data = {"backend": backend}
+
+        self.assertEqual(self.task.backend, backend)
+
+    def test_prepare_executor(self):
+        """BaseTask._prepare_executor() create an executor, download image."""
+        executor_mocked = self.setup_task_with_mocked_executor()
+        executor_instance_mock = executor_mocked.return_value
+
+        self.task._prepare_executor()
+
+        # Function executor() is called with the right parameters
+        executor_mocked.assert_called_with(
+            self.task.debusine,
+            self.task.data["backend"],
+            self.task.data["environment_id"],
+        )
+
+        # Executor's download_image() is called
+        executor_instance_mock.download_image.assert_called_with()
+
+        # self.task.executor is the executor
+        self.assertIs(self.task.executor, executor_instance_mock)
+
+    def test_prepare_executor_instance_executor_is_none(self):
+        """
+        BaseTask._prepare_executor_instance() create an instance, set it.
+
+        Task.executor was None: create the executor as well.
+        """
+        self.task.executor = None
+        executor_mocked = self.setup_task_with_mocked_executor()
+
+        # executor_mocked.create() will be called, set up mock to verify
+        executor_instance_mock = MagicMock(spec=InstanceInterface)
+        executor_mocked.return_value.create.return_value = (
+            executor_instance_mock
+        )
+
+        self.task._prepare_executor_instance()
+
+        executor_mocked.assert_called()
+        self.assertIs(self.task.executor_instance, executor_instance_mock)
+        executor_instance_mock.start.assert_called_with()
+
+    def test_prepare_executor_instance(self):
+        """BaseTask._prepare_executor_instance() create an instance, set it."""
+        self.task.executor = MagicMock(spec=ExecutorInterface)
+        executor_instance_mock = MagicMock(spec=InstanceInterface)
+        self.task.executor.create.return_value = executor_instance_mock
+
+        self.task._prepare_executor_instance()
+
+        # In this case, executor_mocked should not be called
+        self.task.executor.assert_not_called()
+
+        self.assertIs(self.task.executor_instance, executor_instance_mock)
+        executor_instance_mock.start.assert_called_with()

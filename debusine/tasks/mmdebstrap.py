@@ -9,18 +9,73 @@
 
 """MMDebstrap task, extending the SystemBootstrap ontology."""
 import copy
+import enum
 import shlex
 import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks.systembootstrap import SystemBootstrap
+from debusine.tasks import BaseTaskData
+from debusine.tasks.systembootstrap import (
+    SystemBootstrap,
+    SystemBootstrapRepository,
+)
+
+
+# Convert to StrEnum on python 3.11+
+class MmDebstrapBootstrapOptionsVariant(str, enum.Enum):
+    """Possible values for variant."""
+
+    BUILDD = "buildd"
+    MINBASE = "minbase"
+    DASH = "-"
+    APT = "apt"
+    CUSTOM = "custom"
+    DEBOOTSTRAP = "debootstrap"
+    ESSENTIAL = "essential"
+    EXTRACT = "extract"
+    IMPORTANT = "important"
+    REQUIRED = "required"
+    STANDARD = "standard"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class MmDebstrapBootstrapOptions(BaseTaskData):
+    """Structure of MmDebstrap options."""
+
+    architecture: str
+    # TODO: enums cannot inherit from other enums: find out how to make this
+    # extension type safe
+    variant: Optional[MmDebstrapBootstrapOptionsVariant] = None
+    extra_packages: list[str] = pydantic.Field(default_factory=list)
+    use_signed_by: bool = True
+
+
+class MmDebstrapData(BaseTaskData):
+    """In memory task data for the MmDebstrap task."""
+
+    bootstrap_options: MmDebstrapBootstrapOptions
+    bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
+        min_items=1
+    )
+    customization_script: Optional[str] = None
 
 
 class MmDebstrap(SystemBootstrap):
     """Implement MmDebstrap: extends the ontology SystemBootstrap."""
+
+    task_data_type = MmDebstrapData
+    data: MmDebstrapData
 
     # Task MmDebstrap extends SystemBootstrap with a new property
     # in "bootstrap_options": "use_signed_by"
@@ -82,12 +137,6 @@ class MmDebstrap(SystemBootstrap):
 
         available_key = self.prefix_with_task_name("available")
         return worker_metadata.get(available_key, False)
-
-    def configure(self, task_data):
-        """Handle MmDebstrap configuration."""
-        super().configure(task_data)
-
-        self.data["bootstrap_options"].setdefault("use_signed_by", True)
 
     def _cmdline(self) -> list[str]:
         """
@@ -178,11 +227,9 @@ class MmDebstrap(SystemBootstrap):
         ) is not None:
             cmd.append(f"--variant={variant}")
 
-        if (
-            extra_packages := self.data["bootstrap_options"].get(
-                "extra_packages"
-            )
-        ) is not None:
+        if extra_packages := self.data["bootstrap_options"].get(
+            "extra_packages"
+        ):
             cmd.append("--include=" + ",".join(extra_packages))
 
         cmd.extend(

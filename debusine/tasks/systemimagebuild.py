@@ -9,13 +9,68 @@
 
 """Ontology definition of SystemImageBuild."""
 import abc
+import enum
+from typing import Optional
 
-from debusine.tasks import RunCommandTask
-from debusine.tasks.systembootstrap import SystemBootstrap
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
+from debusine.tasks import BaseTaskData, RunCommandTask
+from debusine.tasks.systembootstrap import (
+    SystemBootstrap,
+    SystemBootstrapOptions,
+    SystemBootstrapRepository,
+)
+
+
+class DiskImageFormat(str, enum.Enum):
+    """Possible disk image formats."""
+
+    RAW = "raw"
+    QCOW2 = "qcow2"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class Partition(BaseTaskData):
+    """Partition definition."""
+
+    size: int
+    filesystem: str
+    mountpoint: str = "none"
+
+
+_OUTPUT_SYSTEM_FILE = "image.tar.xz"
+
+
+class DiskImage(BaseTaskData):
+    """Disk image definition."""
+
+    format: DiskImageFormat
+    filename: str = _OUTPUT_SYSTEM_FILE
+    kernel_package: Optional[str] = None
+    bootloader: Optional[str] = None
+    partitions: list[Partition] = pydantic.Field(min_items=1)
+
+
+class SystemImageBuildData(BaseTaskData):
+    """Base for in-memory class data for SystemImageBuild tasks."""
+
+    bootstrap_options: SystemBootstrapOptions
+    bootstrap_repositories: list[SystemBootstrapRepository]
+    customization_script: Optional[str] = None
+    disk_image: DiskImage
 
 
 class SystemImageBuild(abc.ABC, RunCommandTask):
     """Implement ontology SystemImageBuild."""
+
+    task_data_type = SystemImageBuildData
+    data: SystemImageBuildData
 
     TASK_VERSION = 1
     _SBP = SystemBootstrap.TASK_DATA_SCHEMA["properties"]  # type: ignore

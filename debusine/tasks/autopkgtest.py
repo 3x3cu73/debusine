@@ -8,15 +8,26 @@
 # contained in the LICENSE file.
 
 """Task to use autopkgtest in debusine."""
+import enum
 import logging
 import re
 import shlex
 from pathlib import Path
 from typing import Any, Optional
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
-from debusine.tasks import RunCommandTask
+from debusine.tasks import (
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+)
 
 log = logging.getLogger(__name__)
 
@@ -24,10 +35,95 @@ log = logging.getLogger(__name__)
 ParsedSummaryFile = dict[str, dict[str, str]]
 
 
-class Autopkgtest(RunCommandTask):
+class AutopkgtestInput(BaseTaskData):
+    """Input for an autopkgtest task."""
+
+    source_artifact_id: int
+    binary_artifacts_ids: list[int]
+    context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+
+
+class AutopkgtestFailOn(BaseTaskData):
+    """Possible values for fail_on."""
+
+    failed_test: bool = True
+    flaky_test: bool = False
+    skipped_test: bool = False
+
+
+# Convert to StrEnum on python 3.11+
+class AutopkgtestTimeout(str, enum.Enum):
+    """Possible values for timeout."""
+
+    GLOBAL = "global"
+    FACTOR = "factor"
+    SHORT = "short"
+    INSTALL = "install"
+    TEST = "test"
+    COPY = "copy"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+# Convert to StrEnum on python 3.11+
+class AutopkgtestNeedsInternet(str, enum.Enum):
+    """Possible values for needs_internet."""
+
+    RUN = "run"
+    TRY = "try"
+    SKIP = "skip"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class AutopkgtestData(BaseTaskDataWithExecutor):
+    """In memory task data for the Autopkgtest task."""
+
+    input: AutopkgtestInput
+    architecture: str
+    include_tests: list[str] = pydantic.Field(default_factory=list)
+    exclude_tests: list[str] = pydantic.Field(default_factory=list)
+    debug_level: int = 0
+    extra_apt_sources: list[str] = pydantic.Field(default_factory=list)
+    use_packages_from_base_repository: bool = False
+    environment: dict[str, str] = pydantic.Field(default_factory=dict)
+    needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
+    fail_on: AutopkgtestFailOn = pydantic.Field(
+        default_factory=AutopkgtestFailOn
+    )
+    # TODO: this would be nicer as a pydantic model instead of a dict, but its
+    # fields would conflict with python ("global") or pydantic ("copy")
+    timeout: dict[AutopkgtestTimeout, int] = pydantic.Field(
+        default_factory=dict
+    )
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.validator("timeout")
+    def check_timeout(cls, value):  # noqa: U100
+        """Validate timeouts."""
+        for val in list(AutopkgtestTimeout):
+            value.setdefault(val.value, 0)
+            if value[val.value] < 0:
+                raise ValueError(
+                    f"timeout value for {val.value!r} must be 0 or greater"
+                )
+        return value
+
+
+class Autopkgtest(RunCommandTask, BaseTaskWithExecutor):
     """Task to use autopkgtest in debusine."""
 
+    task_data_type = AutopkgtestData
+    data: AutopkgtestData
+
     TASK_VERSION = 1
+    # TODO: this can be generated with AutopkgtestTaskData.model_json_schema()
     TASK_DATA_SCHEMA = {
         "type": "object",
         "properties": {
@@ -176,31 +272,6 @@ class Autopkgtest(RunCommandTask):
             executor_available_key, False
         ) and worker_metadata.get(available_key, False)
 
-    def configure(self, task_data):
-        """Handle autopkgtest-specific configuration."""
-        super().configure(task_data)
-
-        # Handle default values
-        self.data.setdefault("backend", "auto")
-        self.data.setdefault("debug_level", 0)
-        self.data.setdefault("use_packages_from_base_repository", False)
-        self.data.setdefault("needs_internet", "run")
-
-        # Default options
-        fail_on_defaults = {
-            "failed_test": True,
-            "flaky_test": False,
-            "skipped_test": False,
-        }
-
-        # If self.data["fail_on"] does not exist, set the default options
-        fail_on = self.data.setdefault("fail_on", fail_on_defaults)
-
-        # self.data["fail_on"] might have been set by the user but only
-        # for some values. Set the defaults
-        for key, value in fail_on_defaults.items():
-            fail_on.setdefault(key, value)
-
     def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100
     ) -> list[str]:
@@ -306,29 +377,29 @@ class Autopkgtest(RunCommandTask):
             "--no-built-binaries",
         ]
 
-        for include_test in self.data.get("include_tests", []):
+        for include_test in self.data.include_tests:
             cmd.append(f"--test-name={include_test}")
 
-        for exclude_test in self.data.get("exclude_tests", []):
+        for exclude_test in self.data.exclude_tests:
             cmd.append(f"--skip-test={exclude_test}")
 
-        if debug_level := self.data["debug_level"]:
+        if debug_level := self.data.debug_level:
             cmd.append("-" + "d" * debug_level)
 
-        for extra_apt_source in self.data.get("extra_apt_sources", []):
+        for extra_apt_source in self.data.extra_apt_sources:
             cmd.append(f"--add-apt-source={extra_apt_source}")
 
-        if self.data["use_packages_from_base_repository"]:
+        if self.data.use_packages_from_base_repository:
             release = self.executor.system_image.data["codename"]
             cmd.append(f"--apt-default-release={release}")
 
-        for variable, value in self.data.get("environment", {}).items():
+        for variable, value in self.data.environment.items():
             cmd.append(f"--env={variable}={value}")
 
-        cmd.append(f"--needs-internet={self.data['needs_internet']}")
+        cmd.append(f"--needs-internet={self.data.needs_internet}")
 
-        for key, value in self.data.get("timeout", {}).items():
-            cmd.append(f"--timeout-{key}={value}")
+        for key, timeout in self.data.timeout.items():
+            cmd.append(f"--timeout-{key}={timeout}")
 
         cmd.extend(map(str, self._autopkgtest_targets))
 
