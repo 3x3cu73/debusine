@@ -43,7 +43,7 @@ class _BaseTestHelpersMixin:
     In unit tests use TestHelpersMixin class.
     """
 
-    def create_temp_config_directory(self, config: dict):
+    def create_temp_config_directory(self, config: dict[str, Any]):
         """
         Create a temp directory with a config.ini file inside.
 
@@ -336,7 +336,7 @@ class _BaseTestHelpersMixin:
     @classmethod
     def write_dsc_file(
         cls, path: Path, files: list[Path], version: str = "2.10-5"
-    ) -> dict:
+    ) -> dict[str, Any]:
         return cls.write_deb822_file(deb822.Dsc, path, files, version=version)
 
     def write_deb_file(
@@ -346,7 +346,7 @@ class _BaseTestHelpersMixin:
         source_name: Optional[str] = None,
         source_version: Optional[str] = None,
         control_file_names: Optional[list[str]] = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         build_directory = self.create_temporary_directory()
         (build_directory / "DEBIAN").mkdir()
         if m := re.match(
@@ -388,7 +388,7 @@ class _BaseTestHelpersMixin:
         files: list[Path],
         version: str = "2.10-5",
         binnmu: bool = False,
-    ) -> dict:
+    ) -> dict[str, Any]:
         return cls.write_deb822_file(
             deb822.Changes, path, files, version=version, binnmu=binnmu
         )
@@ -401,7 +401,7 @@ class _BaseTestHelpersMixin:
         files: list[Path],
         version: str,
         binnmu: bool = False,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Write changes file with files information."""
         architectures = set()
         if file_type == deb822.Dsc:

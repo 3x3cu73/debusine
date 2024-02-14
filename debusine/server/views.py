@@ -16,7 +16,7 @@ import tempfile
 from functools import lru_cache
 from pathlib import Path
 from types import GenericAlias
-from typing import Optional, TYPE_CHECKING, TypeVar
+from typing import Any, Optional, TYPE_CHECKING, TypeVar
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -344,7 +344,7 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
         )
 
     @staticmethod
-    def _non_existing_channels(task_data: dict) -> set[str]:
+    def _non_existing_channels(task_data: dict[str, Any]) -> set[str]:
         """Return non existing channels from task_data."""
         non_existing_channels: set[str] = set()
 

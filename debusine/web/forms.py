@@ -13,7 +13,7 @@ import shutil
 import tempfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Union
+from typing import Any, TYPE_CHECKING, Union
 
 from django.db import transaction
 from django.forms import (
@@ -49,6 +49,16 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks import BaseTask
+
+if TYPE_CHECKING:
+    ModelFormBase = ModelForm
+else:
+    # Django's ModelForm doesn't support generic types at run-time yet.
+    class _ModelFormBase:
+        def __class_getitem__(*args):
+            return ModelForm
+
+    ModelFormBase = _ModelFormBase
 
 
 class DictWithCallback(dict):
@@ -122,7 +132,7 @@ class BootstrapMixin:
             self._adjust_bootstrap_for_field(field)
 
 
-class TokenForm(BootstrapMixin, ModelForm):
+class TokenForm(BootstrapMixin, ModelFormBase[Token]):
     """Form for creating or editing a token."""
 
     def __init__(self, *args, **kwargs):
@@ -197,7 +207,7 @@ class YamlMixin:
                 f"clean_{name}", functools.partial(self._clean_data_yaml, name)
             )
 
-    def _clean_data_yaml(self, field_name: str) -> dict:
+    def _clean_data_yaml(self, field_name: str) -> dict[Any, Any]:
         """Return dictionary representing the YAML input."""
         data_yaml = self.cleaned_data[field_name]
 
@@ -209,7 +219,7 @@ class YamlMixin:
         return {} if task_data is None else task_data
 
 
-class WorkRequestForm(YamlMixin, BootstrapMixin, ModelForm):
+class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
     """Form for creating a Work Request."""
 
     yaml_fields = ["task_data"]
@@ -275,7 +285,7 @@ class DateTimeInputPicker(DateTimeInput):
     input_type = "datetime-local"
 
 
-class ArtifactForm(BootstrapMixin, YamlMixin, ModelForm):
+class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
     """Form for creating artifacts."""
 
     files = MultipleFileField()
