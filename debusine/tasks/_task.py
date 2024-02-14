@@ -112,6 +112,7 @@ class BaseTaskData(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
+        extra = pydantic.Extra.forbid
 
 
 class BaseTask:

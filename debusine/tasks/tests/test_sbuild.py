@@ -329,8 +329,11 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         # This is a hack to fall back into using autopkgtest-virt-unshare
         # TODO: Replace with a real backend once available (e.g. incus)
         # TODO: environment_id is required to set incus as a backend
-        self.task.data.environment_id = 1
-        self.task.data.backend = "incus"
+        data = self.configuration("amd64", ["any"])
+        data["backend"] = "incus"
+        data["environment_id"] = 1
+        del data["distribution"]
+        self.task.configure(data)
 
         cmdline = self.task._cmdline()
 
