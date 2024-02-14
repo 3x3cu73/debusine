@@ -66,11 +66,8 @@ class SystemImageBuildData(BaseTaskData):
     disk_image: DiskImage
 
 
-class SystemImageBuild(abc.ABC, RunCommandTask):
+class SystemImageBuild(abc.ABC, RunCommandTask[SystemImageBuildData]):
     """Implement ontology SystemImageBuild."""
-
-    task_data_type = SystemImageBuildData
-    data: SystemImageBuildData
 
     TASK_VERSION = 1
     _SBP = SystemBootstrap.TASK_DATA_SCHEMA["properties"]  # type: ignore

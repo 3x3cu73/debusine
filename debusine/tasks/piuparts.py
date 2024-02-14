@@ -39,11 +39,10 @@ class PiupartsData(BaseTaskDataWithExecutor):
     base_tgz_id: int
 
 
-class Piuparts(RunCommandTask, BaseTaskWithExecutor):
+class Piuparts(
+    RunCommandTask[PiupartsData], BaseTaskWithExecutor[PiupartsData]
+):
     """Test Debian binary packages using piuparts."""
-
-    task_data_type = PiupartsData
-    data: PiupartsData
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {

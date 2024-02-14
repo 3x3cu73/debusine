@@ -33,7 +33,7 @@ from debusine.tasks import BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 
 
-TaskClass = TypeVar("TaskClass", bound=BaseTask)
+TaskClass = TypeVar("TaskClass", bound=BaseTask[Any])
 
 
 class TaskTestProtocol(Protocol, Generic[TaskClass]):

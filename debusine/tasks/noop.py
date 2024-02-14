@@ -20,15 +20,12 @@ class NoopData(BaseTaskData):
     result: bool
 
 
-class Noop(BaseTask):
+class Noop(BaseTask[NoopData]):
     """
     Task that returns a boolean (execute() depending on the result field).
 
     Used for integration testing.
     """
-
-    task_data_type = NoopData
-    data: NoopData
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {

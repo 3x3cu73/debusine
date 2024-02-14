@@ -95,11 +95,12 @@ class SbuildData(BaseTaskDataWithExecutor):
         return values
 
 
-class Sbuild(SbuildValidatorMixin, RunCommandTask, BaseTaskWithExecutor):
+class Sbuild(
+    SbuildValidatorMixin,
+    RunCommandTask[SbuildData],
+    BaseTaskWithExecutor[SbuildData],
+):
     """Task implementing a Debian package build with sbuild."""
-
-    task_data_type = SbuildData
-    data: SbuildData
 
     TASK_VERSION = 1
     # TODO: this can be generated with SbuildTaskData.model_json_schema()

@@ -70,11 +70,8 @@ class BlhcData(BaseTaskData):
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
 
-class Blhc(RunCommandTask):
+class Blhc(RunCommandTask[BlhcData]):
     """Task to use blhc (build-log hardening check) in debusine."""
-
-    task_data_type = BlhcData
-    data: BlhcData
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {

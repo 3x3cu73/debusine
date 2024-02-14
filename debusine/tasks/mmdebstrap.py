@@ -71,11 +71,8 @@ class MmDebstrapData(BaseTaskData):
     customization_script: Optional[str] = None
 
 
-class MmDebstrap(SystemBootstrap):
+class MmDebstrap(SystemBootstrap[MmDebstrapData]):
     """Implement MmDebstrap: extends the ontology SystemBootstrap."""
-
-    task_data_type = MmDebstrapData
-    data: MmDebstrapData
 
     # Task MmDebstrap extends SystemBootstrap with a new property
     # in "bootstrap_options": "use_signed_by"

@@ -108,11 +108,8 @@ class SystemBootstrapDataTests(TestCase):
             )
 
 
-class SystemBootstrapImpl(SystemBootstrap):
+class SystemBootstrapImpl(SystemBootstrap[SystemBootstrapData]):
     """Implementation of SystemBootstrap ontology."""
-
-    task_data_type = SystemBootstrapData
-    data: SystemBootstrapData
 
     def _cmdline(self) -> list[str]:
         return []  # pragma: no cover

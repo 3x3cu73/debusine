@@ -120,7 +120,7 @@ class Worker:
         self._main_event_loop = None
 
         # Running task
-        self._task_running: Optional[BaseTask] = None
+        self._task_running: Optional[BaseTask[Any]] = None
 
         # Lock to protect from concurrent work request execution
         self._task_lock: Lock = Lock()
