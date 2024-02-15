@@ -87,11 +87,26 @@ class SbuildData(BaseTaskDataWithExecutor):
                 raise ValueError(
                     'The backend "schroot" requires "distribution" to be set'
                 )
-        elif values.get("environment_id") is None:
-            raise ValueError(
-                f'''The backend "{values.get('backend')}"'''
-                ' requires "environment_id" to be set'
-            )
+            if values.get("environment_id") is not None:  # pragma: no cover
+                # TODO: currently unreachable because jsonschema validation
+                # gets there first
+                raise ValueError(
+                    'The backend "schroot" requires "environment_id" to be '
+                    'unset'
+                )
+        else:
+            if values.get("environment_id") is None:
+                raise ValueError(
+                    f'''The backend "{values.get('backend')}"'''
+                    ' requires "environment_id" to be set'
+                )
+            if values.get("distribution") is not None:  # pragma: no cover
+                # TODO: currently unreachable because jsonschema validation
+                # gets there first
+                raise ValueError(
+                    f'''The backend "{values.get('backend')}"'''
+                    ' requires "distribution" to be unset'
+                )
         return values
 
 

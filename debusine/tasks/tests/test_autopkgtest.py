@@ -293,6 +293,7 @@ class AutopkgtestTests(
 
     def test_configure_debug_level(self):
         """Field "debug_level" is allowed."""
+        self.configure_task(override={"debug_level": 0})
         self.configure_task(override={"debug_level": 3})
 
     def test_configure_debug_level_too_small_too_big(self):

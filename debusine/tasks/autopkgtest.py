@@ -87,7 +87,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     architecture: str
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
-    debug_level: int = 0
+    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
     extra_apt_sources: list[str] = pydantic.Field(default_factory=list)
     use_packages_from_base_repository: bool = False
     environment: dict[str, str] = pydantic.Field(default_factory=dict)
@@ -100,6 +100,9 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     timeout: dict[AutopkgtestTimeout, int] = pydantic.Field(
         default_factory=dict
     )
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment_id: int
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`

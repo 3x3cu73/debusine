@@ -37,6 +37,9 @@ class PiupartsData(BaseTaskDataWithExecutor):
     input: PiupartsDataInput
     host_architecture: str
     base_tgz_id: int
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment_id: int
 
 
 class Piuparts(

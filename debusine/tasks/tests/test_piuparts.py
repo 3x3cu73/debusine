@@ -53,6 +53,21 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {"artifact_id": 1}})
 
+    def test_configure_environment_id_is_required(self):
+        """Missing required field "environment_id": raise exception."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(remove=["environment_id"])
+
+    def test_configure_base_tgz_id_is_required(self):
+        """Missing required field "base_tgz_id": raise exception."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(remove=["base_tgz_id"])
+
+    def test_configure_host_architecture_is_required(self):
+        """Missing required field "host_architecture": raise exception."""
+        with self.assertRaises(TaskConfigError):
+            self.configure_task(remove=["host_architecture"])
+
     def test_cmdline_as_root(self):
         """_cmdline_as_root() return True."""
         self.assertTrue(self.task._cmdline_as_root())

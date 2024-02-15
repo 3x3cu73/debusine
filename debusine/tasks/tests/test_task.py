@@ -118,9 +118,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             "notifications": {"on_failure": [{"channel": "deblts-email"}]}
         }
 
-        self.task.configure({**task_data, **task_data_notifications})
+        self.task2.configure({**task_data, **task_data_notifications})
 
-        self.assertEqual(self.task.data, BaseTaskData())
+        self.assertEqual(self.task2.data, TestBaseTask2Data(foo="bar"))
 
     def test_configure_task_data_notification_drop(self):
         """Raise TaskConfigError: "notifications" is not valid."""
