@@ -676,7 +676,9 @@ The ``task_data`` associated to this task can contain the following keys:
   command, such as ``--bindnow`` or ``--pie``. If an unsupported flag is
   passed then the request will fail.
 
-The ``piuparts`` output will be provided as a new artifact.
+The ``blhc`` output will be provided as a new artifact of category
+``debian:blhc``, described :ref:`in the artifacts reference <artifact-blhc>`.
+
 
 
 APTMirror task (NOT IMPLEMENTED YET)
