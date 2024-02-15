@@ -13,8 +13,9 @@ import hashlib
 import re
 import shutil
 from collections.abc import Sequence
+from itertools import chain
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional, Union, get_args
 
 from debian import deb822
 
@@ -183,3 +184,34 @@ def is_command_available(cmd: str) -> bool:
       executable exists at that path.)
     """
     return shutil.which(cmd) is not None
+
+
+def extract_generic_type_argument(
+    cls: type, expected_origin: type, expected_argument: type
+) -> type:
+    """
+    Extract a type argument from a generic class.
+
+    This is expected to be called from __init_subclass__ in a generic class
+    (i.e. one that has Generic[...] as a base class), and allows extracting
+    the specializing type argument so that it can be used as a factory.
+    """
+    # Introspect the type argument used to specialize this generic class.
+    type_args = set(
+        chain.from_iterable(
+            get_args(base)
+            for base in getattr(cls, "__orig_bases__", [])
+            if (
+                hasattr(base, "__origin__")
+                and issubclass(base.__origin__, expected_origin)
+            )
+        )
+    )
+    if len(type_args) != 1:
+        raise AssertionError(
+            f"{cls.__qualname__} must specialize {expected_origin.__name__} "
+            f"with exactly one {expected_argument.__name__} (or subclass) type "
+            f"variable"
+        )
+    [type_arg] = type_args
+    return type_arg

@@ -79,8 +79,6 @@ class AutopkgtestTests(
         "environment_id": 42,
     }
 
-    task_class = Autopkgtest
-
     def setUp(self):
         """Initialize test."""
         self.configure_task()
