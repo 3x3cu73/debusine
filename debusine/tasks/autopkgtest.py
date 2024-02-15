@@ -51,20 +51,15 @@ class AutopkgtestFailOn(BaseTaskDataModel):
     skipped_test: bool = False
 
 
-# Convert to StrEnum on python 3.11+
-class AutopkgtestTimeout(str, enum.Enum):
-    """Possible values for timeout."""
+class AutopkgtestTimeout(BaseTaskDataModel):
+    """Timeout specifications for an autopkgtest task."""
 
-    GLOBAL = "global"
-    FACTOR = "factor"
-    SHORT = "short"
-    INSTALL = "install"
-    TEST = "test"
-    COPY = "copy"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
+    global_: Optional[int] = pydantic.Field(alias="global", ge=0)
+    factor: Optional[int] = pydantic.Field(ge=0)
+    short: Optional[int] = pydantic.Field(ge=0)
+    install: Optional[int] = pydantic.Field(ge=0)
+    test: Optional[int] = pydantic.Field(ge=0)
+    copy_: Optional[int] = pydantic.Field(alias="copy", ge=0)
 
 
 # Convert to StrEnum on python 3.11+
@@ -95,28 +90,10 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     fail_on: AutopkgtestFailOn = pydantic.Field(
         default_factory=AutopkgtestFailOn
     )
-    # TODO: this would be nicer as a pydantic model instead of a dict, but its
-    # fields would conflict with python ("global") or pydantic ("copy")
-    timeout: dict[AutopkgtestTimeout, int] = pydantic.Field(
-        default_factory=dict
-    )
+    timeout: Optional[AutopkgtestTimeout]
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment_id: int
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.validator("timeout")
-    def check_timeout(cls, value):  # noqa: U100
-        """Validate timeouts."""
-        for val in list(AutopkgtestTimeout):
-            value.setdefault(val, 0)
-            if value[val] < 0:
-                raise ValueError(
-                    f"timeout value for {val.value!r} must be 0 or greater"
-                )
-        return value
 
 
 class Autopkgtest(
@@ -286,8 +263,10 @@ class Autopkgtest(
 
         cmd.append(f"--needs-internet={self.data.needs_internet}")
 
-        for key, timeout in self.data.timeout.items():
-            cmd.append(f"--timeout-{key}={timeout}")
+        if self.data.timeout is not None:
+            for key, timeout in self.data.timeout.dict(by_alias=True).items():
+                if timeout is not None:
+                    cmd.append(f"--timeout-{key}={timeout}")
 
         cmd.extend(map(str, self._autopkgtest_targets))
 
