@@ -23,6 +23,7 @@ from debusine.tasks._task import (
     BackendType,
     BaseTask,
     BaseTaskData,
+    BaseTaskDataModel,
     BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -49,6 +50,7 @@ __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 __all__ = [
     "BackendType",
     "BaseTaskData",
+    "BaseTaskDataModel",
     "BaseTaskDataWithExecutor",
     "BaseTask",
     "BaseTaskWithExecutor",

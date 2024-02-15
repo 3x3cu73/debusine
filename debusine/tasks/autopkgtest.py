@@ -23,7 +23,7 @@ except ImportError:
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.tasks import (
-    BaseTaskData,
+    BaseTaskDataModel,
     BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 ParsedSummaryFile = dict[str, dict[str, str]]
 
 
-class AutopkgtestInput(BaseTaskData):
+class AutopkgtestInput(BaseTaskDataModel):
     """Input for an autopkgtest task."""
 
     source_artifact_id: int
@@ -43,7 +43,7 @@ class AutopkgtestInput(BaseTaskData):
     context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
 
 
-class AutopkgtestFailOn(BaseTaskData):
+class AutopkgtestFailOn(BaseTaskDataModel):
     """Possible values for fail_on."""
 
     failed_test: bool = True

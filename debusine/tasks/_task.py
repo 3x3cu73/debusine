@@ -102,7 +102,17 @@ class TaskConfigError(Exception):
         return self.args[0]
 
 
-class BaseTaskData(pydantic.BaseModel):
+class BaseTaskDataModel(pydantic.BaseModel):
+    """Stricter pydantic defaults for task data models."""
+
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+
+class BaseTaskData(BaseTaskDataModel):
     """
     Base class for task data.
 
@@ -111,11 +121,6 @@ class BaseTaskData(pydantic.BaseModel):
     validation.
     """
 
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = pydantic.Extra.forbid
 
 
 TD = TypeVar("TD", bound=BaseTaskData)

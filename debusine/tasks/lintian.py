@@ -25,7 +25,7 @@ except ImportError:
 from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.tasks import (
-    BaseTaskData,
+    BaseTaskDataModel,
     BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -44,7 +44,7 @@ class LintianVersionParseError(Exception):
     """The output of "lintian --version" cannot be parsed."""
 
 
-class LintianInput(BaseTaskData):
+class LintianInput(BaseTaskDataModel):
     """Input for a lintian task."""
 
     source_artifact_id: Optional[int] = None
@@ -66,7 +66,7 @@ class LintianInput(BaseTaskData):
         return values
 
 
-class LintianOutput(BaseTaskData):
+class LintianOutput(BaseTaskDataModel):
     """Output configuration for a Lintian task."""
 
     source_analysis: bool = True
