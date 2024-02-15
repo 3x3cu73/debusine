@@ -916,7 +916,8 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
 
     def test_configure_additional_properties_in_input(self):
         """Assert no additional properties in task_data input."""
-        with self.assertRaises(TaskConfigError) as exc:
+        error_msg = "extra fields not permitted"
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 override={
                     "input": {
@@ -926,10 +927,6 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
                     },
                 }
             )
-
-        self.assertEqual(
-            exc.exception.original_exception.validator, "additionalProperties"
-        )
 
     def test_build_consistency_no_errors(self):
         """There are no consistency errors."""

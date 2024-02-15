@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """MMDebstrap task, extending the SystemBootstrap ontology."""
-import copy
 import enum
 import shlex
 import subprocess
@@ -73,28 +72,6 @@ class MmDebstrapData(BaseTaskData):
 
 class MmDebstrap(SystemBootstrap[MmDebstrapData]):
     """Implement MmDebstrap: extends the ontology SystemBootstrap."""
-
-    # Task MmDebstrap extends SystemBootstrap with a new property
-    # in "bootstrap_options": "use_signed_by"
-    TASK_DATA_SCHEMA = copy.deepcopy(SystemBootstrap.TASK_DATA_SCHEMA)
-    TASK_DATA_SCHEMA["properties"]["bootstrap_options"]["properties"][
-        "use_signed_by"
-    ] = {"type": "boolean"}
-    TASK_DATA_SCHEMA["properties"]["bootstrap_options"]["properties"][
-        "variant"
-    ]["enum"].extend(
-        [
-            "-",
-            "apt",
-            "custom",
-            "debootstrap",
-            "essential",
-            "extract",
-            "important",
-            "required",
-            "standard",
-        ]
-    )
 
     _OUTPUT_SYSTEM_FILE = "system.tar.xz"
     _OS_RELEASE_FILE = "os-release"

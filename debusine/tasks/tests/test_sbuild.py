@@ -106,11 +106,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         self.addCleanup(patcher.stop)
 
     def test_configure_with_unknown_data(self):
-        """
-        Configure fails if a non-recognised key is in task_data.
-
-        Sbuild.TASK_DATA_SCHEMA has "additionalProperties": False.
-        """
+        """Configure fails if a non-recognised key is in task_data."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"extra_field": "extra_value"})
 
@@ -153,12 +149,47 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
     def test_configure_fails_distribution_and_environment_id(self):
         """Configure fails: "distribution" and "environment_id" both set."""
-        with self.assertRaises(TaskConfigError) as exc:
+        error_msg = 'The backend "auto" requires "distribution" to be unset'
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
-                override={"distribution": "bookworm", "environment_id": 42}
+                override={
+                    "backend": "auto",
+                    "distribution": "bookworm",
+                    "environment_id": 42,
+                }
             )
 
-        self.assertEqual(exc.exception.original_exception.validator, "oneOf")
+        error_msg = (
+            'The backend "schroot" requires "environment_id" to be unset'
+        )
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
+            self.configure_task(
+                override={
+                    "backend": "schroot",
+                    "distribution": "bookworm",
+                    "environment_id": 42,
+                }
+            )
+
+        error_msg = 'The backend "schroot" requires "distribution" to be set'
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
+            self.configure_task(
+                override={
+                    "backend": "schroot",
+                    "distribution": None,
+                    "environment_id": None,
+                }
+            )
+
+        error_msg = 'The backend "auto" requires "environment_id" to be set'
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
+            self.configure_task(
+                override={
+                    "backend": "auto",
+                    "distribution": None,
+                    "environment_id": None,
+                }
+            )
 
     def test_configure_fails_backend_schroot_no_distribution(self):
         """Configure fails: backend "schroot" requires "distribution"."""
@@ -207,7 +238,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
             override={
                 "input": {
                     "source_artifact_id": artifact_id,
-                }
+                },
             }
         )
 

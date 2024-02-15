@@ -60,22 +60,9 @@ class TestBaseTask2Data(BaseTaskData):
 
 
 class TestBaseTask2(BaseTask[TestBaseTask2Data]):
-    """Test BaseTask class with jsonschema validation."""
+    """Test BaseTask class with data validation."""
 
     TASK_VERSION = 1
-
-    TASK_DATA_SCHEMA = {
-        "type": "object",
-        "properties": {
-            "foo": {
-                "type": "string",
-            },
-            "bar": {
-                "type": "number",
-            },
-        },
-        "required": ["foo"],
-    }
 
 
 class BaseTaskTests(TestHelpersMixin, TestCase):

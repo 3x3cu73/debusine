@@ -15,8 +15,6 @@ from pathlib import Path
 from typing import Optional
 from unittest import SkipTest, TestCase, mock
 
-import jsonschema
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -208,21 +206,6 @@ class SystemBootstrapTests(
             components=["main", "contrib"],
             check_signature_with=check_signature_with,
             keyring=keyring,
-        )
-
-        dict_to_validate = repository.dict()
-        # Tweak a distinction between a missing key in a dict (in json) and an
-        # optional value set to None (in pydantic)
-        if dict_to_validate["keyring"] is None:
-            del dict_to_validate["keyring"]
-        assert dict_to_validate["keyring_package"] is None
-        del dict_to_validate["keyring_package"]
-
-        jsonschema.validate(
-            dict_to_validate,
-            self.task.TASK_DATA_SCHEMA["properties"]["bootstrap_repositories"][
-                "items"
-            ],
         )
 
         return repository

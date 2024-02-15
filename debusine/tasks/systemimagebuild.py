@@ -19,7 +19,6 @@ except ImportError:
 
 from debusine.tasks import BaseTaskData, RunCommandTask
 from debusine.tasks.systembootstrap import (
-    SystemBootstrap,
     SystemBootstrapOptions,
     SystemBootstrapRepository,
 )
@@ -70,49 +69,3 @@ class SystemImageBuild(abc.ABC, RunCommandTask[SystemImageBuildData]):
     """Implement ontology SystemImageBuild."""
 
     TASK_VERSION = 1
-    _SBP = SystemBootstrap.TASK_DATA_SCHEMA["properties"]  # type: ignore
-    TASK_DATA_SCHEMA = {
-        "type": "object",
-        "required": [
-            "bootstrap_options",
-            "bootstrap_repositories",
-            "disk_image",
-        ],
-        "additionalProperties": False,
-        "properties": {
-            "bootstrap_options": _SBP["bootstrap_options"],
-            "bootstrap_repositories": _SBP["bootstrap_repositories"],
-            "customization_script": _SBP["customization_script"],
-            "disk_image": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["format", "partitions"],
-                "properties": {
-                    "format": {
-                        "type": "string",
-                        "enum": [
-                            "raw",
-                            "qcow2",
-                        ],
-                    },
-                    "filename": {"type": "string"},
-                    "kernel_package": {"type": "string"},
-                    "bootloader": {"type": "string"},
-                    "partitions": {
-                        "type": "array",
-                        "minItems": 1,
-                        "items": {
-                            "type": "object",
-                            "additionalProperties": False,
-                            "required": ["size", "filesystem"],
-                            "properties": {
-                                "size": {"type": "integer"},
-                                "filesystem": {"type": "string"},
-                                "mountpoint": {"type": "string"},
-                            },
-                        },
-                    },
-                },
-            },
-        },
-    }

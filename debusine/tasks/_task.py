@@ -147,9 +147,6 @@ class BaseTask(Generic[TD]):
     #: the task's code. A task will only be scheduled on a worker if its task
     #: version is the same as the one running on the scheduler.
     TASK_VERSION: Optional[int] = None
-    #: Can be overridden to enable jsonschema validation of the ``task_data``
-    #: parameter passed to :py:meth:`configure`.
-    TASK_DATA_SCHEMA: dict[str, Any] = {}
 
     _TASK_DATA_NOTIFICATIONS_SCHEMA = {
         "type": "object",
@@ -399,19 +396,13 @@ class BaseTask(Generic[TD]):
         """
         Configure the task with the supplied ``task_data``.
 
-        The supplied data is first validated against the JSON
-        schema defined in the TASK_DATA_SCHEMA class attribute.
-        If validation fails, a TaskConfigError is raised. Otherwise,
-        the supplied `task_data` is stored in the `data` attribute.
-
-        Derived objects can extend the behaviour by overriding
-        the method and calling ``super().configure(task_data)`` however the
-        extra checks must not access any resource of the worker as the method
-        can also be executed on the server when it tries to schedule
-        work requests.
+        The supplied data is validated against the pydantic data model for the
+        type of task being configured. If validation fails, a TaskConfigError
+        is raised. Otherwise, the `data` attribute is filled with the supplied
+        `task_data`.
 
         :param dict task_data: The supplied data describing the task.
-        :raises TaskConfigError: if the JSON schema is not respected.
+        :raises TaskConfigError: if the dict does not validate.
         """
         task_data = copy.deepcopy(task_data)
         data_notifications = task_data.pop("notifications", None)
@@ -424,11 +415,6 @@ class BaseTask(Generic[TD]):
                 )
             except jsonschema.ValidationError as exc:
                 raise TaskConfigError(exc.message, original_exception=exc)
-
-        try:
-            jsonschema.validate(task_data, self.TASK_DATA_SCHEMA)
-        except jsonschema.ValidationError as exc:
-            raise TaskConfigError(exc.message, original_exception=exc)
 
         try:
             self.data = self.task_data_type(**task_data)

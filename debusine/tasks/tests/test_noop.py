@@ -34,9 +34,6 @@ class NoopTaskTests(TestCase):
 
     def test_no_additional_properties(self):
         """Assert no additional properties."""
-        with self.assertRaises(TaskConfigError) as exc:
+        error_msg = "extra fields not permitted"
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
             self._noop.configure({"result": "True", "input": {}})
-
-        self.assertEqual(
-            exc.exception.original_exception.validator, "additionalProperties"
-        )

@@ -614,8 +614,8 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
         self.mock_debusine()
         self.task.upload_artifacts(Path(), execution_success=False)
 
-    def test_task_data_schema_variants(self):
-        """Check MmDebstrap.TASK_DATA_SCHEMA variants enums."""
+    def test_variant_enums(self):
+        """Check MmDebstrap variants enums."""
         systembootstrap_variants = ["buildd", "minbase"]
         mmdebstrap_variants = [
             "-",
