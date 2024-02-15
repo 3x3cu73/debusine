@@ -8,9 +8,23 @@
 # contained in the LICENSE file.
 
 """Unit tests for the piuparts task support on the worker."""
+import datetime
 from pathlib import Path
 from unittest import TestCase, mock
+from unittest.mock import MagicMock, call
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
+from debusine.client.models import (
+    ArtifactResponse,
+    FileResponse,
+    FilesResponseType,
+    NonNegativeInt,
+    StrMaxLength255,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.piuparts import Piuparts
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -22,8 +36,9 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"binary_artifacts_ids": [421]},
-        "distribution": "bookworm",
         "host_architecture": "amd64",
+        "environment_id": 42,
+        "base_tgz_id": 44,
     }
 
     def setUp(self):  # noqa: D102
@@ -38,6 +53,10 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {"artifact_id": 1}})
 
+    def test_cmdline_as_root(self):
+        """_cmdline_as_root() return True."""
+        self.assertTrue(self.task._cmdline_as_root())
+
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"/usr/sbin/piuparts": True})
@@ -50,38 +69,56 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
         metadata = self.task.analyze_worker()
         self.assertEqual(metadata["piuparts:available"], False)
 
-    def test_can_run_on(self):
-        """can_run_on returns True if piuparts is available."""
-        self.assertTrue(
-            self.task.can_run_on(
-                {
-                    "piuparts:available": True,
-                    "piuparts:version": self.task.TASK_VERSION,
-                }
-            )
-        )
+    def patch_fetch_artifact_for_basetgz(
+        self,
+        *,
+        with_dev: bool,
+        codename: str = "bookworm",
+        filename: str = "system.tar.xz",
+    ) -> MagicMock:
+        """Patch self.task.fetch_artifact(), pretend to download basetgz."""
+        patcher = mock.patch.object(self.task, "fetch_artifact", autospec=True)
+        mocked = patcher.start()
 
-    def test_can_run_on_mismatched_task_version(self):
-        """can_run_on returns False for mismatched task versions."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "piuparts:available": True,
-                    "piuparts:version": self.task.TASK_VERSION + 1,
-                }
-            )
-        )
+        def _create_basetgz_file(artifact_id: int, destination: Path):
+            (destination / "system.tar.xz").write_bytes(b"A .tar.xz file")
 
-    def test_can_run_on_missing_tool(self):
-        """can_run_on returns False if piuparts is not available."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "piuparts:available": False,
-                    "piuparts:version": self.task.TASK_VERSION,
-                }
+            data = {
+                "with_dev": with_dev,
+                "codename": codename,
+                "filename": filename,
+            }
+
+            file_model = FileResponse(
+                size=pydantic.parse_obj_as(NonNegativeInt, 100),
+                checksums={
+                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "not-used")
+                },
+                type="file",
+                url=pydantic.parse_obj_as(pydantic.AnyUrl, "https://not-used"),
             )
-        )
+
+            files = FilesResponseType({"system.tar.xz": file_model})
+
+            return ArtifactResponse(
+                id=artifact_id,
+                workspace="System",
+                category="debian:system-tarball",
+                created_at=datetime.datetime.now(),
+                data=data,
+                download_tar_gz_url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl,
+                    f"http://localhost/artifact/{artifact_id}?archive=tar.gz",
+                ),
+                files_to_upload=[],
+                files=files,
+            )
+
+        mocked.side_effect = _create_basetgz_file
+
+        self.addCleanup(patcher.stop)
+
+        return mocked
 
     def test_configure_for_execution_from_artifact_id_error_no_debs(self):
         """configure_for_execution() no .deb-s: return False."""
@@ -102,18 +139,132 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
             f"Current files: {files}\n",
         )
 
+    def test_configure_for_execution_prepare_executor_base_tgz(self):
+        """configure_for_execution() prepare the executor and base tgz."""
+        download_directory = self.create_temporary_directory()
+        (download_directory / "package1.deb").write_bytes(b"pkg1")
+
+        self.patch_prepare_executor_instance()
+
+        with mock.patch.object(
+            self.task, "_prepare_base_tgz", autospec=True
+        ) as prepare_base_tgz_mocked:
+            self.assertTrue(
+                self.task.configure_for_execution(download_directory)
+            )
+
+        run_called_with = [
+            call(
+                ["mkdir", "--parents", self.task._piuparts_tmpdir],
+                run_as_root=True,
+            ),
+            call(["apt-get", "update"], run_as_root=True, check=True),
+            call(
+                ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
+                run_as_root=True,
+                check=True,
+            ),
+        ]
+        self.task.executor_instance.run.assert_has_calls(run_called_with)
+
+        prepare_base_tgz_mocked.assert_called_with(download_directory)
+
+    def test_prepare_base_tgz_raise_assertion_error(self):
+        """_prepare_base_tgz raise AssertionError: executor_instance is None."""
+        msg = r"^self\.executor_instance cannot be None$"
+        self.assertRaisesRegex(
+            AssertionError,
+            msg,
+            self.task._prepare_base_tgz,
+            self.create_temporary_directory(),
+        )
+
+    def test_prepare_base_tgz_download_base_tgz_no_processing(self):
+        """
+        _prepare_base_tgz does not do any artifact processing (with_dev=False).
+
+        * Download the artifact to the correct directory
+        * Set self.task._base_tar to it
+        """
+        codename = "bullseye"
+        filename = "system-image.tar.xz"
+        fetch_artifact_mocked = self.patch_fetch_artifact_for_basetgz(
+            with_dev=False, codename=codename, filename=filename
+        )
+
+        # Use mock's side effect to set self.task.executor_instance
+        self.patch_prepare_executor_instance()
+        self.task._prepare_executor_instance()
+
+        download_directory = self.create_temporary_directory()
+
+        self.task._prepare_base_tgz(download_directory)
+
+        destination_dir = download_directory / "base_tar"
+
+        fetch_artifact_mocked.assert_called_with(
+            self.task.data.base_tgz_id, destination_dir
+        )
+        self.assertEqual(self.task._base_tar, destination_dir / filename)
+        self.assertEqual(self.task._distribution_codename, codename)
+
+    def test_prepare_base_tgz_download_base_tgz_remove_dev_files(self):
+        r"""_prepare_base_tgz download the artifact and remove /dev/\*."""
+        # Use mock's side effect to set self.task.executor_instance
+        self.patch_prepare_executor_instance()
+        self.task._prepare_executor_instance()
+
+        download_directory = self.create_temporary_directory()
+        destination_dir = download_directory / "base_tar"
+
+        fetch_artifact_mocked = self.patch_fetch_artifact_for_basetgz(
+            with_dev=True
+        )
+
+        system_tar = destination_dir / "system.tar"
+
+        self.task._prepare_base_tgz(download_directory)
+
+        fetch_artifact_mocked.assert_called_with(
+            self.task.data.base_tgz_id, destination_dir
+        )
+
+        # Downloaded system.tar.xz, then processed it and renamed to system.tar
+        self.assertEqual(self.task._base_tar, system_tar)
+
+        self.assertEqual(
+            self.task.executor_instance.run.call_args[0][0],
+            ["mmtarfilter", "--path-exclude=/dev/*"],
+        )
+
+        reading_from_file = self.task.executor_instance.run.call_args[1][
+            "stdin"
+        ]
+        writing_to_file = self.task.executor_instance.run.call_args[1]["stdout"]
+
+        self.assertEqual(reading_from_file.mode, "rb")
+        self.assertEqual(
+            reading_from_file.name, str(destination_dir / "system.tar.xz")
+        )
+
+        self.assertEqual(writing_to_file.mode, "wb")
+        self.assertEqual(
+            writing_to_file.name, str(destination_dir / "system.tar")
+        )
+
+        self.assertEqual(
+            list(destination_dir.iterdir()), [destination_dir / "system.tar"]
+        )
+
     def test_execute(self):
         """Test full (mocked) execution."""
+        self.patch_prepare_executor_instance()
+
         # Full execution
         self.configure_task(
             override={"input": {'binary_artifacts_ids': [1, 2]}}
         )
         download_directory = self.create_temporary_directory()
-
-        with mock.patch.object(
-            self.task, "fetch_artifact", autospec=True, return_value=False
-        ):
-            self.assertFalse(self.task.fetch_input(download_directory))
 
         with mock.patch.object(
             self.task, "fetch_artifact", autospec=True, return_value=True
@@ -127,18 +278,23 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
         (file3 := download_directory / "makedev_2.3.1-97_all.deb").write_text(
             ""
         )
+        distribution_codename = "trixie"
+        self.patch_fetch_artifact_for_basetgz(
+            with_dev=True, codename=distribution_codename
+        )
+
         self.assertTrue(self.task.configure_for_execution(download_directory))
+
         self.assertEqual(self.task._deb_files, [file1, file2, file3])
         self.assertEqual(
             self.task._cmdline(),
             [
-                "sudo",
                 "/usr/sbin/piuparts",
-                "--distribution=bookworm",
-                "--schroot=bookworm-amd64-sbuild",
+                f"--distribution={distribution_codename}",
                 "--allow-database",
                 "--warn-on-leftovers-after-purge",
                 "--tmpdir=/var/cache/piuparts/tmp",
+                f"--basetgz={self.task._base_tar}",
                 str(file1),
                 str(file2),
                 str(file3),

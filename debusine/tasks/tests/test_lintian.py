@@ -33,11 +33,7 @@ from debusine.client.models import (
     StrMaxLength255,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.executors import (
-    ExecutorInterface,
-    InstanceInterface,
-    UnshareInstance,
-)
+from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.lintian import (
     Lintian,
     LintianFailOnSeverity,
@@ -718,21 +714,6 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
         self.configure_task(override={"exclude_tags": tags})
         self.task._lintian_targets = [self.create_temporary_file()]
         self.assertIn(f"--suppress-tags={','.join(tags)}", self.task._cmdline())
-
-    def patch_prepare_executor_instance(self) -> MagicMock:
-        """Patch self.task._prepare_executor_instance(), return its mock."""
-        patcher = mock.patch.object(
-            self.task, "_prepare_executor_instance", autospec=True
-        )
-        mocked = patcher.start()
-
-        def mock_executor_executor_instance():
-            self.task.executor = MagicMock(spec=ExecutorInterface)
-            self.task.executor_instance = MagicMock(spec=UnshareInstance)
-
-        mocked.side_effect = mock_executor_executor_instance
-        self.addCleanup(patcher.stop)
-        return mocked
 
     def test_configure_for_execution_set_lintian_target(self):
         """One .dsc file: self.task._lintian_targets set to it."""

@@ -13,12 +13,16 @@ Task to test Debian binary packages using piuparts.
 This task follows the specification laid out here:
 https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-task
 """
-
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import debusine.utils
-from debusine.tasks import BaseTaskData, RunCommandTask
+from debusine.tasks import (
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+)
 
 
 class PiupartsDataInput(BaseTaskData):
@@ -27,15 +31,15 @@ class PiupartsDataInput(BaseTaskData):
     binary_artifacts_ids: list[int]
 
 
-class PiupartsData(BaseTaskData):
+class PiupartsData(BaseTaskDataWithExecutor):
     """In memory task data for the Piuparts task."""
 
     input: PiupartsDataInput
-    distribution: str
     host_architecture: str
+    base_tgz_id: int
 
 
-class Piuparts(RunCommandTask):
+class Piuparts(RunCommandTask, BaseTaskWithExecutor):
     """Test Debian binary packages using piuparts."""
 
     task_data_type = PiupartsData
@@ -56,23 +60,44 @@ class Piuparts(RunCommandTask):
                 "required": ["binary_artifacts_ids"],
                 "additionalProperties": False,
             },
-            # schroot selection
-            "distribution": {
+            "backend": {
                 "type": "string",
+                "enum": ["auto", "unshare"],
+            },
+            "environment_id": {
+                "type": "integer",
+            },
+            "base_tgz_id": {
+                "type": "integer",
             },
             "host_architecture": {
                 "type": "string",
             },
         },
-        "required": ["input", "distribution", "host_architecture"],
+        "required": [
+            "input",
+            "environment_id",
+            "base_tgz_id",
+            "host_architecture",
+        ],
         "additionalProperties": False,
     }
+
+    _piuparts_tmpdir = "/var/cache/piuparts/tmp"
 
     def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize (constructor)."""
         super().__init__(task_data)
         # *.deb paths. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
+
+        # --basetgz=... option for piuparts cmdline.
+        # Set by self.configure_for_execution()
+        self._base_tar: Optional[Path] = None
+
+        # --distribution... option for piuparts cmdline.
+        # Set by self.configure_for_execution()
+        self._distribution_codename: Optional[str] = None
 
     @classmethod
     def analyze_worker(cls):
@@ -87,26 +112,28 @@ class Piuparts(RunCommandTask):
 
         return metadata
 
-    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
-        """Check if the specified worker can run the task."""
-        if not super().can_run_on(worker_metadata):
-            return False
-
-        available_key = self.prefix_with_task_name("available")
-        return worker_metadata.get(available_key, False)
-
     def fetch_input(self, destination: Path) -> bool:
         # FetchBuildUploadMixin method
         """Populate work directory with user-specified binary artifact(s)."""
         for artifact_id in self.data.input.binary_artifacts_ids:
-            ret = self.fetch_artifact(artifact_id, destination)
-            if not ret:
-                return False
+            self.fetch_artifact(artifact_id, destination)
         return True
 
     def configure_for_execution(self, download_directory: Path) -> bool:
-        # FetchBuildUploadMixin method
-        """Set and validate variables for self._cmdline()."""
+        r"""
+        Find the .deb files for piuparts.
+
+        Prepare executor, install "piuparts" in it and prepare
+        debian:system-image (e.g. delete /dev/\* files).
+
+        Set self._deb_files to the relevant files.
+
+        :param download_directory: where to find the \*.deb files (downloaded
+           via fetch_input) and where to download the chroot of
+           debian:system-image (for piuparts --basetgz).
+        :return: True if valid files were found
+        """
+        # Find the files to test or early exit if not files
         self._deb_files = debusine.utils.find_files_suffixes(
             download_directory, [".deb"]
         )
@@ -123,33 +150,103 @@ class Piuparts(RunCommandTask):
                 ],
             )
             return False
+
+        # Prepare executor
+        self._prepare_executor_instance()
+
+        if self.executor_instance is None:
+            raise AssertionError("self.executor_instance cannot be None")
+
+        # Prepare executor_instance to run piuparts
+        self.executor_instance.run(
+            ["mkdir", "--parents", self._piuparts_tmpdir], run_as_root=True
+        )
+
+        self.executor_instance.run(
+            ["apt-get", "update"], run_as_root=True, check=True
+        )
+
+        # mmdebstrap to use mmtarfilter
+        self.executor_instance.run(
+            ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
+            run_as_root=True,
+            check=True,
+        )
+
+        self._prepare_base_tgz(download_directory)
+
         return True
+
+    def _prepare_base_tgz(self, download_directory: Path) -> None:
+        """
+        Download the base image for piuparts. Remove /dev/* if needed.
+
+        Set self._base_tar to the file that is used by _cmdline.
+        """
+        if self.executor_instance is None:
+            raise AssertionError("self.executor_instance cannot be None")
+
+        (base_tar_dir := download_directory / "base_tar").mkdir()
+
+        base_tgz_response = self.fetch_artifact(
+            self.data.base_tgz_id, base_tar_dir
+        )
+
+        self._distribution_codename = base_tgz_response.data["codename"]
+
+        self._base_tar = base_tar_dir / base_tgz_response.data["filename"]
+        assert self._base_tar  # For mypy, otherwise fails below with:
+        #     error: Item "None" of "Path | None" has no \
+        #     attribute "stem" [union-attr]
+
+        if not base_tgz_response.data["with_dev"]:
+            # No processing needs to be done, the image can stay as
+            # .tar.xz (or the format retrieved)
+            return
+
+        # /dev/* will be removed from the image. Will create a .tar
+        # file, and point self._base_tar to the new file.
+        processed_tar_name = self._base_tar.stem.rsplit(".", 1)[0] + ".tar"
+        processed_tar = self._base_tar.with_name(processed_tar_name)
+
+        with self._base_tar.open("rb") as input_image, processed_tar.open(
+            "wb"
+        ) as output_image:
+            self.executor_instance.run(
+                ["mmtarfilter", "--path-exclude=/dev/*"],
+                stdin=input_image,
+                stdout=output_image,
+            )
+
+        # Delete not used image
+        self._base_tar.unlink()
+
+        # Use the processed image
+        self._base_tar = processed_tar
 
     def _cmdline(self):
         # FetchBuildUploadMixin method
         """Build full piuparts command line."""
         cmdline = []
 
-        # Isolation: use sudo, pending #189 conclusion
-        cmdline.append("sudo")
         cmdline.append("/usr/sbin/piuparts")
         # Always set distribution, otherwise it defaults to 'sid'
-        cmdline.append(f"--distribution={self.data.distribution}")
-        # Use schroots from the sbuild task, pending #189 conclusion;
-        # also supports non-standard environments/keyrings such as ELTS
-        cmdline.append(
-            f"--schroot={self.data.distribution}"
-            f"-{self.data.host_architecture}"
-            "-sbuild"
-        )
+        cmdline.append(f"--distribution={self._distribution_codename}")
         # Common options used in Debian piuparts services/CI
         cmdline.append("--allow-database")
         cmdline.append("--warn-on-leftovers-after-purge")
         # Maintenance scripts requirement
-        cmdline.append("--tmpdir=/var/cache/piuparts/tmp")
+        cmdline.append(f"--tmpdir={self._piuparts_tmpdir}")
+
+        cmdline.append(f"--basetgz={self._base_tar}")
 
         cmdline.extend(map(str, self._deb_files))
         return cmdline
+
+    @staticmethod
+    def _cmdline_as_root() -> bool:
+        """Piuparts must run as root."""
+        return True
 
     def upload_artifacts(
         self, build_directory: Path, *, execution_success: bool  # noqa: U100

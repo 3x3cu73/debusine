@@ -640,7 +640,14 @@ The ``task_data`` associated to this task can contain the following keys:
     provided so as to support e.g. testing binary packages from split
     indep/arch builds.
 
-* ``distribution`` (required): name of the target distribution.
+* ``backend`` (optional, defaults to ``unshare``): one of ``unshare``, ``auto``.
+  If ``auto``, the task uses the default.
+* ``environment_id`` (required): ID of an artifact of category
+  ``debian:system-tarball``. Backend will use it.
+* ``base_tgz_id`` (required): ID of an artifact of category
+  ``debian:system-tarball``. Used in piuparts's command line in
+  ``--base-tgz``. If the artifact's data has ``with_dev: True``, the task
+  will remove the files ``/dev/*`` before using it.
 
 * ``host_architecture`` (required): the architecture that we want to
   test on.
