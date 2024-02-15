@@ -20,6 +20,7 @@ from debian.deb822 import Deb822
 import responses
 
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.mmdebstrap import (
     MmDebstrap,
     MmDebstrapBootstrapOptionsVariant,
@@ -107,6 +108,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "mmdebstrap:available": True,
                     "mmdebstrap:version": self.task.TASK_VERSION,
                 }
@@ -118,6 +120,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "mmdebstrap:available": True,
                     "mmdebstrap:version": self.task.TASK_VERSION + 1,
                 }
@@ -129,6 +132,7 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "mmdebstrap:available": False,
                     "mmdebstrap:version": self.task.TASK_VERSION,
                 }

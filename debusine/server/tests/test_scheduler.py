@@ -26,6 +26,7 @@ from debusine.server.scheduler import (
     schedule,
     schedule_for_worker,
 )
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 
@@ -50,7 +51,9 @@ class HelperMixin:
     }
 
     @classmethod
-    def create_worker(cls, *, enabled):
+    def create_worker(
+        cls, *, enabled: bool, worker_type: WorkerType = WorkerType.EXTERNAL
+    ) -> Worker:
         """Create and return a Worker."""
         token = Token.objects.create(enabled=enabled)
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
@@ -61,6 +64,7 @@ class HelperMixin:
         )
 
         worker.dynamic_metadata = {
+            "system:worker_type": worker_type,
             "sbuild:version": Sbuild.TASK_VERSION,
             "sbuild:available": True,
             "sbuild:chroots": [sbuild_chroots],
@@ -189,7 +193,10 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         """schedule_for_worker() calls task->can_run_on."""
         self.create_work_request()
         # The request is for unstable-amd64, so can_run_on will return False
-        self.worker.dynamic_metadata = {'sbuild:chroots': ['stable-amd64']}
+        self.worker.dynamic_metadata = {
+            "system.worker_type": WorkerType.EXTERNAL,
+            "sbuild:chroots": ["stable-amd64"],
+        }
         self.worker.save()
 
         result = schedule_for_worker(self.worker)

@@ -9,7 +9,11 @@
 
 """Functions to get system information."""
 
+from typing import Any
+
 import psutil
+
+from debusine.tasks.enums import WorkerType
 
 
 def total_physical_memory():
@@ -20,3 +24,12 @@ def total_physical_memory():
 def cpu_count():
     """Return number of CPUs in the system."""
     return psutil.cpu_count()
+
+
+def system_metadata(worker_type: WorkerType) -> dict[str, Any]:
+    """Return system metadata formatted as a dictionary."""
+    return {
+        "system:cpu_count": cpu_count(),
+        "system:total_physical_memory": total_physical_memory(),
+        "system:worker_type": worker_type,
+    }

@@ -25,6 +25,7 @@ from debusine.artifacts import (
 from debusine.client.debusine import Debusine
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.sbuild import Sbuild, SbuildBuildComponent
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -792,6 +793,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
     def worker_metadata(self):
         """Return worker_metadata with sbuild:version=self.task.TASK_VERSION."""
         return {
+            "system:worker_type": WorkerType.EXTERNAL,
             "sbuild:version": self.task.TASK_VERSION,
             "sbuild:available": True,
             "sbuild:chroots": ["bullseye-amd64"],

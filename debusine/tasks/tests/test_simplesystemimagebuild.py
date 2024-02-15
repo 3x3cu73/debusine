@@ -17,6 +17,7 @@ import responses
 import yaml
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.simplesystemimagebuild import (
     SimpleSystemImageBuild,
     _OUTPUT_SYSTEM_FILE,
@@ -150,6 +151,7 @@ class SimpleSystemImageBuildTests(
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": self.task.TASK_VERSION,
                     "simplesystemimagebuild:architecture": "amd64",
@@ -162,6 +164,7 @@ class SimpleSystemImageBuildTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": (
                         self.task.TASK_VERSION + 1
@@ -173,7 +176,12 @@ class SimpleSystemImageBuildTests(
     def test_can_run_on_missing_tool(self):
         """can_run_on returns False if debos is not available."""
         self.assertFalse(
-            self.task.can_run_on({"simplesystemimagebuild:available": False})
+            self.task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "simplesystemimagebuild:available": False,
+                }
+            )
         )
 
     def test_can_run_different_architecture(self):
@@ -181,6 +189,7 @@ class SimpleSystemImageBuildTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": self.task.TASK_VERSION,
                     "simplesystemimagebuild:architecture": "alpha",
@@ -196,6 +205,7 @@ class SimpleSystemImageBuildTests(
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": self.task.TASK_VERSION,
                     "simplesystemimagebuild:architecture": "amd64",

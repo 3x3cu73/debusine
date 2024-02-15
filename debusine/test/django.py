@@ -38,6 +38,7 @@ from debusine.db.models import (
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
+from debusine.tasks.enums import WorkerType
 from debusine.test.utils import data_generator
 
 
@@ -248,7 +249,8 @@ class _DatabaseHelpersMixin:
 
         worker.set_dynamic_metadata(
             {
-                "cpu_cores": 4,
+                "system:cpu_cores": 4,
+                "system:worker_type": WorkerType.EXTERNAL,
                 "sbuild:version": 1,
                 "sbuild:chroots": "bullseye-amd64",
             }

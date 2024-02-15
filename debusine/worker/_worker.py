@@ -66,9 +66,9 @@ from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.executors import analyze_worker_all_executors
-from debusine.worker import system_information
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
+from debusine.worker.system_information import WorkerType, system_metadata
 
 
 class Worker:
@@ -422,25 +422,13 @@ class Worker:
         else:
             return None
 
-    @staticmethod
-    def _system_metadata():
-        """Return system metadata such as CPU count or physical memory."""
-        cpu_count = system_information.cpu_count()
-        total_physical_memory = system_information.total_physical_memory()
-
-        data = {
-            'system:cpu_count': cpu_count,
-            'system:total_physical_memory': total_physical_memory,
-        }
-        return data
-
     async def _send_dynamic_metadata(
         self, msg_content: dict[Any, Any]  # noqa: U100
     ):
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
         metadata = {}
-        metadata.update(self._system_metadata())
+        metadata.update(system_metadata(WorkerType.EXTERNAL))
         metadata.update(analyze_worker_all_executors())
         metadata.update(BaseTask.analyze_worker_all_tasks())
 

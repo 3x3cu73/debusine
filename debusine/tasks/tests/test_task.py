@@ -40,6 +40,7 @@ from debusine.tasks import (
     TaskNotification,
     TaskNotifications,
 )
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import ExecutorInterface, InstanceInterface
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
@@ -69,6 +70,8 @@ class TestBaseTask2(BaseTask[TestBaseTask2Data]):
 
 class BaseTaskTests(TestHelpersMixin, TestCase):
     """Unit tests for BaseTask class."""
+
+    worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
 
     def setUp(self) -> None:
         """Create the shared attributes."""
@@ -180,13 +183,13 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
     def test_can_run_on_no_version(self):
         """Ensure can_run_on returns True if no version is specified."""
         self.assertIsNone(self.task.TASK_VERSION)
-        metadata = self.task.analyze_worker()
+        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         self.assertEqual(self.task.can_run_on(metadata), True)
 
     def test_can_run_on_with_different_versions(self):
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
-        metadata = self.task.analyze_worker()
+        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["testbasetask:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
 
