@@ -700,7 +700,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     @unittest_run_loop
     async def test_task_configure_error_submit_error(self):
         """Sbuild.configure fails, Worker submits error."""
-        patcher = mock.patch.object(Sbuild, 'configure', autospec=True)
+        patcher = mock.patch.object(Sbuild, '_configure', autospec=True)
         mocked_configure = patcher.start()
         mocked_configure.side_effect = TaskConfigError('Invalid schema')
         self.addCleanup(patcher.stop)
