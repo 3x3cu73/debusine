@@ -41,7 +41,7 @@ class TestInstance(InstanceInterface):
         """Not implemented."""
         raise NotImplementedError()
 
-    def do_reboot(self) -> None:
+    def do_restart(self) -> None:
         """Not implemented."""
         raise NotImplementedError()
 
@@ -132,19 +132,19 @@ class InstanceTests(TestCase):
         ):
             self.instance.stop()
 
-    def test_reboot(self):
-        """Test that reboot calls do_reboot()."""
+    def test_restart(self):
+        """Test that restart calls do_restart()."""
         self.instance.started = True
-        do_reboot = self.patch_instance("do_reboot")
-        self.instance.reboot()
-        do_reboot.assert_called_once_with()
+        do_restart = self.patch_instance("do_restart")
+        self.instance.restart()
+        do_restart.assert_called_once_with()
 
-    def test_reboot_stopped(self):
-        """Test that reboot requires a started instance."""
+    def test_restart_stopped(self):
+        """Test that restart requires a started instance."""
         with self.assertRaisesRegex(
-            InstanceNotRunning, "Cannot reboot a stopped instance"
+            InstanceNotRunning, "Cannot restart a stopped instance"
         ):
-            self.instance.reboot()
+            self.instance.restart()
 
     def test_file_push(self):
         """Test that file_push calls do_file_push()."""

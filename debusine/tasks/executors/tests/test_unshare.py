@@ -208,10 +208,10 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         self.assertIsNone(self.instance._extracted)
         self.assertFalse(extracted.exists())
 
-    def test_reboot(self):
-        """reboot() is noop for a running instance."""
+    def test_restart(self):
+        """restart() is noop for a running instance."""
         self.instance.start()
-        self.instance.reboot()
+        self.instance.restart()
 
     def test_mkdir_exists(self):
         """_mkdir() raise FileExistsError."""

@@ -144,15 +144,15 @@ class InstanceInterface(ABC):
     def do_stop(self) -> None:
         """Stop the environment, cleaning up afterwards."""
 
-    def reboot(self) -> None:
-        """Reboot the environment."""
+    def restart(self) -> None:
+        """Restart the environment."""
         if not self.is_started():
-            raise InstanceNotRunning("Cannot reboot a stopped instance")
-        self.do_reboot()
+            raise InstanceNotRunning("Cannot restart a stopped instance")
+        self.do_restart()
 
     @abstractmethod
-    def do_reboot(self) -> None:
-        """Reboot the environment."""
+    def do_restart(self) -> None:
+        """Restart the environment."""
 
     def file_push(self, source: Path, target: PurePath) -> None:
         """

@@ -194,8 +194,8 @@ class UnshareInstance(InstanceInterface):
         uid, gid = completed.stdout.strip("\n").split(":")
         return int(uid), int(gid)
 
-    def do_reboot(self) -> None:
-        """Reboot the environment (noop for unshare)."""
+    def do_restart(self) -> None:
+        """Restart the environment (noop for unshare)."""
         pass
 
     def do_file_push(self, source: Path, target: PurePath) -> None:
