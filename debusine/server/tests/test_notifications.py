@@ -26,6 +26,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.server import notifications
+from debusine.tasks import TaskNotification
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 
@@ -200,7 +201,8 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
     def test_no_notification_is_sent(self):
         """No mail notification is sent."""
         work_request: WorkRequest = self.create_work_request(
-            status=WorkRequest.Statuses.RUNNING, task_data={"notifications": {}}
+            status=WorkRequest.Statuses.RUNNING,
+            task_data={"notifications": None},
         )
         work_request.mark_completed(WorkRequest.Results.FAILURE)
         self.assertEqual(len(mail.outbox), 0)
@@ -242,7 +244,7 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
                 "to": ["rcpt@example.com"],
             },
         )
-        work_request_notification = {}
+        work_request_notification = TaskNotification(channel="test")
         body = "Not used"
 
         email_send_patch = mock.patch.object(

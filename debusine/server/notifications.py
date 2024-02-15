@@ -18,6 +18,8 @@ from channels.layers import get_channel_layer
 
 from django.core.mail import EmailMessage
 
+from debusine.tasks import TaskNotification, TaskNotifications
+
 logger = logging.getLogger(__name__)
 
 
@@ -59,23 +61,23 @@ def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
     # Prepare the notifications to the Notification channel based on the
     # WorkRequest "notifications" section in task_data (e.g. email
     # notifications)
-    work_request_notifications = work_request.task_data.get("notifications")
-
-    if work_request_notifications is None:
+    if (
+        notifications_dict := work_request.task_data.get("notifications")
+    ) is None:
         # WorkRequest didn't have any notifications to be sent
         return
+
+    work_request_notifications = TaskNotifications(**notifications_dict)
 
     from debusine.db.models import WorkRequest
     from debusine.db.models import NotificationChannel
 
-    if "on_failure" in work_request_notifications and work_request.result in (
+    if work_request.result in (
         WorkRequest.Results.FAILURE,
         WorkRequest.Results.ERROR,
     ):
-        for work_request_notification in work_request_notifications[
-            "on_failure"
-        ]:
-            name = work_request_notification["channel"]
+        for work_request_notification in work_request_notifications.on_failure:
+            name = work_request_notification.channel
             try:
                 notification_channel = NotificationChannel.objects.get(
                     name=name
@@ -102,7 +104,7 @@ def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
 def _send_work_request_completed_notification(
     notification_channel: "NotificationChannel",  # noqa: F821
     work_request: "WorkRequest",  # noqa: F821
-    work_request_notification: dict,
+    work_request_notification: TaskNotification,
     body: str,
 ):
     from debusine.db.models import NotificationChannel
@@ -112,7 +114,7 @@ def _send_work_request_completed_notification(
 
     email_data = {
         **notification_channel.data,
-        **work_request_notification.get("data", {}),
+        **work_request_notification.data,
     }
 
     subject = email_data.get(
