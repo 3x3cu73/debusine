@@ -360,6 +360,15 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
     def test_cmdline_uses_autopkgtest_virtserver_build_args(self):
         """Ensure cmdline supports autopkgtest-virt-server executors."""
+        # This is a hack to fall back into using autopkgtest-virt-unshare
+        # TODO: Replace with a real backend once available (e.g. incus)
+        # TODO: environment_id is required to set incus as a backend
+        data = self.configuration("amd64", ["any"])
+        data["backend"] = "incus"
+        data["environment_id"] = 1
+        del data["distribution"]
+        self.configure_task(data)
+
         executor_mocked = self.patch_executor()
 
         autopkgtest_args = [
@@ -368,15 +377,6 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         ]
         executor_mocked.backend_name = "fake"
         executor_mocked.autopkgtest_virt_args.return_value = autopkgtest_args
-
-        # This is a hack to fall back into using autopkgtest-virt-unshare
-        # TODO: Replace with a real backend once available (e.g. incus)
-        # TODO: environment_id is required to set incus as a backend
-        data = self.configuration("amd64", ["any"])
-        data["backend"] = "incus"
-        data["environment_id"] = 1
-        del data["distribution"]
-        self.task.configure(data)
 
         cmdline = self.task._cmdline()
 

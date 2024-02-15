@@ -888,8 +888,6 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
         """Lintian.configure_for_execution() return False: non-valid lintian."""
         directory = self.create_temporary_directory()
 
-        self.patch_prepare_executor_instance()
-
         self.create_temporary_file(suffix=".deb", directory=directory)
 
         worker_version = "0.0.1"
@@ -900,6 +898,8 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
         self.configure_task(
             override={"min_lintian_version": min_lintian_version}
         )
+
+        self.patch_prepare_executor_instance()
 
         self.assertFalse(self.task.configure_for_execution(directory))
 
@@ -1177,11 +1177,10 @@ class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
         self, input_override: dict[str, Any], expected_artifact_ids: list[int]
     ):
         """Verify that Lintian.fetch_input() downloads artifacts."""
-        debusine_mock = self.mock_debusine()
-
         workspace = "System"
 
         self.configure_task(override={"input": input_override})
+        debusine_mock = self.mock_debusine()
         destination = self.create_temporary_directory()
 
         expected_calls = []
