@@ -141,8 +141,6 @@ class SystemBootstrapTests(
         ],
     }
 
-    task_class = SystemBootstrapImpl
-
     def setUp(self):
         """Initialize test."""
         self.configure_task()

@@ -66,8 +66,6 @@ class SimpleSystemImageBuildTests(
         },
     }
 
-    task_class = SimpleSystemImageBuild
-
     def setUp(self):
         """Initialize test."""
         self.configure_task()

@@ -32,7 +32,6 @@ import tempfile
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
-from itertools import chain
 from pathlib import Path
 from typing import (
     Any,
@@ -46,7 +45,6 @@ from typing import (
     TextIO,
     TypeVar,
     Union,
-    get_args,
     overload,
 )
 
@@ -69,6 +67,7 @@ from debusine.tasks.executors import (
     InstanceInterface,
     executor,
 )
+from debusine.utils import extract_generic_type_argument
 
 
 class TaskConfigError(Exception):
@@ -169,7 +168,7 @@ class BaseTask(Generic[TD]):
     name: ClassVar[str]
     _sub_tasks: dict[str, type["BaseTask['Any']"]] = {}
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         """
         Register the subclass into BaseTask._sub_tasks.
 
@@ -183,22 +182,9 @@ class BaseTask(Generic[TD]):
 
         # The task data type, computed by introspecting the type argument
         # used to specialize this generic class.
-        type_args = set(
-            chain.from_iterable(
-                get_args(base)
-                for base in cls.__orig_bases__
-                if (
-                    hasattr(base, "__origin__")
-                    and issubclass(base.__origin__, BaseTask)
-                )
-            )
+        cls.task_data_type = extract_generic_type_argument(
+            cls, BaseTask, BaseTaskData
         )
-        if len(type_args) != 1:
-            raise AssertionError(
-                f"{cls.__qualname__} must specialize BaseTask with exactly "
-                f"one BaseTaskData (or subclass) type variable"
-            )
-        [cls.task_data_type] = type_args
 
         if abc.ABC in cls.__bases__:
             # Ideally we would check cls.__abstractmethods__: classes

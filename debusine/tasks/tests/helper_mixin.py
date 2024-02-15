@@ -31,6 +31,7 @@ from debusine.client.models import (
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
+from debusine.utils import extract_generic_type_argument
 
 
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any])
@@ -49,6 +50,16 @@ class TaskHelperMixin(Generic[TaskClass]):
 
     task_class: type[TaskClass]
     task: TaskClass
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Compute cls.task_class."""
+        super().__init_subclass__(**kwargs)
+
+        # The task class used for this test suite, computed by introspecting
+        # the type argument used to specialize this generic class.
+        cls.task_class = extract_generic_type_argument(
+            cls, TaskHelperMixin, BaseTask
+        )
 
     def configure_task(
         self: TaskTestProtocol[TaskClass],

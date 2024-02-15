@@ -1234,9 +1234,6 @@ class RunCommandTaskTests(
 class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
     """Unit tests for BaseTaskWithExecutor class."""
 
-    task_class = TestBaseTaskWithExecutor
-    task: TestBaseTaskWithExecutor
-
     def setUp(self) -> None:
         """Create the shared attributes."""
         self.task = TestBaseTaskWithExecutor({})

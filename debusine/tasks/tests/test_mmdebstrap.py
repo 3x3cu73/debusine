@@ -65,8 +65,6 @@ class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
         ],
     }
 
-    task_class = MmDebstrap
-
     def setUp(self):
         """Initialize test."""
         self.configure_task()
