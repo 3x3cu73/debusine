@@ -283,6 +283,10 @@ Category ``debusine:work-request-debug-logs``
 Category ``debian:blhc``
 ========================
 
+* Data:
+
+  * ``summary``: the string ``"blhc output data"``
+
 * Files:
 
   * One blhc output file for the corresponding input build log.
