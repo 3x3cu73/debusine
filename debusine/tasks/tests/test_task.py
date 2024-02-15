@@ -37,6 +37,8 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
+    TaskNotification,
+    TaskNotifications,
 )
 from debusine.tasks.executors import ExecutorInterface, InstanceInterface
 from debusine.tasks.sbuild import Sbuild
@@ -107,7 +109,15 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.task2.configure({**task_data, **task_data_notifications})
 
-        self.assertEqual(self.task2.data, TestBaseTask2Data(foo="bar"))
+        self.assertEqual(
+            self.task2.data,
+            TestBaseTask2Data(
+                foo="bar",
+                notifications=TaskNotifications(
+                    on_failure=[TaskNotification(channel="deblts-email")]
+                ),
+            ),
+        )
 
     def test_configure_task_data_notification_drop(self):
         """Raise TaskConfigError: "notifications" is not valid."""
