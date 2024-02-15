@@ -13,7 +13,7 @@ import enum
 import re
 import tempfile
 from pathlib import Path
-from typing import Any, Optional, cast
+from typing import Any, Generic, Optional, TypeVar, cast
 from urllib.parse import urljoin
 
 from debian.deb822 import Deb822, Release
@@ -113,7 +113,7 @@ class SystemBootstrapRepository(BaseTaskData):
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
     # makes flake8 complain about an unused argument
-    @pydantic.root_validator
+    @pydantic.root_validator(allow_reuse=True)
     def _check_external_keyring(cls, values: Any) -> Any:  # noqa: U100
         """Require keyring if check_signature_with is external."""
         if (
@@ -138,7 +138,14 @@ class SystemBootstrapData(BaseTaskData):
     customization_script: Optional[str] = None
 
 
-class SystemBootstrap(abc.ABC, RunCommandTask):
+TD = TypeVar("TD", bound=BaseTaskData)
+
+
+# TODO: this should be generic over SystemBootstrapData instead of
+# BaseTaskData, but we can't currently do that because
+# MmDebstrapBootstrapOptionsVariant can't inherit from
+# SystemBootstrapOptionsVariant
+class SystemBootstrap(abc.ABC, RunCommandTask[TD], Generic[TD]):
     """Implement ontology SystemBootstrap."""
 
     TASK_VERSION = 1

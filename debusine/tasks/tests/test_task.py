@@ -44,17 +44,12 @@ from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class TestBaseTask(BaseTask):
+class TestBaseTask(BaseTask[BaseTaskData]):
     """Sample class to test BaseTask class."""
 
-    task_data_type = BaseTaskData
 
-
-class TestBaseTaskWithExecutor(BaseTaskWithExecutor):
-    """Sample class to test BaseTask class."""
-
-    task_data_type = BaseTaskDataWithExecutor
-    data: BaseTaskDataWithExecutor
+class TestBaseTaskWithExecutor(BaseTaskWithExecutor[BaseTaskDataWithExecutor]):
+    """Sample class to test BaseTaskWithExecutor class."""
 
 
 class TestBaseTask2Data(BaseTaskData):
@@ -64,11 +59,8 @@ class TestBaseTask2Data(BaseTaskData):
     bar: Optional[float] = None
 
 
-class TestBaseTask2(BaseTask):
+class TestBaseTask2(BaseTask[TestBaseTask2Data]):
     """Test BaseTask class with jsonschema validation."""
-
-    task_data_type = TestBaseTask2Data
-    data: TestBaseTask2Data
 
     TASK_VERSION = 1
 
@@ -223,16 +215,16 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """
         with self.assertRaises(AssertionError):
 
-            class Somesubclassname(BaseTask):
+            class Somesubclassname(BaseTask[BaseTaskData]):
                 pass
 
-            class SomeSubclassName(BaseTask):
+            class SomeSubclassName(BaseTask[BaseTaskData]):
                 pass
 
     def test_init_subclass_no_register_abstract_class(self):
         """BaseTask.__init_subclass__ does not register abstract classes."""
 
-        class Abstract(BaseTask, abc.ABC):
+        class Abstract(BaseTask[BaseTaskData], abc.ABC):
             @abc.abstractmethod
             def _do_something(self):
                 raise NotImplementedError()
@@ -484,10 +476,8 @@ class TestsTaskConfigError(TestCase):
         self.assertIs(error.original_exception, original_exc)
 
 
-class RunCommandTaskForTesting(RunCommandTask):
+class RunCommandTaskForTesting(RunCommandTask[BaseTaskData]):
     """Used in TaskTests."""
-
-    task_data_type = BaseTaskData
 
     def __init__(
         self,
@@ -607,7 +597,7 @@ class RunCommandTaskForTesting(RunCommandTask):
 
 
 class RunCommandTaskTests(
-    TestHelpersMixin, TaskHelperMixin[RunCommandTask], TestCase
+    TestHelpersMixin, TaskHelperMixin[RunCommandTaskForTesting], TestCase
 ):
     """Tests for RunCommandTask methods in isolation."""
 

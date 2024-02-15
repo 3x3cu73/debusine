@@ -116,11 +116,10 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
         return value
 
 
-class Autopkgtest(RunCommandTask, BaseTaskWithExecutor):
+class Autopkgtest(
+    RunCommandTask[AutopkgtestData], BaseTaskWithExecutor[AutopkgtestData]
+):
     """Task to use autopkgtest in debusine."""
-
-    task_data_type = AutopkgtestData
-    data: AutopkgtestData
 
     TASK_VERSION = 1
     # TODO: this can be generated with AutopkgtestTaskData.model_json_schema()

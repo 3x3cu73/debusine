@@ -53,7 +53,7 @@ class LintianInput(BaseTaskData):
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
     # makes flake8 complain about an unused argument
-    @pydantic.root_validator
+    @pydantic.root_validator(allow_reuse=True)
     def check_one_of_source_or_binary(cls, values):  # noqa: U100
         """Ensure a source or binary artifact is present."""
         if values.get("source_artifact_id") is None and (
@@ -107,11 +107,8 @@ class LintianData(BaseTaskDataWithExecutor):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
 
-class Lintian(RunCommandTask, BaseTaskWithExecutor):
+class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
     """Task to use lintian in debusine."""
-
-    task_data_type = LintianData
-    data: LintianData
 
     TASK_VERSION = 1
     TASK_DATA_SCHEMA = {

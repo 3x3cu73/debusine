@@ -32,17 +32,21 @@ import tempfile
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
+from itertools import chain
 from pathlib import Path
 from typing import (
     Any,
     AnyStr,
     BinaryIO,
     ClassVar,
+    Generic,
     IO,
     Optional,
     TYPE_CHECKING,
     TextIO,
+    TypeVar,
     Union,
+    get_args,
     overload,
 )
 
@@ -114,7 +118,10 @@ class BaseTaskData(pydantic.BaseModel):
         validate_assignment = True
 
 
-class BaseTask:
+TD = TypeVar("TD", bound=BaseTaskData)
+
+
+class BaseTask(Generic[TD]):
     """
     Base class for tasks.
 
@@ -132,7 +139,8 @@ class BaseTask:
     """
 
     #: Class used as the in-memory representation of task data.
-    task_data_type: type[BaseTaskData]
+    task_data_type: type[TD]
+    data: TD
 
     #: Must be overridden by child classes to document the current version of
     #: the task's code. A task will only be scheduled on a worker if its task
@@ -161,7 +169,7 @@ class BaseTask:
     }
 
     name: ClassVar[str]
-    _sub_tasks: dict[str, type["BaseTask"]] = {}
+    _sub_tasks: dict[str, type["BaseTask['Any']"]] = {}
 
     def __init_subclass__(cls, **kwargs):
         """
@@ -171,9 +179,28 @@ class BaseTask:
         """
         super().__init_subclass__(**kwargs)
 
-        #: The name of the task. It is computed by :py:meth:`__init__` by
-        #: converting the class name to lowercase.
+        # The name of the task. It is computed by converting the class name
+        # to lowercase.
         cls.name = cls.__name__.lower()
+
+        # The task data type, computed by introspecting the type argument
+        # used to specialize this generic class.
+        type_args = set(
+            chain.from_iterable(
+                get_args(base)
+                for base in cls.__orig_bases__
+                if (
+                    hasattr(base, "__origin__")
+                    and issubclass(base.__origin__, BaseTask)
+                )
+            )
+        )
+        if len(type_args) != 1:
+            raise AssertionError(
+                f"{cls.__qualname__} must specialize BaseTask with exactly "
+                f"one BaseTaskData (or subclass) type variable"
+            )
+        [cls.task_data_type] = type_args
 
         if abc.ABC in cls.__bases__:
             # Ideally we would check cls.__abstractmethods__: classes
@@ -202,7 +229,6 @@ class BaseTask:
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
         # BaseTask generic data (e.g. "notifications")
-        self.data: BaseTaskData
         self.configure(task_data)
 
         #: A :class:`logging.Logger` instance that can be used in child classes
@@ -463,7 +489,7 @@ class BaseTask:
         return self._aborted
 
     @staticmethod
-    def class_from_name(sub_task_class_name: str) -> type["BaseTask"]:
+    def class_from_name(sub_task_class_name: str) -> type["BaseTask['Any']"]:
         """
         Return class for :param sub_task_class_name (case-insensitive).
 
@@ -577,13 +603,13 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     environment_id: Optional[int] = None
 
 
-class BaseTaskWithExecutor(BaseTask):
+TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
+
+
+class BaseTaskWithExecutor(BaseTask[TDE], Generic[TDE]):
     """Base for tasks with executor capabilities."""
 
     DEFAULT_BACKEND = BackendType.UNSHARE
-
-    task_data_type: type[BaseTaskDataWithExecutor]
-    data: BaseTaskDataWithExecutor
 
     def _prepare_executor(self):
         """
@@ -622,7 +648,7 @@ class BaseTaskWithExecutor(BaseTask):
         return backend
 
 
-class RunCommandTask(BaseTask):
+class RunCommandTask(BaseTask[TD], Generic[TD]):
     r"""
     A :class:`BaseTask` that can execute commands and upload artifacts.
 

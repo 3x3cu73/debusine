@@ -18,10 +18,10 @@ from debusine.test import TestHelpersMixin
 from debusine.utils import calculate_hash
 
 
-class TaskWithSbuildValidatorMixin(SbuildValidatorMixin, BaseTask):
+class TaskWithSbuildValidatorMixin(
+    SbuildValidatorMixin, BaseTask[BaseTaskData]
+):
     """Minimum class to test SbuildValidatorMixin."""
-
-    task_data_type = BaseTaskData
 
 
 class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
