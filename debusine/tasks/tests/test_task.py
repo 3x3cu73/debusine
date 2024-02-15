@@ -102,15 +102,15 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
     def test_configure_sets_data_attribute(self):
         """task.data is set with configure."""
-        task_data = {"foo": "bar"}
-        task_data_notifications = {
-            "notifications": {"on_failure": [{"channel": "deblts-email"}]}
+        task_data = {
+            "foo": "bar",
+            "notifications": {"on_failure": [{"channel": "deblts-email"}]},
         }
 
-        self.task2.configure({**task_data, **task_data_notifications})
+        data = TestBaseTask2Data(**task_data)
 
         self.assertEqual(
-            self.task2.data,
+            data,
             TestBaseTask2Data(
                 foo="bar",
                 notifications=TaskNotifications(
@@ -125,24 +125,22 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         task_data_notification = {"notifications": 10}
 
         with self.assertRaises(TaskConfigError):
-            self.task.configure({**task_data, **task_data_notification})
+            TestBaseTask({**task_data, **task_data_notification})
 
     def test_configure_fails_with_bad_schema(self):
         """configure() raises TaskConfigError if schema is not respected."""
         task_data = {"nonexistent": "bar"}
         with self.assertRaises(TaskConfigError):
-            self.task2.configure(task_data)
-        # Ensure the data attribute is only set after a successful validation
-        self.assertEqual(self.task2.data, TestBaseTask2Data(foo="bar"))
+            TestBaseTask2(task_data)
 
     def test_configure_works_with_good_schema(self):
         """configure() doesn't raise TaskConfigError."""
         task_data = {"foo": "bar", "bar": 3.14}
 
-        self.task2.configure(task_data)
+        task2 = TestBaseTask2(task_data)
 
-        self.assertEqual(self.task2.data.foo, "bar")
-        self.assertEqual(self.task2.data.bar, 3.14)
+        self.assertEqual(task2.data.foo, "bar")
+        self.assertEqual(task2.data.bar, 3.14)
 
     def test_analyze_worker_without_task_version(self):
         """analyze_worker() reports an unknown task version."""
