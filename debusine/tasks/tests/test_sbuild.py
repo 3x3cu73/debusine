@@ -69,13 +69,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         If the worker is moved to a separate source package, this will
         need to be updated.
         """
-        self.task = Sbuild(self.configuration("amd64", ["any"]))
-
-        self.task._sbuild_package = (
-            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc"
-        )
-
-        self.task.logger.disabled = True
+        self._set_task("amd64", ["any"])
 
         task_call_schroot_list_patcher = mock.patch.object(
             Sbuild, "_call_schroot_list"
@@ -92,6 +86,20 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         )
         self.dpkg_architecture_mock.return_value = "amd64"
         self.addCleanup(task_call_dpkg_architecture_patcher.stop)
+
+    def _set_task(self, *args, **kwargs):
+        """
+        Setup self.task with the given configuration.
+
+        Arguments are forwarded to self.configuration
+        """
+        self.task = Sbuild(self.configuration(*args, **kwargs))
+
+        self.task._sbuild_package = (
+            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc"
+        )
+
+        self.task.logger.disabled = True
 
     def tearDown(self):
         """Delete self.task._debug_log_files_directory."""
@@ -1446,9 +1454,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
                 temp_directory, architecture=architecture
             )
 
-        self.task.configure(
-            self.configuration(host_architecture, build_components)
-        )
+        self._set_task(host_architecture, build_components)
 
         dsc = utils.read_dsc(dsc_file)
         assert dsc is not None
