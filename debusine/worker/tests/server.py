@@ -88,22 +88,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
     DebusineAioHTTPTestCase.server_latest_request.
     """
 
-    SAMPLE_SBUILD_DATA = {
-        "input": {
-            "source_artifact_id": 5,
-        },
-        "distribution": "bullseye",
-        "backend": "schroot",
-        "host_architecture": "amd64",
-        "build_components": [
-            "any",
-            "all",
-        ],
-        "sbuild_options": [
-            "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
-        ],
-    }
-
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialise configuration of the server."""
         super().__init__(*args, **kwargs)

@@ -50,22 +50,6 @@ class WebSocketURLTests(TestCase):
 class WorkerConsumerMixin(TestHelpersMixin):
     """Methods used by different WorkerConsumer tests classes."""
 
-    SAMPLE_SBUILD_DATA = {
-        "input": {
-            "source_artifact_id": 5,
-        },
-        "distribution": "bullseye",
-        "backend": "schroot",
-        "host_architecture": "amd64",
-        "build_components": [
-            "any",
-            "all",
-        ],
-        "sbuild_options": [
-            "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
-        ],
-    }
-
     REQUEST_DYNAMIC_METADATA_PAYLOAD = {
         "type": "websocket.send",
         "text": "request_dynamic_metadata",
