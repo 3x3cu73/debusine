@@ -30,6 +30,7 @@ from debusine.client.models import (
     StrMaxLength255,
 )
 from debusine.tasks import BaseTask
+from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 
 
 TaskClass = TypeVar("TaskClass", bound=BaseTask)
@@ -108,6 +109,26 @@ class TaskHelperMixin(Generic[TaskClass]):
         cast(TestCase, self).addCleanup(self.image_cache_patcher.stop)
 
         return artifact_response
+
+    def patch_prepare_executor_instance(self) -> MagicMock:
+        """
+        Patch self.task._prepare_executor_instance(), return its mock.
+
+        Side effect of self.task._prepare_executor_instance(): set
+        self.task.executor and self.task.executor_instance.
+        """
+        patcher = mock.patch.object(
+            self.task, "_prepare_executor_instance", autospec=True
+        )
+        mocked = patcher.start()
+
+        def mock_executor_executor_instance():
+            self.task.executor = MagicMock(spec=ExecutorInterface)
+            self.task.executor_instance = MagicMock(spec=UnshareInstance)
+
+        mocked.side_effect = mock_executor_executor_instance
+        cast(TestCase, self).addCleanup(patcher.stop)
+        return mocked
 
     def fake_system_tarball_artifact(self) -> ArtifactResponse:
         """Create a fake ArtifactResponse for a debian:system-tarball."""

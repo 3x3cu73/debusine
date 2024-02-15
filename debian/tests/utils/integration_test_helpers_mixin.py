@@ -15,6 +15,8 @@ import requests
 
 from utils.client import Client
 
+import yaml
+
 from debusine.test import TestHelpersMixin
 
 
@@ -100,8 +102,8 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         """
         Create a build-log artifact.
 
-        :param package_name: package contained in the artifact.
-        :param architecture: architecture for the build log
+        :param filename: filename that is being created
+        :param contents: contents of the file being created
         """
         with tempfile.TemporaryDirectory(
             prefix="debusine-integration-tests-"
@@ -167,3 +169,49 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                     if artifact["category"] == category:
                         return artifact["id"]
         raise Exception(f"No {suite} {category} found")
+
+    @staticmethod
+    def create_system_image_mmdebstrap(suite: str) -> list[int]:
+        """
+        Create a debian:system-image, return artifact ids of system-tarballs.
+
+        :param suite: suite of the system image
+        :return: artifact ids of category debian:system-tarball created by
+          the work request..
+        """
+        task_data = {
+            "bootstrap_options": {
+                "architecture": subprocess.check_output(
+                    ["dpkg", "--print-architecture"], text=True
+                ).strip(),
+                "variant": "apt",
+            },
+            "bootstrap_repositories": [
+                {
+                    "mirror": "http://deb.debian.org/debian",
+                    "suite": suite,
+                    "components": ["main"],
+                }
+            ],
+        }
+
+        work_request_id = Client.execute_command(
+            "create-work-request",
+            "mmdebstrap",
+            stdin=yaml.safe_dump(task_data),
+        )["work_request_id"]
+
+        # The worker should get the new work request and start executing it
+        Client.wait_for_work_request_completed(work_request_id, "success")
+
+        work_request = Client.execute_command(
+            "show-work-request", work_request_id
+        )
+
+        system_tarballs: list[int] = []
+
+        for artifact in work_request["artifacts"]:
+            if artifact["category"] == "debian:system-tarball":
+                system_tarballs.append(artifact["id"])
+
+        return system_tarballs

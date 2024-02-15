@@ -154,7 +154,7 @@ autopkgtest:
       - SALSA_CI_AUTOPKGTEST_ARGS:
           - "--test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server"
           - "--test-name=integration-tests-generic"
-          - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian"
+          - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts"
           - "--test-name=integration-tests-task-blhc"
 
 autopkgtest-bullseye:
@@ -180,7 +180,7 @@ autopkgtest-trixie:
           - "--test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server"
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-task-blhc"
-          - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian"
+          - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts"
   allow_failure: true
 
 autopkgtest-simplesystemimagebuild:

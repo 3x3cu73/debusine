@@ -624,6 +624,10 @@ class RunCommandTaskTests(
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
+    def test_cmdline_as_root(self):
+        """_cmdline_as_root return False."""
+        self.assertFalse(self.task._cmdline_as_root())
+
     def test_temporary_directory(self):
         """
         _temporary_directory() return a directory.
@@ -720,6 +724,23 @@ class RunCommandTaskTests(
         """run_cmd_succeeded() return True/False depending on returncode."""
         self.assertTrue(self.task.run_cmd_succeeded(0))
         self.assertFalse(self.task.run_cmd_succeeded(1))
+
+    def test_run_cmd_run_as_root_raise_value_error(self):
+        """run_cmd() raise ValueError: run_as_root requires executor."""
+        with self.create_temporary_file().open(
+            "wb"
+        ) as cmd_log, self.create_temporary_file().open("wb") as out_file:
+            msg = r"^run_as_root requires an executor$"
+            self.assertRaisesRegex(
+                ValueError,
+                msg,
+                self.task._run_cmd,
+                ["true"],
+                self.create_temporary_directory(),
+                run_as_root=True,
+                cmd_log=cmd_log,
+                out_file=out_file,
+            )
 
     def test_execute_configure_for_success_logs(self):
         """_execute(): if configure_for_execution() raise an exc: log it."""
@@ -1123,12 +1144,17 @@ class RunCommandTaskTests(
             "wb"
         ) as cmd_log, self.create_temporary_file().open("wb") as out_file:
             actual_returncode = self.task._run_cmd(
-                cmd, temp_directory, cmd_log=cmd_log, out_file=out_file
+                cmd,
+                temp_directory,
+                run_as_root=False,
+                cmd_log=cmd_log,
+                out_file=out_file,
             )
 
             self.task.executor_instance.run.assert_called_with(
                 cmd,
                 cwd=temp_directory,
+                run_as_root=self.task._cmdline_as_root(),
                 stderr=cmd_log.fileno(),
                 stdout=out_file.fileno(),
             )

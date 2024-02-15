@@ -15,16 +15,12 @@ Test mmdebstrap related code.
 """
 
 import logging
-import subprocess
 import unittest
 
-from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 from utils.worker import Worker
-
-import yaml
 
 
 logger = logging.getLogger(__name__)
@@ -60,44 +56,9 @@ class IntegrationTaskAutopkgtestTests(
 
     def test_mmdebstrap(self):
         """Create a mmdebstrap job: download the artifact and build."""
-        task_data = {
-            "bootstrap_options": {
-                "architecture": subprocess.check_output(
-                    ["dpkg", "--print-architecture"], text=True
-                ).strip(),
-                "variant": "apt",
-            },
-            "bootstrap_repositories": [
-                {
-                    "mirror": "http://deb.debian.org/debian",
-                    "suite": "bookworm",
-                    "components": ["main"],
-                }
-            ],
-        }
-
-        work_request_id = Client.execute_command(
-            "create-work-request",
-            self.TASK_NAME,
-            stdin=yaml.safe_dump(task_data),
-        )["work_request_id"]
-
-        # The worker should get the new work request and start executing it
-        Client.wait_for_work_request_completed(work_request_id, "success")
-
-        work_request = Client.execute_command(
-            "show-work-request", work_request_id
+        self.assertEqual(
+            len(self.create_system_image_mmdebstrap("bookworm")), 1
         )
-
-        debian_system_tarball_artifacts = 0
-        for artifact in work_request["artifacts"]:
-            if artifact["category"] == "debian:system-tarball":
-                debian_system_tarball_artifacts += 1
-
-                # Expected system.tar.xz in the artifact
-                self.assertIn("system.tar.xz", artifact["files"].keys())
-
-        self.assertEqual(debian_system_tarball_artifacts, 1)
 
 
 if __name__ == '__main__':
