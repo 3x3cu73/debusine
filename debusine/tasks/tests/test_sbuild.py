@@ -69,13 +69,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         If the worker is moved to a separate source package, this will
         need to be updated.
         """
-        self.task = Sbuild(self.configuration("amd64", ["any"]))
-
-        self.task._sbuild_package = (
-            "http://deb.debian.org/debian/pool/main/h/hello/hello_2.10-2.dsc"
-        )
-
-        self.task.logger.disabled = True
+        self.configure_task(self.configuration("amd64", ["any"]))
 
         task_call_schroot_list_patcher = mock.patch.object(
             Sbuild, "_call_schroot_list"
@@ -93,10 +87,28 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         self.dpkg_architecture_mock.return_value = "amd64"
         self.addCleanup(task_call_dpkg_architecture_patcher.stop)
 
-    def tearDown(self):
+    def configure_task(
+        self,
+        task_data: Optional[dict[str, Any]] = None,
+        override: Optional[dict[str, Any]] = None,
+        remove: Optional[list[str]] = None,
+    ):
+        """Perform further setup."""
+        if hasattr(self, "task"):
+            self._cleanup_debug_log_files_directory()
+
+        super().configure_task(task_data, override, remove)
+
+        self.task.logger.disabled = True
+
+    def _cleanup_debug_log_files_directory(self):
         """Delete self.task._debug_log_files_directory."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
+
+    def tearDown(self):
+        """Cleanup at the end of a task."""
+        self._cleanup_debug_log_files_directory()
 
     def mock_cmdline(self, cmdline: list[str]):
         """Patch self.task to return cmdline."""
@@ -224,15 +236,6 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
     def test_fetch_input(self):
         """Test fetch_input: call fetch_artifact(artifact_id, directory)."""
-        fetch_artifact_patcher = mock.patch.object(
-            self.task, "fetch_artifact", autospec=True
-        )
-        fetch_artifact_mocked = fetch_artifact_patcher.start()
-        fetch_artifact_mocked.return_value = True
-        self.addCleanup(fetch_artifact_patcher.stop)
-
-        directory = self.create_temporary_directory()
-
         artifact_id = 6
         self.configure_task(
             override={
@@ -241,6 +244,15 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
+
+        fetch_artifact_patcher = mock.patch.object(
+            self.task, "fetch_artifact", autospec=True
+        )
+        fetch_artifact_mocked = fetch_artifact_patcher.start()
+        fetch_artifact_mocked.return_value = True
+        self.addCleanup(fetch_artifact_patcher.stop)
+
+        directory = self.create_temporary_directory()
 
         self.task.fetch_input(directory)
 
@@ -322,13 +334,13 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
     def test_cmdline_contains_executor_unshare_build_args(self):
         """Ensure cmdline builds correct arguments for unshare executor."""
-        debusine_mock = self.mock_debusine()
-        self.mock_image_download(debusine_mock)
-
         self.configure_task(
             override={"backend": "unshare", "environment_id": 42},
             remove=["distribution"],
         )
+
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
 
         self.task._prepare_executor()
         cmdline = self.task._cmdline()
@@ -348,6 +360,15 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
     def test_cmdline_uses_autopkgtest_virtserver_build_args(self):
         """Ensure cmdline supports autopkgtest-virt-server executors."""
+        # This is a hack to fall back into using autopkgtest-virt-unshare
+        # TODO: Replace with a real backend once available (e.g. incus)
+        # TODO: environment_id is required to set incus as a backend
+        data = self.configuration("amd64", ["any"])
+        data["backend"] = "incus"
+        data["environment_id"] = 1
+        del data["distribution"]
+        self.configure_task(data)
+
         executor_mocked = self.patch_executor()
 
         autopkgtest_args = [
@@ -356,15 +377,6 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
         ]
         executor_mocked.backend_name = "fake"
         executor_mocked.autopkgtest_virt_args.return_value = autopkgtest_args
-
-        # This is a hack to fall back into using autopkgtest-virt-unshare
-        # TODO: Replace with a real backend once available (e.g. incus)
-        # TODO: environment_id is required to set incus as a backend
-        data = self.configuration("amd64", ["any"])
-        data["backend"] = "incus"
-        data["environment_id"] = 1
-        del data["distribution"]
-        self.task.configure(data)
 
         cmdline = self.task._cmdline()
 
@@ -408,16 +420,17 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
     def test_execute_succeeds_backend_unshare(self):
         """execute() backend "unshare": does not call _verify_schroots()."""
-        configure_task = {
-            "override": {"backend": "unshare", "environment_id": 42},
-            "remove": ["distribution"],
-        }
+        self.configure_task(
+            task_data=self.configuration("amd64", ["any"]),
+            override={"backend": "unshare", "environment_id": 42},
+            remove=["distribution"],
+        )
         self.patch_sbuild_debusine()
 
         with mock.patch.object(
             self.task, "_verify_schroot", autospec=True
         ) as mocked:
-            self.run_execute(["true"], configure_task=configure_task)
+            self.run_execute(["true"])
 
         mocked.assert_not_called()
 
@@ -457,8 +470,6 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
     def run_execute(
         self,
         cmdline: list[str],
-        *,
-        configure_task: Optional[dict[str, Any]] = None,
     ) -> bool:
         """Run Sbuild.execute() mocking cmdline. Return execute()."""
         self.mock_cmdline(cmdline)
@@ -469,11 +480,6 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
         self.patch_upload_artifacts()
         self.patch_upload_work_request_debug_logs()
-
-        if configure_task is None:
-            configure_task = {}
-
-        self.configure_task(**configure_task)
 
         return self.task.execute()
 
@@ -668,13 +674,13 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
 
         It calls: upload_artifacts() and _upload_work_request_debug_logs().
         """
+        self.configure_task()
+
         self.mock_cmdline(["true"])
 
         self.patch_sbuild_debusine()
         self.patch_fetch_input(return_value=True)
         self.patch_configure_for_execution(return_value=True)
-
-        self.configure_task()
 
         execute_directory, download_directory = self.patch_temporary_directory(
             2
@@ -1446,7 +1452,7 @@ class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
                 temp_directory, architecture=architecture
             )
 
-        self.task.configure(
+        self.configure_task(
             self.configuration(host_architecture, build_components)
         )
 

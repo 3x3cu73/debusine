@@ -18,22 +18,18 @@ from debusine.tasks.noop import Noop
 class NoopTaskTests(TestCase):
     """Test the noop task."""
 
-    def setUp(self):
-        """Initialize test."""
-        self._noop = Noop({"result": False})
-
     def test_execute_true(self):
         """Assert execute() return True (result is True)."""
-        self._noop.configure({'result': True})
-        self.assertTrue(self._noop.execute())
+        noop = Noop({"result": True})
+        self.assertTrue(noop.execute())
 
     def test_execute_false(self):
         """Assert execute() return False (result is False)."""
-        self._noop.configure({'result': False})
-        self.assertFalse(self._noop.execute())
+        noop = Noop({"result": False})
+        self.assertFalse(noop.execute())
 
     def test_no_additional_properties(self):
         """Assert no additional properties."""
         error_msg = "extra fields not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
-            self._noop.configure({"result": "True", "input": {}})
+            Noop({"result": "True", "input": {}})

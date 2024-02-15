@@ -273,12 +273,10 @@ class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
 
     def test_execute(self):
         """Test full (mocked) execution."""
-        self.patch_prepare_executor_instance()
-
-        # Full execution
         self.configure_task(
             override={"input": {'binary_artifacts_ids': [1, 2]}}
         )
+        self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
 
         with mock.patch.object(
