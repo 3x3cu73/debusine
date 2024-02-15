@@ -18,14 +18,14 @@ from typing import Any, Optional
 
 import debusine.utils
 from debusine.tasks import (
-    BaseTaskData,
+    BaseTaskDataModel,
     BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
 )
 
 
-class PiupartsDataInput(BaseTaskData):
+class PiupartsDataInput(BaseTaskDataModel):
     """Input for a piuparts task."""
 
     binary_artifacts_ids: list[int]

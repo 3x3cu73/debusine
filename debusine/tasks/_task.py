@@ -21,7 +21,6 @@ A child class must, at the very least, override the :py:meth:`BaseTask.execute`
 method.
 """
 import abc
-import copy
 import enum
 import logging
 import os
@@ -50,8 +49,6 @@ from typing import (
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
-
-import jsonschema
 
 try:
     import pydantic.v1 as pydantic
@@ -102,7 +99,30 @@ class TaskConfigError(Exception):
         return self.args[0]
 
 
-class BaseTaskData(pydantic.BaseModel):
+class BaseTaskDataModel(pydantic.BaseModel):
+    """Stricter pydantic defaults for task data models."""
+
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+
+class TaskNotification(BaseTaskDataModel):
+    """on_failure structure for task notifications."""
+
+    channel: str
+    data: dict[str, Any] = pydantic.Field(default_factory=dict)
+
+
+class TaskNotifications(BaseTaskDataModel):
+    """Data structure for task notifications."""
+
+    on_failure: list[TaskNotification] = pydantic.Field(min_items=1)
+
+
+class BaseTaskData(BaseTaskDataModel):
     """
     Base class for task data.
 
@@ -111,11 +131,7 @@ class BaseTaskData(pydantic.BaseModel):
     validation.
     """
 
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = pydantic.Extra.forbid
+    notifications: Optional[TaskNotifications] = None
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -146,24 +162,6 @@ class BaseTask(Generic[TD]):
     #: the task's code. A task will only be scheduled on a worker if its task
     #: version is the same as the one running on the scheduler.
     TASK_VERSION: Optional[int] = None
-
-    _TASK_DATA_NOTIFICATIONS_SCHEMA = {
-        "type": "object",
-        "properties": {
-            "on_failure": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "channel": {"type": "string"},
-                        "data": {"type": "object"},
-                    },
-                },
-                "required": ["channel"],
-            }
-        },
-        "required": ["on_failure"],
-    }
 
     name: ClassVar[str]
     _sub_tasks: dict[str, type["BaseTask['Any']"]] = {}
@@ -390,18 +388,6 @@ class BaseTask(Generic[TD]):
         :param dict task_data: The supplied data describing the task.
         :raises TaskConfigError: if the dict does not validate.
         """
-        task_data = copy.deepcopy(task_data)
-        data_notifications = task_data.pop("notifications", None)
-
-        if data_notifications is not None:
-            try:
-                jsonschema.validate(
-                    data_notifications,
-                    self._TASK_DATA_NOTIFICATIONS_SCHEMA,
-                )
-            except jsonschema.ValidationError as exc:
-                raise TaskConfigError(exc.message, original_exception=exc)
-
         try:
             self.data = self.task_data_type(**task_data)
         except ValueError as exc:

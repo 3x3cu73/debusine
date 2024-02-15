@@ -24,20 +24,20 @@ except ImportError:
 
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
-from debusine.tasks import BaseTaskData, RunCommandTask
+from debusine.tasks import BaseTaskData, BaseTaskDataModel, RunCommandTask
 
 
 class BlhcVersionParseError(Exception):
     """The output of "blhc --version" cannot be parsed."""
 
 
-class BlhcInput(BaseTaskData):
+class BlhcInput(BaseTaskDataModel):
     """Input for a blhc task."""
 
     artifact_id: int
 
 
-class BlhcOutput(BaseTaskData):
+class BlhcOutput(BaseTaskDataModel):
     """Output configuration for a blhc task."""
 
     source_analysis: bool = True

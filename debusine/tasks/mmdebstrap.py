@@ -21,7 +21,7 @@ except ImportError:
 
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks import BaseTaskData
+from debusine.tasks import BaseTaskData, BaseTaskDataModel
 from debusine.tasks.systembootstrap import (
     SystemBootstrap,
     SystemBootstrapRepository,
@@ -49,7 +49,7 @@ class MmDebstrapBootstrapOptionsVariant(str, enum.Enum):
         return self.value
 
 
-class MmDebstrapBootstrapOptions(BaseTaskData):
+class MmDebstrapBootstrapOptions(BaseTaskDataModel):
     """Structure of MmDebstrap options."""
 
     architecture: str

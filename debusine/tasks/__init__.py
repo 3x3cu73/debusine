@@ -23,10 +23,13 @@ from debusine.tasks._task import (
     BackendType,
     BaseTask,
     BaseTaskData,
+    BaseTaskDataModel,
     BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
+    TaskNotification,
+    TaskNotifications,
 )
 
 # Sub-tasks need to be imported in order to be available to BaseTask
@@ -49,9 +52,12 @@ __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 __all__ = [
     "BackendType",
     "BaseTaskData",
+    "BaseTaskDataModel",
     "BaseTaskDataWithExecutor",
     "BaseTask",
     "BaseTaskWithExecutor",
     "RunCommandTask",
     "TaskConfigError",
+    "TaskNotifications",
+    "TaskNotification",
 ]

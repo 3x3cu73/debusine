@@ -29,7 +29,7 @@ except ImportError:
 
 from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
-from debusine.tasks import BaseTaskData, RunCommandTask
+from debusine.tasks import BaseTaskData, BaseTaskDataModel, RunCommandTask
 
 
 # Convert to StrEnum on python 3.11+
@@ -52,7 +52,7 @@ yaml.SafeDumper.add_representer(
 )
 
 
-class SystemBootstrapOptions(BaseTaskData):
+class SystemBootstrapOptions(BaseTaskDataModel):
     """Structure of SystemBootstrap options."""
 
     architecture: str
@@ -85,7 +85,7 @@ class SystemBootstrapRepositoryCheckSignatureWith(str, enum.Enum):
         return self.value
 
 
-class SystemBootstrapRepositoryKeyring(BaseTaskData):
+class SystemBootstrapRepositoryKeyring(BaseTaskDataModel):
     """Description of a repository keyring."""
 
     url: pydantic.AnyUrl
@@ -93,7 +93,7 @@ class SystemBootstrapRepositoryKeyring(BaseTaskData):
     install: bool = False
 
 
-class SystemBootstrapRepository(BaseTaskData):
+class SystemBootstrapRepository(BaseTaskDataModel):
     """Description of one repository in SystemBootstrapData."""
 
     mirror: str

@@ -36,7 +36,7 @@ from debusine.artifacts import (
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import (
     BackendType,
-    BaseTaskData,
+    BaseTaskDataModel,
     BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -46,7 +46,7 @@ from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
 
 
-class SbuildInput(BaseTaskData):
+class SbuildInput(BaseTaskDataModel):
     """Input for a sbuild task."""
 
     source_artifact_id: int

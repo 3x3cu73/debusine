@@ -17,7 +17,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.tasks import BaseTaskData, RunCommandTask
+from debusine.tasks import BaseTaskData, BaseTaskDataModel, RunCommandTask
 from debusine.tasks.systembootstrap import (
     SystemBootstrapOptions,
     SystemBootstrapRepository,
@@ -35,7 +35,7 @@ class DiskImageFormat(str, enum.Enum):
         return self.value
 
 
-class Partition(BaseTaskData):
+class Partition(BaseTaskDataModel):
     """Partition definition."""
 
     size: int
@@ -46,7 +46,7 @@ class Partition(BaseTaskData):
 _OUTPUT_SYSTEM_FILE = "image.tar.xz"
 
 
-class DiskImage(BaseTaskData):
+class DiskImage(BaseTaskDataModel):
     """Disk image definition."""
 
     format: DiskImageFormat
