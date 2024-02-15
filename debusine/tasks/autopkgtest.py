@@ -111,8 +111,8 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     def check_timeout(cls, value):  # noqa: U100
         """Validate timeouts."""
         for val in list(AutopkgtestTimeout):
-            value.setdefault(val.value, 0)
-            if value[val.value] < 0:
+            value.setdefault(val, 0)
+            if value[val] < 0:
                 raise ValueError(
                     f"timeout value for {val.value!r} must be 0 or greater"
                 )
@@ -125,120 +125,6 @@ class Autopkgtest(
     """Task to use autopkgtest in debusine."""
 
     TASK_VERSION = 1
-    # TODO: this can be generated with AutopkgtestTaskData.model_json_schema()
-    TASK_DATA_SCHEMA = {
-        "type": "object",
-        "properties": {
-            "input": {
-                "type": "object",
-                "properties": {
-                    "source_artifact_id": {
-                        "type": "integer",
-                    },
-                    "binary_artifacts_ids": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                    },
-                    "context_artifacts_ids": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                    },
-                },
-                "required": [
-                    "source_artifact_id",
-                    "binary_artifacts_ids",
-                ],
-                "additionalProperties": False,
-            },
-            "architecture": {"type": "string"},
-            "environment_id": {"type": "integer"},
-            "backend": {
-                "type": "string",
-                "enum": ["auto", "schroot", "lxc", "qemu", "podman", "unshare"],
-            },
-            "include_tests": {
-                "type": "array",
-                "items": {"type": "string"},
-            },
-            "exclude_tests": {
-                "type": "array",
-                "items": {"type": "string"},
-            },
-            "debug_level": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 3,
-            },
-            "extra_apt_sources": {
-                "type": "array",
-                "items": {"type": "string"},
-            },
-            "use_packages_from_base_repository": {
-                "type": "boolean",
-            },
-            "environment": {
-                "type": "object",
-                "additionalProperties": {
-                    "type": "string",
-                },
-            },
-            "needs_internet": {
-                "type": "string",
-                "enum": ["run", "try", "skip"],
-            },
-            "fail_on": {
-                "type": "object",
-                "properties": {
-                    "failed_test": {
-                        "type": "boolean",
-                    },
-                    "flaky_test": {
-                        "type": "boolean",
-                    },
-                    "skipped_test": {
-                        "type": "boolean",
-                    },
-                },
-                "additionalProperties": False,
-            },
-            "timeout": {
-                "type": "object",
-                "properties": {
-                    "global": {
-                        "type": "integer",
-                        "minimum": 0,
-                    },
-                    "factor": {
-                        "type": "integer",
-                        "minimum": 0,
-                    },
-                    "short": {
-                        "type": "integer",
-                        "minimum": 0,
-                    },
-                    "install": {
-                        "type": "integer",
-                        "minimum": 0,
-                    },
-                    "test": {
-                        "type": "integer",
-                        "minimum": 0,
-                    },
-                    "copy": {
-                        "type": "integer",
-                        "minimum": 0,
-                    },
-                },
-                "additionalProperties": False,
-            },
-        },
-        "required": [
-            "input",
-            "architecture",
-            "environment_id",
-        ],
-        "additionalProperties": False,
-    }
 
     ARTIFACT_DIR = "artifact-dir"
     SUMMARY_FILE = "artifact-dir/summary"

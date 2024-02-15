@@ -74,48 +74,6 @@ class Blhc(RunCommandTask[BlhcData]):
     """Task to use blhc (build-log hardening check) in debusine."""
 
     TASK_VERSION = 1
-    TASK_DATA_SCHEMA = {
-        "type": "object",
-        "properties": {
-            "input": {
-                "type": "object",
-                "properties": {
-                    "artifact_id": {
-                        "type": "integer",
-                    },
-                },
-                "required": ["artifact_id"],
-                "additionalProperties": False,
-            },
-            "output": {
-                "type": "object",
-                "properties": {
-                    "source_analysis": {"type": "boolean"},
-                },
-                "additionalProperties": False,
-            },
-            "min_blhc_version": {
-                "type": "string",
-            },
-            "extra_flags": {
-                "type": "array",
-                "items": {
-                    "type": "string",
-                    "enum": [
-                        "--all",
-                        "--bindnow",
-                        "--buildd",
-                        "--color",
-                        "--debian",
-                        "--line-numbers",
-                        "--pie",
-                    ],
-                },
-                "description": "Passed to blhc",
-            },
-        },
-        "required": ["input"],
-    }
 
     CAPTURE_OUTPUT_FILENAME = "blhc.txt"
 

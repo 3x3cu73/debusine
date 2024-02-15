@@ -48,42 +48,6 @@ class Piuparts(
     """Test Debian binary packages using piuparts."""
 
     TASK_VERSION = 1
-    TASK_DATA_SCHEMA = {
-        "type": "object",
-        "properties": {
-            "input": {
-                "type": "object",
-                "properties": {
-                    "binary_artifacts_ids": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                    },
-                },
-                "required": ["binary_artifacts_ids"],
-                "additionalProperties": False,
-            },
-            "backend": {
-                "type": "string",
-                "enum": ["auto", "unshare"],
-            },
-            "environment_id": {
-                "type": "integer",
-            },
-            "base_tgz_id": {
-                "type": "integer",
-            },
-            "host_architecture": {
-                "type": "string",
-            },
-        },
-        "required": [
-            "input",
-            "environment_id",
-            "base_tgz_id",
-            "host_architecture",
-        ],
-        "additionalProperties": False,
-    }
 
     _piuparts_tmpdir = "/var/cache/piuparts/tmp"
 

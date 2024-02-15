@@ -100,9 +100,7 @@ class SbuildData(BaseTaskDataWithExecutor):
                     f'''The backend "{values.get('backend')}"'''
                     ' requires "environment_id" to be set'
                 )
-            if values.get("distribution") is not None:  # pragma: no cover
-                # TODO: currently unreachable because jsonschema validation
-                # gets there first
+            if values.get("distribution") is not None:
                 raise ValueError(
                     f'''The backend "{values.get('backend')}"'''
                     ' requires "distribution" to be unset'
@@ -118,59 +116,6 @@ class Sbuild(
     """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1
-    # TODO: this can be generated with SbuildTaskData.model_json_schema()
-    TASK_DATA_SCHEMA = {
-        "type": "object",
-        "properties": {
-            "input": {
-                "type": "object",
-                "properties": {
-                    "source_artifact_id": {
-                        "type": "integer",
-                    },
-                },
-                "required": ["source_artifact_id"],
-                "additionalProperties": False,
-            },
-            "distribution": {
-                "type": "string",
-            },
-            "environment_id": {
-                "type": "integer",
-            },
-            "backend": {
-                "type": "string",
-                "enum": ["auto", "unshare", "schroot", "incus"],
-            },
-            "host_architecture": {
-                "type": "string",
-            },
-            "build_components": {
-                "type": "array",
-                "items": {
-                    "enum": ["any", "all", "source"],
-                },
-                "uniqueItems": True,
-            },
-            "sbuild_options": {
-                "type": "array",
-                "items": {"type": "string"},
-            },
-        },
-        "required": [
-            "input",
-            "host_architecture",
-        ],
-        "oneOf": [
-            {"required": ["distribution"]},
-            {"required": ["environment_id"]},
-            # If the "backend" is "schroot": "distribution" is required,
-            # otherwise the "environment_id" is required. Never both at the
-            # same time. configure() checks that the required one is
-            # in the input.
-        ],
-        "additionalProperties": False,
-    }
 
     def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize the sbuild task."""

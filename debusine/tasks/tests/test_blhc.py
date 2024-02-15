@@ -248,7 +248,8 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
 
     def test_configure_additional_properties_in_input(self):
         """Assert no additional properties in task_data input."""
-        with self.assertRaises(TaskConfigError) as exc:
+        error_msg = "extra fields not permitted"
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 task_data={
                     "input": {
@@ -257,10 +258,6 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
                     }
                 }
             )
-
-        self.assertEqual(
-            exc.exception.original_exception.validator, "additionalProperties"
-        )
 
     def test_configure_for_execution_from_artifact_id_error_no_build_logs(self):
         """configure_for_execution() no .build files: return False."""
