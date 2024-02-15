@@ -17,7 +17,7 @@ import secrets
 from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -44,6 +44,9 @@ import jsonschema
 
 from debusine.server import notifications
 from debusine.utils import calculate_hash
+
+if TYPE_CHECKING:
+    from debusine.server.file_store.local import LocalFileStore
 
 logger = logging.getLogger(__name__)
 
