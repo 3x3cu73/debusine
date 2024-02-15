@@ -13,6 +13,8 @@ import logging
 from typing import Optional
 from unittest import mock
 
+from asgiref.sync import sync_to_async
+
 from django.core import mail
 from django.core.mail import EmailMessage
 from django.test import TestCase
@@ -38,23 +40,25 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
         """Initialise test."""
         self.token = Token.objects.create()
 
-    def test_message_is_not_sent(self):
+    async def test_message_is_not_sent(self):
         """Test Token with an associated worker: message is sent."""
-        channel = self.create_channel(self.token.key)
+        channel = await self.create_channel(self.token.key)
 
-        self.token.disable()
+        await sync_to_async(self.token.disable)()
 
-        self.assert_channel_nothing_received(channel)
+        await self.assert_channel_nothing_received(channel)
 
-    def test_message_is_sent(self):
+    async def test_message_is_sent(self):
         """Test Token with an associated worker: message is sent."""
-        Worker.objects.create_with_fqdn(fqdn="debusine", token=self.token)
+        await sync_to_async(Worker.objects.create_with_fqdn)(
+            fqdn="debusine", token=self.token
+        )
 
-        channel = self.create_channel(self.token.key)
+        channel = await self.create_channel(self.token.key)
 
-        self.token.disable()
+        await sync_to_async(self.token.disable)()
 
-        self.assert_channel_received(channel, {"type": "worker.disabled"})
+        await self.assert_channel_received(channel, {"type": "worker.disabled"})
 
 
 class NotifyWorkRequestAssigned(
@@ -79,16 +83,20 @@ class NotifyWorkRequestAssigned(
         # worker's token.
         self.work_request.assign_worker(None)
 
-    def test_message_is_sent(self):
+    async def test_message_is_sent(self):
         """Test WorkRequest.assign_worker(worker) sends msg to the channel."""
-        token = Token.objects.create()
-        worker = Worker.objects.create_with_fqdn("debusine", token=token)
+        token = await sync_to_async(Token.objects.create)()
+        worker = await sync_to_async(Worker.objects.create_with_fqdn)(
+            "debusine", token=token
+        )
 
-        channel = self.create_channel(token.key)
+        channel = await self.create_channel(token.key)
 
-        self.work_request.assign_worker(worker)
+        await sync_to_async(self.work_request.assign_worker)(worker)
 
-        self.assert_channel_received(channel, {"type": "work_request.assigned"})
+        await self.assert_channel_received(
+            channel, {"type": "work_request.assigned"}
+        )
 
 
 class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
