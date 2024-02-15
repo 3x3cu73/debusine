@@ -211,7 +211,7 @@ class BaseTask(Generic[TD]):
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
         # BaseTask generic data (e.g. "notifications")
-        self.configure(task_data)
+        self._configure(task_data)
 
         #: A :class:`logging.Logger` instance that can be used in child classes
         #: when you override methods to implement the task.
@@ -376,7 +376,7 @@ class BaseTask(Generic[TD]):
 
         return True
 
-    def configure(self, task_data: dict[str, Any]):
+    def _configure(self, task_data: dict[str, Any]):
         """
         Configure the task with the supplied ``task_data``.
 

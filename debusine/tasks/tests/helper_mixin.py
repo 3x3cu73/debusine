@@ -88,10 +88,7 @@ class TaskHelperMixin(Generic[TaskClass]):
             for key in remove:
                 task_data.pop(key, None)
 
-        if not hasattr(self, "task"):
-            self.task = self.task_class(task_data)
-        else:
-            self.task.configure(task_data)
+        self.task = self.task_class(task_data)
 
     def mock_debusine(self: TaskTestProtocol[TaskClass]) -> MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""
