@@ -20,7 +20,7 @@ import textwrap
 from collections.abc import Mapping, Set
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Any, Optional, Union, cast
+from typing import Any, Optional, TYPE_CHECKING, Union, cast
 from unittest import TestCase, mock
 from unittest.util import safe_repr
 
@@ -31,6 +31,9 @@ import requests
 import responses
 
 from debusine.artifacts.local_artifact import deb822dict_to_dict
+
+if TYPE_CHECKING:
+    from debusine.server.views import ProblemResponse
 
 
 class _BaseTestHelpersMixin:

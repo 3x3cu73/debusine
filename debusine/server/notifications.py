@@ -11,6 +11,7 @@
 
 import logging
 import string
+from typing import TYPE_CHECKING
 
 from asgiref.sync import async_to_sync
 
@@ -19,6 +20,9 @@ from channels.layers import get_channel_layer
 from django.core.mail import EmailMessage
 
 from debusine.tasks import TaskNotification, TaskNotifications
+
+if TYPE_CHECKING:
+    from debusine.db.models import NotificationChannel, Token, WorkRequest
 
 logger = logging.getLogger(__name__)
 
