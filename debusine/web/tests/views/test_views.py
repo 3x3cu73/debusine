@@ -1099,12 +1099,6 @@ class UserTokenCreateViewTests(TestCase):
         # and has the user assigned
         self.assertEqual(token.user, self.user)
 
-        self.assertContains(
-            response,
-            "Token key: ",
-            status_code=status.HTTP_200_OK,
-        )
-
         # check the returned token matches one in the db
         token_key_re = re.compile(
             r".*<code>(?P<token>[a-z0-9]*).*</code>.*",
@@ -1112,6 +1106,13 @@ class UserTokenCreateViewTests(TestCase):
         )
         resp_key = token_key_re.match(response.content.decode()).group("token")
         self.assertEquals(token, Token.objects.get_token_or_none(resp_key))
+
+        self.assertContains(
+            response,
+            _html_collapse_token(resp_key),
+            status_code=status.HTTP_200_OK,
+            html=True,
+        )
 
     def test_no_logged(self):
         """Request with a non-logged user: cannot create a token."""
