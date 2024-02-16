@@ -507,7 +507,7 @@ class _BaseTestHelpersMixin:
 if "DJANGO_SETTINGS_MODULE" in os.environ:
     from debusine.test.django import _DatabaseHelpersMixin
 
-    class TestHelpersMixin(_BaseTestHelpersMixin, _DatabaseHelpersMixin):
+    class TestHelpersMixin(_DatabaseHelpersMixin):
         """
         Collection of methods to help write unit tests.
 
@@ -517,7 +517,7 @@ if "DJANGO_SETTINGS_MODULE" in os.environ:
 
 else:
 
-    class TestHelpersMixin(_BaseTestHelpersMixin):
+    class TestHelpersMixin(_BaseTestHelpersMixin):  # type: ignore
         """
         Collection of methods to help write unit tests.
 
