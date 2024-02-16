@@ -540,11 +540,13 @@ class UserTokenCreateView(
         context['action'] = 'Create'
         return context
 
-    def get_success_url(self):
-        """Redirect to the view to see the created token."""
-        return reverse(
-            "user:token-created",
-            kwargs={"pk": self.object.id},
+    def form_valid(self, form):
+        """Validate form and return token created page."""
+        form.instance.user = self.request.user
+        token = form.save()
+
+        return TemplateResponse(
+            self.request, "web/user_token-created.html", {"token": token}
         )
 
 

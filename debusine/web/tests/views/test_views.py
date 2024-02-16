@@ -9,6 +9,7 @@
 
 """Tests for the views."""
 import io
+import re
 import tarfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1099,9 +1100,19 @@ class UserTokenCreateViewTests(TestCase):
         # and has the user assigned
         self.assertEqual(token.user, self.user)
 
-        self.assertRedirects(
-            response, reverse("user:token-created", kwargs={"pk": token.pk})
+        self.assertContains(
+            response,
+            "Token key: ",
+            status_code=status.HTTP_200_OK,
         )
+
+        # check the returned token matches one in the db
+        token_key_re = re.compile(
+            r".*<code>(?P<token>[a-z0-9]*).*</code>.*",
+            re.DOTALL,
+        )
+        resp_key = token_key_re.match(response.content.decode()).group("token")
+        self.assertEquals(token, Token.objects.get_token_or_none(resp_key))
 
     def test_no_logged(self):
         """Request with a non-logged user: cannot create a token."""
