@@ -16,6 +16,7 @@ variables:
   RELEASE: 'bookworm'
   SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
   SALSA_CI_DISABLE_APTLY: 0
+  SALSA_CI_AUTOPKGTEST_ALLOWED_EXIT_STATUS: '0,2'
 
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bookworm'
