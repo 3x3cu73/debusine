@@ -20,6 +20,7 @@ from debusine.client.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.blhc import Blhc, BlhcFlags, BlhcVersionParseError
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -157,7 +158,11 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         """can_run_on returns True if blhc is available."""
         self.assertTrue(
             self.task.can_run_on(
-                {"blhc:available": True, "blhc:version": self.task.TASK_VERSION}
+                {
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "blhc:available": True,
+                    "blhc:version": self.task.TASK_VERSION,
+                }
             )
         )
 
@@ -166,6 +171,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "blhc:available": True,
                     "blhc:version": self.task.TASK_VERSION + 1,
                 }
@@ -177,6 +183,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "blhc:available": False,
                     "blhc:version": self.task.TASK_VERSION,
                 }
@@ -199,6 +206,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "blhc:available": True,
                     "blhc:blhc-version": worker_version,
                     "blhc:version": self.task.TASK_VERSION,
@@ -228,6 +236,7 @@ class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
             self.assertFalse(
                 self.task.can_run_on(
                     {
+                        "system:worker_type": WorkerType.EXTERNAL,
                         "blhc:available": True,
                         "blhc:blhc-version": worker_version,
                         "blhc:version": self.task.TASK_VERSION,

@@ -26,6 +26,7 @@ from debusine.tasks.autopkgtest import (
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
 )
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.tests.helper_mixin import TaskHelperMixin
 from debusine.test import TestHelpersMixin
@@ -426,6 +427,7 @@ class AutopkgtestTests(
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": True,
                     "autopkgtest:available": True,
                     "autopkgtest:version": self.task.TASK_VERSION,
@@ -438,6 +440,7 @@ class AutopkgtestTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": True,
                     "autopkgtest:available": True,
                     "autopkgtest:version": self.task.TASK_VERSION + 1,
@@ -450,6 +453,7 @@ class AutopkgtestTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": False,
                     "autopkgtest:available": True,
                     "autopkgtest:version": self.task.TASK_VERSION,
@@ -462,6 +466,7 @@ class AutopkgtestTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": True,
                     "autopkgtest:available": False,
                     "autopkgtest:version": self.task.TASK_VERSION,

@@ -35,11 +35,13 @@ from yarl import URL
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.tasks import TaskConfigError
+from debusine.tasks.enums import WorkerType
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
-from debusine.worker import Worker, system_information
+from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
+from debusine.worker.system_information import system_metadata
 from debusine.worker.tests import server
 from debusine.worker.tests.server import ServerConfig
 
@@ -465,7 +467,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         await self.worker.connect()
 
         # The server sends a 'request_dynamic_metadata' and the worker
-        # sends Worker._system_metadata(), analyze_worker_all_executors, and
+        # sends system_metadata(WorkerType.EXTERNAL),
+        # analyze_worker_all_executors, and
         # BaseTask.analyze_worker_all_tasks
 
         self.assertEqual(
@@ -474,12 +477,10 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(self.server_latest_request.is_authenticated)
 
-        # Worker sent Worker._system_metadata(), executors_metadata, and
-        # tasks_metadata
         self.assertEqual(
             self.server_latest_request.json_content,
             {
-                **Worker._system_metadata(),
+                **system_metadata(WorkerType.EXTERNAL),
                 **executors_metadata,
                 **tasks_metadata,
             },
@@ -733,19 +734,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         await self.assert_execute_work_request_send_and_log_error(
             'Task: sbuild Error execute: No suitable schroot'
-        )
-
-    def test_system_metadata(self):
-        """Worker._system_metadata() return valid system metadata."""
-        total_physical_memory = system_information.total_physical_memory()
-        cpu_count = system_information.cpu_count()
-
-        self.assertEqual(
-            Worker._system_metadata(),
-            {
-                'system:cpu_count': cpu_count,
-                'system:total_physical_memory': total_physical_memory,
-            },
         )
 
     @unittest_run_loop
