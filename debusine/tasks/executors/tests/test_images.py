@@ -18,10 +18,10 @@ from unittest.mock import create_autospec
 from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.images import ImageCache
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 
 
-class ImageCacheMetadataTests(TaskHelperMixin[Noop], TestCase):
+class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
     """Unit tests for ImageCache class that don't work with images."""
 
     def setUp(self):

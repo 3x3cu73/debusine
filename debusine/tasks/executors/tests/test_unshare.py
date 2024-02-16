@@ -27,11 +27,13 @@ from debusine.tasks.executors.unshare import (
     UnshareExecutor,
     UnshareInstance,
 )
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class UnshareExecutorTests(TestHelpersMixin, TaskHelperMixin[Noop], TestCase):
+class UnshareExecutorTests(
+    TestHelpersMixin, ExternalTaskHelperMixin[Noop], TestCase
+):
     """Unit tests for UnshareExecutor."""
 
     def setUp(self):

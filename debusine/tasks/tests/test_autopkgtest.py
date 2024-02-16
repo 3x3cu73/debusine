@@ -28,7 +28,7 @@ from debusine.tasks.autopkgtest import (
 )
 from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import UnshareExecutor
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
@@ -67,7 +67,7 @@ class AutopkgtestDataTests(TestCase):
 
 
 class AutopkgtestTests(
-    TestHelpersMixin, TaskHelperMixin[Autopkgtest], TestCase
+    TestHelpersMixin, ExternalTaskHelperMixin[Autopkgtest], TestCase
 ):
     """Tests for Autopkgtest."""
 

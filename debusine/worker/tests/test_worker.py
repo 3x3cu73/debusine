@@ -23,6 +23,7 @@ from unittest.mock import MagicMock
 import aiohttp
 from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.test_utils import unittest_run_loop
+from aiohttp.web import json_response
 from aiohttp.web_exceptions import (
     HTTPForbidden,
     HTTPInternalServerError,
@@ -34,7 +35,11 @@ from yarl import URL
 
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
-from debusine.tasks import TaskConfigError
+from debusine.client.models import (
+    WorkRequestResponse,
+    model_to_json_serializable_dict,
+)
+from debusine.tasks import BaseTask, BaseTaskData, TaskConfigError
 from debusine.tasks.enums import WorkerType
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
@@ -708,6 +713,40 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         await self.assert_execute_work_request_send_and_log_error(
             'Task: sbuild Error configure: Invalid schema'
+        )
+
+    @unittest_run_loop
+    async def test_internal_task(self):
+        """An external worker refuses to run an internal task."""
+
+        class InternalTestData(BaseTaskData):
+            pass
+
+        class InternalTest(BaseTask[InternalTestData]):
+            TASK_VERSION = 1
+
+        self.addCleanup(BaseTask._sub_tasks.__delitem__, "internaltest")
+
+        next_work_request = WorkRequestResponse(
+            id=52,
+            task_name="internaltest",
+            created_at="2022-01-05T11:14:22.242178Z",
+            started_at=None,
+            completed_at=None,
+            duration=None,
+            worker=58,
+            task_data={},
+            status="running",
+            result="",
+            artifacts=[],
+            workspace="TestWorkspace",
+        )
+        self.server_config.get_next_for_worker = json_response(
+            model_to_json_serializable_dict(next_work_request)
+        )
+
+        await self.assert_execute_work_request_send_and_log_error(
+            "Task: internaltest cannot run on an external worker"
         )
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:

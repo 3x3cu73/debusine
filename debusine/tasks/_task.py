@@ -234,18 +234,9 @@ class BaseTask(Generic[TD]):
         # required method `upload_artifacts()`.
         self._source_artifacts_ids: list[int] = []
 
-        self.debusine: Optional[Debusine] = None
-
-        self.executor: Optional[ExecutorInterface] = None
-        self.executor_instance: Optional[InstanceInterface] = None
-
         self._debug_log_files_directory: Optional[
             tempfile.TemporaryDirectory[str]
         ] = None
-
-    def configure_server_access(self, debusine: Debusine):
-        """Set the object to access the server."""
-        self.debusine = debusine
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -484,28 +475,7 @@ class BaseTask(Generic[TD]):
         For each self._source_artifacts_ids: create a relation from
         WorkRequestDebugLogs to source_artifact_id.
         """
-        if self._debug_log_files_directory is None:
-            return
-
-        work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
-            files=Path(self._debug_log_files_directory.name).glob("*")
-        )
-
-        remote_artifact = self.debusine.upload_artifact(
-            work_request_debug_logs_artifact,
-            workspace=self.workspace,
-            work_request=self.work_request,
-        )
-
-        for source_artifact_id in self._source_artifacts_ids:
-            self.debusine.relation_create(
-                remote_artifact.id,
-                source_artifact_id,
-                "relates-to",
-            )
-
-        self._debug_log_files_directory.cleanup()
-        self._debug_log_files_directory = None
+        raise NotImplementedError()
 
     def find_file_by_suffix(
         self, directory: Path, suffix: str
@@ -538,6 +508,56 @@ class BaseTask(Generic[TD]):
             return None
 
 
+class BaseExternalTask(BaseTask[TD], Generic[TD]):
+    """A :class:`BaseTask` that runs on an external worker."""
+
+    def __init__(self, task_data: dict[str, Any]) -> None:
+        """Initialize the task."""
+        super().__init__(task_data)
+
+        self.debusine: Optional[Debusine] = None
+
+        self.executor: Optional[ExecutorInterface] = None
+        self.executor_instance: Optional[InstanceInterface] = None
+
+    def configure_server_access(self, debusine: Debusine):
+        """Set the object to access the server."""
+        self.debusine = debusine
+
+    def _upload_work_request_debug_logs(self):
+        """
+        Create a WorkRequestDebugLogs artifact and upload the logs.
+
+        The logs might exist in self._debug_log_files_directory and were
+        added via self.open_debug_log_file() or self.create_debug_log_file().
+
+        For each self._source_artifacts_ids: create a relation from
+        WorkRequestDebugLogs to source_artifact_id.
+        """
+        if self._debug_log_files_directory is None:
+            return
+
+        work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
+            files=Path(self._debug_log_files_directory.name).glob("*")
+        )
+
+        remote_artifact = self.debusine.upload_artifact(
+            work_request_debug_logs_artifact,
+            workspace=self.workspace,
+            work_request=self.work_request,
+        )
+
+        for source_artifact_id in self._source_artifacts_ids:
+            self.debusine.relation_create(
+                remote_artifact.id,
+                source_artifact_id,
+                "relates-to",
+            )
+
+        self._debug_log_files_directory.cleanup()
+        self._debug_log_files_directory = None
+
+
 # Convert to StrEnum on python 3.11+
 class BackendType(str, enum.Enum):
     """Possible values for backend."""
@@ -565,7 +585,7 @@ class BaseTaskDataWithExecutor(BaseTaskData):
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
 
 
-class BaseTaskWithExecutor(BaseTask[TDE], Generic[TDE]):
+class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
     """Base for tasks with executor capabilities."""
 
     DEFAULT_BACKEND = BackendType.UNSHARE
@@ -607,7 +627,7 @@ class BaseTaskWithExecutor(BaseTask[TDE], Generic[TDE]):
         return backend
 
 
-class RunCommandTask(BaseTask[TD], Generic[TD]):
+class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
     r"""
     A :class:`BaseTask` that can execute commands and upload artifacts.
 

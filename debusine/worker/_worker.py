@@ -64,7 +64,7 @@ import tenacity
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import BaseExternalTask, BaseTask, TaskConfigError
 from debusine.tasks.executors import analyze_worker_all_executors
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
@@ -458,6 +458,18 @@ class Worker:
             )
             self._reset_state()
             return
+
+        if not isinstance(self._task_running, BaseExternalTask):
+            logging.error(
+                "Task: %s cannot run on an external worker",
+                work_request.task_name,
+            )
+            self._debusine.work_request_completed_update(
+                work_request.id, "error"
+            )
+            self._reset_state()
+            return
+        assert isinstance(self._task_running, BaseExternalTask)
 
         logger = logging.getLogger()
 

@@ -33,7 +33,7 @@ from debusine.tasks.systembootstrap import (
     SystemBootstrapRepositoryKeyring,
     SystemBootstrapRepositoryType,
 )
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
@@ -114,7 +114,7 @@ class SystemBootstrapImpl(SystemBootstrap[SystemBootstrapData]):
 
 
 class SystemBootstrapTests(
-    TestHelpersMixin, TaskHelperMixin[SystemBootstrapImpl], TestCase
+    TestHelpersMixin, ExternalTaskHelperMixin[SystemBootstrapImpl], TestCase
 ):
     """Tests SystemBootstrap class."""
 

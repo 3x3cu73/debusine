@@ -29,12 +29,13 @@ from debusine.client.models import (
     NonNegativeInt,
     StrMaxLength255,
 )
-from debusine.tasks import BaseTask
+from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 from debusine.utils import extract_generic_type_argument
 
 
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any])
+ExternalTaskClass = TypeVar("ExternalTaskClass", bound=BaseExternalTask[Any])
 
 
 class TaskTestProtocol(Protocol, Generic[TaskClass]):
@@ -90,7 +91,16 @@ class TaskHelperMixin(Generic[TaskClass]):
 
         self.task = self.task_class(task_data)
 
-    def mock_debusine(self: TaskTestProtocol[TaskClass]) -> MagicMock:
+
+class ExternalTaskHelperMixin(
+    TaskHelperMixin[ExternalTaskClass], Generic[ExternalTaskClass]
+):
+    """Helper mixin for testing Tasks that run on external workers."""
+
+    task_class: type[ExternalTaskClass]
+    task: ExternalTaskClass
+
+    def mock_debusine(self: TaskTestProtocol[ExternalTaskClass]) -> MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
 

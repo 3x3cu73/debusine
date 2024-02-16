@@ -31,6 +31,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import (
     BackendType,
+    BaseExternalTask,
     BaseTask,
     BaseTaskData,
     BaseTaskDataWithExecutor,
@@ -43,12 +44,12 @@ from debusine.tasks import (
 from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import ExecutorInterface, InstanceInterface
 from debusine.tasks.sbuild import Sbuild
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class TestBaseTask(BaseTask[BaseTaskData]):
-    """Sample class to test BaseTask class."""
+class TestBaseTask(BaseExternalTask[BaseTaskData]):
+    """Sample class to test BaseExternalTask class."""
 
 
 class TestBaseTaskWithExecutor(BaseTaskWithExecutor[BaseTaskDataWithExecutor]):
@@ -62,8 +63,8 @@ class TestBaseTask2Data(BaseTaskData):
     bar: Optional[float] = None
 
 
-class TestBaseTask2(BaseTask[TestBaseTask2Data]):
-    """Test BaseTask class with data validation."""
+class TestBaseTask2(BaseExternalTask[TestBaseTask2Data]):
+    """Test BaseExternalTask class with data validation."""
 
     TASK_VERSION = 1
 
@@ -179,19 +180,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """Ensure execute raises NotImplementedError."""
         with self.assertRaises(NotImplementedError):
             self.task.execute()
-
-    def test_can_run_on_no_version(self):
-        """Ensure can_run_on returns True if no version is specified."""
-        self.assertIsNone(self.task.TASK_VERSION)
-        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
-        self.assertEqual(self.task.can_run_on(metadata), True)
-
-    def test_can_run_on_with_different_versions(self):
-        """Ensure can_run_on returns False if versions differ."""
-        self.assertIsNone(self.task.TASK_VERSION)
-        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
-        metadata["testbasetask:version"] = 1
-        self.assertEqual(self.task.can_run_on(metadata), False)
 
     def test_class_for_name_sbuild(self):
         """class_from_name returns Sbuild (case-insensitive)."""
@@ -358,6 +346,57 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """BaseTask.execute() returns False and calls method upload logs."""
         self.task_execute_and_assert(False)
 
+    def test_abortion_flag(self):
+        """BaseTask.abort() sets the aborted flag."""
+        self.assertFalse(self.task.aborted)
+        self.task.abort()
+        self.assertTrue(self.task.aborted)
+
+    def test_is_valid_task_name(self):
+        """BaseTask.is_valid_task_name() with a valid name."""
+        self.assertTrue(self.task.is_valid_task_name("sbuild"))
+
+    def test_is_valid_task_name_lowercases(self):
+        """BaseTask.is_valid_task_name() with a valid name with upper case."""
+        self.assertTrue(self.task.is_valid_task_name("Sbuild"))
+
+    def test_is_valid_task_name_invalid(self):
+        """BaseTask.is_valid_task_name() with an invalid name."""
+        self.assertFalse(self.task.is_valid_task_name("not_a_real_task"))
+
+
+class TestBaseExternalTask(BaseExternalTask[BaseTaskData]):
+    """Sample class to test BaseExternalTask class."""
+
+
+class TestBaseExternalTask2(BaseExternalTask[TestBaseTask2Data]):
+    """Test BaseExternalTask class with data validation."""
+
+    TASK_VERSION = 1
+
+
+class BaseExternalTaskTests(TestHelpersMixin, TestCase):
+    """Unit tests for :class:`BaseExternalTask`."""
+
+    def setUp(self) -> None:
+        """Create the shared attributes."""
+        self.task = TestBaseExternalTask({})
+        self.task2 = TestBaseExternalTask2({"foo": "bar"})
+        self.worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
+
+    def test_can_run_on_no_version(self):
+        """Ensure can_run_on returns True if no version is specified."""
+        self.assertIsNone(self.task.TASK_VERSION)
+        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
+        self.assertEqual(self.task.can_run_on(metadata), True)
+
+    def test_can_run_on_with_different_versions(self):
+        """Ensure can_run_on returns False if versions differ."""
+        self.assertIsNone(self.task.TASK_VERSION)
+        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
+        metadata["testbaseexternaltask:version"] = 1
+        self.assertEqual(self.task.can_run_on(metadata), False)
+
     def setup_upload_work_request_debug_logs(
         self, source_artifacts_ids: Optional[list[int]] = None
     ):
@@ -429,24 +468,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.task._upload_work_request_debug_logs()
 
         self.task.debusine.upload_artifact.assert_not_called()
-
-    def test_abortion_flag(self):
-        """BaseTask.abort() sets the aborted flag."""
-        self.assertFalse(self.task.aborted)
-        self.task.abort()
-        self.assertTrue(self.task.aborted)
-
-    def test_is_valid_task_name(self):
-        """BaseTask.is_valid_task_name() with a valid name."""
-        self.assertTrue(self.task.is_valid_task_name("sbuild"))
-
-    def test_is_valid_task_name_lowercases(self):
-        """BaseTask.is_valid_task_name() with a valid name with upper case."""
-        self.assertTrue(self.task.is_valid_task_name("Sbuild"))
-
-    def test_is_valid_task_name_invalid(self):
-        """BaseTask.is_valid_task_name() with an invalid name."""
-        self.assertFalse(self.task.is_valid_task_name("not_a_real_task"))
 
 
 class TestsTaskConfigError(TestCase):
@@ -595,7 +616,9 @@ class RunCommandTaskForTesting(RunCommandTask[BaseTaskData]):
 
 
 class RunCommandTaskTests(
-    TestHelpersMixin, TaskHelperMixin[RunCommandTaskForTesting], TestCase
+    TestHelpersMixin,
+    ExternalTaskHelperMixin[RunCommandTaskForTesting],
+    TestCase,
 ):
     """Tests for RunCommandTask methods in isolation."""
 

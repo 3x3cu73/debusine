@@ -28,7 +28,7 @@ from debusine.tasks import TaskConfigError
 from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.sbuild import Sbuild, SbuildBuildComponent
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
@@ -44,7 +44,9 @@ class SbuildTaskDataTests(TestCase):
                         self.assertEqual(str(el), el.value)
 
 
-class SbuildTaskTests(TestHelpersMixin, TaskHelperMixin[Sbuild], TestCase):
+class SbuildTaskTests(
+    TestHelpersMixin, ExternalTaskHelperMixin[Sbuild], TestCase
+):
     """Test the SbuildTask class."""
 
     SAMPLE_TASK_DATA = {

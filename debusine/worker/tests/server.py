@@ -11,7 +11,7 @@
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
@@ -49,7 +49,7 @@ class ServerConfig:
         INVALID_WORK_REQUEST = auto()  # missing mandatory fields
         INVALID_JSON = auto()  # server did not return valid JSON
 
-    get_next_for_worker: GetNextForWorkerResponse = (
+    get_next_for_worker: Union[GetNextForWorkerResponse, web.Response] = (
         GetNextForWorkerResponse.VALID_WORK_REQUEST
     )
 
@@ -218,7 +218,10 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 ),
             }
 
-            return responses[self.server_config.get_next_for_worker]()
+            if isinstance(self.server_config.get_next_for_worker, web.Response):
+                return self.server_config.get_next_for_worker
+            else:
+                return responses[self.server_config.get_next_for_worker]()
 
         async def collect_request_information(request):
             """Save the request to be tested."""

@@ -21,6 +21,7 @@ from typing import cast
 
 from debusine.tasks._task import (
     BackendType,
+    BaseExternalTask,
     BaseTask,
     BaseTaskData,
     BaseTaskDataModel,
@@ -51,10 +52,11 @@ __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 
 __all__ = [
     "BackendType",
+    "BaseExternalTask",
+    "BaseTask",
     "BaseTaskData",
     "BaseTaskDataModel",
     "BaseTaskDataWithExecutor",
-    "BaseTask",
     "BaseTaskWithExecutor",
     "RunCommandTask",
     "TaskConfigError",

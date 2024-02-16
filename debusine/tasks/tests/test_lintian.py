@@ -41,7 +41,7 @@ from debusine.tasks.lintian import (
     LintianVersionParseError,
     PackageType,
 )
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
@@ -69,7 +69,9 @@ class LintianDataTests(TestCase):
             LintianInput(binary_artifacts_ids=[])
 
 
-class LintianTests(TestHelpersMixin, TaskHelperMixin[Lintian], TestCase):
+class LintianTests(
+    TestHelpersMixin, ExternalTaskHelperMixin[Lintian], TestCase
+):
     """Tests for Lintian."""
 
     SAMPLE_TASK_DATA = {

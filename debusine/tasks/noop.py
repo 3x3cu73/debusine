@@ -9,7 +9,7 @@
 
 """no operation task. Waits and returns. Used in the integration tests."""
 
-from debusine.tasks import BaseTask, BaseTaskData
+from debusine.tasks import BaseExternalTask, BaseTaskData
 
 
 class NoopData(BaseTaskData):
@@ -18,7 +18,7 @@ class NoopData(BaseTaskData):
     result: bool
 
 
-class Noop(BaseTask[NoopData]):
+class Noop(BaseExternalTask[NoopData]):
     """
     Task that returns a boolean (execute() depending on the result field).
 
