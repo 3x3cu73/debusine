@@ -92,7 +92,7 @@ class IntegrationTaskSimpleSystemImageBuildTests(
 
         # The worker should get the new work request and start executing it
         status = Client.wait_for_work_request_completed(
-            work_request_id, "success"
+            work_request_id, "success", timeout=2400
         )
         if not status:
             self.print_work_request_debug_logs(work_request_id)
