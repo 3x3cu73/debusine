@@ -25,7 +25,6 @@ Build-Depends:
  python3-djangorestframework,
  python3-doc,
  python3-fasteners,
- python3-jsonschema,
  python3-jwcrypto,
  python3-psutil,
  python3-psycopg2,
