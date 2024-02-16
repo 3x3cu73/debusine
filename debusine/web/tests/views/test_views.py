@@ -1020,7 +1020,6 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
 
         return (
             "<tr>"
-            f"<td>{_html_collapse_token(token.hash)}</td>"
             f"<td>{_html_check_icon(token.enabled)}</td>"
             f"<td>{_date_format(token.created_at)}</td>"
             f"<td>{token.comment}</td>"
@@ -1035,8 +1034,8 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
 
         Assert tokens are ordered by created_at.
         """
-        token1 = Token.objects.create(user=self.user)
-        token2 = Token.objects.create(user=self.user)
+        token1 = Token.objects.create(user=self.user, comment="Token 1")
+        token2 = Token.objects.create(user=self.user, comment="Token 2")
 
         self.client.force_login(self.user)
         response = self.client.get(reverse("user:token-list"))
@@ -1048,8 +1047,8 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
 
         # token1 is displayed earlier than token2 (was created before)
         self.assertLess(
-            response.content.index(token1.hash.encode("utf-8")),
-            response.content.index(token2.hash.encode("utf-8")),
+            response.content.index(token1.comment.encode("utf-8")),
+            response.content.index(token2.comment.encode("utf-8")),
         )
 
         # Make token1 to be created_at after token2 created_at
@@ -1060,8 +1059,8 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
 
         # Tokens appear in the opposite order than before
         self.assertGreater(
-            response.content.index(token1.hash.encode("utf-8")),
-            response.content.index(token2.hash.encode("utf-8")),
+            response.content.index(token1.comment.encode("utf-8")),
+            response.content.index(token2.comment.encode("utf-8")),
         )
 
     def test_no_logged(self):
@@ -1254,7 +1253,6 @@ class UserTokenDeleteViewTests(TestCase):
 
         expected_contents = (
             "<ul>"
-            f"<li>Token hash: {_html_collapse_token(self.token.hash)}</li>"
             f"<li>Comment: {self.token.comment}</li>"
             f"<li>Enabled: {_html_check_icon(self.token.enabled)}</li>"
             f"<li>Created at: {_date_format(self.token.created_at)}</li>"
