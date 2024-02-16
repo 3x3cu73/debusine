@@ -1392,7 +1392,7 @@ class NotificationChannelTests(TestCase):
     def setUp(self):
         """Set up test."""
         self.email_data = {
-            "from": "sender@debusine",
+            "from": "sender@debusine.example.org",
             "to": ["recipient@example.com"],
         }
 
