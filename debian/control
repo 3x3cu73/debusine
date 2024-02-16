@@ -24,6 +24,7 @@ Build-Depends:
  python3-django-channels,
  python3-djangorestframework,
  python3-doc,
+ python3-email-validator,
  python3-fasteners,
  python3-jwcrypto,
  python3-psutil,
