@@ -64,6 +64,7 @@ from debusine.tasks.executors import (
     InstanceInterface,
     executor,
 )
+from debusine.tasks.models import BaseTaskDataModel, NotificationDataEmail
 from debusine.utils import extract_generic_type_argument
 
 
@@ -99,26 +100,11 @@ class TaskConfigError(Exception):
         return self.args[0]
 
 
-class BaseTaskDataModel(pydantic.BaseModel):
-    """Stricter pydantic defaults for task data models."""
-
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = pydantic.Extra.forbid
-
-    def dict(self, **kwargs: Any) -> dict[str, Any]:
-        """Use aliases by default when serializing."""
-        kwargs.setdefault("by_alias", True)
-        return super().dict(**kwargs)
-
-
 class TaskNotification(BaseTaskDataModel):
     """on_failure structure for task notifications."""
 
     channel: str
-    data: dict[str, Any] = pydantic.Field(default_factory=dict)
+    data: Union[NotificationDataEmail, None] = None
 
 
 class TaskNotifications(BaseTaskDataModel):

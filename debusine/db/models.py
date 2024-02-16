@@ -40,9 +40,8 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
 
-import jsonschema
-
 from debusine.server import notifications
+from debusine.tasks.models import NotificationDataEmail
 from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
@@ -1025,25 +1024,7 @@ class NotificationChannel(models.Model):
     class Methods(models.TextChoices):
         EMAIL = "email", "Email"
 
-    data_jsonschemas = {
-        Methods.EMAIL: {
-            "type": "object",
-            "properties": {
-                "from": {"type": "string", "format": "email"},
-                "to": {
-                    "type": "array",
-                    "items": {"type": "string", "format": "email"},
-                },
-                "cc": {
-                    "type": "array",
-                    "items": {"type": "string", "format": "email"},
-                },
-                "subject": {"type": "string"},
-            },
-            "additionalProperties": False,
-            "required": ["from", "to"],
-        }
-    }
+    data_validators = {Methods.EMAIL: NotificationDataEmail}
 
     name = models.CharField(
         max_length=20,
@@ -1059,8 +1040,8 @@ class NotificationChannel(models.Model):
         :raise ValidationError: for invalid data.
         """
         try:
-            jsonschema.validate(self.data, self.data_jsonschemas[self.method])
-        except jsonschema.exceptions.ValidationError as exc:
+            self.data_validators[self.method](**self.data)
+        except (TypeError, ValueError) as exc:
             raise ValidationError(
                 f"NotificationChannel data is not valid: {exc}"
             )
