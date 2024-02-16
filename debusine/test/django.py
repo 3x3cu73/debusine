@@ -15,8 +15,6 @@ from typing import Any, Optional, cast
 from unittest import TestCase
 from unittest.util import safe_repr
 
-from asgiref.sync import async_to_sync
-
 from channels.layers import get_channel_layer
 
 from django.contrib.auth import get_user_model
@@ -279,22 +277,22 @@ class ChannelsHelpersMixin:
     Provides methods to setup a channel and assert messages or lack of messages.
     """
 
-    def create_channel(self, group_name) -> dict[str, Any]:
+    async def create_channel(self, group_name) -> dict[str, Any]:
         """
         Create a channel and add it to the group named ``group_name``.
 
         Return dict with layer and name.
         """
         channel_layer = get_channel_layer()
-        channel_name = async_to_sync(channel_layer.new_channel)()
-        async_to_sync(channel_layer.group_add)(group_name, channel_name)
+        channel_name = await channel_layer.new_channel()
+        await channel_layer.group_add(group_name, channel_name)
 
         return {"layer": channel_layer, "name": channel_name}
 
-    def assert_channel_nothing_received(self, channel: dict[str, Any]):
+    async def assert_channel_nothing_received(self, channel: dict[str, Any]):
         """Assert that nothing is received in channel."""
         try:
-            received = async_to_sync(asyncio.wait_for)(
+            received = await asyncio.wait_for(
                 channel["layer"].receive(channel["name"]), timeout=0.1
             )
         except asyncio.exceptions.TimeoutError:
@@ -304,15 +302,13 @@ class ChannelsHelpersMixin:
                 "Expected nothing. Received: '%s'" % safe_repr(received)
             )
 
-    def assert_channel_received(self, channel: dict[str, Any], data):
+    async def assert_channel_received(self, channel: dict[str, Any], data):
         """Assert that data is received in channel_layer, channel_name."""
         try:
-            cast(TestCase, self).assertEqual(
-                async_to_sync(asyncio.wait_for)(
-                    (channel["layer"].receive)(channel["name"]), timeout=0.1
-                ),
-                data,
+            received = await asyncio.wait_for(
+                channel["layer"].receive(channel["name"]), timeout=0.1
             )
+            cast(TestCase, self).assertEqual(received, data)
         except asyncio.exceptions.TimeoutError:
             cast(TestCase, self).fail(
                 "Expected '%s' received nothing" % safe_repr(data)

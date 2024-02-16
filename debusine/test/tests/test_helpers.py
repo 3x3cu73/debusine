@@ -14,8 +14,6 @@ import logging
 import os
 from configparser import ConfigParser
 
-from asgiref.sync import async_to_sync
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
@@ -43,64 +41,62 @@ from debusine.test.django import ChannelsHelpersMixin
 class TestChannelsHelpersMixinTests(ChannelsHelpersMixin, TestCase):
     """Tests for methods in ChannelsHelpersMixin."""
 
-    def setUp(self):
-        """Set up default channel to be used during the tests."""
-        self.channel_name = "generic-channel-for-testing"
-        self.channel = self.create_channel("generic-channel-for-testing")
+    # Default channel name to be used during the tests.
+    channel_name = "generic-channel-for-testing"
 
-    def test_create_channel(self):
+    async def test_create_channel(self):
         """Create channel return a dictionary with layer and name keys."""
-        channel = self.create_channel("channel-test")
+        channel = await self.create_channel("channel-test")
 
         self.assertEqual(channel.keys(), {"layer", "name"})
 
-    def test_assert_channel_received_raises_exception(self):
+    async def test_assert_channel_received_raises_exception(self):
         """assert_channel_received raise exception: nothing was received."""
+        channel = await self.create_channel(self.channel_name)
         with self.assertRaisesRegex(
             self.failureException,
             "^Expected '{'type': 'work_request'}' received nothing$",
         ):
-            self.assert_channel_received(self.channel, {"type": "work_request"})
+            await self.assert_channel_received(
+                channel, {"type": "work_request"}
+            )
 
-    def test_assert_channel_received_raise_wrong_data(self):
+    async def test_assert_channel_received_raise_wrong_data(self):
         """assert_channel_received raise exception: unexpected data received."""
+        channel = await self.create_channel(self.channel_name)
         message = {"type": "work_request.assigned"}
-        async_to_sync(self.channel["layer"].group_send)(
-            self.channel_name,
-            {"some other message": "values"},
+        await channel["layer"].group_send(
+            self.channel_name, {"some other message": "values"}
         )
 
         with self.assertRaises(AssertionError):
-            self.assert_channel_received(self.channel, message)
+            await self.assert_channel_received(channel, message)
 
-    def test_assert_channel_received_do_not_raise(self):
+    async def test_assert_channel_received_do_not_raise(self):
         """assert_channel_received does not raise an exception."""
+        channel = await self.create_channel(self.channel_name)
         message = {"type": "work_request.assigned"}
-        async_to_sync(self.channel["layer"].group_send)(
-            self.channel_name,
-            message,
-        )
+        await channel["layer"].group_send(self.channel_name, message)
 
-        self.assert_channel_received(self.channel, message)
+        await self.assert_channel_received(channel, message)
 
-    def test_assert_channel_nothing_received_do_not_raise(self):
+    async def test_assert_channel_nothing_received_do_not_raise(self):
         """assert_channel_nothing_received does not raise an exception."""
-        self.assert_channel_nothing_received(self.channel)
+        channel = await self.create_channel(self.channel_name)
+        await self.assert_channel_nothing_received(channel)
 
-    def test_assert_channel_nothing_receive_raise(self):
+    async def test_assert_channel_nothing_receive_raise(self):
         """assert_channel_nothing_received raise exception: data is received."""
+        channel = await self.create_channel(self.channel_name)
         message = {"type": "work_request.assigned"}
 
-        async_to_sync(self.channel["layer"].group_send)(
-            self.channel_name,
-            message,
-        )
+        await channel["layer"].group_send(self.channel_name, message)
 
         with self.assertRaisesRegex(
             self.failureException,
             "^Expected nothing. Received: '{'type': 'work_request.assigned'}'$",
         ):
-            self.assert_channel_nothing_received(self.channel)
+            await self.assert_channel_nothing_received(channel)
 
 
 class TestHelpersMixinTests(TestHelpersMixin, TestCase):

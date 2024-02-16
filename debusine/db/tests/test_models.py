@@ -15,6 +15,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional, cast
 
+from asgiref.sync import sync_to_async
+
 import django.db.utils
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -98,17 +100,19 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
         self.assertTrue(token.enabled)
 
-    def test_disable(self):
+    async def test_disable(self):
         """disable() disables the token."""
-        token = Token.objects.create(enabled=True)
-        Worker.objects.create(token=token, registered_at=timezone.now())
+        token = await sync_to_async(Token.objects.create)(enabled=True)
+        await sync_to_async(Worker.objects.create)(
+            token=token, registered_at=timezone.now()
+        )
 
-        channel = self.create_channel(token.key)
+        channel = await self.create_channel(token.key)
 
-        token.disable()
+        await sync_to_async(token.disable)()
 
-        self.assert_channel_received(channel, {"type": "worker.disabled"})
-        token.refresh_from_db()
+        await self.assert_channel_received(channel, {"type": "worker.disabled"})
+        await sync_to_async(token.refresh_from_db)()
 
         self.assertFalse(token.enabled)
 
@@ -704,31 +708,46 @@ class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
         self.assertLess(self.work_request.completed_at, timezone.now())
 
-    def test_assign_worker(self):
+    async def test_assign_worker(self):
         """Assign Worker to WorkRequest."""
-        worker = self.work_request.worker
 
-        self.work_request.worker = None
-        self.work_request.save()
+        def setup_work_request() -> Worker:
+            worker = self.work_request.worker
 
-        self.work_request.refresh_from_db()
+            self.work_request.worker = None
+            self.work_request.save()
 
-        # Initial status (no worker)
-        self.assertIsNone(self.work_request.worker)
-        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+            self.work_request.refresh_from_db()
 
-        channel = self.create_channel(worker.token.key)
+            # Initial status (no worker)
+            self.assertIsNone(self.work_request.worker)
+            self.assertEqual(
+                self.work_request.status, WorkRequest.Statuses.PENDING
+            )
+
+            return worker
+
+        worker = await sync_to_async(setup_work_request)()
+
+        channel = await self.create_channel(worker.token.key)
 
         # Assign the worker to the WorkRequest
-        self.work_request.assign_worker(worker)
+        await sync_to_async(self.work_request.assign_worker)(worker)
 
-        self.assert_channel_received(channel, {"type": "work_request.assigned"})
+        await self.assert_channel_received(
+            channel, {"type": "work_request.assigned"}
+        )
 
-        self.work_request.refresh_from_db()
+        def assert_final_status():
+            self.work_request.refresh_from_db()
 
-        # Assert final status
-        self.assertEqual(self.work_request.worker, worker)
-        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+            # Assert final status
+            self.assertEqual(self.work_request.worker, worker)
+            self.assertEqual(
+                self.work_request.status, WorkRequest.Statuses.PENDING
+            )
+
+        await sync_to_async(assert_final_status)()
 
     def test_duration(self):
         """duration() returns the correct duration."""
