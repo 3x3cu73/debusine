@@ -683,7 +683,12 @@ class DebianSystemTarballArtifact(LocalArtifact):
     def _validate_file_name_ends_in_tar_xz(
         cls, files: dict[str, Path]  # noqa: U100
     ) -> dict[str, Path]:
-        """Validate that the file is a .tar.xz."""
+        """Check if the artifact contains only one file and it is a .tar.xz."""
+        if not len(files) == 1:
+            raise ValueError(
+                "DebianSystemTarballArtifact does not contain exactly one file"
+            )
+
         if not (name := next(iter(files.keys()))).endswith(".tar.xz"):
             raise ValueError(f"Invalid file name: '{name}'. Expected .tar.xz")
 

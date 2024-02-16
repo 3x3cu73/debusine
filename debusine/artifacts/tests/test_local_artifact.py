@@ -1179,6 +1179,24 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
             files,
         )
 
+    def test_validate_file_name_ends_in_tar_xz_two_files_raise(self):
+        """validate_file_name_ends_in_tar_xz raise ValueError with two files."""
+        file1 = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        file2 = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        files = {file1.name: file1, file2.name: file2}
+
+        msg = "DebianSystemTarballArtifact does not contain exactly one file"
+        with self.assertRaisesRegex(ValueError, msg):
+            DebianSystemTarballArtifact._validate_file_name_ends_in_tar_xz(
+                files
+            )
+
     def test_validate_file_name_ends_in_tar_xz_not_valid_raise(self):
         """validate_file_name_ends_in_tar_xz raise ValueError."""
         file = self.create_temporary_file(
