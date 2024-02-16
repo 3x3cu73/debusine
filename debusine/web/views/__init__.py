@@ -18,7 +18,6 @@ from debusine.web.views.views import (  # noqa: F401
     LoginView,
     LogoutView,
     UserTokenCreateView,
-    UserTokenCreatedView,
     UserTokenDeleteView,
     UserTokenListView,
     UserTokenUpdateView,

@@ -27,7 +27,6 @@ from django.utils.http import http_date
 from django.views.generic import (
     CreateView,
     DeleteView,
-    DetailView,
     ListView,
     TemplateView,
     UpdateView,
@@ -61,7 +60,6 @@ from debusine.web.views.mixins import PaginationMixin
 if TYPE_CHECKING:
     CreateViewBase = CreateView
     DeleteViewBase = DeleteView
-    DetailViewBase = DetailView
     ListViewBase = ListView
     UpdateViewBase = UpdateView
 else:
@@ -74,10 +72,6 @@ else:
         def __class_getitem__(*args):
             return DeleteView
 
-    class _DetailViewBase:
-        def __class_getitem__(*args):
-            return DetailView
-
     class _ListViewBase:
         def __class_getitem__(*args):
             return ListView
@@ -88,7 +82,6 @@ else:
 
     CreateViewBase = _CreateViewBase
     DeleteViewBase = _DeleteViewBase
-    DetailViewBase = _DetailViewBase
     ListViewBase = _ListViewBase
     UpdateViewBase = _UpdateViewBase
 
@@ -504,17 +497,6 @@ class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
         return Token.objects.filter(user=self.request.user).order_by(
             'created_at'
         )
-
-
-class UserTokenCreatedView(ValidatePermissionsMixin, DetailViewBase[Token]):
-    """New token view for the user."""
-
-    model = Token
-    template_name = "web/user_token-created.html"
-    context_object_name = "token"
-
-    permission_denied_message = "You need to be authenticated to show a token"
-    permission_classes = [IsUserAuthenticated]
 
 
 class UserTokenCreateView(
