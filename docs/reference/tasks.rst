@@ -175,7 +175,7 @@ The following additional keys are supported:
   * ``format`` (required): desired format for the disk image. Supported values are ``raw``
     and ``qcow2``.
 
-  * ``filename`` (optional): filename of the generated disk image
+  * ``filename`` (optional): base of the generated disk image filename.
 
   * ``kernel_package`` (optional): name of the kernel package to install,
     default value is architecture specific.
