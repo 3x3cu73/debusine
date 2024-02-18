@@ -295,6 +295,18 @@ class SimpleSystemImageBuildTests(
                     "description": "Set hostname",
                 },
                 {
+                    "action": "overlay",
+                    "source": "overlays/incus-agent",
+                    "description": "Install incus-agent-setup",
+                },
+                {
+                    "action": "run",
+                    "description": "Make incus-agent-setup executable",
+                    "command": (
+                        "chmod 755 ${ROOTDIR}/lib/systemd/incus-agent-setup"
+                    ),
+                },
+                {
                     "action": "apt",
                     "description": "Install required packages",
                     "packages": ["init", "systemd-resolved", "systemd-boot"],
@@ -357,7 +369,7 @@ class SimpleSystemImageBuildTests(
         }
 
         self.assertEqual(recipe, expected)
-        self.assertTrue((download_dir / "overlays").exists())
+        self.assertTrue((download_dir / "overlays" / "incus-agent").exists())
 
     def test_configure_for_execution_variant(self):
         """Test configure_for_execution() change variant."""
@@ -458,6 +470,18 @@ class SimpleSystemImageBuildTests(
                     "description": "Set hostname",
                 },
                 {
+                    "action": "overlay",
+                    "source": "overlays/incus-agent",
+                    "description": "Install incus-agent-setup",
+                },
+                {
+                    "action": "run",
+                    "description": "Make incus-agent-setup executable",
+                    "command": (
+                        "chmod 755 ${ROOTDIR}/lib/systemd/incus-agent-setup"
+                    ),
+                },
+                {
                     "action": "apt",
                     "description": "Install required packages",
                     "packages": ["init"],
@@ -547,6 +571,7 @@ class SimpleSystemImageBuildTests(
         }
 
         self.assertEqual(recipe, expected)
+        self.assertTrue((download_dir / "overlays" / "incus-agent").exists())
         self.assertTrue((download_dir / "overlays" / "systemd-boot").exists())
 
     def test_copy_resource_tree_file(self):

@@ -233,6 +233,18 @@ class SimpleSystemImageBuild(SystemImageBuild):
                         "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
                     ),
                 },
+                {
+                    "action": "overlay",
+                    "source": "overlays/incus-agent",
+                    "description": "Install incus-agent-setup",
+                },
+                {
+                    "action": "run",
+                    "description": "Make incus-agent-setup executable",
+                    "command": (
+                        "chmod 755 ${ROOTDIR}/lib/systemd/incus-agent-setup"
+                    ),
+                },
             ]
         )
 
