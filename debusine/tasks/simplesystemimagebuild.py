@@ -318,14 +318,6 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 },
                 {
                     "action": "run",
-                    "description": "Clean up apt sources.list",
-                    "command": (
-                        "find ${ROOTDIR}/etc/apt/sources.list.d -type f -delete"
-                        "; rm -f ${ROOTDIR}/etc/apt/sources.list"
-                    ),
-                },
-                {
-                    "action": "run",
                     "description": "Get os-release",
                     "command": "cat ${ROOTDIR}/etc/os-release",
                 },

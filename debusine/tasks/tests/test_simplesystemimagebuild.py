@@ -332,14 +332,6 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "run",
-                    "command": (
-                        "find ${ROOTDIR}/etc/apt/sources.list.d -type f "
-                        "-delete; rm -f ${ROOTDIR}/etc/apt/sources.list"
-                    ),
-                    "description": "Clean up apt sources.list",
-                },
-                {
-                    "action": "run",
                     "command": "cat ${ROOTDIR}/etc/os-release",
                     "description": "Get os-release",
                 },
@@ -520,14 +512,6 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "run",
-                    "command": (
-                        "find ${ROOTDIR}/etc/apt/sources.list.d -type f "
-                        "-delete; rm -f ${ROOTDIR}/etc/apt/sources.list"
-                    ),
-                    "description": "Clean up apt sources.list",
-                },
-                {
-                    "action": "run",
                     "command": "cat ${ROOTDIR}/etc/os-release",
                     "description": "Get os-release",
                 },
@@ -645,7 +629,6 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 2024/01/18 10:15:44 Debootstrap | I: Retrieving InRelease
 2024/01/18 10:16:56 apt | Building dependency tree...
 2024/01/18 10:16:56 apt | Reading state information...
-2024/01/18 10:16:56 ==== Clean up apt sources.list ====
 2024/01/18 10:16:56 ==== Get os-release ====
 2024/01/18 10:16:56 cat ${ROOTDIR}/etc/os-release | NAME="Debian GNU/Linux"
 2024/01/18 10:16:56 cat ${ROOTDIR}/etc/os-release | VERSION_ID="12"
