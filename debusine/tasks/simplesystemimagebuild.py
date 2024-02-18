@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """SimpleSystemImageBuild Task, extending the SystemImageBuild ontology."""
+import importlib.resources
 import re
 import subprocess
 from pathlib import Path
@@ -22,6 +23,12 @@ from debusine.tasks.systemimagebuild import (
     DiskImageFormat,
     SystemImageBuild,
 )
+
+try:
+    from importlib.resources.abc import Traversable
+except ImportError:
+    # Python < 3.12
+    from importlib.abc import Traversable
 
 
 class SimpleSystemImageBuild(SystemImageBuild):
@@ -258,6 +265,14 @@ class SimpleSystemImageBuild(SystemImageBuild):
                     },
                     {
                         "action": "run",
+                        "description": "Make systemd-boot .d files executable",
+                        "command": (
+                            "chmod 755 "
+                            "${ROOTDIR}/etc/kernel/*/zz-update-systemd-boot"
+                        ),
+                    },
+                    {
+                        "action": "run",
                         "description": "Create loader entries directory",
                         "command": "mkdir -p ${ROOTDIR}/efi/$(cat "
                         "${ROOTDIR}/etc/machine-id)",
@@ -377,10 +392,44 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 }
             )
 
+        overlays = [
+            action["source"].split("/", 1)[1]
+            for action in recipe["actions"]
+            if action["action"] == "overlay"
+        ]
+        self.write_overlays(download_dir / "overlays", overlays)
+
         with open(self._debos_recipe, "w") as rf:
             yaml.safe_dump(recipe, rf)
 
         return True
+
+    def write_overlays(self, destination: Path, overlays: list[str]):
+        """Copy all named overlays into destination."""
+        destination.mkdir(exist_ok=True)
+        for overlay in overlays:
+            self.copy_resource_tree(
+                importlib.resources.files(__package__)
+                .joinpath("data")
+                .joinpath("overlays")
+                .joinpath(overlay),
+                destination / overlay,
+            )
+
+    def copy_resource_tree(self, src: Traversable, dest: Path) -> None:
+        """
+        Recursive copy a Traversible into a directory.
+
+        Assumes files are tiny.
+        Can be replaced with importlib.resources.as_file() in Python >= 3.12.
+        """
+        if src.is_file():
+            with dest.open("wb") as f:
+                f.write(src.read_bytes())
+        else:
+            dest.mkdir(exist_ok=True)
+            for member in src.iterdir():
+                self.copy_resource_tree(member, dest / member.name)
 
     def upload_artifacts(self, execute_dir: Path, *, execution_success: bool):
         """Upload generated artifacts."""

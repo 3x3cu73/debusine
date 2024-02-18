@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for SimpleSystemImageBuild class."""
+import importlib.resources
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
@@ -356,6 +357,7 @@ class SimpleSystemImageBuildTests(
         }
 
         self.assertEqual(recipe, expected)
+        self.assertTrue((download_dir / "overlays").exists())
 
     def test_configure_for_execution_variant(self):
         """Test configure_for_execution() change variant."""
@@ -463,6 +465,14 @@ class SimpleSystemImageBuildTests(
                 {"action": "overlay", "source": "overlays/systemd-boot"},
                 {
                     "action": "run",
+                    "description": "Make systemd-boot .d files executable",
+                    "command": (
+                        "chmod 755 "
+                        "${ROOTDIR}/etc/kernel/*/zz-update-systemd-boot"
+                    ),
+                },
+                {
+                    "action": "run",
                     "command": (
                         "mkdir -p ${ROOTDIR}/efi/$(cat "
                         "${ROOTDIR}/etc/machine-id)"
@@ -537,6 +547,67 @@ class SimpleSystemImageBuildTests(
         }
 
         self.assertEqual(recipe, expected)
+        self.assertTrue((download_dir / "overlays" / "systemd-boot").exists())
+
+    def test_copy_resource_tree_file(self):
+        """copy_resource_tree will copy a single file."""
+        dest_dir = self.create_temporary_directory()
+        dest_file = dest_dir / "file"
+        self.task.copy_resource_tree(
+            importlib.resources.files("debusine.tasks")
+            .joinpath("data")
+            .joinpath("overlays")
+            .joinpath("systemd-boot")
+            .joinpath("etc/kernel/postrm.d/zz-update-systemd-boot"),
+            dest_file,
+        )
+        self.assertTrue(dest_file.exists())
+
+    def test_copy_resource_tree_directory(self):
+        """copy_resource_tree will copy a directory."""
+        dest_dir = self.create_temporary_directory()
+        self.task.copy_resource_tree(
+            importlib.resources.files("debusine.tasks")
+            .joinpath("data")
+            .joinpath("overlays")
+            .joinpath("systemd-boot")
+            .joinpath("etc/kernel/postrm.d"),
+            dest_dir,
+        )
+        self.assertTrue((dest_dir / "zz-update-systemd-boot").exists())
+
+    def test_copy_resource_tree_recursively(self):
+        """copy_resource_tree will copy a directory recursively."""
+        dest_dir = self.create_temporary_directory()
+        self.task.copy_resource_tree(
+            importlib.resources.files("debusine.tasks")
+            .joinpath("data")
+            .joinpath("overlays")
+            .joinpath("systemd-boot"),
+            dest_dir,
+        )
+        self.assertTrue(
+            (dest_dir / "etc/kernel/postrm.d/zz-update-systemd-boot").exists()
+        )
+        self.assertTrue(
+            (dest_dir / "etc/kernel/postinst.d/zz-update-systemd-boot").exists()
+        )
+
+    def test_write_overlays(self):
+        """write_overlays will write named overlays."""
+        work_dir = self.create_temporary_directory()
+        overlays = work_dir / "overlays"
+
+        self.task.write_overlays(overlays, ["systemd-boot"])
+        self.assertTrue(overlays.exists())
+        sd_boot = overlays / "systemd-boot"
+        self.assertTrue(sd_boot.exists())
+        self.assertTrue(
+            (sd_boot / "etc/kernel/postrm.d/zz-update-systemd-boot").exists()
+        )
+        self.assertTrue(
+            (sd_boot / "etc/kernel/postinst.d/zz-update-systemd-boot").exists()
+        )
 
     @responses.activate
     def test_configure_for_execution_keyring(self):
