@@ -19,8 +19,8 @@ from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.tasks.systembootstrap import SystemBootstrap
 from debusine.tasks.systemimagebuild import (
+    DiskImageFormat,
     SystemImageBuild,
-    _OUTPUT_SYSTEM_FILE,
 )
 
 
@@ -79,6 +79,10 @@ class SimpleSystemImageBuild(SystemImageBuild):
         super().__init__(task_data)
 
         self._debos_recipe: Optional[Path] = None
+        if self.data.disk_image.format == DiskImageFormat.QCOW2:
+            self.filename = f"{self.data.disk_image.filename}.qcow2"
+        else:
+            self.filename = f"{self.data.disk_image.filename}.tar.xz"
 
     @classmethod
     def analyze_worker(cls):
@@ -158,7 +162,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 keyring_directory=download_dir,
             )
 
-        self.image_name = self.data.disk_image.filename
+        self.image_name = f"{self.data.disk_image.filename}.img"
 
         efi_size_mb = 256
         image_size = (
@@ -169,7 +173,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
             [
                 {
                     "action": "image-partition",
-                    "imagename": "root.img",
+                    "imagename": self.image_name,
                     "imagesize": f"{image_size}G",
                     "partitiontype": "gpt",
                     "mountpoints": [
@@ -354,17 +358,30 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 script["command"] = str(customization_script)
                 script["chroot"] = True  # type: ignore
 
-        recipe["actions"].append(
-            {
-                "action": "run",
-                "description": "tar image",
-                "postprocess": True,
-                "command": (
-                    f"tar --create --auto-compress --file {self.image_name} "
-                    "root.img"
-                ),
-            }
-        )
+        if self.data.disk_image.format == DiskImageFormat.QCOW2:
+            recipe["actions"].append(
+                {
+                    "action": "run",
+                    "description": "Convert image to qcow2",
+                    "postprocess": True,
+                    "command": (
+                        f"qemu-img convert -O qcow2 "
+                        f"{self.image_name} {self.filename}"
+                    ),
+                }
+            )
+        else:
+            recipe["actions"].append(
+                {
+                    "action": "run",
+                    "description": "tar image",
+                    "postprocess": True,
+                    "command": (
+                        f"tar --create --auto-compress --file {self.filename} "
+                        f"{self.image_name}"
+                    ),
+                }
+            )
 
         with open(self._debos_recipe, "w") as rf:
             yaml.safe_dump(recipe, rf)
@@ -391,7 +408,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
             )
         )
 
-        system_file = execute_dir / _OUTPUT_SYSTEM_FILE
+        system_file = execute_dir / self.filename
         artifact = DebianSystemImageArtifact.create(system_file)
 
         artifact.data.update(
@@ -407,7 +424,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 # or "mirrors" and list all of them?
                 # Or we could duplicate all the bootstrap_repositories...
                 "mirror": self.data.bootstrap_repositories[0].mirror,
-                "image_format": "raw",
+                "image_format": self.data.disk_image.format,
                 "filesystem": self.data.disk_image.partitions[0].filesystem,
                 "size": (self.data.disk_image.partitions[0].size * 10**9),
                 "boot_mechanism": "efi",

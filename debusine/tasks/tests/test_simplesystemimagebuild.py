@@ -18,10 +18,7 @@ import yaml
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.tasks.enums import WorkerType
-from debusine.tasks.simplesystemimagebuild import (
-    SimpleSystemImageBuild,
-    _OUTPUT_SYSTEM_FILE,
-)
+from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 from debusine.tasks.systembootstrap import (
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryType,
@@ -110,7 +107,7 @@ class SimpleSystemImageBuildTests(
                 'disk_image': {
                     'format': DiskImageFormat.RAW,
                     'bootloader': None,
-                    'filename': 'image.tar.xz',
+                    'filename': 'image',
                     'kernel_package': None,
                     'partitions': [
                         {'size': 2, 'filesystem': 'ext4', 'mountpoint': 'none'}
@@ -252,7 +249,7 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "image-partition",
-                    "imagename": "root.img",
+                    "imagename": "image.img",
                     "imagesize": "2.2560000000000002G",
                     "mountpoints": [
                         {"mountpoint": "/", "partition": "root"},
@@ -355,7 +352,7 @@ class SimpleSystemImageBuildTests(
                     "action": "run",
                     "command": (
                         "tar --create --auto-compress --file "
-                        "image.tar.xz root.img"
+                        "image.tar.xz image.img"
                     ),
                     "description": "tar image",
                     "postprocess": True,
@@ -385,10 +382,10 @@ class SimpleSystemImageBuildTests(
                 },
             ],
             "disk_image": {
-                "format": "raw",
-                "filename": "debian.tar.xz",
+                "format": "qcow2",
+                "filename": "debian",
                 "kernel_package": "linux-image-armmp",
-                "bootloader": "test-bootloader",
+                "bootloader": None,
                 "partitions": [
                     {
                         "size": 2,
@@ -420,7 +417,7 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "image-partition",
-                    "imagename": "root.img",
+                    "imagename": "debian.img",
                     "imagesize": "2.2560000000000002G",
                     "mountpoints": [
                         {"mountpoint": "/", "partition": "root"},
@@ -542,10 +539,9 @@ class SimpleSystemImageBuildTests(
                 {
                     "action": "run",
                     "command": (
-                        "tar --create --auto-compress --file "
-                        "debian.tar.xz root.img"
+                        "qemu-img convert -O qcow2 debian.img debian.qcow2"
                     ),
-                    "description": "tar image",
+                    "description": "Convert image to qcow2",
                     "postprocess": True,
                 },
             ],
@@ -666,7 +662,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 """
         )
 
-        system_image = directory / _OUTPUT_SYSTEM_FILE
+        system_image = directory / self.task.filename
         system_image.write_bytes(b"Generated image")
 
         # Debusine.upload_artifact is mocked to verify the call only

@@ -29,6 +29,7 @@ from debusine.artifacts import (
 )
 from debusine.artifacts.local_artifact import (
     AutopkgtestArtifact,
+    DebianSystemImageArtifact,
     DebianSystemTarballArtifact,
     deb822dict_to_dict,
 )
@@ -1179,6 +1180,24 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
             files,
         )
 
+    def test_validate_file_name_ends_in_tar_xz_two_files_raise(self):
+        """validate_file_name_ends_in_tar_xz raise ValueError with two files."""
+        file1 = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        file2 = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        files = {file1.name: file1, file2.name: file2}
+
+        msg = "DebianSystemTarballArtifact does not contain exactly one file"
+        with self.assertRaisesRegex(ValueError, msg):
+            DebianSystemTarballArtifact._validate_file_name_ends_in_tar_xz(
+                files
+            )
+
     def test_validate_file_name_ends_in_tar_xz_not_valid_raise(self):
         """validate_file_name_ends_in_tar_xz raise ValueError."""
         file = self.create_temporary_file(
@@ -1239,3 +1258,83 @@ class BlhcArtifactTests(TestHelpersMixin, TestCase):
         json.dumps(
             artifact.serialize_for_create_artifact(workspace="some-workspace")
         )
+
+
+class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for DebianSystemImageArtifactTests."""
+
+    def test_create_tar_xz(self):
+        """Test _create() with .tar.xz."""
+        system_tar_xz = self.create_temporary_file(
+            suffix=".tar.xz", contents=b"some-file-contents"
+        )
+
+        artifact = DebianSystemImageArtifact.create(system_tar_xz)
+
+        self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
+        self.assertEqual(artifact.data["filename"], system_tar_xz.name)
+
+    def test_create_qcow2(self):
+        """Test _create() with .qcow2."""
+        system_qcow2 = self.create_temporary_file(
+            suffix=".qcow2", contents=b"some-file-contents"
+        )
+
+        artifact = DebianSystemImageArtifact.create(system_qcow2)
+
+        self.assertEqual(artifact.files, {system_qcow2.name: system_qcow2})
+        self.assertEqual(artifact.data["filename"], system_qcow2.name)
+
+    def test_validate_file_name_ending_tar_xz(self):
+        """validate_files is .tar.xz: return files."""
+        system_tar_xz = self.create_temporary_file(
+            suffix=".tar.xz", contents=b"some-file-contents"
+        )
+
+        files = {system_tar_xz.name: system_tar_xz}
+
+        self.assertEqual(
+            DebianSystemImageArtifact._validate_files(files),
+            files,
+        )
+
+    def test_validate_file_name_ending_qcow2(self):
+        """validate_files is .qcow2: return files."""
+        system_qcow2 = self.create_temporary_file(
+            suffix=".qcow2", contents=b"some-file-contents"
+        )
+
+        files = {system_qcow2.name: system_qcow2}
+
+        self.assertEqual(
+            DebianSystemImageArtifact._validate_files(files),
+            files,
+        )
+
+    def test_validate_two_files(self):
+        """validate_files raise ValueError if not one file."""
+        file1 = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        file2 = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        files = {file1.name: file1, file2.name: file2}
+
+        msg = "DebianSystemImageArtifact does not contain exactly one file"
+        with self.assertRaisesRegex(ValueError, msg):
+            DebianSystemImageArtifact._validate_files(files)
+
+    def test_validate_file_name_ending_not_valid_raise(self):
+        """validate_files raise ValueError with other file ending."""
+        file = self.create_temporary_file(
+            suffix="temp", contents=b"some-file-contents"
+        )
+
+        files = {file.name: file}
+
+        msg = f"Invalid file name: '{file.name}'. Expected .tar.xz or qcow2"
+        with self.assertRaisesRegex(ValueError, msg):
+            DebianSystemImageArtifact._validate_files(files)

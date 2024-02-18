@@ -683,7 +683,12 @@ class DebianSystemTarballArtifact(LocalArtifact):
     def _validate_file_name_ends_in_tar_xz(
         cls, files: dict[str, Path]  # noqa: U100
     ) -> dict[str, Path]:
-        """Validate that the file is a .tar.xz."""
+        """Check if the artifact contains only one file and it is a .tar.xz."""
+        if not len(files) == 1:
+            raise ValueError(
+                "DebianSystemTarballArtifact does not contain exactly one file"
+            )
+
         if not (name := next(iter(files.keys()))).endswith(".tar.xz"):
             raise ValueError(f"Invalid file name: '{name}'. Expected .tar.xz")
 
@@ -705,7 +710,7 @@ class BlhcArtifact(LocalArtifact):
         return artifact
 
 
-class DebianSystemImageArtifact(DebianSystemTarballArtifact):
+class DebianSystemImageArtifact(LocalArtifact):
     """
     Contains a image.tar.xz file with a bootable Debian system.
 
@@ -722,3 +727,21 @@ class DebianSystemImageArtifact(DebianSystemTarballArtifact):
         artifact.add_local_file(image)
 
         return artifact
+
+    @pydantic.validator("files")
+    def _validate_files(
+        cls, files: dict[str, Path]  # noqa: U100
+    ) -> dict[str, Path]:
+        """Check if the artifact contains only one file and it's ending."""
+        if not len(files) == 1:
+            raise ValueError(
+                "DebianSystemImageArtifact does not contain exactly one file"
+            )
+
+        name = next(iter(files.keys()))
+        if not name.endswith(".tar.xz") and not name.endswith(".qcow2"):
+            raise ValueError(
+                f"Invalid file name: '{name}'. Expected .tar.xz or qcow2"
+            )
+
+        return files
