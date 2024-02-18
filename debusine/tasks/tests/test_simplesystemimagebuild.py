@@ -288,7 +288,9 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "run",
-                    "command": "echo debian > ${ROOTDIR}/etc/hostname",
+                    "command": (
+                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                    ),
                     "description": "Set hostname",
                 },
                 {
@@ -448,7 +450,9 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "run",
-                    "command": "echo debian > ${ROOTDIR}/etc/hostname",
+                    "command": (
+                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                    ),
                     "description": "Set hostname",
                 },
                 {

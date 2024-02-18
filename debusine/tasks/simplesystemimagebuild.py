@@ -222,7 +222,9 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 {
                     "action": "run",
                     "description": "Set hostname",
-                    "command": "echo debian > ${ROOTDIR}/etc/hostname",
+                    "command": (
+                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                    ),
                 },
             ]
         )
