@@ -27,11 +27,13 @@ from debusine.client.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.piuparts import Piuparts
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class PiupartsTaskTests(TestHelpersMixin, TaskHelperMixin[Piuparts], TestCase):
+class PiupartsTaskTests(
+    TestHelpersMixin, ExternalTaskHelperMixin[Piuparts], TestCase
+):
     """Test the Piuparts Task class."""
 
     SAMPLE_TASK_DATA = {

@@ -25,7 +25,7 @@ from debusine.tasks.mmdebstrap import (
     MmDebstrap,
     MmDebstrapBootstrapOptionsVariant,
 )
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
@@ -39,7 +39,9 @@ class MmDebstrapDataTests(TestCase):
                 self.assertEqual(str(el), el.value)
 
 
-class MmDebstrapTests(TestHelpersMixin, TaskHelperMixin[MmDebstrap], TestCase):
+class MmDebstrapTests(
+    TestHelpersMixin, ExternalTaskHelperMixin[MmDebstrap], TestCase
+):
     """Unit tests for MmDebstrap class."""
 
     SAMPLE_TASK_DATA = {

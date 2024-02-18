@@ -21,7 +21,7 @@ from debusine.client.models import (
 from debusine.tasks import TaskConfigError
 from debusine.tasks.blhc import Blhc, BlhcFlags, BlhcVersionParseError
 from debusine.tasks.enums import WorkerType
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
@@ -37,7 +37,7 @@ class BlhcDataTests(TestCase):
                         self.assertEqual(str(el), el.value)
 
 
-class BlhcTaskTests(TestHelpersMixin, TaskHelperMixin[Blhc], TestCase):
+class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
     """Test the Blhc Task class."""
 
     SAMPLE_TASK_DATA = {

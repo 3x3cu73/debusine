@@ -27,7 +27,7 @@ from debusine.tasks.systembootstrap import (
     SystemBootstrapRepositoryType,
 )
 from debusine.tasks.systemimagebuild import DiskImageFormat
-from debusine.tasks.tests.helper_mixin import TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
@@ -42,7 +42,7 @@ class SystemImageBuildDataTests(TestCase):
 
 
 class SimpleSystemImageBuildTests(
-    TestHelpersMixin, TaskHelperMixin[SimpleSystemImageBuild], TestCase
+    TestHelpersMixin, ExternalTaskHelperMixin[SimpleSystemImageBuild], TestCase
 ):
     """Unit tests for SimpleSystemImageBuild class."""
 
