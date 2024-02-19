@@ -6,16 +6,17 @@
 
 *.swp
 
-.tox
-.ropeproject
-.idea
-MANIFEST
+/.tox
+/.ropeproject
+/.idea
+/MANIFEST
 
-data/
+/data/
 
-debusine/project/settings/local.py
+/debusine/project/settings/local.py
 
-docs/_build/
+/docs/_build/
 
-coverage/
-venv/
+/coverage/
+/venv/
+/ve/
