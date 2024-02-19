@@ -108,6 +108,11 @@ class BaseTaskDataModel(pydantic.BaseModel):
         validate_assignment = True
         extra = pydantic.Extra.forbid
 
+    def dict(self, **kwargs: Any) -> dict[str, Any]:
+        """Use aliases by default when serializing."""
+        kwargs.setdefault("by_alias", True)
+        return super().dict(**kwargs)
+
 
 class TaskNotification(BaseTaskDataModel):
     """on_failure structure for task notifications."""
