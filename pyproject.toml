@@ -20,6 +20,9 @@ modules = [
     "integration-tests-task-mmdebstrap",
     "integration-tests-task-sbuild",
 ]
+exclude = [
+    '^debusine/project/settings/local\.py$',
+]
 # This is a workaround for django still missing typing information
 follow_imports = "silent"
 # Occasionally uncomment this to check what is actually being skipped
