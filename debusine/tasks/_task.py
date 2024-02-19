@@ -104,6 +104,8 @@ class TaskNotification(BaseTaskDataModel):
     """on_failure structure for task notifications."""
 
     channel: str
+    # Use Union instead of Optional to mark that this can hold multiple kinds
+    # of notification channel data
     data: Union[NotificationDataEmail, None] = None
 
 
