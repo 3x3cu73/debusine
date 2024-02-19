@@ -15,7 +15,9 @@ from typing import TYPE_CHECKING
 
 from asgiref.sync import async_to_sync
 
-from channels.layers import get_channel_layer
+from channels.layers import DEFAULT_CHANNEL_LAYER, channel_layers
+
+from channels_redis.core import RedisChannelLayer
 
 from django.core.mail import EmailMessage
 
@@ -27,14 +29,25 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+async def _group_send_and_close(key: str, message: dict) -> None:
+    """
+    Send a message to a group via a channel layer, then close pools if needed.
+
+    See https://github.com/django/channels_redis/issues/332.
+    """
+    channel_layer = channel_layers.make_backend(DEFAULT_CHANNEL_LAYER)
+    await channel_layer.group_send(key, message)
+    if isinstance(channel_layer, RedisChannelLayer):  # pragma: no cover
+        await channel_layer.close_pools()
+
+
 def notify_work_request_assigned(work_request: "WorkRequest"):  # noqa: F821
     """Send a channel message of type 'work_request_assigned'."""
-    if work_request.worker is None:
+    if work_request.worker is None or work_request.worker.token is None:
         return
 
-    async_to_sync(get_channel_layer().group_send)(
-        work_request.worker.token.key,
-        {"type": "work_request.assigned"},
+    async_to_sync(_group_send_and_close)(
+        work_request.worker.token.key, {"type": "work_request.assigned"}
     )
 
 
@@ -43,15 +56,13 @@ def notify_worker_token_disabled(token: "Token"):  # noqa: F821
     if not hasattr(token, "worker"):
         return
 
-    async_to_sync(get_channel_layer().group_send)(
-        token.key, {"type": "worker.disabled"}
-    )
+    async_to_sync(_group_send_and_close)(token.key, {"type": "worker.disabled"})
 
 
 def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
     """Notify to the interested parties that work_request is completed."""
     # Send to the channel_layer (Websockets) that the work request has completed
-    async_to_sync(get_channel_layer().group_send)(
+    async_to_sync(_group_send_and_close)(
         "work_request_completed",
         {
             "type": "work_request_completed",
