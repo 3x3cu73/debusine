@@ -127,15 +127,14 @@ def _send_work_request_completed_notification(
     if notification_channel.method != NotificationChannel.Methods.EMAIL:
         raise NotImplementedError()
 
-    email_data = {
-        **notification_channel.data,
-        **work_request_notification.data,
-    }
+    email_data = {**notification_channel.data}
+    if work_request_notification.data is not None:
+        email_data.update(work_request_notification.data)
 
-    subject = email_data.get(
-        "subject",
-        "WorkRequest $work_request_id completed in $work_request_result",
-    )
+    if (subject := email_data.get("subject")) is None:
+        subject = (
+            "WorkRequest $work_request_id completed in $work_request_result"
+        )
     subject = string.Template(subject).safe_substitute(
         work_request_id=work_request.id, work_request_result=work_request.result
     )

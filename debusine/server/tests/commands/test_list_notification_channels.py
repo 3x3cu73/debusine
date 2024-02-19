@@ -21,7 +21,7 @@ class ListNotificationChannelsTests(TestCase):
     def setUp(self):
         """Set up new notification channel for the test."""
         data = {
-            "from": "sender@debusine",
+            "from": "sender@debusine.example.org",
             "to": ["recipient@example.com"],
         }
         self.notification_channel = NotificationChannel.objects.create(

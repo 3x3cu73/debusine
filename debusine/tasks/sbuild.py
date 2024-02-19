@@ -87,9 +87,7 @@ class SbuildData(BaseTaskDataWithExecutor):
                 raise ValueError(
                     'The backend "schroot" requires "distribution" to be set'
                 )
-            if values.get("environment_id") is not None:  # pragma: no cover
-                # TODO: currently unreachable because jsonschema validation
-                # gets there first
+            if values.get("environment_id") is not None:
                 raise ValueError(
                     'The backend "schroot" requires "environment_id" to be '
                     'unset'

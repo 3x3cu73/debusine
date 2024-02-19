@@ -138,7 +138,7 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
             to = expected_to
 
         notification_channel_data = {
-            "from": "sender@debusine",
+            "from": "sender@debusine.example.org",
             "to": to,
         }
 
@@ -192,7 +192,7 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
         )
 
         notification_channel_data = {
-            "from": "sender@debusine",
+            "from": "sender@debusine.example.org",
             "to": to,
         }
 
@@ -287,7 +287,7 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
             name="deblts-email",
             method=NotificationChannel.Methods.EMAIL,
             data={
-                "from": "sender@debusine",
+                "from": "sender@debusine.example.org",
                 "to": ["rcpt@example.com"],
             },
         )
