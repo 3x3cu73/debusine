@@ -151,9 +151,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         # If there are WorkRequests running or pending: send to the worker
         # "work-request-available" message
-        if await database_sync_to_async(
-            WorkRequest.objects.running_or_pending_exists
-        )(self._worker):
+        if await database_sync_to_async(self._worker.is_busy)():
             await self._send_work_request_available()
 
     async def _send_work_request_available(self):

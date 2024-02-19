@@ -160,9 +160,9 @@ class WorkerManager(models.Manager["Worker"]):
         """
         Return workers that can be assigned a new work request.
 
-        The workers without any associated pending or running work request
-        don't have anything to run right now and are thus waiting for a work
-        request.
+        The workers with fewer associated pending or running work requests
+        than their concurrency level could take more work right now and are
+        thus waiting for a work request.
 
         Worker's token must be enabled.
         """
@@ -179,8 +179,8 @@ class WorkerManager(models.Manager["Worker"]):
             Worker.objects.filter(connected_at__isnull=False)
             .order_by('connected_at')
             .annotate(count_running=running_work_request_count)
-            .filter(count_running=0)
-            .filter(token__enabled=True)
+            .filter(count_running__lt=F("concurrency"))
+            .filter(Q(internal=True) | Q(token__enabled=True))
         )
 
         return workers
@@ -209,6 +209,16 @@ class WorkerManager(models.Manager["Worker"]):
                     )
             except IntegrityError:
                 counter += 1
+
+    @classmethod
+    def get_or_create_celery(cls) -> "Worker":
+        """Return a new Worker representing the Celery task queue."""
+        try:
+            return Worker.objects.get(name="celery", internal=True)
+        except Worker.DoesNotExist:
+            return Worker.objects.create(
+                name="celery", internal=True, registered_at=timezone.now()
+            )
 
     def get_worker_by_token_key_or_none(
         self, token_key: str
@@ -239,12 +249,27 @@ class Worker(models.Model):
     # This is the token used by the Worker to authenticate
     # Users have their own tokens - this is specific to a single worker.
     token = models.OneToOneField(
-        Token, on_delete=models.PROTECT, related_name="worker"
+        Token, null=True, on_delete=models.PROTECT, related_name="worker"
     )
     static_metadata = JSONField(default=dict, blank=True)
     dynamic_metadata = JSONField(default=dict, blank=True)
 
     dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
+
+    internal = models.BooleanField(default=False)
+    concurrency = models.PositiveIntegerField(
+        default=1,
+        help_text="Number of tasks this worker can run simultaneously",
+    )
+
+    class Meta:
+        constraints = [
+            # Non-internal workers must have a token.
+            CheckConstraint(
+                name="%(app_label)s_%(class)s_internal_or_token",
+                check=Q(internal=True) | Q(token__isnull=False),
+            )
+        ]
 
     def mark_disconnected(self) -> None:
         """Update and save relevant Worker fields after disconnecting."""
@@ -259,6 +284,18 @@ class Worker(models.Model):
     def connected(self) -> bool:
         """Return True if the Worker is connected."""
         return self.connected_at is not None
+
+    def is_busy(self) -> bool:
+        """
+        Return True if the Worker is busy with work requests.
+
+        A Worker is busy if it has as many running or pending work requests
+        as its concurrency level.
+        """
+        return (
+            WorkRequest.objects.running(worker=self)
+            | WorkRequest.objects.pending(worker=self)
+        ).count() >= self.concurrency
 
     def metadata(self) -> dict[str, Any]:
         """
@@ -326,12 +363,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             qs = qs.filter(worker=worker)
 
         return qs
-
-    def running_or_pending_exists(self, worker: Worker) -> bool:
-        """Return True if there are running or pending work requests."""
-        return (
-            self.running(worker=worker) | self.pending(worker=worker)
-        ).exists()
 
     def completed(self) -> QuerySet["WorkRequest"]:
         """Return a QuerySet of tasks in completed status."""
@@ -483,20 +514,20 @@ class WorkRequest(models.Model):
             )
             return False
 
-        work_request_running_for_worker = WorkRequest.objects.running(
+        work_requests_running_for_worker = WorkRequest.objects.running(
             worker=self.worker
-        ).first()
+        )
 
         # There is a possible race condition here.  This check (and other
         # checks in this class) currently help to avoid development mistakes
         # not database full integrity
-        if work_request_running_for_worker is not None:
+        if work_requests_running_for_worker.count() >= self.worker.concurrency:
             logger.debug(
                 "Cannot mark WorkRequest %s as running - the assigned worker "
-                "%s is running another WorkRequest %s",
+                "%s is running too many other WorkRequests: %s",
                 self.pk,
                 self.worker,
-                work_request_running_for_worker,
+                sorted(work_requests_running_for_worker),
             )
             return False
 

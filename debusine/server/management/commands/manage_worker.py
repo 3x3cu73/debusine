@@ -35,6 +35,10 @@ class Command(DebusineBaseCommand):
 
         if worker is None:
             raise CommandError('Worker not found', returncode=3)
+        if worker.internal:
+            raise CommandError(
+                'Cannot enable/disable internal worker', returncode=4
+            )
 
         action = options['action']
 

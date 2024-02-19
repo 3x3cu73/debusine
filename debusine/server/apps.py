@@ -42,4 +42,5 @@ class ServerConfig(AppConfig):
 
         if os.environ.get("DEBUSINE_WORKER_MANAGER", "0") != "0":
             for worker in Worker.objects.connected():
-                worker.mark_disconnected()
+                if not worker.internal:
+                    worker.mark_disconnected()

@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
+from debusine.db.models import Worker
 from debusine.server.apps import ServerConfig
 from debusine.test import TestHelpersMixin
 
@@ -41,7 +42,23 @@ class ServerConfigTests(TestHelpersMixin, TestCase):
         self.worker.refresh_from_db()
         self.assertFalse(self.worker.connected())
 
-    def test_ready_mark_workers_not_marked_as_disconnected(self):
+    def test_ready_internal_workers_not_marked_as_disconnected(self):
+        """
+        Test ready() method does not mark internal workers as disconnected.
+
+        These are instead marked as disconnected when the Celery worker
+        shuts down.
+        """
+        worker = Worker.objects.get_or_create_celery()
+        worker.mark_connected()
+
+        with patch.dict("os.environ", {"DEBUSINE_WORKER_MANAGER": "1"}):
+            self.server_config.ready()
+
+        worker.refresh_from_db()
+        self.assertTrue(worker.connected())
+
+    def test_ready_workers_not_marked_as_disconnected(self):
         """
         Test ready() method does not mark workers as disconnected.
 

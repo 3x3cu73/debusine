@@ -227,6 +227,48 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
+    def test_waiting_for_work_request_internal(self):
+        """
+        Test WorkerManager.waiting_for_work_request() with internal workers.
+
+        Internal workers have no tokens, so they require special handling.
+        """
+        worker = Worker.objects.get_or_create_celery()
+        worker.concurrency = 3
+        worker.save()
+
+        # WorkerManagement.waiting_for_work_request: returns no workers because
+        # the worker is not connected
+        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+
+        worker.mark_connected()
+
+        # Now the Worker is ready to have a task assigned
+        self.assertQuerysetEqual(
+            Worker.objects.waiting_for_work_request(), [worker]
+        )
+
+        # Assign two tasks to the worker; it can still accept more work
+        for _ in range(2):
+            work_request = self.create_work_request(worker=worker)
+            self.assertQuerysetEqual(
+                Worker.objects.waiting_for_work_request(), [worker]
+            )
+
+        # Assign a third task to the worker; it is now as busy as it allows
+        work_request = self.create_work_request(worker=worker)
+        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+
+        # The third task finished
+        work_request.status = WorkRequest.Statuses.COMPLETED
+        work_request.save()
+
+        # Although it is still running some tasks, the worker can accept
+        # more work again
+        self.assertQuerysetEqual(
+            Worker.objects.waiting_for_work_request(), [worker]
+        )
+
     def test_waiting_for_work_request_no_return_disabled_workers(self):
         """Test WorkerManager.waiting_for_work_request() no return disabled."""
         worker_enabled = Worker.objects.create_with_fqdn(
@@ -271,7 +313,19 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(worker.name, 'connected-worker-2')
         self.assertEqual(worker.token, token)
+        self.assertFalse(worker.internal)
         self.assertIsNotNone(worker.pk)
+
+    def test_get_or_create_celery(self):
+        """WorkerManager.get_or_create_celery returns an internal worker."""
+        worker = Worker.objects.get_or_create_celery()
+
+        self.assertEqual(worker.name, "celery")
+        self.assertIsNone(worker.token)
+        self.assertTrue(worker.internal)
+        self.assertIsNotNone(worker.pk)
+
+        self.assertEqual(Worker.objects.get_or_create_celery(), worker)
 
     def test_slugify_with_suffix_counter_1(self):
         """WorkerManager._generate_unique_name does not append '-1'."""
@@ -314,7 +368,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNone(Worker.objects.get_worker_or_none('does-not-exist'))
 
 
-class WorkerTests(TestCase):
+class WorkerTests(TestHelpersMixin, TestCase):
     """Tests for the Worker model."""
 
     @classmethod
@@ -354,6 +408,43 @@ class WorkerTests(TestCase):
         self.worker.connected_at = timezone.now()
 
         self.assertTrue(self.worker.connected())
+
+    def test_is_busy(self):
+        """Test is_busy method."""
+        worker = Worker.objects.create_with_fqdn(
+            "test", token=Token.objects.create()
+        )
+        self.assertFalse(worker.is_busy())
+
+        work_request = self.create_work_request(worker=worker)
+
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(worker.is_busy())
+
+        work_request.assign_worker(worker)
+
+        self.assertTrue(worker.is_busy())
+
+        work_request.mark_running()
+
+        self.assertTrue(worker.is_busy())
+
+        work_request.mark_aborted()
+
+        self.assertFalse(worker.is_busy())
+
+    def test_is_busy_concurrency(self):
+        """The is_busy method handles workers with concurrency > 1."""
+        worker = Worker.objects.get_or_create_celery()
+        worker.concurrency = 3
+        worker.save()
+        for _ in range(3):
+            self.assertFalse(worker.is_busy())
+            work_request = self.create_work_request(worker=worker)
+            work_request.assign_worker(worker)
+        self.assertTrue(worker.is_busy())
+        work_request.mark_aborted()
+        self.assertFalse(worker.is_busy())
 
     def test_metadata_no_conflict(self):
         """Test metadata method: return all the metadata."""
@@ -508,30 +599,6 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.create_work_request(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerysetEqual(WorkRequest.objects.running(), [work_request])
-
-    def test_running_or_pending_exists(self):
-        """Generic test for WorkRequestManager.running_or_pending_exists()."""
-        worker = Worker.objects.create_with_fqdn(
-            "test", token=Token.objects.create()
-        )
-        self.assertFalse(WorkRequest.objects.running_or_pending_exists(worker))
-
-        work_request = self.create_work_request(worker=worker)
-
-        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
-        self.assertTrue(WorkRequest.objects.running_or_pending_exists(worker))
-
-        work_request.assign_worker(worker)
-
-        self.assertTrue(WorkRequest.objects.running_or_pending_exists(worker))
-
-        work_request.mark_running()
-
-        self.assertTrue(WorkRequest.objects.running_or_pending_exists(worker))
-
-        work_request.mark_aborted()
-
-        self.assertFalse(WorkRequest.objects.running_or_pending_exists(worker))
 
     def test_completed(self):
         """WorkRequestManager.completed() returns completed WorkRequests."""
