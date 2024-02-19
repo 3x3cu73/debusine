@@ -24,7 +24,6 @@ from debusine.tasks.autopkgtest import (
     Autopkgtest,
     AutopkgtestData,
     AutopkgtestNeedsInternet,
-    AutopkgtestTimeout,
 )
 from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import UnshareExecutor
@@ -37,14 +36,9 @@ class AutopkgtestDataTests(TestCase):
 
     def test_enums_str(self):
         """Test enum stringification."""
-        for enum_cls in (
-            AutopkgtestNeedsInternet,
-            AutopkgtestTimeout,
-        ):
-            with self.subTest(enum_cls=enum_cls):
-                for el in enum_cls:
-                    with self.subTest(el=el):
-                        self.assertEqual(str(el), el.value)
+        for el in AutopkgtestNeedsInternet:
+            with self.subTest(el=el):
+                self.assertEqual(str(el), el.value)
 
     def test_validation(self):
         """Test AutopkgtestData validation."""
@@ -61,7 +55,10 @@ class AutopkgtestDataTests(TestCase):
 
         for field in ("global", "factor", "short", "install", "test", "copy"):
             with self.subTest(field=field):
-                error_msg = f"timeout value for '{field}' must be 0 or greater"
+                error_msg = (
+                    f"timeout -> {field}\n"
+                    f"  ensure this value is greater than or equal to 0"
+                )
                 with self.assertRaisesRegex(ValueError, error_msg):
                     AutopkgtestData(timeout={field: -1}, **common_kwargs)
 
@@ -629,6 +626,10 @@ class AutopkgtestTests(
 
         for key, value in timeout.items():
             self.assertIn(f"--timeout-{key}={value}", cmdline)
+        for key in ("global_", "short", "install", "test", "copy", "copy_"):
+            self.assertNotIn(
+                f"--timeout-{key}", [arg.split("=")[0] for arg in cmdline]
+            )
 
     def test_select_default_backend(self):
         """We select Autopkgtest.DEFAULT_BACKEND if backend is auto."""
