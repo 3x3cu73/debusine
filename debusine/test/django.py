@@ -170,14 +170,14 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         if create_files:
             file_store = FileStore.default().get_backend_object()
 
-            for path, data in files_contents.items():
+            for path, contents in files_contents.items():
                 if skip_add_files_in_store:
                     fileobj, _ = File.get_or_create(
-                        hash_digest=_calculate_hash_from_data(data),
-                        size=len(data),
+                        hash_digest=_calculate_hash_from_data(contents),
+                        size=len(contents),
                     )
                 else:
-                    fileobj = self.create_file_in_store(file_store, data)
+                    fileobj = self.create_file_in_store(file_store, contents)
 
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=fileobj
