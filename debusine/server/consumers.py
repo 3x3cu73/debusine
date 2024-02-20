@@ -320,12 +320,8 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         if completed_at_since is None:
             return
 
-        completed_at_since = DateTimeField().to_internal_value(
-            completed_at_since
-        )
-
         for work_request in await self._get_pending_work_requests(
-            completed_at_since
+            DateTimeField().to_internal_value(completed_at_since)
         ):
             await self._send_work_request_completed(
                 work_request.id,

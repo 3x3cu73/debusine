@@ -49,7 +49,7 @@ def tomorrow() -> datetime:
     return datetime.now(timezone.utc) + timedelta(days=1)
 
 
-def date_time_to_isoformat_rest_framework(value: datetime):
+def date_time_to_isoformat_rest_framework(value: datetime) -> str:
     """
     Django REST serialize datetime in a specific way.
 
@@ -58,11 +58,11 @@ def date_time_to_isoformat_rest_framework(value: datetime):
 
     See rest_framework/fields.py, DateTimeField.to_representation.
     """
-    value = value.isoformat()
-    if value.endswith("+00:00"):
-        value = value[:-6] + "Z"
+    value_str = value.isoformat()
+    if value_str.endswith("+00:00"):
+        value_str = value_str[:-6] + "Z"
 
-    return value
+    return value_str
 
 
 def create_artifact_response(**kwargs) -> ArtifactResponse:

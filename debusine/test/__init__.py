@@ -166,13 +166,13 @@ class _BaseTestHelpersMixin:
         :param directory: directory to create the temporary directory. If None,
           use the default for tempfile.TemporaryDirectory.
         """
-        directory = tempfile.TemporaryDirectory(
+        temp_dir = tempfile.TemporaryDirectory(
             prefix="debusine-tests-", dir=directory
         )
 
-        cast(TestCase, self).addCleanup(directory.cleanup)
+        cast(TestCase, self).addCleanup(temp_dir.cleanup)
 
-        return Path(directory.name)
+        return Path(temp_dir.name)
 
     @contextlib.contextmanager
     def assertRaisesSystemExit(self, exit_code):
