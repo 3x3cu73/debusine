@@ -107,7 +107,7 @@ unit-tests-bullseye:
     - apt-get -y install ./ci/deb/bullseye/*.deb
     - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
     - *unit-tests-shared-prepare
-    - su - debusine-test -c "make coverage"
+    - su - debusine-test -c "make coverage VERBOSE=1"
     - *unit-tests-shared-report
 
 unit-tests-trixie:
@@ -120,7 +120,7 @@ unit-tests-trixie:
     - apt-get -y install python3-django
     - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
     - *unit-tests-shared-prepare
-    - su - debusine-test -c "make coverage"
+    - su - debusine-test -c "make coverage VERBOSE=1"
     - *unit-tests-shared-report
   allow_failure: true
 
@@ -130,7 +130,7 @@ unit-tests:
   script:
     - *before-test
     - *unit-tests-shared-prepare
-    - su - debusine-test -c "make coverage"
+    - su - debusine-test -c "make coverage VERBOSE=1"
     - *unit-tests-shared-report
     - "(python3 -m coverage report -m | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
     - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
@@ -145,7 +145,7 @@ unit-tests-pip:
     - sed -i 's/psycopg2/&-binary/' setup.cfg
     - pip install -e .[server,tests] coverage
     - *unit-tests-shared-prepare
-    - su - debusine-test -c ". venv/bin/activate; make coverage"
+    - su - debusine-test -c ". venv/bin/activate; make coverage VERBOSE=1"
     - *unit-tests-shared-report
 
 autopkgtest:
