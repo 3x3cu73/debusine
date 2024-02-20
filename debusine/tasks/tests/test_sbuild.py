@@ -1604,9 +1604,9 @@ class SbuildTaskTests(
                     category=BinaryPackage._category,
                     files={package_file.name: package_file},
                     data={
-                        "srcpkg-name": dsc_data["Source"],
-                        "srcpkg-version": dsc_data["Version"],
-                        "deb-fields": {
+                        "srcpkg_name": dsc_data["Source"],
+                        "srcpkg_version": dsc_data["Version"],
+                        "deb_fields": {
                             "Package": "package",
                             "Version": "1.0",
                             "Architecture": "amd64",
@@ -1616,15 +1616,15 @@ class SbuildTaskTests(
                                 f"{dsc_data['Source']} ({dsc_data['Version']})"
                             ),
                         },
-                        "deb-control-files": ["control"],
+                        "deb_control_files": ["control"],
                     },
                 ),
                 BinaryPackages(
                     category=BinaryPackages._category,
                     files={package_file.name: package_file},
                     data={
-                        "srcpkg-name": dsc_data["Source"],
-                        "srcpkg-version": dsc_data["Version"],
+                        "srcpkg_name": dsc_data["Source"],
+                        "srcpkg_version": dsc_data["Version"],
                         "version": dsc_data["Version"],
                         "architecture": "amd64",
                         "packages": ["package"],

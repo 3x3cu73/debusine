@@ -388,7 +388,7 @@ class UploadTests(TestHelpersMixin, TestCase):
             deb.name: deb,
         }
         data = {
-            "changes-fields": changes,
+            "changes_fields": changes,
             "type": Upload._type,
         }
 
@@ -444,7 +444,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_debs_if_binary_requires_debs_for_binaries(self):
         """metadata_contains_debs_if_binary requires at least one .deb."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "amd64",
                 "Files": [{"name": "foo.dsc"}],
             }
@@ -459,7 +459,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_debs_if_binary_ignores_source_uploads(self):
         """metadata_contains_debs_if_binary ignores source uploads."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "source",
                 "Files": [{"name": "foo.dsc"}],
             }
@@ -471,7 +471,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     ):
         """metadata_contains_debs_if_binary finds debs in source uploads."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "source",
                 "Files": [{"name": "foo.deb"}],
             }
@@ -486,7 +486,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_debs_if_binary_accepts_debs(self):
         """metadata_contains_debs_if_binary will accept one .deb."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "amd64",
                 "Files": [{"name": "foo_amd64.deb"}],
             }
@@ -496,7 +496,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_debs_if_binary_accepts_debs_in_mixed(self):
         """metadata_contains_debs_if_binary will accept deb in mixed upload."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "amd64 source",
                 "Files": [{"name": "foo_amd64.deb"}],
             }
@@ -506,7 +506,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_dsc_if_source_requires_1_dsc_for_source(self):
         """metadata_contains_dsc_if_source requires 1 .dsc."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "source",
                 "Files": [{"name": "foo.deb"}],
             }
@@ -521,7 +521,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_dsc_if_source_rejects_2_dsc_for_source(self):
         """metadata_contains_dsc_if_source rejects 2 .dscs."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "source",
                 "Files": [{"name": "foo.dsc"}, {"name": "bar.dsc"}],
             }
@@ -536,7 +536,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_dsc_if_source_ignores_binary_uploads(self):
         """metadata_contains_dsc_if_source ignores binary uploads."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "amd64",
                 "Files": [{"name": "foo.deb"}],
             }
@@ -548,7 +548,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     ):
         """metadata_contains_dsc_if_source finds dsc in binary uploads."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "amd64",
                 "Files": [{"name": "foo.dsc"}],
             }
@@ -563,7 +563,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_dsc_if_source_accepts_1_dsc(self):
         """metadata_contains_dsc_if_source will accept one .dsc."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "source",
                 "Files": [{"name": "foo.dsc"}],
             }
@@ -573,7 +573,7 @@ class UploadTests(TestHelpersMixin, TestCase):
     def test_metadata_contains_dsc_if_source_accepts_dsc_in_mixed(self):
         """metadata_contains_dsc_if_source accepts source in mixed upload."""
         data = {
-            "changes-fields": {
+            "changes_fields": {
                 "Architecture": "amd64 source",
                 "Files": [{"name": "foo.dsc"}],
             }
@@ -706,9 +706,9 @@ class BinaryPackageTests(TestHelpersMixin, TestCase):
 
         expected = BinaryPackage(category=BinaryPackage._category)
         expected.data = {
-            "srcpkg-name": srcpkg_name,
-            "srcpkg-version": srcpkg_version,
-            "deb-fields": {
+            "srcpkg_name": srcpkg_name,
+            "srcpkg_version": srcpkg_version,
+            "deb_fields": {
                 "Package": "hello",
                 "Version": version,
                 "Architecture": architecture,
@@ -716,7 +716,7 @@ class BinaryPackageTests(TestHelpersMixin, TestCase):
                 "Description": "Example description",
                 "Source": f"{srcpkg_name} ({srcpkg_version})",
             },
-            "deb-control-files": ["control", "md5sums"],
+            "deb_control_files": ["control", "md5sums"],
         }
         expected.files = {file.name: file}
 
@@ -801,8 +801,8 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
 
         expected = BinaryPackages(category=BinaryPackages._category)
         expected.data = {
-            "srcpkg-name": srcpkg_name,
-            "srcpkg-version": srcpkg_version,
+            "srcpkg_name": srcpkg_name,
+            "srcpkg_version": srcpkg_version,
             "version": version,
             "architecture": architecture,
             "packages": ["hello-traditional", "hello-dbg"],
@@ -916,7 +916,7 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
             "name": name,
             "version": version,
             "type": "dpkg",
-            "dsc-fields": dsc_fields,
+            "dsc_fields": dsc_fields,
         }
 
         package = SourcePackage.create(

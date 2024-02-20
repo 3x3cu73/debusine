@@ -129,7 +129,7 @@ class IntegrationTaskSbuildTests(
             if artifact["category"] == "debian:binary-packages":
                 debian_binary_packages_artifacts += 1
 
-                self.assertEqual(artifact["data"]["srcpkg-name"], "hello")
+                self.assertEqual(artifact["data"]["srcpkg_name"], "hello")
                 self.assertEqual(
                     artifact["data"]["architecture"], self.architecture
                 )
@@ -147,10 +147,10 @@ class IntegrationTaskSbuildTests(
 
                 self.assertEqual(artifact["data"]["type"], "dpkg")
                 self.assertEqual(
-                    artifact["data"]["changes-fields"]["Source"], "hello"
+                    artifact["data"]["changes_fields"]["Source"], "hello"
                 )
 
-                version = artifact["data"]["changes-fields"]["Version"]
+                version = artifact["data"]["changes_fields"]["Version"]
                 self.assertCountEqual(
                     artifact["files"].keys(),
                     [

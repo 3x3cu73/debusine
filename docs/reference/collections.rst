@@ -20,6 +20,9 @@ an item may be accessible via more than one name.  The existence of multiple
 "lookup names" that resolve to an item does not imply duplicates of that
 item or any associated artifacts.
 
+Data and per-item data key names are used in ``pydantic`` models, and must
+therefore be valid Python identifiers.
+
 .. _collection-archive:
 
 Category ``debian:archive``
@@ -48,7 +51,7 @@ This collection represents a `Debian archive (a.k.a. repository)
   * ``source-version:NAME_VERSION``: the source package named ``NAME`` at
     ``VERSION``.
   * ``binary-version:NAME_VERSION_ARCH``: the set of binary packages on
-    ``ARCH`` whose ``srcpkg-name`` property is ``NAME`` and whose
+    ``ARCH`` whose ``srcpkg_name`` property is ``NAME`` and whose
     ``version`` property is ``VERSION``.
 
 * Constraints:
@@ -91,10 +94,10 @@ archive. Its ``name`` is the name of the suite.
 
 * Per-item data:
 
-  * ``srcpkg-name``: for binary packages, the name of the corresponding
+  * ``srcpkg_name``: for binary packages, the name of the corresponding
     source package (copied from underlying artifact for ease of lookup and
     to preserve history)
-  * ``srcpkg-version``: for binary packages, the version of the
+  * ``srcpkg_version``: for binary packages, the version of the
     corresponding source package (copied from underlying artifact for ease
     of lookup and to preserve history)
   * ``package``: the name from the package's ``Package:`` field (copied from
