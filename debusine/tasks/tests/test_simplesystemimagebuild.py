@@ -18,25 +18,15 @@ import responses
 import yaml
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
-from debusine.tasks.enums import WorkerType
-from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
-from debusine.tasks.systembootstrap import (
+from debusine.tasks.models import (
+    DiskImageFormat,
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryType,
+    WorkerType,
 )
-from debusine.tasks.systemimagebuild import DiskImageFormat
+from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
-
-
-class SystemImageBuildDataTests(TestCase):
-    """Tests for SystemImageBuild task data."""
-
-    def test_enums_str(self):
-        """Test enum stringification."""
-        for el in DiskImageFormat:
-            with self.subTest(el=el):
-                self.assertEqual(str(el), el.value)
 
 
 class SimpleSystemImageBuildTests(

@@ -21,7 +21,7 @@ from channels_redis.core import RedisChannelLayer
 
 from django.core.mail import EmailMessage
 
-from debusine.tasks import TaskNotification, TaskNotifications
+from debusine.tasks.models import TaskNotification, TaskNotifications
 
 if TYPE_CHECKING:
     from debusine.db.models import NotificationChannel, Token, WorkRequest

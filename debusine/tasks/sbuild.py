@@ -14,17 +14,11 @@ This task implements the PackageBuild generic task for its task_data:
 https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packagebuild
 """
 
-import enum
 import subprocess
 from pathlib import Path
 from typing import Any, Optional, Union, cast
 
 import debian.deb822 as deb822
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 import debusine.utils
 from debusine.artifacts import (
@@ -35,75 +29,13 @@ from debusine.artifacts import (
 )
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import (
-    BackendType,
-    BaseTaskDataModel,
-    BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
 )
+from debusine.tasks.models import SbuildData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
-
-
-class SbuildInput(BaseTaskDataModel):
-    """Input for a sbuild task."""
-
-    source_artifact_id: int
-
-
-# Convert to StrEnum on python 3.11+
-class SbuildBuildComponent(str, enum.Enum):
-    """Possible values for build_components."""
-
-    ANY = "any"
-    ALL = "all"
-    SOURCE = "source"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class SbuildData(BaseTaskDataWithExecutor):
-    """In memory task data for the Sbuild task."""
-
-    input: SbuildInput
-    host_architecture: str
-    distribution: Optional[str] = None
-    build_components: list[SbuildBuildComponent] = pydantic.Field(
-        default_factory=lambda: [SbuildBuildComponent.ANY],
-    )
-    sbuild_options: list[str] = pydantic.Field(default_factory=list)
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.root_validator
-    def check_one_of_backend_or_environment(cls, values):  # noqa: U100
-        """Make sure that backends have the arguments they need."""
-        if values.get("backend") == BackendType.SCHROOT:
-            if values.get("distribution") is None:
-                raise ValueError(
-                    'The backend "schroot" requires "distribution" to be set'
-                )
-            if values.get("environment_id") is not None:
-                raise ValueError(
-                    'The backend "schroot" requires "environment_id" to be '
-                    'unset'
-                )
-        else:
-            if values.get("environment_id") is None:
-                raise ValueError(
-                    f'''The backend "{values.get('backend')}"'''
-                    ' requires "environment_id" to be set'
-                )
-            if values.get("distribution") is not None:
-                raise ValueError(
-                    f'''The backend "{values.get('backend')}"'''
-                    ' requires "distribution" to be unset'
-                )
-        return values
 
 
 class Sbuild(

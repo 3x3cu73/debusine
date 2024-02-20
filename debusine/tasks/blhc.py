@@ -8,61 +8,21 @@
 # contained in the LICENSE file.
 
 """Task to use blhc in debusine."""
-import enum
+
 from pathlib import Path
 from typing import Any, Optional
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.tasks import (
-    BaseTaskDataModel,
-    BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
 )
+from debusine.tasks.models import BlhcData
 
 
-class BlhcInput(BaseTaskDataModel):
-    """Input for a blhc task."""
-
-    artifact_id: int
-
-
-class BlhcOutput(BaseTaskDataModel):
-    """Output configuration for a blhc task."""
-
-    source_analysis: bool = True
-
-
-# Convert to StrEnum on python 3.11+
-class BlhcFlags(str, enum.Enum):
-    """Possible values for extra_flags."""
-
-    ALL = "--all"
-    BINDNOW = "--bindnow"
-    BUILDD = "--buildd"
-    COLOR = "--color"
-    DEBIAN = "--debian"
-    LINE_NUMBERS = "--line-numbers"
-    PIE = "--pie"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class BlhcData(BaseTaskDataWithExecutor):
-    """In memory task data for the Blhc task."""
-
-    input: BlhcInput
-    output: BlhcOutput = pydantic.Field(default_factory=BlhcOutput)
-    # Passed to blhc
-    extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
+class BlhcVersionParseError(Exception):
+    """The output of "blhc --version" cannot be parsed."""
 
 
 class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):

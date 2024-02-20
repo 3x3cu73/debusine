@@ -9,13 +9,8 @@
 
 """no operation task. Waits and returns. Used in the integration tests."""
 
-from debusine.tasks import BaseExternalTask, BaseTaskData
-
-
-class NoopData(BaseTaskData):
-    """In memory task data for the Noop task."""
-
-    result: bool
+from debusine.tasks import BaseExternalTask
+from debusine.tasks.models import NoopData
 
 
 class Noop(BaseExternalTask[NoopData]):

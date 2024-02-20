@@ -28,7 +28,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.server import notifications
-from debusine.tasks import TaskNotification
+from debusine.tasks.models import TaskNotification
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 

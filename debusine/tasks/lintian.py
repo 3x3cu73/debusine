@@ -8,102 +8,24 @@
 # contained in the LICENSE file.
 
 """Task to use lintian in debusine."""
-import enum
 import json
 import re
-from enum import Enum, auto
 from pathlib import Path
 from typing import Any, Optional
 
 from debian import debfile
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.tasks import (
-    BaseTaskDataModel,
-    BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
 )
-
-
-class PackageType(Enum):
-    """Possible package types."""
-
-    SOURCE = auto()
-    BINARY_ALL = auto()
-    BINARY_ANY = auto()
+from debusine.tasks.models import LintianData, LintianPackageType
 
 
 class LintianVersionParseError(Exception):
     """The output of "lintian --version" cannot be parsed."""
-
-
-class LintianInput(BaseTaskDataModel):
-    """Input for a lintian task."""
-
-    source_artifact_id: Optional[int] = None
-    binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.root_validator(allow_reuse=True)
-    def check_one_of_source_or_binary(cls, values):  # noqa: U100
-        """Ensure a source or binary artifact is present."""
-        if values.get("source_artifact_id") is None and (
-            values.get("binary_artifacts_ids") is None
-            or not bool(values.get("binary_artifacts_ids"))
-        ):
-            raise ValueError(
-                'One of source_artifact_id or binary_artifacts_ids must be set'
-            )
-        return values
-
-
-class LintianOutput(BaseTaskDataModel):
-    """Output configuration for a Lintian task."""
-
-    source_analysis: bool = True
-    binary_all_analysis: bool = True
-    binary_any_analysis: bool = True
-
-
-# Convert to StrEnum on python 3.11+
-class LintianFailOnSeverity(str, enum.Enum):
-    """Possible values for fail_on_severity."""
-
-    ERROR = "error"
-    WARNING = "warning"
-    INFO = "info"
-    PEDANTIC = "pedantic"
-    EXPERIMENTAL = "experimental"
-    OVERRIDDEN = "overridden"
-    NONE = "none"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class LintianData(BaseTaskDataWithExecutor):
-    """In memory task data for the Lintian task."""
-
-    input: LintianInput
-    output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
-    target_distribution: str = "debian:unstable"
-    # Passed to --tags to lintian
-    include_tags: list[str] = pydantic.Field(default_factory=list)
-    # Passed to --suppress-tags to lintian
-    exclude_tags: list[str] = pydantic.Field(default_factory=list)
-    # If the analysis emits tags of this severity or higher, the task will
-    # return 'failure' instead of 'success'
-    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
 
 class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
@@ -139,10 +61,10 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         # Package type to package names that are being analysed by
         # this Lintian invocation. In other words: packages belonging
         # to each package type.
-        self._package_type_to_packages: dict[PackageType, set[str]] = {
-            PackageType.SOURCE: set(),
-            PackageType.BINARY_ANY: set(),
-            PackageType.BINARY_ALL: set(),
+        self._package_type_to_packages: dict[LintianPackageType, set[str]] = {
+            LintianPackageType.SOURCE: set(),
+            LintianPackageType.BINARY_ANY: set(),
+            LintianPackageType.BINARY_ALL: set(),
         }
 
         self._package_name_to_filename: dict[str, str] = {}
@@ -391,7 +313,7 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
     def _extract_package_name_type(
         self,
         file: Path,
-    ) -> tuple[Optional[str], Optional[PackageType]]:
+    ) -> tuple[Optional[str], Optional[LintianPackageType]]:
         """
         Return package name for file.
 
@@ -406,9 +328,9 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
             package_name = control["Package"]
 
             if control["Architecture"] == "all":
-                package_type = PackageType.BINARY_ALL
+                package_type = LintianPackageType.BINARY_ALL
             else:
-                package_type = PackageType.BINARY_ANY
+                package_type = LintianPackageType.BINARY_ANY
 
         elif file.suffix in ".dsc":
             dsc = utils.read_dsc(file)
@@ -423,7 +345,7 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
             # Lintian identifies the binary package Vs. source package with
             # the string " source". This is removed when presented to the user
             package_name = dsc["Source"] + " source"
-            package_type = PackageType.SOURCE
+            package_type = LintianPackageType.SOURCE
         else:
             package_name = None
             package_type = None
@@ -549,13 +471,13 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
 
     def _create_package_type_to_analysis(
         self, lintian_file: Path
-    ) -> dict[PackageType, dict[str, Any]]:
+    ) -> dict[LintianPackageType, dict[str, Any]]:
         """
-        Read lintian_file, return dict with PackageType to analysis.
+        Read lintian_file, return dict with LintianPackageType to analysis.
 
         :param lintian_file: Lintian output file
-        :return: dict[PackageType, Analysis]: only for the PackageTypes in
-          self.data["output"]
+        :return: dict[LintianPackageType, Analysis]:
+          only for the LintianPackageTypes in self.data["output"]
         """
         parsed_output = self._parse_output(lintian_file)
 
@@ -571,15 +493,15 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         )
 
         package_analysis_mapping = {
-            PackageType.SOURCE: "source_analysis",
-            PackageType.BINARY_ALL: "binary_all_analysis",
-            PackageType.BINARY_ANY: "binary_any_analysis",
+            LintianPackageType.SOURCE: "source_analysis",
+            LintianPackageType.BINARY_ALL: "binary_all_analysis",
+            LintianPackageType.BINARY_ANY: "binary_any_analysis",
         }
         output = self.data.output
 
-        package_type_to_analysis: dict[PackageType, dict[str, Any]] = {}
+        package_type_to_analysis: dict[LintianPackageType, dict[str, Any]] = {}
 
-        for package_type in PackageType:
+        for package_type in LintianPackageType:
             if not getattr(output, package_analysis_mapping[package_type]):
                 # self.data["output"]["source_analysis"] (or
                 # "binary_all_analysis", or "binary_any_analysis") was disabled

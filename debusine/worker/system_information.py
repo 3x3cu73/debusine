@@ -13,7 +13,7 @@ from typing import Any
 
 import psutil
 
-from debusine.tasks.enums import WorkerType
+from debusine.tasks.models import WorkerType
 
 
 def total_physical_memory():

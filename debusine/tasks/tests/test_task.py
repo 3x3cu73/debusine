@@ -30,19 +30,21 @@ from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import (
-    BackendType,
     BaseExternalTask,
     BaseTask,
-    BaseTaskData,
-    BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
+)
+from debusine.tasks.executors import ExecutorInterface, InstanceInterface
+from debusine.tasks.models import (
+    BackendType,
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
     TaskNotification,
     TaskNotifications,
+    WorkerType,
 )
-from debusine.tasks.enums import WorkerType
-from debusine.tasks.executors import ExecutorInterface, InstanceInterface
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin

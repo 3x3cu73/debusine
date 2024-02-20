@@ -25,23 +25,11 @@ from debusine.artifacts import (
 from debusine.client.debusine import Debusine
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import TaskConfigError
-from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.sbuild import Sbuild, SbuildBuildComponent
+from debusine.tasks.models import WorkerType
+from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
-
-
-class SbuildTaskDataTests(TestCase):
-    """Test the Sbuild task data."""
-
-    def test_enums_str(self):
-        """Test enum stringification."""
-        for enum_cls in (SbuildBuildComponent,):
-            with self.subTest(enum_cls=enum_cls):
-                for el in enum_cls:
-                    with self.subTest(el=el):
-                        self.assertEqual(str(el), el.value)
 
 
 class SbuildTaskTests(

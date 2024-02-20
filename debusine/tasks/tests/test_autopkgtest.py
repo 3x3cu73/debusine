@@ -22,45 +22,11 @@ from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import (
     Autopkgtest,
-    AutopkgtestData,
-    AutopkgtestNeedsInternet,
 )
-from debusine.tasks.enums import WorkerType
 from debusine.tasks.executors import UnshareExecutor
+from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
-
-
-class AutopkgtestDataTests(TestCase):
-    """Tests for Autopkgtest task data."""
-
-    def test_enums_str(self):
-        """Test enum stringification."""
-        for el in AutopkgtestNeedsInternet:
-            with self.subTest(el=el):
-                self.assertEqual(str(el), el.value)
-
-    def test_validation(self):
-        """Test AutopkgtestData validation."""
-        common_kwargs = {
-            "input": {
-                "source_artifact_id": 1,
-                "binary_artifacts_ids": [1, 2],
-            },
-            "architecture": "amd64",
-            "environment_id": 1,
-        }
-
-        AutopkgtestData(**common_kwargs)
-
-        for field in ("global", "factor", "short", "install", "test", "copy"):
-            with self.subTest(field=field):
-                error_msg = (
-                    f"timeout -> {field}\n"
-                    f"  ensure this value is greater than or equal to 0"
-                )
-                with self.assertRaisesRegex(ValueError, error_msg):
-                    AutopkgtestData(timeout={field: -1}, **common_kwargs)
 
 
 class AutopkgtestTests(
