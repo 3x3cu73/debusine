@@ -165,7 +165,7 @@ class Migration(migrations.Migration):
                 (
                     'sha256',
                     models.BinaryField(
-                        help_text='sha256 of the file', max_length=4.0
+                        help_text='sha256 of the file', max_length=4
                     ),
                 ),
                 (
