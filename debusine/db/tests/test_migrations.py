@@ -9,9 +9,12 @@
 
 """Unit tests for the migrations."""
 
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
 
 from debusine.db.models import (
+    DEFAULT_WORKSPACE_NAME,
     FileStore,
     default_file_store,
     default_workspace,
@@ -35,3 +38,134 @@ class MigrationTests(TestCase):
         """Assert System Workspace has been created."""
         workspace = default_workspace()
         self.assertEqual(workspace.default_file_store, default_file_store())
+
+    def test_artifact_underscore_names(self):
+        """Artifacts have their data migrated to new names."""
+        migrate_from = [("db", "0013_expiration_delay")]
+        migrate_to = [("db", "0014_artifact_underscore_names")]
+
+        # Several of the category/data combinations here wouldn't appear in
+        # practice, but are here to ensure full coverage of the data
+        # migration code.
+        old_artifacts = [
+            ("debusine:work-request-debug-logs", {}),
+            ("debian:package-build-log", {"source": "hello"}),
+            ("debian:upload", {"type": "dpkg"}),
+            (
+                "debian:upload",
+                {"type": "dpkg", "changes-fields": {"Source": "hello"}},
+            ),
+            (
+                "debian:upload",
+                {"type": "dpkg", "changes-fields": {"Source": "coreutils"}},
+            ),
+            (
+                "debian:source-package",
+                {
+                    "name": "hello",
+                    "version": "1",
+                    "type": "dpkg",
+                    "dsc-fields": {"Source": "hello"},
+                },
+            ),
+            ("debian:binary-package", {"srcpkg-name": "hello"}),
+            (
+                "debian:binary-package",
+                {
+                    "srcpkg-name": "hello",
+                    "srcpkg-version": "1",
+                    "deb-fields": {"Package": "hello"},
+                    "deb-control-files": ["control"],
+                },
+            ),
+            (
+                "debian:binary-packages",
+                {
+                    "srcpkg-name": "hello",
+                    "srcpkg-version": "1",
+                    "version": "1",
+                    "architecture": "amd64",
+                    "packages": ["hello"],
+                },
+            ),
+        ]
+        new_artifacts = [
+            ("debusine:work-request-debug-logs", {}),
+            ("debian:package-build-log", {"source": "hello"}),
+            ("debian:upload", {"type": "dpkg"}),
+            (
+                "debian:upload",
+                {"type": "dpkg", "changes_fields": {"Source": "hello"}},
+            ),
+            (
+                "debian:upload",
+                {"type": "dpkg", "changes_fields": {"Source": "coreutils"}},
+            ),
+            (
+                "debian:source-package",
+                {
+                    "name": "hello",
+                    "version": "1",
+                    "type": "dpkg",
+                    "dsc_fields": {"Source": "hello"},
+                },
+            ),
+            ("debian:binary-package", {"srcpkg_name": "hello"}),
+            (
+                "debian:binary-package",
+                {
+                    "srcpkg_name": "hello",
+                    "srcpkg_version": "1",
+                    "deb_fields": {"Package": "hello"},
+                    "deb_control_files": ["control"],
+                },
+            ),
+            (
+                "debian:binary-packages",
+                {
+                    "srcpkg_name": "hello",
+                    "srcpkg_version": "1",
+                    "version": "1",
+                    "architecture": "amd64",
+                    "packages": ["hello"],
+                },
+            ),
+        ]
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        for category, data in old_artifacts:
+            old_apps.get_model("db", "Artifact").objects.create(
+                category=category, workspace=workspace, data=data
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertCountEqual(
+            [
+                (artifact.category, artifact.data)
+                for artifact in new_apps.get_model(
+                    "db", "Artifact"
+                ).objects.all()
+            ],
+            new_artifacts,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertCountEqual(
+            [
+                (artifact.category, artifact.data)
+                for artifact in old_apps.get_model(
+                    "db", "Artifact"
+                ).objects.all()
+            ],
+            old_artifacts,
+        )

@@ -271,7 +271,7 @@ task):
     created_at: '2024-01-24T21:07:04.975882+00:00'
     data:
       type: dpkg
-      changes-fields:
+      changes_fields:
         Date: Mon, 26 Dec 2022 16:30:00 +0100
     […]
     download_tar_gz_url: http://debusine.internal/artifact/539/?archive=tar.gz

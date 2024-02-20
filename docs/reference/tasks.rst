@@ -48,6 +48,11 @@ There are some ``task_data`` keys that apply to all tasks:
 * ``workflow_instance_id`` (optional): if this task is running as part of a
   workflow instance, then this is set to the ID of that instance
 
+Task data key names are used in ``pydantic`` models, and must therefore be
+:external+python:ref:`syntactically valid Python identifiers <identifiers>`
+(although they may collide with keywords, in which case ``pydantic`` aliases
+should be used).
+
 .. _package-build-task:
 
 Task ``PackageBuild``

@@ -324,7 +324,7 @@ class Upload(LocalArtifact):
         with changes_file.open() as changes_obj:
             data = {
                 "type": cls._type,
-                "changes-fields": deb822dict_to_dict(
+                "changes_fields": deb822dict_to_dict(
                     deb822.Changes(changes_obj)
                 ),
             }
@@ -335,7 +335,7 @@ class Upload(LocalArtifact):
 
         # Add any files referenced by .changes (excluding the exclude_files)
         base_directory = changes_file.parent
-        for file in data["changes-fields"].get("Files", []):
+        for file in data["changes_fields"].get("Files", []):
             file = base_directory / file["name"]
 
             if file not in exclude_files:
@@ -347,13 +347,13 @@ class Upload(LocalArtifact):
     def _changes_architectures(
         cls, data: dict[str, Any]
     ) -> frozenset[str]:  # noqa: U100
-        return frozenset(data["changes-fields"]["Architecture"].split())
+        return frozenset(data["changes_fields"]["Architecture"].split())
 
     @classmethod
     def _changes_filenames(
         cls, data: dict[str, Any]
     ) -> list[str]:  # noqa: U100
-        return [file["name"] for file in data["changes-fields"]["Files"]]
+        return [file["name"] for file in data["changes_fields"]["Files"]]
 
     @pydantic.validator("data")
     def type_must_be_in_data(cls, data):  # noqa: U100
@@ -455,7 +455,7 @@ class SourcePackage(LocalArtifact):
             "name": name,
             "version": version,
             "type": "dpkg",
-            "dsc-fields": dsc_fields,
+            "dsc_fields": dsc_fields,
         }
 
         artifact = cls(category=cls._category, data=data)
@@ -504,10 +504,10 @@ class BinaryPackage(LocalArtifact):
         else:
             srcpkg_version = control["Version"]
         data = {
-            "srcpkg-name": srcpkg_name,
-            "srcpkg-version": srcpkg_version,
-            "deb-fields": deb822dict_to_dict(control),
-            "deb-control-files": control_files,
+            "srcpkg_name": srcpkg_name,
+            "srcpkg_version": srcpkg_version,
+            "deb_fields": deb822dict_to_dict(control),
+            "deb_control_files": control_files,
         }
 
         artifact = cls(category=cls._category, data=data)
@@ -551,8 +551,8 @@ class BinaryPackages(LocalArtifact):
     ) -> "BinaryPackages":
         """Return a BinaryPackages setting files and data."""
         data = {
-            "srcpkg-name": srcpkg_name,
-            "srcpkg-version": srcpkg_version,
+            "srcpkg_name": srcpkg_name,
+            "srcpkg_version": srcpkg_version,
             "version": version,
             "architecture": architecture,
             # It might be better to get this from the metadata in the

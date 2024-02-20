@@ -16,6 +16,9 @@ Debian-based distribution. For each category, we explain:
 * what key-value data you can expect
 * what relationships with other artifacts are likely to exist
 
+Data key names are used in ``pydantic`` models, and must therefore be valid
+Python identifiers.
+
 .. _artifact-source-package:
 
 Category ``debian:source-package``
@@ -33,7 +36,7 @@ into ``debian:binary-package`` artifact(s).
 
     * ``dpkg`` for a source package that can be extracted with ``dpkg-source -x`` on the ``.dsc`` file
 
-  * dsc-fields: a parsed version of the fields available in the .dsc file
+  * dsc_fields: a parsed version of the fields available in the .dsc file
 
 * Files: for the ``dpkg`` type, a ``.dsc`` file and all the files
   referenced in that file
@@ -55,11 +58,11 @@ architecture.
 
 * Data:
 
-  * srcpkg-name: the name of the source package
-  * srcpkg-version: the version of the source package
-  * deb-fields: a parsed version of the fields available in the ``.deb``'s
+  * srcpkg_name: the name of the source package
+  * srcpkg_version: the version of the source package
+  * deb_fields: a parsed version of the fields available in the ``.deb``'s
     control file
-  * deb-control-files: a list of the files in the ``.deb``'s control part
+  * deb_control_files: a list of the files in the ``.deb``'s control part
 
 * Files: a ``.deb`` file
 * Relationships:
@@ -85,8 +88,8 @@ architecture, listing only the binary packages for that architecture.
 
 * Data:
 
-  * srcpkg-name: the name of the source package
-  * srcpkg-version: the version of the source package
+  * srcpkg_name: the name of the source package
+  * srcpkg_version: the version of the source package
   * version: the version used for the build (can be different from the
     source version in case of binary-only rebuilds; note that individual
     binary packages may have versions that differ from this if the source
@@ -123,7 +126,7 @@ debusine native internal upload).
     * ``dpkg``: for an upload generated out of a ``.changes`` file created
       by ``dpkg-buildpackage``
 
-  * changes-fields: a parsed version of the fields available in the
+  * changes_fields: a parsed version of the fields available in the
     ``.changes`` file
 
 * Files:

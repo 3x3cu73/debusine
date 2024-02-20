@@ -442,6 +442,14 @@ When possible (actual and expected are the same type), use ``self.assertEqual()`
 instead of methods such as ``self.assertDictEqual()``. ``self.assertEqual()`` will
 use the correct underlying method.
 
+Naming data keys
+~~~~~~~~~~~~~~~~
+
+Names of data keys in artifact, collection, and task definitions can be
+expected to be used in ``pydantic`` models.  As such, they must be valid
+Python identifiers: in particular, use underscores rather than hyphens as
+separators.
+
 General guidelines
 ~~~~~~~~~~~~~~~~~~
 

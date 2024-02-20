@@ -1115,7 +1115,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(artifact.data["type"], "dpkg")
         self.assertEqual(artifact.data["version"], "1.0")
         self.assertEqual(
-            artifact.data["dsc-fields"]["Source"], "hello-traditional"
+            artifact.data["dsc_fields"]["Source"], "hello-traditional"
         )
         self.assertEqual(
             set(artifact.files), {"pkg_1.0.dsc", "pkg_1.0.orig.tar.gz"}
@@ -1139,10 +1139,10 @@ class CliImportDebianArtifactTests(BaseCliTests):
         if binnmu:
             expected_deb_fields["Source"] = "pkg (1.0)"
         expected = {
-            "srcpkg-name": "pkg",
-            "srcpkg-version": "1.0",
-            "deb-fields": expected_deb_fields,
-            "deb-control-files": ["control"],
+            "srcpkg_name": "pkg",
+            "srcpkg_version": "1.0",
+            "deb_fields": expected_deb_fields,
+            "deb_control_files": ["control"],
         }
         self.assertEqual(artifact.data, expected)
         self.assertEqual(set(artifact.files), {f"pkg_{version}_all.deb"})
@@ -1156,8 +1156,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
         if binnmu:
             deb_version += "+b1"
         expected = {
-            "srcpkg-name": "hello-traditional",
-            "srcpkg-version": "1.0",
+            "srcpkg_name": "hello-traditional",
+            "srcpkg_version": "1.0",
             "version": deb_version,
             "architecture": "all",
             "packages": ["pkg"],
@@ -1174,7 +1174,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         expected = "hello-traditional"
         if binnmu:
             expected += " (1.0)"
-        self.assertEqual(artifact.data["changes-fields"]["Source"], expected)
+        self.assertEqual(artifact.data["changes_fields"]["Source"], expected)
         self.assertEqual(set(artifact.files), file_names)
 
     def test_import_debian_artifact_dsc(self):
