@@ -59,8 +59,10 @@ class ImageCacheTests(ImageCacheMetadataTests):
         """Test that download_image downloads images when not cached."""
         image = self.image_cache.download_image(self.artifact)
         self.assertEqual(image, self.cache_path / "42" / "system.tar.xz")
-        self.debusine_api.download_artifact.assert_called_with(
-            42, destination=self.cache_path / "42"
+        self.debusine_api.download_artifact_file.assert_called_with(
+            42,
+            path_in_artifact="system.tar.xz",
+            destination=self.cache_path / "42" / "system.tar.xz",
         )
 
     def test_download_image_cached(self):

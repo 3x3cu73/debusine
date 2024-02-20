@@ -11,6 +11,7 @@
 
 import contextlib
 import datetime
+import hashlib
 import io
 import json
 import logging
@@ -28,6 +29,11 @@ from urllib.parse import urlencode
 import aiohttp
 from aiohttp.test_utils import unittest_run_loop
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 import requests
 
 import responses
@@ -36,9 +42,13 @@ from debusine.artifacts import LocalArtifact
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
+    FileResponse,
+    FilesResponseType,
+    NonNegativeInt,
     RelationCreateRequest,
     RelationResponse,
     RemoteArtifact,
+    StrMaxLength255,
     WorkRequestRequest,
     model_to_json_serializable_dict,
 )
@@ -467,7 +477,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             self.debusine, "_get_fileobj_streaming", autospec=True
         )
         mocked = patcher.start()
-        mocked.return_value = server_body
+        mocked.return_value.raw = server_body
         self.addCleanup(patcher.stop)
 
         return self.debusine.download_artifact(
@@ -564,6 +574,104 @@ class DebusineTests(TestHelpersMixin, TestCase):
             "Artifact downloaded: %s", artifact_file
         )
 
+    def add_get_download_artifact_file_response(
+        self, contents
+    ) -> ArtifactResponse:
+        """
+        Call responses.add("GET", "/api/1.0/artifact) with an Artifact.
+
+        Return the ArtifactResponse that has been created.
+        """
+        artifact_id = 17
+        url_system_tar_xz = (
+            f"https://debusine.example.com/"
+            f"artifact/{artifact_id}/system.tar.xz"
+        )
+
+        # Set endpoint to download artifact's information
+        url_artifact_information = self.api_url + f"/1.0/artifact/{artifact_id}"
+        artifact_response = create_artifact_response(
+            id=artifact_id,
+            files=FilesResponseType(
+                {
+                    "system.tar.xz": FileResponse(
+                        size=pydantic.parse_obj_as(
+                            NonNegativeInt, len(contents)
+                        ),
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255,
+                                hashlib.sha256(contents).hexdigest(),
+                            ),
+                        },
+                        type="file",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, url_system_tar_xz
+                        ),
+                    )
+                }
+            ),
+        )
+        responses.add(
+            "GET", url_artifact_information, body=artifact_response.json()
+        )
+
+        return artifact_response
+
+    def download_artifact_file(
+        self,
+        server_body: io.BytesIO,
+        artifact_id: int,
+        path_in_artifact: str,
+        destination: Path,
+    ):
+        """Mock _get_fileobj_streaming, call debusine.download_artifact_file."""
+        patcher = mock.patch.object(
+            self.debusine, "_get_fileobj_streaming", autospec=True
+        )
+        mocked = patcher.start()
+        mocked.return_value.iter_content.side_effect = [server_body]
+        self.addCleanup(patcher.stop)
+
+        return self.debusine.download_artifact_file(
+            artifact_id, path_in_artifact, destination
+        )
+
+    @responses.activate
+    def test_download_artifact_file_missing_path(self):
+        """download_artifact_file() requires path_in_artifact to exist."""
+        artifact_response = self.add_get_download_artifact_file_response(b"")
+
+        with self.assertRaisesRegex(
+            ValueError,
+            f"No file 'nonexistent' in artifact {artifact_response.id}",
+        ):
+            self.download_artifact_file(
+                io.BytesIO(),
+                artifact_response.id,
+                "nonexistent",
+                self.create_temporary_directory() / "nonexistent",
+            )
+
+    @responses.activate
+    def test_download_artifact_file(self):
+        """download_artifact_file() downloads the requested file."""
+        file = io.BytesIO(b"File contents")
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_file_response(
+            file.getvalue()
+        )
+        destination = downloaded_directory / "system.tar.xz"
+
+        self.download_artifact_file(
+            file, artifact_response.id, "system.tar.xz", destination
+        )
+
+        self.assertEqual(destination.read_bytes(), file.getvalue())
+        self.logger.info.assert_called_with(
+            "Artifact file downloaded: %s", destination
+        )
+
     def test_get_fileobj_streaming(self):
         """Test requests.get() is called as expected."""
         patcher = mock.patch("requests.sessions.Session.get", autospec=True)
@@ -580,7 +688,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         r = self.debusine._get_fileobj_streaming(url, headers=headers)
 
-        self.assertEqual(r, expected_raw)
+        self.assertEqual(r.raw, expected_raw)
 
         mocker.assert_called_with(mock.ANY, url, headers=headers, stream=True)
 

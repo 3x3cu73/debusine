@@ -278,7 +278,7 @@ class Debusine:
         # TODO: Simplify to just requests.get once
         # https://github.com/python/typeshed/pull/11370 has landed.
         with requests.Session() as session:
-            return session.get(url, headers=headers, stream=True).raw
+            return session.get(url, headers=headers, stream=True)
 
     def download_artifact(
         self,
@@ -295,10 +295,6 @@ class Debusine:
         :param tarball: True to only download the tarball (artifact-id.tar.gz),
           False to uncompress it
         """
-        # Accept-Encoding: None: debusine is downloading a .tar.gz: no need
-        # to gzip/deflate before sending it. Also: the implementation is
-        # using request's response.raw which does not transparently
-        # inflate/gunzip.
         artifact = self._debusine_http_client.get(
             f"/artifact/{artifact_id}",
             ArtifactResponse,
@@ -306,9 +302,13 @@ class Debusine:
 
         url = artifact.download_tar_gz_url
 
+        # Accept-Encoding: None: debusine is downloading a .tar.gz: no need
+        # to gzip/deflate before sending it. Also: the implementation is
+        # using request's response.raw which does not transparently
+        # inflate/gunzip.
         headers = {"Token": self.token, "Accept-Encoding": None}
 
-        raw_response = self._get_fileobj_streaming(url, headers=headers)
+        raw_response = self._get_fileobj_streaming(url, headers=headers).raw
 
         if tarball:
             destination_file = destination / f"artifact-{artifact_id}.tar.gz"
@@ -364,6 +364,40 @@ class Debusine:
                     f"Error untarring {url}. "
                     f"Returncode: {returncode} stderr:\n{stderr_contents}"
                 )
+
+    def download_artifact_file(
+        self,
+        artifact_id: int,
+        path_in_artifact: str,
+        destination: Path,
+    ) -> ArtifactResponse:
+        """
+        Download artifact_id into destination directory.
+
+        :param artifact_id: artifact id to download
+        :param path_in_artifact: download the file from the artifact with
+          this name
+        :param destination: destination file to download to
+        """
+        artifact = self._debusine_http_client.get(
+            f"/artifact/{artifact_id}",
+            ArtifactResponse,
+        )
+
+        if path_in_artifact not in artifact.files:
+            raise ValueError(
+                f"No file '{path_in_artifact}' in artifact {artifact_id}"
+            )
+        url = artifact.files[path_in_artifact].url
+        headers = {"Token": self.token}
+        response = self._get_fileobj_streaming(url, headers=headers)
+
+        with open(destination, "wb") as f:
+            for chunk in response.iter_content(chunk_size=1048576):
+                f.write(chunk)
+        self._logger.info("Artifact file downloaded: %s", destination)
+
+        return artifact
 
     def _log_tenacity_exception(self, retry_state: tenacity.RetryCallState):
         # outcome is always non-None in an "after" hook.
