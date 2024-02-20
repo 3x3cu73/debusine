@@ -276,9 +276,75 @@ class WorkRequestFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertRegex(form.errors["task_data"][0], "^Invalid YAML")
 
+    def test_clean_task_name_must_be_valid(self):
+        """Raise forms.ValidationError: invalid task name."""
+        form = WorkRequestForm(
+            {
+                "task_name": "does-not-exist",
+                "task_data": "",
+            },
+            user=self.user,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertRegex(
+            form.errors["task_name"][0],
+            "does-not-exist is not one of the available choices.",
+        )
+
+    def test_clean_data_task_data_must_be_dict(self):
+        """Raise forms.ValidationError: task data not a dict."""
+        form = WorkRequestForm(
+            {
+                "task_name": "sbuild",
+                "task_data": "[]",
+            },
+            user=self.user,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertRegex(
+            form.errors["task_data"][0],
+            "task data must be a dictionary",
+        )
+
+    def test_clean_data_task_data_raise_validation_error(self):
+        """Raise forms.ValidationError: invalid task data."""
+        task_data_yaml = textwrap.dedent(
+            """
+        build_components:
+        - any
+        - all
+        host_architecture: amd64
+        input:
+          source_artifact_id: 5
+        """  # noqa: E501
+        )
+
+        form = WorkRequestForm(
+            {
+                "task_name": "sbuild",
+                "task_data": task_data_yaml,
+            },
+            user=self.user,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertRegex(
+            form.errors["task_data"][0],
+            'The backend "auto" requires "environment_id" to be set',
+        )
+
     def test_clean_data_yaml_return_dictionary(self):
         """clean_data_yaml return parsed YAML in a dictionary."""
-        task_data = {"a": "b"}
+        task_data = {
+            "input": {
+                "source_artifact_id": 1,
+            },
+            "host_architecture": "amd64",
+            "environment_id": 1,
+            "build_components": ["all"],
+        }
         form = WorkRequestForm(
             {
                 "task_data": yaml.safe_dump(task_data),
@@ -296,7 +362,9 @@ class WorkRequestFormTests(TestCase):
     def test_clean_task_data_return_empty_dictionary(self):
         """clean_data_yaml return empty dictionary."""
         task_data = ""
-        form = WorkRequestForm({"task_data": task_data}, user=self.user)
+        form = WorkRequestForm(
+            {"task_name": "noop", "task_data": task_data}, user=self.user
+        )
 
         form.is_valid()
         self.assertEqual(form.cleaned_data["task_data"], {})

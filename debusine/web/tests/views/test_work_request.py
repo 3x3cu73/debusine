@@ -416,6 +416,7 @@ class WorkRequestCreateViewTests(TestCase):
         build_components:
         - any
         - all
+        backend: schroot
         distribution: stable
         host_architecture: amd64
         input:
@@ -430,7 +431,7 @@ class WorkRequestCreateViewTests(TestCase):
             {
                 "workspace": workspace.id,
                 "task_name": name,
-                "task_data_yaml": task_data_yaml,
+                "task_data": task_data_yaml,
             },
         )
 
