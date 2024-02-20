@@ -277,9 +277,10 @@ class Sbuild(
                     f"--dist={distribution}",
                 ]
             else:
+                virt_server = self.executor.autopkgtest_virt_server()
                 cmd += [
                     "--chroot-mode=autopkgtest",
-                    f"--autopkgtest-virt-server={self.executor.backend_name}",
+                    f"--autopkgtest-virt-server={virt_server}",
                 ] + [
                     f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                     for opt in self.executor.autopkgtest_virt_args()

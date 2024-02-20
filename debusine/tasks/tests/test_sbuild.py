@@ -378,8 +378,8 @@ class SbuildTaskTests(
             "--abc=123",
             "--def=1%3",
         ]
-        executor_mocked.backend_name = "fake"
         executor_mocked.autopkgtest_virt_args.return_value = autopkgtest_args
+        executor_mocked.autopkgtest_virt_server.return_value = "fake"
 
         cmdline = self.task._cmdline()
 

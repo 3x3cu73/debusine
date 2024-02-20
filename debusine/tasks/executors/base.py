@@ -89,12 +89,16 @@ class ExecutorInterface(ABC):
         """
 
     @abstractmethod
+    def autopkgtest_virt_server(self) -> str:
+        """Return the name of the autopkgtest-virt-server for this backend."""
+
+    @abstractmethod
     def autopkgtest_virt_args(self) -> list[str]:
         """
-        Generate the arguments to pass to autopkgtest-virt-$backend.
+        Generate the arguments to drive an autopkgtest-virt-server.
 
-        Tasks using tools that support the autopkgtest-virt interface can call
-        this to generate the correct commandline for using this image.
+        Tasks using tools that support the autopkgtest-virt-server interface
+        can call this to generate the correct commandline for using this image.
         """
 
 

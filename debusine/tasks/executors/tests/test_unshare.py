@@ -11,6 +11,7 @@
 import shlex
 import stat
 from pathlib import Path, PurePath
+from shutil import rmtree
 from subprocess import CompletedProcess
 from typing import Any
 from unittest import TestCase, mock
@@ -22,6 +23,7 @@ from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
     InstanceNotRunning,
     InstanceRunning,
+    executor,
 )
 from debusine.tasks.executors.unshare import (
     UnshareExecutor,
@@ -79,6 +81,10 @@ class UnshareExecutorTests(
         """Test that image_name fails if there is no name."""
         self.assertRaises(ImageNotDownloadedError, self.executor.image_name)
 
+    def test_autopkgtest_virt_server(self):
+        """Test that autopkgtest_virt_server returns unshare."""
+        self.assertEqual(self.executor.autopkgtest_virt_server(), "unshare")
+
     def test_autopkgtest_virt_args(self):
         """Test that autopkgtest_virt_args returns sane arguments."""
         self.executor._local_path = Path("/not/used/path/system.tar.xz")
@@ -102,7 +108,8 @@ class UnshareExecutorTests(
 
     def test_executor_instantiates_unshare(self):
         """Test that executor() supports unshare."""
-        self.assertIsInstance(self.executor, UnshareExecutor)
+        instance = executor(self.debusine_api, "unshare", 42)
+        self.assertIsInstance(instance, UnshareExecutor)
 
     def test_create(self):
         """Test create() return UnshareInstance instance."""
@@ -133,6 +140,11 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
             self.run_unshare_command_patcher,
             self.run_unshare_command_mocked,
         ) = self.patch_run_unshare_command()
+
+    def tearDown(self):
+        """Remove any unpacked instances during tests."""
+        if self.instance._extracted:
+            rmtree(self.instance._extracted)
 
     def patch_run_unshare_command(self) -> tuple[Any, MagicMock]:
         """Patch _run_share_cmd() and return its patcher and mock."""

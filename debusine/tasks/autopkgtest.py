@@ -271,7 +271,7 @@ class Autopkgtest(
         cmd.extend(map(str, self._autopkgtest_targets))
 
         cmd.append("--")
-        cmd.append(self.backend)
+        cmd.append(self.executor.autopkgtest_virt_server())
         cmd.extend(self.executor.autopkgtest_virt_args())
 
         return cmd
