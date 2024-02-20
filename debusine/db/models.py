@@ -541,7 +541,7 @@ class File(models.Model):
     current_hash_algorithm = "sha256"
 
     sha256 = models.BinaryField(
-        max_length=hashlib.new(current_hash_algorithm).digest_size / 8,
+        max_length=int(hashlib.new(current_hash_algorithm).digest_size / 8),
         help_text=f"{current_hash_algorithm} of the file",
     )
     size = models.PositiveBigIntegerField(help_text="Size in bytes of the file")
