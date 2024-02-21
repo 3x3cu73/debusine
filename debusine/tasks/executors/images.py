@@ -70,8 +70,8 @@ class ImageCache:
         with self._image_lock(artifact.id):
             if path.exists():
                 return path
-            self.debusine_api.download_artifact(
-                artifact.id, destination=cache_path
+            self.debusine_api.download_artifact_file(
+                artifact.id, path_in_artifact=filename, destination=path
             )
         # TODO: Implement use-tracking and cleanup.
         return path
