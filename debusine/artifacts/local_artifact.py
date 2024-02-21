@@ -610,10 +610,16 @@ class LintianArtifact(LocalArtifact):
 
     _category = "debian:lintian"
 
+    data: data_models.DebianLintian
+
     @classmethod
-    def create(cls, analysis: Path, lintian_output: Path) -> "LintianArtifact":
+    def create(
+        cls, analysis: Path, lintian_output: Path, summary: dict[str, Any]
+    ) -> "LintianArtifact":
         """Return a LintianArtifact with the files set."""
-        artifact = cls(category=cls._category)
+        data = data_models.DebianLintian(summary=summary)
+
+        artifact = cls(category=cls._category, data=data)
 
         artifact.add_local_file(analysis, override_name="analysis.json")
         artifact.add_local_file(lintian_output, override_name="lintian.txt")

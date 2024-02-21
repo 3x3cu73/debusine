@@ -1038,12 +1038,16 @@ class LintianTests(TestHelpersMixin, TestCase):
         analysis = self.create_temporary_file(
             suffix=".json", contents=self.analysis_content
         )
+        summary = json.loads(self.summary_content.decode())
 
         package = LintianArtifact.create(
-            lintian_output=output, analysis=analysis
+            lintian_output=output, analysis=analysis, summary=summary
         )
 
         self.assertEqual(package._category, LintianArtifact._category)
+        self.assertEqual(
+            package.data, data_models.DebianLintian(summary=summary)
+        )
         self.assertEqual(
             package.files,
             {
@@ -1094,8 +1098,9 @@ class LintianTests(TestHelpersMixin, TestCase):
         analysis = self.create_temporary_file(
             suffix=".json", contents=self.analysis_content
         )
+        summary = json.loads(self.summary_content.decode())
         artifact = LintianArtifact.create(
-            lintian_output=output, analysis=analysis
+            lintian_output=output, analysis=analysis, summary=summary
         )
 
         # This is to verity that serialize_for_create_artifact() is

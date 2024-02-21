@@ -116,3 +116,9 @@ class DebianSystemImage(DebianSystemTarball):
     filesystem: str
     size: int
     boot_mechanism: Literal["efi", "bios"]
+
+
+class DebianLintian(ArtifactData):
+    """Data for debian:lintian artifacts."""
+
+    summary: dict[str, Any]

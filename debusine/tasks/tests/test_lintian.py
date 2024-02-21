@@ -891,9 +891,9 @@ class LintianTests(
         # Set the analysis that will be uploaded
 
         package_type_to_analysis = {
-            LintianPackageType.SOURCE: {"summary": "value"},
-            LintianPackageType.BINARY_ALL: {"summary": "value2"},
-            LintianPackageType.BINARY_ANY: {"summary": "value3"},
+            LintianPackageType.SOURCE: {"summary": {"key": "value"}},
+            LintianPackageType.BINARY_ALL: {"summary": {"key": "value2"}},
+            LintianPackageType.BINARY_ANY: {"summary": {"key": "value3"}},
         }
 
         create_package_type_to_analysis_patcher = mock.patch.object(
@@ -944,9 +944,10 @@ class LintianTests(
                 analysis_file := exec_dir / f"analysis-{package_type}.json"
             ).write_text(json.dumps(analysis))
             lintian_artifact = LintianArtifact.create(
-                analysis=analysis_file, lintian_output=lintian_output
+                analysis=analysis_file,
+                lintian_output=lintian_output,
+                summary=analysis["summary"],
             )
-            lintian_artifact.data["summary"] = analysis["summary"]
 
             upload_artifact_calls.append(
                 call(
