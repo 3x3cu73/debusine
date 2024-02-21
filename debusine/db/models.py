@@ -41,6 +41,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from debusine.server import notifications
+from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import NotificationDataEmail
 from debusine.utils import calculate_hash
 
@@ -435,6 +436,31 @@ class WorkRequest(models.Model):
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
         return str(self.id)
+
+    def clean(self):
+        """
+        Ensure that task data is valid for this task name.
+
+        :raise ValidationError: for invalid data.
+        """
+        if not isinstance(self.task_data, dict):
+            raise ValidationError(
+                {"task_data": "task data must be a dictionary"}
+            )
+
+        try:
+            task_cls = BaseTask.class_from_name(self.task_name)
+        except (KeyError, ValueError) as e:
+            raise ValidationError(
+                {"task_name": f"{self.task_name}: invalid task name"}
+            ) from e
+
+        try:
+            task_cls(task_data=self.task_data)
+        except TaskConfigError as e:
+            raise ValidationError(
+                {"task_data": f"invalid task data: {e}"}
+            ) from e
 
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""

@@ -144,7 +144,7 @@ class BaseTaskDataWithExecutor(BaseTaskData):
 class NoopData(BaseTaskData):
     """In memory task data for the Noop task."""
 
-    result: bool
+    result: bool = True
 
 
 class AutopkgtestInput(BaseTaskDataModel):
