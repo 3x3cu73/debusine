@@ -145,15 +145,17 @@ class SimpleSystemImageBuild(SystemImageBuild):
         """Prepare debos recipe."""
         self._debos_recipe = download_dir / "debusine.yaml"
 
+        architecture = self.data.bootstrap_options.architecture
+        suite = self.data.bootstrap_repositories[0].suite
         recipe: dict[str, Any] = {
-            "architecture": self.data.bootstrap_options.architecture,
+            "architecture": architecture,
             "actions": [],
         }
         bootstrap: dict[str, Any] = {
             "action": "debootstrap",
             "description": "Run debootstrap",
             "mirror": self.data.bootstrap_repositories[0].mirror,
-            "suite": self.data.bootstrap_repositories[0].suite,
+            "suite": suite,
         }
         recipe["actions"].append(bootstrap)
 
@@ -209,9 +211,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                             "fs": self.data.disk_image.partitions[0].filesystem,
                             "partitiontype": self.DPS_TO_GPT_ROOT[
                                 "SD_GPT_ROOT_"
-                                + self.ARCH_DEB_TO_DPS[
-                                    self.data.bootstrap_options.architecture
-                                ]
+                                + self.ARCH_DEB_TO_DPS[architecture]
                             ],
                             "start": f"{efi_size_mb}M",
                             "end": "100%",
@@ -257,7 +257,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
 
         # In bullseye and below,
         # systemd-{resolved,boot} are part of the systemd package
-        if self.data.bootstrap_repositories[0].suite not in (
+        if suite not in (
             "jessie",
             "stretch",
             "buster",
