@@ -45,7 +45,7 @@ from debusine.tasks.models import NotificationDataEmail
 from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
-    from debusine.server.file_store.local import LocalFileStore
+    from debusine.server.file_backend.local import LocalFileBackend
 
 logger = logging.getLogger(__name__)
 
@@ -642,12 +642,12 @@ class FileStore(models.Model):
         """Return basic information of FileStore."""
         return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
 
-    def get_backend_object(self) -> "LocalFileStore":  # noqa: F821
-        """Instantiate the correct FileStore and return it."""
+    def get_backend_object(self) -> "LocalFileBackend":  # noqa: F821
+        """Instantiate the correct FileBackend and return it."""
         if self.backend == _FileStoreBackendChoices.LOCAL:
-            from debusine.server.file_store.local import LocalFileStore
+            from debusine.server.file_backend.local import LocalFileBackend
 
-            return LocalFileStore(self)
+            return LocalFileBackend(self)
 
         raise NotImplementedError(
             f"Cannot create FileStore for backend type: {self.backend}"

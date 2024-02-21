@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Define interface of the file store."""
+"""Define interface of the file backend."""
 
 import contextlib
 import logging
@@ -20,7 +20,7 @@ from debusine.db.models import File, FileInStore
 logger = logging.getLogger(__name__)
 
 
-class FileStoreInterface(ABC):
+class FileBackendInterface(ABC):
     """Interface to operate files in a storage."""
 
     def __init__(self):

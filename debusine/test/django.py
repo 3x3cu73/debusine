@@ -35,7 +35,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.file_store.interface import FileStoreInterface
+from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.tasks.models import WorkerType
 from debusine.test import _BaseTestHelpersMixin
 from debusine.test.utils import data_generator
@@ -74,26 +74,26 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         token.enable()
         return token
 
-    def create_file_in_store(
+    def create_file_in_backend(
         self,
-        store: FileStoreInterface,
+        backend: FileBackendInterface,
         contents: bytes = b"test",
         *,
-        remove_file_from_store=True,
+        remove_file_from_backend=True,
     ) -> File:
         """
-        Create a temporary file and adds it in the store.
+        Create a temporary file and adds it in the backend.
 
-        :param store: file store to add the file in
+        :param backend: file backend to add the file in
         :param contents: contents of the file
-        :param remove_file_from_store: schedule removing file from the store
+        :param remove_file_from_backend: schedule removing file from the backend
         """
         temporary_file = self.create_temporary_file(contents=contents)
 
-        fileobj = store.add_file(temporary_file)
+        fileobj = backend.add_file(temporary_file)
 
-        if remove_file_from_store:
-            cast(TestCase, self).addCleanup(store.remove_file, fileobj)
+        if remove_file_from_backend:
+            cast(TestCase, self).addCleanup(backend.remove_file, fileobj)
 
         return fileobj
 
@@ -133,7 +133,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         :param expiration_delay: set expiration_delay field (in days)
         :param work_request: work request that created this artifact
         :param created_by: set Artifact.created_by to it
-        :param create_files: create a file and add it into the LocalFileStore
+        :param create_files: create a file and add it into the LocalFileBackend
         :param skip_add_files_in_store: do not add the files in the store
           (only create the File object in the database)
 
@@ -168,7 +168,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
                 files_contents[path] = next(data_gen)
 
         if create_files:
-            file_store = FileStore.default().get_backend_object()
+            file_backend = FileStore.default().get_backend_object()
 
             for path, contents in files_contents.items():
                 if skip_add_files_in_store:
@@ -177,7 +177,9 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
                         size=len(contents),
                     )
                 else:
-                    fileobj = self.create_file_in_store(file_store, contents)
+                    fileobj = self.create_file_in_backend(
+                        file_backend, contents
+                    )
 
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=fileobj

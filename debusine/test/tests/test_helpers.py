@@ -280,18 +280,18 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         token = self.create_token_enabled()
         self.assertTrue(token.enabled)
 
-    def test_create_file_in_store(self):
-        """create_file_in_store() returns a File and write contents to it."""
-        file_store = FileStore.default().get_backend_object()
+    def test_create_file_in_backend(self):
+        """create_file_in_backend() returns a File and write contents to it."""
+        file_backend = FileStore.default().get_backend_object()
         contents = b"some-test-data"
 
-        fileobj = self.create_file_in_store(
-            file_store, contents, remove_file_from_store=False
+        fileobj = self.create_file_in_backend(
+            file_backend, contents, remove_file_from_backend=False
         )
 
         self.assertIsInstance(fileobj.id, int)
         self.assertEqual(
-            file_store.get_local_path(fileobj).read_bytes(), contents
+            file_backend.get_local_path(fileobj).read_bytes(), contents
         )
 
     def test_create_artifact_default_expire_date(self):
@@ -320,12 +320,14 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(artifact.fileinartifact_set.all().count(), len(paths))
 
-        file_store = artifact.workspace.default_file_store.get_backend_object()
+        file_backend = (
+            artifact.workspace.default_file_store.get_backend_object()
+        )
 
         files_in_artifact = artifact.fileinartifact_set.all().order_by("path")
 
         for file_in_artifact in files_in_artifact:
-            local_path = file_store.get_local_path(file_in_artifact.file)
+            local_path = file_backend.get_local_path(file_in_artifact.file)
             self.assertEqual(
                 local_path.read_bytes(), files_contents[file_in_artifact.path]
             )

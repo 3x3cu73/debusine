@@ -1038,7 +1038,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             artifact.files.all().count(), len(artifact_serialized["files"])
         )
 
-        file_store = FileStore.default().get_backend_object()
+        file_backend = FileStore.default().get_backend_object()
 
         # Assert that files have the correct size and hash_digest
         for path, file_data in artifact_serialized["files"].items():
@@ -1052,7 +1052,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
                 file_data["checksums"]["sha256"],
             )
 
-            local_path = file_store.get_local_path(file_in_artifact.file)
+            local_path = file_backend.get_local_path(file_in_artifact.file)
             if size == 0:
                 # Empty files are created
                 empty_file_stat = local_path.stat()

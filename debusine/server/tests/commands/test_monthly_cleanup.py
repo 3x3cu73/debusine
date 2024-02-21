@@ -98,8 +98,8 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
     def get_local_file_path(artifact: Artifact, path_in_artifact: str) -> Path:
         """Return the local file path for the path_in_artifact in Artifact."""
         fileobj = artifact.fileinartifact_set.get(path=path_in_artifact).file
-        file_store = FileStore.default().get_backend_object()
-        return file_store.get_local_path(fileobj)
+        file_backend = FileStore.default().get_backend_object()
+        return file_backend.get_local_path(fileobj)
 
     def test_delete_file_in_disk_not_in_db(self):
         """

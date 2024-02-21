@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Implementation of local file store."""
+"""Implementation of local file backend."""
 
 import logging
 import os
@@ -20,17 +20,17 @@ from django.conf import settings
 from django.db import transaction
 
 from debusine.db.models import File, FileInStore, FileStore
-from debusine.server.file_store.interface import FileStoreInterface
+from debusine.server.file_backend.interface import FileBackendInterface
 
 
 logger = logging.getLogger(__name__)
 
 
-class LocalFileStore(FileStoreInterface):
-    """Local file store (in settings.DEBUSINE_STORE_DIRECTORY)."""
+class LocalFileBackend(FileBackendInterface):
+    """Local file backend (in settings.DEBUSINE_STORE_DIRECTORY)."""
 
     def __init__(self, file_store: FileStore):
-        """Initialize LocalFileStore."""
+        """Initialize LocalFileBackend."""
         super().__init__()
         self.store = file_store
 
@@ -41,14 +41,14 @@ class LocalFileStore(FileStoreInterface):
                 base_directory = settings.DEBUSINE_STORE_DIRECTORY
             else:
                 raise RuntimeError(
-                    f'LocalFileStore {file_store.name} configuration '
+                    f'LocalFileBackend {file_store.name} configuration '
                     'requires "base_directory" setting'
                 )
 
         self._base_directory = Path(base_directory)
 
     def base_directory(self) -> Path:
-        """Return the base_directory of this store."""
+        """Return the base_directory of this backend."""
         return self._base_directory
 
     def get_local_path(self, fileobj: File) -> Path:
@@ -144,10 +144,10 @@ class LocalFileStore(FileStoreInterface):
         return fileobj
 
     def get_url(self, fileobj: File) -> None:  # noqa: U100
-        """Return None: no remote URL for a file in LocalFileStore."""
+        """Return None: no remote URL for a file in LocalFileBackend."""
         return None
 
     def _remove_file(self, fileobj: File):
-        """Remove the file pointed by fileobj from the store."""
+        """Remove the file pointed by fileobj from the backend."""
         file_path = self.get_local_path(fileobj)
         file_path.unlink(missing_ok=True)

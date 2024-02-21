@@ -772,9 +772,9 @@ class UploadFileView(views.APIView):
             )
 
         workspace = file_in_artifact.artifact.workspace
-        file_store = workspace.default_file_store.get_backend_object()
+        file_backend = workspace.default_file_store.get_backend_object()
 
-        file_store.add_file(file_path, fileobj=file_in_artifact.file)
+        file_backend.add_file(file_path, fileobj=file_in_artifact.file)
 
         return Response(status=status.HTTP_201_CREATED)
 

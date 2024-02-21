@@ -128,9 +128,9 @@ class LintianView(WorkRequestPlugin):
                 continue
 
             workspace = artifact.workspace
-            file_store = workspace.default_file_store.get_backend_object()
+            file_backend = workspace.default_file_store.get_backend_object()
 
-            with file_store.get_stream(analysis_in_artifact.file) as file:
+            with file_backend.get_stream(analysis_in_artifact.file) as file:
                 analysis = json.loads(file.read())
 
             analyses.append(analysis)
