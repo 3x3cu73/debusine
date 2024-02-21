@@ -507,6 +507,13 @@ class SimpleSystemImageBuildTests(
                     "description": "Install required packages",
                     "packages": ["init"],
                 },
+                {
+                    "action": "run",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
+                    ),
+                    "description": "Enable systemd-resolved",
+                },
                 {"action": "overlay", "source": "overlays/systemd-boot"},
                 {
                     "action": "run",
@@ -523,13 +530,6 @@ class SimpleSystemImageBuildTests(
                         "${ROOTDIR}/etc/machine-id)"
                     ),
                     "description": "Create loader entries directory",
-                },
-                {
-                    "action": "run",
-                    "command": (
-                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
-                    ),
-                    "description": "Enable systemd-resolved",
                 },
                 {
                     "action": "run",
@@ -612,6 +612,91 @@ class SimpleSystemImageBuildTests(
         )
         self.assertIsNotNone(action)
         self.assertIn("systemd-boot", action["packages"])
+
+    def test_configure_for_execution_missing_bootloader(self):
+        """Test configure_for_execution() when no default bootloader."""
+        download_dir = self.create_temporary_directory()
+
+        self.configure_task(
+            override={
+                "bootstrap_options": {"architecture": "s390x"},
+            }
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, "No default bootloader for s390x"
+        ):
+            self.task.configure_for_execution(download_dir)
+
+    def test_configure_for_execution_gummiboot(self):
+        """
+        Test configure_for_execution() with gummiboot.
+
+        Not that we expect it to work, but it exercises more branches.
+        """
+        download_dir = self.create_temporary_directory()
+
+        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override["disk_image"]["bootloader"] = "gummiboot"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertIn("gummiboot", action["packages"])
+        self.assertIsNone(
+            self.findActionByDescription("Install grub-efi to /efi", recipe)
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Install systemd-boot to /efi", recipe)
+        )
+
+    def test_configure_for_execution_grub(self):
+        """Test configure_for_execution() with grub-efi."""
+        download_dir = self.create_temporary_directory()
+
+        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override["disk_image"]["bootloader"] = "grub-efi"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertIn("grub-efi", action["packages"])
+        self.assertIsNone(
+            self.findActionByDescription("Install systemd-boot to /efi", recipe)
+        )
+        action = self.findActionByDescription(
+            "Install grub-efi to /efi", recipe
+        )
+        self.assertEqual(
+            action["command"],
+            "grub-install --target=x86_64-efi --efi-directory=/efi --removable",
+        )
+        action = self.findActionByDescription(
+            "Enable serial console kernel cmdline", recipe
+        )
+        self.assertEqual(
+            action["command"],
+            (
+                "echo GRUB_CMDLINE_LINUX=\"console=ttyS0\" "
+                ">> ${ROOTDIR}/etc/default/grub"
+            ),
+        )
+        action = self.findActionByDescription(
+            "Write initial grub configuration", recipe
+        )
+        self.assertEqual(action["command"], "update-grub")
 
     def test_configure_for_execution_jessie(self):
         """Test configure_for_execution() for jessie."""

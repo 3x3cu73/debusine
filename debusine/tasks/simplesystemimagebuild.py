@@ -81,6 +81,17 @@ class SimpleSystemImageBuild(SystemImageBuild):
         "SD_GPT_ROOT_X86_64": "4f68bce3-e8cd-4db1-96e7-fbcaf984b709",
     }
 
+    ARCH_TO_GRUB_EFI = {
+        "amd64": "x86_64-efi",
+        "arm64": "arm64-efi",
+        "armhf": "arm-efi",
+        "i386": "x86_64-efi",  # We assume 64-bit EFI
+        "ia64": "ia64-efi",
+        "loong64": "loongarch64-efi",
+        "riscv32": "riscv32-efi",
+        "riscv64": "riscv64-efi",
+    }
+
     def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize SimpleSystemImageBuild."""
         super().__init__(task_data)
@@ -248,64 +259,113 @@ class SimpleSystemImageBuild(SystemImageBuild):
             ]
         )
 
-        apt = {
-            "action": "apt",
-            "description": "Install required packages",
-            "packages": ["init"],
-        }
-        recipe["actions"].append(apt)
+        required_packages = ["init"]
+        bootloader = self.data.disk_image.bootloader
+        if bootloader is None:
+            if architecture in ("amd64", "i386", "arm64", "armhf", "riscv64"):
+                bootloader = "systemd-boot"
+            else:
+                raise ValueError(f"No default bootloader for {architecture}")
 
         # In bullseye and below,
-        # systemd-{resolved,boot} are part of the systemd package
-        if suite not in (
-            "jessie",
-            "stretch",
-            "buster",
-            "bullseye",
-        ):
-            apt["packages"].extend(  # type: ignore
-                ["systemd-resolved", "systemd-boot"]
-            )
+        # systemd-resolved is part of the systemd package
+        if suite not in ("jessie", "stretch", "buster", "bullseye"):
+            required_packages.append("systemd-resolved")
+
+        if bootloader == "systemd-boot":
+            # In bullseye and below,
+            # systemd-boot is part of the systemd package
+            if suite not in ("jessie", "stretch", "buster", "bullseye"):
+                required_packages.append("systemd-boot")
         else:
+            required_packages.append(bootloader)
+
+        recipe["actions"].append(
+            {
+                "action": "apt",
+                "description": "Install required packages",
+                "packages": required_packages,
+            }
+        )
+
+        # bullseye and below require
+        # manually enabling systemd-resolved
+        if suite in ("jessie", "stretch", "buster", "bullseye"):
+            recipe["actions"].append(
+                {
+                    "action": "run",
+                    "description": "Enable systemd-resolved",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
+                    ),
+                }
+            )
+
+        if bootloader == "systemd-boot":
             # bullseye and below require
             # some manual configuration for systemd-boot
+            if suite in ("jessie", "stretch", "buster", "bullseye"):
+                recipe["actions"].extend(
+                    [
+                        {
+                            "action": "overlay",
+                            "source": "overlays/systemd-boot",
+                        },
+                        {
+                            "action": "run",
+                            "description": (
+                                "Make systemd-boot .d files executable"
+                            ),
+                            "command": (
+                                "chmod 755 "
+                                "${ROOTDIR}/etc/kernel/*/zz-update-systemd-boot"
+                            ),
+                        },
+                        {
+                            "action": "run",
+                            "description": "Create loader entries directory",
+                            "command": "mkdir -p ${ROOTDIR}/efi/$(cat "
+                            "${ROOTDIR}/etc/machine-id)",
+                        },
+                    ]
+                )
+            recipe["actions"].append(
+                {
+                    "action": "run",
+                    "description": "Install systemd-boot to /efi",
+                    "chroot": True,
+                    "command": "bootctl install",
+                }
+            )
+        elif bootloader == "grub-efi":
+            grub_target = self.ARCH_TO_GRUB_EFI[architecture]
             recipe["actions"].extend(
                 [
                     {
-                        "action": "overlay",
-                        "source": "overlays/systemd-boot",
-                    },
-                    {
                         "action": "run",
-                        "description": "Make systemd-boot .d files executable",
+                        "description": "Install grub-efi to /efi",
+                        "chroot": True,
                         "command": (
-                            "chmod 755 "
-                            "${ROOTDIR}/etc/kernel/*/zz-update-systemd-boot"
+                            f"grub-install --target={grub_target} "
+                            "--efi-directory=/efi --removable"
                         ),
                     },
                     {
                         "action": "run",
-                        "description": "Create loader entries directory",
-                        "command": "mkdir -p ${ROOTDIR}/efi/$(cat "
-                        "${ROOTDIR}/etc/machine-id)",
+                        "description": "Enable serial console kernel cmdline",
+                        "command": (
+                            "echo GRUB_CMDLINE_LINUX=\"console=ttyS0\" "
+                            ">> ${ROOTDIR}/etc/default/grub"
+                        ),
                     },
                     {
                         "action": "run",
-                        "description": "Enable systemd-resolved",
-                        "command": "systemctl --root=${ROOTDIR} "
-                        "enable systemd-resolved",
+                        "description": "Write initial grub configuration",
+                        "chroot": True,
+                        "command": "update-grub",
                     },
                 ]
             )
-
-        recipe["actions"].append(
-            {
-                "action": "run",
-                "description": "Install systemd-boot to /efi",
-                "chroot": True,
-                "command": "bootctl install",
-            }
-        )
 
         extra_packages = self.data.bootstrap_options.extra_packages
         # kernel install needs to happen after bootctl install
