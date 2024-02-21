@@ -10,7 +10,7 @@
 """Models used for artifact data."""
 
 import enum
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, Union
 
 try:
     import pydantic.v1 as pydantic
@@ -172,6 +172,34 @@ class DebianSystemImage(DebianSystemTarball):
     filesystem: str
     size: int
     boot_mechanism: Literal["efi", "bios"]
+
+
+# Convert to StrEnum on python 3.11+
+class DebianLintianSeverity(str, enum.Enum):
+    """Possible values for lintian tag severities."""
+
+    ERROR = "error"
+    WARNING = "warning"
+    INFO = "info"
+    PEDANTIC = "pedantic"
+    EXPERIMENTAL = "experimental"
+    OVERRIDDEN = "overridden"
+    CLASSIFICATION = "classification"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class DebianLintianSummary(ArtifactData):
+    """Summary of lintian results."""
+
+    tags_count_by_severity: dict[DebianLintianSeverity, int]
+    package_filename: dict[str, Union[str, list[str]]]
+    tags_found: list[str]
+    overridden_tags_found: list[str]
+    lintian_version: str
+    distribution: str
 
 
 class DebianLintian(ArtifactData):

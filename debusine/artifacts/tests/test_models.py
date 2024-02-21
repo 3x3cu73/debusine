@@ -19,9 +19,14 @@ class EnumTests(TestCase):
 
     def test_enums_str(self):
         """Test enum stringification."""
-        for el in data_models.DebianAutopkgtestResultStatus:
-            with self.subTest(el=el):
-                self.assertEqual(str(el), el.value)
+        for enum_cls in (
+            data_models.DebianAutopkgtestResultStatus,
+            data_models.DebianLintianSeverity,
+        ):
+            with self.subTest(enum_cls=enum_cls):
+                for el in enum_cls:
+                    with self.subTest(el=el):
+                        self.assertEqual(str(el), el.value)
 
 
 class DebianSourcePackageTests(TestCase):
