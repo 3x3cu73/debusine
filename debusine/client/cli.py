@@ -489,7 +489,8 @@ class Cli:
     ):
         data = self._parse_yaml_data(data_yaml)
 
-        local_artifact = LocalArtifact(category=artifact_type, data=data)
+        artifact_cls = LocalArtifact.class_from_category(artifact_type)
+        local_artifact = artifact_cls(data=artifact_cls._data_type(**data))
 
         if upload_base_directory is not None:
             upload_base_dir = Path(upload_base_directory).absolute()
@@ -538,11 +539,13 @@ class Cli:
                 files_to_upload,
             )
 
-    def _prepare_changes_for_upload(self, changes: Path) -> list[LocalArtifact]:
+    def _prepare_changes_for_upload(
+        self, changes: Path
+    ) -> list[LocalArtifact[Any]]:
         with changes.open("rb") as f:
             parsed = Changes(f)
         architectures = parsed["Architecture"].split()
-        artifact_factories: list[Callable[[], LocalArtifact]] = []
+        artifact_factories: list[Callable[[], LocalArtifact[Any]]] = []
         for architecture in architectures:
             if architecture == "source":
                 dscs = [
@@ -603,7 +606,7 @@ class Cli:
                         files=debs,
                     )
                 )
-        artifacts: list[LocalArtifact] = [
+        artifacts: list[LocalArtifact[Any]] = [
             Upload.create(changes_file=changes)
         ] + [factory() for factory in artifact_factories]
         return artifacts
@@ -630,7 +633,7 @@ class Cli:
         uploaded = []
         try:
             with get_debian_package(upload) as path:
-                artifacts: list[LocalArtifact]
+                artifacts: list[LocalArtifact[Any]]
                 if path.suffix == ".changes":
                     artifacts = self._prepare_changes_for_upload(path)
                 elif path.suffix == ".dsc":

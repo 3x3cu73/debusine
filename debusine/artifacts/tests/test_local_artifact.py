@@ -55,7 +55,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
 
         # Register a custom artifact category, taking care that it doesn't
         # pollute other tests.
-        class TestArtifact(LocalArtifact):
+        class TestArtifact(LocalArtifact[data_models.EmptyArtifactData]):
             """Custom artifact for testing."""
 
             _category = "test"
@@ -65,10 +65,10 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         )
 
         self.category = TestArtifact._category
-        self.data = {"time": "24"}
+        self.data = {}
         self.files = {}
 
-        self.local_artifact = LocalArtifact(
+        self.local_artifact = TestArtifact(
             category=self.category,
             files=self.files,
             data=self.data,
@@ -245,7 +245,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         self.assertRaisesRegex(
             ValueError,
             r"Invalid category: 'nonexistent'",
-            LocalArtifact,
+            WorkRequestDebugLogs,
             category="nonexistent",
             files=self.files,
             data=self.data,
@@ -747,7 +747,10 @@ class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
         log_file_2 = self.create_temporary_file()
         artifact = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
 
-        expected = LocalArtifact(category=WorkRequestDebugLogs._category)
+        expected = WorkRequestDebugLogs(
+            category=WorkRequestDebugLogs._category,
+            data=data_models.EmptyArtifactData(),
+        )
         expected.files = {
             log_file_1.name: log_file_1,
             log_file_2.name: log_file_2,
