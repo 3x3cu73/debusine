@@ -695,6 +695,7 @@ class DebianSystemTarballArtifact(LocalArtifact):
         cls, tarball: Path, data: dict[str, Any]
     ) -> "DebianSystemTarballArtifact":
         """Return a DebianSystemTarballArtifact with the tarball file."""
+        data = data.copy()
         data["filename"] = tarball.name
         artifact = cls(
             category=cls._category, data=data_models.DebianSystemTarball(**data)
@@ -750,6 +751,7 @@ class DebianSystemImageArtifact(LocalArtifact):
         cls, image: Path, data: dict[str, Any]
     ) -> "DebianSystemImageArtifact":
         """Return a DebianSystemImageArtifact with the image file."""
+        data = data.copy()
         data["filename"] = image.name
         artifact = cls(
             category=cls._category, data=data_models.DebianSystemImage(**data)
