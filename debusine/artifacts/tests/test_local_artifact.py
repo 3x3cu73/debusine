@@ -16,6 +16,7 @@ from unittest import TestCase, mock
 
 import debian.deb822 as deb822
 
+import debusine.artifacts.models as data_models
 from debusine.artifacts import (
     BinaryPackage,
     BinaryPackages,
@@ -208,7 +209,19 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
     def test_validate_model_on_serialization(self):
         """serialize_for_create_artifact raise ValueError: invalid artifact."""
         file = self.create_temporary_file(suffix=".changes")
-        artifact = Upload(files={file.name: file}, category=Upload._category)
+        artifact = Upload(
+            files={file.name: file},
+            category=Upload._category,
+            data=data_models.DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "amd64",
+                    "Files": [
+                        {"name": "hello_1.0_amd64.deb"},
+                    ],
+                },
+            ),
+        )
 
         # Remove the only file. The "artifact" object will not validate
         artifact.files.popitem()
@@ -270,8 +283,6 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up for the tests."""
-        self.artifact = PackageBuildLog(category=PackageBuildLog._category)
-
         self.file = FileRequest(
             size=10, checksums={"sha256": "hash"}, type="file"
         )
@@ -361,7 +372,18 @@ class UploadTests(TestHelpersMixin, TestCase):
         """Set up test."""
         self.workspace = "workspace"
 
-        self.artifact = Upload(category=Upload._category)
+        self.artifact = Upload(
+            category=Upload._category,
+            data=data_models.DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "amd64",
+                    "Files": [
+                        {"name": "hello_1.0_amd64.deb"},
+                    ],
+                },
+            ),
+        )
 
         self.file = FileRequest(
             size=10, checksums={"sha256": "hash"}, type="file"
@@ -389,7 +411,7 @@ class UploadTests(TestHelpersMixin, TestCase):
         }
         data = {
             "changes_fields": changes,
-            "type": Upload._type,
+            "type": "dpkg",
         }
 
         expected = Upload(
@@ -427,158 +449,6 @@ class UploadTests(TestHelpersMixin, TestCase):
         files = {changes_file.name: changes_file}
 
         self.assertEqual(binary_upload.files, files)
-
-    def test_type_must_be_in_data_raise(self):
-        """type_must_be_in_data() raise ValueError."""
-        with self.assertRaisesRegex(
-            ValueError, '^Missing mandatory field in data: "type"$'
-        ):
-            Upload.type_must_be_in_data({})
-
-    def test_type_must_be_in_data(self):
-        """type_must_be_in_data() return the data."""
-        data = {"type": "dpkg"}
-
-        self.assertEqual(Upload.type_must_be_in_data(data), data)
-
-    def test_metadata_contains_debs_if_binary_requires_debs_for_binaries(self):
-        """metadata_contains_debs_if_binary requires at least one .deb."""
-        data = {
-            "changes_fields": {
-                "Architecture": "amd64",
-                "Files": [{"name": "foo.dsc"}],
-            }
-        }
-        with self.assertRaisesRegex(
-            ValueError,
-            r"No \.debs found in \['foo\.dsc'\] which is expected to contain "
-            r"binaries for amd64",
-        ):
-            Upload.metadata_contains_debs_if_binary(data)
-
-    def test_metadata_contains_debs_if_binary_ignores_source_uploads(self):
-        """metadata_contains_debs_if_binary ignores source uploads."""
-        data = {
-            "changes_fields": {
-                "Architecture": "source",
-                "Files": [{"name": "foo.dsc"}],
-            }
-        }
-        self.assertEqual(Upload.metadata_contains_debs_if_binary(data), data)
-
-    def test_metadata_contains_debs_if_binary_finds_debs_in_source_uploads(
-        self,
-    ):
-        """metadata_contains_debs_if_binary finds debs in source uploads."""
-        data = {
-            "changes_fields": {
-                "Architecture": "source",
-                "Files": [{"name": "foo.deb"}],
-            }
-        }
-        with self.assertRaisesRegex(
-            ValueError,
-            r"Unexpected binary packages \['foo\.deb'\] found in source-only "
-            r"upload\.",
-        ):
-            Upload.metadata_contains_debs_if_binary(data)
-
-    def test_metadata_contains_debs_if_binary_accepts_debs(self):
-        """metadata_contains_debs_if_binary will accept one .deb."""
-        data = {
-            "changes_fields": {
-                "Architecture": "amd64",
-                "Files": [{"name": "foo_amd64.deb"}],
-            }
-        }
-        self.assertEqual(data, Upload.metadata_contains_debs_if_binary(data))
-
-    def test_metadata_contains_debs_if_binary_accepts_debs_in_mixed(self):
-        """metadata_contains_debs_if_binary will accept deb in mixed upload."""
-        data = {
-            "changes_fields": {
-                "Architecture": "amd64 source",
-                "Files": [{"name": "foo_amd64.deb"}],
-            }
-        }
-        self.assertEqual(data, Upload.metadata_contains_debs_if_binary(data))
-
-    def test_metadata_contains_dsc_if_source_requires_1_dsc_for_source(self):
-        """metadata_contains_dsc_if_source requires 1 .dsc."""
-        data = {
-            "changes_fields": {
-                "Architecture": "source",
-                "Files": [{"name": "foo.deb"}],
-            }
-        }
-        with self.assertRaisesRegex(
-            ValueError,
-            r"Expected to find one and only one source package in source "
-            r"upload\. Found \[\].",
-        ):
-            Upload.metadata_contains_dsc_if_source(data)
-
-    def test_metadata_contains_dsc_if_source_rejects_2_dsc_for_source(self):
-        """metadata_contains_dsc_if_source rejects 2 .dscs."""
-        data = {
-            "changes_fields": {
-                "Architecture": "source",
-                "Files": [{"name": "foo.dsc"}, {"name": "bar.dsc"}],
-            }
-        }
-        with self.assertRaisesRegex(
-            ValueError,
-            r"Expected to find one and only one source package in source "
-            r"upload\. Found \['foo\.dsc', 'bar\.dsc'\]\.",
-        ):
-            Upload.metadata_contains_dsc_if_source(data)
-
-    def test_metadata_contains_dsc_if_source_ignores_binary_uploads(self):
-        """metadata_contains_dsc_if_source ignores binary uploads."""
-        data = {
-            "changes_fields": {
-                "Architecture": "amd64",
-                "Files": [{"name": "foo.deb"}],
-            }
-        }
-        self.assertEqual(Upload.metadata_contains_dsc_if_source(data), data)
-
-    def test_metadata_contains_dsc_if_source_finds_dsc_in_bin_uploads(
-        self,
-    ):
-        """metadata_contains_dsc_if_source finds dsc in binary uploads."""
-        data = {
-            "changes_fields": {
-                "Architecture": "amd64",
-                "Files": [{"name": "foo.dsc"}],
-            }
-        }
-        with self.assertRaisesRegex(
-            ValueError,
-            r"Binary uploads cannot contain source packages. "
-            r"Found: \['foo\.dsc'\].",
-        ):
-            Upload.metadata_contains_dsc_if_source(data)
-
-    def test_metadata_contains_dsc_if_source_accepts_1_dsc(self):
-        """metadata_contains_dsc_if_source will accept one .dsc."""
-        data = {
-            "changes_fields": {
-                "Architecture": "source",
-                "Files": [{"name": "foo.dsc"}],
-            }
-        }
-        self.assertEqual(data, Upload.metadata_contains_dsc_if_source(data))
-
-    def test_metadata_contains_dsc_if_source_accepts_dsc_in_mixed(self):
-        """metadata_contains_dsc_if_source accepts source in mixed upload."""
-        data = {
-            "changes_fields": {
-                "Architecture": "amd64 source",
-                "Files": [{"name": "foo.dsc"}],
-            }
-        }
-        self.assertEqual(data, Upload.metadata_contains_dsc_if_source(data))
 
     def test_json_serializable(self):
         """Artifact returned by create is JSON serializable."""
@@ -704,11 +574,10 @@ class BinaryPackageTests(TestHelpersMixin, TestCase):
 
         package = BinaryPackage.create(file=file)
 
-        expected = BinaryPackage(category=BinaryPackage._category)
-        expected.data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "deb_fields": {
+        expected_data = data_models.DebianBinaryPackage(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            deb_fields={
                 "Package": "hello",
                 "Version": version,
                 "Architecture": architecture,
@@ -716,11 +585,13 @@ class BinaryPackageTests(TestHelpersMixin, TestCase):
                 "Description": "Example description",
                 "Source": f"{srcpkg_name} ({srcpkg_version})",
             },
-            "deb_control_files": ["control", "md5sums"],
-        }
-        expected.files = {file.name: file}
+            deb_control_files=["control", "md5sums"],
+        )
+        expected_files = {file.name: file}
 
-        self.assertEqual(package, expected)
+        self.assertEqual(package.category, BinaryPackage._category)
+        self.assertEqual(package.data, expected_data)
+        self.assertEqual(package.files, expected_files)
 
     def test_files_must_end_in_deb_or_udeb(self):
         """files_must_end_in_deb_or_udeb() returns the files."""
@@ -799,20 +670,21 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
             files=files,
         )
 
-        expected = BinaryPackages(category=BinaryPackages._category)
-        expected.data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "version": version,
-            "architecture": architecture,
-            "packages": ["hello-traditional", "hello-dbg"],
-        }
-        expected.files = {
+        expected_data = data_models.DebianBinaryPackages(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            version=version,
+            architecture=architecture,
+            packages=["hello-traditional", "hello-dbg"],
+        )
+        expected_files = {
             files[0].name: files[0],
             files[1].name: files[1],
         }
 
-        self.assertEqual(package, expected)
+        self.assertEqual(package.category, BinaryPackages._category)
+        self.assertEqual(package.data, expected_data)
+        self.assertEqual(package.files, expected_files)
 
     def test_files_must_end_in_deb_or_udeb(self):
         """files_must_end_in_deb_or_udeb() return the files."""
@@ -910,20 +782,21 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
         name = dsc_fields["Source"]
         version = dsc_fields["Version"]
 
-        expected = LocalArtifact(category=SourcePackage._category)
-        expected.files = {file.name: file, dsc_file.name: dsc_file}
-        expected.data = {
-            "name": name,
-            "version": version,
-            "type": "dpkg",
-            "dsc_fields": dsc_fields,
-        }
+        expected_files = {file.name: file, dsc_file.name: dsc_file}
+        expected_data = data_models.DebianSourcePackage(
+            name=name,
+            version=version,
+            type="dpkg",
+            dsc_fields=dsc_fields,
+        )
 
         package = SourcePackage.create(
             name=name, version=version, files=[file, dsc_file]
         )
 
-        self.assertEqual(package, expected)
+        self.assertEqual(package.category, SourcePackage._category)
+        self.assertEqual(package.files, expected_files)
+        self.assertEqual(package.data, expected_data)
 
     def test_files_no_contain_dsc_raise_value_error(self):
         """Raise ValueError: missing expected .dsc file."""
@@ -1036,12 +909,16 @@ class LintianTests(TestHelpersMixin, TestCase):
         analysis = self.create_temporary_file(
             suffix=".json", contents=self.analysis_content
         )
+        summary = json.loads(self.summary_content.decode())
 
         package = LintianArtifact.create(
-            lintian_output=output, analysis=analysis
+            lintian_output=output, analysis=analysis, summary=summary
         )
 
         self.assertEqual(package._category, LintianArtifact._category)
+        self.assertEqual(
+            package.data, data_models.DebianLintian(summary=summary)
+        )
         self.assertEqual(
             package.files,
             {
@@ -1092,8 +969,9 @@ class LintianTests(TestHelpersMixin, TestCase):
         analysis = self.create_temporary_file(
             suffix=".json", contents=self.analysis_content
         )
+        summary = json.loads(self.summary_content.decode())
         artifact = LintianArtifact.create(
-            lintian_output=output, analysis=analysis
+            lintian_output=output, analysis=analysis, summary=summary
         )
 
         # This is to verity that serialize_for_create_artifact() is
@@ -1106,6 +984,25 @@ class LintianTests(TestHelpersMixin, TestCase):
 
 class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
     """Tests for AutopkgtestArtifact class."""
+
+    def setUp(self):
+        """Set up test."""
+        self.data_contents = {
+            "results": {
+                "test": {
+                    "status": "PASS",
+                    "details": "test details",
+                },
+            },
+            "cmdline": "/bin/true",
+            "source_package": {
+                "name": "hello",
+                "version": "1.0",
+                "url": "https://example.org/hello.deb",
+            },
+            "architecture": "amd64",
+            "distribution": "debian:sid",
+        }
 
     def test_create(self):
         """Test _create()."""
@@ -1124,9 +1021,14 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
         (binaries_subdir / "log.txt").write_text("log file")
         (binaries_subdir / "pkg.deb").write_text("deb")
 
-        package = AutopkgtestArtifact.create(directory)
+        package = AutopkgtestArtifact.create(
+            directory, data_models.DebianAutopkgtest(**self.data_contents)
+        )
 
         self.assertIsInstance(package, AutopkgtestArtifact)
+        self.assertEqual(
+            package.data, data_models.DebianAutopkgtest(**self.data_contents)
+        )
 
         self.assertEqual(
             package.files,
@@ -1141,7 +1043,9 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
         directory = self.create_temporary_directory()
         (directory / "summary").write_text("summary content")
 
-        artifact = AutopkgtestArtifact.create(directory)
+        artifact = AutopkgtestArtifact.create(
+            directory, data_models.DebianAutopkgtest(**self.data_contents)
+        )
 
         # This is to verity that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on
@@ -1160,7 +1064,19 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
             suffix=".tar.xz", contents=b"some-file-contents"
         )
 
-        artifact = DebianSystemTarballArtifact.create(system_tar_xz)
+        artifact = DebianSystemTarballArtifact.create(
+            system_tar_xz,
+            data={
+                "vendor": "debian",
+                "codename": "bookworm",
+                "mirror": "https://deb.debian.org",
+                "variant": "minbase",
+                "pkglist": [],
+                "architecture": "amd64",
+                "with_dev": True,
+                "with_init": True,
+            },
+        )
 
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
         self.assertEqual(artifact.data["filename"], system_tar_xz.name)
@@ -1232,9 +1148,14 @@ class BlhcArtifactTests(TestHelpersMixin, TestCase):
             suffix=".txt", contents=self.output_content
         )
 
-        package = BlhcArtifact.create(blhc_output=output)
+        package = BlhcArtifact.create(
+            blhc_output=output, summary="test summary"
+        )
 
         self.assertIsInstance(package, BlhcArtifact)
+        self.assertEqual(
+            package.data, data_models.DebianBlhc(summary="test summary")
+        )
 
         self.assertEqual(
             package.files,
@@ -1251,8 +1172,9 @@ class BlhcArtifactTests(TestHelpersMixin, TestCase):
             suffix=".txt", contents=b"NONVERBOSE BUILD: Compiling gkrust\n"
         )
 
-        artifact = BlhcArtifact.create(blhc_output=blhc_output)
-        artifact.data["summary"] = "blhc output data"
+        artifact = BlhcArtifact.create(
+            blhc_output=blhc_output, summary="blhc output data"
+        )
 
         # No exception is raised
         json.dumps(
@@ -1269,7 +1191,22 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
             suffix=".tar.xz", contents=b"some-file-contents"
         )
 
-        artifact = DebianSystemImageArtifact.create(system_tar_xz)
+        artifact = DebianSystemImageArtifact.create(
+            system_tar_xz,
+            {
+                "image_format": "raw",
+                "boot_mechanism": "efi",
+                "vendor": "debian",
+                "codename": "sid",
+                "mirror": "https://deb.debian.org",
+                "filesystem": "ext4",
+                "size": 12345,
+                "pkglist": {},
+                "architecture": "amd64",
+                "with_dev": True,
+                "with_init": True,
+            },
+        )
 
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
         self.assertEqual(artifact.data["filename"], system_tar_xz.name)
@@ -1280,7 +1217,22 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
             suffix=".qcow2", contents=b"some-file-contents"
         )
 
-        artifact = DebianSystemImageArtifact.create(system_qcow2)
+        artifact = DebianSystemImageArtifact.create(
+            system_qcow2,
+            {
+                "image_format": "qcow2",
+                "boot_mechanism": "efi",
+                "vendor": "debian",
+                "codename": "sid",
+                "mirror": "https://deb.debian.org",
+                "filesystem": "ext4",
+                "size": 12345,
+                "pkglist": {},
+                "architecture": "amd64",
+                "with_dev": True,
+                "with_init": True,
+            },
+        )
 
         self.assertEqual(artifact.files, {system_qcow2.name: system_qcow2})
         self.assertEqual(artifact.data["filename"], system_qcow2.name)

@@ -556,11 +556,8 @@ class MmDebstrapTests(
         calls = []
 
         expected_system_artifact = DebianSystemTarballArtifact.create(
-            system_tarball
-        )
-
-        expected_system_artifact.data.update(
-            {
+            system_tarball,
+            data={
                 "variant": None,
                 "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
                     "architecture"
@@ -571,7 +568,7 @@ class MmDebstrapTests(
                 "with_dev": True,
                 "with_init": True,
                 "mirror": mirror,
-            }
+            },
         )
 
         calls.append(

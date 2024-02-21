@@ -27,6 +27,7 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
+import debusine.artifacts.models as data_models
 from debusine import utils
 from debusine.artifacts.utils import files_in_meta_file_match_files
 from debusine.client.models import (
@@ -45,7 +46,9 @@ class LocalArtifact(StrictBaseModel):
 
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = pydantic.Field(default_factory=dict)
-    data: dict[str, Any] = pydantic.Field(default_factory=dict)
+    data: Union[dict[str, Any], data_models.ArtifactData] = pydantic.Field(
+        default_factory=dict
+    )
 
     _local_artifacts_category_to_class: dict[str, type["LocalArtifact"]] = {}
 
@@ -166,7 +169,11 @@ class LocalArtifact(StrictBaseModel):
                 workspace=workspace,
                 category=self.category,
                 files=files,
-                data=self.data,
+                data=(
+                    self.data.dict()
+                    if isinstance(self.data, data_models.ArtifactData)
+                    else self.data
+                ),
                 work_request=work_request,
                 expire_at=expire_at,
             )
@@ -226,6 +233,9 @@ class WorkRequestDebugLogs(LocalArtifact):
     """
 
     _category = "debusine:work-request-debug-logs"
+    data: data_models.EmptyArtifactData = pydantic.Field(
+        default_factory=data_models.EmptyArtifactData
+    )
 
     @classmethod
     def create(cls, *, files: Iterable[Path]) -> "WorkRequestDebugLogs":
@@ -242,6 +252,7 @@ class PackageBuildLog(LocalArtifact):
     """PackageBuildLog: represents a build log file."""
 
     _category = "debian:package-build-log"
+    data: data_models.DebianPackageBuildLog
 
     @classmethod
     def create(
@@ -254,7 +265,9 @@ class PackageBuildLog(LocalArtifact):
         """Return a PackageBuildLog."""
         artifact = cls(
             category=cls._category,
-            data={"source": source, "version": version, "filename": file.name},
+            data=data_models.DebianPackageBuildLog(
+                source=source, version=version, filename=file.name
+            ),
         )
 
         artifact.add_local_file(file)
@@ -305,7 +318,7 @@ class Upload(LocalArtifact):
     """Upload: encapsulate a .changes and files listed in it."""
 
     _category = "debian:upload"
-    _type = "dpkg"
+    data: data_models.DebianUpload
 
     @classmethod
     def create(
@@ -322,12 +335,10 @@ class Upload(LocalArtifact):
           Files section in the changes_file.
         """
         with changes_file.open() as changes_obj:
-            data = {
-                "type": cls._type,
-                "changes_fields": deb822dict_to_dict(
-                    deb822.Changes(changes_obj)
-                ),
-            }
+            data = data_models.DebianUpload(
+                type="dpkg",
+                changes_fields=deb822dict_to_dict(deb822.Changes(changes_obj)),
+            )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -342,77 +353,6 @@ class Upload(LocalArtifact):
                 artifact.add_local_file(file)
 
         return artifact
-
-    @classmethod
-    def _changes_architectures(
-        cls, data: dict[str, Any]
-    ) -> frozenset[str]:  # noqa: U100
-        return frozenset(data["changes_fields"]["Architecture"].split())
-
-    @classmethod
-    def _changes_filenames(
-        cls, data: dict[str, Any]
-    ) -> list[str]:  # noqa: U100
-        return [file["name"] for file in data["changes_fields"]["Files"]]
-
-    @pydantic.validator("data")
-    def type_must_be_in_data(cls, data):  # noqa: U100
-        """Raise ValueError if no 'type' in data."""
-        if "type" not in data:
-            raise ValueError('Missing mandatory field in data: "type"')
-
-        return data
-
-    @pydantic.validator("data")
-    def metadata_contains_debs_if_binary(cls, data: dict[str, Any]):
-        """
-        Validate that binary uploads reference binaries.
-
-        And that source uploads don't contain any.
-        """
-        archs = cls._changes_architectures(data)
-
-        filenames = cls._changes_filenames(data)
-        binaries = [
-            file for file in filenames if file.endswith((".deb", ".udeb"))
-        ]
-
-        if archs == frozenset({"source"}) and binaries:
-            raise ValueError(
-                f"Unexpected binary packages {binaries} found in source-only "
-                f"upload."
-            )
-        elif archs - frozenset({"source"}) and not binaries:
-            raise ValueError(
-                f"No .debs found in {sorted(filenames)} which is expected to "
-                f"contain binaries for {', '.join(archs)}"
-            )
-        return data
-
-    @pydantic.validator("data")
-    def metadata_contains_dsc_if_source(cls, data: dict[str, Any]):
-        """
-        Validate that source uploads contain one and only one source package.
-
-        And that binary-only uploads don't contain any.
-        """
-        archs = cls._changes_architectures(data)
-
-        filenames = cls._changes_filenames(data)
-        sources = [file for file in filenames if file.endswith(".dsc")]
-        archs = cls._changes_architectures(data)
-
-        if "source" in archs and len(sources) != 1:
-            raise ValueError(
-                f"Expected to find one and only one source package in source "
-                f"upload. Found {sources}."
-            )
-        elif "source" not in archs and sources:
-            raise ValueError(
-                f"Binary uploads cannot contain source packages. "
-                f"Found: {sources}."
-            )
-        return data
 
     @pydantic.validator("files")
     def files_contain_changes(cls, files: dict[str, Path]):
@@ -441,6 +381,8 @@ class SourcePackage(LocalArtifact):
 
     _category = "debian:source-package"
 
+    data: data_models.DebianSourcePackage
+
     @classmethod
     def create(
         cls, *, name: str, version: str, files: list[Path]
@@ -451,12 +393,12 @@ class SourcePackage(LocalArtifact):
             if file.suffix == ".dsc":
                 dsc_fields = deb822dict_to_dict(utils.read_dsc(file))
 
-        data = {
-            "name": name,
-            "version": version,
-            "type": "dpkg",
-            "dsc_fields": dsc_fields,
-        }
+        data = data_models.DebianSourcePackage(
+            name=name,
+            version=version,
+            type="dpkg",
+            dsc_fields=dsc_fields,
+        )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -485,6 +427,8 @@ class BinaryPackage(LocalArtifact):
 
     _category = "debian:binary-package"
 
+    data: data_models.DebianBinaryPackage
+
     @classmethod
     def create(cls, *, file: Path) -> "BinaryPackage":
         """Return a BinaryPackage setting file and data."""
@@ -503,12 +447,12 @@ class BinaryPackage(LocalArtifact):
             srcpkg_name, srcpkg_version = m.groups()
         else:
             srcpkg_version = control["Version"]
-        data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "deb_fields": deb822dict_to_dict(control),
-            "deb_control_files": control_files,
-        }
+        data = data_models.DebianBinaryPackage(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            deb_fields=deb822dict_to_dict(control),
+            deb_control_files=control_files,
+        )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -539,6 +483,8 @@ class BinaryPackages(LocalArtifact):
 
     _category = "debian:binary-packages"
 
+    data: data_models.DebianBinaryPackages
+
     @classmethod
     def create(
         cls,
@@ -550,16 +496,16 @@ class BinaryPackages(LocalArtifact):
         files: list[Path],
     ) -> "BinaryPackages":
         """Return a BinaryPackages setting files and data."""
-        data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "version": version,
-            "architecture": architecture,
+        data = data_models.DebianBinaryPackages(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            version=version,
+            architecture=architecture,
             # It might be better to get this from the metadata in the
             # package, but that would be rather more effort and isn't
             # currently vital.
-            "packages": [path.name.split("_", 1)[0] for path in files],
-        }
+            packages=[path.name.split("_", 1)[0] for path in files],
+        )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -591,10 +537,16 @@ class LintianArtifact(LocalArtifact):
 
     _category = "debian:lintian"
 
+    data: data_models.DebianLintian
+
     @classmethod
-    def create(cls, analysis: Path, lintian_output: Path) -> "LintianArtifact":
+    def create(
+        cls, analysis: Path, lintian_output: Path, summary: dict[str, Any]
+    ) -> "LintianArtifact":
         """Return a LintianArtifact with the files set."""
-        artifact = cls(category=cls._category)
+        data = data_models.DebianLintian(summary=summary)
+
+        artifact = cls(category=cls._category, data=data)
 
         artifact.add_local_file(analysis, override_name="analysis.json")
         artifact.add_local_file(lintian_output, override_name="lintian.txt")
@@ -641,11 +593,14 @@ class AutopkgtestArtifact(LocalArtifact):
     """Autopkgtest: encapsulate result of the Autopkgtest run."""
 
     _category = "debian:autopkgtest"
+    data: data_models.DebianAutopkgtest
 
     @classmethod
-    def create(cls, artifact_directory: Path) -> "AutopkgtestArtifact":
+    def create(
+        cls, artifact_directory: Path, data: data_models.DebianAutopkgtest
+    ) -> "AutopkgtestArtifact":
         """Return AutopkgtestArtifact with the files and data set."""
-        artifact = cls(category=cls._category)
+        artifact = cls(category=cls._category, data=data)
 
         for file in artifact_directory.rglob("*"):
             if not file.is_file():
@@ -669,11 +624,18 @@ class DebianSystemTarballArtifact(LocalArtifact):
     """
 
     _category = "debian:system-tarball"
+    data: data_models.DebianSystemTarball
 
     @classmethod
-    def create(cls, tarball: Path) -> "DebianSystemTarballArtifact":
+    def create(
+        cls, tarball: Path, data: dict[str, Any]
+    ) -> "DebianSystemTarballArtifact":
         """Return a DebianSystemTarballArtifact with the tarball file."""
-        artifact = cls(category=cls._category, data={"filename": tarball.name})
+        data = data.copy()
+        data["filename"] = tarball.name
+        artifact = cls(
+            category=cls._category, data=data_models.DebianSystemTarball(**data)
+        )
 
         artifact.add_local_file(tarball)
 
@@ -699,11 +661,13 @@ class BlhcArtifact(LocalArtifact):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
     _category = "debian:blhc"
+    data: data_models.DebianBlhc
 
     @classmethod
-    def create(cls, blhc_output: Path) -> "BlhcArtifact":
+    def create(cls, blhc_output: Path, summary: str) -> "BlhcArtifact":
         """Return a BlhcArtifact with the files set."""
-        artifact = cls(category=cls._category)
+        data = data_models.DebianBlhc(summary=summary)
+        artifact = cls(category=cls._category, data=data)
 
         artifact.add_local_file(blhc_output, override_name="blhc.txt")
 
@@ -718,11 +682,18 @@ class DebianSystemImageArtifact(LocalArtifact):
     """
 
     _category = "debian:system-image"
+    data: data_models.DebianSystemImage
 
     @classmethod
-    def create(cls, image: Path) -> "DebianSystemImageArtifact":
+    def create(
+        cls, image: Path, data: dict[str, Any]
+    ) -> "DebianSystemImageArtifact":
         """Return a DebianSystemImageArtifact with the image file."""
-        artifact = cls(category=cls._category, data={"filename": image.name})
+        data = data.copy()
+        data["filename"] = image.name
+        artifact = cls(
+            category=cls._category, data=data_models.DebianSystemImage(**data)
+        )
 
         artifact.add_local_file(image)
 

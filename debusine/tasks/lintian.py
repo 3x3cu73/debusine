@@ -453,10 +453,10 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
             ).write_text(json.dumps(analysis))
 
             lintian_artifact = LintianArtifact.create(
-                analysis=analysis_file, lintian_output=lintian_file
+                analysis=analysis_file,
+                lintian_output=lintian_file,
+                summary=analysis["summary"],
             )
-
-            lintian_artifact.data["summary"] = analysis["summary"]
 
             uploaded = self.debusine.upload_artifact(
                 lintian_artifact,

@@ -26,8 +26,6 @@ from django.utils.http import http_date
 from rest_framework import status
 from rest_framework.response import Response
 
-import yaml
-
 from debusine.db.models import (
     Artifact,
     FileInArtifact,
@@ -1348,7 +1346,6 @@ class CreateArtifactViewTests(TestCase):
         # Create a dummy file for testing
         workspace = Workspace.objects.first()
         category = "debusine:work-request-debug-logs"
-        data = {"key": "value"}
 
         if len(files) == 1:
             files_to_upload = files[0]
@@ -1359,10 +1356,11 @@ class CreateArtifactViewTests(TestCase):
             "category": category,
             "workspace": workspace.id,
             "files": files_to_upload,
-            "data": yaml.safe_dump(data),
+            "data": "",
         }
 
         response = self.client.post(reverse("artifacts:create"), post_data)
+        self.assertEqual(response.status_code, 302)
 
         artifact = Artifact.objects.first()
 
@@ -1378,7 +1376,7 @@ class CreateArtifactViewTests(TestCase):
         self.assertEqual(artifact.created_by, self.user)
         self.assertEqual(artifact.workspace, workspace)
         self.assertEqual(artifact.category, category)
-        self.assertEqual(artifact.data, data)
+        self.assertEqual(artifact.data, {})
 
         # Verify uploaded files
         self.assertEqual(artifact.fileinartifact_set.count(), len(files))

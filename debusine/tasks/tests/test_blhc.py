@@ -159,8 +159,9 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
 
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
-        blhc_artifact = BlhcArtifact.create(blhc_output=blhc_output)
-        blhc_artifact.data["summary"] = "blhc output data"
+        blhc_artifact = BlhcArtifact.create(
+            blhc_output=blhc_output, summary="blhc output data"
+        )
 
         upload_artifact_calls.append(
             call(

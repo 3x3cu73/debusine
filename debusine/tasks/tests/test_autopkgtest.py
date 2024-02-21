@@ -17,6 +17,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, call, create_autospec
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
+from debusine.artifacts.models import DebianAutopkgtest, DebianAutopkgtestResult
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
@@ -85,8 +86,10 @@ class AutopkgtestTests(
         """
         )
         expected = {
-            "unit-tests-server": {"status": "PASS"},
-            "integration-tests-task-sbuild": {"status": "FLAKY"},
+            "unit-tests-server": DebianAutopkgtestResult(status="PASS"),
+            "integration-tests-task-sbuild": DebianAutopkgtestResult(
+                status="FLAKY"
+            ),
         }
 
         self.assert_parse_summary_file_expected(contents, expected)
@@ -127,10 +130,10 @@ class AutopkgtestTests(
             """
         )
         expected = {
-            "test-name-1": {"status": "PASS"},
-            "test-name-2": {"status": "FAIL"},
-            "test-name-3": {"status": "SKIP"},
-            "test-name-4": {"status": "FLAKY"},
+            "test-name-1": DebianAutopkgtestResult(status="PASS"),
+            "test-name-2": DebianAutopkgtestResult(status="FAIL"),
+            "test-name-3": DebianAutopkgtestResult(status="SKIP"),
+            "test-name-4": DebianAutopkgtestResult(status="FLAKY"),
         }
         self.assert_parse_summary_file_expected(contents, expected)
 
@@ -161,17 +164,18 @@ class AutopkgtestTests(
         """
         )
         expected = {
-            "unit-tests-server": {"status": "PASS"},
-            "unit-tests-client": {
-                "status": "FAIL",
-                "details": "(the details)",
-            },
-            "unit-tests-worker": {
-                "status": "SKIP",
-                "details": "stderr: Paths: foo not set, '/tmp/test'",
-            },
+            "unit-tests-server": DebianAutopkgtestResult(status="PASS"),
+            "unit-tests-client": DebianAutopkgtestResult(
+                status="FAIL",
+                details="(the details)",
+            ),
+            "unit-tests-worker": DebianAutopkgtestResult(
+                status="SKIP",
+                details="stderr: Paths: foo not set, '/tmp/test'",
+            ),
         }
 
+        self.maxDiff = None
         self.assert_parse_summary_file_expected(contents, expected)
 
     def test_parse_summary_file_invalid_line(self):
@@ -683,9 +687,7 @@ class AutopkgtestTests(
 
         debusine_mock.download_artifact.assert_has_calls(calls)
 
-        self.assertEqual(
-            self.task._source_package_information["url"], source_package_url
-        )
+        self.assertEqual(self.task._source_package_url, source_package_url)
         self.assertEqual(self.task._source_package_path, "hello.dsc")
 
     def test_fetch_input_context_artifacts_ids(self):
@@ -721,13 +723,8 @@ class AutopkgtestTests(
 
         self.assertTrue(self.task.configure_for_execution(directory))
 
-        self.assertEqual(
-            self.task._source_package_information,
-            {
-                "name": dsc["Source"],
-                "version": dsc["Version"],
-            },
-        )
+        self.assertEqual(self.task._source_package_name, dsc["Source"])
+        self.assertEqual(self.task._source_package_version, dsc["Version"])
 
     def test_configure_for_execution_invalid_dsc(self):
         """configure_for_execution() handles an invalid .dsc file."""
@@ -811,31 +808,32 @@ class AutopkgtestTests(
         work_request = 170
         self.task.work_request = work_request
 
-        results = {"testname": {"result": "PASS"}}
+        results = {"testname": DebianAutopkgtestResult(status="PASS")}
         self.task._parsed = results
 
-        self.task._source_package_information = {
-            "name": "hello",
-            "version": "2.0.5b",
-            "url": "https://some-url.com/test",
-        }
+        self.task._source_package_path = "test"
+        self.task._source_package_name = "hello"
+        self.task._source_package_version = "2.0.5b"
+        self.task._source_package_url = "https://some-url.com/test"
 
         self.task.upload_artifacts(exec_dir, execution_success=True)
 
         calls = []
 
-        expected_autopkgtest_artifact = AutopkgtestArtifact.create(exec_dir)
-        expected_autopkgtest_artifact.data["results"] = results
-        expected_autopkgtest_artifact.data["cmdline"] = shlex.join(
-            self.task._cmdline()
+        expected_autopkgtest_artifact = AutopkgtestArtifact.create(
+            exec_dir,
+            DebianAutopkgtest(
+                results=results,
+                cmdline=shlex.join(self.task._cmdline()),
+                source_package={
+                    "name": "hello",
+                    "version": "2.0.5b",
+                    "url": "https://some-url.com/test",
+                },
+                architecture=self.task.data.architecture,
+                distribution="debian:bookworm",
+            ),
         )
-        expected_autopkgtest_artifact.data["source_package"] = (
-            self.task._source_package_information
-        )
-        expected_autopkgtest_artifact.data["architecture"] = (
-            self.task.data.architecture
-        )
-        expected_autopkgtest_artifact.data["distribution"] = "debian:bookworm"
 
         calls.append(
             call(
