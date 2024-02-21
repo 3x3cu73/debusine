@@ -36,8 +36,8 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.file_store.interface import FileStoreInterface
-from debusine.server.file_store.local import LocalFileStore
+from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test import TestHelpersMixin
 from debusine.web.views import (
     DownloadPathView,
@@ -504,11 +504,11 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             FileStore, "get_backend_object", autospec=True
         )
 
-        file_store_mocked = mock.create_autospec(spec=FileStoreInterface)
-        file_store_mocked.get_url.return_value = destination_url
+        file_backend_mocked = mock.create_autospec(spec=FileBackendInterface)
+        file_backend_mocked.get_url.return_value = destination_url
 
         get_backend_object_mocked = patch.start()
-        get_backend_object_mocked.return_value = file_store_mocked
+        get_backend_object_mocked.return_value = file_backend_mocked
         self.addCleanup(patch.stop)
 
         response = self.get_file()
@@ -1383,12 +1383,12 @@ class CreateArtifactViewTests(TestCase):
         # Verify uploaded files
         self.assertEqual(artifact.fileinartifact_set.count(), len(files))
 
-        local_file_store = LocalFileStore(workspace.default_file_store)
+        local_file_backend = LocalFileBackend(workspace.default_file_store)
 
         for file_in_artifact, file_to_upload in zip(
             artifact.fileinartifact_set.all().order_by("id"), files
         ):
-            with local_file_store.get_stream(file_in_artifact.file) as file:
+            with local_file_backend.get_stream(file_in_artifact.file) as file:
                 file_to_upload.file.seek(0)
                 content = file_to_upload.file.read()
                 self.assertEqual(file.read(), content)

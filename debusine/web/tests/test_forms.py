@@ -454,14 +454,14 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
         )
         self.assertEqual(artifact.expiration_delay, timedelta(days=1))
 
-        file_store = workspace.default_file_store.get_backend_object()
+        file_backend = workspace.default_file_store.get_backend_object()
 
         for file_in_artifact, file_uploaded in zip(
             artifact.fileinartifact_set.order_by("id"), files_to_upload
         ):
             self.assertEqual(file_in_artifact.path, file_uploaded)
 
-            with file_store.get_stream(file_in_artifact.file) as file:
+            with file_backend.get_stream(file_in_artifact.file) as file:
                 self.assertEqual(file.read(), files_to_upload[file_uploaded])
 
     def test_form_save_no_commit(self):

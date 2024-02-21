@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Define interface of the file store."""
+"""Define interface of the file backend."""
 
 import contextlib
 import logging
@@ -20,13 +20,13 @@ from debusine.db.models import File, FileInStore
 logger = logging.getLogger(__name__)
 
 
-class FileStoreInterface(ABC):
+class FileBackendInterface(ABC):
     """Interface to operate files in a storage."""
 
     def __init__(self):
         """Initialize object."""
-        # self.store holds the FileStore in use
-        self.store = None
+        # self.db_store holds the FileStore in use
+        self.db_store = None
 
     @abstractmethod
     def get_url(self, fileobj: File) -> Optional[str]:
@@ -47,7 +47,7 @@ class FileStoreInterface(ABC):
         availability of said file in the FileStore.
         """
         try:
-            FileInStore.objects.get(store=self.store, file=fileobj).delete()
+            FileInStore.objects.get(store=self.db_store, file=fileobj).delete()
         except FileInStore.DoesNotExist:
             pass
 

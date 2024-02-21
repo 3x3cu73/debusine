@@ -91,8 +91,8 @@ class Command(DebusineBaseCommand):
         This method could then check if a/b is empty but:
 
         - mtime of a/b is the recent date
-        - if it deleted a/b it could be that the LocalFileStore is adding
-           a file in a/b and could fail (since LocalFileStore is creating
+        - if it deleted a/b it could be that the LocalFileBackend is adding
+           a file in a/b and could fail (since LocalFileBackend is creating
            the subdirectories incrementally).
 
         To fix this it could have a locking mechanism (DB based or file

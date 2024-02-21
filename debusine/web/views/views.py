@@ -261,14 +261,14 @@ class DownloadPathView(
             return ProblemResponse(str(exc))
 
         workspace = file_in_artifact.artifact.workspace
-        file_store = workspace.default_file_store.get_backend_object()
+        file_backend = workspace.default_file_store.get_backend_object()
 
-        if (url := file_store.get_url(file_in_artifact.file)) is not None:
+        if (url := file_backend.get_url(file_in_artifact.file)) is not None:
             # The client can download the file from the backend
             return redirect(url)
 
         with open(
-            file_store.get_local_path(file_in_artifact.file), "rb"
+            file_backend.get_local_path(file_in_artifact.file), "rb"
         ) as file:
             file_size = file_in_artifact.file.size
             if content_range is None:

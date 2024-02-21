@@ -124,11 +124,13 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
             file_paths, create_files=True
         )
 
-        file_store = artifact.workspace.default_file_store.get_backend_object()
+        file_backend = (
+            artifact.workspace.default_file_store.get_backend_object()
+        )
 
         fileobj = artifact.fileinartifact_set.all().first().file
 
-        local_path = file_store.get_local_path(fileobj)
+        local_path = file_backend.get_local_path(fileobj)
         local_path.unlink()
 
         tar_artifact = TarArtifact(artifact=artifact)

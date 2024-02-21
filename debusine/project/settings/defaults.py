@@ -81,7 +81,7 @@ py:data:`STATIC_ROOT`
     Defaults to the "uploads" sub-directory of py:data:`DEBUSINE_DATA_PATH`.
 
 :py:data:`DEBUSINE_STORE_DIRECTORY`
-    This directory is used by the default LocalFileStore. Defaults to the
+    This directory is used by the default LocalFileBackend. Defaults to the
     "store" sub-directory of py:data:`DEBUSINE_DATA_PATH`.
 
 More settings:

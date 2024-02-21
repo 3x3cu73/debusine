@@ -103,8 +103,10 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         :param contents: contents written into the file that is added in the
           artifact
         """
-        file_store = artifact.workspace.default_file_store.get_backend_object()
-        fileobj = self.create_file_in_store(file_store, contents)
+        file_backend = (
+            artifact.workspace.default_file_store.get_backend_object()
+        )
+        fileobj = self.create_file_in_backend(file_backend, contents)
         FileInArtifact.objects.create(
             artifact=artifact, path=path, file=fileobj
         )
