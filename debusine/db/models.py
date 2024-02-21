@@ -40,6 +40,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
 
+from debusine.artifacts import LocalArtifact
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import NotificationDataEmail
@@ -824,6 +825,29 @@ class Artifact(models.Model):
     )
 
     objects = ArtifactManager()
+
+    def clean(self):
+        """
+        Ensure that data is valid for this artifact category.
+
+        :raise ValidationError: for invalid data.
+        """
+        if not isinstance(self.data, dict):
+            raise ValidationError({"data": "data must be a dictionary"})
+
+        try:
+            artifact_cls = LocalArtifact.class_from_category(self.category)
+        except KeyError as e:
+            raise ValidationError(
+                {"category": f"{self.category}: invalid artifact category"}
+            ) from e
+
+        try:
+            artifact_cls._data_type(**self.data)
+        except ValueError as e:
+            raise ValidationError(
+                {"data": f"invalid artifact data: {e}"}
+            ) from e
 
     def effective_expiration_delay(self):
         """Return expiration_delay, inherited if None."""
