@@ -1114,6 +1114,25 @@ class LintianTests(TestHelpersMixin, TestCase):
 class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
     """Tests for AutopkgtestArtifact class."""
 
+    def setUp(self):
+        """Set up test."""
+        self.data_contents = {
+            "results": {
+                "test": {
+                    "status": "PASS",
+                    "details": "test details",
+                },
+            },
+            "cmdline": "/bin/true",
+            "source_package": {
+                "name": "hello",
+                "version": "1.0",
+                "url": "https://example.org/hello.deb",
+            },
+            "architecture": "amd64",
+            "distribution": "debian:sid",
+        }
+
     def test_create(self):
         """Test _create()."""
         directory = self.create_temporary_directory()
@@ -1131,9 +1150,14 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
         (binaries_subdir / "log.txt").write_text("log file")
         (binaries_subdir / "pkg.deb").write_text("deb")
 
-        package = AutopkgtestArtifact.create(directory)
+        package = AutopkgtestArtifact.create(
+            directory, data_models.DebianAutopkgtest(**self.data_contents)
+        )
 
         self.assertIsInstance(package, AutopkgtestArtifact)
+        self.assertEqual(
+            package.data, data_models.DebianAutopkgtest(**self.data_contents)
+        )
 
         self.assertEqual(
             package.files,
@@ -1148,7 +1172,9 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
         directory = self.create_temporary_directory()
         (directory / "summary").write_text("summary content")
 
-        artifact = AutopkgtestArtifact.create(directory)
+        artifact = AutopkgtestArtifact.create(
+            directory, data_models.DebianAutopkgtest(**self.data_contents)
+        )
 
         # This is to verity that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on

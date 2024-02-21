@@ -666,11 +666,14 @@ class AutopkgtestArtifact(LocalArtifact):
     """Autopkgtest: encapsulate result of the Autopkgtest run."""
 
     _category = "debian:autopkgtest"
+    data: data_models.DebianAutopkgtest
 
     @classmethod
-    def create(cls, artifact_directory: Path) -> "AutopkgtestArtifact":
+    def create(
+        cls, artifact_directory: Path, data: data_models.DebianAutopkgtest
+    ) -> "AutopkgtestArtifact":
         """Return AutopkgtestArtifact with the files and data set."""
-        artifact = cls(category=cls._category)
+        artifact = cls(category=cls._category, data=data)
 
         for file in artifact_directory.rglob("*"):
             if not file.is_file():

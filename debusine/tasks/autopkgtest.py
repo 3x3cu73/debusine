@@ -14,8 +14,19 @@ import shlex
 from pathlib import Path
 from typing import Any, Optional
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
+from debusine.artifacts.models import (
+    DebianAutopkgtest,
+    DebianAutopkgtestResult,
+    DebianAutopkgtestResultStatus,
+    DebianAutopkgtestSource,
+)
 from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -26,7 +37,7 @@ from debusine.tasks.models import AutopkgtestData
 log = logging.getLogger(__name__)
 
 # Use TypeAlias when not supporting Python 3.9 from bullseye
-ParsedSummaryFile = dict[str, dict[str, str]]
+ParsedSummaryFile = dict[str, DebianAutopkgtestResult]
 
 
 class Autopkgtest(
@@ -44,7 +55,9 @@ class Autopkgtest(
         """Initialize object."""
         super().__init__(task_data)
 
-        self._source_package_information: dict[str, str] = {}
+        self._source_package_name: Optional[str] = None
+        self._source_package_version: Optional[str] = None
+        self._source_package_url: Optional[str] = None
         self._source_package_path: Optional[str] = None
 
         self._parsed: Optional[ParsedSummaryFile] = None
@@ -82,7 +95,9 @@ class Autopkgtest(
         return []
 
     @staticmethod
-    def _parse_summary_file(summary_file: Path) -> dict[str, dict[str, str]]:
+    def _parse_summary_file(
+        summary_file: Path,
+    ) -> dict[str, DebianAutopkgtestResult]:
         """
         Parse autopkgtest summary file (from autopkgtest --summary).
 
@@ -128,10 +143,12 @@ class Autopkgtest(
                 if result not in ("PASS", "FAIL", "SKIP", "FLAKY"):
                     raise ValueError(f"Line with unexpected result: {line}")
 
-                parsed[name] = {"status": result}
+                parsed[name] = DebianAutopkgtestResult(
+                    status=DebianAutopkgtestResultStatus(result)
+                )
 
                 if details := m.group("details"):
-                    parsed[name]["details"] = details
+                    parsed[name].details = details
 
         return parsed
 
@@ -144,7 +161,7 @@ class Autopkgtest(
 
         for file_path, file_data in artifact.files.items():
             if file_path.endswith(".dsc"):
-                self._source_package_information["url"] = file_data.url
+                self._source_package_url = file_data.url
                 self._source_package_path = file_path
                 break
 
@@ -230,8 +247,8 @@ class Autopkgtest(
             )
             return False
 
-        self._source_package_information["name"] = dsc["source"]
-        self._source_package_information["version"] = dsc["version"]
+        self._source_package_name = dsc["source"]
+        self._source_package_version = dsc["version"]
 
         # Used by _cmdline():
         self._autopkgtest_targets = utils.find_files_suffixes(
@@ -280,20 +297,29 @@ class Autopkgtest(
                 "must be called before upload_artifacts()"
             )
 
-        autopkgtest_artifact = AutopkgtestArtifact.create(
-            execute_directory / self.ARTIFACT_DIR
-        )
-
         img_data = self.executor.system_image.data
 
-        autopkgtest_artifact.data.update(
-            {
-                "results": self._parsed,
-                "cmdline": shlex.join(self._cmdline()),
-                "source_package": self._source_package_information,
-                "architecture": self.data.architecture,
-                "distribution": f"{img_data['vendor']}:{img_data['codename']}",
-            }
+        assert self._parsed is not None
+        assert self._source_package_path is not None
+        assert self._source_package_name is not None
+        assert self._source_package_version is not None
+        assert self._source_package_url is not None
+
+        autopkgtest_artifact = AutopkgtestArtifact.create(
+            execute_directory / self.ARTIFACT_DIR,
+            DebianAutopkgtest(
+                results=self._parsed,
+                cmdline=shlex.join(self._cmdline()),
+                source_package=DebianAutopkgtestSource(
+                    name=self._source_package_name,
+                    version=self._source_package_version,
+                    url=pydantic.parse_obj_as(
+                        pydantic.AnyUrl, self._source_package_url
+                    ),
+                ),
+                architecture=self.data.architecture,
+                distribution=f"{img_data['vendor']}:{img_data['codename']}",
+            ),
         )
 
         self.debusine.upload_artifact(

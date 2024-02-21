@@ -14,6 +14,16 @@ from unittest import TestCase
 import debusine.artifacts.models as data_models
 
 
+class EnumTests(TestCase):
+    """Tests for model enums."""
+
+    def test_enums_str(self):
+        """Test enum stringification."""
+        for el in data_models.DebianAutopkgtestResultStatus:
+            with self.subTest(el=el):
+                self.assertEqual(str(el), el.value)
+
+
 class DebianSourcePackageTests(TestCase):
     """Test the DebianSourcePackage model."""
 

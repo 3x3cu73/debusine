@@ -9,6 +9,7 @@
 
 """Models used for artifact data."""
 
+import enum
 from typing import Any, Literal, Optional
 
 try:
@@ -128,3 +129,42 @@ class DebianBlhc(ArtifactData):
     """Data for debian:blhc artifacts."""
 
     summary: str
+
+
+# Convert to StrEnum on python 3.11+
+class DebianAutopkgtestResultStatus(str, enum.Enum):
+    """Possible values for status."""
+
+    PASS = "PASS"
+    FAIL = "FAIL"
+    FLAKY = "FLAKY"
+    SKIP = "SKIP"
+
+    def __str__(self):
+        """Use enum value as string representation."""
+        return self.value
+
+
+class DebianAutopkgtestResult(ArtifactData):
+    """A single result for an autopkgtest test."""
+
+    status: DebianAutopkgtestResultStatus
+    details: Optional[str] = None
+
+
+class DebianAutopkgtestSource(ArtifactData):
+    """The source package for an autopkgtest run."""
+
+    name: str
+    version: str
+    url: pydantic.AnyUrl
+
+
+class DebianAutopkgtest(ArtifactData):
+    """Data for debian:autopkgtest artifacts."""
+
+    results: dict[str, DebianAutopkgtestResult]
+    cmdline: str
+    source_package: DebianAutopkgtestSource
+    architecture: str
+    distribution: str
