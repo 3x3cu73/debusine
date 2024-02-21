@@ -276,9 +276,9 @@ class Autopkgtest(
 
         for result in self._parsed.values():
             if (
-                (result["status"] == "FAIL" and fail_on.failed_test)
-                or (result["status"] == "FLAKY" and fail_on.flaky_test)
-                or (result["status"] == "SKIP" and fail_on.skipped_test)
+                (result.status == "FAIL" and fail_on.failed_test)
+                or (result.status == "FLAKY" and fail_on.flaky_test)
+                or (result.status == "SKIP" and fail_on.skipped_test)
             ):
                 return False
 

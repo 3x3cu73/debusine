@@ -1082,7 +1082,7 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
-        self.assertEqual(artifact.data["filename"], system_tar_xz.name)
+        self.assertEqual(artifact.data.filename, system_tar_xz.name)
 
     def test_validate_file_name_ends_in_tar_xz(self):
         """validate_file_name_ends_in_tar_xz is valid: return files."""
@@ -1212,7 +1212,7 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
-        self.assertEqual(artifact.data["filename"], system_tar_xz.name)
+        self.assertEqual(artifact.data.filename, system_tar_xz.name)
 
     def test_create_qcow2(self):
         """Test _create() with .qcow2."""
@@ -1238,7 +1238,7 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(artifact.files, {system_qcow2.name: system_qcow2})
-        self.assertEqual(artifact.data["filename"], system_qcow2.name)
+        self.assertEqual(artifact.data.filename, system_qcow2.name)
 
     def test_validate_file_name_ending_tar_xz(self):
         """validate_files is .tar.xz: return files."""
