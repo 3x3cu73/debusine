@@ -53,6 +53,10 @@ module = "requests_oauthlib"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "requests_toolbelt.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "responses"
 ignore_missing_imports = true
 

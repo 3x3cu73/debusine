@@ -32,6 +32,7 @@ Build-Depends:
  python3-pydantic,
  python3-requests,
  python3-requests-oauthlib,
+ python3-requests-toolbelt,
  python3-responses,
  python3-setuptools,
  python3-sphinx,
