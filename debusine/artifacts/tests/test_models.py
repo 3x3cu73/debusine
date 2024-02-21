@@ -17,14 +17,14 @@ import debusine.artifacts.models as data_models
 class DebianSourcePackageTests(TestCase):
     """Test the DebianSourcePackage model."""
 
-    def test_dsc_fields(self):
-        """Test dsc-fields key conversion to a python identifier."""
+    def test_construct(self):
+        """Test model constructor."""
         data = data_models.DebianSourcePackage(
             **{
                 "name": "test-name",
                 "version": "test-version",
                 "type": "dpkg",
-                "dsc-fields": {"key": "val"},
+                "dsc_fields": {"key": "val"},
             }
         )
 
@@ -34,7 +34,7 @@ class DebianSourcePackageTests(TestCase):
         self.assertEqual(data.dsc_fields, {"key": "val"})
 
     def test_dsc_fields_missing(self):
-        """Test dsc-fields key conversion to a python identifier."""
+        """Test checking that dsc_fields is present."""
         error_msg = r"dsc_fields\s+field required \(type=value_error\.missing\)"
 
         with self.assertRaisesRegex(Exception, error_msg):
