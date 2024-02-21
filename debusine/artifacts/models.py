@@ -10,6 +10,7 @@
 """Models used for artifact data."""
 
 import enum
+import warnings
 from typing import Any, Literal, Optional, Union
 
 try:
@@ -35,6 +36,11 @@ class ArtifactData(pydantic.BaseModel):
 
     def __getitem__(self, key: str):
         """Compatibility accessor for the old dict interface."""
+        warnings.warn(
+            f"dict access deprecated: use .{key} instead of [\"{key}\"]",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return getattr(self, key)
 
     def dict(self, **kwargs) -> dict[str, Any]:
