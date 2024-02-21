@@ -718,12 +718,18 @@ class SimpleSystemImageBuildTests(
             "Install required packages", recipe
         )
         self.assertIsNotNone(action)
-        self.assertNotIn("systemd-boot", action["packages"])
-        self.assertActionInRecipe(
-            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
-        )
+        self.assertIn("grub-efi", action["packages"])
         self.assertIsNotNone(
             self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Install grub-efi to /efi", recipe)
+        )
+        self.assertActionNotInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Install systemd-boot to /efi", recipe)
         )
 
     def test_configure_for_execution_stretch(self):

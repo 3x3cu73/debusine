@@ -263,7 +263,11 @@ class SimpleSystemImageBuild(SystemImageBuild):
         bootloader = self.data.disk_image.bootloader
         if bootloader is None:
             if architecture in ("amd64", "i386", "arm64", "armhf", "riscv64"):
-                bootloader = "systemd-boot"
+                # In jessie, systemd-boot is not yet available
+                if suite == "jessie":
+                    bootloader = "grub-efi"
+                else:
+                    bootloader = "systemd-boot"
             else:
                 raise ValueError(f"No default bootloader for {architecture}")
 
