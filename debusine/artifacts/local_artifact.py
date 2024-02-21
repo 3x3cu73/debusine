@@ -27,6 +27,7 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
+import debusine.artifacts.models as data_models
 from debusine import utils
 from debusine.artifacts.utils import files_in_meta_file_match_files
 from debusine.client.models import (
@@ -45,7 +46,9 @@ class LocalArtifact(StrictBaseModel):
 
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = pydantic.Field(default_factory=dict)
-    data: dict[str, Any] = pydantic.Field(default_factory=dict)
+    data: Union[dict[str, Any], data_models.ArtifactData] = pydantic.Field(
+        default_factory=dict
+    )
 
     _local_artifacts_category_to_class: dict[str, type["LocalArtifact"]] = {}
 
@@ -166,7 +169,11 @@ class LocalArtifact(StrictBaseModel):
                 workspace=workspace,
                 category=self.category,
                 files=files,
-                data=self.data,
+                data=(
+                    self.data.dict()
+                    if isinstance(self.data, data_models.ArtifactData)
+                    else self.data
+                ),
                 work_request=work_request,
                 expire_at=expire_at,
             )
@@ -226,6 +233,9 @@ class WorkRequestDebugLogs(LocalArtifact):
     """
 
     _category = "debusine:work-request-debug-logs"
+    data: data_models.EmptyArtifactData = pydantic.Field(
+        default_factory=data_models.EmptyArtifactData
+    )
 
     @classmethod
     def create(cls, *, files: Iterable[Path]) -> "WorkRequestDebugLogs":
