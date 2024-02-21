@@ -183,7 +183,8 @@ The following additional keys are supported:
   * ``filename`` (optional): base of the generated disk image filename.
 
   * ``kernel_package`` (optional): name of the kernel package to install,
-    default value is architecture specific.
+    the default value is ``linux-image-generic``, which is only
+    available on Bullseye and later, on some architectures.
 
   * ``bootloader`` (optional): name of the bootloader package to use,
     default value is architecture specific.

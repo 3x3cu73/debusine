@@ -312,6 +312,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
         if (kernel := self.data.disk_image.kernel_package) is not None:
             extra_packages.append(kernel)
         else:
+            # Only introduced in bullseye
             extra_packages.append("linux-image-generic")
         if keyring_package := self.data.bootstrap_repositories[
             0
