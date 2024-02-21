@@ -442,12 +442,6 @@ The ``task_data`` associated to this task can contain the following keys:
   distribution that will provide the lintian software to analyze the
   packages. Defaults to ``debian:unstable``.
 
-* ``min_lintian_version`` (optional): request that the analysis be
-  performed with a lintian version that is higher or equal to the version
-  submitted. If a satisfying version is not pre-installed and cannot be
-  installed with ``apt-get install lintian``, then the work request
-  is aborted.
-
 * ``include_tags`` (optional): a list of the lintian tags that are allowed to
   be reported. If not provided (or empty), defaults to all. Translates into the
   ``--tags`` or ``--tags-from file`` command line option.
@@ -576,11 +570,6 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``artifact_id`` (required): a ``debian:package-build-log`` artifact ID
     corresponding to the build log to be checked. The file should have a
     ``.build`` suffix.
-
-* ``min_blhc_version`` (optional): request that the analysis be
-  performed with a blhc version that is higher or equal to the version
-  submitted. If a satisfying version cannot be installed then the work request
-  is aborted.
 
 * ``extra_flags`` (optional): a list of flags to be passed to the blhc
   command, such as ``--bindnow`` or ``--pie``. If an unsupported flag is

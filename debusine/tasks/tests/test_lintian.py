@@ -614,12 +614,6 @@ class LintianTests(
         self.configure_task(override={"target_distribution": distribution})
         self.assertEqual(self.task.data.target_distribution, distribution)
 
-    def test_configure_with_lintian_version(self):
-        """Configuration included "lintian_version". Saved, no exceptions."""
-        version = "2.116.3"
-        self.configure_task(override={"min_lintian_version": version})
-        self.assertEqual(self.task.data.min_lintian_version, version)
-
     def test_configure_with_fail_on_severity(self):
         """Configuration included "fail_on_severity". Saved, no exception."""
         severity = "warning"
@@ -871,51 +865,6 @@ class LintianTests(
 
         return patcher
 
-    def test_configure_for_execution_valid_lintian_version(self):
-        """Lintian.configure_for_execution() return True: valid version."""
-        directory = self.create_temporary_directory()
-
-        self.write_dsc_example_file(directory / "hello.dsc")
-
-        min_version = "0.0.1"
-        self.patch_get_lintian_version(min_version)
-
-        self.configure_task(override={"min_lintian_version": min_version})
-
-        self.patch_prepare_executor_instance()
-
-        self.assertTrue(self.task.configure_for_execution(directory))
-
-    def test_configure_for_execution_invalid_lintian_version(self):
-        """Lintian.configure_for_execution() return False: non-valid lintian."""
-        directory = self.create_temporary_directory()
-
-        self.create_temporary_file(suffix=".deb", directory=directory)
-
-        worker_version = "0.0.1"
-        min_lintian_version = "0.0.2"
-
-        self.patch_get_lintian_version(worker_version)
-
-        self.configure_task(
-            override={"min_lintian_version": min_lintian_version}
-        )
-
-        self.patch_prepare_executor_instance()
-
-        self.assertFalse(self.task.configure_for_execution(directory))
-
-        log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
-        ).read_text()
-
-        self.assertEqual(
-            log_file_contents,
-            f"Requested minimal lintian version: {min_lintian_version} "
-            f"Worker lintian version: {worker_version}\n",
-        )
-
     def test_configure_additional_properties_in_input(self):
         """Assert no additional properties in task_data input."""
         error_msg = "extra fields not permitted"
@@ -1068,7 +1017,6 @@ class LintianTests(
         self.task.executor_instance.run.return_value = run_result
 
         self.assertEqual(self.task._get_lintian_version(), version)
-        self.assertEqual(self.task._lintian_version, version)
 
         self.task.executor_instance.run.assert_called_with(
             ["lintian", "--version"],
@@ -1077,15 +1025,6 @@ class LintianTests(
             text=True,
             check=True,
         )
-
-    def test_get_lintian_version_cached(self):
-        """_get_lintian_version() return cached Task._lintian_version."""
-        self._get_lintian_version_patcher.stop()
-
-        version = "1.0.0"
-        self.task._lintian_version = version
-        self._get_lintian_version_patcher.stop()
-        self.assertEqual(self.task._get_lintian_version(), version)
 
     def test_get_lintian_version_odd_output(self):
         """_get_lintian_version() raises an exception on a parsing error."""

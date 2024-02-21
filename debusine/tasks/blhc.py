@@ -9,13 +9,8 @@
 
 """Task to use blhc in debusine."""
 import enum
-import functools
-import re
-import subprocess
 from pathlib import Path
 from typing import Any, Optional
-
-from debian import debian_support  # type: ignore
 
 try:
     import pydantic.v1 as pydantic
@@ -24,11 +19,12 @@ except ImportError:
 
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
-from debusine.tasks import BaseTaskData, BaseTaskDataModel, RunCommandTask
-
-
-class BlhcVersionParseError(Exception):
-    """The output of "blhc --version" cannot be parsed."""
+from debusine.tasks import (
+    BaseTaskDataModel,
+    BaseTaskDataWithExecutor,
+    BaseTaskWithExecutor,
+    RunCommandTask,
+)
 
 
 class BlhcInput(BaseTaskDataModel):
@@ -60,17 +56,16 @@ class BlhcFlags(str, enum.Enum):
         return self.value
 
 
-class BlhcData(BaseTaskData):
+class BlhcData(BaseTaskDataWithExecutor):
     """In memory task data for the Blhc task."""
 
     input: BlhcInput
     output: BlhcOutput = pydantic.Field(default_factory=BlhcOutput)
-    min_blhc_version: Optional[str] = None
     # Passed to blhc
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
 
-class Blhc(RunCommandTask[BlhcData]):
+class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
     """Task to use blhc (build-log hardening check) in debusine."""
 
     TASK_VERSION = 1
@@ -121,50 +116,6 @@ class Blhc(RunCommandTask[BlhcData]):
 
         return True
 
-    @classmethod
-    def analyze_worker(cls):
-        """Report metadata for this task on this worker."""
-        metadata = super().analyze_worker()
-
-        available_key = cls.prefix_with_task_name("available")
-        blhc_is_available = utils.is_command_available("blhc")
-        metadata[available_key] = blhc_is_available
-
-        if blhc_is_available:
-            version_key = cls.prefix_with_task_name("blhc-version")
-            metadata[version_key] = cls._get_blhc_version()
-
-        return metadata
-
-    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:  # noqa: U100
-        """Check the specified worker can run the requested task."""
-        if not super().can_run_on(worker_metadata):
-            return False
-
-        available_key = self.prefix_with_task_name("available")
-        if not worker_metadata.get(available_key, False):
-            return False
-
-        if min_blhc_version := self.data.min_blhc_version:
-            version_key = self.prefix_with_task_name("blhc-version")
-            worker_blhc_version = worker_metadata[version_key]
-            if (
-                debian_support.version_compare(
-                    worker_blhc_version, min_blhc_version
-                )
-                < 0
-            ):
-                self.logger.warning(
-                    "blhc is installed at version %s, but task requests "
-                    "version %s",
-                    worker_blhc_version,
-                    min_blhc_version,
-                )
-
-                return False
-
-        return True
-
     def configure_for_execution(self, download_directory: Path) -> bool:
         """
         Find .build files in the input artifacts.
@@ -174,6 +125,20 @@ class Blhc(RunCommandTask[BlhcData]):
         :param download_directory: where to search the files
         :return: True if valid files were found
         """
+        self._prepare_executor_instance()
+
+        if self.executor_instance is None:
+            raise AssertionError("self.executor_instance cannot be None")
+
+        self.executor_instance.run(
+            ["apt-get", "update"], run_as_root=True, check=True
+        )
+        self.executor_instance.run(
+            ["apt-get", "--yes", "install", "blhc"],
+            run_as_root=True,
+            check=True,
+        )
+
         build_files = utils.find_files_suffixes(download_directory, [".build"])
 
         if len(build_files) == 0:
@@ -233,23 +198,3 @@ class Blhc(RunCommandTask[BlhcData]):
         :return: True for success, False failure.
         """
         return returncode in [0, 1]
-
-    @classmethod
-    def _get_blhc_version(cls) -> str:
-        out = subprocess.check_output(
-            ["blhc", "--version"],
-            encoding="utf-8",
-            errors="ignore",
-            text=True,
-        )
-
-        m = re.match("blhc (.*)  Copyright", out)
-
-        if m is None:
-            raise BlhcVersionParseError(out)
-
-        return m.group(1)
-
-    @functools.cached_property
-    def _blhc_version(self) -> str:
-        return self._get_blhc_version()
