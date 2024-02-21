@@ -37,19 +37,6 @@ class ArtifactData(pydantic.BaseModel):
         """Compatibility accessor for the old dict interface."""
         return getattr(self, key)
 
-    def __setitem__(self, key: str, value: Any):
-        """Compatibility accessor for the old dict interface."""
-        setattr(self, key, value)
-
-    def get(self, key: str, default=None):
-        """Compatibility accessor for the old dict interface."""
-        return getattr(self, key, default)
-
-    def update(self, values: dict[str, Any]):
-        """Compatibility accessor for the old dict interface."""
-        for key, value in values.items():
-            setattr(self, key, value)
-
     def dict(self, **kwargs) -> dict[str, Any]:
         """Use aliases by default when serializing."""
         kwargs.setdefault("by_alias", True)
