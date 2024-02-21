@@ -16,6 +16,7 @@ from unittest import TestCase, mock
 
 import debian.deb822 as deb822
 
+import debusine.artifacts.models as data_models
 from debusine.artifacts import (
     BinaryPackage,
     BinaryPackages,
@@ -270,8 +271,6 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up for the tests."""
-        self.artifact = PackageBuildLog(category=PackageBuildLog._category)
-
         self.file = FileRequest(
             size=10, checksums={"sha256": "hash"}, type="file"
         )
@@ -704,11 +703,10 @@ class BinaryPackageTests(TestHelpersMixin, TestCase):
 
         package = BinaryPackage.create(file=file)
 
-        expected = BinaryPackage(category=BinaryPackage._category)
-        expected.data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "deb_fields": {
+        expected_data = data_models.DebianBinaryPackage(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            deb_fields={
                 "Package": "hello",
                 "Version": version,
                 "Architecture": architecture,
@@ -716,11 +714,13 @@ class BinaryPackageTests(TestHelpersMixin, TestCase):
                 "Description": "Example description",
                 "Source": f"{srcpkg_name} ({srcpkg_version})",
             },
-            "deb_control_files": ["control", "md5sums"],
-        }
-        expected.files = {file.name: file}
+            deb_control_files=["control", "md5sums"],
+        )
+        expected_files = {file.name: file}
 
-        self.assertEqual(package, expected)
+        self.assertEqual(package.category, BinaryPackage._category)
+        self.assertEqual(package.data, expected_data)
+        self.assertEqual(package.files, expected_files)
 
     def test_files_must_end_in_deb_or_udeb(self):
         """files_must_end_in_deb_or_udeb() returns the files."""
@@ -799,20 +799,21 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
             files=files,
         )
 
-        expected = BinaryPackages(category=BinaryPackages._category)
-        expected.data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "version": version,
-            "architecture": architecture,
-            "packages": ["hello-traditional", "hello-dbg"],
-        }
-        expected.files = {
+        expected_data = data_models.DebianBinaryPackages(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            version=version,
+            architecture=architecture,
+            packages=["hello-traditional", "hello-dbg"],
+        )
+        expected_files = {
             files[0].name: files[0],
             files[1].name: files[1],
         }
 
-        self.assertEqual(package, expected)
+        self.assertEqual(package.category, BinaryPackages._category)
+        self.assertEqual(package.data, expected_data)
+        self.assertEqual(package.files, expected_files)
 
     def test_files_must_end_in_deb_or_udeb(self):
         """files_must_end_in_deb_or_udeb() return the files."""
@@ -910,20 +911,21 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
         name = dsc_fields["Source"]
         version = dsc_fields["Version"]
 
-        expected = LocalArtifact(category=SourcePackage._category)
-        expected.files = {file.name: file, dsc_file.name: dsc_file}
-        expected.data = {
-            "name": name,
-            "version": version,
-            "type": "dpkg",
-            "dsc_fields": dsc_fields,
-        }
+        expected_files = {file.name: file, dsc_file.name: dsc_file}
+        expected_data = data_models.DebianSourcePackage(
+            name=name,
+            version=version,
+            type="dpkg",
+            dsc_fields=dsc_fields,
+        )
 
         package = SourcePackage.create(
             name=name, version=version, files=[file, dsc_file]
         )
 
-        self.assertEqual(package, expected)
+        self.assertEqual(package.category, SourcePackage._category)
+        self.assertEqual(package.files, expected_files)
+        self.assertEqual(package.data, expected_data)
 
     def test_files_no_contain_dsc_raise_value_error(self):
         """Raise ValueError: missing expected .dsc file."""
@@ -1160,7 +1162,19 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
             suffix=".tar.xz", contents=b"some-file-contents"
         )
 
-        artifact = DebianSystemTarballArtifact.create(system_tar_xz)
+        artifact = DebianSystemTarballArtifact.create(
+            system_tar_xz,
+            data={
+                "vendor": "debian",
+                "codename": "bookworm",
+                "mirror": "https://deb.debian.org",
+                "variant": "minbase",
+                "pkglist": [],
+                "architecture": "amd64",
+                "with_dev": True,
+                "with_init": True,
+            },
+        )
 
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
         self.assertEqual(artifact.data["filename"], system_tar_xz.name)
@@ -1269,7 +1283,22 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
             suffix=".tar.xz", contents=b"some-file-contents"
         )
 
-        artifact = DebianSystemImageArtifact.create(system_tar_xz)
+        artifact = DebianSystemImageArtifact.create(
+            system_tar_xz,
+            {
+                "image_format": "raw",
+                "boot_mechanism": "efi",
+                "vendor": "debian",
+                "codename": "sid",
+                "mirror": "https://deb.debian.org",
+                "filesystem": "ext4",
+                "size": 12345,
+                "pkglist": {},
+                "architecture": "amd64",
+                "with_dev": True,
+                "with_init": True,
+            },
+        )
 
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
         self.assertEqual(artifact.data["filename"], system_tar_xz.name)
@@ -1280,7 +1309,22 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
             suffix=".qcow2", contents=b"some-file-contents"
         )
 
-        artifact = DebianSystemImageArtifact.create(system_qcow2)
+        artifact = DebianSystemImageArtifact.create(
+            system_qcow2,
+            {
+                "image_format": "qcow2",
+                "boot_mechanism": "efi",
+                "vendor": "debian",
+                "codename": "sid",
+                "mirror": "https://deb.debian.org",
+                "filesystem": "ext4",
+                "size": 12345,
+                "pkglist": {},
+                "architecture": "amd64",
+                "with_dev": True,
+                "with_init": True,
+            },
+        )
 
         self.assertEqual(artifact.files, {system_qcow2.name: system_qcow2})
         self.assertEqual(artifact.data["filename"], system_qcow2.name)

@@ -746,11 +746,8 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
         calls = []
 
         expected_system_artifact = DebianSystemImageArtifact.create(
-            system_image
-        )
-
-        expected_system_artifact.data.update(
-            {
+            system_image,
+            data={
                 "variant": None,
                 "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
                     "architecture"
@@ -772,7 +769,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
                 "filesystem": "ext4",
                 "size": 2e9,
                 "boot_mechanism": "efi",
-            }
+            },
         )
 
         calls.append(

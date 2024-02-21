@@ -252,6 +252,7 @@ class PackageBuildLog(LocalArtifact):
     """PackageBuildLog: represents a build log file."""
 
     _category = "debian:package-build-log"
+    data: data_models.DebianPackageBuildLog
 
     @classmethod
     def create(
@@ -264,7 +265,9 @@ class PackageBuildLog(LocalArtifact):
         """Return a PackageBuildLog."""
         artifact = cls(
             category=cls._category,
-            data={"source": source, "version": version, "filename": file.name},
+            data=data_models.DebianPackageBuildLog(
+                source=source, version=version, filename=file.name
+            ),
         )
 
         artifact.add_local_file(file)
@@ -451,6 +454,8 @@ class SourcePackage(LocalArtifact):
 
     _category = "debian:source-package"
 
+    data: data_models.DebianSourcePackage
+
     @classmethod
     def create(
         cls, *, name: str, version: str, files: list[Path]
@@ -461,12 +466,12 @@ class SourcePackage(LocalArtifact):
             if file.suffix == ".dsc":
                 dsc_fields = deb822dict_to_dict(utils.read_dsc(file))
 
-        data = {
-            "name": name,
-            "version": version,
-            "type": "dpkg",
-            "dsc_fields": dsc_fields,
-        }
+        data = data_models.DebianSourcePackage(
+            name=name,
+            version=version,
+            type="dpkg",
+            dsc_fields=dsc_fields,
+        )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -495,6 +500,8 @@ class BinaryPackage(LocalArtifact):
 
     _category = "debian:binary-package"
 
+    data: data_models.DebianBinaryPackage
+
     @classmethod
     def create(cls, *, file: Path) -> "BinaryPackage":
         """Return a BinaryPackage setting file and data."""
@@ -513,12 +520,12 @@ class BinaryPackage(LocalArtifact):
             srcpkg_name, srcpkg_version = m.groups()
         else:
             srcpkg_version = control["Version"]
-        data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "deb_fields": deb822dict_to_dict(control),
-            "deb_control_files": control_files,
-        }
+        data = data_models.DebianBinaryPackage(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            deb_fields=deb822dict_to_dict(control),
+            deb_control_files=control_files,
+        )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -549,6 +556,8 @@ class BinaryPackages(LocalArtifact):
 
     _category = "debian:binary-packages"
 
+    data: data_models.DebianBinaryPackages
+
     @classmethod
     def create(
         cls,
@@ -560,16 +569,16 @@ class BinaryPackages(LocalArtifact):
         files: list[Path],
     ) -> "BinaryPackages":
         """Return a BinaryPackages setting files and data."""
-        data = {
-            "srcpkg_name": srcpkg_name,
-            "srcpkg_version": srcpkg_version,
-            "version": version,
-            "architecture": architecture,
+        data = data_models.DebianBinaryPackages(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version=srcpkg_version,
+            version=version,
+            architecture=architecture,
             # It might be better to get this from the metadata in the
             # package, but that would be rather more effort and isn't
             # currently vital.
-            "packages": [path.name.split("_", 1)[0] for path in files],
-        }
+            packages=[path.name.split("_", 1)[0] for path in files],
+        )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -679,11 +688,17 @@ class DebianSystemTarballArtifact(LocalArtifact):
     """
 
     _category = "debian:system-tarball"
+    data: data_models.DebianSystemTarball
 
     @classmethod
-    def create(cls, tarball: Path) -> "DebianSystemTarballArtifact":
+    def create(
+        cls, tarball: Path, data: dict[str, Any]
+    ) -> "DebianSystemTarballArtifact":
         """Return a DebianSystemTarballArtifact with the tarball file."""
-        artifact = cls(category=cls._category, data={"filename": tarball.name})
+        data["filename"] = tarball.name
+        artifact = cls(
+            category=cls._category, data=data_models.DebianSystemTarball(**data)
+        )
 
         artifact.add_local_file(tarball)
 
@@ -728,11 +743,17 @@ class DebianSystemImageArtifact(LocalArtifact):
     """
 
     _category = "debian:system-image"
+    data: data_models.DebianSystemImage
 
     @classmethod
-    def create(cls, image: Path) -> "DebianSystemImageArtifact":
+    def create(
+        cls, image: Path, data: dict[str, Any]
+    ) -> "DebianSystemImageArtifact":
         """Return a DebianSystemImageArtifact with the image file."""
-        artifact = cls(category=cls._category, data={"filename": image.name})
+        data["filename"] = image.name
+        artifact = cls(
+            category=cls._category, data=data_models.DebianSystemImage(**data)
+        )
 
         artifact.add_local_file(image)
 

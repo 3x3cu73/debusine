@@ -464,10 +464,9 @@ class SimpleSystemImageBuild(SystemImageBuild):
         )
 
         system_file = execute_dir / self.filename
-        artifact = DebianSystemImageArtifact.create(system_file)
-
-        artifact.data.update(
-            {
+        artifact = DebianSystemImageArtifact.create(
+            system_file,
+            data={
                 "variant": self.data.bootstrap_options.variant,
                 "architecture": self.data.bootstrap_options.architecture,
                 "vendor": os_release["ID"],
@@ -483,7 +482,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 "filesystem": self.data.disk_image.partitions[0].filesystem,
                 "size": (self.data.disk_image.partitions[0].size * 10**9),
                 "boot_mechanism": "efi",
-            }
+            },
         )
 
         self.debusine.upload_artifact(

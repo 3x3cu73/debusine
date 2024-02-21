@@ -57,3 +57,62 @@ class ArtifactData(pydantic.BaseModel):
 
 class EmptyArtifactData(ArtifactData):
     """Placeholder type for artifacts that have empty data."""
+
+
+class DebianPackageBuildLog(ArtifactData):
+    """Data for debian:package-build-log artifacts."""
+
+    source: str
+    version: str
+    filename: str
+
+
+class DebianSourcePackage(ArtifactData):
+    """Data for debian:source-package artifacts."""
+
+    name: str
+    version: str
+    type: Literal["dpkg"]
+    dsc_fields: dict[str, Any]
+
+
+class DebianBinaryPackage(ArtifactData):
+    """Data for debian:binary-package artifacts."""
+
+    srcpkg_name: str
+    srcpkg_version: str
+    deb_fields: dict[str, Any]
+    deb_control_files: list[str]
+
+
+class DebianBinaryPackages(ArtifactData):
+    """Data for debian:binary-packages artifacts."""
+
+    srcpkg_name: str
+    srcpkg_version: str
+    version: str
+    architecture: str
+    packages: list[str]
+
+
+class DebianSystemTarball(ArtifactData):
+    """Data for debian:system-tarball artifacts."""
+
+    filename: str
+    vendor: str
+    codename: str
+    mirror: pydantic.AnyUrl
+    variant: Optional[str]
+    pkglist: dict[str, str]
+    architecture: str
+    with_dev: bool
+    with_init: bool
+
+
+class DebianSystemImage(DebianSystemTarball):
+    """Data for debian:system-image artifacts."""
+
+    image_format: Literal["raw", "qcow2"]
+    filesystem: str
+    size: int
+    boot_mechanism: Literal["efi", "bios"]

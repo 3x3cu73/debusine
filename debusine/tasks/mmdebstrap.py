@@ -248,7 +248,6 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
 
         if execution_success:
             system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
-            artifact = DebianSystemTarballArtifact.create(system_file)
 
             bootstrap_options = self.data.bootstrap_options
             vendor = self._get_value_os_release(
@@ -263,8 +262,9 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
                 execute_dir / self._TEST_SBIN_INIT_RETURN_CODE_FILE
             )
 
-            artifact.data.update(
-                {
+            artifact = DebianSystemTarballArtifact.create(
+                system_file,
+                data={
                     "variant": bootstrap_options.variant,
                     "architecture": bootstrap_options.architecture,
                     "vendor": vendor,
@@ -278,7 +278,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
                     # or "mirrors" and list all of them?
                     # Or we could duplicate all the bootstrap_repositories...
                     "mirror": self.data.bootstrap_repositories[0].mirror,
-                }
+                },
             )
 
             self.debusine.upload_artifact(
