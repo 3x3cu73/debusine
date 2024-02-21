@@ -1251,9 +1251,14 @@ class BlhcArtifactTests(TestHelpersMixin, TestCase):
             suffix=".txt", contents=self.output_content
         )
 
-        package = BlhcArtifact.create(blhc_output=output)
+        package = BlhcArtifact.create(
+            blhc_output=output, summary="test summary"
+        )
 
         self.assertIsInstance(package, BlhcArtifact)
+        self.assertEqual(
+            package.data, data_models.DebianBlhc(summary="test summary")
+        )
 
         self.assertEqual(
             package.files,
@@ -1270,8 +1275,9 @@ class BlhcArtifactTests(TestHelpersMixin, TestCase):
             suffix=".txt", contents=b"NONVERBOSE BUILD: Compiling gkrust\n"
         )
 
-        artifact = BlhcArtifact.create(blhc_output=blhc_output)
-        artifact.data["summary"] = "blhc output data"
+        artifact = BlhcArtifact.create(
+            blhc_output=blhc_output, summary="blhc output data"
+        )
 
         # No exception is raised
         json.dumps(

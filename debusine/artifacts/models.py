@@ -122,3 +122,9 @@ class DebianLintian(ArtifactData):
     """Data for debian:lintian artifacts."""
 
     summary: dict[str, Any]
+
+
+class DebianBlhc(ArtifactData):
+    """Data for debian:blhc artifacts."""
+
+    summary: str

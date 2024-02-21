@@ -125,9 +125,9 @@ class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
 
         blhc_file = exec_directory / self.CAPTURE_OUTPUT_FILENAME
 
-        blhc_artifact = BlhcArtifact.create(blhc_output=blhc_file)
-
-        blhc_artifact.data["summary"] = "blhc output data"
+        blhc_artifact = BlhcArtifact.create(
+            blhc_output=blhc_file, summary="blhc output data"
+        )
 
         uploaded = self.debusine.upload_artifact(
             blhc_artifact,

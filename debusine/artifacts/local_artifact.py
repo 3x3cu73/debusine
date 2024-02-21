@@ -731,11 +731,13 @@ class BlhcArtifact(LocalArtifact):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
     _category = "debian:blhc"
+    data: data_models.DebianBlhc
 
     @classmethod
-    def create(cls, blhc_output: Path) -> "BlhcArtifact":
+    def create(cls, blhc_output: Path, summary: str) -> "BlhcArtifact":
         """Return a BlhcArtifact with the files set."""
-        artifact = cls(category=cls._category)
+        data = data_models.DebianBlhc(summary=summary)
+        artifact = cls(category=cls._category, data=data)
 
         artifact.add_local_file(blhc_output, override_name="blhc.txt")
 
