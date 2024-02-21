@@ -403,7 +403,7 @@ Category ``debian:autopkgtest``
     run. Each key is the name of the test (as shown in the summary file)
     and the value is another dictionary with the following keys:
 
-    * ``status``: one of ``PASS``, ``FAIL``, ``FLAKY`` or ``SKIPPED``
+    * ``status``: one of ``PASS``, ``FAIL``, ``FLAKY`` or ``SKIP``
     * ``details``: more details when available
 
   * ``cmdline``: the complete command line that has been used for the run

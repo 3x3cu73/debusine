@@ -93,7 +93,7 @@ class Autopkgtest(
                  "test-name-2: {"status": "FAIL", "details": "partial"},
                 }
 
-            "status": always in the dictionary (PASS, FAIL, FLAKY, SKIPPED or
+            "status": always in the dictionary (PASS, FAIL, FLAKY, SKIP or
             any other status written by autopkgtest)
             "details": only in the dictionary if details are found
             If there's a testbed failure, the dictionary will be empty.
