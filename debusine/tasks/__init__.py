@@ -20,17 +20,11 @@ import sys
 from typing import cast
 
 from debusine.tasks._task import (
-    BackendType,
     BaseExternalTask,
     BaseTask,
-    BaseTaskData,
-    BaseTaskDataModel,
-    BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
-    TaskNotification,
-    TaskNotifications,
 )
 
 # Sub-tasks need to be imported in order to be available to BaseTask
@@ -51,15 +45,9 @@ from debusine.tasks.simplesystemimagebuild import (  # noqa: F401, I202
 __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 
 __all__ = [
-    "BackendType",
     "BaseExternalTask",
     "BaseTask",
-    "BaseTaskData",
-    "BaseTaskDataModel",
-    "BaseTaskDataWithExecutor",
     "BaseTaskWithExecutor",
     "RunCommandTask",
     "TaskConfigError",
-    "TaskNotifications",
-    "TaskNotification",
 ]

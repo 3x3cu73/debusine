@@ -33,14 +33,14 @@ import tenacity
 
 from yarl import URL
 
+import debusine.tasks.models as task_models
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import (
     WorkRequestResponse,
     model_to_json_serializable_dict,
 )
-from debusine.tasks import BaseTask, BaseTaskData, TaskConfigError
-from debusine.tasks.enums import WorkerType
+from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -472,7 +472,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         await self.worker.connect()
 
         # The server sends a 'request_dynamic_metadata' and the worker
-        # sends system_metadata(WorkerType.EXTERNAL),
+        # sends system_metadata(task_models.WorkerType.EXTERNAL),
         # analyze_worker_all_executors, and
         # BaseTask.analyze_worker_all_tasks
 
@@ -485,7 +485,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertEqual(
             self.server_latest_request.json_content,
             {
-                **system_metadata(WorkerType.EXTERNAL),
+                **system_metadata(task_models.WorkerType.EXTERNAL),
                 **executors_metadata,
                 **tasks_metadata,
             },
@@ -719,7 +719,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def test_internal_task(self):
         """An external worker refuses to run an internal task."""
 
-        class InternalTestData(BaseTaskData):
+        class InternalTestData(task_models.BaseTaskData):
             pass
 
         class InternalTest(BaseTask[InternalTestData]):

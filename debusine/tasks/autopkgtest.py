@@ -8,26 +8,20 @@
 # contained in the LICENSE file.
 
 """Task to use autopkgtest in debusine."""
-import enum
 import logging
 import re
 import shlex
 from pathlib import Path
 from typing import Any, Optional
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.tasks import (
-    BaseTaskDataModel,
-    BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
 )
+from debusine.tasks.models import AutopkgtestData
+
 
 log = logging.getLogger(__name__)
 
@@ -35,69 +29,9 @@ log = logging.getLogger(__name__)
 ParsedSummaryFile = dict[str, dict[str, str]]
 
 
-class AutopkgtestInput(BaseTaskDataModel):
-    """Input for an autopkgtest task."""
-
-    source_artifact_id: int
-    binary_artifacts_ids: list[int]
-    context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
-
-
-class AutopkgtestFailOn(BaseTaskDataModel):
-    """Possible values for fail_on."""
-
-    failed_test: bool = True
-    flaky_test: bool = False
-    skipped_test: bool = False
-
-
-class AutopkgtestTimeout(BaseTaskDataModel):
-    """Timeout specifications for an autopkgtest task."""
-
-    global_: Optional[int] = pydantic.Field(alias="global", ge=0)
-    factor: Optional[int] = pydantic.Field(ge=0)
-    short: Optional[int] = pydantic.Field(ge=0)
-    install: Optional[int] = pydantic.Field(ge=0)
-    test: Optional[int] = pydantic.Field(ge=0)
-    copy_: Optional[int] = pydantic.Field(alias="copy", ge=0)
-
-
-# Convert to StrEnum on python 3.11+
-class AutopkgtestNeedsInternet(str, enum.Enum):
-    """Possible values for needs_internet."""
-
-    RUN = "run"
-    TRY = "try"
-    SKIP = "skip"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class AutopkgtestData(BaseTaskDataWithExecutor):
-    """In memory task data for the Autopkgtest task."""
-
-    input: AutopkgtestInput
-    architecture: str
-    include_tests: list[str] = pydantic.Field(default_factory=list)
-    exclude_tests: list[str] = pydantic.Field(default_factory=list)
-    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
-    extra_apt_sources: list[str] = pydantic.Field(default_factory=list)
-    use_packages_from_base_repository: bool = False
-    environment: dict[str, str] = pydantic.Field(default_factory=dict)
-    needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
-    fail_on: AutopkgtestFailOn = pydantic.Field(
-        default_factory=AutopkgtestFailOn
-    )
-    timeout: Optional[AutopkgtestTimeout]
-    # BaseTaskDataWithExecutor declares this as optional, but it's required
-    # here.
-    environment_id: int
-
-
 class Autopkgtest(
-    RunCommandTask[AutopkgtestData], BaseTaskWithExecutor[AutopkgtestData]
+    RunCommandTask[AutopkgtestData],
+    BaseTaskWithExecutor[AutopkgtestData],
 ):
     """Task to use autopkgtest in debusine."""
 

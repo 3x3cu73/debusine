@@ -18,9 +18,9 @@ import yaml
 
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.tasks.models import DiskImageFormat
 from debusine.tasks.systembootstrap import SystemBootstrap
 from debusine.tasks.systemimagebuild import (
-    DiskImageFormat,
     SystemImageBuild,
 )
 

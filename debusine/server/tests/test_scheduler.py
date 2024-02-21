@@ -26,7 +26,7 @@ from debusine.server.scheduler import (
     schedule,
     schedule_for_worker,
 )
-from debusine.tasks.enums import WorkerType
+from debusine.tasks.models import WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 

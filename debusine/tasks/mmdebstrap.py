@@ -8,66 +8,17 @@
 # contained in the LICENSE file.
 
 """MMDebstrap task, extending the SystemBootstrap ontology."""
-import enum
 import shlex
 import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks import BaseTaskData, BaseTaskDataModel
+from debusine.tasks.models import MmDebstrapData
 from debusine.tasks.systembootstrap import (
     SystemBootstrap,
-    SystemBootstrapRepository,
 )
-
-
-# Convert to StrEnum on python 3.11+
-class MmDebstrapBootstrapOptionsVariant(str, enum.Enum):
-    """Possible values for variant."""
-
-    BUILDD = "buildd"
-    MINBASE = "minbase"
-    DASH = "-"
-    APT = "apt"
-    CUSTOM = "custom"
-    DEBOOTSTRAP = "debootstrap"
-    ESSENTIAL = "essential"
-    EXTRACT = "extract"
-    IMPORTANT = "important"
-    REQUIRED = "required"
-    STANDARD = "standard"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class MmDebstrapBootstrapOptions(BaseTaskDataModel):
-    """Structure of MmDebstrap options."""
-
-    architecture: str
-    # TODO: enums cannot inherit from other enums: find out how to make this
-    # extension type safe
-    variant: Optional[MmDebstrapBootstrapOptionsVariant] = None
-    extra_packages: list[str] = pydantic.Field(default_factory=list)
-    use_signed_by: bool = True
-
-
-class MmDebstrapData(BaseTaskData):
-    """In memory task data for the MmDebstrap task."""
-
-    bootstrap_options: MmDebstrapBootstrapOptions
-    bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
-        min_items=1
-    )
-    customization_script: Optional[str] = None
 
 
 class MmDebstrap(SystemBootstrap[MmDebstrapData]):

@@ -13,7 +13,7 @@ from unittest import TestCase
 
 import psutil
 
-from debusine.tasks.enums import WorkerType
+from debusine.tasks.models import WorkerType
 from debusine.worker import system_information
 
 

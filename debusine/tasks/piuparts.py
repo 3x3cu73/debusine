@@ -18,32 +18,15 @@ from typing import Any, Optional
 
 import debusine.utils
 from debusine.tasks import (
-    BaseTaskDataModel,
-    BaseTaskDataWithExecutor,
     BaseTaskWithExecutor,
     RunCommandTask,
 )
-
-
-class PiupartsDataInput(BaseTaskDataModel):
-    """Input for a piuparts task."""
-
-    binary_artifacts_ids: list[int]
-
-
-class PiupartsData(BaseTaskDataWithExecutor):
-    """In memory task data for the Piuparts task."""
-
-    input: PiupartsDataInput
-    host_architecture: str
-    base_tgz_id: int
-    # BaseTaskDataWithExecutor declares this as optional, but it's required
-    # here.
-    environment_id: int
+from debusine.tasks.models import PiupartsData
 
 
 class Piuparts(
-    RunCommandTask[PiupartsData], BaseTaskWithExecutor[PiupartsData]
+    RunCommandTask[PiupartsData],
+    BaseTaskWithExecutor[PiupartsData],
 ):
     """Test Debian binary packages using piuparts."""
 

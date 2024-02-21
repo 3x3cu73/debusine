@@ -21,7 +21,6 @@ A child class must, at the very least, override the :py:meth:`BaseTask.execute`
 method.
 """
 import abc
-import enum
 import logging
 import os
 import shlex
@@ -50,11 +49,6 @@ from typing import (
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine import utils
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
@@ -64,7 +58,11 @@ from debusine.tasks.executors import (
     InstanceInterface,
     executor,
 )
-from debusine.tasks.models import BaseTaskDataModel, NotificationDataEmail
+from debusine.tasks.models import (
+    BackendType,
+    BaseTaskData,
+    BaseTaskDataWithExecutor,
+)
 from debusine.utils import extract_generic_type_argument
 
 
@@ -98,33 +96,6 @@ class TaskConfigError(Exception):
             )
 
         return self.args[0]
-
-
-class TaskNotification(BaseTaskDataModel):
-    """on_failure structure for task notifications."""
-
-    channel: str
-    # Use Union instead of Optional to mark that this can hold multiple kinds
-    # of notification channel data
-    data: Union[NotificationDataEmail, None] = None
-
-
-class TaskNotifications(BaseTaskDataModel):
-    """Data structure for task notifications."""
-
-    on_failure: list[TaskNotification] = pydantic.Field(min_items=1)
-
-
-class BaseTaskData(BaseTaskDataModel):
-    """
-    Base class for task data.
-
-    Task data is encoded as JSON in the database and in the API, and it is
-    modeled as a pydantic data structure in memory for both ease of access and
-    validation.
-    """
-
-    notifications: Optional[TaskNotifications] = None
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -549,30 +520,6 @@ class BaseExternalTask(BaseTask[TD], Generic[TD]):
 
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
-
-
-# Convert to StrEnum on python 3.11+
-class BackendType(str, enum.Enum):
-    """Possible values for backend."""
-
-    AUTO = "auto"
-    UNSHARE = "unshare"
-    SCHROOT = "schroot"
-    INCUS = "incus"
-    LXC = "lxc"
-    QEMU = "qemu"
-    PODMAN = "podman"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class BaseTaskDataWithExecutor(BaseTaskData):
-    """Base task data with fields used to configure executors."""
-
-    backend: BackendType = BackendType.AUTO
-    environment_id: Optional[int] = None
 
 
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)

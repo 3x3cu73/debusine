@@ -20,23 +20,12 @@ from debian.deb822 import Deb822
 import responses
 
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks.enums import WorkerType
 from debusine.tasks.mmdebstrap import (
     MmDebstrap,
-    MmDebstrapBootstrapOptionsVariant,
 )
+from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
-
-
-class MmDebstrapDataTests(TestCase):
-    """Tests for MmDebstrap task data."""
-
-    def test_enums_str(self):
-        """Test enum stringification."""
-        for el in MmDebstrapBootstrapOptionsVariant:
-            with self.subTest(el=el):
-                self.assertEqual(str(el), el.value)
 
 
 class MmDebstrapTests(

@@ -36,37 +36,11 @@ from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.lintian import (
     Lintian,
-    LintianFailOnSeverity,
-    LintianInput,
     LintianVersionParseError,
-    PackageType,
 )
+from debusine.tasks.models import LintianPackageType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
-
-
-class LintianDataTests(TestCase):
-    """Tests for Lintian task data."""
-
-    def test_enums_str(self):
-        """Test enum stringification."""
-        for el in LintianFailOnSeverity:
-            with self.subTest(el=el):
-                self.assertEqual(str(el), el.value)
-
-    def test_input_validation(self):
-        """Test LintianInput validation."""
-        LintianInput(source_artifact_id=1)
-        LintianInput(binary_artifacts_ids=[1])
-        LintianInput(binary_artifacts_ids=[1, 2])
-
-        error_msg = (
-            "One of source_artifact_id or binary_artifacts_ids must be set"
-        )
-        with self.assertRaisesRegex(ValueError, error_msg):
-            LintianInput()
-        with self.assertRaisesRegex(ValueError, error_msg):
-            LintianInput(binary_artifacts_ids=[])
 
 
 class LintianTests(
@@ -482,7 +456,7 @@ class LintianTests(
             "cynthiune.app": "cynthiun-app.deb"
         }
 
-        self.task._package_type_to_packages[PackageType.BINARY_ANY] = {
+        self.task._package_type_to_packages[LintianPackageType.BINARY_ANY] = {
             "cynthiune.app"
         }
 
@@ -532,7 +506,9 @@ class LintianTests(
     def assert_package_type_to_analysis(
         self,
         output_config: dict[str, bool],
-        expected_package_type_to_analysis: dict[PackageType, dict[str, Any]],
+        expected_package_type_to_analysis: dict[
+            LintianPackageType, dict[str, Any]
+        ],
     ):
         """
         _create_package_type_to_analysis return the expected output.
@@ -571,7 +547,9 @@ class LintianTests(
             "binary_all_analysis": False,
             "binary_any_analysis": False,
         }
-        expected_analysis = {PackageType.SOURCE: self.get_analysis_no_tags()}
+        expected_analysis = {
+            LintianPackageType.SOURCE: self.get_analysis_no_tags()
+        }
         self.assert_package_type_to_analysis(analysis_config, expected_analysis)
 
     def test_create_package_type_to_analysis_only_binary_all(self):
@@ -582,7 +560,7 @@ class LintianTests(
             "binary_any_analysis": False,
         }
         expected_analysis = {
-            PackageType.BINARY_ALL: self.get_analysis_no_tags()
+            LintianPackageType.BINARY_ALL: self.get_analysis_no_tags()
         }
         self.assert_package_type_to_analysis(analysis_config, expected_analysis)
 
@@ -594,8 +572,8 @@ class LintianTests(
             "binary_any_analysis": False,
         }
         expected_analysis = {
-            PackageType.BINARY_ALL: self.get_analysis_no_tags(),
-            PackageType.SOURCE: self.get_analysis_no_tags(),
+            LintianPackageType.BINARY_ALL: self.get_analysis_no_tags(),
+            LintianPackageType.SOURCE: self.get_analysis_no_tags(),
         }
         self.assert_package_type_to_analysis(analysis_config, expected_analysis)
 
@@ -818,9 +796,15 @@ class LintianTests(
         )
         extract_file_name_mocked = extract_package_name_type_patcher.start()
         filename_to_package_name_type = {
-            source_pkg_file.name: (source_pkg_name, PackageType.SOURCE),
+            source_pkg_file.name: (
+                source_pkg_name,
+                LintianPackageType.SOURCE,
+            ),
             ignored_file.name: (None, None),
-            binary_pkg_file.name: (binary_pkg_name, PackageType.BINARY_ALL),
+            binary_pkg_file.name: (
+                binary_pkg_name,
+                LintianPackageType.BINARY_ALL,
+            ),
         }
 
         extract_file_name_mocked.side_effect = (
@@ -845,9 +829,9 @@ class LintianTests(
         self.assertEqual(
             self.task._package_type_to_packages,
             {
-                PackageType.SOURCE: {"hello source"},
-                PackageType.BINARY_ALL: {"hello"},
-                PackageType.BINARY_ANY: set(),
+                LintianPackageType.SOURCE: {"hello source"},
+                LintianPackageType.BINARY_ALL: {"hello"},
+                LintianPackageType.BINARY_ANY: set(),
             },
         )
 
@@ -907,9 +891,9 @@ class LintianTests(
         # Set the analysis that will be uploaded
 
         package_type_to_analysis = {
-            PackageType.SOURCE: {"summary": "value"},
-            PackageType.BINARY_ALL: {"summary": "value2"},
-            PackageType.BINARY_ANY: {"summary": "value3"},
+            LintianPackageType.SOURCE: {"summary": "value"},
+            LintianPackageType.BINARY_ALL: {"summary": "value2"},
+            LintianPackageType.BINARY_ANY: {"summary": "value3"},
         }
 
         create_package_type_to_analysis_patcher = mock.patch.object(
@@ -1206,7 +1190,7 @@ class LintianTests(
 
         self.assertEqual(
             self.task._extract_package_name_type(file),
-            (package_name + " source", PackageType.SOURCE),
+            (package_name + " source", LintianPackageType.SOURCE),
         )
 
     def test_extract_package_name_type_raise_invalid_suffix(self):
@@ -1218,8 +1202,8 @@ class LintianTests(
     def test_extract_package_name_type_deb_udeb(self):
         """Lintian._extract_package_name_type() use DebFile correctly."""
         for package_type in [
-            (PackageType.BINARY_ANY, "any"),
-            (PackageType.BINARY_ALL, "all"),
+            (LintianPackageType.BINARY_ANY, "any"),
+            (LintianPackageType.BINARY_ALL, "all"),
         ]:
             with self.subTest(package_type=package_type):
                 filenames = [

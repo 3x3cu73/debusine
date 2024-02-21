@@ -36,7 +36,7 @@ from debusine.db.models import (
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_store.interface import FileStoreInterface
-from debusine.tasks.enums import WorkerType
+from debusine.tasks.models import WorkerType
 from debusine.test import _BaseTestHelpersMixin
 from debusine.test.utils import data_generator
 

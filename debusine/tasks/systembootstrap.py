@@ -9,133 +9,25 @@
 
 """Ontology definition of SystemBootstrap."""
 import abc
-import enum
 import re
 import tempfile
 from pathlib import Path
-from typing import Any, Generic, Optional, TypeVar, cast
+from typing import Generic, TypeVar, cast
 from urllib.parse import urljoin
 
 from debian.deb822 import Deb822, Release
 
 import requests
 
-import yaml
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
-from debusine.tasks import BaseTaskData, BaseTaskDataModel, RunCommandTask
-
-
-# Convert to StrEnum on python 3.11+
-class SystemBootstrapOptionsVariant(str, enum.Enum):
-    """Possible values for system bootstrap variant."""
-
-    BUILDD = "buildd"
-    MINBASE = "minbase"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-# Currently needed by SimpleSystemImageBuild, workaround for
-# https://github.com/yaml/pyyaml/issues/722
-yaml.SafeDumper.add_representer(
-    SystemBootstrapOptionsVariant,
-    yaml.representer.SafeRepresenter.represent_str,
+from debusine.tasks import RunCommandTask
+from debusine.tasks.models import (
+    BaseTaskData,
+    SystemBootstrapRepository,
+    SystemBootstrapRepositoryCheckSignatureWith,
+    SystemBootstrapRepositoryKeyring,
 )
-
-
-class SystemBootstrapOptions(BaseTaskDataModel):
-    """Structure of SystemBootstrap options."""
-
-    architecture: str
-    variant: Optional[SystemBootstrapOptionsVariant] = None
-    extra_packages: list[str] = pydantic.Field(default_factory=list)
-
-
-# Convert to StrEnum on python 3.11+
-class SystemBootstrapRepositoryType(str, enum.Enum):
-    """Possible values for repository types."""
-
-    DEB = "deb"
-    DEB_SRC = "deb-src"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-# Convert to StrEnum on python 3.11+
-class SystemBootstrapRepositoryCheckSignatureWith(str, enum.Enum):
-    """Possible values for check_signature_with."""
-
-    SYSTEM = "system"
-    EXTERNAL = "external"
-    NO_CHECK = "no-check"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
-
-class SystemBootstrapRepositoryKeyring(BaseTaskDataModel):
-    """Description of a repository keyring."""
-
-    url: pydantic.AnyUrl
-    sha256sum: str = ""
-    install: bool = False
-
-
-class SystemBootstrapRepository(BaseTaskDataModel):
-    """Description of one repository in SystemBootstrapData."""
-
-    mirror: str
-    suite: str
-    types: list[SystemBootstrapRepositoryType] = pydantic.Field(
-        default_factory=lambda: [SystemBootstrapRepositoryType.DEB],
-        min_items=1,
-        unique_items=True,
-    )
-    components: Optional[list[str]] = pydantic.Field(None, unique_items=True)
-    check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
-        SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
-    )
-    keyring_package: Optional[str] = None
-    keyring: Optional[SystemBootstrapRepositoryKeyring] = None
-
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
-    @pydantic.root_validator(allow_reuse=True)
-    def _check_external_keyring(cls, values: Any) -> Any:  # noqa: U100
-        """Require keyring if check_signature_with is external."""
-        if (
-            values.get("check_signature_with")
-            == SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL
-        ):
-            if values.get("keyring") is None:
-                raise ValueError(
-                    "repository requires 'keyring': "
-                    "'check_signature_with' is set to 'external'"
-                )
-        return values
-
-
-class SystemBootstrapData(BaseTaskData):
-    """Base for in-memory class data for SystemBootstrap tasks."""
-
-    bootstrap_options: SystemBootstrapOptions
-    bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
-        min_items=1
-    )
-    customization_script: Optional[str] = None
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -143,7 +35,7 @@ TD = TypeVar("TD", bound=BaseTaskData)
 
 # TODO: this should be generic over SystemBootstrapData instead of
 # BaseTaskData, but we can't currently do that because
-# MmDebstrapBootstrapOptionsVariant can't inherit from
+# MmDebstrapVariant can't inherit from
 # SystemBootstrapOptionsVariant
 class SystemBootstrap(abc.ABC, RunCommandTask[TD], Generic[TD]):
     """Implement ontology SystemBootstrap."""
@@ -152,7 +44,9 @@ class SystemBootstrap(abc.ABC, RunCommandTask[TD], Generic[TD]):
 
     @staticmethod
     def _download_key(
-        repository: SystemBootstrapRepository, *, keyring_directory: Path
+        repository: SystemBootstrapRepository,
+        *,
+        keyring_directory: Path,
     ) -> str:
         # Using cast because repository's validator ensures keyring is set
         # when using external repositories
