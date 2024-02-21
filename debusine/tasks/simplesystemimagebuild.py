@@ -182,6 +182,13 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 keyring_directory=download_dir,
             )
 
+        # Following debootstrap, created non-usr-merged images for <= stretch
+        # and <= bookworm for the buildd variant
+        if suite in ("jessie", "stretch"):
+            bootstrap["merged-usr"] = False
+        if variant == "buildd" and suite in ("buster", "bullseye", "bookworm"):
+            bootstrap["merged-usr"] = False
+
         self.image_name = f"{self.data.disk_image.filename}.img"
 
         efi_size_mb = 256
@@ -528,6 +535,11 @@ class SimpleSystemImageBuild(SystemImageBuild):
             )
         )
 
+        codename = os_release.get("VERSION_CODENAME", None)
+        if codename is None:
+            # jessie doesn't provide VERSION_CODENAME
+            codename = self.data.bootstrap_repositories[0].suite
+
         system_file = execute_dir / self.filename
         artifact = DebianSystemImageArtifact.create(
             system_file,
@@ -535,7 +547,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 "variant": self.data.bootstrap_options.variant,
                 "architecture": self.data.bootstrap_options.architecture,
                 "vendor": os_release["ID"],
-                "codename": os_release["VERSION_CODENAME"],
+                "codename": codename,
                 "pkglist": pkglist,
                 "with_dev": True,
                 "with_init": True,

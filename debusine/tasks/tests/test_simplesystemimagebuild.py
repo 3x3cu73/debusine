@@ -731,6 +731,9 @@ class SimpleSystemImageBuildTests(
         self.assertIsNone(
             self.findActionByDescription("Install systemd-boot to /efi", recipe)
         )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertFalse(action["merged-usr"])
 
     def test_configure_for_execution_stretch(self):
         """Test configure_for_execution() for stretch."""
@@ -760,6 +763,10 @@ class SimpleSystemImageBuildTests(
             self.findActionByDescription("Enable systemd-resolved", recipe)
         )
 
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertFalse(action["merged-usr"])
+
     def test_configure_for_execution_buster(self):
         """Test configure_for_execution() for buster."""
         download_dir = self.create_temporary_directory()
@@ -787,6 +794,9 @@ class SimpleSystemImageBuildTests(
         self.assertIsNotNone(
             self.findActionByDescription("Enable systemd-resolved", recipe)
         )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
 
     def test_configure_for_execution_bullseye(self):
         """Test configure_for_execution() for bullseye."""
@@ -815,6 +825,9 @@ class SimpleSystemImageBuildTests(
         self.assertIsNotNone(
             self.findActionByDescription("Enable systemd-resolved", recipe)
         )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
 
     def test_configure_for_execution_bookworm(self):
         """Test configure_for_execution() for bookworm."""
@@ -843,6 +856,33 @@ class SimpleSystemImageBuildTests(
         self.assertIsNone(
             self.findActionByDescription("Enable systemd-resolved", recipe)
         )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
+
+    def test_configure_for_execution_bookworm_buildd(self):
+        """Test configure_for_execution() for bookworm, buildd variant."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_options": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_options"]
+            ),
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            ),
+        }
+        override["bootstrap_options"]["variant"] = "buildd"
+        override["bootstrap_repositories"][0]["suite"] = "bookworm"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertFalse(action["merged-usr"])
 
     def test_configure_for_execution_trixie(self):
         """Test configure_for_execution() for trixie."""
@@ -871,6 +911,9 @@ class SimpleSystemImageBuildTests(
         self.assertIsNone(
             self.findActionByDescription("Enable systemd-resolved", recipe)
         )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
 
     def test_copy_resource_tree_file(self):
         """copy_resource_tree will copy a single file."""
@@ -1062,6 +1105,90 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
                 ],
                 "vendor": "debian",
                 "codename": "bookworm",
+                "pkglist": {
+                    "adduser": "3.134",
+                    "apt": "2.6.1",
+                    "base-files": "12.4+deb12u4",
+                    "base-passwd": "3.6.1",
+                },
+                "with_dev": True,
+                "with_init": True,
+                "mirror": self.SAMPLE_TASK_DATA["bootstrap_repositories"][0][
+                    "mirror"
+                ],
+                "image_format": "raw",
+                "filesystem": "ext4",
+                "size": 2e9,
+                "boot_mechanism": "efi",
+            },
+        )
+
+        calls.append(
+            call(
+                expected_system_artifact,
+                workspace=self.task.workspace,
+                work_request=self.task.work_request,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
+    def test_upload_artifacts_jessie(self):
+        """Test upload_artifacts on jessie()."""
+        directory = self.create_temporary_directory()
+
+        debos_log = directory / SimpleSystemImageBuild.CAPTURE_OUTPUT_FILENAME
+        debos_log.write_text(
+            """\
+Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
+2024/01/18 10:15:44 ==== Bootstrap stable minbase ====
+2024/01/18 10:15:44 Debootstrap | I: Target architecture can be executed
+2024/01/18 10:15:44 Debootstrap | I: Retrieving InRelease
+2024/01/18 10:16:56 apt | Building dependency tree...
+2024/01/18 10:16:56 apt | Reading state information...
+2024/01/18 10:16:56 ==== Get os-release ====
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ PRETTY_NAME="Debian GNU/Linux 8 (jessie)"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | NAME="Debian GNU/Linux"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | VERSION_ID="8"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | VERSION="8 (jessie)"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | ID=debian
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ HOME_URL="http://www.debian.org/"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ SUPPORT_URL="http://www.debian.org/support"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ BUG_REPORT_URL="https://bugs.debian.org/"
+2024/01/18 10:16:56 ==== Get package list ====
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | adduser	3.134
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | apt	2.6.1
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-files	12.4+deb12u4
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-passwd	3.6.1
+2024/01/18 10:16:56 ==== tar image ====
+2024/01/18 10:16:56 Compressing to /some/folder/image.tar.xz
+"""
+        )
+
+        system_image = directory / self.task.filename
+        system_image.write_bytes(b"Generated image")
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        self.task.data.bootstrap_repositories[0].suite = "jessie"
+        self.task.upload_artifacts(directory, execution_success=True)
+
+        calls = []
+
+        expected_system_artifact = DebianSystemImageArtifact.create(
+            system_image,
+            data={
+                "variant": None,
+                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
+                    "architecture"
+                ],
+                "vendor": "debian",
+                "codename": "jessie",
                 "pkglist": {
                     "adduser": "3.134",
                     "apt": "2.6.1",
