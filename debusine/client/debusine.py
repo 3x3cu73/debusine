@@ -33,6 +33,8 @@ import aiohttp
 
 import requests
 
+from requests_toolbelt.downloadutils.stream import stream_response_to_file
+
 import tenacity
 
 from debusine.artifacts import LocalArtifact
@@ -391,10 +393,7 @@ class Debusine:
         url = artifact.files[path_in_artifact].url
         headers = {"Token": self.token}
         response = self._get_fileobj_streaming(url, headers=headers)
-
-        with open(destination, "wb") as f:
-            for chunk in response.iter_content(chunk_size=1048576):
-                f.write(chunk)
+        stream_response_to_file(response, destination)
         self._logger.info("Artifact file downloaded: %s", destination)
 
         return artifact
