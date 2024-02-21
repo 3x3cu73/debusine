@@ -9,7 +9,9 @@
 
 """Unit tests for SimpleSystemImageBuild class."""
 import importlib.resources
+from copy import deepcopy
 from pathlib import Path
+from typing import Any, Optional
 from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
 
@@ -58,6 +60,35 @@ class SimpleSystemImageBuildTests(
     def setUp(self):
         """Initialize test."""
         self.configure_task()
+
+    def assertActionInRecipe(
+        self, expected_action: dict[str, Any], recipe: dict[str, Any]
+    ) -> None:
+        """Assert that expected_action is found in recipe."""
+        for action in recipe["actions"]:
+            if action == expected_action:
+                return
+        raise AssertionError(f"Action {expected_action} not found in recipe")
+
+    def assertActionNotInRecipe(
+        self, expected_action: dict[str, Any], recipe: dict[str, Any]
+    ) -> None:
+        """Assert that expected_action is not found in recipe."""
+        for action in recipe["actions"]:
+            if action == expected_action:
+                raise AssertionError(
+                    f"Action {expected_action} unexpectedly found in recipe"
+                )
+        return
+
+    def findActionByDescription(
+        self, description: str, recipe: dict[str, Any]
+    ) -> Optional[dict[str, Any]]:
+        """Find an action with description in recipe. Return it."""
+        for action in recipe["actions"]:
+            if action.get("description") == description:
+                return action
+        return None
 
     def test_configure_task(self):
         """self.configure_task() does not raise any exception."""
@@ -563,6 +594,174 @@ class SimpleSystemImageBuildTests(
         self.assertEqual(recipe, expected)
         self.assertTrue((download_dir / "overlays" / "incus-agent").exists())
         self.assertTrue((download_dir / "overlays" / "systemd-boot").exists())
+
+    def test_configure_for_execution_jessie(self):
+        """Test configure_for_execution() for jessie."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "jessie"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertNotIn("systemd-boot", action["packages"])
+        self.assertActionInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+
+    def test_configure_for_execution_stretch(self):
+        """Test configure_for_execution() for stretch."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "stretch"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertNotIn("systemd-boot", action["packages"])
+        self.assertActionInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+
+    def test_configure_for_execution_buster(self):
+        """Test configure_for_execution() for buster."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "buster"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertNotIn("systemd-boot", action["packages"])
+        self.assertActionInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+
+    def test_configure_for_execution_bullseye(self):
+        """Test configure_for_execution() for bullseye."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "bullseye"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertNotIn("systemd-boot", action["packages"])
+        self.assertActionInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+
+    def test_configure_for_execution_bookworm(self):
+        """Test configure_for_execution() for bookworm."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "bookworm"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertIn("systemd-boot", action["packages"])
+        self.assertActionNotInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+
+    def test_configure_for_execution_trixie(self):
+        """Test configure_for_execution() for trixie."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "trixie"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertIn("systemd-boot", action["packages"])
+        self.assertActionNotInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
 
     def test_copy_resource_tree_file(self):
         """copy_resource_tree will copy a single file."""
