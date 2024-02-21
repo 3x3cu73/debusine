@@ -283,18 +283,14 @@ class SimpleSystemImageBuildTests(
                             "fs": "vfat",
                             "name": "EFI",
                             "options": ["x-systemd.automount"],
-                            "partitiontype": (
-                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
-                            ),
+                            "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
                             "start": "0%",
                         },
                         {
                             "end": "100%",
                             "fs": "ext4",
                             "name": "root",
-                            "partitiontype": (
-                                "4f68bce3-e8cd-4db1-96e7-fbcaf984b709"
-                            ),
+                            "parttype": "4f68bce3-e8cd-4db1-96e7-fbcaf984b709",
                             "start": "256M",
                         },
                     ],
@@ -458,18 +454,14 @@ class SimpleSystemImageBuildTests(
                             "fs": "vfat",
                             "name": "EFI",
                             "options": ["x-systemd.automount"],
-                            "partitiontype": (
-                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
-                            ),
+                            "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
                             "start": "0%",
                         },
                         {
                             "end": "100%",
                             "fs": "ext4",
                             "name": "root",
-                            "partitiontype": (
-                                "69dad710-2ce4-4e3c-b16c-21a1d49abed3"
-                            ),
+                            "parttype": "69dad710-2ce4-4e3c-b16c-21a1d49abed3",
                             "start": "256M",
                         },
                     ],

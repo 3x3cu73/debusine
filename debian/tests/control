@@ -52,6 +52,7 @@ Depends:
  postgresql,
  qemu-utils,
  redis-server,
+ sfdisk,
  sudo,
  user-mode-linux,
  xz-utils,

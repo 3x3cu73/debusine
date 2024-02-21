@@ -217,7 +217,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                         {
                             "name": "EFI",
                             "fs": "vfat",
-                            "partitiontype": (
+                            "parttype": (
                                 "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
                             ),
                             "start": "0%",
@@ -227,7 +227,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                         {
                             "name": "root",
                             "fs": self.data.disk_image.partitions[0].filesystem,
-                            "partitiontype": self.DPS_TO_GPT_ROOT[
+                            "parttype": self.DPS_TO_GPT_ROOT[
                                 "SD_GPT_ROOT_"
                                 + self.ARCH_DEB_TO_DPS[architecture]
                             ],
