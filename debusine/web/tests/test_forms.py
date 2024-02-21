@@ -432,7 +432,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
             "data": {
                 "category": category,
                 "workspace": workspace.id,
-                "data": {"a": "b"},
+                "data": {},
                 "expiration_delay_in_days": 1,
             },
             "files": MultiValueDict({"files": simple_uploaded_files}),
@@ -478,7 +478,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
             "data": {
                 "category": self.artifact_category,
                 "workspace": workspace.id,
-                "data": {"a": "b"},
+                "data": {},
             },
             "files": MultiValueDict({"files": simple_uploaded_files}),
         }
@@ -510,7 +510,7 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
             "data": {
                 "category": self.artifact_category,
                 "workspace": Workspace.objects.first().id,
-                "data": {"a": "b"},
+                "data": {},
                 "expiration_delay_in_days": -1,
             },
             "files": {
