@@ -27,7 +27,7 @@ class ArtifactData(pydantic.BaseModel):
     """
 
     class Config:
-        """Set up stricter pedantic Config."""
+        """Set up stricter pydantic Config."""
 
         validate_assignment = True
         extra = pydantic.Extra.forbid
