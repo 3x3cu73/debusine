@@ -595,6 +595,24 @@ class SimpleSystemImageBuildTests(
         self.assertTrue((download_dir / "overlays" / "incus-agent").exists())
         self.assertTrue((download_dir / "overlays" / "systemd-boot").exists())
 
+    def test_configure_for_execution_explicit_bootloader(self):
+        """Test configure_for_execution() with an explicit bootloader."""
+        download_dir = self.create_temporary_directory()
+
+        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override["disk_image"]["bootloader"] = "systemd-boot"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Install required packages", recipe
+        )
+        self.assertIsNotNone(action)
+        self.assertIn("systemd-boot", action["packages"])
+
     def test_configure_for_execution_jessie(self):
         """Test configure_for_execution() for jessie."""
         download_dir = self.create_temporary_directory()
