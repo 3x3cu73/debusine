@@ -55,6 +55,74 @@ class DebianPackageBuildLog(ArtifactData):
     filename: str
 
 
+class DebianUpload(ArtifactData):
+    """Data for debian:upload artifacts."""
+
+    type: Literal["dpkg"]
+    changes_fields: dict[str, Any]
+
+    @staticmethod
+    def _changes_architectures(
+        changes_fields: dict[str, Any]
+    ) -> frozenset[str]:
+        return frozenset(changes_fields["Architecture"].split())
+
+    @staticmethod
+    def _changes_filenames(changes_fields: dict[str, Any]) -> list[str]:
+        return [file["name"] for file in changes_fields["Files"]]
+
+    @pydantic.validator("changes_fields")
+    def metadata_contains_debs_if_binary(cls, data: dict[str, Any]):
+        """
+        Validate that binary uploads reference binaries.
+
+        And that source uploads don't contain any.
+        """
+        archs = cls._changes_architectures(data)
+
+        filenames = cls._changes_filenames(data)
+        binaries = [
+            file for file in filenames if file.endswith((".deb", ".udeb"))
+        ]
+
+        if archs == frozenset({"source"}) and binaries:
+            raise ValueError(
+                f"Unexpected binary packages {binaries} found in source-only "
+                f"upload."
+            )
+        elif archs - frozenset({"source"}) and not binaries:
+            raise ValueError(
+                f"No .debs found in {sorted(filenames)} which is expected to "
+                f"contain binaries for {', '.join(archs)}"
+            )
+        return data
+
+    @pydantic.validator("changes_fields")
+    def metadata_contains_dsc_if_source(cls, data: dict[str, Any]):
+        """
+        Validate that source uploads contain one and only one source package.
+
+        And that binary-only uploads don't contain any.
+        """
+        archs = cls._changes_architectures(data)
+
+        filenames = cls._changes_filenames(data)
+        sources = [file for file in filenames if file.endswith(".dsc")]
+        archs = cls._changes_architectures(data)
+
+        if "source" in archs and len(sources) != 1:
+            raise ValueError(
+                f"Expected to find one and only one source package in source "
+                f"upload. Found {sources}."
+            )
+        elif "source" not in archs and sources:
+            raise ValueError(
+                f"Binary uploads cannot contain source packages. "
+                f"Found: {sources}."
+            )
+        return data
+
+
 class DebianSourcePackage(ArtifactData):
     """Data for debian:source-package artifacts."""
 

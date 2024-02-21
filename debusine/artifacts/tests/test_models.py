@@ -55,3 +55,139 @@ class DebianSourcePackageTests(TestCase):
                     "type": "dpkg",
                 }
             )
+
+
+class DebianUploadTests(TestCase):
+    """Test the DebianUpload model."""
+
+    def test_metadata_contains_debs_if_binary_requires_debs_for_binaries(self):
+        """metadata_contains_debs_if_binary requires at least one .deb."""
+        data = {
+            "Architecture": "amd64",
+            "Files": [{"name": "foo.dsc"}],
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"No \.debs found in \['foo\.dsc'\] which is expected to contain "
+            r"binaries for amd64",
+        ):
+            data_models.DebianUpload.metadata_contains_debs_if_binary(data)
+
+    def test_metadata_contains_debs_if_binary_ignores_source_uploads(self):
+        """metadata_contains_debs_if_binary ignores source uploads."""
+        data = {
+            "Architecture": "source",
+            "Files": [{"name": "foo.dsc"}],
+        }
+        self.assertEqual(
+            data_models.DebianUpload.metadata_contains_debs_if_binary(data),
+            data,
+        )
+
+    def test_metadata_contains_debs_if_binary_finds_debs_in_source_uploads(
+        self,
+    ):
+        """metadata_contains_debs_if_binary finds debs in source uploads."""
+        data = {
+            "Architecture": "source",
+            "Files": [{"name": "foo.deb"}],
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Unexpected binary packages \['foo\.deb'\] found in source-only "
+            r"upload\.",
+        ):
+            data_models.DebianUpload.metadata_contains_debs_if_binary(data)
+
+    def test_metadata_contains_debs_if_binary_accepts_debs(self):
+        """metadata_contains_debs_if_binary will accept one .deb."""
+        data = {
+            "Architecture": "amd64",
+            "Files": [{"name": "foo_amd64.deb"}],
+        }
+        self.assertEqual(
+            data,
+            data_models.DebianUpload.metadata_contains_debs_if_binary(data),
+        )
+
+    def test_metadata_contains_debs_if_binary_accepts_debs_in_mixed(self):
+        """metadata_contains_debs_if_binary will accept deb in mixed upload."""
+        data = {
+            "Architecture": "amd64 source",
+            "Files": [{"name": "foo_amd64.deb"}],
+        }
+        self.assertEqual(
+            data,
+            data_models.DebianUpload.metadata_contains_debs_if_binary(data),
+        )
+
+    def test_metadata_contains_dsc_if_source_requires_1_dsc_for_source(self):
+        """metadata_contains_dsc_if_source requires 1 .dsc."""
+        data = {
+            "Architecture": "source",
+            "Files": [{"name": "foo.deb"}],
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Expected to find one and only one source package in source "
+            r"upload\. Found \[\].",
+        ):
+            data_models.DebianUpload.metadata_contains_dsc_if_source(data)
+
+    def test_metadata_contains_dsc_if_source_rejects_2_dsc_for_source(self):
+        """metadata_contains_dsc_if_source rejects 2 .dscs."""
+        data = {
+            "Architecture": "source",
+            "Files": [{"name": "foo.dsc"}, {"name": "bar.dsc"}],
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Expected to find one and only one source package in source "
+            r"upload\. Found \['foo\.dsc', 'bar\.dsc'\]\.",
+        ):
+            data_models.DebianUpload.metadata_contains_dsc_if_source(data)
+
+    def test_metadata_contains_dsc_if_source_ignores_binary_uploads(self):
+        """metadata_contains_dsc_if_source ignores binary uploads."""
+        data = {
+            "Architecture": "amd64",
+            "Files": [{"name": "foo.deb"}],
+        }
+        self.assertEqual(
+            data_models.DebianUpload.metadata_contains_dsc_if_source(data), data
+        )
+
+    def test_metadata_contains_dsc_if_source_finds_dsc_in_bin_uploads(
+        self,
+    ):
+        """metadata_contains_dsc_if_source finds dsc in binary uploads."""
+        data = {
+            "Architecture": "amd64",
+            "Files": [{"name": "foo.dsc"}],
+        }
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Binary uploads cannot contain source packages. "
+            r"Found: \['foo\.dsc'\].",
+        ):
+            data_models.DebianUpload.metadata_contains_dsc_if_source(data)
+
+    def test_metadata_contains_dsc_if_source_accepts_1_dsc(self):
+        """metadata_contains_dsc_if_source will accept one .dsc."""
+        data = {
+            "Architecture": "source",
+            "Files": [{"name": "foo.dsc"}],
+        }
+        self.assertEqual(
+            data, data_models.DebianUpload.metadata_contains_dsc_if_source(data)
+        )
+
+    def test_metadata_contains_dsc_if_source_accepts_dsc_in_mixed(self):
+        """metadata_contains_dsc_if_source accepts source in mixed upload."""
+        data = {
+            "Architecture": "amd64 source",
+            "Files": [{"name": "foo.dsc"}],
+        }
+        self.assertEqual(
+            data, data_models.DebianUpload.metadata_contains_dsc_if_source(data)
+        )

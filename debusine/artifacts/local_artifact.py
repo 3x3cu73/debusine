@@ -318,7 +318,7 @@ class Upload(LocalArtifact):
     """Upload: encapsulate a .changes and files listed in it."""
 
     _category = "debian:upload"
-    _type = "dpkg"
+    data: data_models.DebianUpload
 
     @classmethod
     def create(
@@ -335,12 +335,10 @@ class Upload(LocalArtifact):
           Files section in the changes_file.
         """
         with changes_file.open() as changes_obj:
-            data = {
-                "type": cls._type,
-                "changes_fields": deb822dict_to_dict(
-                    deb822.Changes(changes_obj)
-                ),
-            }
+            data = data_models.DebianUpload(
+                type="dpkg",
+                changes_fields=deb822dict_to_dict(deb822.Changes(changes_obj)),
+            )
 
         artifact = cls(category=cls._category, data=data)
 
@@ -355,77 +353,6 @@ class Upload(LocalArtifact):
                 artifact.add_local_file(file)
 
         return artifact
-
-    @classmethod
-    def _changes_architectures(
-        cls, data: dict[str, Any]
-    ) -> frozenset[str]:  # noqa: U100
-        return frozenset(data["changes_fields"]["Architecture"].split())
-
-    @classmethod
-    def _changes_filenames(
-        cls, data: dict[str, Any]
-    ) -> list[str]:  # noqa: U100
-        return [file["name"] for file in data["changes_fields"]["Files"]]
-
-    @pydantic.validator("data")
-    def type_must_be_in_data(cls, data):  # noqa: U100
-        """Raise ValueError if no 'type' in data."""
-        if "type" not in data:
-            raise ValueError('Missing mandatory field in data: "type"')
-
-        return data
-
-    @pydantic.validator("data")
-    def metadata_contains_debs_if_binary(cls, data: dict[str, Any]):
-        """
-        Validate that binary uploads reference binaries.
-
-        And that source uploads don't contain any.
-        """
-        archs = cls._changes_architectures(data)
-
-        filenames = cls._changes_filenames(data)
-        binaries = [
-            file for file in filenames if file.endswith((".deb", ".udeb"))
-        ]
-
-        if archs == frozenset({"source"}) and binaries:
-            raise ValueError(
-                f"Unexpected binary packages {binaries} found in source-only "
-                f"upload."
-            )
-        elif archs - frozenset({"source"}) and not binaries:
-            raise ValueError(
-                f"No .debs found in {sorted(filenames)} which is expected to "
-                f"contain binaries for {', '.join(archs)}"
-            )
-        return data
-
-    @pydantic.validator("data")
-    def metadata_contains_dsc_if_source(cls, data: dict[str, Any]):
-        """
-        Validate that source uploads contain one and only one source package.
-
-        And that binary-only uploads don't contain any.
-        """
-        archs = cls._changes_architectures(data)
-
-        filenames = cls._changes_filenames(data)
-        sources = [file for file in filenames if file.endswith(".dsc")]
-        archs = cls._changes_architectures(data)
-
-        if "source" in archs and len(sources) != 1:
-            raise ValueError(
-                f"Expected to find one and only one source package in source "
-                f"upload. Found {sources}."
-            )
-        elif "source" not in archs and sources:
-            raise ValueError(
-                f"Binary uploads cannot contain source packages. "
-                f"Found: {sources}."
-            )
-        return data
 
     @pydantic.validator("files")
     def files_contain_changes(cls, files: dict[str, Path]):
