@@ -32,7 +32,7 @@ class LocalFileBackend(FileBackendInterface):
     def __init__(self, file_store: FileStore):
         """Initialize LocalFileBackend."""
         super().__init__()
-        self.store = file_store
+        self.db_store = file_store
 
         if (
             base_directory := file_store.configuration.get("base_directory")
@@ -117,7 +117,7 @@ class LocalFileBackend(FileBackendInterface):
             )
 
         file_in_store, created = FileInStore.objects.get_or_create(
-            store=self.store, file=fileobj, data={}
+            store=self.db_store, file=fileobj, data={}
         )
 
         if created:

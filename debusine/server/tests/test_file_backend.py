@@ -31,7 +31,7 @@ class FakeFileBackend(FileBackendInterface):
         """Initialize object."""
         super().__init__()
 
-        self.store = FileStore.objects.create(
+        self.db_store = FileStore.objects.create(
             name="Fake", backend="Fake", configuration={}
         )
         self.remove_file_calls = []
@@ -40,7 +40,7 @@ class FakeFileBackend(FileBackendInterface):
         """Add file in the store."""
         fileobj = File.from_local_path(local_path)
         FileInStore.objects.get_or_create(
-            store=self.store, file=fileobj, data={}
+            store=self.db_store, file=fileobj, data={}
         )
 
         return fileobj
@@ -57,7 +57,9 @@ class FakeFileBackend(FileBackendInterface):
         # Ensure that the file is NOT in the DB before remove_file is called
         # The FileBackendInterface.remove_file should have removed it from the
         # DB before deleting the file from disk
-        if FileInStore.objects.filter(store=self.store, file=fileobj).exists():
+        if FileInStore.objects.filter(
+            store=self.db_store, file=fileobj
+        ).exists():
             raise RuntimeError(
                 "Attempted to remove file from disk but still is referenced "
                 "by the FileInStore model"
@@ -94,7 +96,7 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(
             FileInStore.objects.filter(
-                file=fileobj, store=self.file_backend.store
+                file=fileobj, store=self.file_backend.db_store
             ).exists()
         )
 
@@ -102,7 +104,7 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
 
         self.assertFalse(
             FileInStore.objects.filter(
-                file=fileobj, store=self.file_backend.store
+                file=fileobj, store=self.file_backend.db_store
             ).exists()
         )
 
@@ -243,7 +245,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         self.assertEqual(added_fileobj.id, fileobj_before_id)
         self.assertTrue(
             FileInStore.objects.filter(
-                store=self.file_backend.store, file=added_fileobj
+                store=self.file_backend.db_store, file=added_fileobj
             ).exists()
         )
 
@@ -319,7 +321,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         self.assertEqual(file.hash_digest, file_in_file_backend_hash)
         self.assertTrue(
             FileInStore.objects.filter(
-                store=self.file_backend.store, file=file
+                store=self.file_backend.db_store, file=file
             ).exists()
         )
         mocked_fsync.assert_called()

@@ -25,8 +25,8 @@ class FileBackendInterface(ABC):
 
     def __init__(self):
         """Initialize object."""
-        # self.store holds the FileStore in use
-        self.store = None
+        # self.db_store holds the FileStore in use
+        self.db_store = None
 
     @abstractmethod
     def get_url(self, fileobj: File) -> Optional[str]:
@@ -47,7 +47,7 @@ class FileBackendInterface(ABC):
         availability of said file in the FileStore.
         """
         try:
-            FileInStore.objects.get(store=self.store, file=fileobj).delete()
+            FileInStore.objects.get(store=self.db_store, file=fileobj).delete()
         except FileInStore.DoesNotExist:
             pass
 
