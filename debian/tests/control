@@ -20,7 +20,7 @@ Depends:
  redis-server,
 Restrictions: allow-stderr, needs-root
 
-Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts
+Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc
 Depends:
  autopkgtest,
  debootstrap,
@@ -56,20 +56,6 @@ Depends:
  user-mode-linux,
  xz-utils,
 Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
-
-Tests: integration-tests-task-blhc
-Depends:
- blhc,
- debusine-client,
- debusine-server,
- debusine-worker,
- devscripts,
- nginx,
- postgresql,
- redis-server,
- sudo,
- wget,
-Restrictions: allow-stderr, needs-root, isolation-container
 
 Tests: integration-tests-generic
 Depends:

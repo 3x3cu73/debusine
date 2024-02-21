@@ -10,7 +10,6 @@
 """Unit tests for the blhc task support on the worker."""
 import itertools
 from pathlib import Path
-from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import call
 
@@ -19,8 +18,7 @@ from debusine.client.models import (
     RemoteArtifact,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.blhc import Blhc, BlhcFlags, BlhcVersionParseError
-from debusine.tasks.enums import WorkerType
+from debusine.tasks.blhc import Blhc, BlhcFlags
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -47,78 +45,14 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
     def setUp(self):  # noqa: D102
         self.task = Blhc(self.SAMPLE_TASK_DATA)
 
-        # Different tests might try to get the blhc version when
-        # preparing the summary. It's not relevant and the CI system
-        # might not have "blhc" installed
-        self._get_blhc_version_patcher = self.patch_get_blhc_version("0.12")
-
     def tearDown(self):
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
 
-    def patch_get_blhc_version(self, version: str) -> Any:
-        """
-        Patch Blhc._get_blhc_version().
-
-        :param version: version returned by the mock
-        :return: the patcher
-        """
-        patcher = mock.patch.object(Blhc, "_get_blhc_version")
-        mocked = patcher.start()
-        mocked.return_value = version
-        self.addCleanup(patcher.stop)
-
-        return patcher
-
-    def test_get_blhc_version(self):
-        """_get_blhc_version() returns the correct blhc version."""
-        self._get_blhc_version_patcher.stop()
-        patcher = mock.patch("debusine.tasks.blhc.subprocess.check_output")
-        mocked = patcher.start()
-        version = "0.12"
-        mocked.return_value = f"blhc {version}  Copyright (C)"
-        self.addCleanup(patcher.stop)
-        self.assertEqual(self.task._get_blhc_version(), version)
-
-    def test_get_blhc_version_odd_output(self):
-        """_get_blhc_version() raises an exception on a parsing error."""
-        self._get_blhc_version_patcher.stop()
-        patcher = mock.patch("debusine.tasks.blhc.subprocess.check_output")
-        mocked = patcher.start()
-        mocked.return_value = "nonsense"
-        self.addCleanup(patcher.stop)
-
-        self.assertRaisesRegex(
-            BlhcVersionParseError,
-            r"^nonsense$",
-            self.task._get_blhc_version,
-        )
-
-    def test_blhc_version(self):
-        """_blhc_version is a cached property."""
-        self._get_blhc_version_patcher.stop()
-        patcher = mock.patch("debusine.tasks.blhc.subprocess.check_output")
-        mocked = patcher.start()
-        version = "0.12"
-        mocked.return_value = f"blhc {version}  Copyright (C)"
-        self.addCleanup(patcher.stop)
-
-        self.assertEqual(mocked.call_count, 0)
-        self.assertEqual(self.task._blhc_version, version)
-        self.assertEqual(mocked.call_count, 1)
-        self.assertEqual(self.task._blhc_version, version)
-        self.assertEqual(mocked.call_count, 1)
-
     def test_configure_fails_with_missing_required_data(self):  # noqa: D102
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {}})
-
-    def test_configure_with_blhc_version(self):
-        """Configuration included "blhc_version". Saved, no exceptions."""
-        version = "0.12"
-        self.configure_task(override={"min_blhc_version": version})
-        self.assertEqual(self.task.data.min_blhc_version, version)
 
     def test_configure_with_extra_flag(self):
         """Configuration included "extra_flags". Saved, no exceptions."""
@@ -128,6 +62,9 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         (directory / "file.build").write_text("")
 
         self.configure_task(override={"extra_flags": extra_flags})
+
+        self.patch_prepare_executor_instance()
+
         self.assertEqual(self.task.data.extra_flags, extra_flags)
 
         self.assertTrue(self.task.configure_for_execution(directory))
@@ -141,119 +78,6 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
 
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"extra_flags": extra_flags})
-
-    def test_analyze_worker(self):
-        """Test the analyze_worker() method."""
-        self.mock_is_command_available({"blhc": True})
-        metadata = self.task.analyze_worker()
-        self.assertEqual(metadata["blhc:available"], True)
-
-    def test_analyze_worker_blhc_not_available(self):
-        """analyze_worker() handles blhc not being available."""
-        self.mock_is_command_available({"blhc": False})
-        metadata = self.task.analyze_worker()
-        self.assertEqual(metadata["blhc:available"], False)
-
-    def test_can_run_on(self):
-        """can_run_on returns True if blhc is available."""
-        self.assertTrue(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "blhc:available": True,
-                    "blhc:version": self.task.TASK_VERSION,
-                }
-            )
-        )
-
-    def test_can_run_on_mismatched_task_version(self):
-        """can_run_on returns False for mismatched task versions."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "blhc:available": True,
-                    "blhc:version": self.task.TASK_VERSION + 1,
-                }
-            )
-        )
-
-    def test_can_run_on_missing_tool(self):
-        """can_run_on returns False if blhc is not available."""
-        self.assertFalse(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "blhc:available": False,
-                    "blhc:version": self.task.TASK_VERSION,
-                }
-            )
-        )
-
-    def test_can_run_on_valid_blhc_version(self):
-        """Blhc.can_run_on() return False: invalid version."""
-        directory = self.create_temporary_directory()
-        self.create_temporary_file(suffix=".build", directory=directory)
-
-        worker_version = "0.0.2"
-        min_blhc_version = "0.0.1"
-
-        self.patch_get_blhc_version(worker_version)
-
-        self.configure_task(override={"min_blhc_version": min_blhc_version})
-        self.assertEqual(self.task.data.min_blhc_version, min_blhc_version)
-
-        self.assertTrue(
-            self.task.can_run_on(
-                {
-                    "system:worker_type": WorkerType.EXTERNAL,
-                    "blhc:available": True,
-                    "blhc:blhc-version": worker_version,
-                    "blhc:version": self.task.TASK_VERSION,
-                }
-            )
-        )
-
-    def test_can_run_on_invalid_blhc_version(self):
-        """Blhc.can_run_on() return False: invalid version."""
-        directory = self.create_temporary_directory()
-        self.create_temporary_file(suffix=".build", directory=directory)
-
-        worker_version = "0.0.1"
-        min_blhc_version = "0.0.2"
-
-        self.patch_get_blhc_version(worker_version)
-
-        self.configure_task(override={"min_blhc_version": min_blhc_version})
-        self.assertEqual(self.task.data.min_blhc_version, min_blhc_version)
-
-        log_message = (
-            f"blhc is installed at version {worker_version}, "
-            f"but task requests version {min_blhc_version}"
-        )
-
-        with self.assertLogsContains(log_message, logger="debusine.tasks"):
-            self.assertFalse(
-                self.task.can_run_on(
-                    {
-                        "system:worker_type": WorkerType.EXTERNAL,
-                        "blhc:available": True,
-                        "blhc:blhc-version": worker_version,
-                        "blhc:version": self.task.TASK_VERSION,
-                    }
-                )
-            )
-
-    def test_configure_for_execution_valid_blhc_version(self):
-        """Blhc.configure_for_execution() return True: valid version."""
-        directory = self.create_temporary_directory()
-        (directory / "file.build").write_text("")
-
-        min_version = "0.0.1"
-        self.patch_get_blhc_version(min_version)
-
-        self.configure_task(override={"min_blhc_version": min_version})
-        self.assertTrue(self.task.configure_for_execution(directory))
 
     def test_configure_additional_properties_in_input(self):
         """Assert no additional properties in task_data input."""
@@ -270,11 +94,11 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_configure_for_execution_from_artifact_id_error_no_build_logs(self):
         """configure_for_execution() no .build files: return False."""
+        self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
         (file1 := download_directory / "file1.dsc").write_text("")
         (file2 := download_directory / "file2.changes").write_text("")
 
-        self.patch_get_blhc_version("0.12")
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
         files = sorted([str(file1), str(file2)])
@@ -386,8 +210,10 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         f1_contents = "Compiling gkrust v0.1.0 (/build/rust)"
         (file1 := download_directory / "file.build").write_text(f1_contents)
 
-        self.patch_get_blhc_version("0.12")
+        self.patch_prepare_executor_instance()
+
         self.assertTrue(self.task.configure_for_execution(download_directory))
+
         self.assertEqual(self.task._blhc_target, file1)
         self.assertEqual(
             self.task._cmdline(),

@@ -15,7 +15,7 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Any, Optional
 
-from debian import debfile, debian_support  # type: ignore
+from debian import debfile
 
 try:
     import pydantic.v1 as pydantic
@@ -97,7 +97,6 @@ class LintianData(BaseTaskDataWithExecutor):
     input: LintianInput
     output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
     target_distribution: str = "debian:unstable"
-    min_lintian_version: Optional[str] = None
     # Passed to --tags to lintian
     include_tags: list[str] = pydantic.Field(default_factory=list)
     # Passed to --suppress-tags to lintian
@@ -136,9 +135,6 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         # In the lintian cmd: the target that is tested (local file, .dsc
         # or .changes)
         self._lintian_targets: Optional[list[Path]] = None
-
-        # Used by _get_lintian_version() to cache the Lintian version
-        self._lintian_version: Optional[str] = None
 
         # Package type to package names that are being analysed by
         # this Lintian invocation. In other words: packages belonging
@@ -452,8 +448,6 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
 
         Set self._lintian_targets to the relevant files.
 
-        Verify that Lintian version is the minimal version.
-
         :param download_directory: where to search the files
         :return: True if valid files were found
         """
@@ -470,24 +464,6 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
             run_as_root=True,
             check=True,
         )
-
-        if min_lintian_version := self.data.min_lintian_version:
-            worker_lintian_version = self._get_lintian_version()
-            if (
-                debian_support.version_compare(
-                    worker_lintian_version, min_lintian_version
-                )
-                < 0
-            ):
-                self.append_to_log_file(
-                    "configure_for_execution.log",
-                    [
-                        f"Requested minimal lintian version: "
-                        f"{min_lintian_version} Worker lintian "
-                        f"version: {worker_lintian_version}"
-                    ],
-                )
-                return False
 
         self._lintian_targets = utils.find_files_suffixes(
             download_directory, [".dsc"]
@@ -646,9 +622,6 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         return True
 
     def _get_lintian_version(self) -> str:
-        if self._lintian_version is not None:
-            return self._lintian_version
-
         if not self.executor_instance:
             raise AssertionError(
                 "Task.executor_instance must be set before calling "
@@ -667,5 +640,4 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         if m is None:
             raise LintianVersionParseError(out)
 
-        self._lintian_version = m.group(1)
-        return self._lintian_version
+        return m.group(1)
