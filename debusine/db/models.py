@@ -593,11 +593,11 @@ class File(models.Model):
     @classmethod
     def from_local_path(cls, local_path: Path) -> "File":
         """Return a File with the fields."""
+        kwargs: dict[str, Any] = {
+            File.current_hash_algorithm: cls.calculate_hash(local_path)
+        }
         file, created = File.objects.get_or_create(
-            **{
-                File.current_hash_algorithm: cls.calculate_hash(local_path),
-                "size": os.stat(local_path).st_size,
-            }
+            **kwargs, size=os.stat(local_path).st_size
         )
         return file
 
@@ -623,9 +623,8 @@ class File(models.Model):
     @classmethod
     def get_or_create(cls, *, hash_digest: bytes, size: int):
         """Call File.objects.get_or_create with the correct parameters."""
-        return cls.objects.get_or_create(
-            **{cls.current_hash_algorithm: hash_digest, "size": size}
-        )
+        kwargs: dict[str, Any] = {cls.current_hash_algorithm: hash_digest}
+        return cls.objects.get_or_create(**kwargs, size=size)
 
 
 class _FileStoreBackendChoices(models.TextChoices):

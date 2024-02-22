@@ -17,7 +17,7 @@ from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Any, Optional, cast
+from typing import Any, Optional, Union, cast
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -196,7 +196,7 @@ class WorkRequestMixin:
         def _encode_cursor(
             *, reverse: bool = False, position: Optional[str] = None
         ) -> str:
-            tokens = {}
+            tokens: dict[str, Union[int, str]] = {}
             if reverse:
                 tokens['r'] = 1
             if position is not None:  # pragma: no cover
@@ -903,7 +903,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         :param data: data to post
         :param hostname: if not None, use it for HTTP_HOST
         """
-        kwargs = {}
+        kwargs: dict[str, Any] = {}
         if hostname is not None:
             kwargs["HTTP_HOST"] = hostname
 
@@ -1646,7 +1646,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
                 "range_end must have an int if range_start is not None"
             )  # pragma: no cover
 
-        parameters = {}
+        parameters: dict[str, Any] = {}
 
         if forced_data is not None:
             data = forced_data

@@ -13,7 +13,7 @@ import shutil
 import tempfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, TYPE_CHECKING, Union
+from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
 
 from django.db import transaction
 from django.forms import (
@@ -61,7 +61,11 @@ else:
     ModelFormBase = _ModelFormBase
 
 
-class DictWithCallback(dict):
+_KT = TypeVar("_KT")
+_VT = TypeVar("_VT")
+
+
+class DictWithCallback(dict[_KT, _VT], Generic[_KT, _VT]):
     r"""
     Dictionary that when setting a value it calls a method to process it.
 
@@ -101,7 +105,7 @@ class BootstrapMixin:
 
         self._adjust_bootstrap_classes_all_fields()
 
-        self.fields = DictWithCallback(
+        self.fields = DictWithCallback[str, Field](
             self._adjust_bootstrap_for_field, self.fields
         )
 

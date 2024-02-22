@@ -155,7 +155,7 @@ class AutopkgtestView(WorkRequestPlugin):
             .first()
         )
 
-        context_data = {
+        context_data: dict[str, Any] = {
             "request_data": self._get_request_data(work_request),
             "result": work_request.result,
         }
