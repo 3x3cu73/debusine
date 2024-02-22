@@ -270,6 +270,8 @@ The ``filename`` field points directly to the ``qcow2`` image.
 Category ``debusine:work-request-debug-logs``
 =============================================
 
+* Data: empty
+
 * Files:
 
   * any number of files containing logs and information to help a debusine user
@@ -286,13 +288,11 @@ Category ``debusine:work-request-debug-logs``
 Category ``debian:blhc``
 ========================
 
-* Data:
-
-  * ``summary``: the string ``"blhc output data"``
+* Data: empty
 
 * Files:
 
-  * One blhc output file for the corresponding input build log.
+  * One blhc output file called ``blhc.txt`` for the corresponding input build log.
 
 * Relationships:
 

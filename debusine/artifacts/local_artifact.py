@@ -661,13 +661,14 @@ class BlhcArtifact(LocalArtifact):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
     _category = "debian:blhc"
-    data: data_models.DebianBlhc
+    data: data_models.EmptyArtifactData = pydantic.Field(
+        default_factory=data_models.EmptyArtifactData
+    )
 
     @classmethod
-    def create(cls, blhc_output: Path, summary: str) -> "BlhcArtifact":
+    def create(cls, blhc_output: Path) -> "BlhcArtifact":
         """Return a BlhcArtifact with the files set."""
-        data = data_models.DebianBlhc(summary=summary)
-        artifact = cls(category=cls._category, data=data)
+        artifact = cls(category=cls._category)
 
         artifact.add_local_file(blhc_output, override_name="blhc.txt")
 

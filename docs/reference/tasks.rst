@@ -578,6 +578,8 @@ The ``task_data`` associated to this task can contain the following keys:
 The ``blhc`` output will be provided as a new artifact of category
 ``debian:blhc``, described :ref:`in the artifacts reference <artifact-blhc>`.
 
+The task returns success if ```blhc``` returns an exit code of 0 or 1, and
+failure otherwise.
 
 
 APTMirror task (NOT IMPLEMENTED YET)
