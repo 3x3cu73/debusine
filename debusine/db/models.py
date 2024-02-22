@@ -843,7 +843,7 @@ class Artifact(models.Model):
             ) from e
 
         try:
-            artifact_cls._data_type(**self.data)
+            artifact_cls.create_data(self.data)
         except ValueError as e:
             raise ValidationError(
                 {"data": f"invalid artifact data: {e}"}

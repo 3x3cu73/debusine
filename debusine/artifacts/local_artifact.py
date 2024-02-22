@@ -76,6 +76,9 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     def __init__(self, **kwargs):
         """Set category to _category by default."""
         kwargs.setdefault("category", self._category)
+        if "data" in kwargs:
+            if isinstance(d := kwargs["data"], dict):
+                kwargs["data"] = self.create_data(d)
         super().__init__(**kwargs)
 
     def __init_subclass__(cls, **kwargs):
@@ -93,6 +96,11 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         )
 
         LocalArtifact._local_artifacts_category_to_class[cls._category] = cls
+
+    @classmethod
+    def create_data(cls, data_dict: dict[str, Any]) -> AD:
+        """Instantiate a data model from a dict."""
+        return cls._data_type(**data_dict)
 
     @staticmethod
     def artifact_categories() -> list[str]:
