@@ -689,7 +689,7 @@ class DebianSystemTarballArtifact(
         return files
 
 
-class BlhcArtifact(LocalArtifact[data_models.DebianBlhc]):
+class BlhcArtifact(LocalArtifact[data_models.EmptyArtifactData]):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
     _category = "debian:blhc"
