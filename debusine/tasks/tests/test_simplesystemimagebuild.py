@@ -271,6 +271,7 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "image-partition",
+                    "description": "Create and partition image",
                     "imagename": "image.img",
                     "imagesize": "2.2560000000000002G",
                     "mountpoints": [
@@ -292,6 +293,7 @@ class SimpleSystemImageBuildTests(
                             "name": "root",
                             "parttype": "4f68bce3-e8cd-4db1-96e7-fbcaf984b709",
                             "start": "256M",
+                            "features": [],
                         },
                     ],
                     "partitiontype": "gpt",
@@ -451,6 +453,7 @@ class SimpleSystemImageBuildTests(
                     ],
                 },
                 {
+                    "description": "Create and partition image",
                     "action": "image-partition",
                     "imagename": "debian.img",
                     "imagesize": "2.2560000000000002G",
@@ -473,6 +476,7 @@ class SimpleSystemImageBuildTests(
                             "name": "root",
                             "parttype": "69dad710-2ce4-4e3c-b16c-21a1d49abed3",
                             "start": "256M",
+                            "features": [],
                         },
                     ],
                     "partitiontype": "gpt",
@@ -715,6 +719,12 @@ class SimpleSystemImageBuildTests(
         self.assertIs(self.task.configure_for_execution(download_dir), True)
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Create and partition image", recipe
+        )
+        features = action["partitions"][1]["features"]
+        self.assertEqual(features, ["^metadata_csum"])
 
         action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)

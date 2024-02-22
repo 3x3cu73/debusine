@@ -193,16 +193,24 @@ class SimpleSystemImageBuild(SystemImageBuild):
     def build_filesystem_actions(self) -> list[dict[str, Any]]:
         """Build the image and filesystem actions."""
         architecture = self.data.bootstrap_options.architecture
+        suite = self.data.bootstrap_repositories[0].suite
         efi_size_mb = 256
         image_size = (
             self.data.disk_image.partitions[0].size + efi_size_mb * 0.001
         )
+
+        root_filesystem = self.data.disk_image.partitions[0].filesystem
+        root_features: list[str] = []
+        if root_filesystem == "ext4" and suite == "jessie":
+            root_features.append("^metadata_csum")
+
         return [
             {
                 "action": "image-partition",
                 "imagename": self.image_name,
                 "imagesize": f"{image_size}G",
                 "partitiontype": "gpt",
+                "description": "Create and partition image",
                 "mountpoints": [
                     {
                         "mountpoint": "/",
@@ -224,12 +232,13 @@ class SimpleSystemImageBuild(SystemImageBuild):
                     },
                     {
                         "name": "root",
-                        "fs": self.data.disk_image.partitions[0].filesystem,
+                        "fs": root_filesystem,
                         "parttype": self.DPS_TO_GPT_ROOT[
                             "SD_GPT_ROOT_" + self.ARCH_DEB_TO_DPS[architecture]
                         ],
                         "start": f"{efi_size_mb}M",
                         "end": "100%",
+                        "features": root_features,
                     },
                 ],
             },
