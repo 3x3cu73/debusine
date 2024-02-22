@@ -208,12 +208,6 @@ class DebianLintian(ArtifactData):
     summary: dict[str, Any]
 
 
-class DebianBlhc(ArtifactData):
-    """Data for debian:blhc artifacts."""
-
-    summary: str
-
-
 # Convert to StrEnum on python 3.11+
 class DebianAutopkgtestResultStatus(str, enum.Enum):
     """Possible values for status."""
