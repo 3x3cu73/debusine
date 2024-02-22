@@ -265,6 +265,14 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 },
             ]
         )
+        if suite == "jessie":
+            recipe["actions"].append(
+                {
+                    "action": "overlay",
+                    "source": "overlays/incus-agent-jessie",
+                    "description": "Install incus-agent.service for jessie",
+                }
+            )
 
         required_packages = ["init"]
         bootloader = self.data.disk_image.bootloader

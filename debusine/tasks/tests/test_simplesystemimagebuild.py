@@ -740,6 +740,14 @@ class SimpleSystemImageBuildTests(
             },
             recipe,
         )
+        self.assertActionInRecipe(
+            {
+                "action": "overlay",
+                "source": "overlays/incus-agent-jessie",
+                "description": "Install incus-agent.service for jessie",
+            },
+            recipe,
+        )
 
     def test_configure_for_execution_stretch(self):
         """Test configure_for_execution() for stretch."""

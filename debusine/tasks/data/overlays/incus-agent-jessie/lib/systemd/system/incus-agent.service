@@ -10,6 +10,9 @@ Before=multi-user.target cloud-init.target cloud-init.service cloud-init-local.s
 DefaultDependencies=no
 
 [Service]
+# WorkingDirectory=-DIR isn't supported in jessie.
+# Instead we use shell to chdir before starting.
+# This forces us to use the simple Type, too.
 Type=simple
 ExecStartPre=/lib/systemd/incus-agent-setup
 ExecStart=/bin/sh -c "cd /run/incus_agent && exec /run/incus_agent/incus-agent"
