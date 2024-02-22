@@ -490,7 +490,7 @@ class Cli:
         data = self._parse_yaml_data(data_yaml)
 
         artifact_cls = LocalArtifact.class_from_category(artifact_type)
-        local_artifact = artifact_cls(data=artifact_cls._data_type(**data))
+        local_artifact = artifact_cls(data=data)
 
         if upload_base_directory is not None:
             upload_base_dir = Path(upload_base_directory).absolute()

@@ -1123,6 +1123,42 @@ class ArtifactTests(TestCase):
             f"Workspace: {artifact.workspace.id}",
         )
 
+    def test_data_validation_error(self):
+        """Assert that ValidationError is raised if data is not valid."""
+        default_ws = default_workspace()
+
+        artifact = Artifact.objects.create(
+            category="debusine:work-request-debug-logs",
+            workspace=default_ws,
+            data=[],
+        )
+        with self.assertRaises(ValidationError) as raised:
+            artifact.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"data": ["data must be a dictionary"]},
+        )
+
+        artifact.category = "missing:does-not-exist"
+        artifact.data = {}
+        with self.assertRaises(ValidationError) as raised:
+            artifact.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"category": ["missing:does-not-exist: invalid artifact category"]},
+        )
+
+        artifact.category = "debian:package-build-log"
+        with self.assertRaises(ValidationError) as raised:
+            artifact.full_clean()
+        messages = raised.exception.message_dict
+        self.assertCountEqual(messages.keys(), ["data"])
+        self.assertRegex(
+            messages["data"][0],
+            r"invalid artifact data:"
+            r" 3 validation errors for DebianPackageBuildLog\n",
+        )
+
 
 class FileInArtifactTests(FileHelpersMixin, TestHelpersMixin, TestCase):
     """Tests for the FileInArtifact class."""
