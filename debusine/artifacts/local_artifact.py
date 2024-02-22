@@ -388,7 +388,7 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
 
         # Add any files referenced by .changes (excluding the exclude_files)
         base_directory = changes_file.parent
-        for file in data["changes_fields"].get("Files", []):
+        for file in data.changes_fields.get("Files", []):
             file = base_directory / file["name"]
 
             if file not in exclude_files:

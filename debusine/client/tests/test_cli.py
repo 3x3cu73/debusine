@@ -1116,11 +1116,11 @@ class CliImportDebianArtifactTests(BaseCliTests):
     def assertSourcePackage(self, artifact: LocalArtifact[Any]):
         """Assert that artifact is a .dsc with expected metadata."""
         self.assertEqual(artifact.category, "debian:source-package")
-        self.assertEqual(artifact.data["name"], "hello-traditional")
-        self.assertEqual(artifact.data["type"], "dpkg")
-        self.assertEqual(artifact.data["version"], "1.0")
+        self.assertEqual(artifact.data.name, "hello-traditional")
+        self.assertEqual(artifact.data.type, "dpkg")
+        self.assertEqual(artifact.data.version, "1.0")
         self.assertEqual(
-            artifact.data["dsc_fields"]["Source"], "hello-traditional"
+            artifact.data.dsc_fields["Source"], "hello-traditional"
         )
         self.assertEqual(
             set(artifact.files), {"pkg_1.0.dsc", "pkg_1.0.orig.tar.gz"}
@@ -1175,11 +1175,11 @@ class CliImportDebianArtifactTests(BaseCliTests):
     ):
         """Assert that artifact is an Upload with expected metadata."""
         self.assertEqual(artifact.category, "debian:upload")
-        self.assertEqual(artifact.data["type"], "dpkg")
+        self.assertEqual(artifact.data.type, "dpkg")
         expected = "hello-traditional"
         if binnmu:
             expected += " (1.0)"
-        self.assertEqual(artifact.data["changes_fields"]["Source"], expected)
+        self.assertEqual(artifact.data.changes_fields["Source"], expected)
         self.assertEqual(set(artifact.files), file_names)
 
     def test_import_debian_artifact_dsc(self):
