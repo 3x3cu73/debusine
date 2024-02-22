@@ -9,7 +9,9 @@
 
 """Unit tests for SimpleSystemImageBuild class."""
 import importlib.resources
+from copy import deepcopy
 from pathlib import Path
+from typing import Any, Optional
 from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
 
@@ -58,6 +60,35 @@ class SimpleSystemImageBuildTests(
     def setUp(self):
         """Initialize test."""
         self.configure_task()
+
+    def assertActionInRecipe(
+        self, expected_action: dict[str, Any], recipe: dict[str, Any]
+    ) -> None:
+        """Assert that expected_action is found in recipe."""
+        for action in recipe["actions"]:
+            if action == expected_action:
+                return
+        raise AssertionError(f"Action {expected_action} not found in recipe")
+
+    def assertActionNotInRecipe(
+        self, expected_action: dict[str, Any], recipe: dict[str, Any]
+    ) -> None:
+        """Assert that expected_action is not found in recipe."""
+        for action in recipe["actions"]:
+            if action == expected_action:
+                raise AssertionError(
+                    f"Action {expected_action} unexpectedly found in recipe"
+                )
+        return
+
+    def findActionByDescription(
+        self, description: str, recipe: dict[str, Any]
+    ) -> Optional[dict[str, Any]]:
+        """Find an action with description in recipe. Return it."""
+        for action in recipe["actions"]:
+            if action.get("description") == description:
+                return action
+        return None
 
     def test_configure_task(self):
         """self.configure_task() does not raise any exception."""
@@ -240,6 +271,7 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "image-partition",
+                    "description": "Create and partition image",
                     "imagename": "image.img",
                     "imagesize": "2.2560000000000002G",
                     "mountpoints": [
@@ -252,19 +284,16 @@ class SimpleSystemImageBuildTests(
                             "fs": "vfat",
                             "name": "EFI",
                             "options": ["x-systemd.automount"],
-                            "partitiontype": (
-                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
-                            ),
+                            "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
                             "start": "0%",
                         },
                         {
                             "end": "100%",
                             "fs": "ext4",
                             "name": "root",
-                            "partitiontype": (
-                                "4f68bce3-e8cd-4db1-96e7-fbcaf984b709"
-                            ),
+                            "parttype": "4f68bce3-e8cd-4db1-96e7-fbcaf984b709",
                             "start": "256M",
+                            "features": [],
                         },
                     ],
                     "partitiontype": "gpt",
@@ -276,13 +305,6 @@ class SimpleSystemImageBuildTests(
                         "fsck.repair=yes"
                     ),
                     "setup-kernel-cmdline": True,
-                },
-                {
-                    "action": "run",
-                    "command": (
-                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
-                    ),
-                    "description": "Set hostname",
                 },
                 {
                     "action": "overlay",
@@ -298,8 +320,13 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "apt",
-                    "description": "Install required packages",
-                    "packages": ["init", "systemd-resolved", "systemd-boot"],
+                    "description": "Install init",
+                    "packages": ["init"],
+                },
+                {
+                    "action": "apt",
+                    "description": "Install bootloader",
+                    "packages": ["systemd-boot"],
                 },
                 {
                     "action": "run",
@@ -308,9 +335,16 @@ class SimpleSystemImageBuildTests(
                     "description": "Install systemd-boot to /efi",
                 },
                 {
+                    "action": "run",
+                    "command": (
+                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                    ),
+                    "description": "Set hostname",
+                },
+                {
                     "action": "apt",
-                    "description": "Install additional packages",
-                    "packages": ["linux-image-generic"],
+                    "description": "Install systemd-resolved",
+                    "packages": ["systemd-resolved"],
                 },
                 {
                     "action": "run",
@@ -329,6 +363,11 @@ class SimpleSystemImageBuildTests(
                         "${ROOTDIR}/etc/systemd/network/default.network"
                     ),
                     "description": "Setup network interface",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install kernel",
+                    "packages": ["linux-image-generic"],
                 },
                 {
                     "action": "run",
@@ -414,6 +453,7 @@ class SimpleSystemImageBuildTests(
                     ],
                 },
                 {
+                    "description": "Create and partition image",
                     "action": "image-partition",
                     "imagename": "debian.img",
                     "imagesize": "2.2560000000000002G",
@@ -427,19 +467,16 @@ class SimpleSystemImageBuildTests(
                             "fs": "vfat",
                             "name": "EFI",
                             "options": ["x-systemd.automount"],
-                            "partitiontype": (
-                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
-                            ),
+                            "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
                             "start": "0%",
                         },
                         {
                             "end": "100%",
                             "fs": "ext4",
                             "name": "root",
-                            "partitiontype": (
-                                "69dad710-2ce4-4e3c-b16c-21a1d49abed3"
-                            ),
+                            "parttype": "69dad710-2ce4-4e3c-b16c-21a1d49abed3",
                             "start": "256M",
+                            "features": [],
                         },
                     ],
                     "partitiontype": "gpt",
@@ -451,13 +488,6 @@ class SimpleSystemImageBuildTests(
                         "fsck.mode=auto fsck.repair=yes"
                     ),
                     "setup-kernel-cmdline": True,
-                },
-                {
-                    "action": "run",
-                    "command": (
-                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
-                    ),
-                    "description": "Set hostname",
                 },
                 {
                     "action": "overlay",
@@ -473,7 +503,7 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "apt",
-                    "description": "Install required packages",
+                    "description": "Install init",
                     "packages": ["init"],
                 },
                 {"action": "overlay", "source": "overlays/systemd-boot"},
@@ -495,25 +525,23 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "run",
-                    "command": (
-                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
-                    ),
-                    "description": "Enable systemd-resolved",
-                },
-                {
-                    "action": "run",
                     "chroot": True,
                     "command": "bootctl install",
                     "description": "Install systemd-boot to /efi",
                 },
                 {
-                    "action": "apt",
-                    "description": "Install additional packages",
-                    "packages": [
-                        "hello",
-                        "linux-image-armmp",
-                        "debian-archive-keyring",
-                    ],
+                    "action": "run",
+                    "command": (
+                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                    ),
+                    "description": "Set hostname",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
+                    ),
+                    "description": "Enable systemd-resolved",
                 },
                 {
                     "action": "run",
@@ -532,6 +560,21 @@ class SimpleSystemImageBuildTests(
                         "${ROOTDIR}/etc/systemd/network/default.network"
                     ),
                     "description": "Setup network interface",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install kernel",
+                    "packages": ["linux-image-armmp"],
+                },
+                {
+                    "action": "apt",
+                    "description": "Install keyring",
+                    "packages": ["debian-archive-keyring"],
+                },
+                {
+                    "action": "apt",
+                    "description": "Install additional packages",
+                    "packages": ["hello"],
                 },
                 {
                     "action": "run",
@@ -563,6 +606,347 @@ class SimpleSystemImageBuildTests(
         self.assertEqual(recipe, expected)
         self.assertTrue((download_dir / "overlays" / "incus-agent").exists())
         self.assertTrue((download_dir / "overlays" / "systemd-boot").exists())
+
+    def test_configure_for_execution_explicit_bootloader(self):
+        """Test configure_for_execution() with an explicit bootloader."""
+        download_dir = self.create_temporary_directory()
+
+        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override["disk_image"]["bootloader"] = "systemd-boot"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNotNone(action)
+        self.assertIn("systemd-boot", action["packages"])
+
+    def test_configure_for_execution_missing_bootloader(self):
+        """Test configure_for_execution() when no default bootloader."""
+        download_dir = self.create_temporary_directory()
+
+        self.configure_task(
+            override={
+                "bootstrap_options": {"architecture": "s390x"},
+            }
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, "No default bootloader for s390x"
+        ):
+            self.task.configure_for_execution(download_dir)
+
+    def test_configure_for_execution_gummiboot(self):
+        """
+        Test configure_for_execution() with gummiboot.
+
+        Not that we expect it to work, but it exercises more branches.
+        """
+        download_dir = self.create_temporary_directory()
+
+        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override["disk_image"]["bootloader"] = "gummiboot"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNotNone(action)
+        self.assertIn("gummiboot", action["packages"])
+        self.assertIsNone(
+            self.findActionByDescription("Install grub-efi to /efi", recipe)
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Install systemd-boot to /efi", recipe)
+        )
+
+    def test_configure_for_execution_grub(self):
+        """Test configure_for_execution() with grub-efi."""
+        download_dir = self.create_temporary_directory()
+
+        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override["disk_image"]["bootloader"] = "grub-efi"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNotNone(action)
+        self.assertIn("grub-efi", action["packages"])
+        self.assertIsNone(
+            self.findActionByDescription("Install systemd-boot to /efi", recipe)
+        )
+        action = self.findActionByDescription(
+            "Install grub-efi to /efi", recipe
+        )
+        self.assertEqual(
+            action["command"],
+            "grub-install --target=x86_64-efi --efi-directory=/efi --removable",
+        )
+        action = self.findActionByDescription(
+            "Enable serial console kernel cmdline", recipe
+        )
+        self.assertEqual(
+            action["command"],
+            (
+                "echo GRUB_CMDLINE_LINUX=\"console=ttyS0\" "
+                ">> ${ROOTDIR}/etc/default/grub"
+            ),
+        )
+        action = self.findActionByDescription(
+            "Write initial grub configuration", recipe
+        )
+        self.assertEqual(action["command"], "update-grub")
+
+    def test_configure_for_execution_jessie(self):
+        """Test configure_for_execution() for jessie."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "jessie"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription(
+            "Create and partition image", recipe
+        )
+        features = action["partitions"][1]["features"]
+        self.assertEqual(features, ["^metadata_csum"])
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNotNone(action)
+        self.assertIn("grub-efi", action["packages"])
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Install grub-efi to /efi", recipe)
+        )
+        self.assertActionNotInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Install systemd-boot to /efi", recipe)
+        )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertFalse(action["merged-usr"])
+        self.assertActionInRecipe(
+            {
+                "action": "run",
+                "command": (
+                    "echo '[Match]\n"
+                    "Name=eth*\n"
+                    "[Network]\n"
+                    "DHCP=both' > "
+                    "${ROOTDIR}/etc/systemd/network/default.network"
+                ),
+                "description": "Setup network interface",
+            },
+            recipe,
+        )
+        self.assertActionInRecipe(
+            {
+                "action": "overlay",
+                "source": "overlays/incus-agent-jessie",
+                "description": "Install incus-agent.service for jessie",
+            },
+            recipe,
+        )
+
+    def test_configure_for_execution_stretch(self):
+        """Test configure_for_execution() for stretch."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "stretch"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNone(action)
+        self.assertActionInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertFalse(action["merged-usr"])
+        self.assertActionInRecipe(
+            {
+                "action": "run",
+                "command": (
+                    "echo '[Match]\n"
+                    "Name=en*\n"
+                    "[Network]\n"
+                    "DHCP=yes' > "
+                    "${ROOTDIR}/etc/systemd/network/default.network"
+                ),
+                "description": "Setup network interface",
+            },
+            recipe,
+        )
+
+    def test_configure_for_execution_buster(self):
+        """Test configure_for_execution() for buster."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "buster"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNone(action)
+        self.assertActionInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
+
+    def test_configure_for_execution_bullseye(self):
+        """Test configure_for_execution() for bullseye."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "bullseye"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNone(action)
+        self.assertActionInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNotNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
+
+    def test_configure_for_execution_bookworm(self):
+        """Test configure_for_execution() for bookworm."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "bookworm"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNotNone(action)
+        self.assertIn("systemd-boot", action["packages"])
+        self.assertActionNotInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
+
+    def test_configure_for_execution_bookworm_buildd(self):
+        """Test configure_for_execution() for bookworm, buildd variant."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_options": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_options"]
+            ),
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            ),
+        }
+        override["bootstrap_options"]["variant"] = "buildd"
+        override["bootstrap_repositories"][0]["suite"] = "bookworm"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertFalse(action["merged-usr"])
+
+    def test_configure_for_execution_trixie(self):
+        """Test configure_for_execution() for trixie."""
+        download_dir = self.create_temporary_directory()
+
+        override = {
+            "bootstrap_repositories": deepcopy(
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
+            )
+        }
+        override["bootstrap_repositories"][0]["suite"] = "trixie"
+        self.configure_task(override=override)
+
+        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        with open(download_dir / "debusine.yaml") as recipe_file:
+            recipe = yaml.safe_load(recipe_file)
+
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNotNone(action)
+        self.assertIn("systemd-boot", action["packages"])
+        self.assertActionNotInRecipe(
+            {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
+        )
+        self.assertIsNone(
+            self.findActionByDescription("Enable systemd-resolved", recipe)
+        )
+        action = self.findActionByDescription("Run debootstrap", recipe)
+        self.assertIsNotNone(action)
+        self.assertNotIn("merged-usr", action)
 
     def test_copy_resource_tree_file(self):
         """copy_resource_tree will copy a single file."""
@@ -754,6 +1138,90 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
                 ],
                 "vendor": "debian",
                 "codename": "bookworm",
+                "pkglist": {
+                    "adduser": "3.134",
+                    "apt": "2.6.1",
+                    "base-files": "12.4+deb12u4",
+                    "base-passwd": "3.6.1",
+                },
+                "with_dev": True,
+                "with_init": True,
+                "mirror": self.SAMPLE_TASK_DATA["bootstrap_repositories"][0][
+                    "mirror"
+                ],
+                "image_format": "raw",
+                "filesystem": "ext4",
+                "size": 2e9,
+                "boot_mechanism": "efi",
+            },
+        )
+
+        calls.append(
+            call(
+                expected_system_artifact,
+                workspace=self.task.workspace,
+                work_request=self.task.work_request,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
+    def test_upload_artifacts_jessie(self):
+        """Test upload_artifacts on jessie()."""
+        directory = self.create_temporary_directory()
+
+        debos_log = directory / SimpleSystemImageBuild.CAPTURE_OUTPUT_FILENAME
+        debos_log.write_text(
+            """\
+Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
+2024/01/18 10:15:44 ==== Bootstrap stable minbase ====
+2024/01/18 10:15:44 Debootstrap | I: Target architecture can be executed
+2024/01/18 10:15:44 Debootstrap | I: Retrieving InRelease
+2024/01/18 10:16:56 apt | Building dependency tree...
+2024/01/18 10:16:56 apt | Reading state information...
+2024/01/18 10:16:56 ==== Get os-release ====
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ PRETTY_NAME="Debian GNU/Linux 8 (jessie)"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | NAME="Debian GNU/Linux"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | VERSION_ID="8"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | VERSION="8 (jessie)"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | ID=debian
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ HOME_URL="http://www.debian.org/"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ SUPPORT_URL="http://www.debian.org/support"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ BUG_REPORT_URL="https://bugs.debian.org/"
+2024/01/18 10:16:56 ==== Get package list ====
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | adduser	3.134
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | apt	2.6.1
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-files	12.4+deb12u4
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-passwd	3.6.1
+2024/01/18 10:16:56 ==== tar image ====
+2024/01/18 10:16:56 Compressing to /some/folder/image.tar.xz
+"""
+        )
+
+        system_image = directory / self.task.filename
+        system_image.write_bytes(b"Generated image")
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        self.task.data.bootstrap_repositories[0].suite = "jessie"
+        self.task.upload_artifacts(directory, execution_success=True)
+
+        calls = []
+
+        expected_system_artifact = DebianSystemImageArtifact.create(
+            system_image,
+            data={
+                "variant": None,
+                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
+                    "architecture"
+                ],
+                "vendor": "debian",
+                "codename": "jessie",
                 "pkglist": {
                     "adduser": "3.134",
                     "apt": "2.6.1",
