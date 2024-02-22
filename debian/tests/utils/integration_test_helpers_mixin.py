@@ -17,6 +17,7 @@ from utils.client import Client
 
 import yaml
 
+from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.test import TestHelpersMixin
 
 
@@ -45,13 +46,33 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                 cwd=temp_path,
             )
 
-            files = temp_path.iterdir()
+            files = list(temp_path.iterdir())
+
+            data_yaml = temp_path / "artifact-data.yaml"
+            if artifact_type == "debian:source-package":
+                [dsc_file] = [
+                    file for file in files if file.name.endswith(".dsc")
+                ]
+                version = dsc_file.name.split("_")[1]
+                src_artifact = SourcePackage.create(
+                    name=package_name, version=version, files=files
+                )
+                data_yaml.write_text(yaml.safe_dump(src_artifact.data.dict()))
+            elif artifact_type == "debian:binary-package":
+                bin_artifact = BinaryPackage.create(file=files[0])
+                data_yaml.write_text(yaml.safe_dump(bin_artifact.data.dict()))
+            else:
+                raise NotImplementedError(
+                    f"cannot generate artifact data for {artifact_type}"
+                )
 
             artifact_id = Client.execute_command(
                 "create-artifact",
                 artifact_type,
                 "--workspace",
                 "System",
+                "--data",
+                data_yaml,
                 "--upload",
                 *files,
             )["artifact_id"]
@@ -108,18 +129,30 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         with tempfile.TemporaryDirectory(
             prefix="debusine-integration-tests-"
         ) as temp_directory:
-            temp_path = Path(temp_directory)
             artifact_type = "debian:package-build-log"
 
+            temp_path = Path(temp_directory)
             (temp_path / filename).write_text(contents)
+            files = list(temp_path.iterdir())
 
-            files = temp_path.iterdir()
+            data_yaml = temp_path / "artifact-data.yaml"
+            data_yaml.write_text(
+                yaml.safe_dump(
+                    {
+                        "source": "test",
+                        "version": "1.0",
+                        "filename": filename,
+                    }
+                )
+            )
 
             artifact_id = Client.execute_command(
                 "create-artifact",
                 artifact_type,
                 "--workspace",
                 "System",
+                "--data",
+                data_yaml,
                 "--upload",
                 *files,
             )["artifact_id"]

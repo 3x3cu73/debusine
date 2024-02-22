@@ -12,13 +12,14 @@ Local artifact's representation.
 
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
+import abc
 import json
 import re
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, ClassVar, Generic, Optional, TypeVar, Union
 
 from debian import deb822, debfile
 
@@ -34,23 +35,48 @@ from debusine.client.models import (
     ArtifactCreateRequest,
     FileRequest,
     FilesRequestType,
-    StrictBaseModel,
     model_to_json_serializable_dict,
 )
+from debusine.utils import extract_generic_type_argument
+
+AD = TypeVar("AD", bound=data_models.ArtifactData)
 
 
-class LocalArtifact(StrictBaseModel):
+class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     """Represent an artifact locally."""
 
-    category: str
+    class Config:
+        """Set up stricter pydantic Config."""
 
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+    #: Artifact type
+    category: str
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = pydantic.Field(default_factory=dict)
-    data: Union[dict[str, Any], data_models.ArtifactData] = pydantic.Field(
-        default_factory=dict
-    )
+    #: Artifact data
+    data: AD
+    # TODO: it would be great to not have to redefine data in subclasses, but
+    # it needs pydantic's Generics support, which might require work to work
+    # with extract_generic_type_argument
 
-    _local_artifacts_category_to_class: dict[str, type["LocalArtifact"]] = {}
+    #: Default value for category
+    _category: ClassVar[str]
+
+    #: Class used as the in-memory representation of artifact data.
+    _data_type: type[AD] = pydantic.PrivateAttr()
+    # data_type is marked as PrivateAttr to make mypy happy. Setting
+    # underscore_attrs_are_private to True does not seem to be enough
+
+    _local_artifacts_category_to_class: dict[
+        str, type["LocalArtifact['Any']"]
+    ] = {}
+
+    def __init__(self, **kwargs):
+        """Set category to _category by default."""
+        kwargs.setdefault("category", self._category)
+        super().__init__(**kwargs)
 
     def __init_subclass__(cls, **kwargs):
         """
@@ -59,6 +85,12 @@ class LocalArtifact(StrictBaseModel):
         Allow to list possible valid options (in the client or server).
         """
         super().__init_subclass__(**kwargs)
+
+        # The task data type, computed by introspecting the type argument
+        # used to specialize this generic class.
+        cls._data_type = extract_generic_type_argument(
+            cls, LocalArtifact, data_models.ArtifactData
+        )
 
         LocalArtifact._local_artifacts_category_to_class[cls._category] = cls
 
@@ -78,7 +110,7 @@ class LocalArtifact(StrictBaseModel):
         return category
 
     @staticmethod
-    def class_from_category(category: str) -> type["LocalArtifact"]:
+    def class_from_category(category: str) -> type["LocalArtifact['Any']"]:
         """Return class sub_local_artifact."""
         return LocalArtifact._local_artifacts_category_to_class[category]
 
@@ -224,7 +256,7 @@ class LocalArtifact(StrictBaseModel):
         return files
 
 
-class WorkRequestDebugLogs(LocalArtifact):
+class WorkRequestDebugLogs(LocalArtifact[data_models.EmptyArtifactData]):
     """
     WorkRequestDebugLogs: help debugging issues executing the task.
 
@@ -240,7 +272,9 @@ class WorkRequestDebugLogs(LocalArtifact):
     @classmethod
     def create(cls, *, files: Iterable[Path]) -> "WorkRequestDebugLogs":
         """Return a WorkRequestDebugLogs."""
-        artifact = WorkRequestDebugLogs(category=cls._category)
+        artifact = WorkRequestDebugLogs(
+            category=cls._category,
+        )
 
         for file in files:
             artifact.add_local_file(file)
@@ -248,7 +282,7 @@ class WorkRequestDebugLogs(LocalArtifact):
         return artifact
 
 
-class PackageBuildLog(LocalArtifact):
+class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
     """PackageBuildLog: represents a build log file."""
 
     _category = "debian:package-build-log"
@@ -314,7 +348,7 @@ def deb822dict_to_dict(element):
     return result
 
 
-class Upload(LocalArtifact):
+class Upload(LocalArtifact[data_models.DebianUpload]):
     """Upload: encapsulate a .changes and files listed in it."""
 
     _category = "debian:upload"
@@ -376,11 +410,10 @@ class Upload(LocalArtifact):
         )
 
 
-class SourcePackage(LocalArtifact):
+class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
     """SourcePackage: contains source code to be built into BinaryPackages."""
 
     _category = "debian:source-package"
-
     data: data_models.DebianSourcePackage
 
     @classmethod
@@ -422,11 +455,10 @@ class SourcePackage(LocalArtifact):
         return files_in_meta_file_match_files(".dsc", deb822.Dsc, files)
 
 
-class BinaryPackage(LocalArtifact):
+class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
     r"""BinaryPackage: encapsulates a single \*.deb / \*.udeb."""
 
     _category = "debian:binary-package"
-
     data: data_models.DebianBinaryPackage
 
     @classmethod
@@ -478,11 +510,10 @@ class BinaryPackage(LocalArtifact):
         return files
 
 
-class BinaryPackages(LocalArtifact):
+class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
     r"""BinaryPackages: encapsulates a group of \*.deb / \*.udeb."""
 
     _category = "debian:binary-packages"
-
     data: data_models.DebianBinaryPackages
 
     @classmethod
@@ -532,11 +563,10 @@ class BinaryPackages(LocalArtifact):
         return files
 
 
-class LintianArtifact(LocalArtifact):
+class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
     """LintianArtifact: encapsulate result of the Lintian run."""
 
     _category = "debian:lintian"
-
     data: data_models.DebianLintian
 
     @classmethod
@@ -589,7 +619,7 @@ class LintianArtifact(LocalArtifact):
         return files
 
 
-class AutopkgtestArtifact(LocalArtifact):
+class AutopkgtestArtifact(LocalArtifact[data_models.DebianAutopkgtest]):
     """Autopkgtest: encapsulate result of the Autopkgtest run."""
 
     _category = "debian:autopkgtest"
@@ -616,7 +646,9 @@ class AutopkgtestArtifact(LocalArtifact):
         return artifact
 
 
-class DebianSystemTarballArtifact(LocalArtifact):
+class DebianSystemTarballArtifact(
+    LocalArtifact[data_models.DebianSystemTarball]
+):
     """
     Contain system.tar.xz file with a Debian.
 
@@ -657,7 +689,7 @@ class DebianSystemTarballArtifact(LocalArtifact):
         return files
 
 
-class BlhcArtifact(LocalArtifact):
+class BlhcArtifact(LocalArtifact[data_models.DebianBlhc]):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
     _category = "debian:blhc"
@@ -674,7 +706,7 @@ class BlhcArtifact(LocalArtifact):
         return artifact
 
 
-class DebianSystemImageArtifact(LocalArtifact):
+class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
     """
     Contains a image.tar.xz file with a bootable Debian system.
 

@@ -436,7 +436,7 @@ class CliCreateArtifactTests(BaseCliTests):
         stdout: str,
         stderr: str,
         expected_expire_at: Optional[datetime] = None,
-    ) -> LocalArtifact:
+    ) -> LocalArtifact[Any]:
         """
         Assert that mocked_create_artifact was called only once and stdout.
 
@@ -579,7 +579,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
         Verify that the correct files_to_upload has been used.
         """
-        artifact_category = "debian:source-package"
+        artifact_category = "debusine:work-request-debug-logs"
         artifact_id = 2
         workspace = "test"
 
@@ -696,7 +696,7 @@ class CliCreateArtifactTests(BaseCliTests):
         )
 
         stderr, stdout, _ = self.create_artifact_via_cli(
-            "debian:source-package",
+            "debusine:work-request-debug-logs",
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
             files_to_upload=list(map(str, files_to_upload)),
@@ -709,7 +709,7 @@ class CliCreateArtifactTests(BaseCliTests):
         artifact_id = 2
         artifact_category = "debusine:work-request-debug-logs"
         workspace = "default"
-        data = {"a": "b"}
+        data = {}
 
         create_artifact_return_value = create_artifact_response(
             id=artifact_id,
@@ -767,7 +767,12 @@ class CliCreateArtifactTests(BaseCliTests):
         """Cli try to create an artifact with workspace=None."""
         artifact_id = 2
         expected_workspace = "default"
-        data = {"a": "b"}
+        data = {
+            "name": "name",
+            "version": "1.0",
+            "type": "dpkg",
+            "dsc_fields": {},
+        }
         files_to_upload = []
 
         create_artifact_return_value = create_artifact_response(
@@ -807,7 +812,7 @@ class CliCreateArtifactTests(BaseCliTests):
             stdout_actual,
             mocked_create_artifact,
         ) = self.create_artifact_via_cli(
-            "debian:source-package",
+            "debusine:work-request-debug-logs",
             workspace=workspace_name,
             create_artifact_side_effect=create_artifact_side_effect,
         )
@@ -953,7 +958,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         extended_artifacts: Optional[list[str]] = None,
         related_artifacts: Optional[list[str]] = None,
         expected_expire_at: Optional[datetime] = None,
-    ) -> list[LocalArtifact]:
+    ) -> list[LocalArtifact[Any]]:
         """
         Assert that mocked_upload_artifact uploaded expected_artifacts only.
 
@@ -1108,7 +1113,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(len(artifacts), 1)
         self.assertSourcePackage(artifacts[0])
 
-    def assertSourcePackage(self, artifact: LocalArtifact):
+    def assertSourcePackage(self, artifact: LocalArtifact[Any]):
         """Assert that artifact is a .dsc with expected metadata."""
         self.assertEqual(artifact.category, "debian:source-package")
         self.assertEqual(artifact.data["name"], "hello-traditional")
@@ -1122,7 +1127,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         )
 
     def assertBinaryPackage(
-        self, artifact: LocalArtifact, binnmu: bool = False
+        self, artifact: LocalArtifact[Any], binnmu: bool = False
     ):
         """Assert that artifact is a .deb with expected metadata."""
         self.assertEqual(artifact.category, "debian:binary-package")
@@ -1148,7 +1153,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(set(artifact.files), {f"pkg_{version}_all.deb"})
 
     def assertBinaryPackages(
-        self, artifact: LocalArtifact, binnmu: bool = False
+        self, artifact: LocalArtifact[Any], binnmu: bool = False
     ):
         """Assert that artifact is a deb set with expected metadata."""
         self.assertEqual(artifact.category, "debian:binary-packages")
@@ -1166,7 +1171,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(set(artifact.files), {f"pkg_{deb_version}_all.deb"})
 
     def assertUpload(
-        self, artifact: LocalArtifact, file_names: set[str], binnmu=False
+        self, artifact: LocalArtifact[Any], file_names: set[str], binnmu=False
     ):
         """Assert that artifact is an Upload with expected metadata."""
         self.assertEqual(artifact.category, "debian:upload")

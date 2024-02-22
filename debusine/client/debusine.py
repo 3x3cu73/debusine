@@ -157,7 +157,7 @@ class Debusine:
 
     def artifact_create(
         self,
-        artifact: LocalArtifact,
+        artifact: LocalArtifact[Any],
         *,
         workspace: Optional[str],
         work_request: Optional[int] = None,
@@ -218,7 +218,7 @@ class Debusine:
 
     def upload_artifact(
         self,
-        local_artifact: LocalArtifact,
+        local_artifact: LocalArtifact[Any],
         *,
         workspace: Optional[str],
         work_request: Optional[int] = None,

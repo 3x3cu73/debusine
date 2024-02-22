@@ -38,7 +38,7 @@ import requests
 
 import responses
 
-from debusine.artifacts import LocalArtifact
+from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -285,7 +285,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             status=requests.codes.created,
         )
 
-        artifact_to_post = LocalArtifact(
+        artifact_to_post = WorkRequestDebugLogs(
             category="debian:source-package", files=files, data={}
         )
 
@@ -368,7 +368,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         workspace = "the-workspace"
         work_request = 6
 
-        data = {"a": "b"}
+        data = {}
         filename = "README.txt"
         file_path = self.create_temporary_file()
         files = {
@@ -376,7 +376,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
             "already-uploaded-file.txt": self.create_temporary_file(),
         }
 
-        local_artifact = LocalArtifact(
+        local_artifact = WorkRequestDebugLogs(
             category=category, data=data, files=files
         )
 
