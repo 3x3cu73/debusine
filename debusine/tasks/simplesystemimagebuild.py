@@ -152,23 +152,18 @@ class SimpleSystemImageBuild(SystemImageBuild):
         """Do nothing: no artifacts need to be downloaded."""
         return True
 
-    def configure_for_execution(self, download_dir: Path) -> bool:
-        """Prepare debos recipe."""
-        self._debos_recipe = download_dir / "debusine.yaml"
-
-        architecture = self.data.bootstrap_options.architecture
+    def build_debootstrap_actions(
+        self, download_dir: Path
+    ) -> list[dict[str, Any]]:
+        """Build the debootstrap actions for the recipe."""
         suite = self.data.bootstrap_repositories[0].suite
-        recipe: dict[str, Any] = {
-            "architecture": architecture,
-            "actions": [],
-        }
+
         bootstrap: dict[str, Any] = {
             "action": "debootstrap",
             "description": "Run debootstrap",
             "mirror": self.data.bootstrap_repositories[0].mirror,
             "suite": suite,
         }
-        recipe["actions"].append(bootstrap)
 
         if components := self.data.bootstrap_repositories[0].components:
             bootstrap["components"] = components
@@ -182,6 +177,10 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 keyring_directory=download_dir,
             )
 
+        keyring_package = self.data.bootstrap_repositories[0].keyring_package
+        if keyring_package:
+            bootstrap["keyring-package"] = keyring_package
+
         # Following debootstrap, created non-usr-merged images for <= stretch
         # and <= bookworm for the buildd variant
         if suite in ("jessie", "stretch"):
@@ -189,92 +188,103 @@ class SimpleSystemImageBuild(SystemImageBuild):
         if variant == "buildd" and suite in ("buster", "bullseye", "bookworm"):
             bootstrap["merged-usr"] = False
 
-        self.image_name = f"{self.data.disk_image.filename}.img"
+        return [bootstrap]
 
+    def build_filesystem_actions(self) -> list[dict[str, Any]]:
+        """Build the image and filesystem actions."""
+        architecture = self.data.bootstrap_options.architecture
         efi_size_mb = 256
         image_size = (
             self.data.disk_image.partitions[0].size + efi_size_mb * 0.001
         )
+        return [
+            {
+                "action": "image-partition",
+                "imagename": self.image_name,
+                "imagesize": f"{image_size}G",
+                "partitiontype": "gpt",
+                "mountpoints": [
+                    {
+                        "mountpoint": "/",
+                        "partition": "root",
+                    },
+                    {
+                        "mountpoint": "/efi",
+                        "partition": "EFI",
+                    },
+                ],
+                "partitions": [
+                    {
+                        "name": "EFI",
+                        "fs": "vfat",
+                        "parttype": ("c12a7328-f81f-11d2-ba4b-00a0c93ec93b"),
+                        "start": "0%",
+                        "end": f"{efi_size_mb}M",
+                        "options": ["x-systemd.automount"],
+                    },
+                    {
+                        "name": "root",
+                        "fs": self.data.disk_image.partitions[0].filesystem,
+                        "parttype": self.DPS_TO_GPT_ROOT[
+                            "SD_GPT_ROOT_" + self.ARCH_DEB_TO_DPS[architecture]
+                        ],
+                        "start": f"{efi_size_mb}M",
+                        "end": "100%",
+                    },
+                ],
+            },
+            {
+                "action": "filesystem-deploy",
+                "setup-kernel-cmdline": True,
+                "append-kernel-cmdline": (
+                    "console=ttyS0 rootwait rw "
+                    "fsck.mode=auto fsck.repair=yes"
+                ),
+            },
+        ]
 
-        recipe["actions"].extend(
-            [
-                {
-                    "action": "image-partition",
-                    "imagename": self.image_name,
-                    "imagesize": f"{image_size}G",
-                    "partitiontype": "gpt",
-                    "mountpoints": [
-                        {
-                            "mountpoint": "/",
-                            "partition": "root",
-                        },
-                        {
-                            "mountpoint": "/efi",
-                            "partition": "EFI",
-                        },
-                    ],
-                    "partitions": [
-                        {
-                            "name": "EFI",
-                            "fs": "vfat",
-                            "parttype": (
-                                "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
-                            ),
-                            "start": "0%",
-                            "end": f"{efi_size_mb}M",
-                            "options": ["x-systemd.automount"],
-                        },
-                        {
-                            "name": "root",
-                            "fs": self.data.disk_image.partitions[0].filesystem,
-                            "parttype": self.DPS_TO_GPT_ROOT[
-                                "SD_GPT_ROOT_"
-                                + self.ARCH_DEB_TO_DPS[architecture]
-                            ],
-                            "start": f"{efi_size_mb}M",
-                            "end": "100%",
-                        },
-                    ],
-                },
-                {
-                    "action": "filesystem-deploy",
-                    "setup-kernel-cmdline": True,
-                    "append-kernel-cmdline": (
-                        "console=ttyS0 rootwait rw "
-                        "fsck.mode=auto fsck.repair=yes"
-                    ),
-                },
-                {
-                    "action": "run",
-                    "description": "Set hostname",
-                    "command": (
-                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
-                    ),
-                },
-                {
-                    "action": "overlay",
-                    "source": "overlays/incus-agent",
-                    "description": "Install incus-agent-setup",
-                },
-                {
-                    "action": "run",
-                    "description": "Make incus-agent-setup executable",
-                    "command": (
-                        "chmod 755 ${ROOTDIR}/lib/systemd/incus-agent-setup"
-                    ),
-                },
-            ]
-        )
+    def build_incus_agent_actions(self) -> list[dict[str, Any]]:
+        """Build the actions to install incus-agent-setup."""
+        suite = self.data.bootstrap_repositories[0].suite
+        actions = [
+            {
+                "action": "overlay",
+                "source": "overlays/incus-agent",
+                "description": "Install incus-agent-setup",
+            },
+            {
+                "action": "run",
+                "description": "Make incus-agent-setup executable",
+                "command": (
+                    "chmod 755 ${ROOTDIR}/lib/systemd/incus-agent-setup"
+                ),
+            },
+        ]
         if suite == "jessie":
-            recipe["actions"].append(
+            actions.append(
                 {
                     "action": "overlay",
                     "source": "overlays/incus-agent-jessie",
                     "description": "Install incus-agent.service for jessie",
                 }
             )
+        return actions
 
-        required_packages = ["init"]
+    def build_init_actions(self) -> list[dict[str, Any]]:
+        """Build the actions to install systemd."""
+        return [
+            {
+                "action": "apt",
+                "description": "Install init",
+                "packages": ["init"],
+            }
+        ]
+
+    def build_bootloader_actions(self) -> list[dict[str, Any]]:
+        """Build the actions to install a bootloader."""
+        suite = self.data.bootstrap_repositories[0].suite
+        architecture = self.data.bootstrap_options.architecture
+
         bootloader = self.data.disk_image.bootloader
         if bootloader is None:
             if architecture in ("amd64", "i386", "arm64", "armhf", "riscv64"):
@@ -286,37 +296,23 @@ class SimpleSystemImageBuild(SystemImageBuild):
             else:
                 raise ValueError(f"No default bootloader for {architecture}")
 
-        # In bullseye and below,
-        # systemd-resolved is part of the systemd package
-        if suite not in ("jessie", "stretch", "buster", "bullseye"):
-            required_packages.append("systemd-resolved")
-
+        packages: list[str] = []
         if bootloader == "systemd-boot":
             # In bullseye and below,
             # systemd-boot is part of the systemd package
             if suite not in ("jessie", "stretch", "buster", "bullseye"):
-                required_packages.append("systemd-boot")
+                packages.append("systemd-boot")
         else:
-            required_packages.append(bootloader)
+            packages.append(bootloader)
 
-        recipe["actions"].append(
-            {
-                "action": "apt",
-                "description": "Install required packages",
-                "packages": required_packages,
-            }
-        )
+        actions: list[dict[str, Any]] = []
 
-        # bullseye and below require
-        # manually enabling systemd-resolved
-        if suite in ("jessie", "stretch", "buster", "bullseye"):
-            recipe["actions"].append(
+        if packages:
+            actions.append(
                 {
-                    "action": "run",
-                    "description": "Enable systemd-resolved",
-                    "command": (
-                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
-                    ),
+                    "action": "apt",
+                    "description": "Install bootloader",
+                    "packages": packages,
                 }
             )
 
@@ -324,7 +320,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
             # bullseye and below require
             # some manual configuration for systemd-boot
             if suite in ("jessie", "stretch", "buster", "bullseye"):
-                recipe["actions"].extend(
+                actions.extend(
                     [
                         {
                             "action": "overlay",
@@ -348,7 +344,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                         },
                     ]
                 )
-            recipe["actions"].append(
+            actions.append(
                 {
                     "action": "run",
                     "description": "Install systemd-boot to /efi",
@@ -358,7 +354,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
             )
         elif bootloader == "grub-efi":
             grub_target = self.ARCH_TO_GRUB_EFI[architecture]
-            recipe["actions"].extend(
+            actions.extend(
                 [
                     {
                         "action": "run",
@@ -385,19 +381,43 @@ class SimpleSystemImageBuild(SystemImageBuild):
                     },
                 ]
             )
+        return actions
 
-        extra_packages = self.data.bootstrap_options.extra_packages
-        # kernel install needs to happen after bootctl install
-        if (kernel := self.data.disk_image.kernel_package) is not None:
-            extra_packages.append(kernel)
-        else:
-            # Only introduced in bullseye
-            extra_packages.append("linux-image-generic")
-        if keyring_package := self.data.bootstrap_repositories[
-            0
-        ].keyring_package:
-            bootstrap["keyring-package"] = keyring_package
-            extra_packages.append(keyring_package)
+    def build_networking_actions(self) -> list[dict[str, Any]]:
+        """Build the actions to configure networking."""
+        suite = self.data.bootstrap_repositories[0].suite
+        actions: list[dict[str, Any]] = [
+            {
+                "action": "run",
+                "description": "Set hostname",
+                "command": (
+                    "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                ),
+            },
+        ]
+        # In bullseye and below,
+        # systemd-resolved is part of the systemd package
+        if suite not in ("jessie", "stretch", "buster", "bullseye"):
+            actions.append(
+                {
+                    "action": "apt",
+                    "description": "Install systemd-resolved",
+                    "packages": ["systemd-resolved"],
+                }
+            )
+
+        # bullseye and below require
+        # manually enabling systemd-resolved
+        if suite in ("jessie", "stretch", "buster", "bullseye"):
+            actions.append(
+                {
+                    "action": "run",
+                    "description": "Enable systemd-resolved",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
+                    ),
+                }
+            )
 
         # In jessie we get a slightly different device and configuration
         if suite == "jessie":
@@ -405,13 +425,8 @@ class SimpleSystemImageBuild(SystemImageBuild):
         else:
             networkd_config = "[Match]\nName=en*\n[Network]\nDHCP=yes"
 
-        recipe["actions"].extend(
+        actions.extend(
             [
-                {
-                    "action": "apt",
-                    "description": "Install additional packages",
-                    "packages": extra_packages,
-                },
                 {
                     "action": "run",
                     "description": "Enable systemd-networkd",
@@ -426,47 +441,111 @@ class SimpleSystemImageBuild(SystemImageBuild):
                         "> ${ROOTDIR}/etc/systemd/network/default.network"
                     ),
                 },
-                {
-                    "action": "run",
-                    "description": "Allow login without password",
-                    "command": "passwd --root=${ROOTDIR} --delete root",
-                },
-                {
-                    "action": "run",
-                    "description": "Get os-release",
-                    "command": "cat ${ROOTDIR}/etc/os-release",
-                },
-                {
-                    "action": "run",
-                    "description": "Get package list",
-                    "command": "dpkg-query --root ${ROOTDIR} -W",
-                },
             ]
         )
+        return actions
 
-        if (cscript := self.data.customization_script) is not None:
-            script = {
-                "action": "run",
-                "description": "Run customization_script",
+    def build_kernel_actions(self) -> list[dict[str, Any]]:
+        """Build the action to install the kernel."""
+        kernel = self.data.disk_image.kernel_package
+        if kernel is None:
+            # Only introduced in bullseye
+            kernel = "linux-image-generic"
+        return [
+            {
+                "action": "apt",
+                "description": "Install kernel",
+                "packages": [kernel],
             }
-            recipe["actions"].append(script)
+        ]
 
-            # work around setup-testbed not functioning in the debos chroot
-            if cscript == "/usr/share/autopkgtest/setup-commands/setup-testbed":
-                script["command"] = (
-                    "env AUTOPKGTEST_KEEP_APT_SOURCES=1 "
-                    "/usr/share/autopkgtest/setup-commands/setup-testbed "
-                    "${ROOTDIR}"
-                )
-            else:
-                customization_script = download_dir / "customization_script"
-                customization_script.write_text(cscript)
+    def build_apt_actions(self) -> list[dict[str, Any]]:
+        """Build the action to configure apt."""
+        actions: list[dict[str, Any]] = []
 
-                script["command"] = str(customization_script)
-                script["chroot"] = True  # type: ignore
+        keyring_package = self.data.bootstrap_repositories[0].keyring_package
+        if keyring_package:
+            actions.append(
+                {
+                    "action": "apt",
+                    "description": "Install keyring",
+                    "packages": [keyring_package],
+                }
+            )
+        extra_packages = self.data.bootstrap_options.extra_packages
+        if extra_packages:
+            actions.append(
+                {
+                    "action": "apt",
+                    "description": "Install additional packages",
+                    "packages": extra_packages,
+                }
+            )
 
+        return actions
+
+    def build_user_actions(self) -> list[dict[str, Any]]:
+        """Build the action to configure users."""
+        return [
+            {
+                "action": "run",
+                "description": "Allow login without password",
+                "command": "passwd --root=${ROOTDIR} --delete root",
+            }
+        ]
+
+    def build_query_actions(self) -> list[dict[str, Any]]:
+        """Build the actions to query image metadata into the log."""
+        return [
+            {
+                "action": "run",
+                "description": "Get os-release",
+                "command": "cat ${ROOTDIR}/etc/os-release",
+            },
+            {
+                "action": "run",
+                "description": "Get package list",
+                "command": "dpkg-query --root ${ROOTDIR} -W",
+            },
+        ]
+
+    def build_customization_actions(
+        self, download_dir: Path
+    ) -> list[dict[str, Any]]:
+        """Build the actions to run the customization script."""
+        cscript = self.data.customization_script
+        actions: list[dict[str, Any]] = []
+
+        if cscript is None:
+            return actions
+
+        script = {
+            "action": "run",
+            "description": "Run customization_script",
+        }
+
+        # work around setup-testbed not functioning in the debos chroot
+        if cscript == "/usr/share/autopkgtest/setup-commands/setup-testbed":
+            script["command"] = (
+                "env AUTOPKGTEST_KEEP_APT_SOURCES=1 "
+                "/usr/share/autopkgtest/setup-commands/setup-testbed "
+                "${ROOTDIR}"
+            )
+        else:
+            customization_script = download_dir / "customization_script"
+            customization_script.write_text(cscript)
+
+            script["command"] = str(customization_script)
+            script["chroot"] = True  # type: ignore
+
+        actions.append(script)
+        return actions
+
+    def build_convert_actions(self) -> list[dict[str, Any]]:
+        """Build an action to convert the image to the final format."""
+        actions: list[dict[str, Any]] = []
         if self.data.disk_image.format == DiskImageFormat.QCOW2:
-            recipe["actions"].append(
+            actions.append(
                 {
                     "action": "run",
                     "description": "Convert image to qcow2",
@@ -478,7 +557,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                 }
             )
         else:
-            recipe["actions"].append(
+            actions.append(
                 {
                     "action": "run",
                     "description": "tar image",
@@ -489,6 +568,29 @@ class SimpleSystemImageBuild(SystemImageBuild):
                     ),
                 }
             )
+        return actions
+
+    def configure_for_execution(self, download_dir: Path) -> bool:
+        """Prepare debos recipe."""
+        self._debos_recipe = download_dir / "debusine.yaml"
+        self.image_name = f"{self.data.disk_image.filename}.img"
+        architecture = self.data.bootstrap_options.architecture
+        recipe: dict[str, Any] = {
+            "architecture": architecture,
+            "actions": self.build_debootstrap_actions(download_dir)
+            + self.build_filesystem_actions()
+            + self.build_incus_agent_actions()
+            + self.build_init_actions()
+            + self.build_bootloader_actions()
+            + self.build_networking_actions()
+            # kernel install needs to happen after bootctl install
+            + self.build_kernel_actions()
+            + self.build_apt_actions()
+            + self.build_user_actions()
+            + self.build_query_actions()
+            + self.build_customization_actions(download_dir)
+            + self.build_convert_actions(),
+        }
 
         overlays = [
             action["source"].split("/", 1)[1]

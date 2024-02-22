@@ -305,13 +305,6 @@ class SimpleSystemImageBuildTests(
                     "setup-kernel-cmdline": True,
                 },
                 {
-                    "action": "run",
-                    "command": (
-                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
-                    ),
-                    "description": "Set hostname",
-                },
-                {
                     "action": "overlay",
                     "source": "overlays/incus-agent",
                     "description": "Install incus-agent-setup",
@@ -325,8 +318,13 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "apt",
-                    "description": "Install required packages",
-                    "packages": ["init", "systemd-resolved", "systemd-boot"],
+                    "description": "Install init",
+                    "packages": ["init"],
+                },
+                {
+                    "action": "apt",
+                    "description": "Install bootloader",
+                    "packages": ["systemd-boot"],
                 },
                 {
                     "action": "run",
@@ -335,9 +333,16 @@ class SimpleSystemImageBuildTests(
                     "description": "Install systemd-boot to /efi",
                 },
                 {
+                    "action": "run",
+                    "command": (
+                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                    ),
+                    "description": "Set hostname",
+                },
+                {
                     "action": "apt",
-                    "description": "Install additional packages",
-                    "packages": ["linux-image-generic"],
+                    "description": "Install systemd-resolved",
+                    "packages": ["systemd-resolved"],
                 },
                 {
                     "action": "run",
@@ -356,6 +361,11 @@ class SimpleSystemImageBuildTests(
                         "${ROOTDIR}/etc/systemd/network/default.network"
                     ),
                     "description": "Setup network interface",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install kernel",
+                    "packages": ["linux-image-generic"],
                 },
                 {
                     "action": "run",
@@ -476,13 +486,6 @@ class SimpleSystemImageBuildTests(
                     "setup-kernel-cmdline": True,
                 },
                 {
-                    "action": "run",
-                    "command": (
-                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
-                    ),
-                    "description": "Set hostname",
-                },
-                {
                     "action": "overlay",
                     "source": "overlays/incus-agent",
                     "description": "Install incus-agent-setup",
@@ -496,15 +499,8 @@ class SimpleSystemImageBuildTests(
                 },
                 {
                     "action": "apt",
-                    "description": "Install required packages",
+                    "description": "Install init",
                     "packages": ["init"],
-                },
-                {
-                    "action": "run",
-                    "command": (
-                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
-                    ),
-                    "description": "Enable systemd-resolved",
                 },
                 {"action": "overlay", "source": "overlays/systemd-boot"},
                 {
@@ -530,13 +526,18 @@ class SimpleSystemImageBuildTests(
                     "description": "Install systemd-boot to /efi",
                 },
                 {
-                    "action": "apt",
-                    "description": "Install additional packages",
-                    "packages": [
-                        "hello",
-                        "linux-image-armmp",
-                        "debian-archive-keyring",
-                    ],
+                    "action": "run",
+                    "command": (
+                        "umask 0022 && echo debian > ${ROOTDIR}/etc/hostname"
+                    ),
+                    "description": "Set hostname",
+                },
+                {
+                    "action": "run",
+                    "command": (
+                        "systemctl --root=${ROOTDIR} enable systemd-resolved"
+                    ),
+                    "description": "Enable systemd-resolved",
                 },
                 {
                     "action": "run",
@@ -555,6 +556,21 @@ class SimpleSystemImageBuildTests(
                         "${ROOTDIR}/etc/systemd/network/default.network"
                     ),
                     "description": "Setup network interface",
+                },
+                {
+                    "action": "apt",
+                    "description": "Install kernel",
+                    "packages": ["linux-image-armmp"],
+                },
+                {
+                    "action": "apt",
+                    "description": "Install keyring",
+                    "packages": ["debian-archive-keyring"],
+                },
+                {
+                    "action": "apt",
+                    "description": "Install additional packages",
+                    "packages": ["hello"],
                 },
                 {
                     "action": "run",
@@ -599,9 +615,7 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
+        action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
         self.assertIn("systemd-boot", action["packages"])
 
@@ -636,9 +650,7 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
+        action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
         self.assertIn("gummiboot", action["packages"])
         self.assertIsNone(
@@ -660,9 +672,7 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
+        action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
         self.assertIn("grub-efi", action["packages"])
         self.assertIsNone(
@@ -706,9 +716,7 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
+        action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
         self.assertIn("grub-efi", action["packages"])
         self.assertIsNotNone(
@@ -765,11 +773,8 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
-        self.assertIsNotNone(action)
-        self.assertNotIn("systemd-boot", action["packages"])
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNone(action)
         self.assertActionInRecipe(
             {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
         )
@@ -811,11 +816,8 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
-        self.assertIsNotNone(action)
-        self.assertNotIn("systemd-boot", action["packages"])
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNone(action)
         self.assertActionInRecipe(
             {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
         )
@@ -842,11 +844,8 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
-        self.assertIsNotNone(action)
-        self.assertNotIn("systemd-boot", action["packages"])
+        action = self.findActionByDescription("Install bootloader", recipe)
+        self.assertIsNone(action)
         self.assertActionInRecipe(
             {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
         )
@@ -873,9 +872,7 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
+        action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
         self.assertIn("systemd-boot", action["packages"])
         self.assertActionNotInRecipe(
@@ -928,9 +925,7 @@ class SimpleSystemImageBuildTests(
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
-        action = self.findActionByDescription(
-            "Install required packages", recipe
-        )
+        action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
         self.assertIn("systemd-boot", action["packages"])
         self.assertActionNotInRecipe(
