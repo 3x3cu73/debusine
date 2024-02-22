@@ -267,7 +267,10 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             }
         }
 
-        actual = context_data["tags"]
+        actual = {
+            filename: {tag_name: tag.dict() for tag_name, tag in tags.items()}
+            for filename, tags in context_data["tags"].items()
+        }
 
         uuid1 = actual["hello_2.10-3.dsc"][
             "license-problem-gfdl-non-official-text"
@@ -277,7 +280,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         uuid2 = actual["hello_2.10-3.dsc"]["some-other-tag"].pop("uuid")
         self.assertIsInstance(uuid2, uuid.UUID)
 
-        self.assertEqual(context_data["tags"], expected)
+        self.assertEqual(actual, expected)
 
     def test_get_context_data_verify_request(self):
         """Test get_context_data(): verify "request_data"."""
