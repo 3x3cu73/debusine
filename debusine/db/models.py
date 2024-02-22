@@ -867,9 +867,7 @@ class FileInArtifact(models.Model):
 
     artifact = models.ForeignKey(Artifact, on_delete=models.PROTECT)
     path = models.CharField(max_length=500)
-    file = models.ForeignKey(
-        File, null=True, blank=True, on_delete=models.PROTECT
-    )
+    file = models.ForeignKey(File, on_delete=models.PROTECT)
 
     class Meta:
         constraints = [

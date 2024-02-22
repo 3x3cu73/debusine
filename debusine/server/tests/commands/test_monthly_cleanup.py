@@ -226,10 +226,8 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_unfinished_uploads_no_delete_dry_run(self):
         """Unfinished, old FileUpload is not deleted: dry run."""
-        artifact, _ = self.create_artifact()
-        file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, path="README"
-        )
+        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
+        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
         temporary_file = self.create_temporary_file(
             directory=self.debusine_upload_directory
@@ -265,10 +263,8 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_unfinished_upload_deleted(self):
         """Unfinished and old FileUpload and its file is deleted."""
-        artifact, _ = self.create_artifact()
-        file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, path="README"
-        )
+        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
+        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
         file_upload = FileUpload.objects.create(
             file_in_artifact=file_in_artifact, path="some-file-path"
@@ -293,10 +289,8 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_unfinished_upload_not_deleted_recent_activity(self):
         """Unfinished FileUpload is not deleted: recent activity."""
-        artifact, _ = self.create_artifact()
-        file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, path="README"
-        )
+        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
+        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
         upload_temporary_file = self.create_temporary_file(
             directory=self.debusine_upload_directory
@@ -378,10 +372,8 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_file_in_upload_db_missing_from_disk(self):
         """File is referenced by the DB but not in disk for uploads."""
-        artifact, _ = self.create_artifact()
-        file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, path="README"
-        )
+        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
+        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
         file_path = "missing-file"
         FileUpload.objects.create(
