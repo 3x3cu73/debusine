@@ -391,6 +391,12 @@ class SimpleSystemImageBuild(SystemImageBuild):
             bootstrap["keyring-package"] = keyring_package
             extra_packages.append(keyring_package)
 
+        # In jessie we get a slightly different device and configuration
+        if suite == "jessie":
+            networkd_config = "[Match]\nName=eth*\n[Network]\nDHCP=both"
+        else:
+            networkd_config = "[Match]\nName=en*\n[Network]\nDHCP=yes"
+
         recipe["actions"].extend(
             [
                 {
@@ -408,7 +414,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
                     "action": "run",
                     "description": "Setup network interface",
                     "command": (
-                        "echo '[Match]\nName=en*\n[Network]\nDHCP=yes' "
+                        f"echo '{networkd_config}' "
                         "> ${ROOTDIR}/etc/systemd/network/default.network"
                     ),
                 },

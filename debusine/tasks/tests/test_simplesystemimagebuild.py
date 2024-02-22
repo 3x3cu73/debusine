@@ -726,6 +726,20 @@ class SimpleSystemImageBuildTests(
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
         self.assertFalse(action["merged-usr"])
+        self.assertActionInRecipe(
+            {
+                "action": "run",
+                "command": (
+                    "echo '[Match]\n"
+                    "Name=eth*\n"
+                    "[Network]\n"
+                    "DHCP=both' > "
+                    "${ROOTDIR}/etc/systemd/network/default.network"
+                ),
+                "description": "Setup network interface",
+            },
+            recipe,
+        )
 
     def test_configure_for_execution_stretch(self):
         """Test configure_for_execution() for stretch."""
@@ -758,6 +772,20 @@ class SimpleSystemImageBuildTests(
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
         self.assertFalse(action["merged-usr"])
+        self.assertActionInRecipe(
+            {
+                "action": "run",
+                "command": (
+                    "echo '[Match]\n"
+                    "Name=en*\n"
+                    "[Network]\n"
+                    "DHCP=yes' > "
+                    "${ROOTDIR}/etc/systemd/network/default.network"
+                ),
+                "description": "Setup network interface",
+            },
+            recipe,
+        )
 
     def test_configure_for_execution_buster(self):
         """Test configure_for_execution() for buster."""
