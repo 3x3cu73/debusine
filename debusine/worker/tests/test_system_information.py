@@ -57,3 +57,17 @@ class TestSystemInformation(TestCase):
                 "system:worker_type": WorkerType.EXTERNAL,
             },
         )
+
+    def test_system_metadata_celery(self):
+        """system_metadata() returns valid metadata for a Celery worker."""
+        total_physical_memory = system_information.total_physical_memory()
+        cpu_count = system_information.cpu_count()
+
+        self.assertEqual(
+            system_information.system_metadata(WorkerType.CELERY),
+            {
+                "system:cpu_count": cpu_count,
+                "system:total_physical_memory": total_physical_memory,
+                "system:worker_type": WorkerType.CELERY,
+            },
+        )

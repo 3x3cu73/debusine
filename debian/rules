@@ -49,6 +49,7 @@ override_dh_installsystemd:
 	dh_installsystemd
 	dh_installsystemd --package=debusine-server \
 		debusine-server-artifacts-cleanup.timer \
+		debusine-server-celery.service \
 		debusine-server-monthly-cleanup.timer
 	dh_installsystemd --package=debusine-server --no-start \
 		debusine-server-artifacts-cleanup.service \

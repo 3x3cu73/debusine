@@ -20,6 +20,9 @@ class ServerConfig(AppConfig):
 
     def ready(self):
         """Mark workers as disconnected. Runs on Django startup."""
+        # Import server-side tasks so that they are registered.
+        import debusine.server.tasks  # noqa: F401
+
         from debusine.db.models import Worker
 
         # The workers are disconnected (because the server is just loading).

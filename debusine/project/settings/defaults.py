@@ -211,6 +211,7 @@ INSTALLED_APPS: list[str] = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django_celery_results',
     'channels',
     'rest_framework',
     'debusine.db',
@@ -363,6 +364,11 @@ LOGGING = {
 }
 
 AUTH_USER_MODEL = "db.User"
+
+CELERY_BROKER_URL = "redis://localhost:6379"
+CELERY_RESULT_BACKEND = "django-db"
+CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"global_keyprefix": "celery"}
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
 # === Debusine specific settings ===
 

@@ -9,4 +9,5 @@
 
 """Django project files for debusine."""
 
+from debusine.project.celery import app as celery_app  # noqa: F401
 from debusine.project.checks import *  # noqa: F401, F403
