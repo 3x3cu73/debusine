@@ -200,19 +200,6 @@ Workspaces have the following important properties:
 * default_file_store: the default FileStore where newly uploaded files
   are stored.
 
-Workspaces are also the entities upon which access control rules
-are built. Each workspace has a set of users that can have 3 different
-levels of access:
-
-* read-only access: can access all objects within the workspace but not
-  make any change
-* upload-only access: same as read-only but can create new artifacts and
-  can modify their own artifacts.
-* read-write access: can access all objects within the workspace and
-  modify them, even those created by others.
-* admin access: same as read-write and can also add/remove users to the
-  workspace, and change generic properties of the workspace itself
-
 .. _explanation-tasks:
 
 Tasks
