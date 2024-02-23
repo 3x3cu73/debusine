@@ -101,6 +101,8 @@ class AutopkgtestTests(
                 blame: arg:/tmp/foo.deb deb:foo /tmp/foo.dsc
                 badpkg: Test dependencies are unsatisfiable.
                 erroneous package: Test dependencies are unsatisfiable.
+                testbed failure: unexpected eof from the testbed
+                quitting: unexpected error, see log
             """
         )
         expected = {}
@@ -116,6 +118,10 @@ class AutopkgtestTests(
                 "Test dependencies are unsatisfiable.",
                 "INFO:debusine.tasks.autopkgtest:Autopkgtest error: erroneous "
                 "package: Test dependencies are unsatisfiable.",
+                "INFO:debusine.tasks.autopkgtest:Autopkgtest error: testbed "
+                "failure: unexpected eof from the testbed",
+                "INFO:debusine.tasks.autopkgtest:Autopkgtest error: quitting: "
+                "unexpected error, see log",
             ],
         )
 
@@ -127,6 +133,7 @@ class AutopkgtestTests(
             test-name-2     FAIL
             test-name-3     SKIP
             test-name-4     FLAKY
+            *               SKIP
             """
         )
         expected = {
@@ -134,6 +141,7 @@ class AutopkgtestTests(
             "test-name-2": DebianAutopkgtestResult(status="FAIL"),
             "test-name-3": DebianAutopkgtestResult(status="SKIP"),
             "test-name-4": DebianAutopkgtestResult(status="FLAKY"),
+            "*": DebianAutopkgtestResult(status="SKIP"),
         }
         self.assert_parse_summary_file_expected(contents, expected)
 
