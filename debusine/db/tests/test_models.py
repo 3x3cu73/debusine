@@ -22,6 +22,7 @@ import django.db.utils
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.utils import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -29,6 +30,8 @@ from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
+    CollectionItem,
     File,
     FileInArtifact,
     FileInStore,
@@ -1586,10 +1589,462 @@ class NotificationChannelTests(TestCase):
         self.assertEqual(str(notification_channel), name)
 
 
-class IdentityTest(TestCase):
+class IdentityTests(TestCase):
     """Test for Identity class."""
 
     def test_str(self):
         """Stringification should show the unique key."""
         ident = Identity(issuer="salsa", subject="test@debian.org")
         self.assertEqual(str(ident), "salsa:test@debian.org")
+
+
+class CollectionTests(TestHelpersMixin, TestCase):
+    """Tests for Collection class."""
+
+    def setUp(self):
+        """Set up tests."""
+        self.user = get_user_model().objects.create_user(
+            username="John", email="john@example.org"
+        )
+        self.workspace = self.create_workspace(name="System")
+
+    def test_str(self):
+        """Stringification should return Id, Name and Category."""
+        name = "Environments"
+        category = "debian:environments"
+        collection = Collection.objects.create(
+            name=name, category=category, workspace=self.workspace
+        )
+        self.assertEqual(
+            str(collection),
+            f"Id: {collection.id} Name: {name} Category: {category}",
+        )
+
+    def test_constraint_name_category(self):
+        """Raise integrity error: name and category must be unique."""
+        name = "Environments"
+        category = "debian:environments"
+
+        Collection.objects.create(
+            name=name, category=category, workspace=self.workspace
+        )
+
+        with self.assertRaisesRegex(IntegrityError, "unique_name_category"):
+            Collection.objects.create(
+                name=name, category=category, workspace=self.workspace
+            )
+
+    def test_name_not_empty(self):
+        """Cannot create Collection with an empty name."""
+        with self.assertRaisesRegex(
+            IntegrityError, "collection_name_not_empty"
+        ):
+            Collection.objects.create(
+                name="",
+                category="debian:environments",
+                workspace=self.workspace,
+            )
+
+    def test_category_not_empty(self):
+        """Cannot create Collection with an empty category."""
+        with self.assertRaisesRegex(
+            IntegrityError, "collection_category_not_empty"
+        ):
+            Collection.objects.create(
+                name="name", category="", workspace=self.workspace
+            )
+
+    def test_child_items_artifacts_collections(self):
+        """Child items returns expected CollectionItems, artifacts, etc."""
+        collection_parent_1 = Collection.objects.create(
+            name="collection-1",
+            category="collection-1",
+            workspace=self.workspace,
+        )
+        collection_parent_2 = Collection.objects.create(
+            name="collection-2",
+            category="collection-2",
+            workspace=self.workspace,
+        )
+
+        collection = Collection.objects.create(
+            name="collection-3",
+            category="collection-3",
+            workspace=self.workspace,
+        )
+        collection_item_collection_1 = CollectionItem.objects.create(
+            name="test",
+            category="test",
+            parent_collection=collection_parent_1,
+            child_type=CollectionItem.Types.COLLECTION,
+            collection=collection,
+            created_by_user=self.user,
+        )
+
+        artifact, _ = self.create_artifact()
+        artifact_item_collection_1 = CollectionItem.objects.create(
+            name="test-2",
+            category="test-2",
+            parent_collection=collection_parent_1,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact,
+            created_by_user=self.user,
+        )
+
+        # Used to see that is not returned when querying
+        # collection_parent_1.child_items.all()
+        CollectionItem.objects.create(
+            name="test",
+            category="test",
+            parent_collection=collection_parent_2,
+            child_type=CollectionItem.Types.COLLECTION,
+            collection=Collection.objects.create(
+                name="collection-4",
+                category="collection-3",
+                workspace=self.workspace,
+            ),
+            created_by_user=self.user,
+        )
+
+        # Collection.child_items returns all CollectionItems
+        self.assertQuerysetEqual(
+            collection_parent_1.child_items.all(),
+            [collection_item_collection_1, artifact_item_collection_1],
+            ordered=False,
+        )
+
+        # Collection.child_artifacts returns only the artifacts
+        self.assertQuerysetEqual(
+            collection_parent_1.child_artifacts.all(), [artifact]
+        )
+
+        # Collection.child_collections returns onlyt he collections
+        self.assertQuerysetEqual(
+            collection_parent_1.child_collections.all(), [collection]
+        )
+
+        # Given the artifact: there is a reverse relationship
+        # with the collections that belongs to
+        self.assertQuerysetEqual(
+            artifact.parent_collections.all(),
+            [collection_parent_1],
+        )
+
+        # Given a collection: there is a reverse relationship
+        # with the collections that belongs to
+        self.assertQuerysetEqual(
+            collection.parent_collections.all(),
+            [collection_parent_1],
+        )
+
+        # Given a artifact: there is a reverse relationship
+        # to the CollectionItems that belongs to
+        self.assertQuerysetEqual(
+            artifact.collection_items.all(),
+            [artifact_item_collection_1],
+        )
+
+        # Given a collection: there is a reverse relationship
+        # to the CollectionItems that belongs to
+        self.assertQuerysetEqual(
+            collection.collection_items.all(),
+            [collection_item_collection_1],
+        )
+
+
+class CollectionItemTests(TestHelpersMixin, TestCase):
+    """Tests for CollectionItem class."""
+
+    def setUp(self):
+        """Create objects for the tests."""
+        self.artifact, _ = self.create_artifact()
+
+        self.workspace = self.create_workspace(name="System")
+        self.collection = Collection.objects.create(
+            name="Name",
+            category="debian:environment",
+            workspace=self.workspace,
+        )
+        self.user = get_user_model().objects.create_user(
+            username="John", email="john@example.org"
+        )
+
+    def test_artifact_collection_item_same_name(self):
+        """Two CollectionItem: same name, category different child_type."""
+        name = "name:duplicated"
+        category = "category:duplicated"
+
+        CollectionItem.objects.create(
+            name=name,
+            category=category,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=self.artifact,
+            created_by_user=self.user,
+        )
+        CollectionItem.objects.create(
+            name=name,
+            category=category,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            collection=Collection.objects.create(
+                name="Test", category="test", workspace=self.workspace
+            ),
+            created_by_user=self.user,
+        )
+
+    def test_only_one_active_item_in_collection(self):
+        """Cannot create duplicated CollectionItem (not removed)."""
+        name = "Name of the item"
+        category = "debian:source-package"
+
+        CollectionItem.objects.create(
+            name=name,
+            category=category,
+            artifact=self.artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        with self.assertRaisesRegex(
+            IntegrityError,
+            "unique_active_name_within_collectionitem",
+        ):
+            CollectionItem.objects.create(
+                name=name,
+                category=category,
+                artifact=self.artifact,
+                child_type=CollectionItem.Types.ARTIFACT,
+                parent_collection=self.collection,
+                created_by_user=self.user,
+            )
+
+    def test_second_active_item_added_first_one_removed(self):
+        """Can create "duplicated" CollectionItem if first one is removed."""
+        name = "Name of the item"
+        category = "debian:source-package"
+
+        CollectionItem.objects.create(
+            name=name,
+            category=category,
+            child_type=CollectionItem.Types.ARTIFACT,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+            removed_at=timezone.now(),
+        )
+
+        # Collection item can be added (no exception raised) because
+        # the first one is removed
+        CollectionItem.objects.create(
+            name=name,
+            category=category,
+            artifact=self.artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+    def test_artifact_related_name(self):
+        """Test artifact model "related_name" to CollectionItem."""
+        artifact_in_collection_1 = CollectionItem.objects.create(
+            name="name-1",
+            category="category",
+            artifact=self.artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        artifact_in_collection_2 = CollectionItem.objects.create(
+            name="name-2",
+            category="category",
+            artifact=self.artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        self.assertQuerysetEqual(
+            self.artifact.collection_items.all(),
+            {artifact_in_collection_1, artifact_in_collection_2},
+            ordered=False,
+        )
+
+    def test_artifact_constraint_are_valid_or_raise_integrity_error(self):
+        """Verify constraints specific to an ARTIFACT type CollectionItem."""
+        # CollectionItem of type ARTIFACT with an artifact
+        CollectionItem.objects.create(
+            name="Name",
+            category="Category",
+            artifact=self.artifact,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            created_by_user=self.user,
+        )
+
+        # CollectionItem of type ARTIFACT without an artifact
+        # (the artifact was removed)
+        CollectionItem.objects.create(
+            name="Name-2",
+            category="Category-2",
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            created_by_user=self.user,
+            removed_at=timezone.now(),
+        )
+
+        collection = Collection.objects.create(
+            name="Collection-2", category="Category-2", workspace=self.workspace
+        )
+
+        # CollectionItem of type ARTIFACT with a collection
+        with self.assertRaisesRegex(
+            IntegrityError, "collectionitem_type_removed_at_consistent"
+        ):
+            CollectionItem.objects.create(
+                name="Name-3",
+                category="Category-3",
+                parent_collection=self.collection,
+                child_type=CollectionItem.Types.ARTIFACT,
+                collection=collection,
+                created_by_user=self.user,
+            )
+
+    def test_collection_constraint_are_valid_or_raise_integrity_error(self):
+        """Verify constraints specific to a COLLECTION type CollectionItem."""
+        CollectionItem.objects.create(
+            name="Name",
+            category="Category",
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=self.artifact,
+            removed_at=timezone.now(),
+            created_by_user=self.user,
+        )
+
+        collection = Collection.objects.create(
+            name="Collection-2", category="Category-2", workspace=self.workspace
+        )
+
+        CollectionItem.objects.create(
+            name="Name-2",
+            category="Category-2",
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            collection=collection,
+            removed_at=timezone.now(),
+            created_by_user=self.user,
+        )
+
+    def test_collection_type_item_constraints(self):
+        """Verify constraints specific to a Collection type CollectionItem."""
+        collection = Collection.objects.create(
+            name="Collection-2", category="Category-2", workspace=self.workspace
+        )
+
+        # CollectionItem of type COLLECTION with a collection
+        CollectionItem.objects.create(
+            name="Name",
+            category="Category",
+            collection=collection,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            created_by_user=self.user,
+        )
+
+        # CollectionItem of type COLLECTION without a collection (collection
+        # was removed)
+        CollectionItem.objects.create(
+            name="Name-2",
+            category="Category-2",
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            created_by_user=self.user,
+            removed_at=timezone.now(),
+        )
+
+        # CollectionItem of type COLLECTION with an artifact
+        with self.assertRaisesRegex(
+            IntegrityError, "collectionitem_type_removed_at_consistent"
+        ):
+            CollectionItem.objects.create(
+                name="Name-3",
+                category="Category-3",
+                parent_collection=self.collection,
+                child_type=CollectionItem.Types.COLLECTION,
+                artifact=self.artifact,
+                created_by_user=self.user,
+            )
+
+    def test_bare_collection_item_constraints(self):
+        """Verify constraints specific to a Bare type CollectionItem."""
+        CollectionItem.objects.create(
+            name="Name",
+            category="Bare",
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.BARE,
+            created_by_user=self.user,
+        )
+
+        with self.assertRaisesRegex(
+            IntegrityError, "collectionitem_type_removed_at_consistent"
+        ):
+            CollectionItem.objects.create(
+                name="Name",
+                category="Category",
+                artifact=self.artifact,
+                parent_collection=self.collection,
+                child_type=CollectionItem.Types.BARE,
+                created_by_user=self.user,
+            )
+
+    def test_str_collection_item_artifact(self):
+        """Stringification is correct for CollectionItem for ARTIFACT."""
+        name = "Name of the item"
+        category = "debian:source-package"
+        artifact_item = CollectionItem.objects.create(
+            name=name,
+            category=category,
+            artifact=self.artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+        self.assertEqual(
+            str(artifact_item),
+            f"Id: {artifact_item.id} Name: {name} "
+            f"Parent collection id: {self.collection.id} "
+            f"Child type: {artifact_item.child_type} "
+            f"Artifact id: {self.artifact.id}",
+        )
+
+    def test_str_collection_item_collection(self):
+        """Stringification contains collection id.."""
+        collection = Collection.objects.create(
+            name="Collection-2", category="Category-2", workspace=self.workspace
+        )
+
+        collection_item = CollectionItem.objects.create(
+            name="Name of the item",
+            category="debian:source-package",
+            collection=collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        self.assertIn(f"Collection id: {collection.id}", str(collection_item))
+
+    def test_str_collection_item_bare(self):
+        """Stringification does not contain collection/artifact id."""
+        collection_item = CollectionItem.objects.create(
+            name="Name of the item",
+            category="debian:source-package",
+            child_type=CollectionItem.Types.BARE,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        self.assertNotIn("Collection id:", str(collection_item))
+        self.assertNotIn("Artifact id:", str(collection_item))
