@@ -1140,3 +1140,173 @@ class NotificationChannel(models.Model):
     def __str__(self):
         """Return name."""
         return self.name
+
+
+class Collection(models.Model):
+    """Model representing a collection."""
+
+    name = models.CharField(max_length=255)
+    category = models.CharField(max_length=255)
+    full_history_retention_period = models.DurationField(null=True, blank=True)
+    metadata_only_retention_period = models.DurationField(null=True, blank=True)
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+
+    child_artifacts = models.ManyToManyField(
+        Artifact,
+        through="db.CollectionItem",
+        through_fields=("parent_collection", "artifact"),
+        related_name="parent_collections",
+    )
+    child_collections = models.ManyToManyField(
+        "self",
+        through="db.CollectionItem",
+        through_fields=("parent_collection", "collection"),
+        related_name="parent_collections",
+        symmetrical=False,
+    )
+
+    data = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["name", "category"],
+                name="unique_name_category",
+            ),
+            CheckConstraint(check=~Q(name=""), name="%(class)s_name_not_empty"),
+            CheckConstraint(
+                check=~Q(category=""), name="%(class)s_category_not_empty"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return id, name, category."""
+        return f"Id: {self.id} Name: {self.name} Category: {self.category}"
+
+
+class _CollectionItemTypes(models.TextChoices):
+    """Choices for the CollectionItem.type."""
+
+    BARE = "b", "Bare"
+    ARTIFACT = "a", "Artifact"
+    COLLECTION = "c", "Collection"
+
+
+class CollectionItem(models.Model):
+    """Common metadata of a collection item."""
+
+    name = models.CharField(max_length=255)
+
+    Types = _CollectionItemTypes
+
+    child_type = models.CharField(max_length=1, choices=Types.choices)
+
+    # category duplicates the category of the artifact or collection of this
+    # item, so when the underlying artifact or collection is deleted the
+    # category is retained
+    category = models.CharField(max_length=255)
+
+    parent_collection = models.ForeignKey(
+        Collection,
+        on_delete=models.PROTECT,
+        related_name="child_items",
+    )
+
+    collection = models.ForeignKey(
+        Collection,
+        on_delete=models.PROTECT,
+        related_name="collection_items",
+        null=True,
+    )
+    artifact = models.ForeignKey(
+        Artifact,
+        on_delete=models.PROTECT,
+        related_name="collection_items",
+        null=True,
+    )
+
+    data = models.JSONField(default=dict, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="user_created_%(class)s",
+    )
+    # created_by_workflow = models.ForeignKey(Workflow,
+    # on_delete=models.PROTECT, null=True)
+
+    removed_at = models.DateTimeField(blank=True, null=True)
+    removed_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="user_removed_%(class)s",
+    )
+    # removed_by_workflow = models.ForeignKey(Workflow,
+    # on_delete=models.PROTECT, null=True)
+
+    def __str__(self) -> str:
+        """Return id, name, collection_id, child_type."""
+        item_info = (
+            f" Artifact id: {self.artifact.id}"
+            if self.artifact
+            else (
+                f" Collection id: {self.collection.id}"
+                if self.collection
+                else ""
+            )
+        )
+
+        return (
+            f"Id: {self.id} Name: {self.name} "
+            f"Parent collection id: {self.parent_collection_id} "
+            f"Child type: {self.child_type}"
+            f"{item_info}"
+        )
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["name", "child_type", "parent_collection"],
+                condition=Q(removed_at__isnull=True),
+                name="unique_active_name_within_%(class)s",
+            ),
+            # Prevent direct way to add a collection to itself.
+            # It is still possible to add loops of collections. The Manager
+            # should avoid it
+            CheckConstraint(
+                check=~Q(collection=F("parent_collection")),
+                name="%(class)s_parent_collection_cannot_be_same_as_collection",
+            ),
+            CheckConstraint(
+                name="%(class)s_type_removed_at_consistent",
+                check=(
+                    Q(
+                        child_type=_CollectionItemTypes.BARE,
+                        collection__isnull=True,
+                        artifact__isnull=True,
+                    )
+                    | (
+                        Q(
+                            child_type=_CollectionItemTypes.ARTIFACT,
+                            collection__isnull=True,
+                        )
+                        & (
+                            Q(artifact__isnull=False)
+                            | Q(removed_at__isnull=False)
+                        )
+                    )
+                    | (
+                        Q(
+                            child_type=_CollectionItemTypes.COLLECTION,
+                            artifact__isnull=True,
+                        )
+                        & (
+                            Q(collection__isnull=False)
+                            | Q(removed_at__isnull=False)
+                        )
+                    )
+                ),
+            ),
+        ]
