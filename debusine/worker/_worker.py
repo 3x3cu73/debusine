@@ -459,7 +459,7 @@ class Worker:
             self._reset_state()
             return
 
-        if not isinstance(self._task_running, BaseExternalTask):
+        if self._task_running.TASK_INTERNAL:
             logging.error(
                 "Task: %s cannot run on an external worker",
                 work_request.task_name,

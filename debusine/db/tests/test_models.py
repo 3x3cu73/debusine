@@ -25,6 +25,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
+from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -1074,12 +1075,38 @@ class FileInStoreTests(TestCase):
         )
 
 
-class ArtifactManagerTests(TestCase):
+class ArtifactManagerTests(TestHelpersMixin, TestCase):
     """Tests for the ArtifactManager class."""
 
     def setUp(self):
         """Set up test."""
         self.workspace = Workspace.objects.create_with_name(name="test")
+
+    def test_create_from_local_artifact(self):
+        """create_from_local_artifact() creates a matching Artifact."""
+        temp_dir = self.create_temporary_directory()
+        paths = [temp_dir / "1.log", temp_dir / "2.log"]
+        paths[0].write_text("1\n")
+        paths[1].write_text("2\n")
+        local_artifact = WorkRequestDebugLogs.create(files=paths)
+        work_request = self.create_work_request()
+
+        artifact = Artifact.objects.create_from_local_artifact(
+            local_artifact, self.workspace, created_by_work_request=work_request
+        )
+
+        self.assertEqual(artifact.category, local_artifact.category)
+        self.assertEqual(artifact.workspace, self.workspace)
+        self.assertEqual(artifact.data, local_artifact.data)
+        self.assertEqual(artifact.created_by_work_request, work_request)
+        self.assertEqual(artifact.fileinartifact_set.count(), 2)
+        file_store = self.workspace.default_file_store.get_backend_object()
+        for file_in_artifact, path in zip(
+            artifact.fileinartifact_set.order_by("id"), paths
+        ):
+            self.assertEqual(file_in_artifact.path, path.name)
+            with file_store.get_stream(file_in_artifact.file) as file:
+                self.assertEqual(file.read(), path.read_bytes())
 
     def test_not_expired_return_not_expired_artifacts(self):
         """not_expired() return only the not expired artifacts."""

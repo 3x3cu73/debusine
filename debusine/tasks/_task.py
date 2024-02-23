@@ -62,6 +62,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    WorkerType,
 )
 from debusine.utils import extract_generic_type_argument
 
@@ -126,6 +127,10 @@ class BaseTask(Generic[TD]):
     #: the task's code. A task will only be scheduled on a worker if its task
     #: version is the same as the one running on the scheduler.
     TASK_VERSION: Optional[int] = None
+
+    # If True, this task must be executed on an internal worker with
+    # database access; if False, it must be executed on an external worker.
+    TASK_INTERNAL: bool
 
     name: ClassVar[str]
     _sub_tasks: dict[str, type["BaseTask['Any']"]] = {}
@@ -303,9 +308,10 @@ class BaseTask(Generic[TD]):
         This method shall take its decision solely based on the supplied
         ``worker_metadata`` and on the configured task data (``self.data``).
 
-        The default implementation returns always True except if there's
-        a mismatch between the :py:attribute:TASK_VERSION on the scheduler
-        side and on the worker side.
+        The default implementation always returns True unless
+        :py:attr:`TASK_INTERNAL` doesn't match the worker type or there's a
+        mismatch between the :py:attr:`TASK_VERSION` on the scheduler side
+        and on the worker side.
 
         Derived objects can implement further checks by overriding the method
         in the following way::
@@ -324,6 +330,13 @@ class BaseTask(Generic[TD]):
         :return: the boolean result of the check.
         :rtype: bool.
         """
+        worker_type = worker_metadata.get("system:worker_type")
+        if (self.TASK_INTERNAL, worker_type) not in {
+            (False, WorkerType.EXTERNAL),
+            (True, WorkerType.CELERY),
+        }:
+            return False
+
         version_key_name = self.prefix_with_task_name("version")
 
         if worker_metadata.get(version_key_name) != self.TASK_VERSION:
@@ -474,6 +487,8 @@ class BaseTask(Generic[TD]):
 
 class BaseExternalTask(BaseTask[TD], Generic[TD]):
     """A :class:`BaseTask` that runs on an external worker."""
+
+    TASK_INTERNAL = False
 
     def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize the task."""

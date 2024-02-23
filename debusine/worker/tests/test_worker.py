@@ -724,6 +724,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         class InternalTest(BaseTask[InternalTestData]):
             TASK_VERSION = 1
+            TASK_INTERNAL = True
 
         self.addCleanup(BaseTask._sub_tasks.__delitem__, "internaltest")
 
