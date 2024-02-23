@@ -15,8 +15,7 @@ import logging
 import tempfile
 from functools import lru_cache
 from pathlib import Path
-from types import GenericAlias
-from typing import Any, Optional, TYPE_CHECKING, TypeVar
+from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -865,10 +864,8 @@ class ArtifactInPublicWorkspace(BasePermission):
 T = TypeVar("T", bound=Model, covariant=True)
 
 
-class GetOrCreateAPIView(CreateAPIViewBase[T]):
+class GetOrCreateAPIView(CreateAPIViewBase[T], Generic[T]):
     """Class to create a new object (return 201 created) or return 200."""
-
-    __class_getitem__ = classmethod(GenericAlias)
 
     def create(self, request, *args, **kwargs):
         """
