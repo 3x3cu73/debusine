@@ -10,14 +10,32 @@
 """View for Lintian work request."""
 import json
 import uuid
-from typing import Any, Union
+from typing import Any, Optional
 
 from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact
+from debusine.artifacts.models import ArtifactData
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Lintian
 from debusine.web.views.work_request import WorkRequestPlugin
+
+
+class LintianAnalysisOccurrence(ArtifactData):
+    """A location where a Lintian tag occurred."""
+
+    pointer: str
+    note: str
+    comment: str
+
+
+class LintianAnalysisTag(ArtifactData):
+    """Information about a Lintian tag, with its occurrences grouped."""
+
+    explanation: str
+    severity: str
+    uuid: uuid.UUID
+    occurrences: list[LintianAnalysisOccurrence]
 
 
 class LintianView(WorkRequestPlugin):
@@ -29,41 +47,45 @@ class LintianView(WorkRequestPlugin):
     @classmethod
     def _artifacts_to_tags(
         cls, artifacts
-    ) -> dict[str, dict[str, Union[str, list]]]:
+    ) -> dict[str, dict[str, LintianAnalysisTag]]:
         """
         Receive a list of artifacts and return dict with file names and tags.
 
-        :param artifacts: each of contains an "analysis.json" file with "tags"
-         key, with a list of tags. Each tag is such as:
+        :param artifacts: each contains an "analysis.json" file with "tags"
+          key, with a list of tags. Each tag is such as:
             {
-               "severity": "pedantic", "package": "hello",
-               "tag": "license-problem", "explanation": "foo",
-               "note": "bar", "pointer": "debian/copyright"
+               "severity": "pedantic",
+               "package": "hello",
+               "tag": "license-problem",
+               "explanation": "the explanation",
+               "comment": "a comment",
+               "note": "bar",
+               "pointer": "debian/copyright"
             }
-        :return: a dictionary of filenames to dictionary of containing the
-           tags grouped. For example:
-                    {
-                        "hello_2.10-3.dsc": {
-                            "license-problem":
-                            {
-                                "explanation": "the explanation",
-                                "pointer": "severity",
-                                "uuid": "used_by_the_view",
-                                "occurrences": [
-                                    {
-                                        "explanation": "foo",
-                                        "pointer": "debian/copyright"
-                                    },
-                                ]
-                            }
-                        }
+        :return: a dictionary of filenames to dictionary containing the tags
+          grouped by occurrence. For example:
+            {
+                "hello_2.10-3.dsc": {
+                    "license-problem": LintianAnalysisTag(
+                        explanation="the explanation",
+                        severity="pedantic",
+                        uuid="used_by_the_view",
+                        occurrences=[
+                            LintianAnalysisOccurrence(
+                                pointer="debian/copyright"
+                                note="bar",
+                                comment="a comment",
+                            ),
+                        ]
                     }
+                }
+            }
 
         """  # noqa: RST201, RST203, RST301
         # "tags": intermediate data structure: contains each file (.dsc,
         # .deb, etc.) with each tag for the file with all the information
         # (explanation, pointer, comment, etc.).
-        tags: dict[str, dict[str, Any]] = {}
+        tags: dict[str, dict[str, list[LintianAnalysisOccurrence]]] = {}
 
         # "tags_information": intermediate data structure with each tag_name
         # containing a dictionary with the common data: explanation, pointer
@@ -78,34 +100,32 @@ class LintianView(WorkRequestPlugin):
                 tag_name = tag["tag"]
                 # Explanation and severity is the same for each instance
                 # of this tag (incorporated in tags_with_information).
-                tag_contents = {
-                    "pointer": tag["pointer"],
-                    "note": tag["note"].replace("\\n", "\n"),
-                    "comment": tag["comment"],
-                }
+                tag_occurrence = LintianAnalysisOccurrence(
+                    pointer=tag["pointer"],
+                    note=tag["note"].replace("\\n", "\n"),
+                    comment=tag["comment"],
+                )
                 tags_information[tag_name] = {
                     "explanation": tag["explanation"],
                     "severity": tag["severity"],
                 }
 
                 tags.setdefault(filename, {}).setdefault(tag_name, []).append(
-                    tag_contents
+                    tag_occurrence
                 )
 
         # "tags_with_information" is the final structure as explained
         # in the docstring
-        tags_with_information = {}
+        tags_with_information: dict[str, dict[str, LintianAnalysisTag]] = {}
 
         for filename, tags_in_filename in tags.items():
             tags_with_information[filename] = {}
             for tag_name, occurrences in tags_in_filename.items():
-                tags_with_information[filename][tag_name] = tags_information[
-                    tag_name
-                ]
-                tags_with_information[filename][tag_name]["uuid"] = uuid.uuid4()
-                tags_with_information[filename][tag_name][
-                    "occurrences"
-                ] = occurrences
+                tags_with_information[filename][tag_name] = LintianAnalysisTag(
+                    **tags_information[tag_name],
+                    uuid=uuid.uuid4(),
+                    occurrences=occurrences
+                )
 
         return tags_with_information
 
@@ -115,9 +135,9 @@ class LintianView(WorkRequestPlugin):
         return [artifact.data["summary"] for artifact in artifacts]
 
     @staticmethod
-    def _get_analyses(artifacts) -> list[dict]:
+    def _get_analyses(artifacts) -> list[dict[str, Any]]:
         """Return a list with all the parsed analysis.json in artifacts."""
-        analyses: list[dict] = []
+        analyses: list[dict[str, Any]] = []
 
         for artifact in artifacts:
             try:
@@ -138,7 +158,7 @@ class LintianView(WorkRequestPlugin):
         return analyses
 
     @staticmethod
-    def _find_lintian_txt_url_path(artifacts) -> str:
+    def _find_lintian_txt_url_path(artifacts) -> Optional[str]:
         """
         Return the URL path for the lintian.txt file.
 
