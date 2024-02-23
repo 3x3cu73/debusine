@@ -399,7 +399,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         tag = response.context["tags"]["hello_2.10-3.dsc"][
             "license-problem-gfdl-non-official-text"
-        ]["occurrences"][0]
+        ].occurrences[0]
 
         tag_output = get_template("web/_lintian_tag.html").render({"tag": tag})
         self.assertContains(response, f"<li>{tag_output}</li>", html=True)
