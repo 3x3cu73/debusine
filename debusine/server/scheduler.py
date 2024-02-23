@@ -25,9 +25,9 @@ logger = logging.getLogger(__name__)
 
 
 def _possible_to_schedule_for_worker(worker):
-    if WorkRequest.objects.running_or_pending_exists(worker):
-        # Worker has an already assigned work_request in pending or running:
-        # no scheduling needed
+    if worker.is_busy():
+        # Worker already has enough work requests assigned; no scheduling
+        # needed
         return False
 
     try:

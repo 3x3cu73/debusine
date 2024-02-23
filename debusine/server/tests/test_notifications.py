@@ -98,6 +98,18 @@ class NotifyWorkRequestAssigned(
             channel, {"type": "work_request.assigned"}
         )
 
+    def test_internal_worker(self):
+        """
+        WorkRequest.assign_worker sends no message for internal workers.
+
+        These are assumed to notify the worker of work to do via some other
+        mechanism (e.g. a Celery queue).
+        """
+        worker = Worker.objects.get_or_create_celery()
+
+        # Asserts that no exception is raised.
+        self.work_request.assign_worker(worker)
+
 
 class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
     """Test notify_work_request_completed function."""

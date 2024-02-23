@@ -279,13 +279,13 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         self.assertIsNone(schedule_for_worker(self.worker))
 
     def test_schedule_for_worker_already_pending(self):
-        """Do not assign a WorkRequest if the Worker has a pending."""
+        """Do not assign a WorkRequest if the Worker has enough pending."""
         self.assert_schedule_for_worker_return_none(
             WorkRequest.Statuses.PENDING
         )
 
     def test_schedule_for_worker_already_running(self):
-        """Do not assign a WorkRequest if the Worker has a running."""
+        """Do not assign a WorkRequest if the Worker has enough running."""
         self.assert_schedule_for_worker_return_none(
             WorkRequest.Statuses.RUNNING
         )

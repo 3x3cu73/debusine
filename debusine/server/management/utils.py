@@ -45,8 +45,8 @@ def print_workers(output_file, workers):
                 worker.name,
                 datetime_to_isoformat(worker.registered_at),
                 datetime_to_isoformat(worker.connected_at),
-                token.key,
-                token.enabled,
+                token.key if token is not None else "-",
+                token.enabled if token is not None else True,
             ]
         )
 
