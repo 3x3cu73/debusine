@@ -527,7 +527,7 @@ class WorkRequest(models.Model):
                 "%s is running too many other WorkRequests: %s",
                 self.pk,
                 self.worker,
-                sorted(work_requests_running_for_worker),
+                list(work_requests_running_for_worker.order_by("id")),
             )
             return False
 
@@ -811,7 +811,10 @@ class ArtifactManager(models.Manager["Artifact"]):
             .filter(
                 Q(effective_expiration_delay=timedelta(0))
                 | Q(
-                    created_at__gt=at - F("effective_expiration_delay"),
+                    # https://github.com/typeddjango/django-stubs/issues/1548
+                    created_at__gt=(
+                        at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
+                    )
                 )
             )
         )
@@ -833,7 +836,10 @@ class ArtifactManager(models.Manager["Artifact"]):
             )
             .exclude(effective_expiration_delay=timedelta(0))
             .filter(
-                created_at__lte=at - F("effective_expiration_delay"),
+                # https://github.com/typeddjango/django-stubs/issues/1548
+                created_at__lte=(
+                    at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
+                )
             )
         )
 

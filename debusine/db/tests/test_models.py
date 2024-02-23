@@ -11,6 +11,7 @@
 
 import binascii
 import hashlib
+import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional, cast
@@ -718,11 +719,18 @@ class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
 
-        self.create_work_request(
+        other_work_request = self.create_work_request(
             status=WorkRequest.Statuses.RUNNING, worker=self.work_request.worker
         )
 
-        self.assertFalse(self.work_request.mark_running())
+        with self.assertLogsContains(
+            f"Cannot mark WorkRequest {self.work_request.pk} as running - the "
+            f"assigned worker {self.work_request.worker} is running too many "
+            f"other WorkRequests: [{other_work_request!r}]",
+            logger="debusine.db.models",
+            level=logging.DEBUG,
+        ):
+            self.assertFalse(self.work_request.mark_running())
 
     def test_mark_running_fails_no_assigned_worker(self):
         """WorkRequest.mark_running() return False: no worker assigned."""
