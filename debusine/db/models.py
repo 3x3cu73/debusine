@@ -795,7 +795,7 @@ class ArtifactManager(models.Manager["Artifact"]):
     @classmethod
     def create_from_local_artifact(
         cls,
-        local_artifact: LocalArtifact,
+        local_artifact: LocalArtifact[Any],
         workspace: Workspace,
         *,
         created_by_work_request: Optional[WorkRequest] = None,
