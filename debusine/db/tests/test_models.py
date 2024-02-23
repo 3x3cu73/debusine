@@ -1310,7 +1310,7 @@ class FileUploadTests(FileHelpersMixin, TestCase):
             category="test", workspace=self.workspace
         )
         file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, path="something"
+            artifact=artifact, path="something", file=self.create_file()
         )
 
         with self.assertRaisesRegex(
