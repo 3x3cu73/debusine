@@ -11,7 +11,7 @@
 
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from debusine.client.models import (
     ArtifactResponse,
@@ -67,7 +67,7 @@ def date_time_to_isoformat_rest_framework(value: datetime) -> str:
 
 def create_artifact_response(**kwargs) -> ArtifactResponse:
     """Return an ArtifactResponse. Use defaults for certain fields."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "category": "Testing",
         "data": {},
         "files_to_upload": [],
@@ -82,7 +82,7 @@ def create_artifact_response(**kwargs) -> ArtifactResponse:
 
 def create_work_request_response(**kwargs) -> WorkRequestResponse:
     """Return a WorkRequestResponse. Use defaults for certain fields."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "id": 11,
         "created_at": datetime.utcnow(),
         "status": "pending",

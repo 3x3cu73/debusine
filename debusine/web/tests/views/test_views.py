@@ -13,7 +13,7 @@ import tarfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import GeneratorType
-from typing import Optional, Union
+from typing import Any, Optional, Union
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -521,7 +521,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         **get_kwargs,
     ) -> Response:
         """Request to download an artifact_id."""
-        reverse_kwargs = {"artifact_id": artifact_id}
+        reverse_kwargs: dict[str, Any] = {"artifact_id": artifact_id}
         viewname = "artifacts:detail"
 
         if subdirectory is not None:

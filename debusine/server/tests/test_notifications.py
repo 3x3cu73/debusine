@@ -10,7 +10,7 @@
 """Tests for generic notifications."""
 
 import logging
-from typing import Optional
+from typing import Any, Optional
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -114,7 +114,7 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
         """Assert WorkRequest completed in failure or error."""
         notification_channel_name = "deblts-email"
 
-        task_data = {
+        task_data: dict[str, Any] = {
             "notifications": {
                 "on_failure": [
                     {

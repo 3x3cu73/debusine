@@ -11,7 +11,7 @@
 
 import logging
 import string
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from asgiref.sync import async_to_sync
 
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-async def _group_send_and_close(key: str, message: dict) -> None:
+async def _group_send_and_close(key: str, message: dict[str, Any]) -> None:
     """
     Send a message to a group via a channel layer, then close pools if needed.
 

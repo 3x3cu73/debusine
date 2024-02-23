@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import tempfile
 import textwrap
-from collections.abc import Mapping, Set
+from collections.abc import Set
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING, Union, cast
@@ -68,8 +68,8 @@ class _BaseTestHelpersMixin:
 
     def assertDictContainsAll(
         self,
-        dictionary: Mapping[Any, Any],
-        subset: Mapping[Any, Any],
+        dictionary: dict[Any, Any],
+        subset: dict[Any, Any],
         msg: Any = None,
     ):
         """

@@ -182,7 +182,7 @@ class LintianView(WorkRequestPlugin):
     @classmethod
     def _get_request_data(cls, work_request: WorkRequest) -> dict[str, Any]:
         """Prepare the requested data to be displayed."""
-        request_data = {}
+        request_data: dict[str, Any] = {}
 
         task_data_input = work_request.task_data["input"]
 
