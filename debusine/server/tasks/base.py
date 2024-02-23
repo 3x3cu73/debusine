@@ -1,0 +1,68 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Base support for tasks that run on internal workers."""
+
+from pathlib import Path
+from typing import Generic, TypeVar
+
+from debusine.artifacts import WorkRequestDebugLogs
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    WorkRequest,
+    Workspace,
+)
+from debusine.tasks import BaseTask
+from debusine.tasks.models import BaseTaskData
+
+
+TD = TypeVar("TD", bound=BaseTaskData)
+
+
+class BaseInternalTask(BaseTask[TD], Generic[TD]):
+    """Base class for tasks that run on internal workers."""
+
+    TASK_INTERNAL = True
+
+    def _upload_work_request_debug_logs(self):
+        """
+        Create a WorkRequestDebugLogs artifact and upload the logs.
+
+        The logs might exist in self._debug_log_files_directory and were
+        added via self.open_debug_log_file() or self.create_debug_log_file().
+
+        For each self._source_artifacts_ids: create a relation from
+        WorkRequestDebugLogs to source_artifact_id.
+        """
+        if self._debug_log_files_directory is None:
+            return
+
+        work_request = WorkRequest.objects.get(pk=self.work_request)
+        workspace = Workspace.objects.get(name=self.workspace)
+
+        work_request_debug_logs = WorkRequestDebugLogs.create(
+            files=Path(self._debug_log_files_directory.name).glob("*")
+        )
+
+        artifact = Artifact.objects.create_from_local_artifact(
+            work_request_debug_logs,
+            workspace,
+            created_by_work_request=work_request,
+        )
+
+        for source_artifact_id in self._source_artifacts_ids:
+            ArtifactRelation.objects.create(
+                artifact=artifact,
+                target_id=source_artifact_id,
+                type=ArtifactRelation.Relations.RELATES_TO,
+            )
+
+        self._debug_log_files_directory.cleanup()
+        self._debug_log_files_directory = None

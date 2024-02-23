@@ -8,6 +8,7 @@ packages = [
     "debusine.artifacts",
     "debusine.client",
     "debusine.project",
+    "debusine.server.tasks",
     "debusine.tasks",
     "debusine.utils",
     "debusine.worker",

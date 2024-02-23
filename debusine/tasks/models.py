@@ -25,9 +25,10 @@ import yaml
 
 
 class WorkerType(str, Enum):
-    """The type of a Worker: currently always external."""
+    """The type of a Worker: external or Celery."""
 
     EXTERNAL = "external"
+    CELERY = "celery"
 
 
 class BackendType(str, Enum):

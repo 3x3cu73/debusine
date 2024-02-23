@@ -792,6 +792,33 @@ class Workspace(models.Model):
 class ArtifactManager(models.Manager["Artifact"]):
     """Manager for the Artifact model."""
 
+    @classmethod
+    def create_from_local_artifact(
+        cls,
+        local_artifact: LocalArtifact,
+        workspace: Workspace,
+        *,
+        created_by_work_request: Optional[WorkRequest] = None,
+    ) -> "Artifact":
+        """Return a new Artifact based on a :class:`LocalArtifact`."""
+        file_store = workspace.default_file_store.get_backend_object()
+
+        artifact = Artifact.objects.create(
+            category=local_artifact.category,
+            workspace=workspace,
+            data=local_artifact.data.dict(),
+            created_by_work_request=created_by_work_request,
+        )
+
+        for artifact_path, local_path in local_artifact.files.items():
+            file = File.from_local_path(local_path)
+            file_store.add_file(local_path, fileobj=file)
+            FileInArtifact.objects.create(
+                artifact=artifact, path=artifact_path, file=file
+            )
+
+        return artifact
+
     def not_expired(self, at: datetime) -> QuerySet["Artifact"]:
         """
         Return queryset with artifacts that have not expired.
