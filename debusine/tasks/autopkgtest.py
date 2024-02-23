@@ -111,6 +111,7 @@ class Autopkgtest(
             "status": always in the dictionary (PASS, FAIL, FLAKY, SKIP or
             any other status written by autopkgtest)
             "details": only in the dictionary if details are found
+            The test-name may be "*" if it wasn't known.
             If there's a testbed failure, the dictionary will be empty.
         :raises: ValueError if a line cannot be parsed
         """  # noqa: RST301
