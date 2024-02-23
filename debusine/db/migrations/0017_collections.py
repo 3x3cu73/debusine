@@ -9,7 +9,7 @@ import django.db.models.expressions
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('db', '0015_alter_fileinartifact_file_non_null'),
+        ('db', '0016_worker_internal'),
     ]
 
     operations = [
