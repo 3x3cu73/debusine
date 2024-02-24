@@ -10,7 +10,7 @@
 """Interface for executor backends."""
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePath
-from subprocess import CompletedProcess
+from subprocess import CalledProcessError, CompletedProcess, PIPE
 from typing import Any, AnyStr, Literal, Union, overload
 
 from debusine.client.debusine import Debusine
@@ -110,6 +110,14 @@ class InstanceInterface(ABC):
 
     Instances are ephemeral containers / VMs.
     """
+
+    _uid_map: dict[str, int]
+    _gid_map: dict[str, int]
+
+    def __init__(self):
+        """Initialize an InstanceInterface."""
+        self._uid_map = {"root": 0}
+        self._gid_map = {"root": 0}
 
     @abstractmethod
     def is_started(self) -> bool:
@@ -308,6 +316,38 @@ class InstanceInterface(ABC):
 
         Arguments behave as if passed to `subprocess.run`.
         """
+
+    def _run_check_output(self, args: list[str]) -> str:
+        """Run args as root in the instance, return output."""
+        return self.run(
+            args, text=True, run_as_root=True, stdout=PIPE, check=True
+        ).stdout
+
+    def _get_uid(self, username: str) -> int:
+        """Look up the User ID for username inside the instance."""
+        if username not in self._uid_map:
+            try:
+                entry = self._run_check_output(["getent", "passwd", username])
+            except CalledProcessError as e:
+                if e.returncode == 2:
+                    raise KeyError(f"User not found in instance: {username}")
+                raise
+            uid = int(entry.split(":")[2])
+            self._uid_map[username] = uid
+        return self._uid_map[username]
+
+    def _get_gid(self, group: str) -> int:
+        """Look up the Group ID for group inside the instance."""
+        if group not in self._gid_map:
+            try:
+                entry = self._run_check_output(["getent", "group", group])
+            except CalledProcessError as e:
+                if e.returncode == 2:
+                    raise ValueError(f"Group not found in instance: {group}")
+                raise
+            gid = int(entry.split(":")[2])
+            self._gid_map[group] = gid
+        return self._gid_map[group]
 
 
 def executor(

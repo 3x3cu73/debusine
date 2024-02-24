@@ -9,7 +9,7 @@
 
 """Unit tests for the Executor basic interface."""
 from pathlib import Path, PurePath
-from subprocess import CompletedProcess
+from subprocess import CalledProcessError, CompletedProcess, PIPE
 from typing import Any, AnyStr, Literal, Union
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -207,3 +207,81 @@ class InstanceTests(TestCase):
             InstanceNotRunning, "Cannot run commands on a stopped instance"
         ):
             self.instance.run(["foo"])
+
+    def test_run_check_output(self):
+        """Test that _run_check_output calls run()."""
+        with patch.object(self.instance, "run") as run_mock:
+            self.instance._run_check_output(["true"])
+        run_mock.assert_called_once_with(
+            ["true"], text=True, run_as_root=True, stdout=PIPE, check=True
+        )
+
+    def test_get_uid_uncached(self):
+        """Test _get_uid when not cached."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.return_value = "testuser:x:101:105:Test User:/foo:/bin/sh"
+            self.assertEqual(self.instance._get_uid("testuser"), 101)
+        run_mock.assert_called_once_with(["getent", "passwd", "testuser"])
+        self.assertEqual(self.instance._uid_map["testuser"], 101)
+
+    def test_get_uid_cached(self):
+        """Test _get_uid when cached."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            self.assertEqual(self.instance._get_uid("root"), 0)
+        run_mock.assert_not_called()
+
+    def test_get_uid_unknown(self):
+        """Test _get_uid when not existent."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.side_effect = CalledProcessError(
+                cmd=["getent", "passwd", "testuser"], returncode=2
+            )
+            with self.assertRaisesRegex(
+                KeyError, "User not found in instance: testuser"
+            ):
+                self.instance._get_uid("testuser")
+        self.assertNotIn("testuser", self.instance._uid_map)
+
+    def test_get_uid_unexpected_error(self):
+        """Test _get_uid when not existent."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.side_effect = CalledProcessError(
+                cmd=["getent", "passwd", "testuser"], returncode=1
+            )
+            with self.assertRaises(CalledProcessError):
+                self.instance._get_uid("testuser")
+
+    def test_get_gid_uncached(self):
+        """Test _get_gid when not cached."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.return_value = "testgroup:x:102:"
+            self.assertEqual(self.instance._get_gid("testgroup"), 102)
+        run_mock.assert_called_once_with(["getent", "group", "testgroup"])
+        self.assertEqual(self.instance._gid_map["testgroup"], 102)
+
+    def test_get_gid_cached(self):
+        """Test _get_gid when cached."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            self.assertEqual(self.instance._get_gid("root"), 0)
+        run_mock.assert_not_called()
+
+    def test_get_gid_unknown(self):
+        """Test _get_gid when not existent."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.side_effect = CalledProcessError(
+                cmd=["getent", "group", "testgroup"], returncode=2
+            )
+            with self.assertRaisesRegex(
+                KeyError, "Group not found in instance: testgroup"
+            ):
+                self.instance._get_gid("testgroup")
+        self.assertNotIn("testgroup", self.instance._gid_map)
+
+    def test_get_gid_unexpected_error(self):
+        """Test _get_gid when not existent."""
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.side_effect = CalledProcessError(
+                cmd=["getent", "group", "testgroup"], returncode=1
+            )
+            with self.assertRaises(CalledProcessError):
+                self.instance._get_gid("testgroup")
