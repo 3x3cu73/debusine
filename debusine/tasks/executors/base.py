@@ -162,7 +162,14 @@ class InstanceInterface(ABC):
     def do_restart(self) -> None:
         """Restart the environment."""
 
-    def file_push(self, source: Path, target: PurePath) -> None:
+    def file_push(
+        self,
+        source: Path,
+        target: PurePath,
+        user: str = "root",
+        group: str = "root",
+        mode: int = 0o644,
+    ) -> None:
         """
         Copy a file into the environment.
 
@@ -170,15 +177,18 @@ class InstanceInterface(ABC):
         target is the target file-name within an existing directory in the
         instance.
 
-        Files are owned by the same owner as their parent directory.
         Timestamps are not expected to be retained.
         """
         if not self.is_started():
             raise InstanceNotRunning("Cannot push files to a stopped instance")
-        self.do_file_push(source, target)
+        uid = self._get_uid(user)
+        gid = self._get_gid(group)
+        self.do_file_push(source, target, uid, gid, mode)
 
     @abstractmethod
-    def do_file_push(self, source: Path, target: PurePath) -> None:
+    def do_file_push(
+        self, source: Path, target: PurePath, uid: int, gid: int, mode: int
+    ) -> None:
         """
         Copy a file into the environment.
 
@@ -186,7 +196,6 @@ class InstanceInterface(ABC):
         target is the target file-name within an existing directory in the
         instance.
 
-        Files are owned by the same owner as their parent directory.
         Timestamps are not expected to be retained.
         """
 
@@ -219,32 +228,48 @@ class InstanceInterface(ABC):
         Timestamps are not expected to be retained.
         """
 
-    def directory_push(self, source: Path, target: PurePath) -> None:
+    def directory_push(
+        self,
+        source: Path,
+        target: PurePath,
+        user: str = "root",
+        group: str = "root",
+    ) -> None:
         """
         Copy a directory (recursively) into the environment.
 
         source is a directory.
         target is an existing directory that source will be copied into.
+        Files will belong to user and group.
+        File modes will be retained.
 
         Only regular files and directories are supported.
         Timestamps are not expected to be retained.
-        New directories and files are owned by the same owner as target.
         """
         if not self.is_started():
             raise InstanceNotRunning("Cannot push files to a stopped instance")
-        self.do_directory_push(source, target)
+        uid = self._get_uid(user)
+        gid = self._get_gid(group)
+        self.do_directory_push(source, target, uid, gid)
 
     @abstractmethod
-    def do_directory_push(self, source: Path, target: PurePath) -> None:
+    def do_directory_push(
+        self,
+        source: Path,
+        target: PurePath,
+        uid: int,
+        gid: int,
+    ) -> None:
         """
         Copy a directory (recursively) into the environment.
 
         source is a directory.
         target is an existing directory that source will be copied into.
+        Files will belong to user and group.
+        File modes will be retained.
 
         Only regular files and directories are supported.
         Timestamps are not expected to be retained.
-        New directories and files are owned by the same owner as target.
         """
 
     @overload
@@ -343,7 +368,7 @@ class InstanceInterface(ABC):
                 entry = self._run_check_output(["getent", "group", group])
             except CalledProcessError as e:
                 if e.returncode == 2:
-                    raise ValueError(f"Group not found in instance: {group}")
+                    raise KeyError(f"Group not found in instance: {group}")
                 raise
             gid = int(entry.split(":")[2])
             self._gid_map[group] = gid

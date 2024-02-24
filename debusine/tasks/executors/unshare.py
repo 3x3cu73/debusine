@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path, PurePath
+from stat import S_IMODE
 from subprocess import CompletedProcess
 from typing import Any, AnyStr, Literal, Optional, Union, overload
 
@@ -179,26 +180,13 @@ class UnshareInstance(InstanceInterface):
 
         self._extracted = None
 
-    def _inner_uid_gid(self, target: PurePath) -> tuple[int, int]:
-        """Return the uid and gid of the file or directory."""
-        completed = self._run_unshare_command(
-            ["stat", "--format=%u:%g", str(self._root / target)],
-            text=True,
-        )
-
-        if completed.returncode != 0:
-            raise FileNotFoundError(
-                f'File "{target}" does not exist in unshare chroot'
-            )
-
-        uid, gid = completed.stdout.strip("\n").split(":")
-        return int(uid), int(gid)
-
     def do_restart(self) -> None:
         """Restart the environment (noop for unshare)."""
         pass
 
-    def do_file_push(self, source: Path, target: PurePath) -> None:
+    def do_file_push(
+        self, source: Path, target: PurePath, uid: int, gid: int, mode: int
+    ) -> None:
         """
         Copy a file into the environment.
 
@@ -206,25 +194,18 @@ class UnshareInstance(InstanceInterface):
         target is the target file-name within an existing directory in the
         instance.
 
-        Files are owned by the same owner as their parent directory.
         Timestamps are not expected to be retained.
         """
-        target_parent_directory = self._root / target.parent.relative_to("/")
-
-        uid_inner_file, gid_inner_file = self._inner_uid_gid(
-            target_parent_directory
-        )
-
         inner_target = shlex.quote(str(self._root / target.relative_to("/")))
 
         with source.open("rb") as stdin:
             self._run_unshare_command(
                 [
-                    f"--setuid={uid_inner_file}",
-                    f"--setgid={gid_inner_file}",
+                    f"--setuid={uid}",
+                    f"--setgid={gid}",
                     "sh",
                     "-c",
-                    f"cat > {inner_target}",
+                    f"cat > {inner_target} && chmod {mode:o} {inner_target}",
                 ],
                 stdin=stdin,
                 check=True,
@@ -253,20 +234,22 @@ class UnshareInstance(InstanceInterface):
             check=True,
         )
 
-    def do_directory_push(self, source: Path, target: PurePath) -> None:
+    def do_directory_push(
+        self, source: Path, target: PurePath, uid: int, gid: int
+    ) -> None:
         """
         Copy a directory (recursively) into the environment.
 
         source is a directory.
         target is an existing directory that source will be copied into.
+        Files will belong to user and group.
+        File modes will be retained.
 
-        Only regular files are supported.
+        Only regular files and directories are supported.
         Timestamps are not expected to be retained.
-        New directories and files are owned by the same owner as their parent
-        directory.
         """
         target = self._root / target / source.name
-        self._mkdir(target)
+        self._mkdir(target, uid, gid)
 
         for absolute_path_str, dir_names, file_names in os.walk(source):
             dir_path = Path(absolute_path_str)
@@ -274,13 +257,16 @@ class UnshareInstance(InstanceInterface):
 
             for dir_name in dir_names:
                 target_dir = target / target_relative_dir_path / dir_name
-                self._mkdir(target_dir)
+                self._mkdir(target_dir, uid, gid)
 
             for file_name in file_names:
                 source_file_path = dir_path / file_name
                 target_file_path = target / target_relative_dir_path / file_name
+                mode = S_IMODE(source_file_path.stat().st_mode)
 
-                self.file_push(source_file_path, target_file_path)
+                self.do_file_push(
+                    source_file_path, target_file_path, uid, gid, mode
+                )
 
     @overload
     def do_run(
@@ -344,15 +330,9 @@ class UnshareInstance(InstanceInterface):
             **kwargs_with_text,
         )
 
-    def _mkdir(self, target: PurePath) -> None:
+    def _mkdir(self, target: PurePath, uid: int, gid: int) -> None:
         """
-        Create directory with its parents.
-
-        Set the UID/GID to the same as the deeper directory.
-
-        E.g. for target = /var/www/html/public if only /var/www exist:
-        - create /var/www/html/public
-        - chown -R uid_of_www:gid_of_www /var/www/html
+        Create directory.
 
         If target exists: raise FileExistsError().
         """
@@ -363,21 +343,8 @@ class UnshareInstance(InstanceInterface):
                 f'Cannot create directory: "{target}" already exists'
             )
 
-        # pragma: no cover: because the loop never finishes (always breaks)
-        # For any directory, at least the "/" will exist.
-        for deeper_existing_parent in inner_target.parents:  # pragma: no cover
-            try:
-                uid, gid = self._inner_uid_gid(deeper_existing_parent)
-                break
-            except FileNotFoundError:
-                pass
-
-        self.run(["mkdir", "--parents", str(target)], run_as_root=True)
-        # Set uid:gid on the first new subdirectory
-        self.run(
-            ["chown", "-R", f"{uid}:{gid}", str(deeper_existing_parent)],
-            run_as_root=True,
-        )
+        self.run(["mkdir", str(target)], run_as_root=True)
+        self.run(["chown", f"{uid}:{gid}", str(target)], run_as_root=True)
 
     @overload
     @classmethod

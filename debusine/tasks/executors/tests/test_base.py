@@ -45,7 +45,9 @@ class TestInstance(InstanceInterface):
         """Not implemented."""
         raise NotImplementedError()
 
-    def do_file_push(self, source: Path, target: PurePath) -> None:
+    def do_file_push(
+        self, source: Path, target: PurePath, uid: int, gid: int, mode: int
+    ) -> None:
         """Not implemented."""
         raise NotImplementedError()
 
@@ -53,7 +55,9 @@ class TestInstance(InstanceInterface):
         """Not implemented."""
         raise NotImplementedError()
 
-    def do_directory_push(self, source: Path, target: PurePath) -> None:
+    def do_directory_push(
+        self, source: Path, target: PurePath, uid: int, gid: int
+    ) -> None:
         """No implemented."""
         raise NotImplementedError()
 
@@ -153,7 +157,7 @@ class InstanceTests(TestCase):
         source = Path("source")
         dest = Path("dest")
         self.instance.file_push(source, dest)
-        do_file_push.assert_called_once_with(source, dest)
+        do_file_push.assert_called_once_with(source, dest, 0, 0, 0o644)
 
     def test_file_push_stopped(self):
         """Test that file_push requires a started instance."""
@@ -185,7 +189,7 @@ class InstanceTests(TestCase):
         source = Path("source")
         dest = Path("dest")
         self.instance.directory_push(source, dest)
-        do_directory_push.assert_called_once_with(source, dest)
+        do_directory_push.assert_called_once_with(source, dest, 0, 0)
 
     def test_directory_push_stopped(self):
         """Test that directory_push requires a started instance."""

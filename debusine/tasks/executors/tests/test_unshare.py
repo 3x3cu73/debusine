@@ -12,7 +12,6 @@ import shlex
 import stat
 from pathlib import Path, PurePath
 from shutil import rmtree
-from subprocess import CompletedProcess
 from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
@@ -222,9 +221,8 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         (self.instance._root / target.relative_to("/")).mkdir(parents=True)
 
         msg = rf'^Cannot create directory: "{target}" already exists$'
-        self.assertRaisesRegex(
-            FileExistsError, msg, self.instance._mkdir, target
-        )
+        with self.assertRaisesRegex(FileExistsError, msg):
+            self.instance._mkdir(target, 0, 0)
 
     def test_mkdir(self):
         """_mkdir() use run() as expected."""
@@ -232,76 +230,23 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
 
         uid = 0
         gid = 101
+        target = PurePath("/etc/dir1")
 
-        target = PurePath("/etc/dir1/dir2/dir3/dir4")
-
-        # the first directory that exist is /etc/dir1
-        # It will do:
-        # mkdir --parents /etc/dir1/dir2/dir3
-        # chown -R uid:gid /etc/dir1/dir2 with "uid:gid" of "/etc/dir1"
-
-        inner_uid_gid_side_effects = [
-            FileNotFoundError,  # /etc/dir1/dir2/dir3
-            FileNotFoundError,  # /etc/dir1/dir2
-            (uid, gid),  # /etc/dir1
-        ]
-
-        with mock.patch.object(
-            self.instance,
-            "_inner_uid_gid",
-            side_effect=inner_uid_gid_side_effects,
-        ) as inner_uid_gid_mocked:
-            with mock.patch.object(self.instance, "run") as run_mocked:
-                self.instance._mkdir(target)
+        with mock.patch.object(self.instance, "run") as run_mocked:
+            self.instance._mkdir(target, uid, gid)
 
         run_expected_calls = [
-            call(["mkdir", "--parents", str(target)], run_as_root=True),
-            # /etc/dir1 is the first new subdirectory (based on the result
-            # of the mocked calls _inner_uid_gid().
-            call(
-                [
-                    "chown",
-                    "-R",
-                    f"{uid}:{gid}",
-                    f"{self.instance._root}/etc/dir1",
-                ],
-                run_as_root=True,
-            ),
+            call(["mkdir", str(target)], run_as_root=True),
+            call(["chown", f"{uid}:{gid}", "/etc/dir1"], run_as_root=True),
         ]
         run_mocked.assert_has_calls(run_expected_calls)
 
-        inner_uid_gid_expected_calls = [
-            call(Path(f"{self.instance._root}/etc/dir1/dir2/dir3")),
-            call(Path(f"{self.instance._root}/etc/dir1/dir2")),
-            call(Path(f"{self.instance._root}/etc/dir1")),
-        ]
-        inner_uid_gid_mocked.assert_has_calls(inner_uid_gid_expected_calls)
-
-    def test_inner_uid_gid_raise_file_not_found_error(self):
-        """_inner_uid_gid() raise FileNotFoundError: run_unshare returned 1."""
-        self.instance.start()
-        target = PurePath("/etc/some-file")
-
-        self.run_unshare_command_mocked.return_value = CompletedProcess(
-            args=[], returncode=1
-        )
-
-        msg = fr'^File "{target}" does not exist in unshare chroot$'
-        self.assertRaisesRegex(
-            FileNotFoundError, msg, self.instance._inner_uid_gid, target
-        )
-
-    def test_file_push(self):
-        """file_push() call _run_unshare_command."""
+    def test_do_file_push(self):
+        """do_file_push() call _run_unshare_command."""
         self.instance.start()
 
         uid = 0
         gid = 101
-
-        self.run_unshare_command_mocked.side_effect = [
-            CompletedProcess(args=[], stdout=f"{uid}:{gid}", returncode=0),
-            CompletedProcess(args=[], returncode=0),
-        ]
 
         target = PurePath("/tmp/some_file.txt")
 
@@ -313,14 +258,14 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         source = MagicMock(spec=Path)
         source_open_context = source.open("rb").__enter__.return_value
 
-        self.instance.file_push(source, target)
+        self.instance.do_file_push(source, target, uid, gid, mode=0o644)
 
         expected_args = [
             f"--setuid={uid}",
             f"--setgid={gid}",
             "sh",
             "-c",
-            f"cat > {inner_file}",
+            f"cat > {inner_file} && chmod 644 {inner_file}",
         ]
 
         self.run_unshare_command_mocked.assert_called_with(
@@ -349,8 +294,8 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
             check=True,
         )
 
-    def test_directory_push(self):
-        """directory_push create the directories and copies the files."""
+    def test_do_directory_push(self):
+        """do_directory_push create the directories and copies the files."""
         self.instance.start()
 
         temp = self.create_temporary_directory()
@@ -359,38 +304,29 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         (sub_directory / "sub-sub-directory").mkdir()
 
         (file1 := source_directory / "file1.txt").touch()
-        (file2 := sub_directory / "file2.txt").touch()
+        file1.chmod(0o640)
+        (file2 := sub_directory / "file2.sh").touch()
+        file2.chmod(0o755)
 
         target = PurePath("/somewhere")
 
         with mock.patch.object(
             self.instance, "_mkdir", autospec=True
         ) as mkdir_mocked, mock.patch.object(
-            self.instance, "file_push", autospec=True
+            self.instance, "do_file_push", autospec=True
         ) as file_push_mocked:
-            self.instance.directory_push(source_directory, target)
-
-            file_push_mocked.assert_has_calls(
-                [
-                    call(
-                        file1,
-                        PurePath("/somewhere/source/file1.txt"),
-                    ),
-                    call(
-                        file2,
-                        PurePath("/somewhere/source/sub-directory/file2.txt"),
-                    ),
-                ]
-            )
+            self.instance.do_directory_push(source_directory, target, 101, 102)
 
         mkdir_mocked.assert_has_calls(
             [
-                call(PurePath("/somewhere/source")),
-                call(PurePath("/somewhere/source/sub-directory")),
+                call(PurePath("/somewhere/source"), 101, 102),
+                call(PurePath("/somewhere/source/sub-directory"), 101, 102),
                 call(
                     PurePath(
                         "/somewhere/source/sub-directory/sub-sub-directory"
-                    )
+                    ),
+                    101,
+                    102,
                 ),
             ]
         )
@@ -399,10 +335,16 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                 call(
                     Path(source_directory / "file1.txt"),
                     PurePath("/somewhere/source/file1.txt"),
+                    101,
+                    102,
+                    0o640,
                 ),
                 call(
-                    Path(source_directory / "sub-directory/file2.txt"),
-                    PurePath("/somewhere/source/sub-directory/file2.txt"),
+                    Path(source_directory / "sub-directory/file2.sh"),
+                    PurePath("/somewhere/source/sub-directory/file2.sh"),
+                    101,
+                    102,
+                    0o755,
                 ),
             ]
         )
