@@ -8,13 +8,11 @@
 # contained in the LICENSE file.
 
 """The unshare executor backend."""
-import os
 import shlex
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path, PurePath
-from stat import S_IMODE
 from subprocess import CompletedProcess
 from typing import Any, AnyStr, Literal, Optional, Union, overload
 
@@ -234,40 +232,6 @@ class UnshareInstance(InstanceInterface):
             check=True,
         )
 
-    def do_directory_push(
-        self, source: Path, target: PurePath, uid: int, gid: int
-    ) -> None:
-        """
-        Copy a directory (recursively) into the environment.
-
-        source is a directory.
-        target is an existing directory that source will be copied into.
-        Files will belong to user and group.
-        File modes will be retained.
-
-        Only regular files and directories are supported.
-        Timestamps are not expected to be retained.
-        """
-        target = self._root / target / source.name
-        self._mkdir(target, uid, gid)
-
-        for absolute_path_str, dir_names, file_names in os.walk(source):
-            dir_path = Path(absolute_path_str)
-            target_relative_dir_path = dir_path.relative_to(source)
-
-            for dir_name in dir_names:
-                target_dir = target / target_relative_dir_path / dir_name
-                self._mkdir(target_dir, uid, gid)
-
-            for file_name in file_names:
-                source_file_path = dir_path / file_name
-                target_file_path = target / target_relative_dir_path / file_name
-                mode = S_IMODE(source_file_path.stat().st_mode)
-
-                self.do_file_push(
-                    source_file_path, target_file_path, uid, gid, mode
-                )
-
     @overload
     def do_run(
         self,
@@ -329,22 +293,6 @@ class UnshareInstance(InstanceInterface):
             ],
             **kwargs_with_text,
         )
-
-    def _mkdir(self, target: PurePath, uid: int, gid: int) -> None:
-        """
-        Create directory.
-
-        If target exists: raise FileExistsError().
-        """
-        inner_target = self._root / target.relative_to("/")
-
-        if inner_target.exists():
-            raise FileExistsError(
-                f'Cannot create directory: "{target}" already exists'
-            )
-
-        self.run(["mkdir", str(target)], run_as_root=True)
-        self.run(["chown", f"{uid}:{gid}", str(target)], run_as_root=True)
 
     @overload
     @classmethod

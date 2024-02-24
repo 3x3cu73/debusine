@@ -212,35 +212,6 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         self.instance.start()
         self.instance.restart()
 
-    def test_mkdir_exists(self):
-        """_mkdir() raise FileExistsError."""
-        self.instance.start()
-
-        target = PurePath("/some/directory")
-
-        (self.instance._root / target.relative_to("/")).mkdir(parents=True)
-
-        msg = rf'^Cannot create directory: "{target}" already exists$'
-        with self.assertRaisesRegex(FileExistsError, msg):
-            self.instance._mkdir(target, 0, 0)
-
-    def test_mkdir(self):
-        """_mkdir() use run() as expected."""
-        self.instance.start()
-
-        uid = 0
-        gid = 101
-        target = PurePath("/etc/dir1")
-
-        with mock.patch.object(self.instance, "run") as run_mocked:
-            self.instance._mkdir(target, uid, gid)
-
-        run_expected_calls = [
-            call(["mkdir", str(target)], run_as_root=True),
-            call(["chown", f"{uid}:{gid}", "/etc/dir1"], run_as_root=True),
-        ]
-        run_mocked.assert_has_calls(run_expected_calls)
-
     def test_do_file_push(self):
         """do_file_push() call _run_unshare_command."""
         self.instance.start()
@@ -292,61 +263,6 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                 str(target),
             ],
             check=True,
-        )
-
-    def test_do_directory_push(self):
-        """do_directory_push create the directories and copies the files."""
-        self.instance.start()
-
-        temp = self.create_temporary_directory()
-        (source_directory := temp / "source").mkdir()
-        (sub_directory := source_directory / "sub-directory").mkdir()
-        (sub_directory / "sub-sub-directory").mkdir()
-
-        (file1 := source_directory / "file1.txt").touch()
-        file1.chmod(0o640)
-        (file2 := sub_directory / "file2.sh").touch()
-        file2.chmod(0o755)
-
-        target = PurePath("/somewhere")
-
-        with mock.patch.object(
-            self.instance, "_mkdir", autospec=True
-        ) as mkdir_mocked, mock.patch.object(
-            self.instance, "do_file_push", autospec=True
-        ) as file_push_mocked:
-            self.instance.do_directory_push(source_directory, target, 101, 102)
-
-        mkdir_mocked.assert_has_calls(
-            [
-                call(PurePath("/somewhere/source"), 101, 102),
-                call(PurePath("/somewhere/source/sub-directory"), 101, 102),
-                call(
-                    PurePath(
-                        "/somewhere/source/sub-directory/sub-sub-directory"
-                    ),
-                    101,
-                    102,
-                ),
-            ]
-        )
-        file_push_mocked.assert_has_calls(
-            [
-                call(
-                    Path(source_directory / "file1.txt"),
-                    PurePath("/somewhere/source/file1.txt"),
-                    101,
-                    102,
-                    0o640,
-                ),
-                call(
-                    Path(source_directory / "sub-directory/file2.sh"),
-                    PurePath("/somewhere/source/sub-directory/file2.sh"),
-                    101,
-                    102,
-                    0o755,
-                ),
-            ]
         )
 
     def test_run(self):

@@ -12,7 +12,7 @@ from pathlib import Path, PurePath
 from subprocess import CalledProcessError, CompletedProcess, PIPE
 from typing import Any, AnyStr, Literal, Union
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from debusine.tasks.executors.base import (
     InstanceInterface,
@@ -55,18 +55,12 @@ class TestInstance(InstanceInterface):
         """Not implemented."""
         raise NotImplementedError()
 
-    def do_directory_push(
-        self, source: Path, target: PurePath, uid: int, gid: int
-    ) -> None:
-        """No implemented."""
-        raise NotImplementedError()
-
     def do_run(
         self,
         args: list[str],
         text: Union[Literal[True], Literal[False], None] = None,
         run_as_root: bool = False,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
         """Not implemented."""
         raise NotImplementedError()
@@ -95,7 +89,7 @@ class ExecutorTests(TestHelpersMixin, TestCase):
         self.assertTrue(executors_metadata["executor:unshare:available"])
 
 
-class InstanceTests(TestCase):
+class InstanceTests(TestCase, TestHelpersMixin):
     """Unit tests for the Instance basic interface."""
 
     def setUp(self):
@@ -104,7 +98,7 @@ class InstanceTests(TestCase):
 
     def patch_instance(self, method: str) -> Mock:
         """Mock method on self.instance."""
-        patcher = patch.object(self.instance, method)
+        patcher = patch.object(self.instance, method, autospec=True)
         self.addCleanup(patcher.stop)
         return patcher.start()
 
@@ -198,6 +192,56 @@ class InstanceTests(TestCase):
         ):
             self.instance.directory_push(Path("source"), Path("dest"))
 
+    def test_do_directory_push(self):
+        """do_directory_push creates the directories and copies the files."""
+        self.instance.started = True
+
+        temp_directory = self.create_temporary_directory()
+        (source_directory := temp_directory / "source").mkdir()
+        (sub_directory := source_directory / "sub-directory").mkdir()
+        (sub_directory / "sub-sub-directory").mkdir()
+
+        (file1 := source_directory / "file1.txt").touch()
+        file1.chmod(0o640)
+        (file2 := sub_directory / "file2.sh").touch()
+        file2.chmod(0o755)
+
+        target = PurePath("/somewhere")
+
+        mkdir_mock = self.patch_instance("_mkdir")
+        do_file_push_mock = self.patch_instance("do_file_push")
+        self.instance.do_directory_push(source_directory, target, 101, 102)
+
+        mkdir_mock.assert_has_calls(
+            [
+                call(PurePath("/somewhere/source"), 101, 102),
+                call(PurePath("/somewhere/source/sub-directory"), 101, 102),
+                call(
+                    PurePath("/somewhere/source/sub-directory/sub-sub-directory"),
+                    101,
+                    102,
+                ),
+            ]
+        )
+        do_file_push_mock.assert_has_calls(
+            [
+                call(
+                    Path(source_directory / "file1.txt"),
+                    PurePath("/somewhere/source/file1.txt"),
+                    101,
+                    102,
+                    0o640,
+                ),
+                call(
+                    Path(source_directory / "sub-directory/file2.sh"),
+                    PurePath("/somewhere/source/sub-directory/file2.sh"),
+                    101,
+                    102,
+                    0o755,
+                ),
+            ]
+        )
+
     def test_run(self):
         """Test that run calls do_run()."""
         self.instance.started = True
@@ -289,3 +333,47 @@ class InstanceTests(TestCase):
             )
             with self.assertRaises(CalledProcessError):
                 self.instance._get_gid("testgroup")
+
+    def test_mkdir(self):
+        """_mkdir() use run() as expected."""
+        uid = 101
+        gid = 102
+        target = PurePath("/etc/dir1")
+
+        with patch.object(self.instance, "_run_check_output") as run_mocked:
+            self.instance._mkdir(target, uid, gid)
+
+        run_expected_calls = [
+            call(["mkdir", str(target)]),
+            call(["chown", f"{uid}:{gid}", "/etc/dir1"]),
+        ]
+        run_mocked.assert_has_calls(run_expected_calls)
+
+    def test_mkdir_exists(self):
+        """_mkdir() raise FileExistsError."""
+        self.instance.started = True
+        target = PurePath("/some/directory")
+
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.side_effect = CalledProcessError(
+                cmd=["mkdir"],
+                returncode=1,
+                stderr=(
+                    f"mkdir: cannot create directory ‘{target}’: File exists"
+                ),
+            )
+            msg = rf'^Cannot create directory: "{target}" already exists$'
+            with self.assertRaisesRegex(FileExistsError, msg):
+                self.instance._mkdir(target, 0, 0)
+
+    def test_mkdir_unexpected_error(self):
+        """_mkdir() raise CalledProcessError on an unknown error."""
+        self.instance.started = True
+        target = PurePath("/some/directory")
+
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.side_effect = CalledProcessError(
+                cmd=["mkdir"], returncode=1, stderr="mkdir: Something Happened!"
+            )
+            with self.assertRaises(CalledProcessError):
+                self.instance._mkdir(target, 0, 0)
