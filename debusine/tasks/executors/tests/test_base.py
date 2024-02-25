@@ -344,6 +344,40 @@ class InstanceTests(TestCase, TestHelpersMixin):
             with self.assertRaises(CalledProcessError):
                 self.instance._get_gid("testgroup")
 
+    def test_create_user_exists(self):
+        """Test create_user when user exists."""
+        self.instance._uid_map["testuser"] = 42
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            self.assertEqual(self.instance.create_user("testuser"), 42)
+        run_mock.assert_not_called()
+
+    def test_create_user_not_exists(self):
+        """Test create_user when user doesn't exist."""
+
+        def create_user(args: list[str]) -> str:
+            """Fake for run_check_output that creates a user."""
+            if args[0] == "useradd":
+                self.instance._uid_map["testuser"] = 42
+                return ""
+            raise CalledProcessError(cmd=args, returncode=2)
+
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            run_mock.side_effect = create_user
+            self.assertEqual(self.instance.create_user("testuser"), 42)
+        run_mock.assert_has_calls(
+            [
+                call(["getent", "passwd", "testuser"]),
+                call(["useradd", "testuser"]),
+            ]
+        )
+
+    def test_create_user_default_username(self):
+        """Test create_user when no username is supplied."""
+        self.instance._uid_map["_debusine"] = 42
+        with patch.object(self.instance, "_run_check_output") as run_mock:
+            self.assertEqual(self.instance.create_user(), 42)
+        run_mock.assert_not_called()
+
     def test_mkdir(self):
         """Test that mkdir calls do_mkdir()."""
         self.instance.started = True

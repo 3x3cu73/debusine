@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path, PurePath
 from stat import S_IMODE
 from subprocess import CalledProcessError, CompletedProcess, PIPE
-from typing import Any, AnyStr, Literal, Union, overload
+from typing import Any, AnyStr, Literal, Optional, Union, overload
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
@@ -441,6 +441,16 @@ class InstanceInterface(ABC):
             gid = int(entry.split(":")[2])
             self._gid_map[group] = gid
         return self._gid_map[group]
+
+    def create_user(self, username: Optional[str] = None) -> int:
+        """Provision a non-root user (if necessary) and return its user id."""
+        if username is None:
+            username = "_debusine"
+        try:
+            return self._get_uid(username)
+        except KeyError:
+            self._run_check_output(["useradd", username])
+            return self._get_uid(username)
 
 
 def executor(
