@@ -15,6 +15,7 @@ import string
 import subprocess
 import tarfile
 import textwrap
+import time
 from abc import abstractmethod
 from copy import copy
 from io import BytesIO
@@ -23,6 +24,7 @@ from subprocess import (
     CalledProcessError,
     CompletedProcess,
     DEVNULL,
+    PIPE,
     check_call,
     check_output,
 )
@@ -39,6 +41,7 @@ from debusine.tasks.executors.base import (
     ExecutorInterface,
     ImageImportError,
     InstanceInterface,
+    InstanceNotRunning,
 )
 from debusine.tasks.executors.images import ImageCache
 
@@ -518,6 +521,36 @@ class IncusInstance(InstanceInterface):
             "launch", "--ephemeral", "--profile", "debusine", self._image, name
         )
         self._instance = name
+        self._spin_until_started()
+
+    def _spin_until_started(
+        self, sleep_time: float = 0.2, timeout: float = 60.0
+    ):
+        """Wait for an instance to become ready."""
+        assert self._instance is not None
+        start_time = time.monotonic()
+        end_time = start_time + timeout
+        while time.monotonic() < end_time:
+            p = subprocess.run(
+                ["incus", "exec", self._instance, "true"],
+                stderr=PIPE,
+                text=True,
+            )
+            if p.returncode == 0:
+                return
+            if (
+                p.returncode != 1
+                or p.stderr.strip() != "Error: VM agent isn't currently running"
+            ):
+                raise InstanceNotRunning(
+                    f"Unexpected response from exec true: "
+                    f"{p.returncode}: {p.stderr}"
+                )
+            time.sleep(sleep_time)
+        raise InstanceNotRunning(
+            f"Incus Instance {self._instance} hasn't booted "
+            "or is missing incus-agent"
+        )
 
     def do_stop(self) -> None:
         """Stop the instance."""
@@ -529,6 +562,7 @@ class IncusInstance(InstanceInterface):
         """Restart the instance."""
         assert self._instance is not None
         run_incus_cmd("restart", self._instance)
+        self._spin_until_started()
 
     def do_file_push(
         self, source: Path, target: PurePath, uid: int, gid: int, mode: int

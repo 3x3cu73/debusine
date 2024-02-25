@@ -13,7 +13,7 @@ import tarfile
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
-from subprocess import CalledProcessError, DEVNULL, PIPE
+from subprocess import CalledProcessError, CompletedProcess, DEVNULL, PIPE
 from tempfile import NamedTemporaryFile, mkdtemp
 from typing import Optional, cast
 from unittest import TestCase
@@ -26,6 +26,7 @@ from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ExecutorInterface,
     ImageImportError,
+    InstanceNotRunning,
     executor,
 )
 from debusine.tasks.executors.incus import (
@@ -747,6 +748,12 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
 
         self.run_incus_cmd.side_effect = fake_run_incus_cmd
 
+    def patch_spin_until_started(self):
+        """Patch _spin_until_started() out for testing."""
+        patcher = patch.object(self.instance, "_spin_until_started")
+        self._spin_until_started_mock = patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_generate_instance_name(self):
         """Test that _generate_instance_name() picks an unused name."""
         rejected = None
@@ -779,6 +786,7 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
 
     def test_start(self):
         """Test that start() launches an instance."""
+        self.patch_spin_until_started()
         self.instance.start()
 
         # First call would have been generating an instance name
@@ -787,9 +795,72 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
             "launch", "--ephemeral", "--profile", "debusine", "image-name", ANY
         )
         self.assertIsNotNone(self.instance._instance)
+        self._spin_until_started_mock.assert_called_once_with()
+
+    @patch("subprocess.run")
+    def test_spin_until_started(self, run):
+        """Test that spin_until_started() run true until it succeeds."""
+        count = 0
+
+        def fake_run(args: list[str], **kwargs) -> CompletedProcess:
+            """
+            Fake for subprocess.run().
+
+            Pretend to spin once.
+            """
+            nonlocal count
+            if count == 2:
+                returncode = 0
+                stderr = ""
+            else:
+                count += 1
+                returncode = 1
+                stderr = "Error: VM agent isn't currently running\n"
+            return CompletedProcess(
+                args=args,
+                returncode=returncode,
+                stderr=stderr,
+            )
+
+        run.side_effect = fake_run
+
+        self.instance._instance = "fake-instance"
+        self.instance._spin_until_started(sleep_time=0, timeout=2)
+
+        run.assert_called_with(
+            ["incus", "exec", self.instance._instance, "true"],
+            stderr=PIPE,
+            text=True,
+        )
+
+    @patch("subprocess.run")
+    def test_spin_until_started_unexpected_failure(self, run):
+        """Test that spin_until_started() may raise InstanceNotRunning."""
+        run.return_value = CompletedProcess(
+            args=("...",), returncode=1, stderr="Something weird"
+        )
+
+        self.instance._instance = "fake-instance"
+
+        with self.assertRaisesRegex(
+            InstanceNotRunning,
+            r"Unexpected response from exec true: 1: Something weird",
+        ):
+            self.instance._spin_until_started(timeout=5)
+
+    def test_spin_until_started_times_out(self):
+        """Test that spin_until_started() times out."""
+        self.instance._instance = "fake-instance"
+        with self.assertRaisesRegex(
+            InstanceNotRunning,
+            "Incus Instance fake-instance hasn't booted or is missing "
+            "incus-agent",
+        ):
+            self.instance._spin_until_started(timeout=0)
 
     def test_restart(self):
         """Test that restart() restarts an instance."""
+        self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
         self.run_incus_cmd.reset_mock()
@@ -801,6 +872,7 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
 
     def test_stop(self):
         """Test that stop() stops an instance."""
+        self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
         self.run_incus_cmd.reset_mock()
@@ -812,6 +884,7 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
 
     def test_file_push(self):
         """Test that file_push() copies a file into an instance."""
+        self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
         self.run_incus_cmd.reset_mock()
@@ -833,6 +906,7 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
 
     def test_directory_push(self):
         """Test that directory_push() copies a directory into an instance."""
+        self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
         self.run_incus_cmd.reset_mock()
@@ -863,6 +937,7 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
 
     def test_file_pull(self):
         """Test that file_pull() copies a file into an instance."""
+        self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
         self.run_incus_cmd.reset_mock()
@@ -876,6 +951,7 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
     @patch("subprocess.run")
     def test_run(self, run):
         """Test that run() executes commands as root."""
+        self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
         self.run_incus_cmd.reset_mock()
@@ -894,6 +970,7 @@ class IncusInstanceTests(TestHelpersMixin, TestCase):
     @patch("subprocess.run")
     def test_run_as_root(self, run):
         """Test that run() executes commands as non-root."""
+        self.patch_spin_until_started()
         self.instance.start()
         instance_name = self.instance._instance
 
