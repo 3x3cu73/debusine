@@ -268,15 +268,18 @@ class InstanceInterface(ABC):
         Only regular files and directories are supported.
         Timestamps are not expected to be retained.
         """
-        self._mkdir(target / source.name, uid, gid)
+        mode = S_IMODE(source.stat().st_mode)
+        self.do_mkdir(target / source.name, uid, gid, mode, parents=False)
 
         for absolute_path_str, dir_names, file_names in os.walk(source):
             dir_path = Path(absolute_path_str)
             target_relative_dir_path = dir_path.relative_to(source.parent)
 
             for dir_name in dir_names:
+                source_dir_path = dir_path / dir_name
                 target_dir = target / target_relative_dir_path / dir_name
-                self._mkdir(target_dir, uid, gid)
+                mode = S_IMODE(source_dir_path.stat().st_mode)
+                self.do_mkdir(target_dir, uid, gid, mode, parents=False)
 
             for file_name in file_names:
                 source_file_path = dir_path / file_name
@@ -286,6 +289,56 @@ class InstanceInterface(ABC):
                 self.do_file_push(
                     source_file_path, target_file_path, uid, gid, mode
                 )
+
+    def mkdir(
+        self,
+        target: PurePath,
+        user: str = "root",
+        group: str = "root",
+        mode: int = 0o755,
+        parents: bool = False,
+    ):
+        """
+        Create directory inside the instance.
+
+        Owned by user and group, with the specified mode.
+        Create parent directories if necessary if parents is True.
+
+        If target exists: raise FileExistsError().
+        """
+        if not self.is_started():
+            raise InstanceNotRunning(
+                "Cannot make directories in a stopped instance"
+            )
+        uid = self._get_uid(user)
+        gid = self._get_gid(group)
+        self.do_mkdir(target, uid, gid, mode, parents)
+
+    def do_mkdir(
+        self, target: PurePath, uid: int, gid: int, mode: int, parents: bool
+    ) -> None:
+        """
+        Create directory inside the instance.
+
+        Owned by user and group, with the specified mode.
+        Create parent directories if necessary if parents is True.
+
+        If target exists: raise FileExistsError().
+        """
+        cmd = ["mkdir", f"--mode={mode:o}"]
+        if parents:
+            cmd.append("--parents")
+        cmd.append(str(target))
+        try:
+            self._run_check_output(cmd)
+        except CalledProcessError as e:
+            if e.returncode == 1 and e.stderr.endswith("File exists"):
+                raise FileExistsError(
+                    f'Cannot create directory: "{target}" already exists'
+                )
+            raise
+        if uid != 0 and gid != 0:
+            self._run_check_output(["chown", f"{uid}:{gid}", str(target)])
 
     @overload
     def run(
@@ -388,22 +441,6 @@ class InstanceInterface(ABC):
             gid = int(entry.split(":")[2])
             self._gid_map[group] = gid
         return self._gid_map[group]
-
-    def _mkdir(self, target: PurePath, uid: int, gid: int) -> None:
-        """
-        Create directory inside the instance.
-
-        If target exists: raise FileExistsError().
-        """
-        try:
-            self._run_check_output(["mkdir", str(target)])
-        except CalledProcessError as e:
-            if e.returncode == 1 and e.stderr.endswith("File exists"):
-                raise FileExistsError(
-                    f'Cannot create directory: "{target}" already exists'
-                )
-            raise
-        self._run_check_output(["chown", f"{uid}:{gid}", str(target)])
 
 
 def executor(

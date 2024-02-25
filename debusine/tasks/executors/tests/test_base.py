@@ -208,18 +208,28 @@ class InstanceTests(TestCase, TestHelpersMixin):
 
         target = PurePath("/somewhere")
 
-        mkdir_mock = self.patch_instance("_mkdir")
+        mkdir_mock = self.patch_instance("do_mkdir")
         do_file_push_mock = self.patch_instance("do_file_push")
         self.instance.do_directory_push(source_directory, target, 101, 102)
 
         mkdir_mock.assert_has_calls(
             [
-                call(PurePath("/somewhere/source"), 101, 102),
-                call(PurePath("/somewhere/source/sub-directory"), 101, 102),
+                call(PurePath("/somewhere/source"), 101, 102, 0o755, False),
                 call(
-                    PurePath("/somewhere/source/sub-directory/sub-sub-directory"),
+                    PurePath("/somewhere/source/sub-directory"),
                     101,
                     102,
+                    0o755,
+                    False,
+                ),
+                call(
+                    PurePath(
+                        "/somewhere/source/sub-directory/sub-sub-directory"
+                    ),
+                    101,
+                    102,
+                    0o755,
+                    False,
                 ),
             ]
         )
@@ -335,22 +345,61 @@ class InstanceTests(TestCase, TestHelpersMixin):
                 self.instance._get_gid("testgroup")
 
     def test_mkdir(self):
-        """_mkdir() use run() as expected."""
+        """Test that mkdir calls do_mkdir()."""
+        self.instance.started = True
+        do_mkdir = self.patch_instance("do_mkdir")
+        dest = Path("dest")
+        self.instance.mkdir(dest)
+        do_mkdir.assert_called_once_with(dest, 0, 0, 0o755, False)
+
+    def test_mkdir_stopped(self):
+        """Test that mkdir requires a started instance."""
+        with self.assertRaisesRegex(
+            InstanceNotRunning, "Cannot make directories in a stopped instance"
+        ):
+            self.instance.mkdir(Path("dest"))
+
+    def test_do_mkdir(self):
+        """do_mkdir() use run() as expected."""
         uid = 101
         gid = 102
         target = PurePath("/etc/dir1")
 
         with patch.object(self.instance, "_run_check_output") as run_mocked:
-            self.instance._mkdir(target, uid, gid)
+            self.instance.do_mkdir(target, uid, gid, 0o755, False)
 
         run_expected_calls = [
-            call(["mkdir", str(target)]),
+            call(["mkdir", "--mode=755", str(target)]),
             call(["chown", f"{uid}:{gid}", "/etc/dir1"]),
         ]
         run_mocked.assert_has_calls(run_expected_calls)
 
-    def test_mkdir_exists(self):
-        """_mkdir() raise FileExistsError."""
+    def test_do_mkdir_parents(self):
+        """do_mkdir() passes --parents."""
+        uid = 101
+        gid = 102
+        target = PurePath("/etc/dir1")
+
+        with patch.object(self.instance, "_run_check_output") as run_mocked:
+            self.instance.do_mkdir(target, uid, gid, 0o755, parents=True)
+
+        run_expected_calls = [
+            call(["mkdir", "--mode=755", "--parents", str(target)]),
+            call(["chown", f"{uid}:{gid}", "/etc/dir1"]),
+        ]
+        run_mocked.assert_has_calls(run_expected_calls)
+
+    def test_do_mkdir_root(self):
+        """do_mkdir() skips chown for root."""
+        target = PurePath("/etc/dir1")
+
+        with patch.object(self.instance, "_run_check_output") as run_mocked:
+            self.instance.do_mkdir(target, 0, 0, 0o755, False)
+
+        run_mocked.assert_called_once_with(["mkdir", "--mode=755", str(target)])
+
+    def test_do_mkdir_exists(self):
+        """do_mkdir() raise FileExistsError."""
         self.instance.started = True
         target = PurePath("/some/directory")
 
@@ -364,10 +413,10 @@ class InstanceTests(TestCase, TestHelpersMixin):
             )
             msg = rf'^Cannot create directory: "{target}" already exists$'
             with self.assertRaisesRegex(FileExistsError, msg):
-                self.instance._mkdir(target, 0, 0)
+                self.instance.do_mkdir(target, 0, 0, 0o755, False)
 
-    def test_mkdir_unexpected_error(self):
-        """_mkdir() raise CalledProcessError on an unknown error."""
+    def test_do_mkdir_unexpected_error(self):
+        """do_mkdir() raise CalledProcessError on an unknown error."""
         self.instance.started = True
         target = PurePath("/some/directory")
 
@@ -376,4 +425,4 @@ class InstanceTests(TestCase, TestHelpersMixin):
                 cmd=["mkdir"], returncode=1, stderr="mkdir: Something Happened!"
             )
             with self.assertRaises(CalledProcessError):
-                self.instance._mkdir(target, 0, 0)
+                self.instance.do_mkdir(target, 0, 0, 0o755, False)
