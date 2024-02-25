@@ -12,6 +12,7 @@ import shlex
 import stat
 from pathlib import Path, PurePath
 from shutil import rmtree
+from subprocess import PIPE
 from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
@@ -288,6 +289,8 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                         f"exec /usr/sbin/chroot {root} "
                         f"/usr/sbin/runuser -u _debusine -- {' '.join(cmd)}",
                     ],
+                    stderr=PIPE,
+                    stdout=PIPE,
                     text=None,
                 ),
             ],
@@ -317,6 +320,8 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                         f"exec /usr/sbin/chroot {root} "
                         f"{' '.join(cmd)}",
                     ],
+                    stderr=PIPE,
+                    stdout=PIPE,
                     text=None,
                 ),
             ],

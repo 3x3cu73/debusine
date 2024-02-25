@@ -375,6 +375,8 @@ class InstanceInterface(ABC):
             raise InstanceNotRunning(
                 "Cannot run commands on a stopped instance"
             )
+        kwargs.setdefault("stderr", PIPE)
+        kwargs.setdefault("stdout", PIPE)
         return self.do_run(args, **kwargs)
 
     @overload
@@ -414,7 +416,12 @@ class InstanceInterface(ABC):
     def _run_check_output(self, args: list[str]) -> str:
         """Run args as root in the instance, return output."""
         return self.run(
-            args, text=True, run_as_root=True, stdout=PIPE, check=True
+            args,
+            text=True,
+            run_as_root=True,
+            stdout=PIPE,
+            stderr=None,
+            check=True,
         ).stdout
 
     def _get_uid(self, username: str) -> int:

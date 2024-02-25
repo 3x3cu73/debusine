@@ -257,7 +257,9 @@ class InstanceTests(TestCase, TestHelpersMixin):
         self.instance.started = True
         do_run = self.patch_instance("do_run")
         self.instance.run(["cmd", "--arg"])
-        do_run.assert_called_once_with(["cmd", "--arg"])
+        do_run.assert_called_once_with(
+            ["cmd", "--arg"], stderr=PIPE, stdout=PIPE
+        )
 
     def test_run_stopped(self):
         """Test that run requires a started instance."""
@@ -271,7 +273,12 @@ class InstanceTests(TestCase, TestHelpersMixin):
         with patch.object(self.instance, "run") as run_mock:
             self.instance._run_check_output(["true"])
         run_mock.assert_called_once_with(
-            ["true"], text=True, run_as_root=True, stdout=PIPE, check=True
+            ["true"],
+            check=True,
+            run_as_root=True,
+            stderr=None,
+            stdout=PIPE,
+            text=True,
         )
 
     def test_get_uid_uncached(self):
