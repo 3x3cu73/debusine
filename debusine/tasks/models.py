@@ -176,7 +176,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     """In memory task data for the Autopkgtest task."""
 
     input: AutopkgtestInput
-    architecture: str
+    host_architecture: str
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)

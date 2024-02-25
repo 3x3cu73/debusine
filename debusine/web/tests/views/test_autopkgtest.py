@@ -46,7 +46,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         return self.create_work_request(
             result=WorkRequest.Results.SUCCESS,
             task_data={
-                "architecture": "amd64",
+                "host_architecture": "amd64",
                 "environment_id": environment_artifact.id,
                 "input": task_data_input,
             },
@@ -106,7 +106,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             context_data,
             {
                 "request_data": {
-                    "architecture": "amd64",
+                    "host_architecture": "amd64",
                     "backend": "auto",
                     "binary_artifacts": [
                         {"files": ["hello-1.deb"], "id": binary_artifact_1.id},

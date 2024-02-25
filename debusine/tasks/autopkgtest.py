@@ -318,7 +318,7 @@ class Autopkgtest(
                         pydantic.AnyUrl, self._source_package_url
                     ),
                 ),
-                architecture=self.data.architecture,
+                architecture=self.data.host_architecture,
                 distribution=f"{img_data['vendor']}:{img_data['codename']}",
             ),
         )
