@@ -664,10 +664,9 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
                 return False
 
             try:
-                if self.executor_instance:
-                    self.executor_instance.directory_push(
-                        download_directory, Path("/tmp")
-                    )
+                self._push_directories_to_executor(
+                    download_directory, execute_directory
+                )
 
                 cmd = self._cmdline()
                 self.logger.info("Executing: %s", " ".join(cmd))
@@ -711,6 +710,25 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
                 return False
 
             return execution_succeeded
+
+    def _push_directories_to_executor(
+        self, download_directory: Path, execute_directory: Path
+    ):
+        """Copy the download and execution directories into the executor."""
+        if self.executor_instance:
+            self.executor_instance.create_user()
+            non_root_user = self.executor_instance.non_root_user
+            self.executor_instance.directory_push(
+                download_directory,
+                Path("/tmp"),
+                user=non_root_user,
+                group=non_root_user,
+            )
+            self.executor_instance.mkdir(
+                execute_directory,
+                user=non_root_user,
+                group=non_root_user,
+            )
 
     def task_succeeded(
         self,  # noqa: U100
