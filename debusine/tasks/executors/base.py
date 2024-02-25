@@ -115,6 +115,7 @@ class InstanceInterface(ABC):
 
     _uid_map: dict[str, int]
     _gid_map: dict[str, int]
+    non_root_user: str = "_debusine"
 
     def __init__(self):
         """Initialize an InstanceInterface."""
@@ -445,7 +446,7 @@ class InstanceInterface(ABC):
     def create_user(self, username: Optional[str] = None) -> int:
         """Provision a non-root user (if necessary) and return its user id."""
         if username is None:
-            username = "_debusine"
+            username = self.non_root_user
         try:
             return self._get_uid(username)
         except KeyError:

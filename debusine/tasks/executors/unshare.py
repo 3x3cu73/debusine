@@ -263,11 +263,8 @@ class UnshareInstance(InstanceInterface):
         Arguments behave as if passed to `subprocess.run`.
         """
         if not run_as_root:
-            username = "_debusine"
-            self.run(
-                ["sh", "-c", f"id {username} || /usr/sbin/useradd {username}"],
-                run_as_root=True,
-            )
+            username = self.non_root_user
+            self.create_user()
             args = ["/usr/sbin/runuser", "-u", username, "--"] + args
 
         root = shlex.quote(str(self._root))

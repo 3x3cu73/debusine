@@ -265,10 +265,11 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
             check=True,
         )
 
-    def test_run(self):
+    def test_run_as_non_root(self):
         """run(): call _run_unshare_command and return its return value."""
         self.instance.start()
         cmd = ["lintian", "--info"]
+        self.instance._uid_map["_debusine"] = 42
         actual = self.instance.run(cmd)
         root = shlex.quote(str(self.instance._root))
         self.run_unshare_command_mocked.assert_has_calls(
@@ -284,11 +285,24 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                         "sh",
                         "-c",
                         f"mount --rbind /dev {root}/dev && "
-                        f"exec /usr/sbin/chroot {root} sh -c "
-                        "'id _debusine || /usr/sbin/useradd _debusine'",
+                        f"exec /usr/sbin/chroot {root} "
+                        f"/usr/sbin/runuser -u _debusine -- {' '.join(cmd)}",
                     ],
                     text=None,
                 ),
+            ],
+        )
+
+        self.assertEqual(actual, self.run_unshare_command_mocked.return_value)
+
+    def test_run_as_root(self):
+        """run(): call _run_unshare_command as root and return."""
+        self.instance.start()
+        cmd = ["lintian", "--info"]
+        actual = self.instance.run(cmd, run_as_root=True)
+        root = shlex.quote(str(self.instance._root))
+        self.run_unshare_command_mocked.assert_has_calls(
+            [
                 call(
                     [
                         "--setuid=0",
@@ -301,7 +315,7 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                         "-c",
                         f"mount --rbind /dev {root}/dev && "
                         f"exec /usr/sbin/chroot {root} "
-                        f"/usr/sbin/runuser -u _debusine -- {' '.join(cmd)}",
+                        f"{' '.join(cmd)}",
                     ],
                     text=None,
                 ),
