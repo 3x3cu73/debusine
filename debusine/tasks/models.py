@@ -39,6 +39,7 @@ class BackendType(str, Enum):
     SCHROOT = "schroot"
     INCUS_LXC = "incus-lxc"
     INCUS_VM = "incus-vm"
+    QEMU = "qemu"
 
     def __str__(self):
         """Use enum value as string representation."""

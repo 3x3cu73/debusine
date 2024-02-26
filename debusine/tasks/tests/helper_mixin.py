@@ -215,6 +215,7 @@ class ExternalTaskHelperMixin(
                 "codename": "bookworm",
                 "filename": "system.tar.xz",
                 "vendor": "debian",
+                "pkglist": {},
             },
             download_tar_gz_url=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://example.com/download-42/"
@@ -257,6 +258,7 @@ class ExternalTaskHelperMixin(
                 "filesystem": "ext4",
                 "size": 2 * 1024 * 1024 * 1024,
                 "boot_mechanism": "efi",
+                "pkglist": {},
             },
             download_tar_gz_url=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://example.com/download-42/"

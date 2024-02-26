@@ -24,6 +24,9 @@ from debusine.tasks.executors.incus import (  # noqa: F401
     IncusLXCExecutor,
     IncusVMExecutor,
 )
+from debusine.tasks.executors.qemu import (  # noqa: F401
+    QemuExecutor,
+)
 from debusine.tasks.executors.unshare import (  # noqa: F401
     UnshareExecutor,
     UnshareInstance,

@@ -74,7 +74,8 @@ The ``task_data`` associated to this task can contain the following keys:
   artifact of category ``debian:system-tarball``. Backend will use it.
 * ``backend`` (optional, defaults to ``unshare``):
   If ``auto``, the task uses the default.
-  Supported backends: ``incus-lxc``, ``incus-vm``, ``schroot``, and ``unshare``.
+  Supported backends: ``incus-lxc``, ``incus-vm``, ``qemu``,
+  ``schroot``, and ``unshare``.
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by a dictionary with the following
   possible keys:
@@ -248,7 +249,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
   ``auto`` where the task is free to use the most suitable backend.
-  Supported: ``incus-lxc``, ``incus-vm``, and ``unshare``.
+  Supported: ``incus-lxc``, ``incus-vm``, ``qemu``, and ``unshare``.
 
 * ``include_tests`` (optional): a list of the tests that will be executed.
   If not provided (or empty), defaults to all tests being executed. Translates into
