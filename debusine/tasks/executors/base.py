@@ -188,6 +188,8 @@ class InstanceInterface(ABC):
         """
         if not self.is_started():
             raise InstanceNotRunning("Cannot push files to a stopped instance")
+        if not target.is_absolute():
+            raise ValueError(f"target must be an absolute path (was: {target})")
         uid = self._get_uid(user)
         gid = self._get_gid(group)
         self.do_file_push(source, target, uid, gid, mode)
@@ -220,6 +222,8 @@ class InstanceInterface(ABC):
             raise InstanceNotRunning(
                 "Cannot pull files from a stopped instance"
             )
+        if not source.is_absolute():
+            raise ValueError(f"source must be an absolute path (was: {source})")
         self.do_file_pull(source, target)
 
     @abstractmethod
@@ -255,6 +259,8 @@ class InstanceInterface(ABC):
         """
         if not self.is_started():
             raise InstanceNotRunning("Cannot push files to a stopped instance")
+        if not target.is_absolute():
+            raise ValueError(f"target must be an absolute path (was: {target})")
         uid = self._get_uid(user)
         gid = self._get_gid(group)
         self.do_directory_push(source, target, uid, gid)
@@ -315,6 +321,8 @@ class InstanceInterface(ABC):
             raise InstanceNotRunning(
                 "Cannot make directories in a stopped instance"
             )
+        if not target.is_absolute():
+            raise ValueError(f"target must be an absolute path (was: {target})")
         uid = self._get_uid(user)
         gid = self._get_gid(group)
         self.do_mkdir(target, uid, gid, mode, parents)

@@ -149,7 +149,7 @@ class InstanceTests(TestCase, TestHelpersMixin):
         self.instance.started = True
         do_file_push = self.patch_instance("do_file_push")
         source = Path("source")
-        dest = Path("dest")
+        dest = Path("/dest")
         self.instance.file_push(source, dest)
         do_file_push.assert_called_once_with(source, dest, 0, 0, 0o644)
 
@@ -158,13 +158,21 @@ class InstanceTests(TestCase, TestHelpersMixin):
         with self.assertRaisesRegex(
             InstanceNotRunning, "Cannot push files to a stopped instance"
         ):
+            self.instance.file_push(Path("source"), Path("/dest"))
+
+    def test_file_push_relative(self):
+        """Test that file_push requires a relative destination."""
+        self.instance.started = True
+        with self.assertRaisesRegex(
+            ValueError, "target must be an absolute path"
+        ):
             self.instance.file_push(Path("source"), Path("dest"))
 
     def test_file_pull(self):
         """Test that file_pull calls do_file_pull()."""
         self.instance.started = True
         do_file_pull = self.patch_instance("do_file_pull")
-        source = Path("source")
+        source = Path("/source")
         dest = Path("dest")
         self.instance.file_pull(source, dest)
         do_file_pull.assert_called_once_with(source, dest)
@@ -174,6 +182,14 @@ class InstanceTests(TestCase, TestHelpersMixin):
         with self.assertRaisesRegex(
             InstanceNotRunning, "Cannot pull files from a stopped instance"
         ):
+            self.instance.file_pull(Path("/source"), Path("dest"))
+
+    def test_file_pull_relative(self):
+        """Test that file_pull requires a relative source."""
+        self.instance.started = True
+        with self.assertRaisesRegex(
+            ValueError, "source must be an absolute path"
+        ):
             self.instance.file_pull(Path("source"), Path("dest"))
 
     def test_directory_push(self):
@@ -181,7 +197,7 @@ class InstanceTests(TestCase, TestHelpersMixin):
         self.instance.started = True
         do_directory_push = self.patch_instance("do_directory_push")
         source = Path("source")
-        dest = Path("dest")
+        dest = Path("/dest")
         self.instance.directory_push(source, dest)
         do_directory_push.assert_called_once_with(source, dest, 0, 0)
 
@@ -189,6 +205,14 @@ class InstanceTests(TestCase, TestHelpersMixin):
         """Test that directory_push requires a started instance."""
         with self.assertRaisesRegex(
             InstanceNotRunning, "Cannot push files to a stopped instance"
+        ):
+            self.instance.directory_push(Path("source"), Path("/dest"))
+
+    def test_directory_push_relative(self):
+        """Test that directory_push requires a relative destination."""
+        self.instance.started = True
+        with self.assertRaisesRegex(
+            ValueError, "target must be an absolute path"
         ):
             self.instance.directory_push(Path("source"), Path("dest"))
 
@@ -389,7 +413,7 @@ class InstanceTests(TestCase, TestHelpersMixin):
         """Test that mkdir calls do_mkdir()."""
         self.instance.started = True
         do_mkdir = self.patch_instance("do_mkdir")
-        dest = Path("dest")
+        dest = Path("/dest")
         self.instance.mkdir(dest)
         do_mkdir.assert_called_once_with(dest, 0, 0, 0o755, False)
 
@@ -397,6 +421,14 @@ class InstanceTests(TestCase, TestHelpersMixin):
         """Test that mkdir requires a started instance."""
         with self.assertRaisesRegex(
             InstanceNotRunning, "Cannot make directories in a stopped instance"
+        ):
+            self.instance.mkdir(Path("/dest"))
+
+    def test_mkdir_relative(self):
+        """Test that mkdir requires a relative target."""
+        self.instance.started = True
+        with self.assertRaisesRegex(
+            ValueError, "target must be an absolute path"
         ):
             self.instance.mkdir(Path("dest"))
 

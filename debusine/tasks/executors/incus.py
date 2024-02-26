@@ -578,6 +578,7 @@ class IncusInstance(InstanceInterface):
         Timestamps are not expected to be retained.
         """
         assert self._instance is not None
+        assert target.is_absolute()
         run_incus_cmd(
             "file",
             "push",
@@ -602,6 +603,7 @@ class IncusInstance(InstanceInterface):
         Timestamps are not expected to be retained.
         """
         assert self._instance is not None
+        assert source.is_absolute()
         run_incus_cmd("file", "pull", self._instance + str(source), str(target))
 
     def do_directory_push(
@@ -619,6 +621,7 @@ class IncusInstance(InstanceInterface):
         directory.
         """
         assert self._instance is not None
+        assert target.is_absolute()
         run_incus_cmd(
             "file",
             "push",
