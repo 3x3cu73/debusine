@@ -337,9 +337,9 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
 
         expected_args = [
+            "--dist=bookworm",
             "--chroot-mode=unshare",
             f"--chroot={self.image_cache_path}/42/system.tar.xz",
-            "--dist=bookworm",
         ]
 
         start_index = cmdline.index(expected_args[0])
@@ -368,10 +368,12 @@ class SbuildTaskTests(
         ]
         executor_mocked.autopkgtest_virt_args.return_value = autopkgtest_args
         executor_mocked.autopkgtest_virt_server.return_value = "fake"
+        executor_mocked.system_image = self.fake_system_tarball_artifact()
 
         cmdline = self.task._cmdline()
 
         expected_args = [
+            "--dist=bookworm",
             "--chroot-mode=autopkgtest",
             "--autopkgtest-virt-server=fake",
             "--autopkgtest-virt-server-opt=--abc=123",
