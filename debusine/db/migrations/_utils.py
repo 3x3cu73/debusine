@@ -37,6 +37,7 @@ def make_data_field_renamer(
         schema_editor: BaseDatabaseSchemaEditor,
     ) -> None:
         Model = apps.get_model("db", model_name)
+        filters = filters.copy()
         filters[f"{data_field}__has_any_keys"] = [key for key, _ in renames]
         while True:
             with transaction.atomic():
@@ -72,4 +73,13 @@ def make_artifact_field_renamer(
     """Make a migration operation to rename an Artifact data field."""
     return make_data_field_renamer(
         "Artifact", "data", {"category": category}, renames
+    )
+
+
+def make_work_request_task_data_field_renamer(
+    task_name: str, renames: list[tuple[str, str]]
+) -> migrations.RunPython:
+    """Make a migration operation to rename task_data in a WorkRequest."""
+    return make_data_field_renamer(
+        "WorkRequest", "task_data", {"task_name": task_name}, renames
     )
