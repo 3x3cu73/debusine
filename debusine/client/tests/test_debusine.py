@@ -811,7 +811,7 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         for number in range(0, on_completed_work_requests):
             expected_in_file += (
-                f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_ID+number} "
+                f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_ID + number} "
                 f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT}\n"
             )
 
