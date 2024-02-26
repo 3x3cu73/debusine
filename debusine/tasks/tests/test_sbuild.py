@@ -351,11 +351,8 @@ class SbuildTaskTests(
 
     def test_cmdline_uses_autopkgtest_virtserver_build_args(self):
         """Ensure cmdline supports autopkgtest-virt-server executors."""
-        # This is a hack to fall back into using autopkgtest-virt-unshare
-        # TODO: Replace with a real backend once available (e.g. incus)
-        # TODO: environment_id is required to set incus as a backend
         data = self.configuration("amd64", ["any"])
-        data["backend"] = "incus"
+        data["backend"] = "incus-lxc"
         data["environment_id"] = 1
         del data["distribution"]
         self.configure_task(data)
@@ -849,31 +846,25 @@ class SbuildTaskTests(
     def test_can_run_on_incus(self):
         """can_run_on returns True: with incus and autotpkgtest."""
         worker_metadata = self.worker_metadata()
-        worker_metadata["executor:incus:available"] = True
+        worker_metadata["executor:incus-lxc:available"] = True
         worker_metadata["autopkgtest:available"] = True
         worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
         self.configure_task(
-            override={"backend": "unshare", "environment_id": 42},
+            override={"backend": "incus-lxc", "environment_id": 42},
             remove=["distribution"],
         )
-
-        # FIXME: Move to configure_task once incus is supported
-        self.task.data.backend = "incus"
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
     def test_can_run_on_incus_requires_autopkgtest(self):
         """can_run_on returns False: without autotpkgtest."""
         worker_metadata = self.worker_metadata()
-        worker_metadata["executor:incus:available"] = True
+        worker_metadata["executor:incus-lxc:available"] = True
         worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
         self.configure_task(
-            override={"backend": "unshare", "environment_id": 42},
+            override={"backend": "incus-lxc", "environment_id": 42},
             remove=["distribution"],
         )
-
-        # FIXME: Move to configure_task once incus is supported
-        self.task.data.backend = "incus"
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 

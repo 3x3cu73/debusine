@@ -19,6 +19,11 @@ from debusine.tasks.executors.base import (  # noqa: F401
     analyze_worker_all_executors,
     executor,
 )
+from debusine.tasks.executors.incus import (  # noqa: F401
+    IncusInstance,
+    IncusLXCExecutor,
+    IncusVMExecutor,
+)
 from debusine.tasks.executors.unshare import (  # noqa: F401
     UnshareExecutor,
     UnshareInstance,

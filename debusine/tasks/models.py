@@ -37,7 +37,8 @@ class BackendType(str, Enum):
     AUTO = "auto"
     UNSHARE = "unshare"
     SCHROOT = "schroot"
-    INCUS = "incus"  # FIXME: Only used in tests
+    INCUS_LXC = "incus-lxc"
+    INCUS_VM = "incus-vm"
 
     def __str__(self):
         """Use enum value as string representation."""
