@@ -1834,7 +1834,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         response = self.put_file(start_range, end_range)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.headers["range"], f"bytes=0-{end_range+1}")
+        self.assertEqual(response.headers["range"], f"bytes=0-{end_range + 1}")
 
         file_upload_path = self.file_in_artifact.fileupload.path
         self.assertFalse(Path(file_upload_path).is_absolute())
@@ -2103,8 +2103,8 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         self.assertResponseProblem(
             response,
-            f"Expected {end_range-start_range+1} bytes (based on range header: "
-            f"end-start+1). Received: {data_length} bytes",
+            f"Expected {end_range - start_range + 1} bytes (based on range "
+            f"header: end-start+1). Received: {data_length} bytes",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
