@@ -33,5 +33,10 @@
         <li>Task data:
             <pre><code>{{ task_data }}</code></pre>
         </li>
+        {% if validation_error %}
+            <li>Validation error:
+                <pre><code>{{ validation_error }}</code></pre>
+            </li>
+        {% endif %}
     </ul>
 {% endblock %}

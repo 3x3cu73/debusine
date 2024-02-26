@@ -8,8 +8,11 @@
 # contained in the LICENSE file.
 
 """debusine WorkRequest view."""
+
+import functools
 from typing import Any, Optional, TYPE_CHECKING
 
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.views.generic import CreateView, DetailView, ListView
 
@@ -50,16 +53,31 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
     context_object_name = "work_request"
     default_template_name = "web/work_request-detail.html"
 
+    @functools.cached_property
+    def _validation_error_message(self) -> Optional[str]:
+        """If the work request fails validation, return a suitable message."""
+        try:
+            self.object.full_clean()
+        except ValidationError as e:
+            return str(e)
+        else:
+            return None
+
     def _current_view_is_specialized(self) -> bool:
         """
         Specialized (based on a plugin) view will be served.
 
-        User did not force the default view and a plugin exist.
+        User did not force the default view, a plugin exists, and the work
+        request passes validation.
         """
         use_specialized = self.request.GET.get("view", "default") != "generic"
         plugin_class = WorkRequestPlugin.plugin_for(self.object.task_name)
 
-        return use_specialized and plugin_class
+        return (
+            use_specialized
+            and plugin_class
+            and self._validation_error_message is None
+        )
 
     def get_context_data(self, **kwargs):
         """
@@ -74,9 +92,11 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
         if self._current_view_is_specialized():
             return {**context, **plugin_view().get_context_data(self.object)}
 
-        if plugin_view:
-            # plugin_view for WorkRequest.task_name exist, but the response
-            # will return the generic WorkRequest view
+        if self._validation_error_message is not None:
+            context["validation_error"] = self._validation_error_message
+        elif plugin_view:
+            # plugin_view for WorkRequest.task_name exists, but the
+            # response will return the generic WorkRequest view
             context["specialized_view_path"] = self.request.path
 
         context["artifacts"] = Artifact.objects.filter(

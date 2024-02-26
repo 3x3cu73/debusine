@@ -14,6 +14,7 @@ from datetime import timedelta
 from types import GeneratorType
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.template.loader import get_template
 from django.test import TestCase
 from django.urls import reverse
@@ -239,6 +240,47 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             response,
             f'<p><a href="{specialized_view_path}">'
             f'{self.work_request.task_name} view</a></p>',
+            html=True,
+        )
+
+    def test_do_not_use_available_plugin_invalid_task_data(self):
+        """If task data is invalid, do not use plugin."""
+        self.make_work_request_lintian(self.work_request)
+        self.work_request.task_data["input"]["binary_artifacts_ids"] = 1
+        self.work_request.save()
+
+        with self.assertRaises(ValidationError) as cm:
+            self.work_request.full_clean()
+        validation_error = str(cm.exception)
+
+        path = reverse(
+            "work-requests:detail", kwargs={"pk": self.work_request.id}
+        )
+
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertIn(
+            WorkRequestDetailView.default_template_name, response.template_name
+        )
+
+        # The context_data does not contain the specific Lintian work
+        # request plugin data
+        self.assertNotIn("lintian_txt_path", response.context_data)
+
+        # The page does not link to the specialized view; instead, it shows
+        # the validation error.
+        specialized_view_path = path
+        self.assertNotContains(
+            response,
+            f'<p><a href="{specialized_view_path}">'
+            f'{self.work_request.task_name} view</a></p>',
+            html=True,
+        )
+        self.assertContains(
+            response,
+            f"Validation error: <pre><code>{validation_error}</code></pre>",
             html=True,
         )
 
