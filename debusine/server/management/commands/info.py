@@ -59,7 +59,11 @@ class Command(DebusineBaseCommand):
             "See https://docs.djangoproject.com/en/5.0/ref/settings/#allowed-hosts"  # noqa: E501
         )
         self.stdout.write()
-        allowed_hosts_default = [settings.DEBUSINE_FQDN, "localhost"]
+        allowed_hosts_default = [
+            settings.DEBUSINE_FQDN,
+            "localhost",
+            "127.0.0.1",
+        ]
         if settings.ALLOWED_HOSTS != allowed_hosts_default:
             wprint(
                 "The current value is changed from default"
