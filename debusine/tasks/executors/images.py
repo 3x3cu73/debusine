@@ -11,6 +11,7 @@
 
 import logging
 from pathlib import Path
+from typing import Optional
 
 from fasteners import InterProcessLock  # type: ignore
 
@@ -21,36 +22,78 @@ log = logging.getLogger(__name__)
 
 
 class ImageCache:
-    """Download image artifacts to a local cache."""
+    """
+    Download image artifacts to a local cache.
+
+    Processed versions of an image are stored as separate variants.
+    """
 
     image_cache_path: Path = Path.home() / "system-images"
+    image_category: str
 
-    def __init__(self, debusine_api: Debusine, **kwargs):
+    def __init__(self, debusine_api: Debusine, image_category: str):
         """
         Instantiate an ImageCache.
 
-        debusine_api is the object to use the debusine client API
+        :param debusine_api: object to use the debusine client API
+        :param image_category: artifact category of supported images
         """
         self.debusine_api = debusine_api
+        self.image_category = image_category
 
-    def _cache_path(self, artifact_id: int) -> Path:
+    def cache_artifact_path(self, artifact_id: int) -> Path:
+        """Return the path to the image cache pool for artifact_id."""
         return self.image_cache_path / str(artifact_id)
+
+    def cache_artifact_image_path(
+        self, artifact_id: int, filename: str, variant: Optional[str] = None
+    ) -> Path:
+        """Return the path to the cached image for filename, for variant."""
+        cache_path = self.cache_artifact_path(artifact_id)
+        if variant:
+            cache_path = cache_path / "variants" / variant
+        return cache_path / filename
 
     def image_artifact(self, artifact_id: int) -> ArtifactResponse:
         """Retrieve the Artifact for artifact_id."""
         r = self.debusine_api.artifact_get(artifact_id)
-        if r.category not in (
-            "debian:system-tarball",
-            "debian:system-image",
-        ):
+        if r.category != self.image_category:
             raise ValueError(f"Unexpected artifact type: {r.category}")
         return r
 
     def _image_lock(self, artifact_id: int):
         """Context Manager to hold a RW lock for working on a cached image."""
-        cache_path = self._cache_path(artifact_id)
+        cache_path = self.cache_artifact_path(artifact_id)
         cache_path.mkdir(exist_ok=True)
         return InterProcessLock(cache_path / ".lock")
+
+    def process_downloaded_image(self, artifact: ArtifactResponse) -> None:
+        """
+        Handle any necessary post-download processing of the image.
+
+        Locate the downloaded image using cache_artifact_image_path() and store
+        it as a variant, if the result needs to be stored in the cache.
+
+        This only needs to be done once, after the image is first downloaded.
+        """
+        pass
+
+    def image_in_cache(self, artifact: ArtifactResponse) -> bool:
+        """Return whether or not artifact is available in the local cache."""
+        return self.cache_artifact_image_path(
+            artifact.id, artifact.data["filename"]
+        ).exists()
+
+    def _download_image_artifact(
+        self, artifact_id: int, filename: str, destination: Path
+    ) -> None:
+        """Atomically download filename from artifact to destination."""
+        temp_path = destination.parent / (".download.tmp." + destination.name)
+        temp_path.unlink(missing_ok=True)
+        self.debusine_api.download_artifact_file(
+            artifact_id, path_in_artifact=filename, destination=temp_path
+        )
+        temp_path.rename(destination)
 
     def download_image(self, artifact: ArtifactResponse) -> Path:
         """
@@ -64,14 +107,17 @@ class ImageCache:
         self.image_cache_path.mkdir(exist_ok=True)
 
         filename = artifact.data["filename"]
-        cache_path = self._cache_path(artifact.id)
-        path = cache_path / filename
+
+        # Protect our image-cache directory structure
+        if filename.startswith(".") or filename == "variants":
+            raise ValueError("Image has an invalid filename")
+
+        path = self.cache_artifact_image_path(artifact.id, filename)
 
         with self._image_lock(artifact.id):
-            if path.exists():
-                return path
-            self.debusine_api.download_artifact_file(
-                artifact.id, path_in_artifact=filename, destination=path
-            )
+            if not self.image_in_cache(artifact):
+                if not path.exists():
+                    self._download_image_artifact(artifact.id, filename, path)
+                self.process_downloaded_image(artifact)
         # TODO: Implement use-tracking and cleanup.
         return path

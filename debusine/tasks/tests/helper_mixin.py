@@ -126,6 +126,15 @@ class ExternalTaskHelperMixin(
         self.image_cache_patcher.start()
         cast(TestCase, self).addCleanup(self.image_cache_patcher.stop)
 
+        self.download_image_artifact_patcher = mock.patch(
+            "debusine.tasks.executors.images.ImageCache"
+            "._download_image_artifact"
+        )
+        self.download_image_artifact_patcher.start()
+        cast(TestCase, self).addCleanup(
+            self.download_image_artifact_patcher.stop
+        )
+
         return artifact_response
 
     def patch_prepare_executor_instance(self) -> MagicMock:
