@@ -40,7 +40,7 @@ class AutopkgtestTests(
             "source_artifact_id": 5,
             "binary_artifacts_ids": [10, 11],
         },
-        "architecture": "amd64",
+        "host_architecture": "amd64",
         "environment_id": 42,
     }
 
@@ -233,10 +233,10 @@ class AutopkgtestTests(
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"something": "test"})
 
-    def test_configure_architecture_is_required(self):
-        """Missing required field "architecture": raise exception."""
+    def test_configure_host_architecture_is_required(self):
+        """Missing required field "host_architecture": raise exception."""
         with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["architecture"])
+            self.configure_task(remove=["host_architecture"])
 
     def test_configure_environment_id_is_required(self):
         """Missing required field "environment_id": raise exception."""
@@ -838,7 +838,7 @@ class AutopkgtestTests(
                     "version": "2.0.5b",
                     "url": "https://some-url.com/test",
                 },
-                architecture=self.task.data.architecture,
+                architecture=self.task.data.host_architecture,
                 distribution="debian:bookworm",
             ),
         )

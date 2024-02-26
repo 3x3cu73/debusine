@@ -235,11 +235,11 @@ The ``task_data`` associated to this task can contain the following keys:
     are tested, and source/binary artifact IDs are one of the reverse
     dependency whose autopkgtests will be executed.
 
-* ``architecture`` (required): the Debian architecture that will be used
-  in the chroot or VM where tests are going to be run.  The packages
-  submitted in ``input:binary_artifacts_ids`` usually have a matching
-  architecture (but need not in the case of cross-architecture package
-  testing, eg. testing i386 packages in an amd64 system).
+* ``host_architecture`` (required): the Debian architecture that will be
+  used in the chroot or VM where tests are going to be run.  The
+  packages submitted in ``input:binary_artifacts_ids`` usually have a
+  matching architecture (but need not in the case of cross-architecture
+  package testing, eg. testing i386 packages in an amd64 system).
 
 * ``environment_id`` (required): Artifact ID of the
   ``debian:system-tarball`` or ``debian:system-image`` (as appropriate

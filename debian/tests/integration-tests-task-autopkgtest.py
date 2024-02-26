@@ -77,7 +77,7 @@ class IntegrationTaskAutopkgtestTests(
                 "source_artifact_id": source_artifact_id,
                 "binary_artifacts_ids": [upload_artifact_id],
             },
-            "architecture": self.architecture,
+            "host_architecture": self.architecture,
             "environment_id": self.environment_id,
             "backend": "unshare",
         }

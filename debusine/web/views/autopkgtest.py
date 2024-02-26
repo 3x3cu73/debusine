@@ -52,7 +52,7 @@ class AutopkgtestView(WorkRequestPlugin):
         request_data = {
             "source_name": None,
             "source_version": None,
-            "architecture": task_data["architecture"],
+            "host_architecture": task_data["host_architecture"],
             "vendor": None,
             "codename": None,
             "backend": task_data.get("backend", "auto"),
@@ -104,7 +104,7 @@ class AutopkgtestView(WorkRequestPlugin):
         request_data["task_description"] = (
             f"{request_data['source_name'] or 'UNKNOWN'}_"
             f"{request_data['source_version'] or 'UNKNOWN'}_"
-            f"{request_data['architecture']}"
+            f"{request_data['host_architecture']}"
         )
         if request_data["vendor"] and request_data["codename"]:
             request_data[

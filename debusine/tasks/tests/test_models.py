@@ -127,7 +127,7 @@ class AutopkgtestDataTests(TestCase):
                 "source_artifact_id": 1,
                 "binary_artifacts_ids": [1, 2],
             },
-            "architecture": "amd64",
+            "host_architecture": "amd64",
             "environment_id": 1,
         }
 

@@ -19,7 +19,7 @@
         {% for context_artifact in request_data.context_artifacts %}
             {% include "web/_summary_artifact.html" with description="Context artifact" artifact=context_artifact only %}
         {% endfor %}
-        <li>Architecture: {{ request_data.architecture }}</li>
+        <li>Host architecture: {{ request_data.host_architecture }}</li>
         {% if request_data.vendor and request_data.codename %}
             <li>Distribution: {{ request_data.distribution }}</li>
         {% endif %}
