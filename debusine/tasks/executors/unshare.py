@@ -168,6 +168,27 @@ class UnshareInstance(InstanceInterface):
                 ],
                 stdin=image,
             )
+        # Copy the system resolv.conf into the instance, overriding any
+        # systemd-resolved symlink
+        self._run_unshare_command(
+            [
+                "--setuid=0",
+                "--setgid=0",
+                "rm",
+                "--force",
+                str(self._root / "etc" / "resolv.conf"),
+            ]
+        )
+        self._run_unshare_command(
+            [
+                "--setuid=0",
+                "--setgid=0",
+                "cp",
+                "--dereference",
+                "/etc/resolv.conf",
+                str(self._root / "etc" / "resolv.conf"),
+            ]
+        )
 
     def stop(self) -> None:
         """Stop the instance: delete the directory."""
