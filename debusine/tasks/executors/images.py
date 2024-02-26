@@ -9,7 +9,9 @@
 
 """Image handling for executor backends."""
 
+import json
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -30,6 +32,7 @@ class ImageCache:
 
     image_cache_path: Path = Path.home() / "system-images"
     image_category: str
+    image_variant: Optional[str] = None
 
     def __init__(self, debusine_api: Debusine, image_category: str):
         """
@@ -109,7 +112,7 @@ class ImageCache:
         filename = artifact.data["filename"]
 
         # Protect our image-cache directory structure
-        if filename.startswith(".") or filename == "variants":
+        if filename.startswith(".") or filename in ("usage.json", "variants"):
             raise ValueError("Image has an invalid filename")
 
         path = self.cache_artifact_image_path(artifact.id, filename)
@@ -119,5 +122,38 @@ class ImageCache:
                 if not path.exists():
                     self._download_image_artifact(artifact.id, filename, path)
                 self.process_downloaded_image(artifact)
-        # TODO: Implement use-tracking and cleanup.
+            self.record_image_use(artifact)
         return path
+
+    def record_image_use(self, artifact: ArtifactResponse) -> None:
+        """
+        Record the use of an image.
+
+        Executed while the image lock is held.
+        """
+        record_file = self.cache_artifact_image_path(artifact.id, "usage.json")
+        if record_file.exists():
+            with record_file.open("r") as f:
+                record = json.load(f)
+        else:
+            record = {
+                "version": 1,
+                "variants": [],
+                "usage": [],
+            }
+
+        if self.image_variant:
+            variants = set(record["variants"])
+            variants.add(self.image_variant)
+            record["variants"] = sorted(variants)
+
+        record["usage"] = record["usage"][-9:]
+        record["usage"].append(
+            {
+                "filename": artifact.data["filename"],
+                "variant": self.image_variant,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        with record_file.open("w") as f:
+            json.dump(record, f)

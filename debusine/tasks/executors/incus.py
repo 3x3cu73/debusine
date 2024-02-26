@@ -98,6 +98,8 @@ class IncusImageCache(ImageCache):
     subclassed for LXC and VM details.
     """
 
+    image_variant = "incus"
+
     def image_in_cache(self, artifact: ArtifactResponse) -> bool:
         """Return whether or not artifact is available in the local cache."""
         try:

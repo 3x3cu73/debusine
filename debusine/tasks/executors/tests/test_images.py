@@ -9,6 +9,8 @@
 
 """Unit tests for the ImageCache class."""
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
@@ -178,3 +180,71 @@ class ImageCacheTests(ImageCacheMetadataTests):
         )
 
         self.assertTrue(destination.exists())
+
+    @patch("debusine.tasks.executors.images.datetime")
+    def test_record_image_use(self, datetime_mock):
+        """Test that record_image_use writes a usage log."""
+        (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
+        record_path = dir_ / "usage.json"
+        datetime_mock.now.return_value = datetime(
+            2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc
+        )
+
+        self.image_cache.record_image_use(self.artifact)
+
+        self.assertTrue(record_path.exists())
+        with record_path.open("r") as f:
+            record = json.load(f)
+        self.assertEqual(
+            record,
+            {
+                "version": 1,
+                "variants": [],
+                "usage": [
+                    {
+                        "filename": "system.tar.xz",
+                        "timestamp": "2024-01-01T00:00:00+00:00",
+                        "variant": None,
+                    }
+                ],
+            },
+        )
+
+    @patch("debusine.tasks.executors.images.datetime")
+    def test_record_image_use_appends(self, datetime_mock):
+        """Test that record_image_use updates an existing usage log."""
+        (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
+        record_path = dir_ / "usage.json"
+        existing = {
+            "version": 1,
+            "variants": [],
+            "usage": [
+                {
+                    "filename": "system.tar.xz",
+                    "timestamp": "2024-01-01T00:00:00+00:00",
+                    "variant": None,
+                }
+            ]
+            * 10,
+        }
+        with record_path.open("w") as f:
+            record = json.dump(existing, f)
+
+        datetime_mock.now.return_value = datetime(
+            2024, 1, 2, 0, 0, 0, 0, tzinfo=timezone.utc
+        )
+
+        self.image_cache.record_image_use(self.artifact)
+
+        with record_path.open("r") as f:
+            record = json.load(f)
+
+        self.assertEqual(len(record["usage"]), 10)
+        self.assertEqual(
+            record["usage"][-1],
+            {
+                "filename": "system.tar.xz",
+                "timestamp": "2024-01-02T00:00:00+00:00",
+                "variant": None,
+            },
+        )
