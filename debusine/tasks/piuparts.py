@@ -13,6 +13,8 @@ Task to test Debian binary packages using piuparts.
 This task follows the specification laid out here:
 https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-task
 """
+import tarfile
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Optional
 
@@ -148,24 +150,51 @@ class Piuparts(
         #     error: Item "None" of "Path | None" has no \
         #     attribute "stem" [union-attr]
 
-        if not base_tgz_response.data["with_dev"]:
+        # Is the base_tgz set up for systemd-resolved?
+        resolvconf_symlink = False
+        with tarfile.open(self._base_tar) as tar:
+            for name in (
+                "etc/resolv.conf",
+                "/etc/resolv.conf",
+                "./etc/resolv.conf",
+            ):
+                try:
+                    if tar.getmember(name).issym():  # pragma: no cover
+                        resolvconf_symlink = True
+                        break
+                except KeyError:
+                    continue
+
+        if not base_tgz_response.data["with_dev"] and not resolvconf_symlink:
             # No processing needs to be done, the image can stay as
             # .tar.xz (or the format retrieved)
             return
 
-        # /dev/* will be removed from the image. Will create a .tar
-        # file, and point self._base_tar to the new file.
+        # /dev/* and/or /etc/resolv.conf will be removed from the image.
+        # Will create a .tar file, and point self._base_tar to the new file.
+
         processed_tar_name = self._base_tar.stem.rsplit(".", 1)[0] + ".tar"
         processed_tar = self._base_tar.with_name(processed_tar_name)
+
+        cmd = ["mmtarfilter"]
+        if base_tgz_response.data["with_dev"]:
+            cmd.append("--path-exclude=/dev/*")
+        if resolvconf_symlink:
+            cmd.append("--path-exclude=/etc/resolv.conf")
 
         with self._base_tar.open("rb") as input_image, processed_tar.open(
             "wb"
         ) as output_image:
             self.executor_instance.run(
-                ["mmtarfilter", "--path-exclude=/dev/*"],
-                stdin=input_image,
-                stdout=output_image,
+                cmd, stdin=input_image, stdout=output_image
             )
+
+        if resolvconf_symlink:
+            with tarfile.open(processed_tar, "a") as tar:
+                tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
+                tarinfo.mode = 0o644
+                tarinfo.size = 0
+                tar.addfile(tarinfo, BytesIO(b""))
 
         # Delete not used image
         self._base_tar.unlink()

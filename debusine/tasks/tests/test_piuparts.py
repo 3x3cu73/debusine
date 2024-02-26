@@ -9,6 +9,9 @@
 
 """Unit tests for the piuparts task support on the worker."""
 import datetime
+import lzma
+import tarfile
+from io import BytesIO
 from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
@@ -90,6 +93,7 @@ class PiupartsTaskTests(
         self,
         *,
         with_dev: bool,
+        with_resolvconf_symlink: bool = False,
         codename: str = "bookworm",
         filename: str = "system.tar.xz",
     ) -> MagicMock:
@@ -98,7 +102,18 @@ class PiupartsTaskTests(
         mocked = patcher.start()
 
         def _create_basetgz_file(artifact_id: int, destination: Path):
-            (destination / "system.tar.xz").write_bytes(b"A .tar.xz file")
+            with tarfile.open(destination / filename, "w:xz") as tar:
+                tarinfo = tarfile.TarInfo(name="./foo")
+                tarinfo.size = 12
+                tar.addfile(tarinfo, BytesIO(b"A tar member"))
+                if with_resolvconf_symlink:
+                    tarinfo = tarfile.TarInfo(name="./etc")
+                    tarinfo.type = tarfile.DIRTYPE
+                    tar.addfile(tarinfo)
+                    tarinfo = tarfile.TarInfo(name="./etc/resolv.conf")
+                    tarinfo.type = tarfile.SYMTYPE
+                    tarinfo.linkname = "../run/systemd/resolve/stub-resolv.conf"
+                    tar.addfile(tarinfo)
 
             data = {
                 "with_dev": with_dev,
@@ -251,7 +266,10 @@ class PiupartsTaskTests(
 
         self.assertEqual(
             self.task.executor_instance.run.call_args[0][0],
-            ["mmtarfilter", "--path-exclude=/dev/*"],
+            [
+                "mmtarfilter",
+                "--path-exclude=/dev/*",
+            ],
         )
 
         reading_from_file = self.task.executor_instance.run.call_args[1][
@@ -272,6 +290,46 @@ class PiupartsTaskTests(
         self.assertEqual(
             list(destination_dir.iterdir()), [destination_dir / "system.tar"]
         )
+
+    def test_prepare_base_tgz_download_base_tgz_resolveconf(self):
+        r"""_prepare_base_tgz download the artifact and install resolv.conf."""
+        # Use mock's side effect to set self.task.executor_instance
+        self.patch_prepare_executor_instance()
+        self.task._prepare_executor_instance()
+
+        download_directory = self.create_temporary_directory()
+        destination_dir = download_directory / "base_tar"
+
+        fetch_artifact_mocked = self.patch_fetch_artifact_for_basetgz(
+            with_dev=False, with_resolvconf_symlink=True
+        )
+
+        def fake_mmtarfilter(args, stdin, stdout):  # noqa: U100
+            """Fake for run() that decompresses the tar."""
+            stdout.write(lzma.decompress(stdin.read()))
+
+        self.task.executor_instance.run.side_effect = fake_mmtarfilter
+
+        self.task._prepare_base_tgz(download_directory)
+
+        fetch_artifact_mocked.assert_called_with(
+            self.task.data.base_tgz_id, destination_dir
+        )
+
+        self.assertEqual(
+            self.task.executor_instance.run.call_args[0][0],
+            [
+                "mmtarfilter",
+                "--path-exclude=/etc/resolv.conf",
+            ],
+        )
+
+        # Downloaded system.tar.xz, then processed it and renamed to system.tar
+        system_tar = destination_dir / "system.tar"
+        self.assertEqual(self.task._base_tar, system_tar)
+
+        with tarfile.open(system_tar, "r") as tar:
+            self.assertTrue(tar.getmember("./etc/resolv.conf").isreg())
 
     def test_execute(self):
         """Test full (mocked) execution."""
