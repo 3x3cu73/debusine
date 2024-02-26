@@ -37,10 +37,7 @@ class BackendType(str, Enum):
     AUTO = "auto"
     UNSHARE = "unshare"
     SCHROOT = "schroot"
-    INCUS = "incus"
-    LXC = "lxc"
-    QEMU = "qemu"
-    PODMAN = "podman"
+    INCUS = "incus"  # FIXME: Only used in tests
 
     def __str__(self):
         """Use enum value as string representation."""

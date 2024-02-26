@@ -247,17 +247,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
   ``auto`` where the task is free to use the most suitable backend. Other
-  valid options are ``schroot``, ``lxc``, ``qemu``, ``podman``,
-  ``unshare``.
-
-.. note::
-
-   We are not supporting all backends as there's a cost in supporting
-   the required infrastructure setup to make use of all the backends. For
-   schroot, we already have that due to the sbuild task. For ``podman``,
-   ``unshare``, and ``qemu`` we can do all the setup without root
-   rights. For ``lxc`` it's the reference used by Debian and we want to
-   support it too.
+  valid options are ``unshare``.
 
 * ``include_tests`` (optional): a list of the tests that will be executed.
   If not provided (or empty), defaults to all tests being executed. Translates into

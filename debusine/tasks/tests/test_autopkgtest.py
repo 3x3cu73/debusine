@@ -245,7 +245,7 @@ class AutopkgtestTests(
 
     def test_configure_backend_choices(self):
         """Field "backend" accept correct values."""
-        for backend in ["auto", "schroot", "lxc", "qemu", "podman", "unshare"]:
+        for backend in ["auto", "unshare"]:
             self.configure_task(override={"backend": backend})
 
     def test_configure_backend_invalid_choice(self):
