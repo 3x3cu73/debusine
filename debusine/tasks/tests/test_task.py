@@ -755,14 +755,16 @@ class RunCommandTaskTests(
                 out_file=out_file,
             )
 
-    def test_execute_configure_for_success_logs(self):
+    def test_execute_configure_for_execution_logs(self):
         """_execute(): if configure_for_execution() raise an exc: log it."""
         msg = "There is some exception"
 
         exc = Exception(msg)
 
-        self.patch_fetch_input()
-        configure_for_execution_mocked = self.patch_configure_for_execution()
+        self.patch_task("fetch_input")
+        configure_for_execution_mocked = self.patch_task(
+            "configure_for_execution"
+        )
         configure_for_execution_mocked.side_effect = exc
 
         self.assertFalse(self.task._execute())
@@ -779,18 +781,61 @@ class RunCommandTaskTests(
             traceback_str = "".join(traceback.format_exception(exc))
             self.assertIn(traceback_str, log)
 
-    def patch_fetch_input(self) -> MagicMock:
-        """Patch self.task.fetch_input, return its mock."""
-        patcher = mock.patch.object(self.task, "fetch_input", autospec=True)
-        mocked = patcher.start()
-        self.addCleanup(patcher.stop)
-        return mocked
+    def test_execute_cmdline_logs(self):
+        """_execute(): if _cmdline() raise an exc: log it."""
+        msg = "There is some exception"
 
-    def patch_configure_for_execution(self) -> MagicMock:
-        """Patch self.task.configure_for_execution, return its mock."""
-        patcher = mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        )
+        exc = Exception(msg)
+
+        self.patch_task("fetch_input")
+        self.patch_task("configure_for_execution")
+        self.patch_task("_cmdline").side_effect = exc
+
+        self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name) / "execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        if sys.version_info >= (3, 10):  # pragma: no cover
+            # traceback.format_exception(exc) works on Python => 3.10
+            traceback_str = "".join(traceback.format_exception(exc))
+            self.assertIn(traceback_str, log)
+
+    def test_execute_check_directory_for_consistency_errors_logs(self):
+        """_execute(): if check_directory_for_consistency_errors() fails."""
+        msg = "There is some exception"
+
+        exc = Exception(msg)
+
+        self.patch_task("fetch_input")
+        self.patch_task("configure_for_execution")
+        self.patch_task("_cmdline")
+        self.patch_task("run_cmd")
+        self.patch_task("run_cmd_succeeded")
+        self.patch_task(
+            "check_directory_for_consistency_errors"
+        ).side_effect = exc
+
+        self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name)
+            / "post_execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        if sys.version_info >= (3, 10):  # pragma: no cover
+            # traceback.format_exception(exc) works on Python => 3.10
+            traceback_str = "".join(traceback.format_exception(exc))
+            self.assertIn(traceback_str, log)
+
+    def patch_task(self, method: str) -> MagicMock:
+        """Patch self.task.{method}, return its mock."""
+        patcher = mock.patch.object(self.task, method, autospec=True)
         mocked = patcher.start()
         self.addCleanup(patcher.stop)
         return mocked
@@ -799,9 +844,9 @@ class RunCommandTaskTests(
         """_execute(): self.executor is not None: call directory_push()."""
         self.task.executor_instance = MagicMock(spec=InstanceInterface)
 
-        fetch_input_mocked = self.patch_fetch_input()
+        fetch_input_mocked = self.patch_task("fetch_input")
         fetch_input_mocked.return_value = True
-        self.patch_configure_for_execution()
+        self.patch_task("configure_for_execution")
 
         with mock.patch.object(
             self.task, "_cmdline", autospec=True, return_value=["ls"]

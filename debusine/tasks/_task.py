@@ -660,52 +660,48 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
                 if not self.configure_for_execution(download_directory):
                     return False
             except Exception as exc:
-                exc_type = type(exc).__name__
-                exc_traceback = traceback.format_exc()
+                self._log_exception(exc, stage="configure_for_execution")
+                return False
 
-                log_message = [
-                    f"Exception type: {exc_type}",
-                    f"Message: {exc}",
-                    "",
-                    exc_traceback,
-                ]
+            try:
+                if self.executor_instance:
+                    self.executor_instance.directory_push(
+                        download_directory, download_directory
+                    )
 
-                self.append_to_log_file(
-                    "configure_for_execution.log", log_message
+                cmd = self._cmdline()
+                self.logger.info("Executing: %s", " ".join(cmd))
+
+                returncode = self.run_cmd(
+                    cmd,
+                    execute_directory,
+                    run_as_root=self._cmdline_as_root(),
+                    capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
                 )
+
+                if not self.run_cmd_succeeded(returncode):
+                    return False
+            except Exception as exc:
+                self._log_exception(exc, stage="execution")
                 return False
 
-            if self.executor_instance:
-                self.executor_instance.directory_push(
-                    download_directory, download_directory
+            try:
+                if errors := self.check_directory_for_consistency_errors(
+                    execute_directory
+                ):
+                    self.append_to_log_file("consistency.log", sorted(errors))
+                    return False
+
+                execution_succeeded = self.task_succeeded(
+                    returncode, execute_directory
                 )
 
-            cmd = self._cmdline()
-            self.logger.info("Executing: %s", " ".join(cmd))
-
-            returncode = self.run_cmd(
-                cmd,
-                execute_directory,
-                run_as_root=self._cmdline_as_root(),
-                capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
-            )
-
-            if not self.run_cmd_succeeded(returncode):
+                self.upload_artifacts(
+                    execute_directory, execution_success=execution_succeeded
+                )
+            except Exception as exc:
+                self._log_exception(exc, stage="post_execution")
                 return False
-
-            if errors := self.check_directory_for_consistency_errors(
-                execute_directory
-            ):
-                self.append_to_log_file("consistency.log", sorted(errors))
-                return False
-
-            execution_succeeded = self.task_succeeded(
-                returncode, execute_directory
-            )
-
-            self.upload_artifacts(
-                execute_directory, execution_success=execution_succeeded
-            )
 
             return execution_succeeded
 
@@ -1018,3 +1014,17 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
             os.killpg(process_group, signal)
         except ProcessLookupError:
             pass
+
+    def _log_exception(self, exc: Exception, stage: str):
+        """Log an unexpected exception into the task log for stage."""
+        exc_type = type(exc).__name__
+        exc_traceback = traceback.format_exc()
+
+        log_message = [
+            f"Exception type: {exc_type}",
+            f"Message: {exc}",
+            "",
+            exc_traceback,
+        ]
+
+        self.append_to_log_file(f"{stage}.log", log_message)
