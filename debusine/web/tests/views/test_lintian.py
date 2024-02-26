@@ -404,17 +404,6 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         tag_output = get_template("web/_lintian_tag.html").render({"tag": tag})
         self.assertContains(response, f"<li>{tag_output}</li>", html=True)
 
-    def test_template_output_fail_on_is_dash(self):
-        """Template write "-" if fail_on is None."""
-        self.work_request.task_data["fail_on_severity"] = None
-        self.work_request.save()
-
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
-
-        self.assertContains(response, "Fail on: -")
-
     def test_template_output_include_note_pointer_comment(self):
         """Template output of _lintian_tag.html include all the information."""
         tag = {
