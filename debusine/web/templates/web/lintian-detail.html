@@ -8,7 +8,7 @@
     </p>
     <ul>
         <li>Result: {% include "web/_work_request-result.html" %}</li>
-        <li>Fail on: {{ fail_on_severity|default:"-" }}</li>
+        <li>Fail on: {{ fail_on_severity }}</li>
         {% if lintian_txt_path %}
             <li><a href="{{ lintian_txt_path }}">Lintian output</a></li>
         {% endif %}
