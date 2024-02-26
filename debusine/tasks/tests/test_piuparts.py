@@ -185,11 +185,10 @@ class PiupartsTaskTests(
                 self.task.configure_for_execution(download_directory)
             )
 
+        self.task.executor_instance.mkdir.assert_called_once_with(
+            Path(self.task._piuparts_tmpdir), parents=True
+        )
         run_called_with = [
-            call(
-                ["mkdir", "--parents", self.task._piuparts_tmpdir],
-                run_as_root=True,
-            ),
             call(["apt-get", "update"], run_as_root=True, check=True),
             call(
                 ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],

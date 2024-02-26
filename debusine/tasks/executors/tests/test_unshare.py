@@ -12,7 +12,7 @@ import shlex
 import stat
 from pathlib import Path, PurePath
 from shutil import rmtree
-from subprocess import CompletedProcess
+from subprocess import PIPE
 from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
@@ -21,11 +21,10 @@ from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
-    InstanceNotRunning,
-    InstanceRunning,
     executor,
 )
 from debusine.tasks.executors.unshare import (
+    InstanceNotRunning,
     UnshareExecutor,
     UnshareInstance,
 )
@@ -121,9 +120,9 @@ class UnshareExecutorTests(
         self.assertEqual(unshare_instance._image, self.executor._local_path)
 
     def test_create_raise_runtime_error(self):
-        """Test create() raise InstanceNotRunning: _local_path is None."""
+        """Test create() raise ImageNotDownloadedError: _local_path is None."""
         msg_starts_with = r"^UnshareExecutor\.download_image\(\) should have"
-        with self.assertRaisesRegex(InstanceNotRunning, msg_starts_with):
+        with self.assertRaisesRegex(ImageNotDownloadedError, msg_starts_with):
             self.executor.create()
 
 
@@ -193,15 +192,6 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
 
         run_unshare_command_mocked.assert_has_calls(expected_calls)
 
-    def test_start_raise_instance_running(self):
-        """start() is called but was already started: raise InstanceRunning."""
-        self.instance._extracted = self.create_temporary_directory()
-
-        with self.assertRaisesRegex(
-            InstanceRunning, "^Cannot start a started instance$"
-        ):
-            self.instance.start()
-
     def test_stop(self):
         """stop() delete the contents using unshare."""
         self.instance.start()
@@ -218,112 +208,17 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         self.assertIsNone(self.instance._extracted)
         self.assertFalse(extracted.exists())
 
-    def test_stop_raise_instance_not_running(self):
-        """stop() raise InstanceNotRunning: instance not running."""
-        msg = r"^stop\(\) cannot stop an stopped instance$"
-        with self.assertRaisesRegex(InstanceNotRunning, msg):
-            self.instance.stop()
-
-    def test_reboot(self):
-        """reboot() is noop for a running instance."""
+    def test_restart(self):
+        """restart() is noop for a running instance."""
         self.instance.start()
-        self.instance.reboot()
+        self.instance.restart()
 
-    def test_reboot_instance_not_running(self):
-        """reboot() fails if the instance isn't running."""
-        msg = r"^UnshareInstance\.start\(\) must be called before rebooting$"
-        with self.assertRaisesRegex(InstanceNotRunning, msg):
-            self.instance.reboot()
-
-    def test_mkdir_exists(self):
-        """_mkdir() raise FileExistsError."""
-        self.instance.start()
-
-        target = PurePath("/some/directory")
-
-        (self.instance._root / target.relative_to("/")).mkdir(parents=True)
-
-        msg = rf'^Cannot create directory: "{target}" already exists$'
-        self.assertRaisesRegex(
-            FileExistsError, msg, self.instance._mkdir, target
-        )
-
-    def test_mkdir(self):
-        """_mkdir() use run() as expected."""
+    def test_do_file_push(self):
+        """do_file_push() call _run_unshare_command."""
         self.instance.start()
 
         uid = 0
         gid = 101
-
-        target = PurePath("/etc/dir1/dir2/dir3/dir4")
-
-        # the first directory that exist is /etc/dir1
-        # It will do:
-        # mkdir --parents /etc/dir1/dir2/dir3
-        # chown -R uid:gid /etc/dir1/dir2 with "uid:gid" of "/etc/dir1"
-
-        inner_uid_gid_side_effects = [
-            FileNotFoundError,  # /etc/dir1/dir2/dir3
-            FileNotFoundError,  # /etc/dir1/dir2
-            (uid, gid),  # /etc/dir1
-        ]
-
-        with mock.patch.object(
-            self.instance,
-            "_inner_uid_gid",
-            side_effect=inner_uid_gid_side_effects,
-        ) as inner_uid_gid_mocked:
-            with mock.patch.object(self.instance, "run") as run_mocked:
-                self.instance._mkdir(target)
-
-        run_expected_calls = [
-            call(["mkdir", "--parents", str(target)], run_as_root=True),
-            # /etc/dir1 is the first new subdirectory (based on the result
-            # of the mocked calls _inner_uid_gid().
-            call(
-                [
-                    "chown",
-                    "-R",
-                    f"{uid}:{gid}",
-                    f"{self.instance._root}/etc/dir1",
-                ],
-                run_as_root=True,
-            ),
-        ]
-        run_mocked.assert_has_calls(run_expected_calls)
-
-        inner_uid_gid_expected_calls = [
-            call(Path(f"{self.instance._root}/etc/dir1/dir2/dir3")),
-            call(Path(f"{self.instance._root}/etc/dir1/dir2")),
-            call(Path(f"{self.instance._root}/etc/dir1")),
-        ]
-        inner_uid_gid_mocked.assert_has_calls(inner_uid_gid_expected_calls)
-
-    def test_inner_uid_gid_raise_file_not_found_error(self):
-        """_inner_uid_gid() raise FileNotFoundError: run_unshare returned 1."""
-        self.instance.start()
-        target = PurePath("/etc/some-file")
-
-        self.run_unshare_command_mocked.return_value = CompletedProcess(
-            args=[], returncode=1
-        )
-
-        msg = fr'^File "{target}" does not exist in unshare chroot$'
-        self.assertRaisesRegex(
-            FileNotFoundError, msg, self.instance._inner_uid_gid, target
-        )
-
-    def test_file_push(self):
-        """file_push() call _run_unshare_command."""
-        self.instance.start()
-
-        uid = 0
-        gid = 101
-
-        self.run_unshare_command_mocked.side_effect = [
-            CompletedProcess(args=[], stdout=f"{uid}:{gid}", returncode=0),
-            CompletedProcess(args=[], returncode=0),
-        ]
 
         target = PurePath("/tmp/some_file.txt")
 
@@ -335,14 +230,14 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         source = MagicMock(spec=Path)
         source_open_context = source.open("rb").__enter__.return_value
 
-        self.instance.file_push(source, target)
+        self.instance.do_file_push(source, target, uid, gid, mode=0o644)
 
         expected_args = [
             f"--setuid={uid}",
             f"--setgid={gid}",
             "sh",
             "-c",
-            f"cat > {inner_file}",
+            f"cat > {inner_file} && chmod 644 {inner_file}",
         ]
 
         self.run_unshare_command_mocked.assert_called_with(
@@ -371,63 +266,11 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
             check=True,
         )
 
-    def test_directory_push(self):
-        """directory_push create the directories and copies the files."""
-        self.instance.start()
-
-        source_directory = self.create_temporary_directory()
-        (sub_directory := source_directory / "sub-directory").mkdir()
-        (sub_directory / "sub-sub-directory").mkdir()
-
-        (file1 := source_directory / "file1.txt").touch()
-        (file2 := sub_directory / "file2.txt").touch()
-
-        target = PurePath("/somewhere")
-
-        with mock.patch.object(
-            self.instance, "_mkdir", autospec=True
-        ) as mkdir_mocked, mock.patch.object(
-            self.instance, "file_push", autospec=True
-        ) as file_push_mocked:
-            self.instance.directory_push(source_directory, target)
-
-            file_push_mocked.assert_has_calls(
-                [
-                    call(
-                        file1,
-                        PurePath("/somewhere/file1.txt"),
-                    ),
-                    call(
-                        file2,
-                        PurePath("/somewhere/sub-directory/file2.txt"),
-                    ),
-                ]
-            )
-
-        mkdir_mocked.assert_has_calls(
-            [
-                call(PurePath("/somewhere")),
-                call(PurePath("/somewhere/sub-directory")),
-                call(PurePath("/somewhere/sub-directory/sub-sub-directory")),
-            ]
-        )
-        file_push_mocked.assert_has_calls(
-            [
-                call(
-                    Path(source_directory / "file1.txt"),
-                    PurePath("/somewhere/file1.txt"),
-                ),
-                call(
-                    Path(source_directory / "sub-directory/file2.txt"),
-                    PurePath("/somewhere/sub-directory/file2.txt"),
-                ),
-            ]
-        )
-
-    def test_run(self):
+    def test_run_as_non_root(self):
         """run(): call _run_unshare_command and return its return value."""
         self.instance.start()
         cmd = ["lintian", "--info"]
+        self.instance._uid_map["_debusine"] = 42
         actual = self.instance.run(cmd)
         root = shlex.quote(str(self.instance._root))
         self.run_unshare_command_mocked.assert_has_calls(
@@ -443,11 +286,26 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                         "sh",
                         "-c",
                         f"mount --rbind /dev {root}/dev && "
-                        f"exec /usr/sbin/chroot {root} sh -c "
-                        "'id _debusine || /usr/sbin/useradd _debusine'",
+                        f"exec /usr/sbin/chroot {root} "
+                        f"/usr/sbin/runuser -u _debusine -- {' '.join(cmd)}",
                     ],
+                    stderr=PIPE,
+                    stdout=PIPE,
                     text=None,
                 ),
+            ],
+        )
+
+        self.assertEqual(actual, self.run_unshare_command_mocked.return_value)
+
+    def test_run_as_root(self):
+        """run(): call _run_unshare_command as root and return."""
+        self.instance.start()
+        cmd = ["lintian", "--info"]
+        actual = self.instance.run(cmd, run_as_root=True)
+        root = shlex.quote(str(self.instance._root))
+        self.run_unshare_command_mocked.assert_has_calls(
+            [
                 call(
                     [
                         "--setuid=0",
@@ -460,8 +318,10 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                         "-c",
                         f"mount --rbind /dev {root}/dev && "
                         f"exec /usr/sbin/chroot {root} "
-                        f"/usr/sbin/runuser -u _debusine -- {' '.join(cmd)}",
+                        f"{' '.join(cmd)}",
                     ],
+                    stderr=PIPE,
+                    stdout=PIPE,
                     text=None,
                 ),
             ],

@@ -242,6 +242,17 @@ public API to interact with artifacts. They are passed a dedicated token
 that has the proper permissions to retrieve the required artifacts and to
 upload the generated artifacts.
 
+Executor Backends
+~~~~~~~~~~~~~~~~~
+
+Debusine supports multiple different virtualisation backends to execute
+tasks. From lightweight containers (e.g. ``unshare``) to VMs (e.g.
+``incus-vm``).
+
+When tasks are executed in an executor backend, one of the task inputs
+is an environment, an artifact containing a system image that the task
+is executed in.
+
 .. _explanation-work-requests:
 
 Work Requests

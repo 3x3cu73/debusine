@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """The unshare executor backend."""
-import os
 import shlex
 import shutil
 import subprocess
@@ -25,7 +24,6 @@ from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
     InstanceInterface,
     InstanceNotRunning,
-    InstanceRunning,
 )
 from debusine.tasks.executors.images import ImageCache
 
@@ -82,7 +80,7 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         Returns a new, stopped UnshareInstance.
         """
         if self._local_path is None:
-            raise InstanceNotRunning(
+            raise ImageNotDownloadedError(
                 "UnshareExecutor.download_image() should have "
                 "been called and set self._local_path"
             )
@@ -127,11 +125,12 @@ class UnshareInstance(InstanceInterface):
             )
         return self._extracted / "root"
 
-    def start(self) -> None:
-        """Start the instance, making it ready to run commands."""
-        if self._extracted is not None:
-            raise InstanceRunning("Cannot start a started instance")
+    def is_started(self) -> bool:
+        """Determine if the instance is started."""
+        return self._extracted is not None
 
+    def do_start(self) -> None:
+        """Start the instance, making it ready to run commands."""
         # extracted directory is deleted by UnshareInstance.stop()
         self._extracted = Path(
             tempfile.mkdtemp(prefix="debusine-executor-unshare-")
@@ -190,11 +189,9 @@ class UnshareInstance(InstanceInterface):
             ]
         )
 
-    def stop(self) -> None:
+    def do_stop(self) -> None:
         """Stop the instance: delete the directory."""
-        if self._extracted is None:
-            raise InstanceNotRunning("stop() cannot stop an stopped instance")
-
+        assert self._extracted is not None
         self._run_unshare_command(
             ["--map-root-user", "rm", "-rf", str(self._root)]
         )
@@ -202,53 +199,47 @@ class UnshareInstance(InstanceInterface):
 
         self._extracted = None
 
-    def _inner_uid_gid(self, target: PurePath) -> tuple[int, int]:
-        """Return the uid and gid of the file or directory."""
-        completed = self._run_unshare_command(
-            ["stat", "--format=%u:%g", str(self._root / target)],
-            text=True,
-        )
+    def do_restart(self) -> None:
+        """Restart the environment (noop for unshare)."""
+        pass
 
-        if completed.returncode != 0:
-            raise FileNotFoundError(
-                f'File "{target}" does not exist in unshare chroot'
-            )
+    def do_file_push(
+        self, source: Path, target: PurePath, uid: int, gid: int, mode: int
+    ) -> None:
+        """
+        Copy a file into the environment.
 
-        uid, gid = completed.stdout.strip("\n").split(":")
-        return int(uid), int(gid)
+        source is a regular file.
+        target is the target file-name within an existing directory in the
+        instance.
 
-    def reboot(self) -> None:
-        """Reboot the environment (noop for unshare)."""
-        if self._extracted is None:
-            raise InstanceNotRunning(
-                "UnshareInstance.start() must be called before rebooting"
-            )
-
-    def file_push(self, source: Path, target: PurePath) -> None:
-        """Copy a file into the instance."""
-        target_parent_directory = self._root / target.parent.relative_to("/")
-
-        uid_inner_file, gid_inner_file = self._inner_uid_gid(
-            target_parent_directory
-        )
-
+        Timestamps are not expected to be retained.
+        """
         inner_target = shlex.quote(str(self._root / target.relative_to("/")))
 
         with source.open("rb") as stdin:
             self._run_unshare_command(
                 [
-                    f"--setuid={uid_inner_file}",
-                    f"--setgid={gid_inner_file}",
+                    f"--setuid={uid}",
+                    f"--setgid={gid}",
                     "sh",
                     "-c",
-                    f"cat > {inner_target}",
+                    f"cat > {inner_target} && chmod {mode:o} {inner_target}",
                 ],
                 stdin=stdin,
                 check=True,
             )
 
-    def file_pull(self, source: PurePath, target: Path) -> None:
-        """Copy a file out of the instance."""
+    def do_file_pull(self, source: PurePath, target: Path) -> None:
+        """
+        Copy a file out of the environment.
+
+        source is a regular file.
+        target is the target file-name within an existing directory on the
+        host.
+
+        Timestamps are not expected to be retained.
+        """
         self._run_unshare_command(
             [
                 "--setuid=0",
@@ -262,34 +253,8 @@ class UnshareInstance(InstanceInterface):
             check=True,
         )
 
-    def directory_push(self, source: Path, target: PurePath) -> None:
-        """
-        Copy a directory (recursively) into the environment.
-
-        Only regular files are supported.
-        Timestamps are not expected to be retained.
-        New directories and files are owned by the same owner as their parent
-        directory.
-        """
-        target = self._root / target
-        self._mkdir(target)
-
-        for absolute_path_str, dir_names, file_names in os.walk(source):
-            dir_path = Path(absolute_path_str)
-            target_relative_dir_path = dir_path.relative_to(source)
-
-            for dir_name in dir_names:
-                target_dir = target / target_relative_dir_path / dir_name
-                self._mkdir(target_dir)
-
-            for file_name in file_names:
-                source_file_path = dir_path / file_name
-                target_file_path = target / target_relative_dir_path / file_name
-
-                self.file_push(source_file_path, target_file_path)
-
     @overload
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Literal[True],
@@ -298,7 +263,7 @@ class UnshareInstance(InstanceInterface):
     ) -> CompletedProcess[str]: ...
 
     @overload
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Union[Literal[False], None] = None,
@@ -306,7 +271,7 @@ class UnshareInstance(InstanceInterface):
         **kwargs,
     ) -> CompletedProcess[bytes]: ...
 
-    def run(
+    def do_run(
         self,
         args: list[str],
         text: Union[Literal[False], Literal[True], None] = None,
@@ -319,11 +284,8 @@ class UnshareInstance(InstanceInterface):
         Arguments behave as if passed to `subprocess.run`.
         """
         if not run_as_root:
-            username = "_debusine"
-            self.run(
-                ["sh", "-c", f"id {username} || /usr/sbin/useradd {username}"],
-                run_as_root=True,
-            )
+            username = self.non_root_user
+            self.create_user()
             args = ["/usr/sbin/runuser", "-u", username, "--"] + args
 
         root = shlex.quote(str(self._root))
@@ -348,41 +310,6 @@ class UnshareInstance(InstanceInterface):
                 shell_cmd,
             ],
             **kwargs_with_text,
-        )
-
-    def _mkdir(self, target: PurePath) -> None:
-        """
-        Create directory with its parents.
-
-        Set the UID/GID to the same as the deeper directory.
-
-        E.g. for target = /var/www/html/public if only /var/www exist:
-        - create /var/www/html/public
-        - chown -R uid_of_www:gid_of_www /var/www/html
-
-        If target exists: raise FileExistsError().
-        """
-        inner_target = self._root / target.relative_to("/")
-
-        if inner_target.exists():
-            raise FileExistsError(
-                f'Cannot create directory: "{target}" already exists'
-            )
-
-        # pragma: no cover: because the loop never finishes (always breaks)
-        # For any directory, at least the "/" will exist.
-        for deeper_existing_parent in inner_target.parents:  # pragma: no cover
-            try:
-                uid, gid = self._inner_uid_gid(deeper_existing_parent)
-                break
-            except FileNotFoundError:
-                pass
-
-        self.run(["mkdir", "--parents", str(target)], run_as_root=True)
-        # Set uid:gid on the first new subdirectory
-        self.run(
-            ["chown", "-R", f"{uid}:{gid}", str(deeper_existing_parent)],
-            run_as_root=True,
         )
 
     @overload

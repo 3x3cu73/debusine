@@ -109,9 +109,7 @@ class Piuparts(
             raise AssertionError("self.executor_instance cannot be None")
 
         # Prepare executor_instance to run piuparts
-        self.executor_instance.run(
-            ["mkdir", "--parents", self._piuparts_tmpdir], run_as_root=True
-        )
+        self.executor_instance.mkdir(Path(self._piuparts_tmpdir), parents=True)
 
         self.executor_instance.run(
             ["apt-get", "update"], run_as_root=True, check=True
