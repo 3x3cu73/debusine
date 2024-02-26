@@ -397,6 +397,12 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["testbaseexternaltask:version"] = 1
+        self.assertFalse(self.task.can_run_on(metadata))
+
+    def test_can_run_on_type_mismatch(self):
+        """Ensure can_run_on returns False if the type & internal mismatch."""
+        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
+        metadata["system:worker_type"] = WorkerType.CELERY
         self.assertEqual(self.task.can_run_on(metadata), False)
 
     def setup_upload_work_request_debug_logs(
