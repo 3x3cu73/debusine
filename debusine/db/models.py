@@ -457,6 +457,7 @@ class WorkRequest(models.Model):
     worker = models.ForeignKey(
         Worker,
         null=True,
+        blank=True,
         on_delete=models.CASCADE,
         related_name="assigned_work_requests",
     )
