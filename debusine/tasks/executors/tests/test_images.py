@@ -262,30 +262,41 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
         self.assertEqual(self.image_cache._find_least_used_images(), [])
 
     def test_find_least_used_images_missing_log(self):
-        """Test _find_least_used_images with a an image missing a log."""
+        """Test _find_least_used_images with an image missing a log."""
         self.image_cache.cache_artifact_path(42).mkdir()
         with self.assertLogsContains("No usage log for artifact 42"):
             self.assertEqual(
                 self.image_cache._find_least_used_images(),
-                [(42, sorted(_backends.keys()))],
+                [(42, set(_backends.keys()))],
+            )
+
+    def test_find_least_used_images_invalid_log(self):
+        """Test _find_least_used_images with an unparsable log."""
+        (cache_dir := self.image_cache.cache_artifact_path(42)).mkdir()
+        with (cache_dir / "usage.json").open("w") as f:
+            f.write('{"version": 99}')
+        with self.assertLogsContains("Failed to parse log for artifact 42"):
+            self.assertEqual(
+                self.image_cache._find_least_used_images(),
+                [(42, set(_backends.keys()))],
             )
 
     def write_image_usage_log(
         self,
         artifact_id: int,
         timestamp: Optional[datetime] = None,
-        backends: Optional[list[str]] = None,
+        backends: Optional[set[str]] = None,
     ):
         """Create an image usage log for artifact_id, with timestamp."""
         if timestamp is None:
             timestamp = datetime(2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc)
         if backends is None:
-            backends = []
+            backends = set()
         (dir_ := self.image_cache.cache_artifact_path(artifact_id)).mkdir()
         record_path = dir_ / "usage.json"
         existing = {
             "version": 1,
-            "backends": backends,
+            "backends": list(backends),
             "usage": [
                 {
                     "filename": "system.tar.xz",
@@ -309,10 +320,10 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
         for i in range(CACHE_SIZE):
             self.write_image_usage_log(i)
         self.write_image_usage_log(
-            99, datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=timezone.utc), ["foo"]
+            99, datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=timezone.utc), {"foo"}
         )
         self.assertEqual(
-            self.image_cache._find_least_used_images(), [(99, ["foo"])]
+            self.image_cache._find_least_used_images(), [(99, {"foo"})]
         )
 
     @patch("debusine.tasks.executors.images.rmtree")
@@ -321,7 +332,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
         patcher = patch.object(self.image_cache, "_find_least_used_images")
         _find_least_used_images = patcher.start()
         self.addCleanup(patcher.stop)
-        _find_least_used_images.return_value = [(99, ["foo"])]
+        _find_least_used_images.return_value = [(99, {"foo"})]
         (img_dir := self.image_cache.cache_artifact_path(99)).mkdir()
 
         FooExecutor = MagicMock()
@@ -340,7 +351,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
         patcher = patch.object(self.image_cache, "_find_least_used_images")
         _find_least_used_images = patcher.start()
         self.addCleanup(patcher.stop)
-        _find_least_used_images.return_value = [(99, ["foo"])]
+        _find_least_used_images.return_value = [(99, {"foo"})]
         (img_dir := self.image_cache.cache_artifact_path(99)).mkdir()
 
         FooExecutor = create_autospec(ExecutorInterface)
@@ -358,7 +369,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
         patcher = patch.object(self.image_cache, "_find_least_used_images")
         _find_least_used_images = patcher.start()
         self.addCleanup(patcher.stop)
-        _find_least_used_images.return_value = [(99, ["foo"])]
+        _find_least_used_images.return_value = [(99, {"foo"})]
         self.image_cache.cache_artifact_path(99).mkdir()
 
         FooExecutor = MagicMock()

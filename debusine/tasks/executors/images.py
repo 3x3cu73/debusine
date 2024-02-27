@@ -9,7 +9,6 @@
 
 """Image handling for executor backends."""
 
-import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +20,7 @@ from fasteners import InterProcessLock  # type: ignore
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import _backends
+from debusine.tasks.models import ImageCacheUsageLog, ImageCacheUsageLogEntry
 
 CACHE_SIZE = 10
 USAGE_LOG = "usage.json"
@@ -140,29 +140,23 @@ class ImageCache:
         record_file = self.cache_artifact_image_path(artifact.id, USAGE_LOG)
         if record_file.exists():
             with record_file.open("r") as f:
-                record = json.load(f)
+                record = ImageCacheUsageLog.parse_raw(f.read())
         else:
-            record = {
-                "version": 1,
-                "backends": [],  # All cached backend images
-                "usage": [],  # The usage log
-            }
+            record = ImageCacheUsageLog()
 
         if self.backend:
-            backends = set(record["backends"])
-            backends.add(self.backend)
-            record["backends"] = sorted(backends)
+            record.backends.add(self.backend)
 
-        record["usage"] = record["usage"][-9:]
-        record["usage"].append(
-            {
-                "filename": artifact.data["filename"],
-                "backend": self.backend,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            }
+        record.usage = record.usage[-CACHE_SIZE + 1 :]
+        record.usage.append(
+            ImageCacheUsageLogEntry(
+                filename=artifact.data["filename"],
+                backend=self.backend,
+                timestamp=datetime.now(timezone.utc),
+            )
         )
         with record_file.open("w") as f:
-            json.dump(record, f)
+            f.write(record.json())
 
     def clean_up_old_images(self) -> None:
         """
@@ -190,14 +184,14 @@ class ImageCache:
                         )
                 rmtree(self.cache_artifact_path(artifact_id))
 
-    def _find_least_used_images(self) -> list[tuple[int, list[str]]]:
+    def _find_least_used_images(self) -> list[tuple[int, set[str]]]:
         """
         Find the least recently used images in the cache.
 
         Return a list of (artifact_id, [backends]) tuples.
         """
         last_used: dict[int, datetime] = {}
-        backends: dict[int, list[str]] = {}
+        backends: dict[int, set[str]] = {}
         unknown: list[int] = []
 
         for path in self.image_cache_path.iterdir():
@@ -210,11 +204,17 @@ class ImageCache:
                     log.warning("No usage log for artifact %i", artifact_id)
                     unknown.append(artifact_id)
                     continue
-                with record_file.open("r") as f:
-                    record = json.load(f)
-                timestamp = record["usage"][-1]["timestamp"]
-                last_used[artifact_id] = datetime.fromisoformat(timestamp)
-                backends[artifact_id] = record["backends"]
+                try:
+                    with record_file.open("r") as f:
+                        record = ImageCacheUsageLog.parse_raw(f.read())
+                except Exception:
+                    log.warning(
+                        "Failed to parse log for artifact %i", artifact_id
+                    )
+                    unknown.append(artifact_id)
+                    continue
+                last_used[artifact_id] = record.usage[-1].timestamp
+                backends[artifact_id] = record.backends
 
         most_recently_used = sorted(
             last_used.items(), key=lambda item: item[1], reverse=True
@@ -227,6 +227,6 @@ class ImageCache:
 
         for artifact_id in unknown:
             # Assume the worst
-            least_recently_used.append((artifact_id, list(_backends.keys())))
+            least_recently_used.append((artifact_id, set(_backends.keys())))
 
         return least_recently_used
