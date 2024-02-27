@@ -120,6 +120,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     @staticmethod
     def class_from_category(category: str) -> type["LocalArtifact['Any']"]:
         """Return class sub_local_artifact."""
+        category = LocalArtifact._validate_category(category)
         return LocalArtifact._local_artifacts_category_to_class[category]
 
     def add_local_file(

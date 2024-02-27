@@ -489,7 +489,10 @@ class Cli:
     ):
         data = self._parse_yaml_data(data_yaml)
 
-        artifact_cls = LocalArtifact.class_from_category(artifact_type)
+        try:
+            artifact_cls = LocalArtifact.class_from_category(artifact_type)
+        except ValueError:
+            self._fail(f"Error: invalid artifact category: {artifact_type}")
         local_artifact = artifact_cls(data=data)
 
         if upload_base_directory is not None:

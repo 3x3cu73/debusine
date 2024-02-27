@@ -854,6 +854,17 @@ class CliCreateArtifactTests(BaseCliTests):
             f'("{file_in_dir1}" and "{file_in_dir2}")\n',
         )
 
+    def test_create_artifact_invalid_category(self):
+        """Cli try to create an artifact, data file does not contain a dict."""
+        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
+            "missing:does-not-exist",
+            assert_system_exit_code=3,
+        )
+
+        self.assertEqual(
+            stderr, "Error: invalid artifact category: missing:does-not-exist\n"
+        )
+
 
 class CliImportDebianArtifactTests(BaseCliTests):
     """
