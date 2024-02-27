@@ -20,23 +20,24 @@ from fasteners import InterProcessLock  # type: ignore
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
+from debusine.tasks.executors.base import _backends
 
 CACHE_SIZE = 10
+USAGE_LOG = "usage.json"
 
 log = logging.getLogger(__name__)
-_variants = {}
 
 
 class ImageCache:
     """
     Download image artifacts to a local cache.
 
-    Processed versions of an image are stored as separate variants.
+    Processed versions of an image may be stored for a backend.
     """
 
     image_cache_path: Path = Path.home() / "system-images"
     image_category: str
-    image_variant: Optional[str] = None
+    backend: Optional[str] = None
 
     def __init__(self, debusine_api: Debusine, image_category: str):
         """
@@ -48,23 +49,17 @@ class ImageCache:
         self.debusine_api = debusine_api
         self.image_category = image_category
 
-    def __init_subclass__(cls, **kwargs):
-        """Register the variant in _variants."""
-        super().__init_subclass__(**kwargs)
-        if cls.image_variant:  # pragma: no cover
-            _variants[cls.image_variant] = cls
-
     def cache_artifact_path(self, artifact_id: int) -> Path:
         """Return the path to the image cache pool for artifact_id."""
         return self.image_cache_path / str(artifact_id)
 
     def cache_artifact_image_path(
-        self, artifact_id: int, filename: str, variant: Optional[str] = None
+        self, artifact_id: int, filename: str, backend: Optional[str] = None
     ) -> Path:
-        """Return the path to the cached image for filename, for variant."""
+        """Return the path to the cached image for filename, for backend."""
         cache_path = self.cache_artifact_path(artifact_id)
-        if variant:
-            cache_path = cache_path / "variants" / variant
+        if backend:
+            cache_path = cache_path / "backends" / backend
         return cache_path / filename
 
     def image_artifact(self, artifact_id: int) -> ArtifactResponse:
@@ -85,7 +80,7 @@ class ImageCache:
         Handle any necessary post-download processing of the image.
 
         Locate the downloaded image using cache_artifact_image_path() and store
-        it as a variant, if the result needs to be stored in the cache.
+        it for a backend, if the result needs to be stored in the cache.
 
         This only needs to be done once, after the image is first downloaded.
         """
@@ -122,7 +117,7 @@ class ImageCache:
         filename = artifact.data["filename"]
 
         # Protect our image-cache directory structure
-        if filename.startswith(".") or filename in ("usage.json", "variants"):
+        if filename.startswith(".") or filename in ("backends", USAGE_LOG):
             raise ValueError("Image has an invalid filename")
 
         path = self.cache_artifact_image_path(artifact.id, filename)
@@ -142,58 +137,55 @@ class ImageCache:
 
         Executed while the image lock is held.
         """
-        record_file = self.cache_artifact_image_path(artifact.id, "usage.json")
+        record_file = self.cache_artifact_image_path(artifact.id, USAGE_LOG)
         if record_file.exists():
             with record_file.open("r") as f:
                 record = json.load(f)
         else:
             record = {
                 "version": 1,
-                "variants": [],
-                "usage": [],
+                "backends": [],  # All cached backend images
+                "usage": [],  # The usage log
             }
 
-        if self.image_variant:
-            variants = set(record["variants"])
-            variants.add(self.image_variant)
-            record["variants"] = sorted(variants)
+        if self.backend:
+            backends = set(record["backends"])
+            backends.add(self.backend)
+            record["backends"] = sorted(backends)
 
         record["usage"] = record["usage"][-9:]
         record["usage"].append(
             {
                 "filename": artifact.data["filename"],
-                "variant": self.image_variant,
+                "backend": self.backend,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
         )
         with record_file.open("w") as f:
             json.dump(record, f)
 
-    @classmethod
-    def clean_up_image(cls, artifact_id: int) -> None:
-        """Remove images for cls.image_variant from the cache."""
-        pass  # pragma: no cover
-
     def clean_up_old_images(self) -> None:
         """
         Purge old images from the cache.
 
-        This implements simple LRU eviction, evicting all variants at once.
+        This implements simple LRU eviction, evicting all backend versions at
+        once.
         """
-        for artifact_id, variants in self._find_least_used_images():
+        for artifact_id, backends in self._find_least_used_images():
             with self._image_lock(artifact_id):
-                for variant in variants:
+                for backend in backends:
                     try:
-                        _variants[variant].clean_up_image(artifact_id)
+                        backend_cls = _backends[backend]
+                        if hasattr(backend_cls, "clean_up_image"):
+                            backend_cls.clean_up_image(artifact_id)
                     except Exception:
                         # Clean-up is in a critical code path, don't fail, just
                         # log errors. If the log gets corrupted, we'll attempt
-                        # a full clean-up including variants that may not
-                        # exist.
+                        # a full clean-up including backends that may not exist.
                         log.warning(
-                            "Failed to clean up %i variant %s",
+                            "Failed to clean up %i backend %s",
                             artifact_id,
-                            variant,
+                            backend,
                             exc_info=True,
                         )
                 rmtree(self.cache_artifact_path(artifact_id))
@@ -202,10 +194,10 @@ class ImageCache:
         """
         Find the least recently used images in the cache.
 
-        Return a list of (artifact_id, [variants]) tuples.
+        Return a list of (artifact_id, [backends]) tuples.
         """
         last_used: dict[int, datetime] = {}
-        variants: dict[int, list[str]] = {}
+        backends: dict[int, list[str]] = {}
         unknown: list[int] = []
 
         for path in self.image_cache_path.iterdir():
@@ -213,7 +205,7 @@ class ImageCache:
                 continue
             artifact_id = int(path.name)
             with self._image_lock(artifact_id):
-                record_file = path / "usage.json"
+                record_file = path / USAGE_LOG
                 if not record_file.exists():
                     log.warning("No usage log for artifact %i", artifact_id)
                     unknown.append(artifact_id)
@@ -222,7 +214,7 @@ class ImageCache:
                     record = json.load(f)
                 timestamp = record["usage"][-1]["timestamp"]
                 last_used[artifact_id] = datetime.fromisoformat(timestamp)
-                variants[artifact_id] = record["variants"]
+                backends[artifact_id] = record["backends"]
 
         most_recently_used = sorted(
             last_used.items(), key=lambda item: item[1], reverse=True
@@ -231,10 +223,10 @@ class ImageCache:
         least_recently_used = []
 
         for artifact_id, timestamp in most_recently_used[CACHE_SIZE:]:
-            least_recently_used.append((artifact_id, variants[artifact_id]))
+            least_recently_used.append((artifact_id, backends[artifact_id]))
 
         for artifact_id in unknown:
             # Assume the worst
-            least_recently_used.append((artifact_id, list(_variants.keys())))
+            least_recently_used.append((artifact_id, list(_backends.keys())))
 
         return least_recently_used
