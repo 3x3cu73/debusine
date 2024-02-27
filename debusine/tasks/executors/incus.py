@@ -249,6 +249,11 @@ class IncusImageCache(ImageCache):
         tarinfo.linkname = dest
         tarball.addfile(tarinfo)
 
+    @classmethod
+    def clean_up_image(cls, artifact_id: int) -> None:
+        """Remove incus images from the cache."""
+        run_incus_cmd("image", "rm", f"artifact/{artifact_id}")
+
 
 class IncusLXCImageCache(IncusImageCache):
     """Process LXC container images on import."""

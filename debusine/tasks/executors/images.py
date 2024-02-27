@@ -13,6 +13,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from shutil import rmtree
 from typing import Optional
 
 from fasteners import InterProcessLock  # type: ignore
@@ -20,7 +21,10 @@ from fasteners import InterProcessLock  # type: ignore
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 
+CACHE_SIZE = 10
+
 log = logging.getLogger(__name__)
+_variants = {}
 
 
 class ImageCache:
@@ -43,6 +47,12 @@ class ImageCache:
         """
         self.debusine_api = debusine_api
         self.image_category = image_category
+
+    def __init_subclass__(cls, **kwargs):
+        """Register the variant in _variants."""
+        super().__init_subclass__(**kwargs)
+        if cls.image_variant:  # pragma: no cover
+            _variants[cls.image_variant] = cls
 
     def cache_artifact_path(self, artifact_id: int) -> Path:
         """Return the path to the image cache pool for artifact_id."""
@@ -123,6 +133,7 @@ class ImageCache:
                     self._download_image_artifact(artifact.id, filename, path)
                 self.process_downloaded_image(artifact)
             self.record_image_use(artifact)
+        self.clean_up_old_images()
         return path
 
     def record_image_use(self, artifact: ArtifactResponse) -> None:
@@ -157,3 +168,73 @@ class ImageCache:
         )
         with record_file.open("w") as f:
             json.dump(record, f)
+
+    @classmethod
+    def clean_up_image(cls, artifact_id: int) -> None:
+        """Remove images for cls.image_variant from the cache."""
+        pass  # pragma: no cover
+
+    def clean_up_old_images(self) -> None:
+        """
+        Purge old images from the cache.
+
+        This implements simple LRU eviction, evicting all variants at once.
+        """
+        for artifact_id, variants in self._find_least_used_images():
+            with self._image_lock(artifact_id):
+                for variant in variants:
+                    try:
+                        _variants[variant].clean_up_image(artifact_id)
+                    except Exception:
+                        # Clean-up is in a critical code path, don't fail, just
+                        # log errors. If the log gets corrupted, we'll attempt
+                        # a full clean-up including variants that may not
+                        # exist.
+                        log.warning(
+                            "Failed to clean up %i variant %s",
+                            artifact_id,
+                            variant,
+                            exc_info=True,
+                        )
+                rmtree(self.cache_artifact_path(artifact_id))
+
+    def _find_least_used_images(self) -> list[tuple[int, list[str]]]:
+        """
+        Find the least recently used images in the cache.
+
+        Return a list of (artifact_id, [variants]) tuples.
+        """
+        last_used: dict[int, datetime] = {}
+        variants: dict[int, list[str]] = {}
+        unknown: list[int] = []
+
+        for path in self.image_cache_path.iterdir():
+            if not path.name.isdigit():
+                continue
+            artifact_id = int(path.name)
+            with self._image_lock(artifact_id):
+                record_file = path / "usage.json"
+                if not record_file.exists():
+                    log.warning("No usage log for artifact %i", artifact_id)
+                    unknown.append(artifact_id)
+                    continue
+                with record_file.open("r") as f:
+                    record = json.load(f)
+                timestamp = record["usage"][-1]["timestamp"]
+                last_used[artifact_id] = datetime.fromisoformat(timestamp)
+                variants[artifact_id] = record["variants"]
+
+        most_recently_used = sorted(
+            last_used.items(), key=lambda item: item[1], reverse=True
+        )
+
+        least_recently_used = []
+
+        for artifact_id, timestamp in most_recently_used[CACHE_SIZE:]:
+            least_recently_used.append((artifact_id, variants[artifact_id]))
+
+        for artifact_id in unknown:
+            # Assume the worst
+            least_recently_used.append((artifact_id, list(_variants.keys())))
+
+        return least_recently_used

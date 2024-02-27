@@ -287,6 +287,12 @@ class IncusImageCacheTests(IncusImageCacheTestMixin, TestCase):
             self.assertEqual(member.gid, 0)
             self.assertEqual(member.linkname, "bar")
 
+    @patch("debusine.tasks.executors.incus.run_incus_cmd")
+    def test_clean_up_image(self, run_incus_cmd):
+        """Test that IncusImageCache.clean_up_image removes incus images."""
+        IncusImageCache.clean_up_image(42)
+        run_incus_cmd.assert_called_once_with("image", "rm", "artifact/42")
+
 
 class IncusLXCImageCacheTests(
     IncusImageCacheTestMixin, TestHelpersMixin, TestCase
