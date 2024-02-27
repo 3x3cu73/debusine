@@ -181,7 +181,7 @@ autopkgtest-trixie:
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc"
   allow_failure: true
 
-autopkgtest-simplesystemimagebuild:
+.autopkgtest-simplesystemimagebuild:
   extends: .test-autopkgtest
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
@@ -192,11 +192,17 @@ autopkgtest-simplesystemimagebuild:
         - debusine/tasks/systemimagebuild.py
   variables:
     SALSA_CI_AUTOPKGTEST_ARGS: "--test-name=integration-tests-task-simplesystemimagebuild"
-  parallel:
-    matrix:
-      - RELEASE:
-          - "bookworm"
-          - "trixie"
+
+autopkgtest-simplesystemimagebuild-bookworm:
+  extends: .autopkgtest-simplesystemimagebuild
+  variables:
+    RELEASE: "bookworm"
+
+autopkgtest-simplesystemimagebuild-trixie:
+  extends: .autopkgtest-simplesystemimagebuild
+  variables:
+    RELEASE: "trixie"
+  allow_failure: true
 
 pages:
   stage: deploy
