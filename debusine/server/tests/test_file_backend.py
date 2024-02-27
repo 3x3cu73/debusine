@@ -22,6 +22,7 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test import TestHelpersMixin
+from debusine.utils import NotSupportedError
 
 
 class FakeFileBackend(FileBackendInterface):
@@ -49,9 +50,9 @@ class FakeFileBackend(FileBackendInterface):
         """Return local path of fileobj."""
         return None
 
-    def get_url(self, fileobj):
+    def get_url(self, fileobj):  # noqa: U100
         """Return URL of fileobj."""
-        raise NotImplementedError()
+        return None
 
     def _remove_file(self, fileobj: File):
         # Ensure that the file is NOT in the DB before remove_file is called
@@ -109,12 +110,12 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
         )
 
     def test_get_stream_non_local(self):
-        """get_stream() without local URL: NotImplemented."""
+        """get_stream() without local URL: RuntimeError."""
         file = File()
 
         with self.assertRaisesRegex(
-            NotImplementedError,
-            "^get_stream supports only files with a local path$",
+            NotSupportedError,
+            "^This FileBackend doesn't support streaming$",
         ):
             self.file_backend.get_stream(file).__enter__()
 
@@ -123,7 +124,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
     """Tests for LocalFileBackend."""
 
     def setUp(self):
-        """Initialize file store to be tested."""
+        """Initialize file backend to be tested."""
         self.default_file_store = FileStore.default()
         self.file_backend = LocalFileBackend(self.default_file_store)
 

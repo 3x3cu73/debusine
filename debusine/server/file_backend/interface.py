@@ -15,7 +15,10 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Optional
 
+import requests
+
 from debusine.db.models import File, FileInStore
+from debusine.utils import NotSupportedError
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +84,12 @@ class FileBackendInterface(ABC):
         if (local_path := self.get_local_path(fileobj)) is not None:
             with open(local_path, "rb") as f:
                 yield f
+        elif (url := self.get_url(fileobj)) is not None:
+            with requests.get(url, stream=True) as r:
+                r.decode_content = True
+                yield r.raw
         else:
-            raise NotImplementedError(
-                "get_stream supports only files with a local path"
+            raise NotSupportedError(
+                "This FileBackend doesn't support streaming"
             )
+            # Note: this could fit a "always-redirect" remote file backend
