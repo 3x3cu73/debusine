@@ -911,7 +911,7 @@ class Artifact(models.Model):
 
         try:
             artifact_cls = LocalArtifact.class_from_category(self.category)
-        except KeyError as e:
+        except ValueError as e:
             raise ValidationError(
                 {"category": f"{self.category}: invalid artifact category"}
             ) from e
