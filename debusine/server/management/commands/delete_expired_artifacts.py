@@ -172,6 +172,7 @@ class DeleteExpiredArtifacts:
         marked_to_keep: set[int] = set()
         visited: set[int] = set()
 
+        assert self._initial_time is not None
         for artifact in Artifact.objects.not_expired(self._initial_time):
             self._traverse_and_mark_from_artifact(
                 artifact.id, marked_to_keep, visited
@@ -254,6 +255,7 @@ class DeleteExpiredArtifacts:
         :return: File objects that can potentially be deleted (if not used
           by any other artifact).
         """
+        assert self._initial_time is not None
         delete_files_from_stores = set()
         number_of_artifacts_deleted = 0
         with transaction.atomic():
