@@ -668,6 +668,7 @@ class _FileStoreBackendChoices(models.TextChoices):
     """Enumerate all the Backend choices."""
 
     LOCAL = "Local", "Local"
+    EXTERNAL_DEBIAN_SUITE = "ExternalDebianSuite", "ExternalDebianSuite"
 
 
 DEFAULT_FILE_STORE_NAME = "Default"
@@ -691,7 +692,7 @@ class FileStore(models.Model):
     BackendChoices = _FileStoreBackendChoices
 
     name = models.CharField(max_length=255, unique=True)
-    backend = models.CharField(max_length=5, choices=BackendChoices.choices)
+    backend = models.CharField(max_length=255, choices=BackendChoices.choices)
     configuration = models.JSONField(default=dict, blank=True)
     files = models.ManyToManyField(File, through="db.FileInStore")
 

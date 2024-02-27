@@ -215,3 +215,9 @@ def extract_generic_type_argument(
         )
     [type_arg] = type_args
     return type_arg
+
+
+class NotSupportedError(Exception):
+    """The requested function is not supported."""
+
+    pass
