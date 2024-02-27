@@ -925,7 +925,9 @@ class FileTests(FileHelpersMixin, TestCase):
 
     def test_unique_constraint_hash_size(self):
         """File with same hash_digest and size cannot be created."""
-        with self.assertRaises(django.db.utils.IntegrityError):
+        with self.assertRaisesRegex(
+            django.db.utils.IntegrityError, "db_file_unique_sha256_size"
+        ):
             File.objects.create(
                 **{
                     File.current_hash_algorithm: self.file.hash_digest,
@@ -943,7 +945,9 @@ class FileTests(FileHelpersMixin, TestCase):
 
     def test_constraint_hash_digest_not_empty(self):
         """File.hash_digest cannot be empty."""
-        with self.assertRaises(django.db.utils.IntegrityError):
+        with self.assertRaisesRegex(
+            django.db.utils.IntegrityError, "db_file_sha256_not_empty"
+        ):
             File.objects.create(hash_digest=b"", size=5)
 
     def test_get_or_create_not_created(self):
@@ -1297,7 +1301,10 @@ class FileInArtifactTests(FileHelpersMixin, TestHelpersMixin, TestCase):
 
         self.create_file_in_artifact(file1, artifact, "/usr/bin/test")
 
-        with self.assertRaises(django.db.utils.IntegrityError):
+        with self.assertRaisesRegex(
+            django.db.utils.IntegrityError,
+            "db_fileinartifact_unique_artifact_path",
+        ):
             self.create_file_in_artifact(file2, artifact, "/usr/bin/test")
 
     def test_str(self):
@@ -1449,7 +1456,9 @@ class FileUploadTests(FileHelpersMixin, TestCase):
             artifact=self.artifact, path="README-2", file=file
         )
 
-        with self.assertRaises(django.db.utils.IntegrityError):
+        with self.assertRaisesRegex(
+            django.db.utils.IntegrityError, "db_fileupload_path_key"
+        ):
             FileUpload.objects.create(
                 file_in_artifact=new_file_in_artifact,
                 path=self.file_upload.path,
@@ -1629,7 +1638,9 @@ class CollectionTests(TestHelpersMixin, TestCase):
             name=name, category=category, workspace=self.workspace
         )
 
-        with self.assertRaisesRegex(IntegrityError, "unique_name_category"):
+        with self.assertRaisesRegex(
+            IntegrityError, "db_collection_unique_name_category"
+        ):
             Collection.objects.create(
                 name=name, category=category, workspace=self.workspace
             )
@@ -1637,7 +1648,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
     def test_name_not_empty(self):
         """Cannot create Collection with an empty name."""
         with self.assertRaisesRegex(
-            IntegrityError, "collection_name_not_empty"
+            IntegrityError, "db_collection_name_not_empty"
         ):
             Collection.objects.create(
                 name="",
@@ -1648,7 +1659,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
     def test_category_not_empty(self):
         """Cannot create Collection with an empty category."""
         with self.assertRaisesRegex(
-            IntegrityError, "collection_category_not_empty"
+            IntegrityError, "db_collection_category_not_empty"
         ):
             Collection.objects.create(
                 name="name", category="", workspace=self.workspace
@@ -1718,7 +1729,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
             collection_parent_1.child_artifacts.all(), [artifact]
         )
 
-        # Collection.child_collections returns onlyt he collections
+        # Collection.child_collections returns only the collections
         self.assertQuerysetEqual(
             collection_parent_1.child_collections.all(), [collection]
         )
@@ -1793,6 +1804,20 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             created_by_user=self.user,
         )
 
+    def test_collection_and_parent_collection_not_the_same(self):
+        """Cannot create CollectionItem with collection == parent_collection."""
+        with self.assertRaisesRegex(
+            IntegrityError, "db_collectionitem_distinct_parent_collection"
+        ):
+            CollectionItem.objects.create(
+                name="Test",
+                category="Category",
+                parent_collection=self.collection,
+                child_type=CollectionItem.Types.COLLECTION,
+                collection=self.collection,
+                created_by_user=self.user,
+            )
+
     def test_only_one_active_item_in_collection(self):
         """Cannot create duplicated CollectionItem (not removed)."""
         name = "Name of the item"
@@ -1809,7 +1834,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         with self.assertRaisesRegex(
             IntegrityError,
-            "unique_active_name_within_collectionitem",
+            "db_collectionitem_unique_active_name",
         ):
             CollectionItem.objects.create(
                 name=name,
@@ -1900,7 +1925,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         # CollectionItem of type ARTIFACT with a collection
         with self.assertRaisesRegex(
-            IntegrityError, "collectionitem_type_removed_at_consistent"
+            IntegrityError, "db_collectionitem_childtype_removedat_consistent"
         ):
             CollectionItem.objects.create(
                 name="Name-3",
@@ -1966,7 +1991,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         # CollectionItem of type COLLECTION with an artifact
         with self.assertRaisesRegex(
-            IntegrityError, "collectionitem_type_removed_at_consistent"
+            IntegrityError, "db_collectionitem_childtype_removedat_consistent"
         ):
             CollectionItem.objects.create(
                 name="Name-3",
@@ -1988,7 +2013,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         )
 
         with self.assertRaisesRegex(
-            IntegrityError, "collectionitem_type_removed_at_consistent"
+            IntegrityError, "db_collectionitem_childtype_removedat_consistent"
         ):
             CollectionItem.objects.create(
                 name="Name",
