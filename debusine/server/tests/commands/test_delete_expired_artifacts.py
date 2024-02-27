@@ -13,10 +13,11 @@ import io
 import threading
 from collections.abc import Iterable
 from datetime import timedelta
+from typing import Any
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
-from django.db.models.base import ModelBase
+from django.db.models.manager import Manager
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
@@ -566,9 +567,9 @@ class DeleteExpiredArtifactsTransactionTests(
                 )
 
     @staticmethod
-    def check_table_locked_for(model_class: ModelBase):
+    def check_table_locked_for(manager: Manager[Any]):
         """
-        Call model_class.objects.first(). Expect timeout.
+        Call manager.first(). Expect timeout.
 
         If it does not time out: raise self.failureException().
         """
@@ -577,7 +578,7 @@ class DeleteExpiredArtifactsTransactionTests(
 
             try:
                 with transaction.atomic():
-                    model_class.objects.first()
+                    manager.first()
             except OperationalError:
                 table_was_locked = True
             else:
@@ -611,11 +612,11 @@ class DeleteExpiredArtifactsTransactionTests(
 
         sweep_is_called.wait()
 
-        self.assertTrue(self.check_table_locked_for(Artifact))
-        self.assertTrue(self.check_table_locked_for(ArtifactRelation))
-        self.assertTrue(self.check_table_locked_for(FileInArtifact))
-        self.assertTrue(self.check_table_locked_for(FileInStore))
-        self.assertTrue(self.check_table_locked_for(File))
+        self.assertTrue(self.check_table_locked_for(Artifact.objects))
+        self.assertTrue(self.check_table_locked_for(ArtifactRelation.objects))
+        self.assertTrue(self.check_table_locked_for(FileInArtifact.objects))
+        self.assertTrue(self.check_table_locked_for(FileInStore.objects))
+        self.assertTrue(self.check_table_locked_for(File.objects))
 
         wait_for_check_tables_locked.set()
 
@@ -668,7 +669,7 @@ class DeleteExpiredArtifactsTransactionTests(
         )
         delete_files_mocked = patcher.start()
         run_in_thread = RunInThreadAndCloseDBConnections(
-            self.check_table_locked_for, Artifact
+            self.check_table_locked_for, Artifact.objects
         )
         delete_files_mocked.side_effect = (
             lambda file_objs: run_in_thread.run_and_wait()  # noqa: U100
