@@ -47,7 +47,11 @@ from debusine.tasks.models import NotificationDataEmail
 from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
+    from django_stubs_ext.db.models import TypedModelMeta
+
     from debusine.server.file_backend.local import LocalFileBackend
+else:
+    TypedModelMeta = object
 
 logger = logging.getLogger(__name__)
 
@@ -262,7 +266,7 @@ class Worker(models.Model):
         help_text="Number of tasks this worker can run simultaneously",
     )
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             # Non-internal workers must have a token.
             CheckConstraint(
@@ -605,7 +609,7 @@ class File(models.Model):
     )
     size = models.PositiveBigIntegerField(help_text="Size in bytes of the file")
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
                 fields=["sha256", "size"], name="Hash-size must be unique"
@@ -723,7 +727,7 @@ class FileInStore(models.Model):
     file = models.ForeignKey(File, on_delete=models.PROTECT)
     data = models.JSONField(default=dict, blank=True)
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(fields=["store", "file"], name="Unique_StoreFile")
         ]
@@ -957,7 +961,7 @@ class FileInArtifact(models.Model):
     path = models.CharField(max_length=500)
     file = models.ForeignKey(File, on_delete=models.PROTECT)
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
                 fields=["artifact", "path"], name="artifact_path_unique"
@@ -1075,7 +1079,7 @@ class ArtifactRelation(models.Model):
         """Return str for the object."""
         return f"{self.artifact.id} {self.type} {self.target.id}"
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
                 fields=["artifact", "target", "type"],
@@ -1098,7 +1102,7 @@ class Identity(models.Model):
     no Django user is known for it.
     """
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
                 fields=["issuer", "subject"],
@@ -1195,7 +1199,7 @@ class Collection(models.Model):
 
     data = models.JSONField(default=dict, blank=True)
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
                 fields=["name", "category"],
@@ -1293,7 +1297,7 @@ class CollectionItem(models.Model):
             f"{item_info}"
         )
 
-    class Meta:
+    class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
                 fields=["name", "child_type", "parent_collection"],
