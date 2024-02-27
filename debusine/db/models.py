@@ -612,10 +612,12 @@ class File(models.Model):
     class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
-                fields=["sha256", "size"], name="Hash-size must be unique"
+                fields=["sha256", "size"],
+                name="%(app_label)s_%(class)s_unique_sha256_size",
             ),
             CheckConstraint(
-                name="sha256 cannot be empty", check=~Q(sha256=b"")
+                name="%(app_label)s_%(class)s_sha256_not_empty",
+                check=~Q(sha256=b""),
             ),
         ]
 
@@ -730,7 +732,10 @@ class FileInStore(models.Model):
 
     class Meta(TypedModelMeta):
         constraints = [
-            UniqueConstraint(fields=["store", "file"], name="Unique_StoreFile")
+            UniqueConstraint(
+                fields=["store", "file"],
+                name="%(app_label)s_%(class)s_unique_store_file",
+            )
         ]
 
     def __str__(self) -> str:
@@ -965,7 +970,8 @@ class FileInArtifact(models.Model):
     class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
-                fields=["artifact", "path"], name="artifact_path_unique"
+                fields=["artifact", "path"],
+                name="%(app_label)s_%(class)s_unique_artifact_path",
             ),
         ]
 
@@ -1084,7 +1090,7 @@ class ArtifactRelation(models.Model):
         constraints = [
             UniqueConstraint(
                 fields=["artifact", "target", "type"],
-                name="ArtifactRelations_must_be_unique",
+                name="%(app_label)s_%(class)s_unique_artifact_target_type",
             )
         ]
 
@@ -1107,7 +1113,7 @@ class Identity(models.Model):
         constraints = [
             UniqueConstraint(
                 fields=["issuer", "subject"],
-                name="Each issuer must have unique subjects",
+                name="%(app_label)s_%(class)s_unique_issuer_subject",
             ),
         ]
 
@@ -1204,11 +1210,14 @@ class Collection(models.Model):
         constraints = [
             UniqueConstraint(
                 fields=["name", "category"],
-                name="unique_name_category",
+                name="%(app_label)s_%(class)s_unique_name_category",
             ),
-            CheckConstraint(check=~Q(name=""), name="%(class)s_name_not_empty"),
             CheckConstraint(
-                check=~Q(category=""), name="%(class)s_category_not_empty"
+                check=~Q(name=""), name="%(app_label)s_%(class)s_name_not_empty"
+            ),
+            CheckConstraint(
+                check=~Q(category=""),
+                name="%(app_label)s_%(class)s_category_not_empty",
             ),
         ]
 
@@ -1303,17 +1312,17 @@ class CollectionItem(models.Model):
             UniqueConstraint(
                 fields=["name", "child_type", "parent_collection"],
                 condition=Q(removed_at__isnull=True),
-                name="unique_active_name_within_%(class)s",
+                name="%(app_label)s_%(class)s_unique_active_name",
             ),
             # Prevent direct way to add a collection to itself.
             # It is still possible to add loops of collections. The Manager
             # should avoid it
             CheckConstraint(
                 check=~Q(collection=F("parent_collection")),
-                name="%(class)s_parent_collection_cannot_be_same_as_collection",
+                name="%(app_label)s_%(class)s_distinct_parent_collection",
             ),
             CheckConstraint(
-                name="%(class)s_type_removed_at_consistent",
+                name="%(app_label)s_%(class)s_childtype_removedat_consistent",
                 check=(
                     Q(
                         child_type=_CollectionItemTypes.BARE,
