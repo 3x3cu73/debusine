@@ -60,11 +60,7 @@ install_packages() {
     packages="$(sed -Ene 's/.*# deb: (\S*).*/\1/p' setup.cfg)"
 
     # shellcheck disable=SC2086
-    if ! dpkg-query -W $packages >/dev/null; then
-        echo ">>> Installing the required packages"
-        # shellcheck disable=SC2086
-        $SUDO apt-get $APT_OPTIONS install $packages
-    fi
+    $SUDO apt-get $APT_OPTIONS install $packages
 
     for package in $packages; do
         minver=$(sed -Ene "s/.*# deb: $package >= //p" setup.cfg)
