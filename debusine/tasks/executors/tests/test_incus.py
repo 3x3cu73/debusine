@@ -629,6 +629,12 @@ class IncusExecutorCommon(TestHelpersMixin, ExternalTaskHelperMixin[Noop]):
 
         self.assertIsInstance(incus_instance, IncusInstance)
 
+    @patch("debusine.tasks.executors.incus.run_incus_cmd")
+    def test_clean_up_image(self, run_incus_cmd):
+        """Test that IncusImageCache.clean_up_image removes incus images."""
+        self.executor_cls.clean_up_image(42)
+        run_incus_cmd.assert_called_once_with("image", "rm", "artifact/42")
+
 
 class IncusLXCExecutorTests(IncusExecutorCommon, TestCase):
     """Unit tests for IncusLXCExecutor."""

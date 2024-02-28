@@ -9,16 +9,21 @@
 
 """Unit tests for the ImageCache class."""
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
+from typing import Optional
 from unittest import TestCase
-from unittest.mock import create_autospec, patch
+from unittest.mock import MagicMock, create_autospec, patch
 
 from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
-from debusine.tasks.executors.images import ImageCache
+from debusine.tasks.executors.base import ExecutorInterface, _backends
+from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.test import TestHelpersMixin
 
 
 class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
@@ -47,15 +52,15 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
             self.image_cache.image_cache_path / "42" / "foo.img",
         )
 
-    def test_cache_artifact_image_path_variant(self):
-        """Test that cache_artifact_image_path builds a correct variant path."""
+    def test_cache_artifact_image_path_for_backend(self):
+        """Test that cache_artifact_image_path builds a correct backend path."""
         self.assertEqual(
             self.image_cache.cache_artifact_image_path(
-                42, "foo.img", variant="bar"
+                42, "foo.img", backend="bar"
             ),
             self.image_cache.image_cache_path
             / "42"
-            / "variants"
+            / "backends"
             / "bar"
             / "foo.img",
         )
@@ -74,7 +79,7 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
             self.image_cache.image_artifact(42)
 
 
-class ImageCacheTests(ImageCacheMetadataTests):
+class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
     """Unit tests for ImageCache class that work with images."""
 
     def setUp(self):
@@ -178,3 +183,199 @@ class ImageCacheTests(ImageCacheMetadataTests):
         )
 
         self.assertTrue(destination.exists())
+
+    @patch("debusine.tasks.executors.images.datetime")
+    def test_record_image_use(self, datetime_mock):
+        """Test that record_image_use writes a usage log."""
+        (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
+        record_path = dir_ / "usage.json"
+        datetime_mock.now.return_value = datetime(
+            2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc
+        )
+
+        self.image_cache.record_image_use(self.artifact)
+
+        self.assertTrue(record_path.exists())
+        with record_path.open("r") as f:
+            record = json.load(f)
+        self.assertEqual(
+            record,
+            {
+                "version": 1,
+                "backends": [],
+                "usage": [
+                    {
+                        "filename": "system.tar.xz",
+                        "timestamp": "2024-01-01T00:00:00+00:00",
+                        "backend": None,
+                    }
+                ],
+            },
+        )
+
+    @patch("debusine.tasks.executors.images.datetime")
+    def test_record_image_use_appends(self, datetime_mock):
+        """Test that record_image_use updates an existing usage log."""
+        (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
+        record_path = dir_ / "usage.json"
+        existing = {
+            "version": 1,
+            "backends": [],
+            "usage": [
+                {
+                    "filename": "system.tar.xz",
+                    "timestamp": "2024-01-01T00:00:00+00:00",
+                    "backend": None,
+                }
+            ]
+            * 10,
+        }
+        with record_path.open("w") as f:
+            record = json.dump(existing, f)
+
+        datetime_mock.now.return_value = datetime(
+            2024, 1, 2, 0, 0, 0, 0, tzinfo=timezone.utc
+        )
+
+        self.image_cache.record_image_use(self.artifact)
+
+        with record_path.open("r") as f:
+            record = json.load(f)
+
+        self.assertEqual(len(record["usage"]), 10)
+        self.assertEqual(
+            record["usage"][-1],
+            {
+                "filename": "system.tar.xz",
+                "timestamp": "2024-01-02T00:00:00+00:00",
+                "backend": None,
+            },
+        )
+
+    def test_find_least_used_images_empty_cache(self):
+        """Test _find_least_used_images with an empty cache."""
+        self.assertEqual(self.image_cache._find_least_used_images(), [])
+
+    def test_find_least_used_images_ignores_non_digit_directories(self):
+        """Test _find_least_used_images ignores non-digit directories."""
+        (self.image_cache.image_cache_path / "foo").mkdir()
+        self.assertEqual(self.image_cache._find_least_used_images(), [])
+
+    def test_find_least_used_images_missing_log(self):
+        """Test _find_least_used_images with an image missing a log."""
+        self.image_cache.cache_artifact_path(42).mkdir()
+        with self.assertLogsContains("No usage log for artifact 42"):
+            self.assertEqual(
+                self.image_cache._find_least_used_images(),
+                [(42, set(_backends.keys()))],
+            )
+
+    def test_find_least_used_images_invalid_log(self):
+        """Test _find_least_used_images with an unparsable log."""
+        (cache_dir := self.image_cache.cache_artifact_path(42)).mkdir()
+        with (cache_dir / "usage.json").open("w") as f:
+            f.write('{"version": 99}')
+        with self.assertLogsContains("Failed to parse log for artifact 42"):
+            self.assertEqual(
+                self.image_cache._find_least_used_images(),
+                [(42, set(_backends.keys()))],
+            )
+
+    def write_image_usage_log(
+        self,
+        artifact_id: int,
+        timestamp: Optional[datetime] = None,
+        backends: Optional[set[str]] = None,
+    ):
+        """Create an image usage log for artifact_id, with timestamp."""
+        if timestamp is None:
+            timestamp = datetime(2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc)
+        if backends is None:
+            backends = set()
+        (dir_ := self.image_cache.cache_artifact_path(artifact_id)).mkdir()
+        record_path = dir_ / "usage.json"
+        existing = {
+            "version": 1,
+            "backends": list(backends),
+            "usage": [
+                {
+                    "filename": "system.tar.xz",
+                    "timestamp": timestamp.isoformat(),
+                    "backend": None,
+                }
+            ],
+        }
+        with record_path.open("w") as f:
+            json.dump(existing, f)
+
+    def test_find_least_used_images_under_size(self):
+        """Test _find_least_used_images returns nothing under CACHE_SIZE."""
+        assert CACHE_SIZE > 2
+        self.write_image_usage_log(42)
+        self.write_image_usage_log(43)
+        self.assertEqual(self.image_cache._find_least_used_images(), [])
+
+    def test_find_least_used_images_over_size(self):
+        """Test _find_least_used_images returns images over CACHE_SIZE."""
+        for i in range(CACHE_SIZE):
+            self.write_image_usage_log(i)
+        self.write_image_usage_log(
+            99, datetime(2023, 12, 1, 0, 0, 0, 0, tzinfo=timezone.utc), {"foo"}
+        )
+        self.assertEqual(
+            self.image_cache._find_least_used_images(), [(99, {"foo"})]
+        )
+
+    @patch("debusine.tasks.executors.images.rmtree")
+    def test_clean_up_old_images(self, rmtree):
+        """Test that clean_up_old_images cleans them up."""
+        patcher = patch.object(self.image_cache, "_find_least_used_images")
+        _find_least_used_images = patcher.start()
+        self.addCleanup(patcher.stop)
+        _find_least_used_images.return_value = [(99, {"foo"})]
+        (img_dir := self.image_cache.cache_artifact_path(99)).mkdir()
+
+        FooExecutor = MagicMock()
+
+        with patch.dict(
+            "debusine.tasks.executors.base._backends", {"foo": FooExecutor}
+        ):
+            self.image_cache.clean_up_old_images()
+
+        FooExecutor.clean_up_image.assert_called_once_with(99)
+        rmtree.assert_called_once_with(img_dir)
+
+    @patch("debusine.tasks.executors.images.rmtree")
+    def test_clean_up_old_images_ignores_backends_without_cleanup(self, rmtree):
+        """Test that clean_up_old_images doesn't require backends cleeanup."""
+        patcher = patch.object(self.image_cache, "_find_least_used_images")
+        _find_least_used_images = patcher.start()
+        self.addCleanup(patcher.stop)
+        _find_least_used_images.return_value = [(99, {"foo"})]
+        (img_dir := self.image_cache.cache_artifact_path(99)).mkdir()
+
+        FooExecutor = create_autospec(ExecutorInterface)
+
+        with patch.dict(
+            "debusine.tasks.executors.base._backends", {"foo": FooExecutor}
+        ):
+            self.image_cache.clean_up_old_images()
+
+        self.assertFalse(hasattr(FooExecutor, "clean_up_image"))
+        rmtree.assert_called_once_with(img_dir)
+
+    def test_clean_up_old_images_swallows_exceptions(self):
+        """Test that clean_up_old_images swallows exceptions for backends."""
+        patcher = patch.object(self.image_cache, "_find_least_used_images")
+        _find_least_used_images = patcher.start()
+        self.addCleanup(patcher.stop)
+        _find_least_used_images.return_value = [(99, {"foo"})]
+        self.image_cache.cache_artifact_path(99).mkdir()
+
+        FooExecutor = MagicMock()
+        FooExecutor.clean_up_image.side_effect = Exception("Can't find it.")
+
+        with patch.dict(
+            "debusine.tasks.executors.base._backends", {"foo": FooExecutor}
+        ), self.assertLogsContains("Failed to clean up 99 backend foo"):
+            self.image_cache.clean_up_old_images()

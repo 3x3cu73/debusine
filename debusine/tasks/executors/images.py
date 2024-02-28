@@ -10,13 +10,20 @@
 """Image handling for executor backends."""
 
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
+from shutil import rmtree
 from typing import Optional
 
 from fasteners import InterProcessLock  # type: ignore
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
+from debusine.tasks.executors.base import _backends
+from debusine.tasks.models import ImageCacheUsageLog, ImageCacheUsageLogEntry
+
+CACHE_SIZE = 10
+USAGE_LOG = "usage.json"
 
 log = logging.getLogger(__name__)
 
@@ -25,11 +32,12 @@ class ImageCache:
     """
     Download image artifacts to a local cache.
 
-    Processed versions of an image are stored as separate variants.
+    Processed versions of an image may be stored for a backend.
     """
 
     image_cache_path: Path = Path.home() / "system-images"
     image_category: str
+    backend: Optional[str] = None
 
     def __init__(self, debusine_api: Debusine, image_category: str):
         """
@@ -46,12 +54,12 @@ class ImageCache:
         return self.image_cache_path / str(artifact_id)
 
     def cache_artifact_image_path(
-        self, artifact_id: int, filename: str, variant: Optional[str] = None
+        self, artifact_id: int, filename: str, backend: Optional[str] = None
     ) -> Path:
-        """Return the path to the cached image for filename, for variant."""
+        """Return the path to the cached image for filename, for backend."""
         cache_path = self.cache_artifact_path(artifact_id)
-        if variant:
-            cache_path = cache_path / "variants" / variant
+        if backend:
+            cache_path = cache_path / "backends" / backend
         return cache_path / filename
 
     def image_artifact(self, artifact_id: int) -> ArtifactResponse:
@@ -72,7 +80,7 @@ class ImageCache:
         Handle any necessary post-download processing of the image.
 
         Locate the downloaded image using cache_artifact_image_path() and store
-        it as a variant, if the result needs to be stored in the cache.
+        it for a backend, if the result needs to be stored in the cache.
 
         This only needs to be done once, after the image is first downloaded.
         """
@@ -109,7 +117,7 @@ class ImageCache:
         filename = artifact.data["filename"]
 
         # Protect our image-cache directory structure
-        if filename.startswith(".") or filename == "variants":
+        if filename.startswith(".") or filename in ("backends", USAGE_LOG):
             raise ValueError("Image has an invalid filename")
 
         path = self.cache_artifact_image_path(artifact.id, filename)
@@ -119,5 +127,111 @@ class ImageCache:
                 if not path.exists():
                     self._download_image_artifact(artifact.id, filename, path)
                 self.process_downloaded_image(artifact)
-        # TODO: Implement use-tracking and cleanup.
+            self.record_image_use(artifact)
+        self.clean_up_old_images()
         return path
+
+    def record_image_use(self, artifact: ArtifactResponse) -> None:
+        """
+        Record the use of an image.
+
+        Executed while the image lock is held.
+        """
+        record_file = self.cache_artifact_image_path(artifact.id, USAGE_LOG)
+        if record_file.exists():
+            with record_file.open("r") as f:
+                record = ImageCacheUsageLog.parse_raw(f.read())
+        else:
+            record = ImageCacheUsageLog()
+
+        if self.backend:
+            record.backends.add(self.backend)
+
+        record.usage = record.usage[-CACHE_SIZE + 1 :]
+        record.usage.append(
+            ImageCacheUsageLogEntry(
+                filename=artifact.data["filename"],
+                backend=self.backend,
+                timestamp=datetime.now(timezone.utc),
+            )
+        )
+
+        tmp_file = self.cache_artifact_image_path(
+            artifact.id, f".tmp.{USAGE_LOG}"
+        )
+        with tmp_file.open("w") as f:
+            f.write(record.json())
+        tmp_file.replace(record_file)
+
+    def clean_up_old_images(self) -> None:
+        """
+        Purge old images from the cache.
+
+        This implements simple LRU eviction, evicting all backend versions at
+        once.
+        """
+        for artifact_id, backends in self._find_least_used_images():
+            with self._image_lock(artifact_id):
+                for backend in backends:
+                    try:
+                        backend_cls = _backends[backend]
+                        if hasattr(backend_cls, "clean_up_image"):
+                            backend_cls.clean_up_image(artifact_id)
+                    except Exception:
+                        # Clean-up is in a critical code path, don't fail, just
+                        # log errors. If the log gets corrupted, we'll attempt
+                        # a full clean-up including backends that may not exist.
+                        log.warning(
+                            "Failed to clean up %i backend %s",
+                            artifact_id,
+                            backend,
+                            exc_info=True,
+                        )
+                rmtree(self.cache_artifact_path(artifact_id))
+
+    def _find_least_used_images(self) -> list[tuple[int, set[str]]]:
+        """
+        Find the least recently used images in the cache.
+
+        Return a list of (artifact_id, [backends]) tuples.
+        """
+        last_used: dict[int, datetime] = {}
+        backends: dict[int, set[str]] = {}
+        unknown: list[int] = []
+
+        for path in self.image_cache_path.iterdir():
+            if not path.name.isdigit():
+                continue
+            artifact_id = int(path.name)
+            with self._image_lock(artifact_id):
+                record_file = path / USAGE_LOG
+                if not record_file.exists():
+                    log.warning("No usage log for artifact %i", artifact_id)
+                    unknown.append(artifact_id)
+                    continue
+                try:
+                    with record_file.open("r") as f:
+                        record = ImageCacheUsageLog.parse_raw(f.read())
+                except Exception:
+                    log.warning(
+                        "Failed to parse log for artifact %i", artifact_id
+                    )
+                    unknown.append(artifact_id)
+                    continue
+                last_used[artifact_id] = record.usage[-1].timestamp
+                backends[artifact_id] = record.backends
+
+        most_recently_used = sorted(
+            last_used.items(), key=lambda item: item[1], reverse=True
+        )
+
+        least_recently_used = []
+
+        for artifact_id, timestamp in most_recently_used[CACHE_SIZE:]:
+            least_recently_used.append((artifact_id, backends[artifact_id]))
+
+        for artifact_id in unknown:
+            # Assume the worst
+            least_recently_used.append((artifact_id, set(_backends.keys())))
+
+        return least_recently_used

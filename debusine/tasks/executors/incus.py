@@ -113,7 +113,7 @@ class IncusImageCache(ImageCache):
         Handle any necessary post-download processing of the image.
 
         Locate the downloaded image using cache_artifact_image_path() and store
-        it as a variant, if the result needs to be stored in the cache.
+        it as for a backend, if the result needs to be stored in the cache.
 
         This only needs to be done once, after the image is first downloaded.
         """
@@ -251,6 +251,8 @@ class IncusImageCache(ImageCache):
 class IncusLXCImageCache(IncusImageCache):
     """Process LXC container images on import."""
 
+    backend = "incus-lxc"
+
     def prepare_incus_image(
         self, source: Path, dest: TarFile, artifact: ArtifactResponse
     ) -> None:
@@ -331,6 +333,8 @@ class IncusLXCImageCache(IncusImageCache):
 
 class IncusVMImageCache(IncusImageCache):
     """Process VM container images on import."""
+
+    backend = "incus-vm"
 
     def convert_raw_image(self, source: Path) -> Path:
         """Convert a raw image to qcow2."""
@@ -456,6 +460,11 @@ class IncusExecutorMixin:
     def autopkgtest_virt_server(self) -> str:
         """Return the name of the autopkgtest-virt-server for this backend."""
         return "incus"
+
+    @classmethod
+    def clean_up_image(cls, artifact_id: int) -> None:
+        """Remove incus images from the cache."""
+        run_incus_cmd("image", "rm", f"artifact/{artifact_id}")
 
 
 class IncusLXCExecutor(

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for task models."""
+from datetime import datetime, timezone
 from unittest import SkipTest, TestCase
 
 try:
@@ -143,3 +144,33 @@ class AutopkgtestDataTests(TestCase):
                     task_models.AutopkgtestData(
                         timeout={field: -1}, **common_kwargs
                     )
+
+
+class ImageCacheUsageLogEntryTests(TestCase):
+    """Tests for ImageCacheUsageLogEntry."""
+
+    def test_timestamp_validation_succeeds(self):
+        """Test ImageCacheUsageLogEntry accepts aware timestamp."""
+        task_models.ImageCacheUsageLogEntry(
+            filename="foo", timestamp=datetime.now(timezone.utc)
+        )
+
+    def test_timestamp_validation_fails(self):
+        """Test ImageCacheUsageLogEntry rejects naive timestamp."""
+        with self.assertRaisesRegex(ValueError, "timestamp is TZ-naive"):
+            task_models.ImageCacheUsageLogEntry(
+                filename="foo", timestamp=datetime.now()
+            )
+
+
+class ImageCacheUsageLogTests(TestCase):
+    """Tests for ImageCacheUsageLog."""
+
+    def test_version_validation_succeeds(self):
+        """Test ImageCacheUsageLog accepts version 1."""
+        task_models.ImageCacheUsageLog(version=1)
+
+    def test_version_validation_fails(self):
+        """Test ImageCacheUsageLog rejects version 99."""
+        with self.assertRaisesRegex(ValueError, "Unknown usage log version 99"):
+            task_models.ImageCacheUsageLog(version=99)

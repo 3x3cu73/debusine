@@ -9,6 +9,7 @@
 
 """Models used by debusine tasks."""
 
+from datetime import datetime
 from enum import Enum, auto
 from typing import Any, Optional, Union
 
@@ -533,3 +534,40 @@ class SbuildData(BaseTaskDataWithExecutor):
                     ' requires "distribution" to be unset'
                 )
         return values
+
+
+class ImageCacheUsageLogEntry(BaseTaskDataModel):
+    """Entry in ImageCacheUsageLog for cached executor images."""
+
+    filename: str
+    backend: Optional[str] = None
+    timestamp: datetime
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.validator("timestamp")
+    def timestamp_is_aware(cls, timestamp: datetime) -> datetime:  # noqa: U100
+        """Ensure that the timestamp is TZ-aware."""
+        tzinfo = timestamp.tzinfo
+        if tzinfo is None or tzinfo.utcoffset(timestamp) is None:
+            raise ValueError("timestamp is TZ-naive")
+        return timestamp
+
+
+class ImageCacheUsageLog(BaseTaskDataModel):
+    """Usage log for cached executor images."""
+
+    version: int = 1
+    backends: set[str] = pydantic.Field(default_factory=set)
+    usage: list[ImageCacheUsageLogEntry] = pydantic.Field(default_factory=list)
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.validator("version")
+    def version_is_known(cls, version: int) -> int:  # noqa: U100
+        """Ensure that the version is known."""
+        if version != 1:
+            raise ValueError(f"Unknown usage log version {version}")
+        return version
