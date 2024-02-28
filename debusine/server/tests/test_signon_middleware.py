@@ -9,9 +9,9 @@
 
 """Test of the signon authentication middleware for external providers."""
 
-import django.http
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, MiddlewareNotUsed
+from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 
 from debusine.server.signon import providers
@@ -19,11 +19,9 @@ from debusine.server.signon.middleware import SignonMiddleware
 from debusine.server.signon.signon import Signon
 
 
-def mock_get_request(
-    request: django.http.HttpRequest,
-) -> django.http.HttpResponse:
-    """Mock version of get_request to use for testing middlewares."""
-    return request
+def mock_get_response(request: HttpRequest) -> HttpResponse:  # noqa: U100
+    """Mock version of get_response to use for testing middlewares."""
+    return HttpResponse()
 
 
 class TestMiddleware(TestCase):
@@ -46,7 +44,7 @@ class TestMiddleware(TestCase):
     )
     def test_no_authentication_middleware(self):
         """Enforce that AuthenticationMiddleware is required."""
-        mw = SignonMiddleware(get_response=mock_get_request)
+        mw = SignonMiddleware(get_response=mock_get_response)
         with self.assertRaises(ImproperlyConfigured):
             mw(self.request)
 
@@ -54,7 +52,7 @@ class TestMiddleware(TestCase):
     def test_no_providers(self):
         """Skip middleware if there are no providers."""
         with self.assertRaises(MiddlewareNotUsed):
-            SignonMiddleware(get_response=mock_get_request)
+            SignonMiddleware(get_response=mock_get_response)
 
     @override_settings(
         SIGNON_PROVIDERS=[
@@ -70,7 +68,7 @@ class TestMiddleware(TestCase):
         self.request.user = AnonymousUser()
         self.assertFalse(hasattr(self.request, "signon"))
 
-        mw = SignonMiddleware(get_response=mock_get_request)
+        mw = SignonMiddleware(get_response=mock_get_response)
         mw(self.request)
 
         self.assertTrue(hasattr(self.request, "signon"))
