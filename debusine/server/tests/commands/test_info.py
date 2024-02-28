@@ -40,11 +40,13 @@ class InfoTests(TestCase):
         # The test runner adds 'testserver' therefore editing the setting from
         # its autodetected value
         self.assertIn(
-            f" * ALLOWED_HOSTS = [{fqdn!r}, 'localhost', 'testserver']", stdout
+            f" * ALLOWED_HOSTS = [{fqdn!r}, 'localhost', '127.0.0.1', "
+            "'testserver']",
+            stdout,
         )
         self.assertIn(
             "The current value is changed from default"
-            f" [{fqdn!r}, 'localhost']",
+            f" [{fqdn!r}, 'localhost', '127.0.0.1']",
             stdout,
         )
 
@@ -58,7 +60,9 @@ class InfoTests(TestCase):
             "shutil.get_terminal_size",
             return_value=os.terminal_size((65536, 25)),
         ):
-            with override_settings(ALLOWED_HOSTS=[fqdn, "localhost"]):
+            with override_settings(
+                ALLOWED_HOSTS=[fqdn, "localhost", "127.0.0.1"]
+            ):
                 stdout, stderr, exit_code = call_command("info")
 
         self.assertIn(f" * DEBUSINE_FQDN = {fqdn!r}", stdout)
@@ -68,7 +72,9 @@ class InfoTests(TestCase):
             stdout,
         )
 
-        self.assertIn(f" * ALLOWED_HOSTS = [{fqdn!r}, 'localhost']", stdout)
+        self.assertIn(
+            f" * ALLOWED_HOSTS = [{fqdn!r}, 'localhost', '127.0.0.1']", stdout
+        )
         self.assertIn(
             "The current value matches the autodetected default from"
             " DEBUSINE_FQDN.",
@@ -101,11 +107,13 @@ class InfoTests(TestCase):
         # This looks misleading, but should match what is expected from a
         # non-test run
         self.assertIn(
-            f" * ALLOWED_HOSTS = [{fqdn!r}, 'localhost', 'testserver']", stdout
+            f" * ALLOWED_HOSTS = [{fqdn!r}, 'localhost', '127.0.0.1', "
+            "'testserver']",
+            stdout,
         )
         self.assertIn(
             "The current value is changed from default"
-            " ['test.example.org', 'localhost']",
+            " ['test.example.org', 'localhost', '127.0.0.1']",
             stdout,
         )
 

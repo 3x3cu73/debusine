@@ -384,7 +384,7 @@ DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
 # logic. They provide default values to settings which have not yet been
 # set (neither above nor in local.py).
 _COMPUTE_DEFAULT_SETTINGS = (
-    ('ALLOWED_HOSTS', lambda t: [t['DEBUSINE_FQDN'], 'localhost']),
+    ('ALLOWED_HOSTS', lambda t: [t['DEBUSINE_FQDN'], 'localhost', '127.0.0.1']),
     ('ADMINS', lambda t: (('Debusine Admins', t['DEBUSINE_CONTACT_EMAIL']),)),
     ('SERVER_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
     ('DEFAULT_FROM_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),

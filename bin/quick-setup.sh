@@ -106,7 +106,7 @@ case "$1" in
         setup_database
         create_directories
         ;;
-    --help)
+    -h|--help)
         usage
         ;;
     create_directories)
