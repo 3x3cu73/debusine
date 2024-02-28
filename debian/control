@@ -116,7 +116,22 @@ Depends:
  ${misc:Depends},
  ${python3:Depends},
 Recommends:
+ autopkgtest,
+ debootstrap,
+ debos,
+ dosfstools,
+ e2fsprogs,
+ fakemachine,
+ fdisk,
+ mmdebstrap,
+ parted,
+ qemu-utils,
  sbuild,
+ uidmap,
+ xz-utils,
+Suggests:
+ incus,
+ qemu-kvm,
  schroot,
 Description: Standalone daemon handling work requests for a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
