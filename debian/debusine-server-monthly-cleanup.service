@@ -1,5 +1,6 @@
 [Unit]
 Description=Monthly debusine server cleanup
+Documentation=file:///usr/share/doc/debusine-doc/html/reference/debusine-admin-cli.html#command-monthly-cleanup https://freexian-team.pages.debian.net/debusine/reference/debusine-admin-cli.html#command-monthly-cleanup
 After=network.target
 
 [Service]
