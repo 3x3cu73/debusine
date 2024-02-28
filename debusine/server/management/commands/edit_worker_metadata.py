@@ -15,6 +15,8 @@ import subprocess
 import tempfile
 from typing import Any, Optional
 
+from django.core.management import CommandError
+
 import yaml
 
 from debusine.db.models import Worker
@@ -162,12 +164,14 @@ class Command(DebusineBaseCommand):
         """Edit the Worker based on the command options."""
         worker_name = options['worker_name']
 
-        error_message = (
-            'Error: worker "{name}" is not registered\n'
-            'Use the command "list_workers" to list the existing workers'
-        )
-
-        worker = self.get_model_or_exit(Worker, error_message, name=worker_name)
+        try:
+            worker = Worker.objects.get(name=worker_name)
+        except Worker.DoesNotExist:
+            raise CommandError(
+                f'Error: worker "{worker_name}" is not registered\n'
+                f'Use the command "list_workers" to list the existing workers',
+                returncode=3,
+            )
 
         worker_editor = WorkerStaticMetadataEditor(
             worker, options['set'], self.stdout, self.stderr

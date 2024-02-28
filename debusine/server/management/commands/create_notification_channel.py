@@ -11,6 +11,9 @@
 
 import argparse
 
+from django.core.exceptions import ValidationError
+from django.core.management import CommandError
+
 from debusine.db.models import NotificationChannel
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
@@ -41,8 +44,11 @@ class Command(DebusineBaseCommand):
         method = options["method"]
         data = self.parse_yaml_data(options["data"].read())
 
-        self.create_model_or_exit(
-            NotificationChannel, name=name, method=method, data=data
-        )
+        try:
+            NotificationChannel.objects.create(
+                name=name, method=method, data=data
+            )
+        except ValidationError as exc:
+            raise CommandError(f"Error creating: {exc}", returncode=3)
 
         raise SystemExit(0)

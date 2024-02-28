@@ -12,9 +12,7 @@
 import signal
 from typing import Any
 
-from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
-from django.db import models
 from django.db.utils import DatabaseError
 
 import yaml
@@ -69,44 +67,3 @@ class DebusineBaseCommand(BaseCommand):
             raise CommandError(f"Error parsing YAML: {err}", returncode=3)
 
         return data
-
-    def get_model_or_exit(
-        self, model: type[models.Model], error_message: str, **get_kwargs
-    ) -> models.Model:
-        r"""
-        Get and return model. If DoesNotExist raise CommandError.
-
-        :param error_message: CommandError exception text (uses .format()
-          with \*\*get_kwargs to substitute the variables.
-        :param get_kwargs: used by the model.objects.get() and substitute
-          in the error message.
-        """
-        try:
-            return model.objects.get(**get_kwargs)
-        except model.DoesNotExist:
-            raise CommandError(error_message.format(**get_kwargs), returncode=3)
-
-    def save_model_or_exit(self, model: models.Model):
-        """
-        Save model or exit.
-
-        If ValidationError is raised exit with "Invalid Data" message.
-        """
-        try:
-            model.save()
-        except ValidationError as exc:
-            raise CommandError(f"Invalid data: {exc}", returncode=3)
-
-    def create_model_or_exit(self, model: type[models.Model], **kwargs):
-        """
-        Create model or exit.
-
-        If ValidationError is raised exit with "Invalid Data" message.
-        If IntegrityError is raised exit with "Duplicated".
-        """
-        try:
-            obj = model.objects.create(**kwargs)
-        except ValidationError as exc:
-            raise CommandError(f"Error creating: {exc}", returncode=3)
-
-        return obj

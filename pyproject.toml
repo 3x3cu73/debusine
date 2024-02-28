@@ -9,6 +9,7 @@ packages = [
     "debusine.client",
     "debusine.db",
     "debusine.project",
+    "debusine.server.management",
     "debusine.server.signon",
     "debusine.server.tasks",
     "debusine.tasks",

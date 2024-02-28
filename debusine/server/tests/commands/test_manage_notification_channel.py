@@ -146,7 +146,7 @@ class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
     def test_change_name_name_does_not_exist(self):
         """Name cannot be changed: NotificationChannel does not exist."""
         name = "does-not-exist"
-        expected_error = f'ChannelNotification "{name}" does not exist'
+        expected_error = f'NotificationChannel "{name}" does not exist'
 
         with self.assertRaisesMessage(CommandError, expected_error) as exc:
             call_command(
