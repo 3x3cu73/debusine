@@ -113,10 +113,11 @@ Depends:
  adduser,
  libwww-perl,
  python3-debusine (= ${source:Version}),
- sbuild,
- schroot,
  ${misc:Depends},
  ${python3:Depends},
+Recommends:
+ sbuild,
+ schroot,
 Description: Standalone daemon handling work requests for a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
