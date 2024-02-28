@@ -336,6 +336,8 @@ for interactive confirmation unless ``--yes`` is used. See the options using:
 Administrative commands
 -----------------------
 
+.. _command-delete-expired-artifacts:
+
 ``delete_expired_artifacts``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -344,6 +346,11 @@ Delete expired artifacts if no other artifact depends on them.
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin delete_expired_artifacts
+
+The ``debusine-server`` package installs a systemd timer to run this
+command daily.
+
+.. _command-monthly-cleanup:
 
 ``monthly_cleanup``
 ~~~~~~~~~~~~~~~~~~~
