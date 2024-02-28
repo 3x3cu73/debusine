@@ -12,7 +12,7 @@
 import functools
 import logging
 from collections.abc import Iterable
-from typing import Optional, TYPE_CHECKING
+from typing import Optional
 
 import django.http
 from django.conf import settings
@@ -21,13 +21,10 @@ from django.contrib.auth import load_backend
 from django.contrib.auth.hashers import make_password
 from django.core.exceptions import PermissionDenied, ValidationError
 
-from debusine.db.models import Identity
+from debusine.db.models import Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.auth import SignonAuthBackend
 from debusine.server.signon.utils import split_full_name
-
-if TYPE_CHECKING:  # pragma: no cover
-    from django.contrib.auth.models import AbstractUser
 
 log = logging.getLogger("debusine.server.signon")
 
@@ -145,9 +142,7 @@ class Signon:
             if isinstance(stored_backend, SignonAuthBackend):
                 auth.logout(self.request)
 
-    def _map_identity_to_user(
-        self, identity: Identity
-    ) -> Optional["AbstractUser"]:
+    def _map_identity_to_user(self, identity: Identity) -> Optional[User]:
         """Create a user model from the given identity, and bind it to it."""
         # Validate identity claims
         if not (provider := self._provider_for_identity(identity)):
@@ -188,9 +183,7 @@ class Signon:
         )
         return None
 
-    def _lookup_user_from_identity(
-        self, identity: Identity
-    ) -> Optional["AbstractUser"]:
+    def _lookup_user_from_identity(self, identity: Identity) -> Optional[User]:
         """Lookup an existing user from claims in an Identity."""
         User = auth.get_user_model()
         try:
@@ -198,9 +191,7 @@ class Signon:
         except User.DoesNotExist:
             return None
 
-    def _create_user_from_identity(
-        self, identity: Identity
-    ) -> Optional["AbstractUser"]:
+    def _create_user_from_identity(self, identity: Identity) -> Optional[User]:
         """Lookup or create a user from the data in an Identity."""
         User = auth.get_user_model()
         first_name, last_name = split_full_name(identity.claims["name"])

@@ -14,7 +14,7 @@ import io
 import json
 import re
 from collections.abc import Sequence
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional
 from unittest import mock
 
 import django.http
@@ -52,6 +52,9 @@ GITLAB_PROVIDER = providers.GitlabProvider(
 class SignonProviders(TestCase):
     """Test signon provider definitions."""
 
+    remote_key: ClassVar[jwk.JWK]
+    remote_keyset: ClassVar[jwk.JWKSet]
+
     @classmethod
     def setUpClass(cls):
         """Create a reusable remote keyset only once for all the tests."""
@@ -71,7 +74,7 @@ class SignonProviders(TestCase):
         )
 
     @contextlib.contextmanager
-    def mock_load_keyset(self, provider: providers.Provider):
+    def mock_load_keyset(self, provider: providers.OIDCProvider):
         """Do the right mocking setup to prepare loading a remote keyset."""
         # Mock answer with the keyset
         response = requests.Response()
@@ -105,7 +108,7 @@ class SignonProviders(TestCase):
     @contextlib.contextmanager
     def mock_load_tokens(
         self,
-        provider: providers.Provider,
+        provider: providers.OIDCProvider,
         response_token: str,
         time: int = 123450,
     ):

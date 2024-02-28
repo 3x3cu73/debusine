@@ -115,6 +115,9 @@ class BoundProvider:
 
     def logout(self) -> None:
         """Log out an externally authenticated identity."""
+        from debusine.server.signon.middleware import RequestSignonProtocol
+
+        assert isinstance(self.request, RequestSignonProtocol)
         self.request.signon.identities.pop(self.provider.name, None)
         self.request.session.pop(f"signon_identity_{self.provider.name}", None)
 
@@ -169,7 +172,7 @@ class BoundOIDCProvider(BoundProvider):
 
     provider: "OIDCProvider"
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Construct a BoundProvider for OpenID Connect."""
         super().__init__(*args, **kwargs)
         from django.urls import reverse

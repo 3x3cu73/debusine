@@ -12,7 +12,7 @@
 
 
 import re
-from typing import Any, Optional
+from typing import Any, Optional, TYPE_CHECKING
 
 import django.contrib.sessions.backends.base
 from django.contrib import auth
@@ -75,10 +75,19 @@ class TestAuthentication(TestCase):
 
     # Remove from python 3.10+
     if not hasattr(TestCase, "assertNoLogs"):  # pragma: no cover
-        import logging
-        from unittest._log import _AssertLogsContext
+        if TYPE_CHECKING:
+            from unittest._log import _AssertLogsContext
 
-        class _AssertNoLogsContext(_AssertLogsContext):
+            _AssertLogsContextBase = _AssertLogsContext
+        else:
+
+            class _AssertLogsContextBase:
+                def __class_getitem__(*args):
+                    from unittest._log import _AssertLogsContext
+
+                    return _AssertLogsContext
+
+        class _AssertNoLogsContext(_AssertLogsContextBase[None]):
             """A context manager for polyfilling assertNoLogs()."""
 
             def __exit__(self, exc_type, *args):

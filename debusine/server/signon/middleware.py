@@ -14,13 +14,20 @@ Authentication middleware that authenticates using signon Providers.
 It adds a `request.signon` member that is a Signon object, providing an entry
 point for managing externally authenticated identities.
 """
-from typing import Callable
+from typing import Callable, Protocol, cast, runtime_checkable
 
 import django.http
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, MiddlewareNotUsed
 
 from debusine.server.signon.signon import Signon
+
+
+@runtime_checkable
+class RequestSignonProtocol(Protocol):
+    """A Django request that has been processed by :class:`SignonMiddleware`."""
+
+    signon: Signon
 
 
 class SignonMiddleware:
@@ -50,6 +57,6 @@ class SignonMiddleware:
             )
 
         # Add request.signon
-        request.signon = Signon(request)
+        cast(RequestSignonProtocol, request).signon = Signon(request)
 
         return self.get_response(request)

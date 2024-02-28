@@ -15,7 +15,7 @@ import datetime
 import html
 import re
 from collections.abc import Sequence
-from typing import Any, Optional
+from typing import Any, Optional, cast
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
@@ -28,6 +28,7 @@ from django.utils import timezone
 
 from debusine.db.models import Identity
 from debusine.server.signon import providers
+from debusine.server.signon.middleware import RequestSignonProtocol
 from debusine.server.signon.signon import Signon
 from debusine.server.tests.test_signon_signon import MockSession
 
@@ -85,7 +86,7 @@ class SalsaSignonViews(TestCase):
         request = factory.get(url)
         request.user = AnonymousUser()
         request.session = MockSession()
-        request.signon = Signon(request)
+        cast(RequestSignonProtocol, request).signon = Signon(request)
         return request
 
     def test_login_links(self):
