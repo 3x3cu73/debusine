@@ -9,6 +9,8 @@
 
 """debusine-admin command to delete a notification channel."""
 
+from django.core.management import CommandError
+
 from debusine.db.models import NotificationChannel
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
@@ -26,11 +28,12 @@ class Command(DebusineBaseCommand):
         """Create NotificationChannel."""
         name = options["name"]
 
-        notification_channel = self.get_model_or_exit(
-            NotificationChannel,
-            'ChannelNotification "{name}" does not exist',
-            name=name,
-        )
+        try:
+            notification_channel = NotificationChannel.objects.get(name=name)
+        except NotificationChannel.DoesNotExist:
+            raise CommandError(
+                f'NotificationChannel "{name}" does not exist', returncode=3
+            )
 
         notification_channel.delete()
 

@@ -48,7 +48,7 @@ class DeleteNotificationChannelTests(TestCase):
     def test_delete_notification_channel_name_does_not_exist(self):
         """Delete notification channel fails: name does not exist."""
         name = "does-not-exist"
-        expected_error = f'ChannelNotification "{name}" does not exist'
+        expected_error = f'NotificationChannel "{name}" does not exist'
 
         with self.assertRaisesMessage(CommandError, expected_error) as exc:
             call_command("delete_notification_channel", name)

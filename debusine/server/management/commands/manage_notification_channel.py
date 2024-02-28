@@ -11,6 +11,9 @@
 
 import argparse
 
+from django.core.exceptions import ValidationError
+from django.core.management import CommandError
+
 from debusine.db.models import NotificationChannel
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
@@ -43,11 +46,12 @@ class Command(DebusineBaseCommand):
     def handle(self, *args, **options):
         """Manage the notification."""
         name = options["name"]
-        notification_channel = self.get_model_or_exit(
-            NotificationChannel,
-            'ChannelNotification "{name}" does not exist',
-            name=name,
-        )
+        try:
+            notification_channel = NotificationChannel.objects.get(name=name)
+        except NotificationChannel.DoesNotExist:
+            raise CommandError(
+                f'NotificationChannel "{name}" does not exist', returncode=3
+            )
 
         action = options["action"]
 
@@ -57,6 +61,9 @@ class Command(DebusineBaseCommand):
         elif action == "change-data":  # pragma: no cover
             data = options["data"].read()
             notification_channel.data = self.parse_yaml_data(data)
-            self.save_model_or_exit(notification_channel)
+            try:
+                notification_channel.save()
+            except ValidationError as exc:
+                raise CommandError(f"Invalid data: {exc}", returncode=3)
 
         raise SystemExit(0)
