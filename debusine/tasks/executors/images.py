@@ -155,8 +155,13 @@ class ImageCache:
                 timestamp=datetime.now(timezone.utc),
             )
         )
-        with record_file.open("w") as f:
+
+        tmp_file = self.cache_artifact_image_path(
+            artifact.id, f".tmp.{USAGE_LOG}"
+        )
+        with tmp_file.open("w") as f:
             f.write(record.json())
+        tmp_file.replace(record_file)
 
     def clean_up_old_images(self) -> None:
         """
