@@ -179,6 +179,25 @@ collection and the files they contain are never expired.  If
 ``metadata_only_retention_period`` is not set, then metadata-level history
 of items in the collection is never expired.
 
+.. _explanation-collection-updates:
+
+Updating collections
+~~~~~~~~~~~~~~~~~~~~
+
+The purpose of some tasks is to update a collection.  Those tasks must
+ensure that anything else looking at the collection always sees a consistent
+state, satisfying whatever invariants are defined for that collection.  In
+most cases it is sufficient to ensure that the task does all its updates
+within a single database transaction.  This may be impractical for some
+long-running tasks, and they might need to break up the updates into chunks
+instead; in such cases they must still be careful that the state of the
+collection at each transaction boundary is consistent.
+
+To support automated QA at the scale of a distribution, some collections are
+derived automatically from other collections, and there are special
+arrangements for keeping those collections up to date.  See
+:ref:`collection-derived`.
+
 .. _explanation-workspaces:
 
 Workspaces
