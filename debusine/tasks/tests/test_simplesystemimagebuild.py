@@ -142,7 +142,10 @@ class SimpleSystemImageBuildTests(
         """Test the analyze_worker() method."""
         mock_result = MagicMock()
         mock_result.stdout = b"arm64\n"
-        with patch('subprocess.run', autospec=True, return_value=mock_result):
+        with (
+            patch("subprocess.run", autospec=True, return_value=mock_result),
+            patch("os.access", return_value=True),
+        ):
             self.mock_is_command_available(
                 {"debos": True, "/lib/systemd/systemd-resolved": True}
             )
@@ -156,7 +159,10 @@ class SimpleSystemImageBuildTests(
         """analyze_worker() handles debos not being available."""
         mock_result = MagicMock()
         mock_result.stdout = b"arm64\n"
-        with patch('subprocess.run', autospec=True, return_value=mock_result):
+        with (
+            patch("subprocess.run", autospec=True, return_value=mock_result),
+            patch("os.access", return_value=True),
+        ):
             self.mock_is_command_available(
                 {"debos": False, "/lib/systemd/systemd-resolved": True}
             )
@@ -167,14 +173,29 @@ class SimpleSystemImageBuildTests(
         """analyze_worker() handles systemd-resolved not being available."""
         mock_result = MagicMock()
         mock_result.stdout = b"arm64\n"
-        with patch("subprocess.run", autospec=True, return_value=mock_result):
+        with (
+            patch("subprocess.run", autospec=True, return_value=mock_result),
+            patch("os.access", return_value=True),
+        ):
             self.mock_is_command_available(
                 {"debos": True, "/lib/systemd/systemd-resolved": False}
             )
             metadata = self.task.analyze_worker()
-            self.assertEqual(
-                metadata["simplesystemimagebuild:available"], False
+            self.assertFalse(metadata["simplesystemimagebuild:available"])
+
+    def test_analyze_worker_kvm_not_available(self):
+        """analyze_worker() handles KVM not being available."""
+        mock_result = MagicMock()
+        mock_result.stdout = b"arm64\n"
+        with (
+            patch("subprocess.run", autospec=True, return_value=mock_result),
+            patch("os.access", return_value=False),
+        ):
+            self.mock_is_command_available(
+                {"debos": True, "/lib/systemd/systemd-resolved": True}
             )
+            metadata = self.task.analyze_worker()
+            self.assertFalse(metadata["simplesystemimagebuild:available"])
 
     def test_can_run_on(self):
         """can_run_on returns True if debos is available."""

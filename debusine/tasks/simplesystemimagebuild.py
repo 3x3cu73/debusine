@@ -9,6 +9,7 @@
 
 """SimpleSystemImageBuild Task, extending the SystemImageBuild ontology."""
 import importlib.resources
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -107,10 +108,11 @@ class SimpleSystemImageBuild(SystemImageBuild):
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
+        debos = utils.is_command_available("debos")
+        resolved = utils.is_command_available("/lib/systemd/systemd-resolved")
+        kvm_access = os.access("/dev/kvm", os.W_OK)
         available_key = cls.prefix_with_task_name("available")
-        metadata[available_key] = utils.is_command_available(
-            "debos"
-        ) and utils.is_command_available("/lib/systemd/systemd-resolved")
+        metadata[available_key] = debos and resolved and kvm_access
         arch_key = cls.prefix_with_task_name("architecture")
         metadata[arch_key] = (
             subprocess.run(
