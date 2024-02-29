@@ -8,10 +8,13 @@
 # contained in the LICENSE file.
 
 """debusine views."""
+
+import hashlib
 import io
 import mmap
-from pathlib import Path
-from typing import Optional, TYPE_CHECKING
+from collections.abc import Iterable
+from pathlib import Path, PurePath
+from typing import Any, Optional, TYPE_CHECKING
 
 from django.contrib.auth import views as auth_views
 from django.db.models.functions import Lower
@@ -155,7 +158,7 @@ class DownloadPathView(
         IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
     ]
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize object."""
         self._subdirectory: Optional[str] = None
         self._artifact: Optional[Artifact] = None
@@ -195,10 +198,11 @@ class DownloadPathView(
             # No file exist
             pass
 
-        self._subdirectory = path + "/"
+        self._subdirectory = subdirectory = path + "/"
+        assert self._subdirectory is not None
         # Try to return a .tar.gz / list of files for the directory
         directory_exists = self._artifact.fileinartifact_set.filter(
-            path__startswith=self._subdirectory
+            path__startswith=subdirectory
         ).exists()
         if directory_exists:
             return self._get_directory(self._artifact, path, archive)
@@ -271,6 +275,7 @@ class DownloadPathView(
             file_backend.get_local_path(file_in_artifact.file), "rb"
         ) as file:
             file_size = file_in_artifact.file.size
+            status_code: int
             if content_range is None:
                 # Whole file
                 status_code = status.HTTP_200_OK
@@ -301,6 +306,7 @@ class DownloadPathView(
             #   as of 2023, so create filelike object of the right chunk
             # - Prevents FileResponse.file_to_stream.name from taking
             # - precedence over .filename and break mimestype
+            file_partitioned: Iterable[object]
             if file_size == 0:
                 # cannot mmap an empty file
                 file_partitioned = io.BytesIO(b"")
@@ -349,12 +355,25 @@ class DownloadPathView(
         elif filename.suffix == '.md':
             response["Content-Type"] = "text/markdown; charset=utf-8"
 
-    def get_queryset(self) -> list[dict]:
+    def _make_fake_file_in_artifact(
+        self, artifact_id: int, path: str
+    ) -> FileInArtifact:
+        """
+        Make a fake :class:`FileInArtifact` for a given path.
+
+        This is not saved to the database.
+        """
+        return FileInArtifact(
+            artifact_id=artifact_id,
+            path=path,
+            file=File(sha256=hashlib.sha256(b"").hexdigest(), size=0),
+        )
+
+    def get_queryset(self) -> list[FileInArtifact]:
         """Return list containing only files/dirs for self._subdirectory."""
+        artifact_id = self.kwargs["artifact_id"]
         qs = (
-            super()
-            .get_queryset()
-            .filter(artifact_id=self.kwargs["artifact_id"])
+            self.model.objects.filter(artifact_id=artifact_id)
             .select_related("file")
             .order_by(Lower("path"))
         )
@@ -372,31 +391,21 @@ class DownloadPathView(
         if self._subdirectory is not None:
             # Add link to the parent directory
             files_dirs.append(
-                {
-                    "path": self._subdirectory + "..",
-                    "name": "..",
-                    "size": "-",
-                    "hash": "-",
-                }
+                self._make_fake_file_in_artifact(
+                    artifact_id, self._subdirectory + "../"
+                )
             )
 
-        for fileinartifact_obj in qs:
-            if fileinartifact_obj.path.count("/") == subdirectory_level:
+        for fileinartifact in qs:
+            if fileinartifact.path.count("/") == subdirectory_level:
                 # File is in the directory that is being listed (not in a
                 # subdirectory) of the directory that is being listed
-                fileinartifact = {
-                    "path": fileinartifact_obj.path,
-                    "name": Path(fileinartifact_obj.path).name,
-                    "size": fileinartifact_obj.file.size,
-                    "hash": fileinartifact_obj.file.hash_digest.hex(),
-                }
-
                 files_dirs.append(fileinartifact)
                 continue
 
             # This is a file in a subdirectory of the one being listed.
             # If the directory where the file is has not been added: add it
-            split_subdirectory = fileinartifact_obj.path.split("/")
+            split_subdirectory = fileinartifact.path.split("/")
             subdirectory_name = split_subdirectory[subdirectory_level]
 
             if subdirectory_name not in added_subdirectories:
@@ -405,21 +414,40 @@ class DownloadPathView(
                 else:
                     path = self._subdirectory + subdirectory_name
 
-                fileinartifact = {
-                    "path": path,
-                    "name": subdirectory_name + "/",
-                    "size": "-",
-                    "hash": "-",
-                }
-
-                files_dirs.append(fileinartifact)
+                files_dirs.append(
+                    self._make_fake_file_in_artifact(artifact_id, path + "/")
+                )
                 added_subdirectories.add(subdirectory_name)
 
         return files_dirs
 
+    @staticmethod
+    def _get_file_list_context(
+        fileinartifact: FileInArtifact,
+    ) -> dict[str, Any]:
+        """Get context data for a :class:`FileInArtifact`."""
+        if fileinartifact.path.endswith("/"):
+            return {
+                "path": fileinartifact.path.removesuffix("/"),
+                "name": PurePath(fileinartifact.path).name + "/",
+                "size": "-",
+                "hash": "-",
+            }
+        else:
+            return {
+                "path": fileinartifact.path,
+                "name": PurePath(fileinartifact.path).name,
+                "size": fileinartifact.file.size,
+                "hash": fileinartifact.file.hash_digest.hex(),
+            }
+
     def get_context_data(self, *args, **kwargs):
         """Return context for this view."""
         context = super().get_context_data(*args, **kwargs)
+
+        context["file_list"] = [
+            self._get_file_list_context(obj) for obj in context["object_list"]
+        ]
         context["artifact"] = self._artifact
         context["hash_algorithm"] = File.current_hash_algorithm
         context["subdirectory"] = self._subdirectory
