@@ -240,7 +240,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         Unless specified: try to download the whole file (by default
         self.path_file and self.artifact.id).
         """
-        headers = {}
+        headers: dict[str, Any] = {}
 
         if range_start is not None:
             headers["HTTP_RANGE"] = f"bytes={range_start}-{range_end}"

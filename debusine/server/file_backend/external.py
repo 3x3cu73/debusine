@@ -10,7 +10,7 @@
 """Implementation of external file backends."""
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -90,7 +90,7 @@ class ExternalDebianSuiteFileBackend(FileBackendInterface):
         size: int,
     ) -> File:
         """Register remote file in the DB."""
-        db_file_kwargs = {
+        db_file_kwargs: dict[str, Any] = {
             File.current_hash_algorithm: hash_digest,
             'size': size,
         }

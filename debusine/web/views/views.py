@@ -506,7 +506,7 @@ class UserTokenCreateView(
     permission_denied_message = "You need to be authenticated to create a token"
     permission_classes = [IsUserAuthenticated]
 
-    def get_form_kwargs(self) -> dict:
+    def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
@@ -532,7 +532,7 @@ class UserTokenUpdateView(
     permission_denied_message = "You need to be authenticated to edit tokens"
     permission_classes = [IsUserAuthenticated]
 
-    def get_form_kwargs(self) -> dict:
+    def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
@@ -579,7 +579,7 @@ class CreateArtifactView(
     )
     permission_classes = [IsUserAuthenticated]
 
-    def get_form_kwargs(self) -> dict:
+    def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user

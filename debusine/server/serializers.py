@@ -9,7 +9,7 @@
 
 """Mapping database models to REST Api support."""
 
-from typing import Optional
+from typing import Any, Optional
 
 from django.urls import reverse
 
@@ -203,13 +203,13 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
 
         return files_to_upload
 
-    def _files(self, artifact: Artifact) -> dict[str, FileSerializerResponse]:
+    def _files(self, artifact: Artifact) -> dict[str, dict[str, Any]]:
         """
         Return files in the artifact with their hash and size.
 
         The files might not be available yet if they have not been uploaded.
         """
-        files = {}
+        files: dict[str, dict[str, Any]] = {}
 
         for file_in_artifact in artifact.fileinartifact_set.all().order_by(
             "path"
