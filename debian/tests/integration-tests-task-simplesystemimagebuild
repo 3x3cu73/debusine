@@ -13,6 +13,8 @@ if [ ! -f /lib/systemd/systemd-resolved ]; then
 	mv /etc/resolv.conf.backup /etc/resolv.conf
 fi
 
+[ -w /dev/kvm ] || apt-get install -y libslirp-helper user-mode-linux
+
 debian/tests/utils/integration-tests-setup-debusine-all.sh
 
 debian/tests/integration-tests-task-simplesystemimagebuild.py -v
