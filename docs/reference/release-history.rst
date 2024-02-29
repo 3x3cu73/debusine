@@ -43,6 +43,8 @@ Server
   ``debusine-server.service``.
 * Add ``debusine-admin info`` command to help with setting up deployments.
 * Add daily artifact cleanup timer.
+* Use pydantic models for artifact data.
+* Add remote, read-only file storage backend for external Debian archives.
 
 Web UI
 ~~~~~~
@@ -59,6 +61,7 @@ Web UI
 * Add ``lintian`` view.
 * Polish various aspects of the web UI.
 * Add ``autopkgtest`` view.
+* Fetch images for tasks directly, not via a tarball.
 
 Client
 ~~~~~~
@@ -84,21 +87,26 @@ Worker
 * Add pre-upload consistency checks on sbuild results.
 * Rename worker's configuration key from ``debusine-url`` to ``api-url``.
 * Upload ``sbuild`` log files even if the .dsc file did not exist.
-* Add a basic ``piuparts`` task.
+* Add ``piuparts`` task.
 * Add ``lintian`` task.
 * Add ``autopkgtest`` task.
 * Add ``mmdebstrap`` task.
 * Avoid trying to add ``debusine-worker`` user in postinst if it already
   exists.
 * Add image caching for executor backends.
-* Initial support for an ``unshare`` execution environment.
-* Port the ``autopkgtest`` task to ``unshare``.
+* Add ``unshare`` executor.
+* Port the ``autopkgtest`` and ``piuparts`` tasks to ``unshare``.
 * Use ``Restart=on-failure`` rather than ``Restart=always`` in
   ``debusine-worker.service``.
 * Make tasks check whether their tools are installed.
 * Use a lock to protect execution of the work request.
 * Add ``blhc`` task.
 * Add ``simplesystemimagebuild`` task.
+* Use pydantic models for task data.
+* Log exceptions in task preparation and clean-up.
+* Add Incus executor (for both containers and VMs).
+* Add a ``qemu`` executor, currently only for ``autopkgtest`` and ``sbuild``
+  tasks.
 
 Documentation
 ~~~~~~~~~~~~~

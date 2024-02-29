@@ -1,4 +1,4 @@
-debusine (0.2.0) UNRELEASED; urgency=medium
+debusine (0.2.0) unstable; urgency=medium
 
   * New release (see release-history document for details).  Highlights:
     - Added artifact file storage system.
@@ -9,7 +9,7 @@ debusine (0.2.0) UNRELEASED; urgency=medium
     using 0.1.0.  Migrations from this release to future releases will be
     possible.
 
- -- Colin Watson <cjwatson@debian.org>  Tue, 06 Feb 2024 12:59:19 +0000
+ -- Colin Watson <cjwatson@debian.org>  Thu, 29 Feb 2024 12:39:05 +0000
 
 debusine (0.1.0) experimental; urgency=medium
 
