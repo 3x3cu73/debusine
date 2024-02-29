@@ -121,7 +121,6 @@ Recommends:
  debos,
  dosfstools,
  e2fsprogs,
- fakemachine,
  fdisk,
  mmdebstrap,
  parted,
