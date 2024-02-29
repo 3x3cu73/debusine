@@ -147,7 +147,7 @@ class SimpleSystemImageBuildTests(
                 {"debos": True, "/lib/systemd/systemd-resolved": True}
             )
             metadata = self.task.analyze_worker()
-            self.assertEqual(metadata["simplesystemimagebuild:available"], True)
+            self.assertTrue(metadata["simplesystemimagebuild:available"])
             self.assertEqual(
                 metadata["simplesystemimagebuild:architecture"], "arm64"
             )
@@ -159,6 +159,17 @@ class SimpleSystemImageBuildTests(
         with patch('subprocess.run', autospec=True, return_value=mock_result):
             self.mock_is_command_available(
                 {"debos": False, "/lib/systemd/systemd-resolved": True}
+            )
+            metadata = self.task.analyze_worker()
+            self.assertFalse(metadata["simplesystemimagebuild:available"])
+
+    def test_analyze_worker_systemd_resolved_not_available(self):
+        """analyze_worker() handles systemd-resolved not being available."""
+        mock_result = MagicMock()
+        mock_result.stdout = b"arm64\n"
+        with patch("subprocess.run", autospec=True, return_value=mock_result):
+            self.mock_is_command_available(
+                {"debos": True, "/lib/systemd/systemd-resolved": False}
             )
             metadata = self.task.analyze_worker()
             self.assertEqual(
