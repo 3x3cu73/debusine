@@ -44,7 +44,6 @@ Depends:
  debusine-server,
  debusine-worker,
  dosfstools,
- fakemachine,
  fdisk,
  libslirp-helper,
  linux-image-generic,
