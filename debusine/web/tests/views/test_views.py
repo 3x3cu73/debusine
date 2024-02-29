@@ -18,13 +18,13 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http.response import HttpResponseBase
 from django.test import TestCase
 from django.urls import reverse
 from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date
 
 from rest_framework import status
-from rest_framework.response import Response
 
 from debusine.db.models import (
     Artifact,
@@ -233,7 +233,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         artifact_id=None,
         path_file=None,
         include_token: bool = True,
-    ) -> Response:
+    ) -> HttpResponseBase:
         """
         Download file specified in the parameters.
 
@@ -519,7 +519,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         archive: Optional[str] = None,
         subdirectory: Optional[str] = None,
         **get_kwargs,
-    ) -> Response:
+    ) -> HttpResponseBase:
         """Request to download an artifact_id."""
         reverse_kwargs: dict[str, Any] = {"artifact_id": artifact_id}
         viewname = "artifacts:detail"

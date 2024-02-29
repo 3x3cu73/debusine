@@ -20,7 +20,15 @@ import textwrap
 from collections.abc import Set
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Any, Optional, TYPE_CHECKING, Union, cast
+from typing import (
+    Any,
+    Optional,
+    Protocol,
+    TYPE_CHECKING,
+    Union,
+    cast,
+    runtime_checkable,
+)
 from unittest import TestCase, mock
 from unittest.util import safe_repr
 
@@ -34,6 +42,14 @@ from debusine.artifacts.local_artifact import deb822dict_to_dict
 
 if TYPE_CHECKING:
     from debusine.server.views import ProblemResponse
+
+
+@runtime_checkable
+class JSONResponseProtocol(Protocol):
+    """A Django test client response with a monkey-patched json() method."""
+
+    def json(self) -> Any:
+        """Return the body of the response, parsed as JSON."""
 
 
 class _BaseTestHelpersMixin:
@@ -235,7 +251,7 @@ class _BaseTestHelpersMixin:
 
     def assertResponseProblem(
         self,
-        response: "ProblemResponse",  # noqa: F821
+        response: "ProblemResponse",
         title: str,
         detail_pattern: Optional[str] = None,
         status_code: int = requests.codes.bad_request,
@@ -266,6 +282,7 @@ class _BaseTestHelpersMixin:
             f'content_type "{content_type}" != ' f'"application/problem+json"',
         )
 
+        assert isinstance(response, JSONResponseProtocol)
         data = response.json()
 
         cast(TestCase, self).assertIn(

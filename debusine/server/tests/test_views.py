@@ -27,6 +27,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import Http404, HttpRequest, HttpResponse
+from django.http.response import HttpResponseBase
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
@@ -34,7 +35,6 @@ from django.utils.http import urlencode
 from django.views import View
 
 from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from debusine.db.models import (
@@ -70,7 +70,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
     WorkRequestPagination,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import JSONResponseProtocol, TestHelpersMixin
 from debusine.test.utils import (
     data_generator,
     date_time_to_isoformat_rest_framework,
@@ -148,6 +148,7 @@ class WorkRequestMixin:
         self, response: HttpResponse, work_request: WorkRequest
     ):
         """Ensure the json data corresponds to the supplied work request."""
+        assert isinstance(response, JSONResponseProtocol)
 
         def _timestamp(ts: Optional[datetime]) -> Optional[str]:
             if ts is None:
@@ -187,6 +188,7 @@ class WorkRequestMixin:
         page_size: Optional[int] = None,
     ):
         """Ensure the json data corresponds to this list of work requests."""
+        assert isinstance(response, JSONResponseProtocol)
 
         def _timestamp(ts: Optional[datetime]) -> Optional[str]:
             if ts is None:
@@ -430,7 +432,9 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
         self.work_request_01.save()
 
-    def post_work_requests(self, work_request_serialized: dict) -> Response:
+    def post_work_requests(
+        self, work_request_serialized: dict[str, Any]
+    ) -> HttpResponseBase:
         """Post work_request to the endpoint api:work-requests."""
         response = self.client.post(
             reverse('api:work-requests'),
@@ -538,6 +542,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             work_request_serialized['workspace'] = workspace_name
 
         response = self.post_work_requests(work_request_serialized)
+        assert isinstance(response, JSONResponseProtocol)
         work_request = WorkRequest.objects.latest('created_at')
 
         # Response contains the serialized WorkRequest
@@ -893,7 +898,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         token_key: str,
         data: dict[str, Any],
         hostname: Optional[str] = None,
-    ) -> HttpResponse:
+    ) -> HttpResponseBase:
         """
         Call self.client.post() to api-artifact-create.
 

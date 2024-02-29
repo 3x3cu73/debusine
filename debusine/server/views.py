@@ -23,6 +23,7 @@ from django.db import transaction
 from django.db.models import Model
 from django.http import (
     Http404,
+    HttpResponse,
     JsonResponse,
 )
 from django.utils import timezone
@@ -32,6 +33,7 @@ from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
 from rest_framework.pagination import CursorPagination
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import (
@@ -440,7 +442,7 @@ class ArtifactView(views.APIView):
         return Response(artifact_response.data, status=status.HTTP_200_OK)
 
     @transaction.atomic
-    def post(self, request):
+    def post(self, request: Request) -> HttpResponse:
         """Create a new artifact."""
         data = request.data.copy()
 
