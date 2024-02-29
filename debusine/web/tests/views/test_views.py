@@ -33,6 +33,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Workspace,
+    default_workspace,
 )
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.local import LocalFileBackend
@@ -1344,7 +1345,7 @@ class CreateArtifactViewTests(TestCase):
         self.client.force_login(self.user)
 
         # Create a dummy file for testing
-        workspace = Workspace.objects.first()
+        workspace = default_workspace()
         category = "debusine:work-request-debug-logs"
 
         if len(files) == 1:
@@ -1363,6 +1364,7 @@ class CreateArtifactViewTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
         artifact = Artifact.objects.first()
+        assert artifact is not None
 
         self.assertRedirects(
             response,
@@ -1387,6 +1389,7 @@ class CreateArtifactViewTests(TestCase):
             artifact.fileinartifact_set.all().order_by("id"), files
         ):
             with local_file_backend.get_stream(file_in_artifact.file) as file:
+                assert file_to_upload.file is not None
                 file_to_upload.file.seek(0)
                 content = file_to_upload.file.read()
                 self.assertEqual(file.read(), content)

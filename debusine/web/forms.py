@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
 
 from django.db import transaction
+from django.db.models import Model
 from django.forms import (
     CharField,
     ChoiceField,
@@ -181,9 +182,13 @@ class WorkspaceChoiceField(ModelChoiceField):
 
         super().__init__(*args, **kwargs)
 
-    def label_from_instance(self, workspace: Workspace) -> str:
+    # TODO: Once https://github.com/typeddjango/django-stubs/pull/1889 is in
+    # a released version, we can improve this by changing the base class to
+    # ModelChoiceField[Workspace].
+    def label_from_instance(self, obj: Model) -> str:
         """Return name of the workspace."""
-        return workspace.name
+        assert isinstance(obj, Workspace)
+        return obj.name
 
 
 class YamlMixin:

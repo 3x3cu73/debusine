@@ -128,6 +128,9 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         self._worker = await database_sync_to_async(
             Worker.objects.select_related("token").get
         )(token__key=token_header)
+        # Must be true, since we already checked IsWorkerAuthenticated.
+        assert self._worker is not None
+        assert self._worker.token is not None
 
         try:
             await self._channel_layer_group_add(
