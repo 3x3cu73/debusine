@@ -35,10 +35,11 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     worker.concurrency = sender.concurrency
     worker.save()
 
-    metadata = {}
-    metadata.update(system_metadata(WorkerType.CELERY))
-    metadata.update(analyze_worker_all_executors())
-    metadata.update(BaseTask.analyze_worker_all_tasks())
+    metadata = {
+        **system_metadata(WorkerType.CELERY),
+        **analyze_worker_all_executors(),
+        **BaseTask.analyze_worker_all_tasks(),
+    }
 
     worker.set_dynamic_metadata(metadata)
     worker.mark_connected()

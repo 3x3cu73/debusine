@@ -427,10 +427,11 @@ class Worker:
     ):
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
-        metadata = {}
-        metadata.update(system_metadata(WorkerType.EXTERNAL))
-        metadata.update(analyze_worker_all_executors())
-        metadata.update(BaseTask.analyze_worker_all_tasks())
+        metadata = {
+            **system_metadata(WorkerType.EXTERNAL),
+            **analyze_worker_all_executors(),
+            **BaseTask.analyze_worker_all_tasks(),
+        }
 
         response = await self._async_http_client.put(
             dynamic_metadata_path, json=metadata
