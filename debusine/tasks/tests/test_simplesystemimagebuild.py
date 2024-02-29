@@ -147,7 +147,11 @@ class SimpleSystemImageBuildTests(
             patch("os.access", return_value=True),
         ):
             self.mock_is_command_available(
-                {"debos": True, "/lib/systemd/systemd-resolved": True}
+                {
+                    "/lib/systemd/systemd-resolved": True,
+                    "debos": True,
+                    "linux.uml": False,
+                }
             )
             metadata = self.task.analyze_worker()
             self.assertTrue(metadata["simplesystemimagebuild:available"])
@@ -164,7 +168,11 @@ class SimpleSystemImageBuildTests(
             patch("os.access", return_value=True),
         ):
             self.mock_is_command_available(
-                {"debos": False, "/lib/systemd/systemd-resolved": True}
+                {
+                    "debos": False,
+                    "/lib/systemd/systemd-resolved": True,
+                    "linux.uml": False,
+                }
             )
             metadata = self.task.analyze_worker()
             self.assertFalse(metadata["simplesystemimagebuild:available"])
@@ -178,7 +186,11 @@ class SimpleSystemImageBuildTests(
             patch("os.access", return_value=True),
         ):
             self.mock_is_command_available(
-                {"debos": True, "/lib/systemd/systemd-resolved": False}
+                {
+                    "/lib/systemd/systemd-resolved": False,
+                    "debos": True,
+                    "linux.uml": False,
+                }
             )
             metadata = self.task.analyze_worker()
             self.assertFalse(metadata["simplesystemimagebuild:available"])
@@ -192,10 +204,32 @@ class SimpleSystemImageBuildTests(
             patch("os.access", return_value=False),
         ):
             self.mock_is_command_available(
-                {"debos": True, "/lib/systemd/systemd-resolved": True}
+                {
+                    "/lib/systemd/systemd-resolved": True,
+                    "debos": True,
+                    "linux.uml": False,
+                }
             )
             metadata = self.task.analyze_worker()
             self.assertFalse(metadata["simplesystemimagebuild:available"])
+
+    def test_analyze_worker_uml(self):
+        """analyze_worker() will accept UML instead of KVM."""
+        mock_result = MagicMock()
+        mock_result.stdout = b"arm64\n"
+        with (
+            patch("subprocess.run", autospec=True, return_value=mock_result),
+            patch("os.access", return_value=False),
+        ):
+            self.mock_is_command_available(
+                {
+                    "/lib/systemd/systemd-resolved": True,
+                    "debos": True,
+                    "linux.uml": True,
+                }
+            )
+            metadata = self.task.analyze_worker()
+            self.assertTrue(metadata["simplesystemimagebuild:available"])
 
     def test_can_run_on(self):
         """can_run_on returns True if debos is available."""

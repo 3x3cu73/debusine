@@ -111,8 +111,11 @@ class SimpleSystemImageBuild(SystemImageBuild):
         debos = utils.is_command_available("debos")
         resolved = utils.is_command_available("/lib/systemd/systemd-resolved")
         kvm_access = os.access("/dev/kvm", os.W_OK)
+        uml = utils.is_command_available("linux.uml")
+
         available_key = cls.prefix_with_task_name("available")
-        metadata[available_key] = debos and resolved and kvm_access
+        metadata[available_key] = debos and resolved and (kvm_access or uml)
+
         arch_key = cls.prefix_with_task_name("architecture")
         metadata[arch_key] = (
             subprocess.run(
