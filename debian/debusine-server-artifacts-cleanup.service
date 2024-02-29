@@ -14,5 +14,5 @@ Group=debusine-server
 ExecStartPre=/usr/bin/debusine-admin check
 ExecStart=/usr/bin/debusine-admin delete_expired_artifacts
 
-WorkingDirectory=/var/lib/debusine/server/
+WorkingDirectory=~
 PrivateTmp=True

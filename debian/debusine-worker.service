@@ -10,7 +10,7 @@ WantedBy=multi-user.target
 [Service]
 User=debusine-worker
 Group=debusine-worker
-WorkingDirectory=/var/lib/debusine/worker/
+WorkingDirectory=~
 PrivateTmp=true
 ExecStart=/usr/bin/debusine-worker
 Restart=on-failure

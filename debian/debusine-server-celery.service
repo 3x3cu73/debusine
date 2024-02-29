@@ -8,7 +8,7 @@ WantedBy=multi-user.target
 [Service]
 User=debusine-server
 Group=debusine-server
-WorkingDirectory=/var/lib/debusine/server/
+WorkingDirectory=~
 PrivateTmp=true
 ExecStart=/usr/bin/python3 -m celery -A debusine.project worker -l INFO
 Restart=on-failure
