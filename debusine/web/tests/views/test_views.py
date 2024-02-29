@@ -820,7 +820,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
                 hash_hex = "-"
             elif path.endswith("/.."):
                 # it's the parent directory
-                name = ".."
+                name = "../"
                 size = "-"
                 hash_hex = "-"
             else:
@@ -839,7 +839,13 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             }
             expected.append(fileinartifact)
 
-        self.assertEqual(files_in_view, expected)
+        self.assertEqual(
+            [
+                view._get_file_list_context(fileinartifact)
+                for fileinartifact in files_in_view
+            ],
+            expected,
+        )
 
     def test_get_queryset_only_root(self):
         """get_queryset() return root files and dirs."""
