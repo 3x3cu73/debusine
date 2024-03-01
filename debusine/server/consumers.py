@@ -13,7 +13,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import parse_qsl
 
 from channels.db import database_sync_to_async
@@ -47,7 +47,9 @@ class RequestAdaptor:
 class ConsumerMixin:
     """Mixin used for different consumer classes."""
 
-    def get_header_value(self, header_field_name: str) -> Optional[str]:
+    def get_header_value(
+        self: AsyncWebsocketConsumer, header_field_name: str
+    ) -> Optional[str]:
         """
         Return the value of header_field_name from self.scope['headers'].
 
@@ -64,8 +66,11 @@ class ConsumerMixin:
         return None
 
     async def reject_connection(
-        self, reason, *, reason_code: Optional[str] = None
-    ):
+        self: AsyncWebsocketConsumer,
+        reason,
+        *,
+        reason_code: Optional[str] = None,
+    ) -> None:
         """Send JSON rejecting the connection and logs it."""
         msg = {
             'type': 'connection_rejected',
@@ -102,16 +107,16 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
     # REQUEST_DYNAMIC_METADATA_SECONDS
     REQUEST_DYNAMIC_METADATA_SECONDS = 3600
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialise WorkerConsumer member variables."""
         super().__init__(*args, **kwargs)
         self._worker: Optional[Worker] = None
-        self._request_dynamic_metadata_task = None
+        self._request_dynamic_metadata_task: Optional[asyncio.Task[None]] = None
 
     async def _channel_layer_group_add(self, token_key: str, channel_name: str):
         await self.channel_layer.group_add(token_key, channel_name)
 
-    async def connect(self):
+    async def connect(self) -> None:
         """Worker client is connecting."""
         await self.accept()
 
@@ -141,7 +146,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
                 'Error adding worker to group (Redis): %s', exc
             )
             await self.reject_connection('Service unavailable')
-            return False
+            return
 
         logger.info("Worker connected: %s", self._worker.name)
 
@@ -219,7 +224,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
     """Send work_request_completed notifications."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialise OnWorkRequestCompletedConsumer."""
         super().__init__(*args, **kwargs)
 

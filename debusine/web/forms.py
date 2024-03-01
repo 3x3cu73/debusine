@@ -282,7 +282,7 @@ class MultipleFileField(FileField):
         kwargs.setdefault("widget", MultipleFileInput())
         super().__init__(*args, **kwargs, allow_empty_file=True)
 
-    def clean(self, data: Union[list, tuple], initial=None):
+    def clean(self, data: Union[list[Any], tuple[Any, ...]], initial=None):
         """Call super().clean() for each file."""  # noqa: D402
         single_file_clean = super().clean
         return [single_file_clean(file, initial) for file in data]
@@ -305,7 +305,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
     yaml_fields = ["data"]
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize object."""
         self.user = kwargs.pop("user")
 

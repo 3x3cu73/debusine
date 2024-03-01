@@ -554,6 +554,7 @@ class UserTokenDeleteView(
 ):
     """View for deleting tokens."""
 
+    object: Token  # https://github.com/typeddjango/django-stubs/issues/1227
     model = Token
     template_name = "web/user_token-confirm_delete.html"
     success_url = reverse_lazy("user:token-list")

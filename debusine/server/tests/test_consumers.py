@@ -305,7 +305,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         self.assertTaskNotExists('dynamic_metadata_refresher')
 
-    async def test_disconnect_leaves_work_request_as_running(self):
+    async def test_disconnect_leaves_work_request_as_running(self) -> None:
         """Worker disconnect does not interrupt the associated WorkRequest."""
         communicator, worker = await self.connect_to_new_worker()
 
