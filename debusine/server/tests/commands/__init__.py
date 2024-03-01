@@ -12,7 +12,7 @@
 import io
 import sys
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from typing import IO, Union
+from typing import TextIO, Union
 
 from django.core.management import call_command as django_call_command
 
@@ -21,7 +21,7 @@ def call_command(
     cmd: str,
     *args: str,
     verbosity: int = 0,
-    stdin: IO[str] = sys.stdin,
+    stdin: TextIO = sys.stdin,
     **kwargs,
 ) -> tuple[str, str, Union[int, str]]:
     """
@@ -37,7 +37,9 @@ def call_command(
     """
     stdout = io.StringIO()
     stderr = io.StringIO()
-    exit_code = "command did not raise SystemExit or call sys.exit"
+    exit_code: Union[int, str] = (
+        "command did not raise SystemExit or call sys.exit"
+    )
 
     try:
         with redirect_stderr(stderr), redirect_stdout(stdout), _redirect_stdin(
@@ -45,13 +47,13 @@ def call_command(
         ):
             django_call_command(cmd, *args, **kwargs, verbosity=verbosity)
     except SystemExit as exc:
-        exit_code = exc.code
+        exit_code = 0 if exc.code is None else exc.code
 
     return stdout.getvalue(), stderr.getvalue(), exit_code
 
 
 @contextmanager
-def _redirect_stdin(new_stdin: IO[str]):
+def _redirect_stdin(new_stdin: TextIO):
     """Context manager to temporarily redirect stdin."""
     old_stdin = sys.stdin
     sys.stdin = new_stdin
