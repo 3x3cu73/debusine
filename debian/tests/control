@@ -45,7 +45,6 @@ Depends:
  debusine-worker,
  dosfstools,
  fdisk,
- libslirp-helper,
  linux-image-generic,
  nginx,
  parted,
@@ -53,7 +52,6 @@ Depends:
  qemu-utils,
  redis-server,
  sudo,
- user-mode-linux,
  xz-utils,
 Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
 
