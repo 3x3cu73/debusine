@@ -13,6 +13,11 @@ from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.client.models import (
     ArtifactResponse,
     PaginatedResponse,
@@ -102,6 +107,12 @@ def create_listing_response(
 ) -> PaginatedResponse:
     """Return a single page of PaginatedResponse, containing args."""
     return PaginatedResponse(
-        next=next_url,
+        count=None,
+        next=(
+            pydantic.parse_obj_as(pydantic.AnyUrl, next_url)
+            if next_url is not None
+            else None
+        ),
+        previous=None,
         results=[arg.dict() for arg in args],
     )

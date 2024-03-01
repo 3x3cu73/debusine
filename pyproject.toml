@@ -14,6 +14,7 @@ packages = [
     "debusine.server.signon",
     "debusine.server.tasks",
     "debusine.tasks",
+    "debusine.test",
     "debusine.utils",
     "debusine.worker",
     "utils",
