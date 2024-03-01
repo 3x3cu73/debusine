@@ -75,7 +75,7 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
 
         return (
             use_specialized
-            and plugin_class
+            and plugin_class is not None
             and self._validation_error_message is None
         )
 
