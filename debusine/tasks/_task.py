@@ -49,7 +49,6 @@ from typing import (
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
-from debusine import utils
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
@@ -453,36 +452,6 @@ class BaseTask(Generic[TD]):
         WorkRequestDebugLogs to source_artifact_id.
         """
         raise NotImplementedError()
-
-    def find_file_by_suffix(
-        self, directory: Path, suffix: str
-    ) -> Optional[Path]:
-        """
-        Find file in directory with the specified suffix.
-
-        If there is no file ending with suffix or there is more than one file:
-        return None and write a log in the directory.
-
-        :param directory: directory to find the file. Not recursive.
-        :param suffix: suffix to find.
-        :return: file path or None
-        """
-        dsc_files = utils.find_files_suffixes(directory, [suffix])
-
-        if len(dsc_files) == 1:
-            return dsc_files[0]
-
-        else:
-            with self.open_debug_log_file(
-                "configure_for_execution.log"
-            ) as config_for_build_file:
-                list_of_files = sorted(map(str, directory.iterdir()))
-                config_for_build_file.write(
-                    f"There must be one *{suffix} file. "
-                    f"Current files: {list_of_files}"
-                )
-
-            return None
 
 
 class BaseExternalTask(BaseTask[TD], Generic[TD]):
