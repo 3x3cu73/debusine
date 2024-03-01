@@ -1978,7 +1978,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         file_upload = FileUpload.objects.create(
             file_in_artifact=file_in_artifact,
-            path=temporary_file,
+            path=str(temporary_file),
         )
 
         if upload_size is None:
