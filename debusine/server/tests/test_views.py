@@ -211,7 +211,9 @@ class WorkRequestMixin:
         if page_size is not None:
             if start + page_size < len(work_requests):
                 next_cursor = _encode_cursor(
-                    position=work_requests[start + page_size - 1].created_at
+                    position=str(
+                        work_requests[start + page_size - 1].created_at
+                    )
                 )
                 next_url = (
                     'http://testserver'
@@ -221,7 +223,8 @@ class WorkRequestMixin:
                 )
             if start > 0:
                 previous_cursor = _encode_cursor(
-                    position=work_requests[start].created_at, reverse=True
+                    position=str(work_requests[start].created_at),
+                    reverse=True,
                 )
                 previous_url = (
                     'http://testserver'
