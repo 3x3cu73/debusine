@@ -13,11 +13,12 @@ import shutil
 import tempfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
+from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union, cast
 
 from django.db import transaction
 from django.db.models import Model
 from django.forms import (
+    BaseForm,
     CharField,
     ChoiceField,
     ClearableFileInput,
@@ -218,7 +219,7 @@ class YamlMixin:
 
     def _clean_data_yaml(self, field_name: str) -> dict[Any, Any]:
         """Return dictionary representing the YAML input."""
-        data_yaml = self.cleaned_data[field_name]
+        data_yaml = cast(BaseForm, self).cleaned_data[field_name]
 
         try:
             task_data = yaml.safe_load(data_yaml)
