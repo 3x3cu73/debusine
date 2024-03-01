@@ -35,7 +35,7 @@ from django.forms import (
 try:
     import pydantic.v1 as pydantic
 except ImportError:
-    import pydantic
+    import pydantic  # type: ignore
 
 import yaml
 
@@ -297,7 +297,8 @@ class DateTimeInputPicker(DateTimeInput):
 class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
     """Form for creating artifacts."""
 
-    files = MultipleFileField()
+    # Deliberately incompatible with BaseForm.files.
+    files = MultipleFileField()  # type: ignore[assignment]
     category = ChoiceField()
     expiration_delay_in_days = IntegerField(
         min_value=0, initial=None, required=None

@@ -141,7 +141,8 @@ class ArtifactSerializer(serializers.Serializer[Artifact]):
     category = serializers.CharField(max_length=255)
     workspace = serializers.CharField(max_length=255)
     files = serializers.DictField(child=FileSerializer())
-    data = serializers.DictField()
+    # Deliberately incompatible with Serializer.data.
+    data = serializers.DictField()  # type: ignore[assignment]
     work_request = serializers.IntegerField(allow_null=True, required=False)
     expiration_delay = serializers.DurationField(
         allow_null=True, required=False
