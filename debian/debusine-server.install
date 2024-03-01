@@ -1,7 +1,2 @@
-debian/debusine-server-artifacts-cleanup.service lib/systemd/system/
-debian/debusine-server-artifacts-cleanup.timer lib/systemd/system/
-debian/debusine-server-celery.service lib/systemd/system/
-debian/debusine-server-monthly-cleanup.service lib/systemd/system/
-debian/debusine-server-monthly-cleanup.timer lib/systemd/system/
 examples/nginx/snippets/debusine.conf etc/nginx/snippets/
 usr/bin/debusine-admin
