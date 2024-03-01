@@ -15,6 +15,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union, cast
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Model
 from django.forms import (
@@ -30,7 +31,6 @@ from django.forms import (
     ModelChoiceField,
     ModelForm,
     Textarea,
-    forms,
 )
 
 try:
@@ -224,7 +224,7 @@ class YamlMixin:
         try:
             task_data = yaml.safe_load(data_yaml)
         except yaml.YAMLError as exc:
-            raise forms.ValidationError(f"Invalid YAML: {exc}")
+            raise ValidationError(f"Invalid YAML: {exc}")
 
         return {} if task_data is None else task_data
 
@@ -359,7 +359,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         """
         Create a LocalArtifact model and validate it.
 
-        :raise forms.ValidationError: if the LocalArtifact model is not valid.
+        :raise ValidationError: if the LocalArtifact model is not valid.
         """
         cleaned_data = super().clean()
 
