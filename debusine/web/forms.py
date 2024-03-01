@@ -302,7 +302,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
     files = MultipleFileField()  # type: ignore[assignment]
     category = ChoiceField()
     expiration_delay_in_days = IntegerField(
-        min_value=0, initial=None, required=None
+        min_value=0, initial=None, required=False
     )
 
     yaml_fields = ["data"]
