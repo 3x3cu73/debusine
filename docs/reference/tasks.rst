@@ -68,6 +68,12 @@ The ``task_data`` associated to this task can contain the following keys:
   * ``source_artifact_id`` (required): source_artifact_id pointing to a source
     package, it is used to retrieve the source package to build.
 
+  * ``extra_binary_artifact_ids``: (optional). List of artifact IDs.
+    If provided these binary package artifacts
+    (``debian:binary-package`` or ``debian:binary-packages``) are
+    downloaded and made available to apt when installing
+    build-dependencies.
+
 * ``distribution`` (required if ``backend`` is ``schroot``): name of the target
    distribution.
 * ``environment_id`` (required if ``backend`` is not ``schroot``): ID of an

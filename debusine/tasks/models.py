@@ -481,6 +481,7 @@ class SbuildInput(BaseTaskDataModel):
     """Input for a sbuild task."""
 
     source_artifact_id: int
+    extra_binary_artifact_ids: list[int] = pydantic.Field(default_factory=list)
 
 
 class SbuildBuildComponent(str, Enum):

@@ -55,6 +55,7 @@ class Sbuild(
 
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Optional[Path] = None
+        self._extra_packages: list[Path] = []
 
     @property
     def chroot_name(self) -> str:
@@ -183,7 +184,29 @@ class Sbuild(
                 break
         else:
             raise AssertionError("No .dsc file found in source package.")
+
         self.fetch_artifact(source_artifact_id, destination)
+
+        for artifact_id in self.data.input.extra_binary_artifact_ids:
+            artifact = self.debusine.artifact_get(artifact_id)
+            if artifact.category in (
+                "debian:binary-package",
+                "debian:binary-packages",
+            ):
+                for file in artifact.files:
+                    self._extra_packages.append(destination / file)
+            else:
+                self.append_to_log_file(
+                    "fetch_input.log",
+                    [
+                        f"input.extra_binary_artifact_ids includes artifact "
+                        f"{artifact_id}, a {artifact.category}, not the "
+                        f"expected debian:binary-package or "
+                        f"debian:binary-packages."
+                    ],
+                )
+                return False
+            self.fetch_artifact(artifact_id, destination)
 
         return True
 
@@ -236,6 +259,9 @@ class Sbuild(
                     f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                     for opt in self.executor.autopkgtest_virt_args()
                 ]
+
+        for package in self._extra_packages:
+            cmd.append(f"--extra-package={package}")
 
         cmd.extend(self.data.sbuild_options)
         cmd.append(str(self._dsc_file))

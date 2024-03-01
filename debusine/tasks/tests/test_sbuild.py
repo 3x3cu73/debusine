@@ -23,7 +23,7 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client.debusine import Debusine
-from debusine.client.models import RemoteArtifact
+from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.models import WorkerType
@@ -316,6 +316,77 @@ class SbuildTaskTests(
 
         fetch_artifact_mocked.assert_not_called()
 
+    def test_fetch_input_extra_packages(self):
+        """Test fetch_input: downloads extra_binary_artifact_ids."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        binary_artifact = self.fake_debian_binary_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact_id": source_artifact.id,
+                    "extra_binary_artifact_ids": [binary_artifact.id],
+                },
+            }
+        )
+        debusine_mock = self.mock_debusine()
+
+        def artifact_get(artifact_id: int) -> ArtifactResponse:
+            """Fake for debusine client artifact_get."""
+            if artifact_id == source_artifact.id:
+                return source_artifact
+            if artifact_id == binary_artifact.id:
+                return binary_artifact
+            raise AssertionError("Unknown artifact requested.")
+
+        debusine_mock.artifact_get.side_effect = artifact_get
+
+        with mock.patch.object(
+            self.task, "fetch_artifact", autospec=True, return_value=True
+        ) as fetch_artifact_mocked:
+            result = self.task.fetch_input(directory)
+
+        self.assertTrue(result)
+        fetch_artifact_mocked.assert_has_calls(
+            [
+                call(source_artifact.id, directory),
+                call(binary_artifact.id, directory),
+            ]
+        )
+
+    def test_fetch_input_extra_binaries_wrong_category(self):
+        """Test fetch_input: checks the categories of extra_binary_artifacts."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact_id": source_artifact.id,
+                    "extra_binary_artifact_ids": [source_artifact.id],
+                },
+            }
+        )
+        debusine_mock = self.mock_debusine()
+        debusine_mock.artifact_get.return_value = source_artifact
+
+        with mock.patch.object(
+            self.task, "fetch_artifact", autospec=True, return_value=True
+        ):
+            result = self.task.fetch_input(directory)
+
+        self.assertFalse(result)
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
+        ).read_text()
+        self.assertEqual(
+            log_file_contents,
+            (
+                "input.extra_binary_artifact_ids includes artifact 6, a "
+                "debian:source-package, not the expected "
+                "debian:binary-package or debian:binary-packages.\n"
+            ),
+        )
+
     def test_cmdline_starts_with_sbuild_no_clean(self):
         """Test fixed command line parameters."""
         self.configure_task()
@@ -389,6 +460,16 @@ class SbuildTaskTests(
         )
         cmdline = self.task._cmdline()
         self.assertIn(f"--dist={distribution}", cmdline)
+
+    def test_cmdline_contains_extra_packages(self):
+        """Ensure cmdline has the arguments --extra-package=."""
+        distribution = "bookworm"
+        self.configure_task(
+            override={"backend": "schroot", "distribution": distribution}
+        )
+        self.task._extra_packages = [Path("/tmp/extra.deb")]
+        cmdline = self.task._cmdline()
+        self.assertIn("--extra-package=/tmp/extra.deb", cmdline)
 
     def test_cmdline_contains_executor_unshare_build_args(self):
         """Ensure cmdline builds correct arguments for unshare executor."""
