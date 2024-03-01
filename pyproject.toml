@@ -48,6 +48,10 @@ ignore_missing_imports = true
 module = "channels.*"
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = "channels_redis.*"
+ignore_missing_imports = true
+
 # This might previously have existed such that there's still a .pyc file
 # lying around.  Just ignore it.
 [[tool.mypy.overrides]]
