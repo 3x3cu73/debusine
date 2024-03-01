@@ -21,7 +21,7 @@ from django.utils.datastructures import MultiValueDict
 try:
     import pydantic.v1 as pydantic
 except ImportError:
-    import pydantic
+    import pydantic  # type: ignore
 
 import yaml
 

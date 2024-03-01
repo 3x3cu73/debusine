@@ -267,7 +267,12 @@ class DownloadPathView(
         workspace = file_in_artifact.artifact.workspace
         file_backend = workspace.default_file_store.get_backend_object()
 
-        if (url := file_backend.get_url(file_in_artifact.file)) is not None:
+        # Ignore func-returns-value for now: LocalFileBackend.get_url always
+        # returns None, but the backend might be something else in future.
+        url = file_backend.get_url(
+            file_in_artifact.file
+        )  # type: ignore[func-returns-value]
+        if url is not None:
             # The client can download the file from the backend
             return redirect(url)
 
