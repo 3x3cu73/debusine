@@ -11,6 +11,7 @@
 
 import logging
 from typing import Optional
+from uuid import uuid4
 
 import django.db
 from django.conf import settings
@@ -19,6 +20,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from debusine.db.models import WorkRequest, Worker
+from debusine.server.celery import run_internal_task
 from debusine.tasks import BaseTask, TaskConfigError
 
 logger = logging.getLogger(__name__)
@@ -63,6 +65,8 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
     tasks_denylist = worker_metadata.get("tasks_denylist", [])
 
+    # TODO: Optimization: pre-filter for external/internal tasks as
+    # appropriate.
     qs = WorkRequest.objects.pending(exclude_assigned=True)
     if tasks_allowlist is not None:
         qs = qs.filter(task_name__in=tasks_allowlist)
@@ -103,6 +107,16 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
                 continue
 
             work_request.assign_worker(worker)
+            if task.TASK_INTERNAL:
+                # Use a slightly more informative task ID than the default.
+                task_id = (
+                    f"{work_request.task_name}_{work_request.id}_{uuid4()}"
+                )
+                transaction.on_commit(
+                    lambda: run_internal_task.apply_async(
+                        args=(work_request.id,), task_id=task_id
+                    )
+                )
             return work_request
 
 

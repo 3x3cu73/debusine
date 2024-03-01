@@ -269,6 +269,9 @@ Work requests may be part of a :ref:`workflow instance
 <explanation-workflows>`, in which case they have a reference to that
 workflow instance.
 
+Some work requests run on a Celery worker with direct access to the Debusine
+database, rather than on a less-privileged external worker.
+
 .. _explanation-workflows:
 
 Workflows

@@ -12,6 +12,7 @@
 import inspect
 from datetime import timedelta
 from typing import Optional
+from unittest import mock
 
 from channels.db import database_sync_to_async
 
@@ -26,6 +27,7 @@ from debusine.server.scheduler import (
     schedule,
     schedule_for_worker,
 )
+from debusine.server.tasks.noop import InternalNoop
 from debusine.tasks.models import WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -290,6 +292,29 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
             WorkRequest.Statuses.RUNNING
         )
 
+    @mock.patch("debusine.server.scheduler.run_internal_task.apply_async")
+    def test_schedule_for_worker_concurrency(
+        self, mock_apply_async  # noqa: U100
+    ):
+        """Consider a Worker's concurrency when assigning a WorkRequest."""
+        worker = Worker.objects.get_or_create_celery()
+        worker.concurrency = 3
+        worker.dynamic_metadata = {
+            "system:worker_type": WorkerType.CELERY,
+            "internalnoop:version": InternalNoop.TASK_VERSION,
+        }
+
+        for _ in range(3):
+            work_request = TestHelpersMixin.create_work_request(
+                task_name="internalnoop"
+            )
+            self.assertEqual(work_request, schedule_for_worker(worker))
+
+        work_request = TestHelpersMixin.create_work_request(
+            task_name="internalnoop"
+        )
+        self.assertIsNone(schedule_for_worker(worker))
+
     def test_work_request_changed_has_kwargs(self):
         """
         Check method _work_request_changed has kwargs argument.
@@ -422,6 +447,32 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
             self.assertIsNone(schedule_for_worker(self.worker))
         finally:
             thread.stop_transaction()
+
+    @mock.patch("debusine.server.scheduler.run_internal_task.apply_async")
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_internal_task(self, mock_apply_async):
+        """schedule_for_worker() dispatches internal tasks to Celery."""
+        worker = Worker.objects.get_or_create_celery()
+        worker.dynamic_metadata = {
+            "system:worker_type": WorkerType.CELERY,
+            "internalnoop:version": InternalNoop.TASK_VERSION,
+        }
+        work_request = TestHelpersMixin.create_work_request(
+            task_name="internalnoop"
+        )
+
+        result = schedule_for_worker(worker)
+
+        self.assertEqual(work_request, result)
+        mock_apply_async.assert_called_once()
+        self.assertEqual(
+            mock_apply_async.call_args.kwargs["args"], (work_request.id,)
+        )
+        self.assertRegex(
+            mock_apply_async.call_args.kwargs["task_id"],
+            fr"^internalnoop_{work_request.id}_"
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        )
 
 
 def _method_has_kwargs(method):

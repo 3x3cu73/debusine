@@ -4,6 +4,14 @@
 Release history
 ===============
 
+0.3.0
+-----
+
+Server
+~~~~~~
+
+* Add a Celery worker for server-side tasks.
+
 0.2.0
 -----
 
