@@ -59,7 +59,7 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
     :rtype: Optional[WorkRequest].
     """
     if not _possible_to_schedule_for_worker(worker):
-        return
+        return None
 
     worker_metadata = worker.metadata()
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
@@ -118,6 +118,8 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
                     )
                 )
             return work_request
+
+    return None
 
 
 @receiver(post_save, sender=WorkRequest, dispatch_uid="ScheduleForWorkRequest")

@@ -1649,11 +1649,6 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
         :param include_data: if True includes the data (following specified
           range)
         """
-        if range_start is not None and range_end is None:
-            raise ValueError(
-                "range_end must have an int if range_start is not None"
-            )  # pragma: no cover
-
         parameters: dict[str, Any] = {}
 
         if forced_data is not None:
@@ -1662,6 +1657,10 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             data = self.file_contents
 
         if range_start is not None:
+            if range_end is None:
+                raise ValueError(
+                    "range_end must have an int if range_start is not None"
+                )  # pragma: no cover
             data = data[range_start : range_end + 1]
             file_size = len(data)
             parameters.update(
@@ -1979,7 +1978,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
         file_upload = FileUpload.objects.create(
             file_in_artifact=file_in_artifact,
-            path=temporary_file,
+            path=str(temporary_file),
         )
 
         if upload_size is None:

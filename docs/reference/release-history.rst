@@ -12,6 +12,11 @@ Server
 
 * Add a Celery worker for server-side tasks.
 
+Quality
+~~~~~~~
+
+* Enforce mypy project-wide, including all Django components.
+
 0.2.0
 -----
 

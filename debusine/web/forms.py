@@ -13,11 +13,13 @@ import shutil
 import tempfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
+from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union, cast
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Model
 from django.forms import (
+    BaseForm,
     CharField,
     ChoiceField,
     ClearableFileInput,
@@ -29,7 +31,6 @@ from django.forms import (
     ModelChoiceField,
     ModelForm,
     Textarea,
-    forms,
 )
 
 try:
@@ -218,12 +219,12 @@ class YamlMixin:
 
     def _clean_data_yaml(self, field_name: str) -> dict[Any, Any]:
         """Return dictionary representing the YAML input."""
-        data_yaml = self.cleaned_data[field_name]
+        data_yaml = cast(BaseForm, self).cleaned_data[field_name]
 
         try:
             task_data = yaml.safe_load(data_yaml)
         except yaml.YAMLError as exc:
-            raise forms.ValidationError(f"Invalid YAML: {exc}")
+            raise ValidationError(f"Invalid YAML: {exc}")
 
         return {} if task_data is None else task_data
 
@@ -301,7 +302,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
     files = MultipleFileField()  # type: ignore[assignment]
     category = ChoiceField()
     expiration_delay_in_days = IntegerField(
-        min_value=0, initial=None, required=None
+        min_value=0, initial=None, required=False
     )
 
     yaml_fields = ["data"]
@@ -358,7 +359,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         """
         Create a LocalArtifact model and validate it.
 
-        :raise forms.ValidationError: if the LocalArtifact model is not valid.
+        :raise ValidationError: if the LocalArtifact model is not valid.
         """
         cleaned_data = super().clean()
 
