@@ -5,18 +5,7 @@ build-backend = "setuptools.build_meta"
 [tool.mypy]
 mypy_path = ["debian/tests"]
 packages = [
-    "debusine.artifacts",
-    "debusine.client",
-    "debusine.db",
-    "debusine.project",
-    "debusine.server.file_backend",
-    "debusine.server.management",
-    "debusine.server.signon",
-    "debusine.server.tasks",
-    "debusine.tasks",
-    "debusine.test",
-    "debusine.utils",
-    "debusine.worker",
+    "debusine",
     "utils",
 ]
 modules = [
