@@ -24,6 +24,12 @@ from debusine.db.models import (
     Workspace,
 )
 
+try:
+    from typing import Never
+except ImportError:
+    # Python < 3.11
+    from typing import NoReturn as Never
+
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
     """Serializer of a WorkRequest."""
@@ -92,7 +98,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
         ]
 
 
-class WorkerRegisterSerializer(serializers.Serializer):
+class WorkerRegisterSerializer(serializers.Serializer[Never]):
     """Serializer for the data when a worker is registering."""
 
     token = serializers.CharField(max_length=64)
@@ -109,7 +115,7 @@ class WorkRequestCompletedSerializer(serializers.ModelSerializer[WorkRequest]):
         fields = ['result']
 
 
-class OnWorkRequestCompleted(serializers.Serializer):
+class OnWorkRequestCompleted(serializers.Serializer[Never]):
     """Serializer used by the OnWorkRequestCompletedConsumer."""
 
     type = serializers.CharField()

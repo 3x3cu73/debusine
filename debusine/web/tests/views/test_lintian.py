@@ -25,7 +25,7 @@ from debusine.web.views.lintian import LintianView
 class LintianViewTests(TestHelpersMixin, TestCase):
     """Tests for LintianView."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common objects."""
         self.fail_on_severity = "warning"
 

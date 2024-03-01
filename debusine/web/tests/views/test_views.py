@@ -31,6 +31,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileStore,
     Token,
+    User,
     WorkRequest,
     Workspace,
     default_workspace,
@@ -1332,6 +1333,8 @@ class UserTokenDeleteViewTests(TestCase):
 class CreateArtifactViewTests(TestCase):
     """Tests for CreateArtifactView."""
 
+    user: User
+
     @classmethod
     def setUpTestData(cls):
         """Set up test data."""
@@ -1354,6 +1357,7 @@ class CreateArtifactViewTests(TestCase):
         workspace = default_workspace()
         category = "debusine:work-request-debug-logs"
 
+        files_to_upload: Union[SimpleUploadedFile, list[SimpleUploadedFile]]
         if len(files) == 1:
             files_to_upload = files[0]
         else:

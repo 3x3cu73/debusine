@@ -27,6 +27,21 @@ from debusine.server.signon.auth import SignonAuthBackend
 from debusine.server.signon.signon import Signon
 
 
+# Remove from python 3.10+
+if not hasattr(TestCase, "assertNoLogs"):  # pragma: no cover
+    if TYPE_CHECKING:
+        from unittest._log import _AssertLogsContext
+
+        _AssertLogsContextBase = _AssertLogsContext
+    else:
+
+        class _AssertLogsContextBase:
+            def __class_getitem__(*args):
+                from unittest._log import _AssertLogsContext
+
+                return _AssertLogsContext
+
+
 class MockSession(django.contrib.sessions.backends.base.SessionBase):
     """In-memory session with no persistence, used for tests."""
 
@@ -75,17 +90,6 @@ class TestAuthentication(TestCase):
 
     # Remove from python 3.10+
     if not hasattr(TestCase, "assertNoLogs"):  # pragma: no cover
-        if TYPE_CHECKING:
-            from unittest._log import _AssertLogsContext
-
-            _AssertLogsContextBase = _AssertLogsContext
-        else:
-
-            class _AssertLogsContextBase:
-                def __class_getitem__(*args):
-                    from unittest._log import _AssertLogsContext
-
-                    return _AssertLogsContext
 
         class _AssertNoLogsContext(_AssertLogsContextBase[None]):
             """A context manager for polyfilling assertNoLogs()."""

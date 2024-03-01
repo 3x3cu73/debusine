@@ -72,7 +72,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         artifact.save()
         return artifact
 
-    def test_get_context_data_simple(self):
+    def test_get_context_data_simple(self) -> None:
         """get_context_data returns the expected data for a simple case."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
@@ -141,7 +141,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_get_context_data_with_context_artifacts(self):
+    def test_get_context_data_with_context_artifacts(self) -> None:
         """Any context artifacts show up in the context data."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
@@ -179,7 +179,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def test_context_data_no_artifacts(self):
+    def test_context_data_no_artifacts(self) -> None:
         """If there are no output artifacts, context data omits that info."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
@@ -201,7 +201,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         context_data = autopkgtest_view.get_context_data(work_request)
         self.assertCountEqual(context_data.keys(), {"request_data", "result"})
 
-    def test_context_data_missing_environment_artifact(self):
+    def test_context_data_missing_environment_artifact(self) -> None:
         """If the environment artifact is missing, context data omits it."""
         environment_artifact, _ = self.create_artifact(
             category="debian:system-tarball"
@@ -225,7 +225,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             context_data["request_data"]["task_description"], "hello_1.0_amd64"
         )
 
-    def test_context_data_environment_artifact_wrong_category(self):
+    def test_context_data_environment_artifact_wrong_category(self) -> None:
         """We cope with the environment artifact having an odd category."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
@@ -250,7 +250,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             context_data["request_data"]["task_description"], "hello_1.0_amd64"
         )
 
-    def test_context_data_source_artifact_wrong_category(self):
+    def test_context_data_source_artifact_wrong_category(self) -> None:
         """We cope with the source artifact having an odd category."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
@@ -298,7 +298,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
 
-    def test_template_output(self):
+    def test_template_output(self) -> None:
         """Generic output of the template."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
