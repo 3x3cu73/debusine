@@ -86,7 +86,7 @@ class FileBackendInterface(ABC):
                 yield f
         elif (url := self.get_url(fileobj)) is not None:
             with requests.get(url, stream=True) as r:
-                r.decode_content = True
+                r.raw.decode_content = True
                 yield r.raw
         else:
             raise NotSupportedError(
