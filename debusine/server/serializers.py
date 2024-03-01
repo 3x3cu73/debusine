@@ -9,7 +9,7 @@
 
 """Mapping database models to REST Api support."""
 
-from typing import Any, Optional
+from typing import Any
 
 from django.urls import reverse
 
@@ -172,7 +172,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
         "_download_tar_gz_url"
     )
 
-    _base_download_url: Optional[str] = None
+    _base_download_url: str
 
     class Meta:
         model = Artifact
