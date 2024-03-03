@@ -48,9 +48,16 @@ override_dh_python3:
 override_dh_installsystemd:
 	dh_installsystemd
 	dh_installsystemd --package=debusine-server \
-		debusine-server-artifacts-cleanup.timer \
-		debusine-server-celery.service \
+		--name=debusine-server-celery
+	dh_installsystemd --package=debusine-server \
+		--name=debusine-server-artifacts-cleanup \
+		debusine-server-artifacts-cleanup.timer
+	dh_installsystemd --package=debusine-server --no-start \
+		--name=debusine-server-artifacts-cleanup \
+		debusine-server-artifacts-cleanup.service
+	dh_installsystemd --package=debusine-server \
+		--name=debusine-server-monthly-cleanup \
 		debusine-server-monthly-cleanup.timer
 	dh_installsystemd --package=debusine-server --no-start \
-		debusine-server-artifacts-cleanup.service \
+		--name=debusine-server-monthly-cleanup \
 		debusine-server-monthly-cleanup.service
