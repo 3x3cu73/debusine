@@ -10,6 +10,7 @@ WantedBy=multi-user.target
 [Service]
 User=debusine-worker
 Group=debusine-worker
+SupplementaryGroups=kvm
 WorkingDirectory=~
 PrivateTmp=true
 ExecStart=/usr/bin/debusine-worker
