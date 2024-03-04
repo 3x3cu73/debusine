@@ -113,7 +113,6 @@ Package: debusine-worker
 Architecture: all
 Depends:
  adduser,
- libwww-perl,
  python3-debusine (= ${source:Version}),
  ${misc:Depends},
  ${python3:Depends},
