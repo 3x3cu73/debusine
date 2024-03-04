@@ -1105,7 +1105,7 @@ class UserTokenCreateViewTests(TestCase):
             re.DOTALL,
         )
         resp_key = token_key_re.match(response.content.decode()).group("token")
-        self.assertEquals(token, Token.objects.get_token_or_none(resp_key))
+        self.assertEqual(token, Token.objects.get_token_or_none(resp_key))
 
         self.assertContains(
             response,
