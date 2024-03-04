@@ -78,8 +78,10 @@ class Cli:
 
         parser.add_argument(
             '--server',
-            help='Set server to be used (use configuration file default '
-            'it not specified)',
+            help=(
+                'Set server to be used (use configuration file default '
+                'if not specified)'
+            ),
         )
 
         parser.add_argument(

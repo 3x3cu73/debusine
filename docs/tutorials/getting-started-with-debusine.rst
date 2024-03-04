@@ -48,7 +48,7 @@ Now it's time to create yourself a *token* that the client will use to
 connect to the server. For this open your web browser and visit the URL
 of your debusine instance (i.e. ``http://debusine.internal`` or
 https://debusine.debian.net). Then login with your user credentials (or
-with the salsa.debian.org authentication) and open the the user menu (in
+with the salsa.debian.org authentication) and open the user menu (in
 the top right corner, or behind the "hamburger" menu) and click on the
 *Tokens* page.
 
@@ -58,8 +58,8 @@ button. You are back on the page with your list of tokens: click on the
 *Show token* button to display the token and copy it to the clipboard.
 
 Finally, we can create debusine-client's configuration file. It indicates
-the server URL and the token to use (please adjuste the DEBUSINE_URL to
-to match your specific case and paste the value of the token in the
+the server URL and the token to use (please adjust the DEBUSINE_URL to
+match your specific case and paste the value of the token in the
 TOKEN variable):
 
 .. code-block:: console

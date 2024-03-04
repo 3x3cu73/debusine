@@ -730,7 +730,7 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
             files=[file],
         )
 
-        # This is to verity that serialize_for_create_artifact() is
+        # This is to verify that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on
         # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
         json.dumps(
@@ -764,7 +764,7 @@ class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
         log_file_2 = self.create_temporary_file()
         artifact = WorkRequestDebugLogs.create(files=[log_file_1, log_file_2])
 
-        # This is to verity that serialize_for_create_artifact() is
+        # This is to verify that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on
         # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
         json.dumps(
@@ -857,7 +857,7 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
             files.append(dir_ / file["name"])
         package = SourcePackage.create(name=name, version=version, files=files)
 
-        # This is to verity that serialize_for_create_artifact() is
+        # This is to verify that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on
         # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
         json.dumps(
@@ -977,7 +977,7 @@ class LintianTests(TestHelpersMixin, TestCase):
             lintian_output=output, analysis=analysis, summary=summary
         )
 
-        # This is to verity that serialize_for_create_artifact() is
+        # This is to verify that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on
         # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
         json.dumps(
@@ -1050,7 +1050,7 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
             directory, data_models.DebianAutopkgtest(**self.data_contents)
         )
 
-        # This is to verity that serialize_for_create_artifact() is
+        # This is to verify that serialize_for_create_artifact() is
         # not returning some object that might raise an exception on
         # json.dumps. E.g. if it returned (as a value of the dictionary) a set()
         json.dumps(
