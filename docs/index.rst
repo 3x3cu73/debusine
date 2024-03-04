@@ -1,5 +1,9 @@
-Welcome to Debusine's documentation!
-====================================
+Debusine: a software factory for Debian-based distributions
+===========================================================
+
+Debusine is a general-purpose software factory tailored to the needs of a
+Debian-based distribution.  It manages the scheduling and distribution of
+tasks to distributed worker machines.
 
 The documentation is structured by following the `Diátaxis
 <https://diataxis.fr/>`_ principles: tutorials and explanation
