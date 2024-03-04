@@ -17,8 +17,8 @@ Quality
 
 * Enforce mypy project-wide, including all Django components.
 
-0.2.0
------
+0.2.0 (2024-02-29)
+------------------
 
 Highlights:
 
