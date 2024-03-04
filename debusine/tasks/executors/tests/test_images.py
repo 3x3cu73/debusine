@@ -21,7 +21,11 @@ from unittest.mock import MagicMock, create_autospec, patch
 from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import ExecutorInterface, _backends
-from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
+from debusine.tasks.executors.images import (
+    CACHE_SIZE,
+    ImageCache,
+    log as images_log,
+)
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -264,7 +268,9 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
     def test_find_least_used_images_missing_log(self):
         """Test _find_least_used_images with an image missing a log."""
         self.image_cache.cache_artifact_path(42).mkdir()
-        with self.assertLogsContains("No usage log for artifact 42"):
+        with self.assertLogsContains(
+            "No usage log for artifact 42", logger=images_log
+        ):
             self.assertEqual(
                 self.image_cache._find_least_used_images(),
                 [(42, set(_backends.keys()))],
@@ -275,7 +281,9 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
         (cache_dir := self.image_cache.cache_artifact_path(42)).mkdir()
         with (cache_dir / "usage.json").open("w") as f:
             f.write('{"version": 99}')
-        with self.assertLogsContains("Failed to parse log for artifact 42"):
+        with self.assertLogsContains(
+            "Failed to parse log for artifact 42", logger=images_log
+        ):
             self.assertEqual(
                 self.image_cache._find_least_used_images(),
                 [(42, set(_backends.keys()))],
@@ -377,5 +385,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
 
         with patch.dict(
             "debusine.tasks.executors.base._backends", {"foo": FooExecutor}
-        ), self.assertLogsContains("Failed to clean up 99 backend foo"):
+        ), self.assertLogsContains(
+            "Failed to clean up 99 backend foo", logger=images_log
+        ):
             self.image_cache.clean_up_old_images()
