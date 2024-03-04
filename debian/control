@@ -115,6 +115,7 @@ Depends:
  adduser,
  libwww-perl,
  python3-debusine (= ${source:Version}),
+ udev,
  ${misc:Depends},
  ${python3:Depends},
 Recommends:
