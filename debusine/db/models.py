@@ -101,6 +101,10 @@ class Token(models.Model):
     This token model is very similar to rest_framework.authtoken.models.Token.
     The bigger difference is that debusine's token's owner is a CharField,
     the rest_framework owner is a OneToOne foreign key to a user.
+
+    Database-wise we don't store the token itself, but a hash of the token.
+    :py:func:`TokenManager.get_token_or_none` can be used to check a provided
+    token key against the database.
     """
 
     hash = models.CharField(
