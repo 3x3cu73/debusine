@@ -678,6 +678,8 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
                     capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
                 )
 
+                self.logger.info("%s exited with code %s", cmd[0], returncode)
+
                 if not self.run_cmd_succeeded(returncode):
                     return False
             except Exception as exc:
