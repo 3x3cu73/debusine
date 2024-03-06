@@ -202,6 +202,9 @@ class MmDebstrapTests(
             '--customize-hook=mkdir "$1/etc/apt/keyrings-debusine"',
             f"--customize-hook=download /etc/os-release {os_release_file}",
             f"--customize-hook=copy-out /var/lib/dpkg {var_lib_dpkg}",
+            '--customize-hook=rm -f "$1/etc/hostname"',
+            '--customize-hook='
+            'test -h "$1/etc/resolv.conf" || rm -f "$1/etc/resolv.conf"',
             '--customize-hook='
             '(test -x "$1/sbin/init" || test -h "$1/sbin/init") ; '
             'echo $? > "$1/test_sbin_init"',
