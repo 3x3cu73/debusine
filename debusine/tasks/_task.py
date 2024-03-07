@@ -342,6 +342,15 @@ class BaseTask(Generic[TD]):
         if worker_metadata.get(version_key_name) != self.TASK_VERSION:
             return False
 
+        # Some tasks might not have "host_architecture"
+        task_architecture = getattr(self.data, "host_architecture", None)
+        if (
+            task_architecture is not None
+            and task_architecture
+            not in worker_metadata.get("system:architectures", [])
+        ):
+            return False
+
         return True
 
     def _configure(self, task_data: dict[str, Any]):

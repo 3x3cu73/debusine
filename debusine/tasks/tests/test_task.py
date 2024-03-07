@@ -63,6 +63,7 @@ class TestBaseTask2Data(BaseTaskData):
 
     foo: str
     bar: Optional[float] = None
+    host_architecture: Optional[str] = None
 
 
 class TestBaseTask2(BaseExternalTask[TestBaseTask2Data]):
@@ -404,6 +405,13 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["system:worker_type"] = WorkerType.CELERY
         self.assertEqual(self.task.can_run_on(metadata), False)
+
+    def test_can_run_on_architecture_not_available(self):
+        """Task wants amd64, no amd64 in system:architectures."""
+        metadata = {**self.worker_metadata, **self.task.analyze_worker()}
+        metadata["system:architectures"] = ["arm64"]
+        self.task2.data.host_architecture = "amd64"
+        self.assertFalse(self.task2.can_run_on(metadata))
 
     def setup_upload_work_request_debug_logs(
         self, source_artifacts_ids: Optional[list[int]] = None

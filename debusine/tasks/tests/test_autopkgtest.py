@@ -400,10 +400,12 @@ class AutopkgtestTests(
 
     def test_can_run_on(self):
         """can_run_on returns True if unshare and autopkgtest are available."""
+        architecture = self.task.data.host_architecture
         self.assertTrue(
             self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.EXTERNAL,
+                    "system:architectures": [architecture],
                     "executor:unshare:available": True,
                     "autopkgtest:available": True,
                     "autopkgtest:version": self.task.TASK_VERSION,

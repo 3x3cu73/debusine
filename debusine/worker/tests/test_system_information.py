@@ -8,8 +8,9 @@
 # contained in the LICENSE file.
 
 """Tests for the system_information."""
-
-from unittest import TestCase
+import subprocess
+from unittest import TestCase, mock
+from unittest.mock import MagicMock
 
 import psutil
 
@@ -44,10 +45,55 @@ class TestSystemInformation(TestCase):
         # Check that it matches the underlying implementation
         self.assertEqual(cpu_count, psutil.cpu_count())
 
+    def test_architecture(self):
+        """Test architecture function."""
+        architecture = system_information.architecture()
+
+        # Assert that architecture "looks good": type, length, no end of line
+        self.assertIsInstance(architecture, str)
+        self.assertGreaterEqual(len(architecture), 1)
+        self.assertEqual(architecture, architecture.strip())
+
+        self.assertEqual(
+            architecture,
+            subprocess.check_output(
+                ["dpkg", "--print-architecture"], text=True
+            ).strip(),
+        )
+
+    def patch_subprocess_check_output(self) -> MagicMock:
+        """Patch subprocess.check_output. Return its mock."""
+        patcher = mock.patch("subprocess.check_output", autospec=True)
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def test_architecture_not_available(self):
+        """Test architecture function: return None, dpkg not available."""
+        mocked = self.patch_subprocess_check_output()
+        mocked.side_effect = FileNotFoundError()
+        self.assertIsNone(system_information.architecture())
+
+        mocked.side_effect = subprocess.CalledProcessError(
+            1, ["dpkg", "--print-architecture"]
+        )
+        self.assertIsNone(system_information.architecture())
+
+    def test_system_metadata_without_architecture(self):
+        """system_metadata() does not include architecture related keys."""
+        with mock.patch(
+            "debusine.worker.system_information.architecture", return_value=None
+        ) as mocked:
+            metadata = system_information.system_metadata(WorkerType.EXTERNAL)
+
+        mocked.assert_called()
+        self.assertNotIn("system:host_architecture", metadata)
+
     def test_system_metadata_external(self):
         """system_metadata() returns valid metadata for an external worker."""
         total_physical_memory = system_information.total_physical_memory()
         cpu_count = system_information.cpu_count()
+        host_architecture = system_information.architecture()
 
         self.assertEqual(
             system_information.system_metadata(WorkerType.EXTERNAL),
@@ -55,6 +101,8 @@ class TestSystemInformation(TestCase):
                 "system:cpu_count": cpu_count,
                 "system:total_physical_memory": total_physical_memory,
                 "system:worker_type": WorkerType.EXTERNAL,
+                "system:host_architecture": host_architecture,
+                "system:architectures": [host_architecture],
             },
         )
 
@@ -62,6 +110,7 @@ class TestSystemInformation(TestCase):
         """system_metadata() returns valid metadata for a Celery worker."""
         total_physical_memory = system_information.total_physical_memory()
         cpu_count = system_information.cpu_count()
+        host_architecture = system_information.architecture()
 
         self.assertEqual(
             system_information.system_metadata(WorkerType.CELERY),
@@ -69,5 +118,7 @@ class TestSystemInformation(TestCase):
                 "system:cpu_count": cpu_count,
                 "system:total_physical_memory": total_physical_memory,
                 "system:worker_type": WorkerType.CELERY,
+                "system:host_architecture": host_architecture,
+                "system:architectures": ["amd64"],
             },
         )

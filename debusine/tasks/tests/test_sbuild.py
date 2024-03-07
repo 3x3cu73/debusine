@@ -783,6 +783,7 @@ class SbuildTaskTests(
         """Return worker_metadata with sbuild:version=self.task.TASK_VERSION."""
         return {
             "system:worker_type": WorkerType.EXTERNAL,
+            "system:architectures": ["amd64"],
             "sbuild:version": self.task.TASK_VERSION,
             "sbuild:available": True,
             "sbuild:chroots": ["bullseye-amd64"],
