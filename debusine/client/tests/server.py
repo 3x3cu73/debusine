@@ -34,7 +34,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
     ON_COMPLETED_WORK_REQUESTS = 1
 
     def __init__(self, *args, **kwargs) -> None:
-        """Initialise configuration of the server."""
+        """Initialize configuration of the server."""
         super().__init__(*args, **kwargs)
 
         self.server_config = ServerConfig()

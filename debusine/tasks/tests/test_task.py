@@ -523,7 +523,7 @@ class RunCommandTaskForTesting(RunCommandTask[BaseTaskData]):
         send_signal_to_cmd=None,
     ):
         """
-        Initialise object used in the tests.
+        Initialize object used in the tests.
 
         :param abort_after_aborted_calls: abort() method will return False
           until this number. Then will return True on each subsequent call
