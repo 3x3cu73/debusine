@@ -64,9 +64,10 @@ class HelperMixin:
             cls.SAMPLE_TASK_DATA['distribution'],
             cls.SAMPLE_TASK_DATA['host_architecture'],
         )
-
         worker.dynamic_metadata = {
             "system:worker_type": worker_type,
+            "system:host_architecture": "amd64",
+            "system:architectures": ["amd64"],
             "sbuild:version": Sbuild.TASK_VERSION,
             "sbuild:available": True,
             "sbuild:chroots": [sbuild_chroots],
