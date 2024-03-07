@@ -28,20 +28,44 @@ developers, rest assured that external contributions are welcome.
 Where to start?
 ---------------
 
-We are usually focused on all the issues planned in the `current milestone
-<https://salsa.debian.org/freexian-team/debusine/-/milestones>`_.
-Helping to fix issues and implement features listed there is likely to
-attract our attention and get quicker reviews.
+Starting small
+~~~~~~~~~~~~~~
 
-If you want to work on a new feature, unrelated to the current
-milestone, then you should aim to create a new issue using the
-``Feature Request`` template to describe the associated user story and
-other requirements. We will often make multiple updates to the issue
-description to integrate suggestions received in comments.
+Before starting to work on bigger projects, it probably makes sense
+to get used to our :ref:`development workflows <reference-contributors>`
+by tackling a few `small issues
+<https://salsa.debian.org/freexian-team/debusine/-/issues/?sort=created_date&state=opened&label_name%5B%5D=bitesize>`_
+(they have the *bitesize* label).
 
-For larger features, it is recommended to come up with proper design
-documentation that we can merge in this documentation (in the ``design``
-section).
+Looking for issues
+~~~~~~~~~~~~~~~~~~
+
+If you are looking for bigger issues to tackle, you will find plenty in
+the `issue tracker
+<https://salsa.debian.org/freexian-team/debusine/-/issues/>`_.
+
+The paid developers are usually focused on all the issues planned in the
+`current milestone
+<https://salsa.debian.org/freexian-team/debusine/-/milestones>`_, working
+through the list by order of priority (from labels P1 to P3). If you want
+to help with the current milestone, you should probably start with a
+low-priority issue.
+
+Otherwise you can also find `backlogged issues
+<https://salsa.debian.org/freexian-team/debusine/-/issues/?sort=created_date&state=opened&label_name%5B%5D=Backlogged&first_page_size=20>`_
+that are not part of any milestone and that paid developers will not
+handle at this point.
+
+Add a new feature
+~~~~~~~~~~~~~~~~~
+
+If you want to work on a new feature that is not yet planned, then you
+should first create a new issue using the ``Feature Request`` template
+(see :ref:`design-with-issues`).
+
+For larger features that require significant design work, it is
+recommended to first write a *development blueprint* (see
+:ref:`design-with-blueprints`).
 
 How to contribute
 -----------------
