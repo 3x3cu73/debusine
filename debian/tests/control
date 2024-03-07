@@ -38,6 +38,7 @@ Depends:
 Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-internet
 
 Tests: integration-tests-task-simplesystemimagebuild
+Architecture: amd64
 Depends:
  debos,
  debusine-client,
