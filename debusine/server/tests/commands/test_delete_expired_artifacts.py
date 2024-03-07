@@ -508,7 +508,6 @@ class DeleteExpiredArtifactsTransactionTests(
         *,
         expected_artifacts: int,
         expected_artifact_relations: int,
-        run_success: bool,
         timeout: float,
         err: io.StringIO,
     ):
@@ -517,7 +516,6 @@ class DeleteExpiredArtifactsTransactionTests(
         self.assertEqual(
             ArtifactRelation.objects.all().count(), expected_artifact_relations
         )
-        self.assertFalse(run_success)
 
         self.assertEqual(
             err.getvalue(),
@@ -552,16 +550,13 @@ class DeleteExpiredArtifactsTransactionTests(
 
                 thread.start_transaction()
 
-                success = delete_expired_artifacts.run(
-                    verbosity=True, dry_run=False
-                )
+                delete_expired_artifacts.run(verbosity=True, dry_run=False)
 
                 thread.stop_transaction()
 
                 self.assert_delete_expired_artifacts_run_failed(
                     expected_artifacts=expected_artifacts,
                     expected_artifact_relations=expected_relations,
-                    run_success=success,
                     timeout=delete_expired_artifacts._lock_timeout_secs,
                     err=err,
                 )
