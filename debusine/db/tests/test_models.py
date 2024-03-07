@@ -1763,6 +1763,74 @@ class CollectionTests(TestHelpersMixin, TestCase):
         )
 
 
+class CollectionItemManagerTests(TestHelpersMixin, TestCase):
+    """Tests for CollectionItemManager class."""
+
+    def setUp(self):
+        """Create objects for the tests."""
+        self.workspace = self.create_workspace(name="System")
+        self.collection = Collection.objects.create(
+            name="Name",
+            category="debian:environment",
+            workspace=self.workspace,
+        )
+        self.user = get_user_model().objects.create_user(
+            username="John", email="john@example.org"
+        )
+
+    def test_create_from_artifact(self):
+        """Verify create_from_artifact method."""
+        data = {"a": "b"}
+        artifact, _ = self.create_artifact(data=data)
+
+        name = "some-name"
+        collection_item = CollectionItem.objects.create_from_artifact(
+            artifact,
+            parent_collection=self.collection,
+            name=name,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        self.assertEqual(collection_item.parent_collection, self.collection)
+        self.assertEqual(collection_item.name, name)
+        self.assertEqual(collection_item.artifact, artifact)
+        self.assertEqual(
+            collection_item.child_type, CollectionItem.Types.ARTIFACT
+        )
+        self.assertEqual(collection_item.category, artifact.category)
+        self.assertEqual(collection_item.data, data)
+        self.assertEqual(collection_item.created_by_user, self.user)
+
+    def test_create_from_collection(self):
+        """Verify create_from_collection method."""
+        category = "some-category"
+        name = "collection-name"
+        data = {"a": "b"}
+
+        collection = Collection.objects.create(
+            name="collection", category=category, workspace=self.workspace
+        )
+
+        collection_item = CollectionItem.objects.create_from_collection(
+            collection,
+            parent_collection=self.collection,
+            name=name,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        self.assertEqual(collection_item.parent_collection, self.collection)
+        self.assertEqual(collection_item.name, name)
+        self.assertEqual(collection_item.collection, collection)
+        self.assertEqual(
+            collection_item.child_type, CollectionItem.Types.COLLECTION
+        )
+        self.assertEqual(collection_item.category, category)
+        self.assertEqual(collection_item.data, data)
+        self.assertEqual(collection_item.created_by_user, self.user)
+
+
 class CollectionItemTests(TestHelpersMixin, TestCase):
     """Tests for CollectionItem class."""
 
@@ -2022,6 +2090,78 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 parent_collection=self.collection,
                 child_type=CollectionItem.Types.BARE,
                 created_by_user=self.user,
+            )
+
+    def test_debian_environments_no_more_than_one_codename_architecture(self):
+        """Cannot create more than one duplicated, active debian:environment."""
+        category = "debian:environment"
+        data = {"codename": "bookworm", "architecture": "amd64"}
+
+        artifact_1, _ = self.create_artifact(category=category)
+        CollectionItem.objects.create(
+            name="bookworm-amd64",
+            category=category,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact_1,
+            created_by_user=self.user,
+            data=data,
+            removed_at=timezone.now(),
+        )
+
+        # Can be created because the previous one is removed
+        artifact_2, _ = self.create_artifact(category=category)
+        CollectionItem.objects.create(
+            name="bookworm-amd64-2",
+            category=category,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact_2,
+            created_by_user=self.user,
+            data=data,
+        )
+
+        # Can be created because it's different variant
+        artifact_3, _ = self.create_artifact(category=category)
+        CollectionItem.objects.create(
+            name="bookworm-amd64-3",
+            category=category,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact_3,
+            created_by_user=self.user,
+            data={**data, "variant": "buildd"},
+        )
+
+        # Can be created: duplicated but in a different collection
+        artifact_4, _ = self.create_artifact(category=category)
+        CollectionItem.objects.create(
+            name="bookworm-amd64-5",
+            category=category,
+            parent_collection=Collection.objects.create(
+                name="Testing",
+                category="debian:environments",
+                workspace=self.workspace,
+            ),
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact_4,
+            created_by_user=self.user,
+            data={**data, "variant": "buildd"},
+        )
+
+        # Cannot be created because already one active artifact
+        # with the same data in the same collection (from artifact_3).
+        artifact_5, _ = self.create_artifact(category=category)
+        msg = "db_collectionitem_unique_debian_environment"
+        with self.assertRaisesRegex(IntegrityError, msg):
+            CollectionItem.objects.create(
+                name="bookworm-amd64-5",
+                category=category,
+                parent_collection=self.collection,
+                child_type=CollectionItem.Types.ARTIFACT,
+                artifact=artifact_5,
+                created_by_user=self.user,
+                data={**data, "variant": "buildd"},
             )
 
     def test_str_collection_item_artifact(self):

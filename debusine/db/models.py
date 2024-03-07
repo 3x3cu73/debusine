@@ -41,6 +41,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from debusine.artifacts import LocalArtifact
+from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import NotificationDataEmail
@@ -1226,6 +1227,50 @@ class Collection(models.Model):
         return f"Id: {self.id} Name: {self.name} Category: {self.category}"
 
 
+class CollectionItemManager(models.Manager["CollectionItem"]):
+    """Manager for CollectionItem model."""
+
+    @staticmethod
+    def create_from_artifact(
+        artifact: Artifact,
+        *,
+        parent_collection: Collection,
+        name: str,
+        data: dict[str, Any],
+        created_by_user: User,
+    ) -> "CollectionItem":
+        """Create a CollectionItem from the artifact."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=created_by_user,
+        )
+
+    @staticmethod
+    def create_from_collection(
+        collection: Collection,
+        *,
+        parent_collection: Collection,
+        name: str,
+        data: dict[str, Any],
+        created_by_user: User,
+    ) -> "CollectionItem":
+        """Create a CollectionItem from the collection."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            collection=collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            category=collection.category,
+            data=data,
+            created_by_user=created_by_user,
+        )
+
+
 class _CollectionItemTypes(models.TextChoices):
     """Choices for the CollectionItem.type."""
 
@@ -1235,7 +1280,9 @@ class _CollectionItemTypes(models.TextChoices):
 
 
 class CollectionItem(models.Model):
-    """Common metadata of a collection item."""
+    """CollectionItem model."""
+
+    objects = CollectionItemManager()
 
     name = models.CharField(max_length=255)
 
@@ -1309,6 +1356,19 @@ class CollectionItem(models.Model):
 
     class Meta(TypedModelMeta):
         constraints = [
+            JsonDataUniqueConstraint(
+                fields=[
+                    "data->>'codename'",
+                    "data->>'architecture'",
+                    "data->>'variant'",
+                    "parent_collection",
+                ],
+                condition=Q(
+                    category="debian:environment", removed_at__isnull=True
+                ),
+                nulls_distinct=False,
+                name="%(app_label)s_%(class)s_unique_debian_environment",
+            ),
             UniqueConstraint(
                 fields=["name", "child_type", "parent_collection"],
                 condition=Q(removed_at__isnull=True),
