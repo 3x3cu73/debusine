@@ -172,22 +172,24 @@ subject to change.
     underlying artifact for ease of lookup and to preserve history, but may
     be overridden to reuse the same tarball for another distribution
     version)
-  * ``arch``: architecture name (copied from underlying artifact for ease of
-    lookup and to preserve history)
+  * ``architecture``: architecture name (copied from underlying artifact for
+    ease of lookup and to preserve history)
   * ``variant``: an optional identifier indicating what kind of tarball or
     image this is; for example, an image optimized for use with autopkgtest
     might have its variant set to "autopkgtest"
 
 * Lookup names:
 
-  * ``tarball:CODENAME:ARCH``: the current system tarball for codename
-    ``CODENAME`` and architecture ``ARCH``
-  * ``tarball:CODENAME:ARCH:VARIANT``: the current system tarball for
-    codename ``CODENAME``, architecture ``ARCH``, and variant ``VARIANT``
-  * ``image:CODENAME:ARCH``: the current system image for codename
-    ``CODENAME`` and architecture ``ARCH``
-  * ``image:CODENAME:ARCH:VARIANT``: the current system image for codename
-    ``CODENAME``, architecture ``ARCH``, and variant ``VARIANT``
+  * ``tarball:CODENAME:ARCHITECTURE``: the current system tarball for codename
+    ``CODENAME`` and architecture ``ARCHITECTURE``
+  * ``tarball:CODENAME:ARCHITECTURE:VARIANT``: the current system tarball for
+    codename ``CODENAME``, architecture ``ARCHITECTURE``, and variant
+    ``VARIANT``
+  * ``image:CODENAME:ARCHITECTURE``: the current system image for codename
+    ``CODENAME`` and architecture ``ARCHITECTURE``
+  * ``image:CODENAME:ARCHITECTURE:VARIANT``: the current system image for
+    codename ``CODENAME``, architecture ``ARCHITECTURE``, and variant
+    ``VARIANT``
 
 * Constraints:
 
