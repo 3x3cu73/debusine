@@ -172,7 +172,9 @@ class BaseTask(Generic[TD]):
             sub_task_name_lowercase in cls._sub_tasks
             and cls._sub_tasks[sub_task_name_lowercase] != cls
         ):
-            raise AssertionError
+            raise AssertionError(
+                f'Two Tasks with the same name: "{sub_task_name_lowercase}"'
+            )
 
         cls._sub_tasks[sub_task_name_lowercase] = cls
 

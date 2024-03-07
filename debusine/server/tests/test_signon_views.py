@@ -158,7 +158,7 @@ class SalsaSignonViews(TestCase):
         self.assertContains(response, "You have been logged out")
 
         # User is not authenticated anymore
-        self.assertIs(request.user.is_authenticated, False)
+        self.assertFalse(request.user.is_authenticated)
 
         # Identities have been deactivated
         self.assertIsNone(request.session.get("signon_identity_salsa"))

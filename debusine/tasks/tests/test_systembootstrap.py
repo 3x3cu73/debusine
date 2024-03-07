@@ -115,8 +115,8 @@ class SystemBootstrapTests(
         with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(task_data)
 
+    @staticmethod
     def create_and_validate_repo(
-        self,
         check_signature_with: SystemBootstrapRepositoryCheckSignatureWith,
         *,
         keyring_url: Optional[str] = None,
@@ -223,7 +223,7 @@ class SystemBootstrapTests(
         self.assertEqual(signed_by_keyring.read_bytes(), keyring_contents)
 
         # It was created in the correct directory
-        self.assertIs(signed_by_keyring.is_relative_to(keyring_directory), True)
+        self.assertTrue(signed_by_keyring.is_relative_to(keyring_directory))
 
     @responses.activate
     def test_deb822_source_keyring_hash_mismatch(self):
