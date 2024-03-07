@@ -10,7 +10,7 @@
 """Unit tests for the blhc task support on the worker."""
 import itertools
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import TestCase
 from unittest.mock import call
 
 from debusine.artifacts import BlhcArtifact
@@ -186,13 +186,20 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         """Test full (mocked) execution."""
         # Full execution
         self.configure_task(override={"input": {'artifact_id': 1}})
+        self.task.workspace = "testing"
         download_directory = self.create_temporary_directory()
 
-        with mock.patch.object(
-            self.task, "fetch_artifact", autospec=True, return_value=True
-        ) as mocked:
-            self.assertTrue(self.task.fetch_input(download_directory))
-            mocked.assert_any_call(1, download_directory)
+        debusine_mock = self.mock_debusine()
+        debusine_mock.download_artifact.return_value = True
+        debusine_mock.upload_artifact.return_value = RemoteArtifact(
+            id=2, workspace=self.task.workspace
+        )
+
+        self.assertTrue(self.task.fetch_input(download_directory))
+
+        debusine_mock.download_artifact.assert_called_once_with(
+            1, download_directory, tarball=False
+        )
 
         f1_contents = "Compiling gkrust v0.1.0 (/build/rust)"
         (file1 := download_directory / "file.build").write_text(f1_contents)
@@ -217,11 +224,15 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
             "NONVERBOSE BUILD:    Compiling gkrust v0.1.0 (/build/rust)\n"
         )
 
-        with mock.patch.object(
-            self.task, "upload_artifacts", autospec=True
-        ) as mocked:
-            self.assertTrue(
-                self.task.upload_artifacts(
-                    download_directory, execution_success=True
-                )
-            )
+        self.task.upload_artifacts(download_directory, execution_success=True)
+
+        debusine_mock.upload_artifact.assert_called_once_with(
+            BlhcArtifact.create(
+                blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME
+            ),
+            workspace=self.task.workspace,
+            work_request=self.task.work_request,
+        )
+        debusine_mock.relation_create.assert_called_once_with(
+            2, 1, "relates-to"
+        )
