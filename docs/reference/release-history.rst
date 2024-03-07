@@ -4,13 +4,31 @@
 Release history
 ===============
 
-0.3.0
------
+0.2.1 (2024-03-07)
+------------------
 
 Server
 ~~~~~~
 
 * Add a Celery worker for server-side tasks.
+
+Client
+~~~~~~
+
+* Trim down dependencies slightly.
+
+Worker
+~~~~~~
+
+* Require KVM access for ``simplesystemimagebuild`` task.
+* Change ``container`` to ``instance`` in Incus templates.
+* Log task completion.
+* Restrict tasks to workers that support the requested architecture.
+
+Documentation
+~~~~~~~~~~~~~
+
+* Improve home page slightly.
 
 Quality
 ~~~~~~~
