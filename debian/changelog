@@ -1,3 +1,14 @@
+debusine (0.2.1) unstable; urgency=medium
+
+  * New release, mainly bug fixes.
+  * Remove "Recommends: fakemachine"; debos doesn't require it.
+  * Install systemd units with dh_installsystemd.
+  * Ensure that the worker runs with the kvm group.
+  * Remove worker dependency on libwww-perl.
+  * Limit simplesystemimagebuild autopkgtest to amd64 for now.
+
+ -- Colin Watson <cjwatson@debian.org>  Thu, 07 Mar 2024 12:02:42 +0000
+
 debusine (0.2.0) unstable; urgency=medium
 
   * New release (see release-history document for details).  Highlights:
