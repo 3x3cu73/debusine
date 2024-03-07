@@ -845,7 +845,7 @@ class SbuildTaskTests(
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
     def test_can_run_on_incus(self):
-        """can_run_on returns True: with incus and autotpkgtest."""
+        """can_run_on returns True: with incus and autopkgtest."""
         worker_metadata = self.worker_metadata()
         worker_metadata["executor:incus-lxc:available"] = True
         worker_metadata["autopkgtest:available"] = True
@@ -858,7 +858,7 @@ class SbuildTaskTests(
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
     def test_can_run_on_incus_requires_autopkgtest(self):
-        """can_run_on returns False: without autotpkgtest."""
+        """can_run_on returns False: without autopkgtest."""
         worker_metadata = self.worker_metadata()
         worker_metadata["executor:incus-lxc:available"] = True
         worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
