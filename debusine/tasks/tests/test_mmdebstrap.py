@@ -80,7 +80,7 @@ class MmDebstrapTests(
 
         self.configure_task(override={"bootstrap_options": bootstrap_options})
 
-        self.assertIs(self.task.data.bootstrap_options.use_signed_by, True)
+        self.assertTrue(self.task.data.bootstrap_options.use_signed_by)
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""
@@ -278,7 +278,7 @@ class MmDebstrapTests(
         """Test fetch_input method."""
         # Directory does not need to exist: it is not used
         directory = Path()
-        self.assertIs(self.task.fetch_input(directory), True)
+        self.assertTrue(self.task.fetch_input(directory))
 
     @responses.activate
     def test_configure_for_execution(self):
@@ -340,7 +340,7 @@ class MmDebstrapTests(
         with mock.patch.object(
             self.task, "append_to_log_file", autospec=True
         ) as append_to_log_file:
-            self.assertIs(self.task.configure_for_execution(download_dir), True)
+            self.assertTrue(self.task.configure_for_execution(download_dir))
 
         # Files were generated
         sources_files = list(download_dir.glob("*.sources"))

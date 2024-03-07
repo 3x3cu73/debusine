@@ -128,11 +128,11 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
     def test_configure_task_data_notification_drop(self):
         """Raise TaskConfigError: "notifications" is not valid."""
-        task_data = {"foo": "bar"}
+        task_data = TestBaseTask2Data(foo="bar")
         task_data_notification = {"notifications": 10}
 
-        with self.assertRaises(TaskConfigError):
-            TestBaseTask({**task_data, **task_data_notification})
+        with self.assertRaisesRegex(TaskConfigError, "notifications"):
+            TestBaseTask2({**task_data.dict(), **task_data_notification})
 
     def test_configure_fails_with_bad_schema(self):
         """configure() raises TaskConfigError if schema is not respected."""
@@ -142,9 +142,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
     def test_configure_works_with_good_schema(self):
         """configure() doesn't raise TaskConfigError."""
-        task_data = {"foo": "bar", "bar": 3.14}
+        task_data = TestBaseTask2Data(foo="bar", bar=3.14)
 
-        task2 = TestBaseTask2(task_data)
+        task2 = TestBaseTask2(task_data.dict())
 
         self.assertEqual(task2.data.foo, "bar")
         self.assertEqual(task2.data.bar, 3.14)
@@ -202,7 +202,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         BaseTask.__init_subclass__ uses the class name in lowercase: it can
         cause unexpected duplicated names. Check that are detected.
         """
-        with self.assertRaises(AssertionError):
+        msg = 'Two Tasks with the same name: "somesubclassname"'
+        with self.assertRaisesRegex(AssertionError, msg):
 
             class Somesubclassname(BaseTask[BaseTaskData]):
                 pass
@@ -239,10 +240,13 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """BaseTask.execute_logging_exceptions() logs the exception."""
         patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
-        mocker.side_effect = ValueError()
+        msg = "Exception message"
+        mocker.side_effect = ValueError(msg)
         self.addCleanup(patcher.stop)
 
-        with self.assertRaises(ValueError), self.assertLogs(self.task.logger):
+        with self.assertRaisesRegex(ValueError, msg), self.assertLogs(
+            self.task.logger
+        ):
             self.task.execute_logging_exceptions()
 
     def test_append_to_log_file(self):
@@ -391,7 +395,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         """Ensure can_run_on returns True if no version is specified."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
-        self.assertEqual(self.task.can_run_on(metadata), True)
+        self.assertTrue(self.task.can_run_on(metadata))
 
     def test_can_run_on_with_different_versions(self):
         """Ensure can_run_on returns False if versions differ."""
@@ -404,7 +408,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         """Ensure can_run_on returns False if the type & internal mismatch."""
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["system:worker_type"] = WorkerType.CELERY
-        self.assertEqual(self.task.can_run_on(metadata), False)
+        self.assertFalse(self.task.can_run_on(metadata))
 
     def test_can_run_on_architecture_not_available(self):
         """Task wants amd64, no amd64 in system:architectures."""

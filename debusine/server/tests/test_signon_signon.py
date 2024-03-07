@@ -171,7 +171,7 @@ class TestAuthentication(TestCase):
                 "salsa": identity,
             },
         )
-        self.assertIs(self.request.user.is_authenticated, True)
+        self.assertTrue(self.request.user.is_authenticated)
 
         identity.refresh_from_db()
         self.assertIsNotNone(identity.user)
@@ -264,7 +264,7 @@ class TestAuthentication(TestCase):
             self.request.signon.activate_identity(ident2)
 
         self.assertEqual(self.request.signon.identities, {"debsso": ident1})
-        self.assertIs(self.request.user.is_authenticated, True)
+        self.assertTrue(self.request.user.is_authenticated)
         self.assertEqual(self.request.user, user)
 
         ident1.refresh_from_db()
@@ -292,7 +292,7 @@ class TestAuthentication(TestCase):
             self.request.signon.activate_identity(ident2)
 
         self.assertEqual(self.request.signon.identities, {"debsso": ident1})
-        self.assertIs(self.request.user.is_authenticated, True)
+        self.assertTrue(self.request.user.is_authenticated)
         self.assertEqual(self.request.user, user1)
 
         ident1.refresh_from_db()
@@ -500,7 +500,7 @@ class TestAuthentication(TestCase):
             self.request.signon.activate_identity(ident)
 
         ident.refresh_from_db()
-        self.assertIs(self.request.user.is_authenticated, True)
+        self.assertTrue(self.request.user.is_authenticated)
         self.assertEqual(ident.user, user)
 
         self.assertEqual(
@@ -528,7 +528,7 @@ class TestAuthentication(TestCase):
             self.request.signon.activate_identity(ident)
 
         ident.refresh_from_db()
-        self.assertIs(self.request.user.is_authenticated, False)
+        self.assertFalse(self.request.user.is_authenticated)
         self.assertIsNone(ident.user)
 
         self.assertEqual(
@@ -553,7 +553,7 @@ class TestAuthentication(TestCase):
             self.request.signon.activate_identity(ident)
 
         ident.refresh_from_db()
-        self.assertIs(self.request.user.is_authenticated, False)
+        self.assertFalse(self.request.user.is_authenticated)
         self.assertIsNone(ident.user)
 
         self.assertRegex(

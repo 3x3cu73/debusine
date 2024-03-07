@@ -311,7 +311,7 @@ class SimpleSystemImageBuildTests(
         """Test fetch_input method."""
         # Directory does not need to exist: it is not used
         directory = Path()
-        self.assertIs(self.task.fetch_input(directory), True)
+        self.assertTrue(self.task.fetch_input(directory))
 
     def test_configure_for_execution(self):
         """Test configure_for_execution()."""
@@ -323,7 +323,7 @@ class SimpleSystemImageBuildTests(
 
         self.configure_task()
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -499,7 +499,7 @@ class SimpleSystemImageBuildTests(
         }
         self.configure_task(task_data)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -681,7 +681,7 @@ class SimpleSystemImageBuildTests(
         override["disk_image"]["bootloader"] = "systemd-boot"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -716,7 +716,7 @@ class SimpleSystemImageBuildTests(
         override["disk_image"]["bootloader"] = "gummiboot"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -738,7 +738,7 @@ class SimpleSystemImageBuildTests(
         override["disk_image"]["bootloader"] = "grub-efi"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -782,7 +782,7 @@ class SimpleSystemImageBuildTests(
         override["bootstrap_repositories"][0]["suite"] = "jessie"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -845,7 +845,7 @@ class SimpleSystemImageBuildTests(
         override["bootstrap_repositories"][0]["suite"] = "stretch"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -888,7 +888,7 @@ class SimpleSystemImageBuildTests(
         override["bootstrap_repositories"][0]["suite"] = "buster"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -916,7 +916,7 @@ class SimpleSystemImageBuildTests(
         override["bootstrap_repositories"][0]["suite"] = "bullseye"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -944,7 +944,7 @@ class SimpleSystemImageBuildTests(
         override["bootstrap_repositories"][0]["suite"] = "bookworm"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -977,7 +977,7 @@ class SimpleSystemImageBuildTests(
         override["bootstrap_repositories"][0]["suite"] = "bookworm"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -997,7 +997,7 @@ class SimpleSystemImageBuildTests(
         override["bootstrap_repositories"][0]["suite"] = "trixie"
         self.configure_task(override=override)
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -1099,7 +1099,7 @@ class SimpleSystemImageBuildTests(
 
         self.configure_task(override={"bootstrap_repositories": repositories})
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
 
@@ -1119,7 +1119,7 @@ class SimpleSystemImageBuildTests(
             }
         )
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
 
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
@@ -1145,7 +1145,7 @@ class SimpleSystemImageBuildTests(
             }
         )
 
-        self.assertIs(self.task.configure_for_execution(download_dir), True)
+        self.assertTrue(self.task.configure_for_execution(download_dir))
 
         with open(download_dir / "debusine.yaml") as recipe_file:
             recipe = yaml.safe_load(recipe_file)
