@@ -59,6 +59,7 @@ If you are new to debusine, you will want to read
    reference/debusine-cli
    reference/api/python-client
    reference/index-contributors
+   reference/devel-blueprints/index
    reference/release-history
 
 .. todo::

@@ -323,34 +323,6 @@ autopkgtest is always run with the options ``--apt-upgrade
 An artifact of category ``debian:autopkgtest`` is generated to store all output
 files, and is described :ref:`in the artifacts reference <artifact-autopkgtest>`.
 
-
-Debootstrap task (NOT IMPLEMENTED YET)
---------------------------------------
-
-The ``debootstrap`` task implements the :ref:`SystemBootstrap
-<system-bootstrap-task>` interface except that it only supports a single
-repository in the ``bootstrap_repositories`` key.
-
-On top of the keys defined in that interface, it also supports the
-following additional keys in ``task_data``:
-
-* ``bootstrap_options``
-
-  * ``script``: last parameter on debootstrap's command line
-
-The various keys in the first entry of ``bootstrap_repositories`` are mapped to the
-corresponding command line options and parameters:
-
-* ``mirror``, ``suite`` and ``script`` map to positional command line parameters
-* ``components`` maps to ``--components``
-* ``check_signature`` maps to ``--check-gpg`` or ``--no-check-gpg``
-* ``keyring_package`` maps to an extra package name in ``--include``
-* ``keyring`` maps to ``--keyring``
-
-The following keys from ``bootstrap_options`` are also mapped:
-* ``variant`` maps to ``--variant``
-* ``extra_packages`` maps to ``--include``
-
 .. _task-mmdebstrap:
 
 Mmdebstrap task
@@ -581,42 +553,3 @@ The ``blhc`` output will be provided as a new artifact of category
 
 The task returns success if ```blhc``` returns an exit code of 0 or 1, and
 failure otherwise.
-
-
-APTMirror task (NOT IMPLEMENTED YET)
-------------------------------------
-
-This is a :ref:`server-side task <explanation-tasks>` that updates an
-existing :ref:`debian:suite collection <collection-suite>` to reflect the
-state of an external APT suite. It creates source and binary package
-artifacts as required.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``url`` (required): the base URL of the external suite
-* ``components`` (optional): if set, only mirror these components
-* ``architectures`` (optional): if set, only mirror binary packages for this
-  list of architectures
-* ``signing_key`` (optional): ASCII-armored public key used to authenticate
-  this suite
-
-The suite must have at least a ``Release`` file to make it possible to
-handle multiple architectures in a reasonable way, and if ``signing_key`` is
-specified then it must also have either an ``InRelease`` or a
-``Release.gpg`` file.
-
-Additions and removals of collection items are timestamped as described in
-:ref:`explanation-collections`, so tasks that need a static view of a
-collection (e.g. so that all tasks in the same workflow instance see the
-same base suite contents) can do this by filtering on collection items that
-were created before or at a given point in time and were not yet removed at
-that point in time.
-
-.. todo::
-
-   Document exactly how transactional updates of collections work in
-   general: tasks need to see a coherent state, and simple updates to
-   collections can be done in a database transaction, but some longer update
-   tasks where using a single database transaction is impractical may need
-   more careful handling.  See discussion in `!517
-   <https://salsa.debian.org/freexian-team/debusine/-/merge_requests/517>`_.
