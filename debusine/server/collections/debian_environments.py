@@ -41,11 +41,9 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         user: User,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
-        artifact_data = artifact.data
-
-        codename = artifact_data["codename"]
-        architecture = artifact_data["architecture"]
-        variant = artifact_data["variant"]
+        codename = artifact.data["codename"]
+        architecture = artifact.data["architecture"]
+        variant = artifact.data["variant"]
 
         data = {
             "codename": codename,
