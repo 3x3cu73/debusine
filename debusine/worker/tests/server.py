@@ -89,7 +89,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
     """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Initialise configuration of the server."""
+        """Initialize configuration of the server."""
         super().__init__(*args, **kwargs)
 
         # server_config changes what the server returns to the Worker:

@@ -108,7 +108,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
     REQUEST_DYNAMIC_METADATA_SECONDS = 3600
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Initialise WorkerConsumer member variables."""
+        """Initialize WorkerConsumer member variables."""
         super().__init__(*args, **kwargs)
         self._worker: Optional[Worker] = None
         self._request_dynamic_metadata_task: Optional[asyncio.Task[None]] = None
@@ -225,7 +225,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
     """Send work_request_completed notifications."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Initialise OnWorkRequestCompletedConsumer."""
+        """Initialize OnWorkRequestCompletedConsumer."""
         super().__init__(*args, **kwargs)
 
         # If _workspaces is not None: list of the workspaces that are being

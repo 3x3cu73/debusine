@@ -1529,7 +1529,7 @@ class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):
     """Tests for ArtifactInPublicWorkspace class."""
 
     def setUp(self):
-        """Initialise object."""
+        """Initialize object."""
         self.artifact, _ = self.create_artifact(paths=[])
         self.artifact_in_public_workspace = ArtifactInPublicWorkspace()
         self.request = HttpRequest()

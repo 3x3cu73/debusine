@@ -37,7 +37,7 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
     """Tests for notify_worker_token_disabled."""
 
     def setUp(self):
-        """Initialise test."""
+        """Initialize test."""
         self.token = Token.objects.create()
 
     async def test_message_is_not_sent(self):
@@ -67,7 +67,7 @@ class NotifyWorkRequestAssigned(
     """Tests for notify_work_request_assigned."""
 
     def setUp(self):
-        """Initialise test."""
+        """Initialize test."""
         workspace, _ = Workspace.objects.get_or_create(
             name="Tests", default_file_store=FileStore.default()
         )

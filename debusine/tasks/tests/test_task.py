@@ -527,7 +527,7 @@ class RunCommandTaskForTesting(RunCommandTask[BaseTaskData]):
         send_signal_to_cmd=None,
     ):
         """
-        Initialise object used in the tests.
+        Initialize object used in the tests.
 
         :param abort_after_aborted_calls: abort() method will return False
           until this number. Then will return True on each subsequent call
@@ -1020,7 +1020,7 @@ class RunCommandTaskTests(
         # was aborted after two aborted calls)
         self.assert_processes_are_terminated(3)
 
-        self.assertFalse(result)
+        self.assertIsNone(result)
 
     def test_execute_cmd_cancelled_killed_with_sigkill(self):
         """Execute script, two children, killed by SIGKILL (not by SIGTERM)."""
@@ -1030,7 +1030,7 @@ class RunCommandTaskTests(
 
         self.assert_processes_are_terminated(2)
 
-        self.assertFalse(result)
+        self.assertIsNone(result)
 
         self.task.wait_cmd_zombie_process()
 
@@ -1046,7 +1046,7 @@ class RunCommandTaskTests(
 
         self.assert_processes_are_terminated(2)
 
-        self.assertFalse(result)
+        self.assertIsNone(result)
 
     def test_execute_cmd_finished_before_killpg_sigkill(self):
         """Execute script. SIGKILL is called but processes were already dead."""
@@ -1060,7 +1060,7 @@ class RunCommandTaskTests(
 
         self.assert_processes_are_terminated(2)
 
-        self.assertFalse(result)
+        self.assertIsNone(result)
 
         output_text = (
             Path(self.task._debug_log_files_directory.name)
