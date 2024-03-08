@@ -54,8 +54,8 @@ the top right corner, or behind the "hamburger" menu) and click on the
 
 Click the link *create a new token* and input a comment describing the
 token's intended usage (for example "On my laptop") and click the *Create*
-button. You are back on the page with your list of tokens: click on the
-*Show token* button to display the token and copy it to the clipboard.
+button. You will receive the token, which you should copy before exiting
+the page as the token will only be shown once.
 
 Finally, we can create debusine-client's configuration file. It indicates
 the server URL and the token to use (please adjust the DEBUSINE_URL to

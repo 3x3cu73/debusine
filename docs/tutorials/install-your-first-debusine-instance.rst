@@ -264,7 +264,7 @@ Finally, you approve the worker on the server side:
 .. code-block:: console
 
    root@debusine:~# sudo -u debusine-server debusine-admin list_workers
-   Name               Registered                        Connected    Token                                                             Enabled
+   Name               Registered                        Connected    Token hash                                                        Enabled
    -----------------  --------------------------------  -----------  ----------------------------------------------------------------  ---------
    debusine-internal  2024-01-24T15:40:44.703488+00:00  -            6a37e2b73500ff1ac0dfad0c4ea462a72f19b69abe1338da188773aa83351b80  False
 
