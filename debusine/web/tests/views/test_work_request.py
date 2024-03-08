@@ -400,7 +400,7 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
 
     def test_sorting(self):
         """Test sorting."""
-        for field in ["id", "created_at", "status", "result"]:
+        for field in ["id", "created_at", "task_name", "status", "result"]:
             for asc in ["0", "1"]:
                 response = self.client.get(
                     reverse("work-requests:list") + f"?order={field}&asc={asc}"

@@ -167,7 +167,7 @@ class WorkRequestListView(PaginationMixin, ListViewBase[WorkRequest]):
     def get_ordering(self):
         """Return field used for sorting."""
         order = self.request.GET.get("order")
-        if order in ("id", "created_at", "status", "result"):
+        if order in ("id", "created_at", "task_name", "status", "result"):
             if self.request.GET["asc"] == "0":
                 return "-" + order
             else:
