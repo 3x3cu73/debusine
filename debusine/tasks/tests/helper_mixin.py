@@ -282,3 +282,80 @@ class ExternalTaskHelperMixin(
             ),
             files_to_upload=[],
         )
+
+    def fake_debian_source_package_artifact(self) -> ArtifactResponse:
+        """Create a fake ArtifactResponse for a debian:source-package."""
+        return ArtifactResponse(
+            id=6,
+            workspace="Testing",
+            category="debian:source-package",
+            created_at=datetime.datetime(
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+            ),
+            data={
+                "name": "foo",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+            download_tar_gz_url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://example.com/download-6/"
+            ),
+            files=FilesResponseType(
+                {
+                    "foo_1.0-1.dsc": FileResponse(
+                        size=pydantic.parse_obj_as(NonNegativeInt, 10),
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            ),
+                        },
+                        type="file",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl,
+                            "https://example.com/foo_1.0-1.dsc",
+                        ),
+                    ),
+                }
+            ),
+            files_to_upload=[],
+        )
+
+    def fake_debian_binary_package_artifact(self) -> ArtifactResponse:
+        """Create a fake ArtifactResponse for a debian:binary-package."""
+        return ArtifactResponse(
+            id=7,
+            workspace="Testing",
+            category="debian:binary-package",
+            created_at=datetime.datetime(
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+            ),
+            data={
+                "srcpkg_name": "foo",
+                "srcpkg_version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {},
+                "dsc_control_files": [],
+            },
+            download_tar_gz_url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://example.com/download-7/"
+            ),
+            files=FilesResponseType(
+                {
+                    "foo_1.0-1_all.deb": FileResponse(
+                        size=pydantic.parse_obj_as(NonNegativeInt, 10),
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            ),
+                        },
+                        type="file",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl,
+                            "https://example.com/foo_1.0-1_all.deb",
+                        ),
+                    ),
+                }
+            ),
+            files_to_upload=[],
+        )

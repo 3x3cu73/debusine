@@ -55,6 +55,7 @@ class Sbuild(
 
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Optional[Path] = None
+        self._extra_packages: list[Path] = []
 
     @property
     def chroot_name(self) -> str:
@@ -163,8 +164,49 @@ class Sbuild(
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the source artifact."""
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
         source_artifact_id = self.data.input.source_artifact_id
+        artifact = self.debusine.artifact_get(source_artifact_id)
+        if artifact.category != "debian:source-package":
+            self.append_to_log_file(
+                "fetch_input.log",
+                [
+                    f"input.source_artifact_id points to a "
+                    f"{artifact.category}, not the expected "
+                    f"debian:source-package."
+                ],
+            )
+            return False
+        for file in artifact.files:
+            if file.endswith(".dsc"):
+                self._dsc_file = destination / file
+                break
+        else:
+            raise AssertionError("No .dsc file found in source package.")
+
         self.fetch_artifact(source_artifact_id, destination)
+
+        for artifact_id in self.data.input.extra_binary_artifact_ids:
+            artifact = self.debusine.artifact_get(artifact_id)
+            if artifact.category in (
+                "debian:binary-package",
+                "debian:binary-packages",
+            ):
+                for file in artifact.files:
+                    self._extra_packages.append(destination / file)
+            else:
+                self.append_to_log_file(
+                    "fetch_input.log",
+                    [
+                        f"input.extra_binary_artifact_ids includes artifact "
+                        f"{artifact_id}, a {artifact.category}, not the "
+                        f"expected debian:binary-package or "
+                        f"debian:binary-packages."
+                    ],
+                )
+                return False
+            self.fetch_artifact(artifact_id, destination)
 
         return True
 
@@ -217,6 +259,9 @@ class Sbuild(
                     f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                     for opt in self.executor.autopkgtest_virt_args()
                 ]
+
+        for package in self._extra_packages:
+            cmd.append(f"--extra-package={package}")
 
         cmd.extend(self.data.sbuild_options)
         cmd.append(str(self._dsc_file))
@@ -384,18 +429,19 @@ class Sbuild(
                     "relates-to",
                 )
 
-    def configure_for_execution(self, download_directory: Path) -> bool:
+    def configure_for_execution(
+        self, download_directory: Path  # noqa: U100
+    ) -> bool:
         """
         Configure Task: set variables needed for the build() step.
 
         Return True if configuration worked, False, if there was a problem.
-
-        Note: self.find_file_by_suffix() write to a log file to be uploaded as
-        artifact.
         """
-        self._dsc_file = self.find_file_by_suffix(download_directory, ".dsc")
-
-        if self._dsc_file is None:
+        if self._dsc_file is None or not self._dsc_file.exists():
+            self.append_to_log_file(
+                "configure_for_execution.log",
+                ["Input source package not found."],
+            )
             return False
 
         if self.backend != "schroot":

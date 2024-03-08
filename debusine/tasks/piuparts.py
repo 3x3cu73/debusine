@@ -76,8 +76,8 @@ class Piuparts(
             download_directory, [".deb"]
         )
         # Ensure we've got >=1 .deb file(s)
-        # Note: make BaseTask.find_file_by_suffix() more generic and factor
-        # code
+        # Note: This could be moved into a more generic function shared across
+        # tasks.
         if len(self._deb_files) == 0:
             list_of_files = sorted(map(str, download_directory.iterdir()))
             self.append_to_log_file(

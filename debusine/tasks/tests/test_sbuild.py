@@ -23,13 +23,14 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client.debusine import Debusine
-from debusine.client.models import RemoteArtifact
+from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.models import WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import create_artifact_response
 
 
 class SbuildTaskTests(
@@ -227,27 +228,164 @@ class SbuildTaskTests(
 
     def test_fetch_input(self):
         """Test fetch_input: call fetch_artifact(artifact_id, directory)."""
-        artifact_id = 6
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
         self.configure_task(
             override={
                 "input": {
-                    "source_artifact_id": artifact_id,
+                    "source_artifact_id": source_artifact.id,
                 },
             }
         )
+        debusine_mock = self.mock_debusine()
+        debusine_mock.artifact_get.return_value = source_artifact
 
-        fetch_artifact_patcher = mock.patch.object(
-            self.task, "fetch_artifact", autospec=True
+        with mock.patch.object(
+            self.task, "fetch_artifact", autospec=True, return_value=True
+        ) as fetch_artifact_mocked:
+            result = self.task.fetch_input(directory)
+
+        self.assertTrue(result)
+        fetch_artifact_mocked.assert_called_once_with(
+            source_artifact.id, directory
         )
-        fetch_artifact_mocked = fetch_artifact_patcher.start()
-        fetch_artifact_mocked.return_value = True
-        self.addCleanup(fetch_artifact_patcher.stop)
 
+    def test_fetch_input_wrong_category(self):
+        """Test fetch_input when input isn't a source package."""
         directory = self.create_temporary_directory()
+        source_artifact = create_artifact_response(id=12)
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact_id": source_artifact.id,
+                },
+            }
+        )
+        debusine_mock = self.mock_debusine()
+        debusine_mock.artifact_get.return_value = source_artifact
 
-        self.task.fetch_input(directory)
+        with mock.patch.object(
+            self.task, "fetch_artifact", autospec=True
+        ) as fetch_artifact_mocked:
+            result = self.task.fetch_input(directory)
 
-        fetch_artifact_mocked.assert_called_once_with(artifact_id, directory)
+        self.assertFalse(result)
+
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
+        ).read_text()
+        self.assertEqual(
+            log_file_contents,
+            (
+                "input.source_artifact_id points to a Testing, not the "
+                "expected debian:source-package.\n"
+            ),
+        )
+
+        fetch_artifact_mocked.assert_not_called()
+        self.assertIsNone(self.task._dsc_file)
+
+    def test_fetch_input_no_dsc(self):
+        """
+        Test fetch_input on a source package that has no .dsc.
+
+        We never expect this situation to arise in production, but it exercises
+        the file list searching loop.
+        """
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        source_artifact.files["foo_1.0-1.tar"] = source_artifact.files.pop(
+            "foo_1.0-1.dsc"
+        )
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact_id": source_artifact.id,
+                },
+            }
+        )
+        debusine_mock = self.mock_debusine()
+        debusine_mock.artifact_get.return_value = source_artifact
+
+        with mock.patch.object(
+            self.task, "fetch_artifact", autospec=True, return_value=True
+        ) as fetch_artifact_mocked, self.assertRaisesRegex(
+            AssertionError, r"No \.dsc file found in source package\."
+        ):
+            self.task.fetch_input(directory)
+
+        fetch_artifact_mocked.assert_not_called()
+
+    def test_fetch_input_extra_packages(self):
+        """Test fetch_input: downloads extra_binary_artifact_ids."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        binary_artifact = self.fake_debian_binary_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact_id": source_artifact.id,
+                    "extra_binary_artifact_ids": [binary_artifact.id],
+                },
+            }
+        )
+        debusine_mock = self.mock_debusine()
+
+        def artifact_get(artifact_id: int) -> ArtifactResponse:
+            """Fake for debusine client artifact_get."""
+            if artifact_id == source_artifact.id:
+                return source_artifact
+            if artifact_id == binary_artifact.id:
+                return binary_artifact
+            raise AssertionError("Unknown artifact requested.")
+
+        debusine_mock.artifact_get.side_effect = artifact_get
+
+        with mock.patch.object(
+            self.task, "fetch_artifact", autospec=True, return_value=True
+        ) as fetch_artifact_mocked:
+            result = self.task.fetch_input(directory)
+
+        self.assertTrue(result)
+        fetch_artifact_mocked.assert_has_calls(
+            [
+                call(source_artifact.id, directory),
+                call(binary_artifact.id, directory),
+            ]
+        )
+
+    def test_fetch_input_extra_binaries_wrong_category(self):
+        """Test fetch_input: checks the categories of extra_binary_artifacts."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact_id": source_artifact.id,
+                    "extra_binary_artifact_ids": [source_artifact.id],
+                },
+            }
+        )
+        debusine_mock = self.mock_debusine()
+        debusine_mock.artifact_get.return_value = source_artifact
+
+        with mock.patch.object(
+            self.task, "fetch_artifact", autospec=True, return_value=True
+        ):
+            result = self.task.fetch_input(directory)
+
+        self.assertFalse(result)
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
+        ).read_text()
+        self.assertEqual(
+            log_file_contents,
+            (
+                "input.extra_binary_artifact_ids includes artifact 6, a "
+                "debian:source-package, not the expected "
+                "debian:binary-package or debian:binary-packages.\n"
+            ),
+        )
 
     def test_cmdline_starts_with_sbuild_no_clean(self):
         """Test fixed command line parameters."""
@@ -322,6 +460,16 @@ class SbuildTaskTests(
         )
         cmdline = self.task._cmdline()
         self.assertIn(f"--dist={distribution}", cmdline)
+
+    def test_cmdline_contains_extra_packages(self):
+        """Ensure cmdline has the arguments --extra-package=."""
+        distribution = "bookworm"
+        self.configure_task(
+            override={"backend": "schroot", "distribution": distribution}
+        )
+        self.task._extra_packages = [Path("/tmp/extra.deb")]
+        cmdline = self.task._cmdline()
+        self.assertIn("--extra-package=/tmp/extra.deb", cmdline)
 
     def test_cmdline_contains_executor_unshare_build_args(self):
         """Ensure cmdline builds correct arguments for unshare executor."""
@@ -1012,7 +1160,7 @@ class SbuildTaskTests(
 
         # Create temporary directory and example file
         directory = self.create_temporary_directory()
-        dsc_file = directory / "hello.dsc"
+        self.task._dsc_file = dsc_file = directory / "hello.dsc"
         self.write_dsc_example_file(dsc_file)
 
         # Perform the test with mocking
@@ -1047,16 +1195,9 @@ class SbuildTaskTests(
             configure_task=configure_task, configure_for_execution_called=False
         )
 
-    def test_configure_for_execution_from_artifact_id_error_too_many_dscs(self):
-        """configure_for_execution() raise TaskConfigForBuildError."""
+    def test_configure_for_execution_requires_dsc_file_set(self):
+        """configure_for_execution() requires self._dsc_file to be set."""
         download_directory = self.create_temporary_directory()
-
-        (dsc_file1 := download_directory / "file1.dsc").write_text("")
-        (dsc_file2 := download_directory / "file2.dsc").write_text("")
-
-        dsc_files = sorted([str(dsc_file1), str(dsc_file2)])
-
-        self.task.data.input.source_artifact_id = 17
 
         with mock.patch.object(
             self.task, "_prepare_executor", autospec=True
@@ -1072,10 +1213,28 @@ class SbuildTaskTests(
             / "configure_for_execution.log"
         ).read_text()
 
-        self.assertEqual(
-            log_file_contents,
-            f"There must be one *.dsc file. Current files: {dsc_files}",
-        )
+        self.assertEqual(log_file_contents, "Input source package not found.\n")
+
+    def test_configure_for_execution_requires_dsc_file_exists(self):
+        """configure_for_execution() requires self._dsc_file to exist."""
+        download_directory = self.create_temporary_directory()
+        self.task._dsc_file = download_directory / "foo.dsc"
+
+        with mock.patch.object(
+            self.task, "_prepare_executor", autospec=True
+        ) as mock_prepare:
+            self.assertFalse(
+                self.task.configure_for_execution(download_directory)
+            )
+
+        mock_prepare.assert_not_called()
+
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+
+        self.assertEqual(log_file_contents, "Input source package not found.\n")
 
     def patch_run_cmd(self) -> MagicMock:
         """Patch self.task.run_cmd. Return its mock."""
