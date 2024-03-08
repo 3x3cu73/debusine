@@ -86,6 +86,20 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         )
         self.manager = TestInstance(self.collection)
 
+    def test_init_wrong_collection_category_raise_value_error(self):
+        """Init raise ValueError: wrong collection category."""
+        category = "debian:something-else"
+        collection = Collection.objects.create(
+            name="Name is not used",
+            category=category,
+            workspace=self.workspace,
+        )
+
+        msg = f'^TestInstance cannot manage "{category}" category$'
+
+        with self.assertRaisesRegex(ValueError, msg):
+            TestInstance(collection)
+
     def test_add_artifact(self):
         """Test add_artifact() call do_add_artifact()."""
         category = "debusine:something"

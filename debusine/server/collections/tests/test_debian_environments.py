@@ -46,20 +46,6 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         self.manager = DebianEnvironmentsManager(collection=self.collection)
 
-    def test_init_wrong_collection_category_raise_value_error(self):
-        """Init raise ValueError: wrong collection category."""
-        category = "debian:something-else"
-        collection = Collection.objects.create(
-            name="Name is not used",
-            category=category,
-            workspace=self.workspace,
-        )
-
-        msg = f'^DebianEnvironmentsManager cannot manage "{category}" category$'
-
-        with self.assertRaisesRegex(ValueError, msg):
-            DebianEnvironmentsManager(collection)
-
     def test_do_add_artifact(self):
         """Test do_add_artifact adds the artifact."""
         data = {
