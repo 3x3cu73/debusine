@@ -1,3 +1,5 @@
+.. _set-up-incus:
+
 ========================================
 Set up Incus for Debusine Task Execution
 ========================================
