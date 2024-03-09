@@ -142,7 +142,7 @@ show-work-request WORK_REQUEST_ID``.
 In the above example, the task is currently running. Note that if the
 status is ``pending`` it indicates that no ``debusine-worker`` is
 currently available to run the task. Check that the ``debusine-worker`` is
-connected and has been approved.
+connected, has been approved and has ``mmdebstrap`` installed.
 
 Once it has completed (as indicated by ``status: completed``), you will
 see different values: the result field will be either ``success``,
