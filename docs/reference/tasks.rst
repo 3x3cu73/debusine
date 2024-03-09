@@ -520,10 +520,10 @@ The ``task_data`` associated to this task can contain the following keys:
   If ``auto``, the task uses the default.
   Supported backends: ``incus-lxc``, ``incus-vm``, ``schroot``, and ``unshare``.
 * ``environment_id`` (required): ID of an artifact of category
-  ``debian:system-tarball``. Backend will use it.
+  ``debian:system-tarball`` that will be used to run piuparts itself.
 * ``base_tgz_id`` (required): ID of an artifact of category
-  ``debian:system-tarball``. Used in piuparts's command line in
-  ``--base-tgz``. If the artifact's data has ``with_dev: True``, the task
+  ``debian:system-tarball`` that will be used to run piuparts tests, through
+  ``piuparts --base-tgz``. If the artifact's data has ``with_dev: True``, the task
   will remove the files ``/dev/*`` before using it.
 
 * ``host_architecture`` (required): the architecture that we want to
