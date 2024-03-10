@@ -59,7 +59,8 @@ class IntegrationTaskLintianTests(
         upload_artifact_id = self.create_artifact_upload(["hello"])
 
         base_tgz_id = self.find_system_image(suite="bookworm")
-        environment_id = self.create_system_image_mmdebstrap("unstable")[0]
+        # Needs piuparts >= 1.3.
+        environment_id = self.create_system_image_mmdebstrap("trixie")[0]
 
         task_data = textwrap.dedent(
             f'''\
