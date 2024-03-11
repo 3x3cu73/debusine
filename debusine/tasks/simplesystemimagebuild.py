@@ -11,7 +11,6 @@
 import importlib.resources
 import os
 import re
-import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
@@ -116,15 +115,6 @@ class SimpleSystemImageBuild(SystemImageBuild):
         available_key = cls.prefix_with_task_name("available")
         metadata[available_key] = debos and resolved and (kvm_access or uml)
 
-        arch_key = cls.prefix_with_task_name("architecture")
-        metadata[arch_key] = (
-            subprocess.run(
-                ["dpkg-architecture", "-qDEB_HOST_ARCH"], capture_output=True
-            )
-            .stdout.decode()
-            .strip()
-        )
-
         return metadata
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
@@ -133,15 +123,11 @@ class SimpleSystemImageBuild(SystemImageBuild):
             return False
 
         available_key = self.prefix_with_task_name("available")
-        arch_key = self.prefix_with_task_name("architecture")
+        if not worker_metadata.get(available_key, False):
+            return False
+
         request_arch = self.data.bootstrap_options.architecture
-        host_arch = worker_metadata.get(arch_key)
-        # TODO move the architecture comparison to a general place in Debusin
-        return worker_metadata.get(available_key, False) and (
-            request_arch == host_arch
-            or (host_arch == "amd64" and request_arch == "i386")
-            or (host_arch == "arm64" and request_arch in ("armel", "armhf"))
-        )
+        return request_arch in worker_metadata.get("system:architectures", [])
 
     def _cmdline(self) -> list[str]:
         """

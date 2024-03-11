@@ -13,7 +13,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, Optional
 from unittest import TestCase
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import call, patch
 
 import responses
 
@@ -140,12 +140,7 @@ class SimpleSystemImageBuildTests(
 
     def test_analyze_worker(self):
         """Test the analyze_worker() method."""
-        mock_result = MagicMock()
-        mock_result.stdout = b"arm64\n"
-        with (
-            patch("subprocess.run", autospec=True, return_value=mock_result),
-            patch("os.access", return_value=True),
-        ):
+        with patch("os.access", return_value=True):
             self.mock_is_command_available(
                 {
                     "/lib/systemd/systemd-resolved": True,
@@ -155,18 +150,10 @@ class SimpleSystemImageBuildTests(
             )
             metadata = self.task.analyze_worker()
             self.assertTrue(metadata["simplesystemimagebuild:available"])
-            self.assertEqual(
-                metadata["simplesystemimagebuild:architecture"], "arm64"
-            )
 
     def test_analyze_worker_debos_not_available(self):
         """analyze_worker() handles debos not being available."""
-        mock_result = MagicMock()
-        mock_result.stdout = b"arm64\n"
-        with (
-            patch("subprocess.run", autospec=True, return_value=mock_result),
-            patch("os.access", return_value=True),
-        ):
+        with patch("os.access", return_value=True):
             self.mock_is_command_available(
                 {
                     "debos": False,
@@ -179,12 +166,7 @@ class SimpleSystemImageBuildTests(
 
     def test_analyze_worker_systemd_resolved_not_available(self):
         """analyze_worker() handles systemd-resolved not being available."""
-        mock_result = MagicMock()
-        mock_result.stdout = b"arm64\n"
-        with (
-            patch("subprocess.run", autospec=True, return_value=mock_result),
-            patch("os.access", return_value=True),
-        ):
+        with patch("os.access", return_value=True):
             self.mock_is_command_available(
                 {
                     "/lib/systemd/systemd-resolved": False,
@@ -197,12 +179,7 @@ class SimpleSystemImageBuildTests(
 
     def test_analyze_worker_kvm_not_available(self):
         """analyze_worker() handles KVM not being available."""
-        mock_result = MagicMock()
-        mock_result.stdout = b"arm64\n"
-        with (
-            patch("subprocess.run", autospec=True, return_value=mock_result),
-            patch("os.access", return_value=False),
-        ):
+        with patch("os.access", return_value=False):
             self.mock_is_command_available(
                 {
                     "/lib/systemd/systemd-resolved": True,
@@ -215,12 +192,7 @@ class SimpleSystemImageBuildTests(
 
     def test_analyze_worker_uml(self):
         """analyze_worker() will accept UML instead of KVM."""
-        mock_result = MagicMock()
-        mock_result.stdout = b"arm64\n"
-        with (
-            patch("subprocess.run", autospec=True, return_value=mock_result),
-            patch("os.access", return_value=False),
-        ):
+        with patch("os.access", return_value=False):
             self.mock_is_command_available(
                 {
                     "/lib/systemd/systemd-resolved": True,
@@ -236,10 +208,10 @@ class SimpleSystemImageBuildTests(
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": self.task.TASK_VERSION,
-                    "simplesystemimagebuild:architecture": "amd64",
                 }
             )
         )
@@ -249,6 +221,7 @@ class SimpleSystemImageBuildTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": (
@@ -263,8 +236,10 @@ class SimpleSystemImageBuildTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": False,
+                    "simplesystemimagebuild:version": self.task.TASK_VERSION,
                 }
             )
         )
@@ -274,10 +249,10 @@ class SimpleSystemImageBuildTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["alpha"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": self.task.TASK_VERSION,
-                    "simplesystemimagebuild:architecture": "alpha",
                 }
             )
         )
@@ -290,10 +265,10 @@ class SimpleSystemImageBuildTests(
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["amd64", "i386"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "simplesystemimagebuild:available": True,
                     "simplesystemimagebuild:version": self.task.TASK_VERSION,
-                    "simplesystemimagebuild:architecture": "amd64",
                 }
             )
         )
