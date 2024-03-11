@@ -117,7 +117,7 @@ class Worker:
         self._task_exec_future: Optional[Future[bool]] = None
 
         # Used by ThreadPoolExecutor to submit tasks to the main event loop
-        self._main_event_loop = None
+        self._main_event_loop: Optional[asyncio.AbstractEventLoop] = None
 
         # Running task
         self._task_running: Optional[BaseTask[Any]] = None
@@ -254,6 +254,7 @@ class Worker:
 
     @staticmethod
     async def _asyncio_sleep(delay):
+        """Sleep asynchronously (mocked in tests)."""
         await asyncio.sleep(delay)
 
     def _raise_try_again(self):
@@ -502,6 +503,11 @@ class Worker:
             # work request
             self._task_lock.release()
 
+    @staticmethod
+    async def _exit_thread():  # pragma: no cover
+        """Exit current thread, mocked in tests."""
+        raise SystemExit(1)
+
     def _send_task_result(self, work_request_id: int, task_exec_future) -> None:
         """
         Send the result of the task to the debusine server.
@@ -531,9 +537,22 @@ class Worker:
             else:
                 result = 'success' if task_exec_future.result() else 'failure'
 
-            self._debusine.work_request_completed_update(
-                work_request_id, result
-            )
+            try:
+                self._debusine.work_request_completed_update(
+                    work_request_id, result
+                )
+            except Exception:
+                # Don't leave the worker stuck in "Running" state on the server
+                logging.exception(
+                    "Cannot reach server to report work request completed,"
+                    " exiting."
+                )
+                # _main_event_loop initialized in main and never unset
+                assert self._main_event_loop is not None
+                # Exit main asyncio thread from this secondary thread
+                asyncio.run_coroutine_threadsafe(
+                    self._exit_thread(), self._main_event_loop
+                )
         finally:
             self._reset_state()
 

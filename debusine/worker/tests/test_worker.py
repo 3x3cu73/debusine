@@ -595,9 +595,15 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             lock.release()
 
         patcher = mock.patch.object(Sbuild, "execute", autospec=True)
-
         mocked_execute = patcher.start()
         mocked_execute.side_effect = wait
+        self.addCleanup(patcher.stop)
+
+        # avoid NotFoundError in test env
+        patcher = mock.patch(
+            "debusine.client.debusine.Debusine.work_request_completed_update"
+        )
+        patcher.start()
         self.addCleanup(patcher.stop)
 
         self.setup_valid_token()
@@ -640,6 +646,46 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # Let the task properly complete
         while self.worker._task_exec_future is not None:
             await asyncio.sleep(0)
+
+    @unittest_run_loop
+    async def test_log_work_request_cannot_report_exit(self):
+        """Worker can't report to the server, exits."""
+        # Can't catch SystemExit from main thread in async tests
+        patcher = mock.patch(
+            'debusine.worker.Worker._exit_thread', autospec=True
+        )
+        patched_exit_thread = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        # Mock Sbuild.execute()
+        patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
+        mocked_execute = patcher_execute.start()
+        mocked_execute.return_value = True
+        self.addCleanup(patcher_execute.stop)
+
+        patcher_configure_server_access = mock.patch.object(
+            Sbuild, "configure_server_access", autospec=True
+        )
+        patcher_configure_server_access.start()
+        self.addCleanup(patcher_configure_server_access.stop)
+
+        self.setup_valid_token()
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES['work_request_available']
+        ]
+
+        self.setup_worker()
+
+        work_request_completed_mocked = (
+            self.patch_debusine_work_request_completed_update()
+        )
+        work_request_completed_mocked.side_effect = Exception("network error")
+
+        with self.assertLogsContains(
+            "Cannot reach server", level=logging.ERROR
+        ):
+            await self.worker.connect()
+            patched_exit_thread.assert_called()
 
     async def assert_invalid_get_next_for_worker_logging(
         self, get_next_for_worker
