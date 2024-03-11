@@ -143,6 +143,7 @@ Description: Standalone daemon handling work requests for a debusine server
 
 Package: debusine-doc
 Architecture: all
+Multi-Arch: foreign
 Built-Using:
  ${sphinxdoc:Built-Using},
 Section: doc
