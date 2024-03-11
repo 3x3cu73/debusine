@@ -6,21 +6,25 @@ Install your first debusine instance
 
 In this tutorial, you will install your first debusine server and your
 first debusine worker. To provide a reproducible experience in a well
-defined environment, you will install both in a dedicated virtual machine
+defined environment, you will install both in the same virtual machine
 running Debian 12 (bookworm).
 
 .. note::
 
-   We will use `incus <https://linuxcontainers.org/incus/>`_ to manage
-   the virtual machine. Given that incus is an LXD fork, you might be able
+   We will use `Incus <https://linuxcontainers.org/incus/>`_ to manage
+   this virtual machine. Given that incus is an LXD fork, you might be able
    to easily translate the samples for LXD. If you are more familiar with
    other virtualization tools (libvirt and virt-manager, virtualbox,
    etc.), feel free to use those and to adapt the instructions.
 
-Configure incus
----------------
+   Incus can also be used to :ref:`execute job from debusine
+   <set-up-incus>`, but in this section we only (optionally) use it to
+   host debusine itself.
 
-If you have never used incus, you have to install it and configure it:
+Configure the hypervisor to host the debusine instance (with Incus)
+-------------------------------------------------------------------
+
+If you have never used Incus, you have to install it and configure it:
 
 .. code-block:: console
 
@@ -31,6 +35,7 @@ If you have never used incus, you have to install it and configure it:
    Be sure to add user(s) to either the 'incus-admin' group for full
    administrative access or the 'incus' group for restricted access,
    then have them logout and back in to properly setup their access.
+   
    $ sudo incus admin init --auto
 
 .. warning::
@@ -65,8 +70,8 @@ this command:
    immediately have the newly granted group. Otherwise you have to
    close your session and start a new one to get the new privilege.
 
-Install the virtual machine
----------------------------
+Install the debusine virtual machine
+------------------------------------
 
 With incus, there's no installation involved, as we can simply rely
 on the pre-built images provided by the linux containers project. So
