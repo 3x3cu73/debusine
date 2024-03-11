@@ -17,6 +17,7 @@ from debian import debfile
 
 from debusine import utils
 from debusine.artifacts import LintianArtifact
+from debusine.artifacts.models import DebianLintianSummary
 from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -455,7 +456,7 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
             lintian_artifact = LintianArtifact.create(
                 analysis=analysis_file,
                 lintian_output=lintian_file,
-                summary=analysis["summary"],
+                summary=DebianLintianSummary(**analysis["summary"]),
             )
 
             uploaded = self.debusine.upload_artifact(

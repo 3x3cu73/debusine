@@ -876,9 +876,17 @@ class LintianTests(TestHelpersMixin, TestCase):
             b"paragraph-in-dep5-copyright gpl-3 [debian/copyright:33]\n"
             b"P: python-ping3 source: maintainer-manual-page [debian/ping3.1]\n"
         )
-        cls.summary_content = json.dumps({"warning": 2, "pedantic": 1}).encode(
-            "utf-8"
-        )
+        cls.summary = {
+            "tags_count_by_severity": {"error": 1, "warning": 1},
+            "package_filename": {
+                "binutils": "binutils_1.0.dsc",
+                "cynthiune.app": "cynthiune.app_1.0_amd64.deb",
+            },
+            "tags_found": ["license-problem-convert-utf-code", "vcs-obsolete"],
+            "overridden_tags_found": [],
+            "lintian_version": "1.0.0",
+            "distribution": "bookworm",
+        }
         cls.analysis_content = json.dumps(
             {
                 "tags": [
@@ -912,15 +920,14 @@ class LintianTests(TestHelpersMixin, TestCase):
         analysis = self.create_temporary_file(
             suffix=".json", contents=self.analysis_content
         )
-        summary = json.loads(self.summary_content.decode())
 
         package = LintianArtifact.create(
-            lintian_output=output, analysis=analysis, summary=summary
+            lintian_output=output, analysis=analysis, summary=self.summary
         )
 
         self.assertEqual(package._category, LintianArtifact._category)
         self.assertEqual(
-            package.data, data_models.DebianLintian(summary=summary)
+            package.data, data_models.DebianLintian(summary=self.summary)
         )
         self.assertEqual(
             package.files,
@@ -932,9 +939,8 @@ class LintianTests(TestHelpersMixin, TestCase):
 
     def test_validate_file_analysis_is_json_valid(self):
         """Test validate_file_analysis_is_json: return files."""
-        summary = self.create_temporary_file(contents=self.summary_content)
         analysis = self.create_temporary_file(contents=b"{}")
-        files = {"summary.json": summary, "analysis.json": analysis}
+        files = {"analysis.json": analysis}
 
         self.assertEqual(
             LintianArtifact._validate_file_analysis_is_json(files),
@@ -972,9 +978,8 @@ class LintianTests(TestHelpersMixin, TestCase):
         analysis = self.create_temporary_file(
             suffix=".json", contents=self.analysis_content
         )
-        summary = json.loads(self.summary_content.decode())
         artifact = LintianArtifact.create(
-            lintian_output=output, analysis=analysis, summary=summary
+            lintian_output=output, analysis=analysis, summary=self.summary
         )
 
         # This is to verify that serialize_for_create_artifact() is

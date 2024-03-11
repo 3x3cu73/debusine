@@ -580,7 +580,10 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
 
     @classmethod
     def create(
-        cls, analysis: Path, lintian_output: Path, summary: dict[str, Any]
+        cls,
+        analysis: Path,
+        lintian_output: Path,
+        summary: data_models.DebianLintianSummary,
     ) -> "LintianArtifact":
         """Return a LintianArtifact with the files set."""
         data = data_models.DebianLintian(summary=summary)
