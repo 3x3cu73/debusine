@@ -9,3 +9,4 @@ Development blueprints
     debootstrap-task
     aptmirror-task
     acl
+    derived-collections

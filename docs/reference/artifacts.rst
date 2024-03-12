@@ -388,8 +388,8 @@ Category ``debian:lintian``
 * Relationships:
 
   * ``relates-to``: the corresponding artifacts that have been analyzed. They
-    can be of type ``debian:source-package``, ``debian:upload``,
-    ``debian:binary-packages`` or ``debian:upload``.
+    can be of type ``debian:source-package``, ``debian:binary-package``,
+    ``debian:binary-packages``, or ``debian:upload``.
 
 
 .. _artifact-autopkgtest:

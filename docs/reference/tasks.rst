@@ -363,6 +363,8 @@ repositories are enabled after the bootstrap.
 
 This task is implemented with the help of the ``debos`` tool.
 
+.. _task-lintian:
+
 Lintian task
 ------------
 
@@ -376,10 +378,10 @@ The ``task_data`` associated to this task can contain the following keys:
     ``debian:upload`` artifact ID representing the source package to be
     tested with lintian
   * ``binary_artifacts_ids`` (optional): a list of
-    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
-    representing the binary packages to be tested with lintian (they are
-    expected to be part of the same source package as the one identified
-    with ``source_artifact_id``)
+    ``debian:binary-package``, ``debian:binary-packages``, or
+    ``debian:upload`` artifact IDs representing the binary packages to be
+    tested with lintian (they are expected to be part of the same source
+    package as the one identified with ``source_artifact_id``)
 
 .. note::
 
