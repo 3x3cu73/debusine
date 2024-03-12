@@ -99,6 +99,7 @@ class MmDebstrapTests(
         self.assertTrue(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "mmdebstrap:available": True,
                     "mmdebstrap:version": self.task.TASK_VERSION,
@@ -111,6 +112,7 @@ class MmDebstrapTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "mmdebstrap:available": True,
                     "mmdebstrap:version": self.task.TASK_VERSION + 1,
@@ -123,8 +125,22 @@ class MmDebstrapTests(
         self.assertFalse(
             self.task.can_run_on(
                 {
+                    "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
                     "mmdebstrap:available": False,
+                    "mmdebstrap:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_wrong_architecture(self):
+        """can_run_on returns False if the task is for a different arch."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    "system:architectures": ["arm64"],
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "mmdebstrap:available": True,
                     "mmdebstrap:version": self.task.TASK_VERSION,
                 }
             )

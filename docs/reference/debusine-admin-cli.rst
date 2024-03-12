@@ -44,22 +44,46 @@ the worker using the ``manage_worker``. To enable the worker ``worker-01``:
 
 .. code-block:: console
 
-  sudo -u debusine-server debusine-admin manage_worker enable worker-01
+  $ sudo -u debusine-server debusine-admin manage_worker enable worker-01
 
 To disable a worker: use ``disable`` instead of ``enable``.
+
+.. _debusine-admin-edit-worker-metadata:
 
 ``edit_worker_metadata``
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Debusine sysadmin can attach metadata to a worker. To edit the worker metadata
-for ``worker-01``:
+A debusine sysadmin can attach static metadata to a worker. To edit the
+worker metadata for ``worker-01`` you would run:
 
 .. code-block:: console
 
-  sudo -u debusine-server debusine-admin edit_worker_metadata worker-01
+  $ sudo -u debusine-server debusine-admin edit_worker_metadata worker-01
 
-The worker metadata needs to be in YAML. The command ``edit_worker_metadata``
-launches ``sensible-editor`` to edit the metadata.
+This launches ``sensible-editor`` on a file with the current metadata.
+The worker metadata is presented (and expected to be formatted) in YAML.
+
+.. note::
+
+    The initial metadata is presented as an empty dictionary (``{}``).
+    That line should be deleted when you start inputting your own
+    metadata.
+
+When exiting the editor, the worker metadata will be updated with whatever
+got saved in the edited file (except if the YAML turns out to be invalid).
+
+For non-interactive use, you can store the metadata in a file, and pass
+that file with ``--set``:
+
+.. code-block:: console
+
+  $ cat > /tmp/metadata <<END
+  system:architectures:
+  - amd64
+  - i386
+  END
+  $ sudo -u debusine-server debusine-admin edit_worker_metadata worker-01 --set /tmp/metadata
+  debusine: metadata set for debusine-internal
 
 ``list_workers``
 ~~~~~~~~~~~~~~~~

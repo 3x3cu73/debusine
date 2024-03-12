@@ -61,7 +61,11 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             return False
 
         available_key = self.prefix_with_task_name("available")
-        return worker_metadata.get(available_key, False)
+        if not worker_metadata.get(available_key, False):
+            return False
+
+        request_arch = self.data.bootstrap_options.architecture
+        return request_arch in worker_metadata.get("system:architectures", [])
 
     def _cmdline(self) -> list[str]:
         """
