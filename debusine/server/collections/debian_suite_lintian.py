@@ -17,17 +17,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import LintianArtifact, SourcePackage
-from debusine.db.models import (
-    Artifact,
-    ArtifactRelation,
-    Collection,
-    CollectionItem,
-    User,
-)
+from debusine.db.models import Artifact, ArtifactRelation, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
-    ItemRemovalError,
 )
 
 
@@ -163,28 +156,6 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
             parent_collection=self.collection,
             removed_at__isnull=True,
         ).update(removed_by_user=user, removed_at=timezone.now())
-
-    def do_add_collection(
-        self,
-        collection: Collection,  # noqa: U100
-        *,
-        user: User,  # noqa: U100
-    ) -> CollectionItem:
-        """Raise ItemAdditionError: collection cannot contain collections."""
-        raise ItemAdditionError(
-            f'Cannot add collections into "{self.COLLECTION_CATEGORY}"'
-        )
-
-    def do_remove_collection(
-        self,
-        collection: Collection,  # noqa: U100
-        *,
-        user: Optional[User] = None,  # noqa: U100
-    ):
-        """Raise ItemRemovalError: collection cannot be removed."""
-        raise ItemRemovalError(
-            f'Cannot remove collections from "{self.COLLECTION_CATEGORY}"'
-        )
 
     def lookup(self, query: str) -> Optional[CollectionItem]:
         """

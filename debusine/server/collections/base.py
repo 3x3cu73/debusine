@@ -143,10 +143,13 @@ class CollectionManagerInterface(ABC):
         # raise ItemRemovalError() if needed
         self.do_remove_collection(collection, user=user)
 
-    @abstractmethod
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
-    ) -> CollectionItem:
+        self,
+        artifact: Artifact,  # noqa: U100
+        *,
+        user: User,  # noqa: U100
+        **kwargs: Any,
+    ) -> CollectionItem:  # pragma: no cover
         """
         Add the artifact into the managed collection.
 
@@ -155,14 +158,16 @@ class CollectionManagerInterface(ABC):
         :raise ItemAdditionError: the artifact cannot be added: breaks
           collection's constraints.
         """
+        raise ItemAdditionError(
+            f'Cannot add artifacts into "{self.COLLECTION_CATEGORY}"'
+        )
 
-    @abstractmethod
     def do_remove_artifact(
         self,
-        artifact: Artifact,
+        artifact: Artifact,  # noqa: U100
         *,
-        user: Optional[User] = None,
-    ):
+        user: Optional[User] = None,  # noqa: U100
+    ):  # pragma: no cover
         """
         Remove the artifact from the managed collection.
 
@@ -171,10 +176,16 @@ class CollectionManagerInterface(ABC):
         :raise: ItemRemovalError: the artifact cannot be removed: breaks
           collection's constraints.
         """
+        raise ItemRemovalError(
+            f'Cannot remove artifacts from "{self.COLLECTION_CATEGORY}"'
+        )
 
-    @abstractmethod
     def do_add_collection(
-        self, collection: Collection, *, user: User, **kwargs: Any
+        self,
+        collection: Collection,  # noqa: U100
+        *,
+        user: User,  # noqa: U100
+        **kwargs: Any,
     ) -> CollectionItem:
         """
         Add the collection into the managed collection.
@@ -184,13 +195,15 @@ class CollectionManagerInterface(ABC):
         :raise ItemAdditionError: the collection cannot be added: breaks
           collection's constraints.
         """
+        raise ItemAdditionError(
+            f'Cannot add collections into "{self.COLLECTION_CATEGORY}"'
+        )
 
-    @abstractmethod
     def do_remove_collection(
         self,
-        collection: Collection,
+        collection: Collection,  # noqa: U100
         *,
-        user: Optional[User] = None,
+        user: Optional[User] = None,  # noqa: U100
     ):
         """
         Remove the collection from the managed collection.
@@ -200,6 +213,9 @@ class CollectionManagerInterface(ABC):
         :raise: ItemRemovalError: the collection cannot be removed: breaks
           collection's constraints.
         """
+        raise ItemRemovalError(
+            f'Cannot remove collections from "{self.COLLECTION_CATEGORY}"'
+        )
 
     @abstractmethod
     def lookup(self, query: str) -> Optional[CollectionItem]:
