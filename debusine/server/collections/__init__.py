@@ -24,3 +24,6 @@ from debusine.server.collections.base import (  # noqa: F401
 from debusine.server.collections.debian_environments import (  # noqa: F401
     DebianEnvironmentsManager,
 )
+from debusine.server.collections.debian_suite_lintian import (  # noqa: F401
+    DebianSuiteLintianManager,
+)
