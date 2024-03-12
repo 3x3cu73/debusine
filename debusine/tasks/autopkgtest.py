@@ -220,6 +220,12 @@ class Autopkgtest(
                 if timeout is not None:
                     cmd.append(f"--timeout-{key}={timeout}")
 
+        if self.backend == "unshare" and Path("/etc/resolv.conf").is_file():
+            # autopkgtest >= 5.31 copies /etc/resolv.conf from the host, but
+            # earlier versions don't.  Force this, since we can't rely on
+            # resolver configuration built into the system tarball.
+            cmd.append("--copy=/etc/resolv.conf:/etc/resolv.conf")
+
         cmd.extend(map(str, self._autopkgtest_targets))
 
         cmd.append("--")

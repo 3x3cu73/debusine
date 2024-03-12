@@ -14,7 +14,7 @@ import shlex
 import textwrap
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, call, create_autospec
+from unittest.mock import MagicMock, call, create_autospec, patch
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import DebianAutopkgtest, DebianAutopkgtestResult
@@ -611,6 +611,36 @@ class AutopkgtestTests(
             self.assertNotIn(
                 f"--timeout-{key}", [arg.split("=")[0] for arg in cmdline]
             )
+
+    def test_cmdline_unshare_copy_resolv_conf(self):
+        """In unshare mode, we copy /etc/resolv.conf if it exists."""
+        self.mock_executor()
+        self.task.data.backend = "unshare"
+
+        with patch("pathlib.Path.is_file", return_value=True):
+            cmdline = self.task._cmdline()
+
+        self.assertIn("--copy=/etc/resolv.conf:/etc/resolv.conf", cmdline)
+
+    def test_cmdline_unshare_missing_resolv_conf(self):
+        """In unshare mode, we don't copy /etc/resolv.conf if it's missing."""
+        self.mock_executor()
+        self.task.data.backend = "unshare"
+
+        with patch("pathlib.Path.is_file", return_value=False):
+            cmdline = self.task._cmdline()
+
+        self.assertNotIn("--copy=/etc/resolv.conf:/etc/resolv.conf", cmdline)
+
+    def test_cmdline_not_unshare_does_not_copy_resolv_conf(self):
+        """For non-unshare backends, we don't copy /etc/resolv.conf."""
+        self.mock_executor()
+        self.task.data.backend = "incus-lxc"
+
+        with patch("pathlib.Path.is_file", return_value=True):
+            cmdline = self.task._cmdline()
+
+        self.assertNotIn("--copy=/etc/resolv.conf:/etc/resolv.conf", cmdline)
 
     def test_select_default_backend(self):
         """We select Autopkgtest.DEFAULT_BACKEND if backend is auto."""
