@@ -330,5 +330,11 @@ class Autopkgtest(
         )
 
     def run_cmd_succeeded(self, returncode: Optional[int]) -> bool:
-        """Return True if autopkgtest has run successfully."""
-        return returncode not in {16, 20}
+        """
+        Return True if autopkgtest has run successfully.
+
+        0 all tests passed
+        2 at least one test was skipped (or at least one flaky test failed)
+        8 no tests in this package, or all non-superficial tests were skipped
+        """
+        return returncode in {0, 2, 8}
