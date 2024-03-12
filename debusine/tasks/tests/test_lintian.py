@@ -890,10 +890,32 @@ class LintianTests(
 
         # Set the analysis that will be uploaded
 
+        summary_data = {
+            "tags_count_by_severity": {"error": 1},
+            "tags_found": ["invalid-file"],
+            "overridden_tags_found": [],
+            "lintian_version": "1.0.0",
+            "distribution": "debian:unstable",
+        }
         package_type_to_analysis = {
-            LintianPackageType.SOURCE: {"summary": {"key": "value"}},
-            LintianPackageType.BINARY_ALL: {"summary": {"key": "value2"}},
-            LintianPackageType.BINARY_ANY: {"summary": {"key": "value3"}},
+            LintianPackageType.SOURCE: {
+                "summary": {
+                    **summary_data,
+                    "package_filename": {"hello": "hello_1.0.dsc"},
+                }
+            },
+            LintianPackageType.BINARY_ALL: {
+                "summary": {
+                    **summary_data,
+                    "package_filename": {"hello-doc": "hello-doc_1.0_all.deb"},
+                }
+            },
+            LintianPackageType.BINARY_ANY: {
+                "summary": {
+                    **summary_data,
+                    "package_filename": {"hello": "hello_1.0_amd64.deb"},
+                }
+            },
         }
 
         create_package_type_to_analysis_patcher = mock.patch.object(

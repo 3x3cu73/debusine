@@ -10,7 +10,7 @@
 """Models used for artifact data."""
 
 import enum
-from typing import Any, Literal, Optional, Union
+from typing import Any, Literal, Optional
 
 try:
     import pydantic.v1 as pydantic
@@ -191,7 +191,7 @@ class DebianLintianSummary(ArtifactData):
     """Summary of lintian results."""
 
     tags_count_by_severity: dict[DebianLintianSeverity, int]
-    package_filename: dict[str, Union[str, list[str]]]
+    package_filename: dict[str, str]
     tags_found: list[str]
     overridden_tags_found: list[str]
     lintian_version: str
@@ -201,7 +201,7 @@ class DebianLintianSummary(ArtifactData):
 class DebianLintian(ArtifactData):
     """Data for debian:lintian artifacts."""
 
-    summary: dict[str, Any]
+    summary: DebianLintianSummary
 
 
 # Convert to StrEnum on python 3.11+
