@@ -254,6 +254,9 @@ would exist:
 * ``hello_1.0_source``, with ``{"package": "hello", "version": "1.0",
   "architecture": "source"}`` as per-item data, derived from
   ``hello_1.0.dsc`` and some binary packages
+* ``hello_1.0_all``, with ``{"package": "hello", "version": "1.0",
+  "architecture": "all"}`` as per-item data, derived from ``hello_1.0.dsc`,
+  ``hello-doc_1.0_all.deb``, and possibly some other binary packages
 * ``hello_1.0_amd64``, with ``{"package": "hello", "version": "1.0",
   "architecture": "amd64"}`` as per-item data, derived from
   ``hello_1.0.dsc``, ``hello-doc_1.0_all.deb``, and ``hello_1.0_amd64.deb``
