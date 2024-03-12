@@ -436,6 +436,7 @@ class CliCreateArtifactTests(BaseCliTests):
         stdout: str,
         stderr: str,
         expected_expire_at: Optional[datetime] = None,
+        data_from_stdin: bool = False,
     ) -> LocalArtifact[Any]:
         """
         Assert that mocked_create_artifact was called only once and stdout.
@@ -451,6 +452,8 @@ class CliCreateArtifactTests(BaseCliTests):
         :param expected_files_to_upload_count: expected files to upload.
         :param stdout: contains Cli.execute() output to verify expected output.
         :param stderr: contains Cli.execute() output to verify expected output.
+        :param expected_expire_at: expected artifact expiry time.
+        :param data_from_stdin: if True, input data came from stdin.
         """
         mocked_create_artifact.assert_called_once()
 
@@ -469,6 +472,8 @@ class CliCreateArtifactTests(BaseCliTests):
             sort_keys=False,
             width=math.inf,
         )
+        if data_from_stdin:
+            expected = f"---\n{expected}"
 
         self.assertEqual(stdout, expected)
         self.assertEqual(stderr, "")
@@ -725,7 +730,13 @@ class CliCreateArtifactTests(BaseCliTests):
         )
 
         artifact_request = self.assert_artifact_is_created(
-            mocked_create_artifact, workspace, artifact_id, 0, stdout, stderr
+            mocked_create_artifact,
+            workspace,
+            artifact_id,
+            0,
+            stdout,
+            stderr,
+            data_from_stdin=True,
         )
         self.assertEqual(artifact_request.data, data)
 
@@ -1492,18 +1503,21 @@ class CliCreateWorkRequestTests(BaseCliTests):
             },
             sort_keys=False,
         )
-        self.assertEqual(stdout, expected)
+        self.assertEqual(stdout, f"---\n{expected}")
 
     def assert_create_work_request(
         self,
         cli: Cli,
         mocked_post_work_request: MagicMock,
         work_request_request: WorkRequestRequest,
+        data_from_stdin: bool = False,
     ):
         """
         Call cli.execute() and assert the work request is created.
 
         Assert expected stderr/stdout and network call.
+
+        :param data_from_stdin: if True, input data came from stdin.
         """
         stderr, stdout = self.capture_output(cli.execute)
 
@@ -1521,6 +1535,8 @@ class CliCreateWorkRequestTests(BaseCliTests):
             },
             sort_keys=False,
         )
+        if data_from_stdin:
+            expected = f"---\n{expected}"
         self.assertEqual(stdout, expected)
         self.assertEqual(stderr, "")
 
@@ -1578,7 +1594,10 @@ class CliCreateWorkRequestTests(BaseCliTests):
             task_name=task_name, workspace=workspace, task_data=data
         )
         self.assert_create_work_request(
-            cli, mocked_post_work_request, expected_work_request_request
+            cli,
+            mocked_post_work_request,
+            expected_work_request_request,
+            data_from_stdin=use_stdin,
         )
 
     def test_create_work_request_specific_workspace(self):

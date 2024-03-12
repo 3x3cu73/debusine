@@ -319,6 +319,8 @@ class Cli:
         elif sub_command == 'create-work-request':
             data = self.args.data.read()
             self.args.data.close()
+            if self.args.data == sys.stdin:
+                print("---")  # avoid confusion between input and output
 
             self._create_work_request(
                 debusine, self.args.task_name, self.args.workspace, data
@@ -327,6 +329,8 @@ class Cli:
             if self.args.data is not None:
                 data = self.args.data.read()
                 self.args.data.close()
+                if self.args.data == sys.stdin:
+                    print("---")  # avoid confusion between input and output
             else:
                 data = None
 
