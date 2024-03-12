@@ -9,5 +9,6 @@ Tasks for administrators
    set-up-incus
    add-new-worker
    add-new-user
+   configure-manage-worker
    enable-logins-with-gitlab
    enable-notifications

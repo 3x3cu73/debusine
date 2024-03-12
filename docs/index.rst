@@ -28,13 +28,13 @@ If you are new to debusine, you will want to read
    explanation/introduction
    explanation/why
    explanation/concepts
+   explanation/work-request-scheduling
 
 .. todo::
 
    Add new explanation pages to cover:
 
    * architecture (server, worker, client)
-   * work request scheduling (with work request status in all steps)
 
 .. toctree::
    :caption: How-to guides
