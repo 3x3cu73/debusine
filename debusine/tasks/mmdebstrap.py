@@ -126,6 +126,15 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             ]
         )
 
+        # Remove network-related files that mmdebstrap copies from the host
+        # (/etc/resolv.conf symlinks are OK, since those don't break
+        # reproducibility)
+        cmd.append('--customize-hook=rm -f "$1/etc/hostname"')
+        cmd.append(
+            '--customize-hook='
+            'test -h "$1/etc/resolv.conf" || rm -f "$1/etc/resolv.conf"'
+        )
+
         # customization_script
         if script := self._customization_script:
             script_name = script.name
