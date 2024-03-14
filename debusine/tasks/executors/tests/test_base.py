@@ -222,8 +222,11 @@ class InstanceTests(TestCase, TestHelpersMixin):
 
         temp_directory = self.create_temporary_directory()
         (source_directory := temp_directory / "source").mkdir()
+        source_directory.chmod(0o755)
         (sub_directory := source_directory / "sub-directory").mkdir()
-        (sub_directory / "sub-sub-directory").mkdir()
+        sub_directory.chmod(0o755)
+        (sub_sub_directory := sub_directory / "sub-sub-directory").mkdir()
+        sub_sub_directory.chmod(0o755)
 
         (file1 := source_directory / "file1.txt").touch()
         file1.chmod(0o640)
