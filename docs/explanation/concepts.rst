@@ -267,13 +267,53 @@ Work Requests
 Work Requests are the way Debusine schedules tasks to workers and monitors
 their progress and success.
 
-A Work Request contains the task information, the processing status and the
-processing result, and once the task has been scheduled, the worker that has
-been allocated to run it.
+Work Requests have the following important properties:
 
-Work requests may be part of a :ref:`workflow instance
-<explanation-workflows>`, in which case they have a reference to that
-workflow instance.
+* task_name: the name of the task to execute (used to figure out the
+  Python class implementing the logic)
+* task_data: a JSON dict representing the input parameters for the task
+* status: the processing status of the work request. Allowed values are:
+
+  * blocked: the task is not ready to be executed
+  * pending: the task is ready to be executed and can be picked up by a
+    worker
+  * running: the task is currently being executed by a worker
+  * aborted: the task has been cancelled/aborted
+  * completed: the task has been completed
+
+* result: the processing result. Allowed values are:
+
+  * success: the task completed and succeeded
+  * failure: the task completed and failed
+  * error: an unexpected error happened during execution
+
+* workspace: foreign key to the workspace where the task is executed
+* worker: a foreign key to the assigned worker (is NULL while
+  work request is pending or blocked)
+* unblock_strategy: a field specifying how the work request can move from
+  ``blocked`` to ``pending`` status. Supported values are:
+
+  * ``deps``: the work request can be unblocked once all the dependent
+    work requests have completed
+  * ``manual``: the work request must be manually unblocked
+
+* dependencies: ManyToMany relation with other ``WorkRequest`` that
+  need to complete before this one can be unblocked (if using the ``deps``
+  unblock_strategy)
+* workflow_instance: foreign key to the :ref:`workflow instance
+  <explanation-workflows>` containing the work request, can be NULL for
+  work requests scheduled outside of a workflow.
+* workflow_data: JSON dict controlling some workflow specific behaviour
+* event_reactions: JSON dict describing actions to perform in response to
+  specific events.
+
+Blocked work requests using the ``deps`` unblock strategy may have
+dependencies on other work requests. Those are only used to control the
+order of execution of work requests inside workflows: the scheduler
+ignores ``blocked`` work requests and only considers ``pending`` work
+requests. The ``deps`` unblock strategy will change the status of the work
+request to ``pending`` when all its dependent work requests have
+completed.
 
 Some work requests run on a Celery worker with direct access to the Debusine
 database, rather than on a less-privileged external worker.
@@ -283,25 +323,29 @@ database, rather than on a less-privileged external worker.
 Workflows
 =========
 
-Workflows are advanced server-side logic entirely driven by code. They can
-trigger tasks, analyze their results, and use the API to create/modify
-artifacts. They often have associated web interface for users to inspect the
-results and/or to provide inputs in some of the steps.
+Workflows are advanced server-side logic that can schedule and combine
+server tasks and worker tasks: outputs of some work requests can become
+the input of other work requests, and the flow of execution can be
+influenced by the results of already executed work requests.
 
-Workflows can be started by users or external events, through the web
-interface or through the API.
-
-Workflows can only be started if they have been registered by an admin
-in a workspace. This process:
+Workflows are powerful operations in particular due to their ability
+to run server tasks. Until finer grained access control is implemented,
+users can only start the subset of workflows that have been made available
+by the workspace administrator (by creating *workflow templates*). This
+process:
 
 * grants a unique name to the workflow so that it can be easily identified
   and started by users
-* defines all the input parameters that will not change between runs of
-  the registered workflow
+* defines all the input parameters that cannot be overridden when a user
+  starts the workflow
 
-The input parameters that are not set during registration are called
+Those workflow templates can then be turned into actual running workflows
+(called *workflow instances*) by users or external events, through the web
+interface or through the API.
+
+The input parameters that are not set in the workflow template are called
 run-time parameters and they have to be provided by the user that starts
-the workflow. Those parameters are stored in a WorkflowInstance model
+the workflow. Those parameters are stored in the WorkflowInstance model
 that will be used during the whole duration of the process controlled
 by the workflow.
 
@@ -310,42 +354,40 @@ Workflow instances have the following properties:
 * status: running / aborted / completed
 * result: success / failure / error / neutral
 * parameters: dictionary of run-time parameters
-* secrets: dictionary of secret run-time parameters; these are accessible to
-  running tasks, but their values are not shown in the web interface
-
-They additionally have a directed acyclic graph, each of whose nodes is a
-work request. When executed, each work request has access to a snapshot of
-the state of the graph at the time it started, as well as to all artifacts
-generated by all previously-completed work requests in the same workflow.
-This allows tasks to make use of the output of earlier tasks, and allows
-tasks that create other work requests to avoid creating duplicates.
-
-Work requests in workflow instances have a list of dependencies on other
-work requests in the same workflow instance; they must not be scheduled for
-execution until all of their dependencies have completed successfully.
-
-The graph of work requests in a workflow instance is not static. Server-side
-tasks may add additional work requests to a workflow instance, perhaps after
-analyzing the results of previously-completed work requests.
 
 Once completed, the remaining lifetime of the workflow instances is
-controlled by their expiration date and/or they can be tied to the
-existence of some associated artifact.
+controlled by their expiration date and the expiration of some associated
+artifacts.
 
-To reduce the risk of accidental disclosure, Debusine should make a best
-effort to redact the values of secrets from log files produced as outputs
-from tasks.
+To begin with, available workflows will be limited to those that
+are fully implemented in Debusine. In the future, we expect to add
+a more flexible approach where administrators can submit a fully
+customized logic combining various building blocks.
 
-To begin with, workflows may only be registered based on templates that
-specify their initial structure and that are hardcoded in Debusine. We
-expect to add a more flexible method for registering workflows once we have
-more experience with them.
+Here are some examples of possible workflows:
 
-An example use case of workflows is as follows:
+ * Package build: it would take a source package and a target distribution
+   as input parameters, and the workflow would automate the following
+   steps:
+   { sbuild on all architectures supported in the target distribution }
+   → add source and binary packages to target distribution.
 
- * Package build: source upload → sbuild → { binary upload, lintian, blhc,
-   autopkgtest, autopkgtests of reverse-dependencies, piuparts, reprotest }.
-   The reverse-dependencies whose autopkgtests should be run cannot be
-   identified until the sbuild task has completed, so this would be
-   implemented using a server-side task that analyzes the output of sbuild
-   and adds corresponding additional work requests that depend on it.
+ * Package review: it would take a source package and associated binary
+   packages and a target distribution, and the workflow would control
+   the following steps:
+   { generating debdiff between source packages, lintian, autopkgtest,
+   autopkgtests of reverse-dependencies } → manual validation by reviewer
+   → add source and binary packages to target distribution.
+
+ * Both build and review could be combined in a larger workflow.
+
+   In that case, the reverse-dependencies whose autopkgtests should be run
+   cannot be identified until the sbuild task has completed, so the
+   workflow would be expanded/reconfigured after that step completed.
+
+ * Update a collection of lintian analyses of the latest packages in a
+   given distribution based on the changes of the collection
+   representing that distribution.
+
+   Here again the set of lintian analyses to run depends on a :ref:`first
+   step of comparison between the two collections <collection-derived>`.

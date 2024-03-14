@@ -10,3 +10,4 @@ Development blueprints
     aptmirror-task
     acl
     derived-collections
+    workflows
