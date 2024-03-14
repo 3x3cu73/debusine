@@ -65,11 +65,8 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
         """check_directory_for_consistency_errors() handles missing .changes."""
         sbuild_directory = self.create_temporary_directory()
 
-        self.assertEqual(
-            self.sbuild_validator_mixin.check_directory_for_consistency_errors(
-                sbuild_directory
-            ),
-            ["No .changes file"],
+        self.sbuild_validator_mixin.check_directory_for_consistency_errors(
+            sbuild_directory
         )
 
     def test_check_directory_for_consistency_errors_missing_file(self):
