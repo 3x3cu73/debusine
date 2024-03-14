@@ -9,7 +9,7 @@
 
 """Interface for collections."""
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import Any, Optional
 
 from debusine.db.models import (
     Artifact,
@@ -63,7 +63,9 @@ class CollectionManagerInterface(ABC):
         # collection that the items will be added / removed / looked up
         self.collection = collection
 
-    def add_artifact(self, artifact: Artifact, *, user: User) -> CollectionItem:
+    def add_artifact(
+        self, artifact: Artifact, *, user: User, **kwargs: Any
+    ) -> CollectionItem:
         """
         Add the artifact to the managed collection.
 
@@ -72,6 +74,8 @@ class CollectionManagerInterface(ABC):
 
         :param artifact: artifact to add
         :param user: user adding the artifact to the collection
+        :param kwargs: additional keyword arguments passed down to the
+          specific collection's :py:meth:`do_add_artifact`
         """
         if artifact.category not in self.VALID_ARTIFACT_CATEGORIES:
             raise ItemAdditionError(
@@ -79,10 +83,10 @@ class CollectionManagerInterface(ABC):
                 f'not supported by the collection'
             )
 
-        return self.do_add_artifact(artifact, user=user)
+        return self.do_add_artifact(artifact, user=user, **kwargs)
 
     def add_collection(
-        self, collection: Collection, *, user: User
+        self, collection: Collection, *, user: User, **kwargs: Any
     ) -> CollectionItem:
         """
         Add the collection to the managed collection.
@@ -93,6 +97,8 @@ class CollectionManagerInterface(ABC):
 
         :param collection: collection to add
         :param user: user adding the collection
+        :param kwargs: additional keyword arguments passed down to the
+          specific collection's :py:meth:`do_add_collection`
         """
         if collection.category not in self.VALID_COLLECTION_CATEGORIES:
             raise ItemAdditionError(
@@ -100,7 +106,7 @@ class CollectionManagerInterface(ABC):
                 f'not supported by the collection'
             )
 
-        return self.do_add_collection(collection, user=user)
+        return self.do_add_collection(collection, user=user, **kwargs)
 
     def remove_artifact(
         self,
@@ -139,7 +145,7 @@ class CollectionManagerInterface(ABC):
 
     @abstractmethod
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User
+        self, artifact: Artifact, *, user: User, **kwargs: Any
     ) -> CollectionItem:
         """
         Add the artifact into the managed collection.
@@ -168,7 +174,7 @@ class CollectionManagerInterface(ABC):
 
     @abstractmethod
     def do_add_collection(
-        self, collection: Collection, *, user: User
+        self, collection: Collection, *, user: User, **kwargs: Any
     ) -> CollectionItem:
         """
         Add the collection into the managed collection.
