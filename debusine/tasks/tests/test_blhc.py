@@ -110,12 +110,6 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         self.assertIn(extra_flags[0], cmdline)
         self.assertEqual(cmdline[-1], str(self.task._blhc_target))
 
-    def test_run_cmd_succeeded(self):
-        """run_cmd_succeeded returns True if there's a regular exit status."""
-        self.assertTrue(self.task.run_cmd_succeeded(0))
-        self.assertTrue(self.task.run_cmd_succeeded(1))
-        self.assertFalse(self.task.run_cmd_succeeded(None))
-
     def test_task_succeeded_empty_file_return_true(self):
         """task_succeeded() for an empty file return True."""
         directory = self.create_temporary_directory()

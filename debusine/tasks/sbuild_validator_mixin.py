@@ -97,7 +97,6 @@ class SbuildValidatorMixin:
         changes = debusine.utils.read_changes(build_directory)
 
         if changes is None:
-            errors.append("No .changes file")
             return
 
         cls._validate_deb822_file(

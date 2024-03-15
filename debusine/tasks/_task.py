@@ -614,8 +614,6 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
           that might be used in ``self._cmdline()``
         - Run the command, capturing the stdout (see CAPTURE_OUTPUT_FILENAME)
           in the newly created execute_directory
-        - Call ``run_cmd_succeeded()``: if return False: early exit, if return
-          True continue the execution of the method
         - Call ``check_directory_for_consistency_errors()``. If any errors are
           returned save them into consistency.log.
         - Call ``self.task_succeeded()``.
@@ -659,9 +657,6 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
                 )
 
                 self.logger.info("%s exited with code %s", cmd[0], returncode)
-
-                if not self.run_cmd_succeeded(returncode):
-                    return False
             except Exception as exc:
                 self._log_exception(exc, stage="execution")
                 return False
@@ -726,10 +721,6 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
         :param execute_directory: directory with the output of the task
         :return: True (if success) or False (if failure).
         """
-        return True
-
-    def run_cmd_succeeded(self, returncode: Optional[int]) -> bool:
-        """Return True if returncode == 0."""
         return returncode == 0
 
     def configure_for_execution(self, download_directory: Path) -> bool:

@@ -289,7 +289,20 @@ class Autopkgtest(
             ):
                 return False
 
-        return True
+        if returncode == 4 and not fail_on.failed_test:
+            return True
+
+        if returncode == 2 and fail_on.flaky_test:
+            return False
+
+        if returncode == 8 and fail_on.skipped_test:
+            return False
+
+        # Return True if autopkgtest has run successfully.
+        # 0 all tests passed
+        # 2 at least one test was skipped (or at least one flaky test failed)
+        # 8 no tests in this package, or all non-superficial tests were skipped
+        return returncode in {0, 2, 8}
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
@@ -334,13 +347,3 @@ class Autopkgtest(
             workspace=self.workspace,
             work_request=self.work_request,
         )
-
-    def run_cmd_succeeded(self, returncode: Optional[int]) -> bool:
-        """
-        Return True if autopkgtest has run successfully.
-
-        0 all tests passed
-        2 at least one test was skipped (or at least one flaky test failed)
-        8 no tests in this package, or all non-superficial tests were skipped
-        """
-        return returncode in {0, 2, 8}

@@ -138,12 +138,6 @@ class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
                 uploaded.id, source_artifact_id, "relates-to"
             )
 
-    def run_cmd_succeeded(
-        self, returncode: Optional[int]  # noqa: U100
-    ) -> bool:
-        """Return success here. The code will be checked in task_succeeded."""
-        return returncode is not None
-
     def task_succeeded(
         self, returncode: Optional[int], execute_directory: Path  # noqa: U100
     ) -> bool:

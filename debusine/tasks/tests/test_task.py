@@ -751,11 +751,6 @@ class RunCommandTaskTests(
         with self.assertRaises(NotImplementedError):
             self.task.fetch_input(self.create_temporary_directory())
 
-    def test_run_cmd_succeeded(self):
-        """run_cmd_succeeded() return True/False depending on returncode."""
-        self.assertTrue(self.task.run_cmd_succeeded(0))
-        self.assertFalse(self.task.run_cmd_succeeded(1))
-
     def test_run_cmd_run_as_root_raise_value_error(self):
         """run_cmd() raise ValueError: run_as_root requires executor."""
         with self.create_temporary_file().open(
@@ -832,7 +827,6 @@ class RunCommandTaskTests(
         self.patch_task("configure_for_execution")
         self.patch_task("_cmdline")
         self.patch_task("run_cmd")
-        self.patch_task("run_cmd_succeeded")
         self.patch_task(
             "check_directory_for_consistency_errors"
         ).side_effect = exc

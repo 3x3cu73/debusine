@@ -795,7 +795,7 @@ class AutopkgtestTests(
         directory = self.create_temporary_directory()
         (directory / Autopkgtest.ARTIFACT_DIR).mkdir()
         summary_file = directory / Autopkgtest.SUMMARY_FILE
-        summary_file.write_text(f"test_name\t{test_result}")
+        summary_file.write_text(test_result)
 
         self.configure_task(override={"fail_on": fail_on_config})
 
@@ -803,33 +803,74 @@ class AutopkgtestTests(
 
     def test_task_succeeded_failed_test_fail_on_failed(self):
         """Test failed, fail on failed_test=True. Failure."""
-        directory = self.setup_task_succeeded("FAIL", {"failed_test": True})
+        directory = self.setup_task_succeeded(
+            "test_name\tFAIL", {"failed_test": True}
+        )
         self.assertFalse(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_failed_test_do_not_fail_on_failed(self):
         """Test failed, fail on failed_test=False. Success."""
-        directory = self.setup_task_succeeded("FAIL", {"failed_test": False})
+        directory = self.setup_task_succeeded(
+            "test_name\tFAIL", {"failed_test": False}
+        )
         self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_task_succeed_flaky_test_fail_on_flaky_failure(self):
         """Test is flaky, fail on flaky_test=True. Failure."""
-        directory = self.setup_task_succeeded("FLAKY", {"flaky_test": True})
+        directory = self.setup_task_succeeded(
+            "test_name\tFLAKY", {"flaky_test": True}
+        )
         self.assertFalse(self.task.task_succeeded(0, directory))
 
     def test_task_succeed_flaky_test_do_not_fail_on_flaky_success(self):
         """Test is flaky, fail on flaky_test=False. Success."""
-        directory = self.setup_task_succeeded("FLAKY", {"flaky_test": False})
+        directory = self.setup_task_succeeded(
+            "test_name\tFLAKY", {"flaky_test": False}
+        )
         self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_skipped_test_fail_on_skipped_success(self):
         """Test is skipped, fail on skipped_test=True. Failure."""
-        directory = self.setup_task_succeeded("SKIP", {"skipped_test": True})
+        directory = self.setup_task_succeeded(
+            "test_name\tSKIP", {"skipped_test": True}
+        )
         self.assertFalse(self.task.task_succeeded(0, directory))
 
     def test_task_succeeded_skipped_test_do_not_fail_on_skipped_failure(self):
         """Test is skipped, fail on skipped_test=False. Success."""
-        directory = self.setup_task_succeeded("SKIP", {"skipped_test": False})
+        directory = self.setup_task_succeeded(
+            "test_name\tSKIP", {"skipped_test": False}
+        )
         self.assertTrue(self.task.task_succeeded(0, directory))
+
+    def test_task_succeeded_ignore_return_code(self):
+        """Summary file is inconclusive and ignore return value."""
+        directory = self.setup_task_succeeded(
+            "foo: nothing", {"failed_test": False}
+        )
+        self.assertTrue(self.task.task_succeeded(4, directory))
+
+    def test_task_succeeded_flaky_return_code(self):
+        """Summary file is inconclusive and return value 2."""
+        directory = self.setup_task_succeeded(
+            "foo: nothing", {"flaky_test": True}
+        )
+        self.assertFalse(self.task.task_succeeded(2, directory))
+
+    def test_task_succeeded_skip_return_code(self):
+        """Summary file is inconclusive and return value 8."""
+        directory = self.setup_task_succeeded(
+            "foo: nothing", {"skipped_test": True}
+        )
+        self.assertFalse(self.task.task_succeeded(8, directory))
+
+    def test_task_succeeded_fail_on_return_code(self):
+        """Summary file is inconclusive fail on return value."""
+        directory = self.setup_task_succeeded(
+            "erroneous package: Test dependencies are unsatisfiable.",
+            {"failed_test": True},
+        )
+        self.assertFalse(self.task.task_succeeded(12, directory))
 
     def test_upload_artifacts(self):
         """Upload the AutopkgtestArtifact."""
@@ -932,10 +973,3 @@ class AutopkgtestTests(
             self.task.check_directory_for_consistency_errors(build_directory),
             [],
         )
-
-    def test_run_cmd_succeeded(self):
-        """run_cmd_succeeded() return value is correct."""
-        self.assertTrue(self.task.run_cmd_succeeded(0))
-        self.assertTrue(self.task.run_cmd_succeeded(2))
-        self.assertFalse(self.task.run_cmd_succeeded(16))
-        self.assertFalse(self.task.run_cmd_succeeded(20))
