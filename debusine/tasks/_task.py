@@ -885,7 +885,7 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
 
         :return: returncode of the process or None if aborted
         """
-        # Need to flush ro subprocess.Popen() overwrites part of it
+        # Need to flush or subprocess.Popen() overwrites part of it
         cmd_log.flush()
         out_file.flush()
 

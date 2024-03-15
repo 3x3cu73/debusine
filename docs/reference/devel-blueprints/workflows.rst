@@ -17,9 +17,9 @@ On the Python side, a workflow is orchestrated by a subclass of
 
 * creating the (set of) ``WorkRequest``
 * analyzing the results of any completed ``WorkRequest``
-* possibly extending/modifying the graph of after this analysis
+* possibly extending/modifying the graph of work requests after this analysis
 
-It is passed a ``WorkflowInstance`` to manage, it has direct
+It is passed a ``WorkflowInstance`` to manage; it has direct
 database-access and can thus analyze all the data related to the workflow.
 
 When a workflow is instantiated, the ``Workflow`` object lays out an execution
@@ -91,7 +91,7 @@ by adding dependencies between nodes of the two graphs:
   sub-workflow, one or more work requests of the parent workflow
   can have a dependency on the exit-point of the sub-workflow
 
-From a user interface perpesctive, sub-workflows are typically hidden as a
+From a user interface perspective, sub-workflows are typically hidden as a
 single step in the visual representation of the parent's workflow.
 
 Group of work requests
