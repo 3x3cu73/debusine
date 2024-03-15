@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the CollectionManagerInterface."""
-from typing import Optional
+from typing import Any, Optional
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -34,7 +34,7 @@ class TestInstance(CollectionManagerInterface):
     COLLECTION_CATEGORY = "debusine:testing"
 
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User
+        self, artifact: Artifact, *, user: User, **kwargs: Any
     ) -> CollectionItem:
         """Raise NotImplementedError."""
         raise NotImplementedError()
@@ -49,7 +49,7 @@ class TestInstance(CollectionManagerInterface):
         raise NotImplementedError()
 
     def do_add_collection(
-        self, collection: Collection, *, user: User
+        self, collection: Collection, *, user: User, **kwargs: Any
     ) -> CollectionItem:
         """Raise NotImplementedError."""
         raise NotImplementedError

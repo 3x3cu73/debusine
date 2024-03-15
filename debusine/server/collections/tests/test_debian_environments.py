@@ -102,6 +102,30 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         ):
             self.manager.add_artifact(artifact_2, user=self.user)
 
+    def test_do_add_artifact_override_codename(self):
+        """`do_add_artifact` can be told to override the codename."""
+        artifact, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "apt",
+                "with_dev": True,
+            },
+        )
+
+        collection_item = self.manager.add_artifact(
+            artifact, user=self.user, codename="trixie"
+        )
+
+        collection_item.refresh_from_db()
+
+        self.assertEqual(collection_item.name, "trixie:amd64:apt")
+        self.assertEqual(
+            collection_item.data,
+            {"codename": "trixie", "architecture": "amd64", "variant": "apt"},
+        )
+
     def test_do_remove_artifact(self):
         """Test do_remove_artifact removes the artifact."""
         data = {

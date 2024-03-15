@@ -9,7 +9,7 @@
 
 """The collection manager for debian:environments collections."""
 
-from typing import Optional
+from typing import Any, Optional
 
 from django.db import IntegrityError
 from django.db.models import Q
@@ -35,15 +35,14 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
     )
 
     def do_add_artifact(
-        self,
-        artifact: Artifact,
-        *,
-        user: User,
+        self, artifact: Artifact, *, user: User, **kwargs: Any
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
         artifact_data = artifact.data
 
         codename = artifact_data["codename"]
+        if "codename" in kwargs:
+            codename = kwargs["codename"]
         architecture = artifact_data["architecture"]
         variant = artifact_data["variant"]
 
@@ -85,6 +84,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         collection: Collection,  # noqa: U100
         *,
         user: User,  # noqa: U100
+        **kwargs: Any,
     ) -> CollectionItem:
         """Raise ItemAdditionError: collection does not have collections."""
         raise ItemAdditionError(
