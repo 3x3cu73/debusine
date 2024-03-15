@@ -172,7 +172,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ItemRemovalError, msg):
             self.manager.do_remove_collection(collection, user=self.user)
 
-    def test_do_add_collection_raise_item_removal_error(self):
+    def test_do_add_collection_raise_item_addition_error(self):
         """
         Test do_add_collection raise ItemAdditionError.
 

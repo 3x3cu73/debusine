@@ -75,7 +75,7 @@ def secret_key_not_default_in_debug_0(app_configs, **kwargs):  # noqa: U100
         return [
             Error(
                 'Default SECRET_KEY cannot be used in DEBUG=False. Make sure '
-                'to use "SECRET_kEY = read_secret_key(path)" from selected.py '
+                'to use "SECRET_KEY = read_secret_key(path)" from selected.py '
                 'settings file',
                 hint="Generate a secret key using the command: "
                 "$ python3 -c 'from django.core.management.utils import "
