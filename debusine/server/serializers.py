@@ -9,7 +9,7 @@
 
 """Mapping database models to REST Api support."""
 
-from typing import Any
+from typing import Any, Callable
 
 from django.urls import reverse
 
@@ -273,3 +273,9 @@ class ArtifactRelationResponseSerializer(
     class Meta:
         model = ArtifactRelation
         fields = ["id", "artifact", "target", "type"]
+        # Don't let REST framework validate uniqueness constraints (which it
+        # does automatically as of 3.15.0).  We want GetOrCreateAPIView to
+        # return 200 if the relation already exists, which it will do if
+        # REST framework hasn't returned 400 first due to a validation
+        # failure.
+        validators: list[Callable[[ArtifactRelation], None]] = []
