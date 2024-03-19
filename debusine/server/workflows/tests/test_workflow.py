@@ -1,0 +1,48 @@
+# Copyright 2024 The Debusine developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for the base Workflow classes."""
+import abc
+
+from django.test import TestCase
+
+from debusine.db.models import WorkRequest
+from debusine.server.workflows import (
+    Workflow,
+)
+from debusine.server.workflows.models import BaseWorkflowData
+from debusine.tasks import BaseTask
+
+
+class ExampleWorkflow(Workflow[BaseWorkflowData]):
+    """Concrete workflow instance to use for tests."""
+
+
+class ExampleWorkflowABC(Workflow[BaseWorkflowData], abc.ABC):
+    """Abstract workflow subclass to use for tests."""
+
+
+class WorkflowTests(TestCase):
+    """Unit tests for Workflow class."""
+
+    def test_create(self):
+        """Test instantiating a Workflow."""
+        wr = WorkRequest(task_data={})
+        wf = ExampleWorkflow(wr)
+        self.assertEqual(wf.data, BaseWorkflowData())
+
+    def test_registration(self):
+        """Test class subclass registry."""
+        # name gets filled
+        self.assertEqual(ExampleWorkflow.name, "exampleworkflow")
+        self.assertEqual(ExampleWorkflowABC.name, "exampleworkflowabc")
+
+        # Subclasses that are not ABC get registered
+        self.assertIn("exampleworkflow", BaseTask._sub_tasks)
+        self.assertNotIn("exampleworkflowabc", BaseTask._sub_tasks)
