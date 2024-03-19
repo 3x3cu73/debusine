@@ -455,12 +455,17 @@ class WorkRequest(models.Model):
         RUNNING = "running", "Running"
         COMPLETED = "completed", "Completed"
         ABORTED = "aborted", "Aborted"
+        BLOCKED = "blocked", "Blocked"
 
     class Results(models.TextChoices):
         NONE = "", ""
         SUCCESS = "success", "Success"
         FAILURE = "failure", "Failure"
         ERROR = "error", "Error"
+
+    class UnblockStrategy(models.TextChoices):
+        DEPS = "deps", "Dependencies have completed"
+        MANUAL = "manual", "Manually unblocked"
 
     workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -499,6 +504,18 @@ class WorkRequest(models.Model):
         max_length=100, verbose_name='Name of the task to execute'
     )
     task_data = JSONField(default=dict, blank=True)
+
+    # Workflows
+    unblock_strategy = models.CharField(
+        max_length=6,
+        choices=UnblockStrategy.choices,
+        default=UnblockStrategy.DEPS,
+        editable=False,
+    )
+    dependencies = models.ManyToManyField('self', symmetrical=False)
+    # TODO: workflow_instance = ...
+    workflow_data = JSONField(default=dict, blank=True)
+    event_reactions = JSONField(default=dict, blank=True)
 
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
