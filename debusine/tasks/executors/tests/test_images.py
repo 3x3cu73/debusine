@@ -78,7 +78,9 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.artifact.category = "debian:system-image"
 
         with self.assertRaisesRegex(
-            ValueError, r"^Unexpected artifact type: debian:system-image$"
+            ValueError,
+            r"^Unexpected artifact type debian:system-image; expected "
+            r"debian:system-tarball$",
         ):
             self.image_cache.image_artifact(42)
 

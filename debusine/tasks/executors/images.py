@@ -66,7 +66,10 @@ class ImageCache:
         """Retrieve the Artifact for artifact_id."""
         r = self.debusine_api.artifact_get(artifact_id)
         if r.category != self.image_category:
-            raise ValueError(f"Unexpected artifact type: {r.category}")
+            raise ValueError(
+                f"Unexpected artifact type {r.category}; expected "
+                f"{self.image_category}"
+            )
         return r
 
     def _image_lock(self, artifact_id: int):
