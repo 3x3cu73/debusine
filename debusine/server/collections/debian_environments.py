@@ -15,11 +15,10 @@ from django.db import IntegrityError
 from django.db.models import Q
 from django.utils import timezone
 
-from debusine.db.models import Artifact, Collection, CollectionItem, User
+from debusine.db.models import Artifact, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
-    ItemRemovalError,
 )
 
 
@@ -78,29 +77,6 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         CollectionItem.objects.filter(
             artifact=artifact, parent_collection=self.collection
         ).update(removed_by_user=user, removed_at=timezone.now())
-
-    def do_add_collection(
-        self,
-        collection: Collection,  # noqa: U100
-        *,
-        user: User,  # noqa: U100
-        **kwargs: Any,
-    ) -> CollectionItem:
-        """Raise ItemAdditionError: collection does not have collections."""
-        raise ItemAdditionError(
-            f'Cannot add collections into "{self.COLLECTION_CATEGORY}"'
-        )
-
-    def do_remove_collection(
-        self,
-        collection: Collection,  # noqa: U100
-        *,
-        user: Optional[User] = None,  # noqa: U100
-    ):
-        """Raise ItemRemovalError: collection cannot be removed."""
-        raise ItemRemovalError(
-            f'Cannot remove collections from "{self.COLLECTION_CATEGORY}"'
-        )
 
     def lookup(self, query: str) -> Optional[CollectionItem]:
         """
