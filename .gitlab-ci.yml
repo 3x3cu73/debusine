@@ -204,6 +204,13 @@ autopkgtest-simplesystemimagebuild-trixie:
     RELEASE: "trixie"
   allow_failure: true
 
+# TODO: Remove this once
+# https://salsa.debian.org/debian/piuparts/-/merge_requests/55 lands in
+# unstable.
+piuparts:
+  extends: .test-piuparts
+  allow_failure: true
+
 pages:
   stage: deploy
   dependencies:
