@@ -21,6 +21,8 @@ from typing import Any, Optional, TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import (
     MaxLengthValidator,
@@ -649,7 +651,7 @@ class File(models.Model):
         Use this property instead of the field to allow the algorithm
         to be changed in the future.
         """
-        return getattr(self, self.current_hash_algorithm)
+        return bytes(getattr(self, self.current_hash_algorithm))
 
     @hash_digest.setter
     def hash_digest(self, value: bytes) -> None:
@@ -1411,4 +1413,48 @@ class CollectionItem(models.Model):
                     )
                 ),
             ),
+        ]
+
+
+class CollectionItemMatchConstraint(models.Model):
+    """
+    Enforce matching-value constraints on collection items.
+
+    All instances of this model with the same :py:attr:`collection`,
+    :py:attr:`constraint_name`, and :py:attr:`key` must have the same
+    :py:attr:`value`.
+    """
+
+    objects = models.Manager["CollectionItemMatchConstraint"]()
+
+    collection = models.ForeignKey(
+        Collection,
+        on_delete=models.CASCADE,
+        related_name="item_match_constraints",
+    )
+    # This is deliberately a bare ID, not a foreign key: some constraints
+    # take into account even items that no longer exist but were in a
+    # collection in the past.
+    collection_item_id = models.BigIntegerField()
+    constraint_name = models.CharField(max_length=255)
+    key = models.TextField()
+    value = models.TextField()
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            ExclusionConstraint(
+                name="%(app_label)s_%(class)s_match_value",
+                expressions=(
+                    (F("collection"), RangeOperators.EQUAL),
+                    (F("constraint_name"), RangeOperators.EQUAL),
+                    (F("key"), RangeOperators.EQUAL),
+                    (F("value"), RangeOperators.NOT_EQUAL),
+                ),
+            )
+        ]
+        indexes = [
+            models.Index(
+                name="%(app_label)s_cimc_collection_item_idx",
+                fields=["collection_item_id"],
+            )
         ]

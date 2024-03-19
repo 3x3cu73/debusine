@@ -50,8 +50,8 @@ This collection represents a `Debian archive (a.k.a. repository)
   * ``name:NAME``: the suite whose ``name`` property is ``NAME``
   * ``source-version:NAME_VERSION``: the source package named ``NAME`` at
     ``VERSION``.
-  * ``binary-version:NAME_VERSION_ARCH``: the set of binary packages on
-    ``ARCH`` whose ``srcpkg_name`` property is ``NAME`` and whose
+  * ``binary-version:NAME_VERSION_ARCHITECTURE``: the set of binary packages
+    on ``ARCHITECTURE`` whose ``srcpkg_name`` property is ``NAME`` and whose
     ``version`` property is ``VERSION``.
 
 * Constraints:
@@ -119,10 +119,10 @@ archive. Its ``name`` is the name of the suite.
     ``NAME``.
   * ``source-version:NAME_VERSION``: the source package named ``NAME`` at
     ``VERSION``.
-  * ``binary:NAME_ARCH`` the current version of the binary package named
-    ``NAME`` on ``ARCH``.
-  * ``binary-version:NAME_VERSION_ARCH`` the binary package named ``NAME``
-    at ``VERSION`` on ``ARCH``.
+  * ``binary:NAME_ARCHITECTURE`` the current version of the binary package
+    named ``NAME`` on ``ARCHITECTURE``.
+  * ``binary-version:NAME_VERSION_ARCHITECTURE`` the binary package named
+    ``NAME`` at ``VERSION`` on ``ARCHITECTURE``.
 
 * Constraints:
 

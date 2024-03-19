@@ -886,6 +886,7 @@ class FileTests(FileHelpersMixin, TestCase):
 
     def test_hash_digest_getter(self):
         """File.hash_digest return the expected hash digest."""
+        self.assertIsInstance(self.file.hash_digest, bytes)
         self.assertEqual(self.file.hash_digest, self.file_hash)
         self.assertEqual(self.file.hash_digest.hex(), self.file_hash.hex())
 
