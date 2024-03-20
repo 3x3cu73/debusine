@@ -670,8 +670,120 @@ class FileHelpersMixin(TestHelpersMixin):
         return file
 
 
-class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
+class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="usertest", password="userpassword"
+        )
+
+    def test_clean_task_data_must_be_dict(self) -> None:
+        """Ensure that task_data is a dict."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_name="noop",
+            task_data={},
+        )
+        wr.clean()
+
+        def assert_data_must_be_dictionary():
+            with self.assertRaises(ValidationError) as raised:
+                wr.clean()
+            self.assertEqual(
+                raised.exception.message_dict,
+                {"task_data": ["task data must be a dictionary"]},
+            )
+
+        wr.task_data = None
+        assert_data_must_be_dictionary()
+
+        wr.task_data = ""
+        assert_data_must_be_dictionary()
+
+        wr.task_data = 3
+        assert_data_must_be_dictionary()
+
+        wr.task_data = []
+        assert_data_must_be_dictionary()
+
+        wr.task_data = object()
+        assert_data_must_be_dictionary()
+
+    def test_clean_task_name_must_be_valid(self) -> None:
+        """Check validation of the task name."""
+
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_name="noop",
+            task_data={},
+        )
+        wr.clean()
+
+        wr.task_name = "does-not-exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.clean()
+
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_name": ['does-not-exist: invalid task name']},
+        )
+
+        wr.task_name = "does_not_exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.clean()
+
+        self.assertEqual(
+            raised.exception.message_dict,
+            {
+                "task_name": [
+                    "does_not_exist: invalid task name",
+                ]
+            },
+        )
+
+    def test_clean_data_task_data_raise_validation_error(self):
+        """Check validation of task data."""
+
+        def make_task_data():
+            return {
+                "build_components": ["any", "all"],
+                "host_architecture": "amd64",
+                "environment_id": 1,
+                "input": {
+                    "source_artifact_id": 5,
+                },
+            }
+
+        wr = WorkRequest.objects.create(
+            created_by=self.user,
+            workspace=default_workspace(),
+            task_name="sbuild",
+            task_data=make_task_data(),
+        )
+        wr.clean()
+
+        wr.task_data = make_task_data()
+        wr.task_data["invalid-key"] = None
+        with self.assertRaisesRegex(
+            ValidationError,
+            "extra fields not permitted",
+        ):
+            wr.clean()
+
+        wr.task_data = make_task_data()
+        del wr.task_data["environment_id"]
+        with self.assertRaisesRegex(
+            ValidationError,
+            'The backend "auto" requires "environment_id" to be set',
+        ):
+            wr.clean()
+
+
+class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
+    """Tests for the WorkRequest class scheduling."""
 
     def setUp(self):
         """Set up WorkRequest to be used in the tests."""
