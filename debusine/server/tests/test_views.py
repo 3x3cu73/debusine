@@ -709,7 +709,7 @@ class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
             UpdateWorkRequestAsCompletedView.permission_classes,
         )
 
-    def put_api_work_requested_completed(self, result):
+    def put_api_work_request_completed(self, result):
         """Assert Worker can update WorkRequest result to completed-success."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
@@ -734,11 +734,11 @@ class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
 
     def test_update_completed_result_is_success(self):
         """Assert Worker can update WorkRequest result to completed-success."""
-        self.put_api_work_requested_completed(WorkRequest.Results.SUCCESS)
+        self.put_api_work_request_completed(WorkRequest.Results.SUCCESS)
 
     def test_update_completed_result_is_failure(self):
         """Assert Worker can update WorkRequest result to completed-error."""
-        self.put_api_work_requested_completed(WorkRequest.Results.ERROR)
+        self.put_api_work_request_completed(WorkRequest.Results.ERROR)
 
     def test_update_work_request_id_not_found(self):
         """Assert API returns HTTP 404 for a non-existing WorkRequest id."""
