@@ -13,6 +13,7 @@ import hashlib
 
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
@@ -270,3 +271,25 @@ class TransactionTests(TransactionTestCase):
 
         self.assertIsNotNone(new_token)
         self.assertEqual(new_token.hash, _generate_hash(old_token.key))
+
+    def test_hash_migration_irreversible(self):
+        """Assert token hash migration is irreversible if there are tokens."""
+        migrate_from = [('db', '0023_token_hash')]
+        migrate_to = [
+            (
+                'db',
+                '0022_collectionitem_db_collectionitem_unique_debian_environment',  # noqa: E501
+            )
+        ]
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        Token = old_apps.get_model('db', 'Token')
+        Token.objects.create(
+            comment="Test token",
+        )
+
+        with self.assertRaises(IrreversibleError):
+            executor.loader.build_graph()
+            executor.migrate(migrate_to)

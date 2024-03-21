@@ -4,6 +4,7 @@ import hashlib
 
 import django.core.validators
 from django.db import migrations, models
+from django.db.migrations.exceptions import IrreversibleError
 
 
 def _generate_hash(secret: str) -> str:
@@ -17,6 +18,13 @@ def update_hash(apps, schema_editor):
     for token in Token.objects.all():
         token.hash = _generate_hash(token.key)
         token.save()
+
+
+def revert_hash(apps, schema_editor):
+    Token = apps.get_model("db", "Token")
+
+    if Token.objects.all():
+        raise IrreversibleError("can't revert token hash migration")
 
 
 class Migration(migrations.Migration):
@@ -42,7 +50,7 @@ class Migration(migrations.Migration):
                 verbose_name='Hexadecimal hash, length is 64 chars',
             ),
         ),
-        migrations.RunPython(update_hash, migrations.RunPython.noop),
+        migrations.RunPython(update_hash, revert_hash),
         migrations.AlterField(
             model_name='token',
             name='hash',
@@ -54,6 +62,24 @@ class Migration(migrations.Migration):
                     django.core.validators.MinLengthValidator(64),
                 ],
                 verbose_name='Hexadecimal hash, length is 64 chars',
+            ),
+        ),
+        # We add null=True so that we can 'attempt' to reverse the
+        # migration, which will fail anyway in revert_hash if there are
+        # tokens present.
+        migrations.AlterField(
+            model_name='token',
+            name='key',
+            field=models.CharField(
+                unique=True,
+                null=True,
+                default='',
+                max_length=64,
+                validators=[
+                    django.core.validators.MaxLengthValidator(64),
+                    django.core.validators.MinLengthValidator(64),
+                ],
+                verbose_name='Hexadecimal key, length is 64 chars',
             ),
         ),
         migrations.RemoveField(
