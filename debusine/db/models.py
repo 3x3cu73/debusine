@@ -348,6 +348,28 @@ class Worker(models.Model):
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
 
+    def create_synchronization_point(
+        self,
+        *,
+        parent: "WorkRequest",
+        status: Optional["WorkRequest.Statuses"] = None,
+    ):
+        """
+        Create a synchronization point WorkRequest.
+
+        A parent is always required, as a synchronization point only make sense
+        as part of a workflow.
+        """
+        return self.create(
+            workspace=parent.workspace,
+            parent=parent,
+            created_by=parent.created_by,
+            status=status or WorkRequest.Statuses.BLOCKED,
+            task_type=WorkRequest.TaskTypes.INTERNAL,
+            task_name="synchronization_point",
+            task_data={},
+        )
+
     def pending(
         self, exclude_assigned: bool = False, worker: Worker | None = None
     ) -> QuerySet["WorkRequest"]:

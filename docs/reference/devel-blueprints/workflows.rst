@@ -271,7 +271,7 @@ Expected changes
   They could be batched together with *synchronization points* in a celery
   queue grouping all scheduling-related tasks.
 
-* Work requests for tasks whose names are starting with ``internal:``
+* Work requests for tasks with ``task_type`` set to ``"internal"``
   should be hidden from the web interface (this will exclude
   synchronization points and workflow callbacks, avoiding clutter in
   those views).

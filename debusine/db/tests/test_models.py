@@ -510,6 +510,60 @@ class WorkerTests(TestHelpersMixin, TestCase):
 class WorkRequestManagerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestManager."""
 
+    def test_create_synchronization_point(self) -> None:
+        """Synchronization points are created correctly."""
+        user = get_user_model().objects.create_user(
+            username="usertest", password="userpassword"
+        )
+
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+
+        wr = WorkRequest.objects.create_synchronization_point(parent=parent)
+        self.assertEqual(wr.workspace, parent.workspace)
+        self.assertEqual(wr.parent, parent)
+        self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.started_at)
+        self.assertIsNone(wr.completed_at)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr.result, WorkRequest.Results.NONE)
+        self.assertIsNone(wr.worker)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_name, "synchronization_point")
+        self.assertEqual(wr.task_data, {})
+
+        workspace = Workspace.objects.create_with_name(name="test")
+
+        parent = WorkRequest.objects.create(
+            workspace=workspace,
+            created_by=user,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+        wr = WorkRequest.objects.create_synchronization_point(
+            parent=parent,
+            status=WorkRequest.Statuses.PENDING,
+        )
+        self.assertEqual(wr.workspace, workspace)
+        self.assertEqual(wr.parent, parent)
+        self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.started_at)
+        self.assertIsNone(wr.completed_at)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.result, WorkRequest.Results.NONE)
+        self.assertIsNone(wr.worker)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_name, "synchronization_point")
+        self.assertEqual(wr.task_data, {})
+
     def test_pending(self):
         """WorkRequestManager.pending() returns pending WorkRequests."""
         work_request_1 = self.create_work_request(
@@ -673,7 +727,9 @@ class FileHelpersMixin(TestHelpersMixin):
 class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
+        """Add a sample user to the test fixture."""
+        super().setUp()
         self.user = get_user_model().objects.create_user(
             username="usertest", password="userpassword"
         )
@@ -713,7 +769,6 @@ class WorkRequestTests(TestCase):
 
     def test_clean_task_name_must_be_valid(self) -> None:
         """Check validation of the task name."""
-
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
             created_by=self.user,
