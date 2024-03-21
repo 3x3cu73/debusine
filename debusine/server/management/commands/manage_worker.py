@@ -32,6 +32,10 @@ class Command(DebusineBaseCommand):
     def handle(self, *args, **options):
         """Enable or disable the worker."""
         worker = Worker.objects.get_worker_or_none(options['worker'])
+        if worker is None:
+            worker = Worker.objects.get_worker_by_token_key_or_none(
+                options['worker']
+            )
 
         if worker is None:
             raise CommandError('Worker not found', returncode=3)

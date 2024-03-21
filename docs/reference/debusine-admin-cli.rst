@@ -39,8 +39,9 @@ The command ``manage_worker`` has two actions: **enable** and **disable**.
 
 Workers are **disabled** by default: they do not receive any tasks to run.
 
-To enable a worker find the name ``list_workers`` command and then enable
-the worker using the ``manage_worker``. To enable the worker ``worker-01``:
+To enable a worker find its name or its token using the ``list_workers``
+command and then enable the worker using the ``manage_worker``. To enable
+the worker ``worker-01``:
 
 .. code-block:: console
 
