@@ -106,7 +106,6 @@ class SimpleSystemImageBuildTests(
         self.assertEqual(
             self.task.data.dict(),
             {
-                'notifications': None,
                 'bootstrap_options': {
                     'architecture': 'amd64',
                     'extra_packages': ['hello', 'bye'],

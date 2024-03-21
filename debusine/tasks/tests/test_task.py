@@ -39,8 +39,6 @@ from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
     BaseTaskDataWithExecutor,
-    TaskNotification,
-    TaskNotifications,
     WorkerType,
 )
 from debusine.tasks.sbuild import Sbuild
@@ -109,7 +107,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """task.data is set with configure."""
         task_data = {
             "foo": "bar",
-            "notifications": {"on_failure": [{"channel": "deblts-email"}]},
         }
 
         data = TestBaseTask2Data(**task_data)
@@ -118,9 +115,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             data,
             TestBaseTask2Data(
                 foo="bar",
-                notifications=TaskNotifications(
-                    on_failure=[TaskNotification(channel="deblts-email")]
-                ),
             ),
         )
 

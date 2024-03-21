@@ -28,7 +28,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.server import notifications
-from debusine.tasks.models import NotificationDataEmail, TaskNotification
+from debusine.tasks.models import ActionNotification, NotificationDataEmail
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 
@@ -120,28 +120,23 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
         expected_subject: str,
         *,
         expected_to: list[str] | None = None,
+        event_name='on_failure',
         notification_data: NotificationDataEmail | None = None,
         expected_cc: list[str] | None = None,
     ):
         """Assert WorkRequest completed in failure or error."""
         notification_channel_name = "deblts-email"
 
-        task_data: dict[str, Any] = {
-            "notifications": {
-                "on_failure": [
-                    {
-                        "channel": notification_channel_name,
-                    }
-                ]
-            }
+        event_reactions: dict[str, Any] = {
+            event_name: [
+                ("send-notification", {"channel": notification_channel_name})
+            ]
         }
         if notification_data is not None:
-            task_data["notifications"]["on_failure"][0][
-                "data"
-            ] = notification_data.dict()
+            event_reactions[event_name][0][1]["data"] = notification_data.dict()
 
         work_request: WorkRequest = self.create_work_request(
-            status=WorkRequest.Statuses.RUNNING, task_data=task_data
+            status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
         if expected_to is None:
@@ -179,44 +174,21 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(sent_mail.cc, expected_cc)
 
-    def test_send_notification_on_success(self) -> None:
-        """No notification emails are sent in case of success."""
-        notification_channel_name = "deblts-email"
+    def test_send_notification_on_success(self):
+        """One notification email is sent."""
         to = ["a@example.com"]
+        cc = ["cc@example.com"]
 
-        task_data = {
-            "notifications": {
-                "on_failure": [
-                    {
-                        "channel": notification_channel_name,
-                        "data": {
-                            "to": to,
-                            "subject": "Bad news: $work_request_id completed "
-                            "in $work_request_result $invalid_variable",
-                        },
-                    }
-                ]
-            }
-        }
-
-        work_request: WorkRequest = self.create_work_request(
-            status=WorkRequest.Statuses.RUNNING, task_data=task_data
+        self.assert_send_notification(
+            WorkRequest.Results.SUCCESS,
+            event_name='on_success',
+            notification_data=NotificationDataEmail(to=to, cc=cc),
+            expected_to=to,
+            expected_cc=cc,
+            expected_subject=(
+                "WorkRequest {work_request_id} " "completed in success"
+            ),
         )
-
-        notification_channel_data = {
-            "from": "sender@debusine.example.org",
-            "to": to,
-        }
-
-        NotificationChannel.objects.create(
-            name=notification_channel_name,
-            method=NotificationChannel.Methods.EMAIL,
-            data=notification_channel_data,
-        )
-
-        work_request.mark_completed(WorkRequest.Results.SUCCESS)
-
-        self.assertEqual(len(mail.outbox), 0)
 
     def test_send_notification_on_failure(self):
         """
@@ -261,33 +233,43 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
 
     def test_no_notification_is_sent(self) -> None:
         """No mail notification is sent."""
-        work_request: WorkRequest = self.create_work_request(
-            status=WorkRequest.Statuses.RUNNING,
-            task_data={"notifications": None},
-        )
-        work_request.mark_completed(WorkRequest.Results.FAILURE)
-        self.assertEqual(len(mail.outbox), 0)
+        event_reactions: dict[str, Any] = {
+            "on_success": [('update-collection-with-artifacts', [])],
+            "on_failure": [('update-collection-with-artifacts', [])],
+        }
+        for result in (
+            WorkRequest.Results.SUCCESS,
+            WorkRequest.Results.FAILURE,
+        ):
+            work_request: WorkRequest = self.create_work_request(
+                status=WorkRequest.Statuses.RUNNING,
+                event_reactions=event_reactions,
+            )
+            work_request.mark_completed(result)
+            self.assertEqual(len(mail.outbox), 0)
 
     def test_log_notification_channel_does_not_exist(self) -> None:
         """Log contains debug error that notification channel does not exist."""
         channel_name = "does-not-exist"
-        task_data = {
-            "notifications": {
-                "on_failure": [
+        event_reactions = {
+            "on_failure": [
+                (
+                    "send-notification",
                     {
                         "channel": channel_name,
                         "data": {"to": ["a@example.com"]},
-                    }
-                ]
-            }
+                    },
+                )
+            ]
         }
         work_request: WorkRequest = self.create_work_request(
-            status=WorkRequest.Statuses.RUNNING, task_data=task_data
+            status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
         expected_log = (
-            f"WorkRequest {work_request.id}: on_failure notification cannot be "
-            f"sent: NotificationChannel {channel_name} does not exist"
+            f"WorkRequest {work_request.id}: work-request-completed "
+            "notification cannot be sent: "
+            f"NotificationChannel {channel_name} does not exist"
         )
         with self.assertLogsContains(
             expected_log, logger="debusine", level=logging.DEBUG
@@ -305,7 +287,7 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
                 "to": ["rcpt@example.com"],
             },
         )
-        work_request_notification = TaskNotification(channel="test")
+        work_request_notification = ActionNotification(channel="test")
         body = "Not used"
 
         email_send_patch = mock.patch.object(
