@@ -52,7 +52,17 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
     """
 
     @staticmethod
-    def create_token_enabled(with_user: bool = False, **kwargs):
+    def get_test_user():
+        """Return a test user."""
+        user = get_user_model().objects.first()
+        if user is None:
+            user = get_user_model().objects.create_user(
+                username="usertest", password="userpassword"
+            )
+        return user
+
+    @classmethod
+    def create_token_enabled(cls, with_user: bool = False, **kwargs):
         """
         Return an enabled Token.
 
@@ -62,13 +72,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
             raise ValueError('"enabled" cannot be set in create_token_enabled')
 
         if with_user:
-            user = get_user_model().objects.first()
-            if user is None:
-                user = get_user_model().objects.create_user(
-                    username="usertest", password="userpassword"
-                )
-
-            kwargs["user"] = user
+            kwargs["user"] = cls.get_test_user()
 
         token = Token.objects.create(**kwargs)
         token.enable()

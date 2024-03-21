@@ -512,9 +512,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""
-        user = get_user_model().objects.create_user(
-            username="usertest", password="userpassword"
-        )
+        user = self.get_test_user()
 
         parent = WorkRequest.objects.create(
             workspace=default_workspace(),
