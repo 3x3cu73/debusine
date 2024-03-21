@@ -854,6 +854,43 @@ class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         self.assertIsNone(self.work_request.duration)
 
+    def create_rdep(self):
+        """Create a reverse-dependency for the default work request."""
+        rdep = self.create_work_request(
+            task_name='rdep',
+            worker=self.work_request.worker,
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        rdep.dependencies.add(self.work_request)
+        return rdep
+
+    def test_dependencies_failure(self):
+        """Failure result gets rdep aborted."""
+        rdep = self.create_rdep()
+        self.work_request.mark_completed(WorkRequest.Results.FAILURE)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.ABORTED)
+
+    def test_dependencies_success_only_dep(self):
+        """Success result with nothing else to do gets rdep pending."""
+        rdep = self.create_rdep()
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
+    def test_dependencies_success_more_deps(self):
+        """Success result with something else to do keeps rdep blocked."""
+        rdep = self.create_rdep()
+        work_request2 = self.create_work_request(
+            task_name='request-02',
+            worker=self.work_request.worker,
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        rdep.dependencies.add(work_request2)
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
 
 class FileManagerTests(FileHelpersMixin, TestCase):
     """Unit tests for the ``FileManager`` class."""

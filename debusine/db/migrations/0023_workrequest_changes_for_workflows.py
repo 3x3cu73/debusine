@@ -16,7 +16,9 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='workrequest',
             name='dependencies',
-            field=models.ManyToManyField(to='db.WorkRequest'),
+            field=models.ManyToManyField(
+                related_name='reverse_dependencies', to='db.WorkRequest'
+            ),
         ),
         migrations.AddField(
             model_name='workrequest',
