@@ -878,6 +878,15 @@ class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
+    def test_dependencies_success_manual(self):
+        """Success result with manual unblock keeps rdep blocked."""
+        rdep = self.create_rdep()
+        rdep.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        rdep.save()
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
     def test_dependencies_success_more_deps(self):
         """Success result with something else to do keeps rdep blocked."""
         rdep = self.create_rdep()

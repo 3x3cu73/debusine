@@ -617,11 +617,12 @@ class WorkRequest(models.Model):
         s = WorkRequest.Statuses
         if self.result == r.SUCCESS:
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
-                other_deps = rdep.dependencies.filter(~Q(id=self.id))
-                if other_deps.filter(~Q(status=s.COMPLETED)).count() == 0:
-                    rdep.status = s.PENDING
-                    rdep.save()
-        else:
+                if rdep.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
+                    other_deps = rdep.dependencies.filter(~Q(id=self.id))
+                    if other_deps.filter(~Q(status=s.COMPLETED)).count() == 0:
+                        rdep.status = s.PENDING
+                        rdep.save()
+        else:  # failures
             # TODO: check future self.workflow.allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
                 rdep.mark_aborted()
