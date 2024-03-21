@@ -96,20 +96,6 @@ migrations:
   - python3 -m coverage report -m | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
   - service postgresql stop || true
 
-unit-tests-bullseye:
-  <<: *unit-tests-shared
-  image: "debian:bullseye-backports"
-  variables:
-    RELEASE: "bullseye-backports"
-  script:
-    - *prepare-test
-    - apt-get -y install python3-django/bullseye-backports
-    - apt-get -y install ./ci/deb/bullseye/*.deb
-    - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
-    - *unit-tests-shared-prepare
-    - su - debusine-test -c "make coverage VERBOSE=1"
-    - *unit-tests-shared-report
-
 unit-tests-trixie:
   <<: *unit-tests-shared
   image: "debian:trixie"
@@ -156,18 +142,6 @@ autopkgtest:
           - "--test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server"
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc"
-
-autopkgtest-bullseye:
-  extends: .test-autopkgtest
-  variables:
-    RELEASE: "bullseye-backports"
-  parallel:
-    matrix:
-      - SALSA_CI_AUTOPKGTEST_ARGS:
-          - "--setup-commands=ci/pin-django-from-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server"
-          # skip integration tests that require unshare
-          - "--setup-commands=ci/pin-django-from-backports.sh --test-name=integration-tests-generic"
-  allow_failure: true
 
 autopkgtest-trixie:
   extends: .test-autopkgtest
