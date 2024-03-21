@@ -284,6 +284,41 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
 
+    def test_multi_line_string(self):
+        """Multi-line strings are rendered using the literal style."""
+        self.work_request.task_name = "mmdebstrap"
+        self.work_request.task_data = {
+            "bootstrap_options": {"architecture": "amd64"},
+            "bootstrap_repositories": [
+                {"mirror": "https://deb.debian.org/debian", "suite": "bookworm"}
+            ],
+            "customization_script": "multi-line\nstring\n",
+        }
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(
+            response,
+            textwrap.dedent(
+                """\
+                <li>Task data:<pre><code>bootstrap_options:\n
+                  architecture: amd64
+                bootstrap_repositories:
+                - mirror: https://deb.debian.org/debian
+                  suite: bookworm
+                customization_script: |
+                  multi-line
+                  string
+                </code></pre></li>
+                """
+            ),
+            html=True,
+        )
+
 
 class WorkRequestListViewTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestListView class."""

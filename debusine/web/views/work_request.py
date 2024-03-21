@@ -46,6 +46,16 @@ else:
     ListViewBase = _ListViewBase
 
 
+class WorkRequestDumper(yaml.SafeDumper):
+    """A YAML dumper that represents multi-line strings in the literal style."""
+
+    def represent_scalar(self, tag, value, style=None):
+        """Represent multi-line strings in the literal style."""
+        if style is None and "\n" in value:
+            style = "|"
+        return super().represent_scalar(tag, value, style=style)
+
+
 class WorkRequestDetailView(DetailViewBase[WorkRequest]):
     """List work requests."""
 
@@ -102,7 +112,9 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
         context["artifacts"] = Artifact.objects.filter(
             created_by_work_request=self.object
         ).order_by("category")
-        context["task_data"] = yaml.safe_dump(self.object.task_data)
+        context["task_data"] = yaml.dump(
+            self.object.task_data, Dumper=WorkRequestDumper
+        )
         return context
 
     def get_template_names(self):
