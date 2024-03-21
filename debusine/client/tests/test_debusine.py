@@ -137,10 +137,11 @@ class DebusineTests(TestHelpersMixin, TestCase):
         work_request_fields: dict[str, Any] = {
             "task_name": "sbuild",
             "task_data": {},
+            "event_reactions": {},
             "workspace": workspace,
         }
-        # "task_name" and "task_data" are always posted
-        fields_to_post = {"task_name", "task_data"}
+        # these fields are always posted
+        fields_to_post = {"task_name", "task_data", "event_reactions"}
 
         # "workspace" is posted only if it's not None
         if workspace is not None:

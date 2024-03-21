@@ -172,6 +172,7 @@ class WorkRequestMixin:
                 'duration': work_request.duration,
                 'worker': work_request.worker_id,
                 'task_data': work_request.task_data,
+                'event_reactions': work_request.event_reactions,
                 'status': work_request.status,
                 'result': work_request.result,
                 'artifacts': artifact_ids,
@@ -249,6 +250,7 @@ class WorkRequestMixin:
                         'duration': work_request.duration,
                         'worker': work_request.worker_id,
                         'task_data': work_request.task_data,
+                        'event_reactions': work_request.event_reactions,
                         'status': work_request.status,
                         'result': work_request.result,
                         'artifacts': list(

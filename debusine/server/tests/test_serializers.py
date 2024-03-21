@@ -64,6 +64,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
                 'created_at',
                 'created_by',
                 'duration',
+                'event_reactions',
                 'id',
                 'result',
                 'started_at',

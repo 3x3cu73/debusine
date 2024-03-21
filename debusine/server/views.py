@@ -292,6 +292,16 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
         if "workspace" not in data:
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
+        # only accept send-notification actions
+        data["event_reactions"] = {
+            ev: [
+                (action, data)
+                for action, data in rs
+                if action == "send-notification"
+            ]
+            for ev, rs in data.get("event_reactions", {}).items()
+        }
+
         token = Token.objects.get(
             hash=Token._generate_hash(request.headers["token"])
         )
@@ -299,7 +309,13 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
         data["created_by"] = token.user.id
         work_request_deserialized = WorkRequestSerializer(
             data=data,
-            only_fields=['task_name', 'task_data', 'workspace', 'created_by'],
+            only_fields=[
+                'task_name',
+                'task_data',
+                'event_reactions',
+                'workspace',
+                'created_by',
+            ],
         )
 
         if not work_request_deserialized.is_valid():

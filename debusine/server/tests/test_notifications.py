@@ -234,8 +234,8 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
     def test_no_notification_is_sent(self) -> None:
         """No mail notification is sent."""
         event_reactions: dict[str, Any] = {
-            "on_success": [('update-collection-with-artifacts', [])],
-            "on_failure": [('update-collection-with-artifacts', [])],
+            "on_success": [['update-collection-with-artifacts', []]],
+            "on_failure": [['update-collection-with-artifacts', []]],
         }
         for result in (
             WorkRequest.Results.SUCCESS,
@@ -253,13 +253,13 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
         channel_name = "does-not-exist"
         event_reactions = {
             "on_failure": [
-                (
+                [
                     "send-notification",
                     {
                         "channel": channel_name,
                         "data": {"to": ["a@example.com"]},
                     },
-                )
+                ]
             ]
         }
         work_request: WorkRequest = self.create_work_request(
