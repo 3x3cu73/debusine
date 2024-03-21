@@ -744,7 +744,32 @@ class WorkRequestTests(TestCase):
             },
         )
 
-    def test_clean_data_task_data_raise_validation_error(self):
+        wr.task_type = WorkRequest.TaskTypes.INTERNAL
+
+        wr.task_name = "synchronization_point"
+        wr.clean()
+
+        wr.task_name = "does_not_exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {
+                "task_name": [
+                    "does_not_exist: invalid task name for internal task",
+                ]
+            },
+        )
+
+        wr.task_type = WorkRequest.TaskTypes.SERVER
+        with self.assertRaises(NotImplementedError):
+            wr.clean()
+
+        wr.task_type = WorkRequest.TaskTypes.WORKFLOW
+        with self.assertRaises(NotImplementedError):
+            wr.clean()
+
+    def test_clean_data_task_data_raise_validation_error(self) -> None:
         """Check validation of task data."""
 
         def make_task_data():

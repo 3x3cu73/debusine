@@ -540,19 +540,33 @@ class WorkRequest(models.Model):
                 {"task_data": "task data must be a dictionary"}
             )
 
-        try:
-            task_cls = BaseTask.class_from_name(self.task_name)
-        except (KeyError, ValueError) as e:
-            raise ValidationError(
-                {"task_name": f"{self.task_name}: invalid task name"}
-            ) from e
+        match self.task_type:
+            case self.TaskTypes.WORKER:
+                try:
+                    task_cls = BaseTask.class_from_name(self.task_name)
+                except (KeyError, ValueError) as e:
+                    raise ValidationError(
+                        {"task_name": f"{self.task_name}: invalid task name"}
+                    ) from e
 
-        try:
-            task_cls(task_data=self.task_data)
-        except TaskConfigError as e:
-            raise ValidationError(
-                {"task_data": f"invalid task data: {e}"}
-            ) from e
+                try:
+                    task_cls(task_data=self.task_data)
+                except TaskConfigError as e:
+                    raise ValidationError(
+                        {"task_data": f"invalid task data: {e}"}
+                    ) from e
+            case self.TaskTypes.INTERNAL:
+                if self.task_name != "synchronization_point":
+                    raise ValidationError(
+                        {
+                            "task_name": f"{self.task_name}:"
+                            " invalid task name for internal task"
+                        }
+                    )
+            case _:
+                raise NotImplementedError(
+                    f"task type {self.task_type} not yet supported"
+                )
 
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""
