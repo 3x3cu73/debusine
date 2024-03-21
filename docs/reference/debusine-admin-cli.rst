@@ -327,15 +327,6 @@ The tokens created by ``create_token`` are enabled by default.
 In debusine, there can be tokens that are not associated to users. They are
 created when a debusine-worker registers to debusine-server.
 
-``manage_token``
-~~~~~~~~~~~~~~~~
-
-Current actions of ``manage_token`` are ``enable`` and ``disable``. For example:
-
-.. code-block:: console
-
-  $ sudo -u debusine-server debusine-admin manage_token disable ed73404d2edd232bc20955a2316a16c41e9b0bf2c240d6aceb7bf0706cb6d78f
-
 ``list_tokens``
 ~~~~~~~~~~~~~~~
 

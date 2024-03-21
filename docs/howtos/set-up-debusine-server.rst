@@ -122,7 +122,6 @@ Debusine specific commands are under the ``[server]`` section::
     list_work_requests
     list_workers
     manage_notification_channel
-    manage_token
     manage_user
     manage_worker
     monthly_cleanup
