@@ -31,6 +31,10 @@ class BaseInternalTask(BaseTask[TD], Generic[TD]):
 
     TASK_TYPE = TaskTypes.SERVER
 
+    # If True, the task manages its own transactions.  If False, the task is
+    # automatically run within a single transaction.
+    TASK_MANAGES_TRANSACTIONS = False
+
     # Set by the Celery worker via :py:meth:`set_work_request`.
     work_request: WorkRequest | None = None
     workspace: Workspace | None = None

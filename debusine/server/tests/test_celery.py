@@ -12,20 +12,40 @@
 import logging
 from unittest import mock
 
-from django.db import transaction
-from django.test import TestCase
+from django.db import connections, transaction
+from django.test import TestCase, TransactionTestCase
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import (
     CeleryWorkerRequiresInternalTask,
     run_internal_task,
 )
+from debusine.server.tasks import BaseInternalTask
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import BaseTaskData, TaskTypes
 from debusine.test import TestHelpersMixin
 
 
-class TestRunInternalTask(TestHelpersMixin, TestCase):
+class TestTaskNotManagingTransactions(BaseInternalTask[BaseTaskData]):
+    """A sample internal task that does not manage its own transactions."""
+
+    TASK_VERSION = 1
+
+    def _execute(self) -> bool:
+        return connections["default"].in_atomic_block
+
+
+class TestTaskManagingTransactions(BaseInternalTask[BaseTaskData]):
+    """A sample internal task that manages its own transactions."""
+
+    TASK_VERSION = 1
+    TASK_MANAGES_TRANSACTIONS = True
+
+    def _execute(self) -> bool:
+        return not connections["default"].in_atomic_block
+
+
+class RunInternalTaskTests(TestHelpersMixin, TestCase):
     """Unit tests for :py:func:`run_internal_task`."""
 
     def setUp(self):
@@ -186,3 +206,33 @@ class TestRunInternalTask(TestHelpersMixin, TestCase):
         self.assertIsNotNone(work_request.completed_at)
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+
+
+class RunInternalTaskTransactionTests(TestHelpersMixin, TransactionTestCase):
+    """Unit tests for :py:func:`run_internal_task`."""
+
+    def test_task_not_managing_transactions(self):
+        """An atomic block is used for tasks that do not manage transactions."""
+        worker = Worker.objects.get_or_create_celery()
+        work_request = self.create_work_request(
+            task_type=TaskTypes.SERVER,
+            task_name="testtasknotmanagingtransactions",
+            task_data={},
+        )
+        work_request.assign_worker(worker)
+        result = run_internal_task.apply(args=(work_request.id,))
+        self.assertFalse(result.failed())
+        self.assertTrue(result.result)
+
+    def test_task_managing_transactions(self):
+        """An atomic block is not used for tasks that manage transactions."""
+        worker = Worker.objects.get_or_create_celery()
+        work_request = self.create_work_request(
+            task_type=TaskTypes.SERVER,
+            task_name="testtaskmanagingtransactions",
+            task_data={},
+        )
+        work_request.assign_worker(worker)
+        result = run_internal_task.apply(args=(work_request.id,))
+        self.assertFalse(result.failed())
+        self.assertTrue(result.result)

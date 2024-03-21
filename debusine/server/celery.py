@@ -10,6 +10,7 @@
 """Celery integration for debusine tasks."""
 
 import logging
+from contextlib import ExitStack
 
 from celery import shared_task
 
@@ -60,7 +61,9 @@ def run_internal_task(work_request_id: int) -> bool:
     task.set_work_request(work_request)
 
     try:
-        with transaction.atomic():
+        with ExitStack() as stack:
+            if not task.TASK_MANAGES_TRANSACTIONS:
+                stack.enter_context(transaction.atomic())
             result = task.execute_logging_exceptions()
     except Exception:
         logger.error("Task: %s failed to execute", task_name)
