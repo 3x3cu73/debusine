@@ -444,7 +444,7 @@ class WorkRequest(models.Model):
 
     objects = WorkRequestManager()
 
-    class Types(models.TextChoices):
+    class TaskTypes(models.TextChoices):
         WORKER = "worker", "Worker"
         SERVER = "server", "Server"
         INTERNAL = "internal", "Internal"
@@ -488,10 +488,10 @@ class WorkRequest(models.Model):
         on_delete=models.CASCADE,
         related_name="assigned_work_requests",
     )
-    type = models.CharField(
+    task_type = models.CharField(
         max_length=8,
-        choices=Types.choices,
-        default=Types.WORKER,
+        choices=TaskTypes.choices,
+        default=TaskTypes.WORKER,
         editable=False,
         verbose_name="Type of task to execute",
     )
