@@ -15,7 +15,6 @@ import os
 import shlex
 import signal
 import subprocess
-import sys
 import textwrap
 import time
 import traceback
@@ -789,10 +788,8 @@ class RunCommandTaskTests(
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
-        if sys.version_info >= (3, 10):  # pragma: no cover
-            # traceback.format_exception(exc) works on Python => 3.10
-            traceback_str = "".join(traceback.format_exception(exc))
-            self.assertIn(traceback_str, log)
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
 
     def test_execute_cmdline_logs(self):
         """_execute(): if _cmdline() raise an exc: log it."""
@@ -812,10 +809,8 @@ class RunCommandTaskTests(
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
-        if sys.version_info >= (3, 10):  # pragma: no cover
-            # traceback.format_exception(exc) works on Python => 3.10
-            traceback_str = "".join(traceback.format_exception(exc))
-            self.assertIn(traceback_str, log)
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
 
     def test_execute_check_directory_for_consistency_errors_logs(self):
         """_execute(): if check_directory_for_consistency_errors() fails."""
@@ -840,10 +835,8 @@ class RunCommandTaskTests(
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
-        if sys.version_info >= (3, 10):  # pragma: no cover
-            # traceback.format_exception(exc) works on Python => 3.10
-            traceback_str = "".join(traceback.format_exception(exc))
-            self.assertIn(traceback_str, log)
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
 
     def patch_task(self, method: str) -> MagicMock:
         """Patch self.task.{method}, return its mock."""
