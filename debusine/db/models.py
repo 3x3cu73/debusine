@@ -444,6 +444,12 @@ class WorkRequest(models.Model):
 
     objects = WorkRequestManager()
 
+    class Types(models.TextChoices):
+        WORKER = "worker", "Worker"
+        SERVER = "server", "Server"
+        INTERNAL = "internal", "Internal"
+        WORKFLOW = "workflow", "Workflow"
+
     class Statuses(models.TextChoices):
         PENDING = "pending", "Pending"
         RUNNING = "running", "Running"
@@ -481,6 +487,13 @@ class WorkRequest(models.Model):
         blank=True,
         on_delete=models.CASCADE,
         related_name="assigned_work_requests",
+    )
+    type = models.CharField(
+        max_length=8,
+        choices=Types.choices,
+        default=Types.WORKER,
+        editable=False,
+        verbose_name="Type of task to execute",
     )
     task_name = models.CharField(
         max_length=100, verbose_name='Name of the task to execute'
