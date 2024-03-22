@@ -137,7 +137,9 @@ def _send_work_request_completed_notification(
 
     email_data = {**notification_channel.data}
     if work_request_notification.data is not None:
-        email_data.update(work_request_notification.data)
+        email_data.update(
+            (k, v) for k, v in work_request_notification.data if v is not None
+        )
 
     if (subject := email_data.get("subject")) is None:
         subject = (

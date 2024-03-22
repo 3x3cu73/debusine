@@ -87,7 +87,7 @@ class NotificationDataEmail(BaseTaskDataModel):
     """Channel data for email notifications."""
 
     from_: pydantic.EmailStr | None = pydantic.Field(None, alias="from")
-    to: list[pydantic.EmailStr]
+    to: list[pydantic.EmailStr] | None
     cc: list[pydantic.EmailStr] = pydantic.Field(default_factory=list)
     subject: str | None = None
 

@@ -190,6 +190,20 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
             ),
         )
 
+    def test_send_notification_no_to(self):
+        """One notification email is sent."""
+        cc = ["cc@example.com"]
+
+        self.assert_send_notification(
+            WorkRequest.Results.SUCCESS,
+            event_name='on_success',
+            notification_data=NotificationDataEmail(cc=cc),
+            expected_cc=cc,
+            expected_subject=(
+                "WorkRequest {work_request_id} " "completed in success"
+            ),
+        )
+
     def test_send_notification_on_failure(self):
         """
         One notification email is sent.
