@@ -29,7 +29,7 @@ class ListTokensCommandTests(TestCase):
 
         stdout, stderr, _ = call_command('list_tokens')
 
-        self.assertIn(token.key, stdout)
+        self.assertIn(token.hash, stdout)
         self.assertIn(token.user.username, stdout)
         self.assertIn(token.created_at.isoformat(), stdout)
         self.assertEqual(stdout.count(str(token.enabled)), 1)
@@ -45,8 +45,8 @@ class ListTokensCommandTests(TestCase):
 
         stdout, stderr, _ = call_command('list_tokens', '--username', 'John')
 
-        self.assertIn(token_john.key, stdout)
-        self.assertNotIn(token_no_john.key, stdout)
+        self.assertIn(token_john.hash, stdout)
+        self.assertNotIn(token_no_john.hash, stdout)
 
     def test_list_tokens_sorted_by_created_at(self):
         """Tokens are sorted by created_at."""
@@ -59,7 +59,7 @@ class ListTokensCommandTests(TestCase):
         stdout, _, _ = call_command('list_tokens')
 
         # token_1 is displayed before token2 (ordered by created_at)
-        self.assertLess(stdout.index(token_1.key), stdout.index(token_2.key))
+        self.assertLess(stdout.index(token_1.hash), stdout.index(token_2.hash))
 
         # Make token_1.created_at later than token_2
         token_1.created_at = token_2.created_at + timedelta(minutes=1)
@@ -68,4 +68,6 @@ class ListTokensCommandTests(TestCase):
         stdout, _, _ = call_command('list_tokens')
 
         # Now token_1 appear after token_2
-        self.assertGreater(stdout.index(token_1.key), stdout.index(token_2.key))
+        self.assertGreater(
+            stdout.index(token_1.hash), stdout.index(token_2.hash)
+        )

@@ -34,7 +34,7 @@ class ListWorkersCommandTests(TestCase):
         self.assertIn(worker_1.name, stdout)
         self.assertIn(worker_1.registered_at.isoformat(), stdout)
         self.assertIn(worker_1.connected_at.isoformat(), stdout)
-        self.assertIn(token.key, stdout)
+        self.assertIn(token.hash, stdout)
         self.assertEqual(stdout.count(str(token.enabled)), 1)
         self.assertIn('Number of workers: 1', stdout)
 
@@ -57,7 +57,7 @@ class ListWorkersCommandTests(TestCase):
         # Connected column has a "-"
         self.assertIn(registered_at + '  -', stdout)
 
-        self.assertIn(token.key, stdout)
+        self.assertIn(token.hash, stdout)
         self.assertIn('Number of workers: 1', stdout)
 
     def test_list_workers_internal(self):

@@ -95,7 +95,7 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
-        token = Token.objects.get(key=token_key)
+        token = Token.objects.get_token_or_none(token_key=token_key)
 
         worker = token.worker
 

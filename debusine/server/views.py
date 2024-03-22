@@ -213,7 +213,8 @@ class RegisterView(views.APIView):
         token_key = worker_register.validated_data['token']
         fqdn = worker_register.validated_data['fqdn']
 
-        token, _ = Token.objects.get_or_create(key=token_key)
+        token_hash = Token._generate_hash(token_key)
+        token, _ = Token.objects.get_or_create(hash=token_hash)
 
         Worker.objects.create_with_fqdn(fqdn, token)
 
@@ -291,7 +292,9 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
         if "workspace" not in data:
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
-        token = Token.objects.get(key=request.headers["token"])
+        token = Token.objects.get(
+            hash=Token._generate_hash(request.headers["token"])
+        )
 
         data["created_by"] = token.user.id
         work_request_deserialized = WorkRequestSerializer(
@@ -303,9 +306,7 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
             errors = work_request_deserialized.errors
 
             logger.debug(
-                "Error creating work request (token key: %s). "
-                "Could not be deserialized: %s",
-                token.key,
+                "Error creating work request. Could not be deserialized: %s",
                 errors,
             )
 
@@ -323,9 +324,7 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
         if not BaseTask.is_valid_task_name(task_name):
             valid_task_names = ', '.join(BaseTask.task_names())
             logger.debug(
-                "Error creating work request (token key: %s). "
-                "Non-registered task name: %s",
-                token.key,
+                "Error creating work request. Non-registered task name: %s",
                 task_name,
             )
             return ProblemResponse(
@@ -495,8 +494,11 @@ class ArtifactView(views.APIView):
                     "created using a Token associated to a user",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
+            token_key = request.headers.get("token")
+            # The user is authenticated, so there must be a token
+            assert token_key is not None
             created_by = Token.objects.get(
-                key=request.headers.get("token")
+                hash=Token._generate_hash(token_key)
             ).user
 
         artifact = Artifact.objects.create(

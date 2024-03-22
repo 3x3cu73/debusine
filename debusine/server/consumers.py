@@ -23,7 +23,7 @@ from rest_framework.fields import DateTimeField
 from rest_framework.permissions import BasePermission
 from rest_framework.renderers import JSONRenderer
 
-from debusine.db.models import WorkRequest, Worker, Workspace
+from debusine.db.models import Token, WorkRequest, Worker, Workspace
 from debusine.server.serializers import OnWorkRequestCompleted
 from debusine.server.views import (
     IsTokenUserAuthenticated,
@@ -113,8 +113,10 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         self._worker: Optional[Worker] = None
         self._request_dynamic_metadata_task: Optional[asyncio.Task[None]] = None
 
-    async def _channel_layer_group_add(self, token_key: str, channel_name: str):
-        await self.channel_layer.group_add(token_key, channel_name)
+    async def _channel_layer_group_add(
+        self, token_hash: str, channel_name: str
+    ):
+        await self.channel_layer.group_add(token_hash, channel_name)
 
     async def connect(self) -> None:
         """Worker client is connecting."""
@@ -129,17 +131,20 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             return
 
         token_header: Optional[str] = self.get_header_value("token")
+        token_hash: Optional[str] = (
+            Token._generate_hash(token_header) if token_header else None
+        )
 
         self._worker = await database_sync_to_async(
             Worker.objects.select_related("token").get
-        )(token__key=token_header)
+        )(token__hash=token_hash)
         # Must be true, since we already checked IsWorkerAuthenticated.
         assert self._worker is not None
         assert self._worker.token is not None
 
         try:
             await self._channel_layer_group_add(
-                self._worker.token.key, self.channel_name
+                self._worker.token.hash, self.channel_name
             )
         except Exception as exc:
             logger.error(  # noqa: G200
@@ -194,7 +199,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         if self._worker:
             await self.channel_layer.group_discard(
-                self._worker.token.key, self.channel_name
+                self._worker.token.hash, self.channel_name
             )
 
             await database_sync_to_async(self._worker.mark_disconnected)()
@@ -211,7 +216,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         msg = {
             "type": "connection_closed",
             "reason": 'Token has been disabled '
-            f'(token: "{self._worker.token.key}")',
+            f'(token hash: "{self._worker.token.hash}")',
             "reason_code": "TOKEN_DISABLED",
         }
         await self.send(text_data=json.dumps(msg), close=True)

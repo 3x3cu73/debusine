@@ -6,7 +6,6 @@
     <form method="post">
         {% csrf_token %}
         <ul>
-            <li>Token: {% include "web/_token-collapse.html" with key=token.key only %}</li>
             <li>Comment: {{ token.comment }}</li>
             <li>Enabled: {% include "web/_check_icon.html" with value=token.enabled only %}</li>
             <li>Created at: {{ token.created_at }}</li>

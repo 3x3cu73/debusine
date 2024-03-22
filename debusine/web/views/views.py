@@ -506,7 +506,6 @@ class UserTokenCreateView(
 
     template_name = "web/user_token-form.html"
     form_class = TokenForm
-    success_url = reverse_lazy("user:token-list")
 
     permission_denied_message = "You need to be authenticated to create a token"
     permission_classes = [IsUserAuthenticated]
@@ -522,6 +521,15 @@ class UserTokenCreateView(
         context = super().get_context_data(**kwargs)
         context['action'] = 'Create'
         return context
+
+    def form_valid(self, form):
+        """Validate form and return token created page."""
+        form.instance.user = self.request.user
+        token = form.save()
+
+        return TemplateResponse(
+            self.request, "web/user_token-created.html", {"token": token}
+        )
 
 
 class UserTokenUpdateView(

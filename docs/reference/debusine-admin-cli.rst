@@ -39,8 +39,9 @@ The command ``manage_worker`` has two actions: **enable** and **disable**.
 
 Workers are **disabled** by default: they do not receive any tasks to run.
 
-To enable a worker find the name ``list_workers`` command and then enable
-the worker using the ``manage_worker``. To enable the worker ``worker-01``:
+To enable a worker find its name or its token using the ``list_workers``
+command and then enable the worker using the ``manage_worker``. To enable
+the worker ``worker-01``:
 
 .. code-block:: console
 
@@ -93,7 +94,7 @@ List workers with information:
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin list_workers
-  Name                                     Registered                        Connected                         Token                                                             Enabled
+  Name                                     Registered                        Connected                         Token hash                                                        Enabled
   ---------------------------------------  --------------------------------  --------------------------------  ----------------------------------------------------------------  ---------
   debusine                                 2023-10-02T14:13:12.342630+00:00  2024-01-10T10:41:46.716838+00:00  34c9c6d7ae395323c2ec6050cf4513bbf1fa9947701a0d7ba402ceba2e702c2f  False
   ansible                                  2023-12-20T15:03:36.008399+00:00  -                                 0d5cbfe1539b189e2108ffefe7458b7651a6a688ca408d9568886c883693a7fc  True
@@ -325,15 +326,6 @@ The tokens created by ``create_token`` are enabled by default.
 
 In debusine, there can be tokens that are not associated to users. They are
 created when a debusine-worker registers to debusine-server.
-
-``manage_token``
-~~~~~~~~~~~~~~~~
-
-Current actions of ``manage_token`` are ``enable`` and ``disable``. For example:
-
-.. code-block:: console
-
-  $ sudo -u debusine-server debusine-admin manage_token disable ed73404d2edd232bc20955a2316a16c41e9b0bf2c240d6aceb7bf0706cb6d78f
 
 ``list_tokens``
 ~~~~~~~~~~~~~~~

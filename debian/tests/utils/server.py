@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 """Debusine server controller."""
 
+import hashlib
 import logging
 import re
 
@@ -70,9 +71,9 @@ class DebusineServer:
 
         list_workers looks like:
 
-        Name Registered           Connected            Token  Enabled
-        ---- -------------------  -------------------  -----  -------
-        pin  date and time+00:00  date and time+00:00  10f14  False
+        Name Registered           Connected            Token hash  Enabled
+        ---- -------------------  -------------------  ----------  -------
+        pin  date and time+00:00  date and time+00:00  10f14       False
 
         Connected is a date and time with a timezone or "-"
         """
@@ -85,7 +86,9 @@ class DebusineServer:
         else:
             regexp += '- +'
 
-        regexp += token + ' +'
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+
+        regexp += token_hash + ' +'
 
         if enabled:
             regexp += 'True'

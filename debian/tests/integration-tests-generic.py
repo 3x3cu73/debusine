@@ -74,7 +74,7 @@ class IntegrationGenericTests(unittest.TestCase):
 
         # Debusine admin enables the worker's token
         DebusineServer.execute_command(
-            'manage_token', 'enable', Worker.read_token()
+            'manage_worker', 'enable', Worker.read_token()
         )
 
         # Worker re-connect automatically

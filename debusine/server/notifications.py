@@ -47,7 +47,7 @@ def notify_work_request_assigned(work_request: "WorkRequest"):  # noqa: F821
         return
 
     async_to_sync(_group_send_and_close)(
-        work_request.worker.token.key, {"type": "work_request.assigned"}
+        work_request.worker.token.hash, {"type": "work_request.assigned"}
     )
 
 
@@ -56,7 +56,9 @@ def notify_worker_token_disabled(token: "Token"):  # noqa: F821
     if not hasattr(token, "worker"):
         return
 
-    async_to_sync(_group_send_and_close)(token.key, {"type": "worker.disabled"})
+    async_to_sync(_group_send_and_close)(
+        token.hash, {"type": "worker.disabled"}
+    )
 
 
 def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821

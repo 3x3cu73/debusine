@@ -13,8 +13,8 @@ the top right of the page, then follow the instructions to create a new token.
 
 You can enter a comment to document the expected use of the token and
 decide if you want to enable it immediately or not. After submission,
-you are back to the list of tokens and you can click on "Show / Hide
-token" to reveal the generated token.
+you will receive the generated token, which you should save immediately
+as the token won't be shown again.
 
 As a debusine administrator
 ---------------------------

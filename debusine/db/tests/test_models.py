@@ -76,7 +76,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     def test_str(self):
         """Test Token.__str__."""
         token = Token.objects.create(user=self.user)
-        self.assertEqual(token.__str__(), token.key)
+        self.assertEqual(token.__str__(), token.hash)
 
     def test_user_field(self):
         """Test User field is None by default."""
@@ -85,7 +85,8 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     def test_get_token_or_none_found(self):
         """get_token_or_none looks up a token and returns it."""
-        token = Token.objects.create(key='some_key')
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(hash=token_hash)
 
         self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
 
@@ -112,7 +113,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
             token=token, registered_at=timezone.now()
         )
 
-        channel = await self.create_channel(token.key)
+        channel = await self.create_channel(token.hash)
 
         await sync_to_async(token.disable)()
 
@@ -808,7 +809,7 @@ class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         worker = await sync_to_async(setup_work_request)()
 
-        channel = await self.create_channel(worker.token.key)
+        channel = await self.create_channel(worker.token.hash)
 
         # Assign the worker to the WorkRequest
         await sync_to_async(self.work_request.assign_worker)(worker)

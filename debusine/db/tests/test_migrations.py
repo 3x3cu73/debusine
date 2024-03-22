@@ -9,10 +9,13 @@
 
 """Unit tests for the migrations."""
 
+import hashlib
+
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
@@ -227,3 +230,66 @@ class MigrationTests(TestCase):
             ],
             old_work_requests,
         )
+
+
+class TransactionTests(TransactionTestCase):
+    """Test migrations."""
+
+    def test_hash_added(self):
+        """Assert token hash has been added."""
+        migrate_from = [
+            (
+                'db',
+                '0022_collectionitem_db_collectionitem_unique_debian_environment',  # noqa: E501
+            )
+        ]
+        migrate_to = [('db', '0023_token_hash')]
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        Token = old_apps.get_model('db', 'Token')
+        old_token = Token.objects.create(
+            comment="Test token",
+        )
+        self.assertIsNotNone(old_token.key)
+        with self.assertRaises(AttributeError):
+            old_token.hash
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        def _generate_hash(secret: str) -> str:
+            return hashlib.sha256(secret.encode()).hexdigest()
+
+        Token = new_apps.get_model('db', 'Token')
+        new_token = Token.objects.get(hash=_generate_hash(old_token.key))
+
+        with self.assertRaises(AttributeError):
+            new_token.key
+
+        self.assertIsNotNone(new_token)
+        self.assertEqual(new_token.hash, _generate_hash(old_token.key))
+
+    def test_hash_migration_irreversible(self):
+        """Assert token hash migration is irreversible if there are tokens."""
+        migrate_from = [('db', '0023_token_hash')]
+        migrate_to = [
+            (
+                'db',
+                '0022_collectionitem_db_collectionitem_unique_debian_environment',  # noqa: E501
+            )
+        ]
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        Token = old_apps.get_model('db', 'Token')
+        Token.objects.create(
+            comment="Test token",
+        )
+
+        with self.assertRaises(IrreversibleError):
+            executor.loader.build_graph()
+            executor.migrate(migrate_to)
