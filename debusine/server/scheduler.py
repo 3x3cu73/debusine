@@ -13,6 +13,8 @@ import logging
 from typing import Optional
 from uuid import uuid4
 
+from celery import shared_task
+
 import django.db
 from django.conf import settings
 from django.db import transaction
@@ -127,7 +129,7 @@ def _work_request_changed(
     sender, instance: WorkRequest, **kwargs  # noqa: U100
 ):
     if not getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False):
-        schedule()
+        schedule_task.delay()
 
 
 def schedule() -> list[WorkRequest]:
@@ -148,3 +150,9 @@ def schedule() -> list[WorkRequest]:
             result.append(work_request)
 
     return result
+
+
+@shared_task()
+def schedule_task():
+    """Run the scheduler as a celery task."""
+    schedule()

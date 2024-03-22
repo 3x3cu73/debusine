@@ -340,7 +340,9 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         """Initialize test case."""
         self.worker = self.create_worker(enabled=True)
 
-    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
+    @override_settings(
+        DISABLE_AUTOMATIC_SCHEDULING=False, CELERY_TASK_ALWAYS_EAGER=True
+    )
     async def test_schedule_from_work_request_changed(self):
         """End to end: from WorkRequest.save(), notification to schedule()."""
         work_request_1 = await database_sync_to_async(
