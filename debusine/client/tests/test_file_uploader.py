@@ -10,10 +10,7 @@
 """Unit tests for the FileUploader class."""
 
 import mmap
-from importlib.metadata import version
 from unittest import TestCase, mock
-
-from debian import debian_support  # type: ignore
 
 import requests
 
@@ -34,36 +31,21 @@ def body_matcher(expected_body):  # pragma: no cover
 
     def match(request):
         """Return True if request_body matches expected_body."""
-        responses_version = version("responses")
-
-        if debian_support.version_compare(responses_version, "0.18.0") >= 0:
-            # bookworm
-            if isinstance(request.body, mmap.mmap):
-                position = request.body.tell()
-                contents = request.body.read()
-                request.body.seek(position)
-            else:
-                contents = request.body
-
-            matched = expected_body == contents
-
-            if matched:
-                reason = "Bodies matched"
-            else:
-                reason = "Bodies are different"
-
-            return matched, reason
-
+        if isinstance(request.body, mmap.mmap):
+            position = request.body.tell()
+            contents = request.body.read()
+            request.body.seek(position)
         else:
-            # bullseye
-            if isinstance(request, mmap.mmap):
-                position = request.tell()
-                contents = request.read()
-                request.seek(position)
-            else:
-                contents = request
+            contents = request.body
 
-            return expected_body == contents
+        matched = expected_body == contents
+
+        if matched:
+            reason = "Bodies matched"
+        else:
+            reason = "Bodies are different"
+
+        return matched, reason
 
     return match
 

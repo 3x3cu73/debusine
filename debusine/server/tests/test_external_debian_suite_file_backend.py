@@ -9,10 +9,7 @@
 
 """Tests for ExternalDebianSuiteFileBackend."""
 
-from importlib.metadata import version
 from pathlib import Path
-
-from debian import debian_support  # type: ignore
 
 from django.test import TestCase
 
@@ -75,13 +72,7 @@ class ExternalDebianSuiteFileBackendTests(TestHelpersMixin, TestCase):
         content = b''
         with self.file_backend.get_stream(db_file) as stream:
             content += stream.read()
-        responses_version = version("responses")
-        if debian_support.version_compare(responses_version, "0.18.0") >= 0:
-            # bookworm
-            self.assertEqual(content, mocked_content)
-        else:
-            # bullseye: responses doesn't seem to properly mock requests.raw
-            pass
+        self.assertEqual(content, mocked_content)
 
         with self.assertRaises(NotSupportedError):
             self.file_backend.remove_file(db_file)
