@@ -119,9 +119,11 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         )
 
     def test_configure_task_data_notification_drop(self):
-        """Raise TaskConfigError: "notifications" is not valid."""
+        """Raise TaskConfigError: "notifications" is not valid anymore."""
         task_data = TestBaseTask2Data(foo="bar")
-        task_data_notification = {"notifications": 10}
+        task_data_notification = {
+            "notifications": {"on_failure": [{"channel": "test"}]}
+        }
 
         with self.assertRaisesRegex(TaskConfigError, "notifications"):
             TestBaseTask2({**task_data.dict(), **task_data_notification})

@@ -609,8 +609,8 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         channel = "non-existing"
         work_request_serialized = {
             "task_name": "sbuild",
-            "task_data": {
-                "notifications": {"on_failure": [{"channel": channel}]}
+            "event_reactions": {
+                "on_failure": [("send-notification", {"channel": channel})]
             },
         }
         response = self.post_work_requests(work_request_serialized)
@@ -618,6 +618,16 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         self.assertResponseProblem(
             response, f"Non-existing channels: ['{channel}']"
         )
+
+    def test_post_work_request_invalid_data(self):
+        """Post request with an invalid data: returns HTTP 400 and error."""
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "event_reactions": {"on_failure": [{"channel": "my-changes"}]},
+        }
+        response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(response, "Invalid event_reactions")
 
     def test_list_work_request_empty(self):
         """Return an empty list if there are no work requests."""

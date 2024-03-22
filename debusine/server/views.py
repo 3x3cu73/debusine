@@ -293,14 +293,17 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
         # only accept send-notification actions
-        data["event_reactions"] = {
-            ev: [
-                (action, data)
-                for action, data in rs
-                if action == "send-notification"
-            ]
-            for ev, rs in data.get("event_reactions", {}).items()
-        }
+        try:
+            data["event_reactions"] = {
+                ev: [
+                    (action, data)
+                    for action, data in rs
+                    if action == "send-notification"
+                ]
+                for ev, rs in data.get("event_reactions", {}).items()
+            }
+        except (TypeError, ValueError, AttributeError):
+            return ProblemResponse("Invalid event_reactions")
 
         token = Token.objects.get(
             hash=Token._generate_hash(request.headers["token"])
@@ -360,15 +363,14 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
         )
 
     @staticmethod
-    def _non_existing_channels(task_data: dict[str, Any]) -> set[str]:
-        """Return non existing channels from task_data."""
+    def _non_existing_channels(data: dict[str, Any]) -> set[str]:
+        """Return non existing channels from event_reactions."""
         non_existing_channels: set[str] = set()
 
-        for event, notification in (
-            task_data.get("task_data", {}).get("notifications", {}).items()
-        ):
-            for channel in notification:
-                channel_name = channel["channel"]
+        for event, reactions in data.get("event_reactions", {}).items():
+            for action, data in reactions:
+                assert action == 'send-notification'  # filtered above
+                channel_name = data["channel"]
                 try:
                     NotificationChannel.objects.get(name=channel_name)
                 except NotificationChannel.DoesNotExist:
