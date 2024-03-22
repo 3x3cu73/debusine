@@ -9,7 +9,7 @@
 
 """View for Autopkgtest work request."""
 
-from typing import Any, Optional
+from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.db.models import Artifact, WorkRequest
@@ -138,7 +138,7 @@ class AutopkgtestView(WorkRequestPlugin):
     @staticmethod
     def _get_result_data(
         artifact: Artifact,
-    ) -> list[tuple[str, str, Optional[str]]]:
+    ) -> list[tuple[str, str, str | None]]:
         """Return a list of tuples describing individual test results."""
         result_data = []
         for name, result in sorted(artifact.data.get("results", {}).items()):

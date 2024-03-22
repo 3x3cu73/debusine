@@ -69,7 +69,7 @@ def download_file(
                 for hasher in hashers.values():
                     hasher.update(chunk)
             size = f.tell()
-    stats: dict[str, Union[str, int]] = {"size": size}
+    stats: dict[str, str | int] = {"size": size}
     for hash_name, hasher in hashers.items():
         stats[hash_name] = hasher.hexdigest()
     return stats
@@ -161,7 +161,7 @@ class DGet:
         source_name: str,
         filename: str,
         stat_name: str,
-        value: Union[str, int],
+        value: str | int,
     ):
         stats = self.known_files[filename]
         if stat_name in stats:

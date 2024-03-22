@@ -11,7 +11,7 @@
 import json
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from debian import debfile
 
@@ -57,7 +57,7 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
 
         # In the lintian cmd: the target that is tested (local file, .dsc
         # or .changes)
-        self._lintian_targets: Optional[list[Path]] = None
+        self._lintian_targets: list[Path] | None = None
 
         # Package type to package names that are being analysed by
         # this Lintian invocation. In other words: packages belonging
@@ -151,7 +151,7 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         }
 
     @classmethod
-    def _parse_tag_line(cls, line: str) -> Optional[dict[str, str]]:
+    def _parse_tag_line(cls, line: str) -> dict[str, str] | None:
         """
         Return dictionary with the tag information or None.
 
@@ -219,8 +219,8 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         """
         tags = []
 
-        tag: Optional[dict[str, str]] = None
-        previous_line: Optional[str] = None
+        tag: dict[str, str] | None = None
+        previous_line: str | None = None
 
         in_comment = False
         explanation: str = ""
@@ -314,7 +314,7 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
     def _extract_package_name_type(
         self,
         file: Path,
-    ) -> tuple[Optional[str], Optional[LintianPackageType]]:
+    ) -> tuple[str | None, LintianPackageType | None]:
         """
         Return package name for file.
 
@@ -515,7 +515,7 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         return package_type_to_analysis
 
     def task_succeeded(
-        self, returncode: Optional[int], execute_directory: Path  # noqa: U100
+        self, returncode: int | None, execute_directory: Path  # noqa: U100
     ) -> bool:
         """
         Evaluate task output and return success.

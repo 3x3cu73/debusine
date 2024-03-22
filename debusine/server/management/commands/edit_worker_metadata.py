@@ -13,7 +13,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from typing import Any, Optional
+from typing import Any
 
 from django.core.management import CommandError
 
@@ -60,7 +60,7 @@ class WorkerStaticMetadataEditor:
         else:
             return False
 
-    def _read_yaml_file(self, yaml_path) -> Optional[dict[Any, Any]]:
+    def _read_yaml_file(self, yaml_path) -> dict[Any, Any] | None:
         """
         Read yaml_path and returns it as dictionary (or None if invalid).
 

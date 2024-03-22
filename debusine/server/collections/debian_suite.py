@@ -11,7 +11,7 @@
 
 import re
 from collections.abc import Generator
-from typing import Any, Optional
+from typing import Any
 
 from debian.debian_support import Version
 
@@ -191,7 +191,7 @@ class DebianSuiteManager(CollectionManagerInterface):
             raise ItemAdditionError(str(exc))
 
     def do_remove_artifact(
-        self, artifact: Artifact, *, user: Optional[User] = None
+        self, artifact: Artifact, *, user: User | None = None
     ) -> None:
         """Remove the artifact from the collection."""
         items = CollectionItem.objects.select_for_update().filter(
@@ -206,7 +206,7 @@ class DebianSuiteManager(CollectionManagerInterface):
                 collection_item_id__in=item_ids, constraint_name="pool-file"
             ).delete()
 
-    def lookup(self, query: str) -> Optional[CollectionItem]:
+    def lookup(self, query: str) -> CollectionItem | None:
         """
         Return one CollectionItem based on the query.
 

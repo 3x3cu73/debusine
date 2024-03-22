@@ -10,7 +10,7 @@
 """The collection manager for debian:suite-lintian collections."""
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 from django.db import IntegrityError
 from django.db.models import Q
@@ -147,7 +147,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
             raise ItemAdditionError(str(exc))
 
     def do_remove_artifact(
-        self, artifact: Artifact, *, user: Optional[User] = None
+        self, artifact: Artifact, *, user: User | None = None
     ) -> None:
         """Remove the artifact from the collection."""
         CollectionItem.objects.filter(
@@ -156,7 +156,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
             removed_at__isnull=True,
         ).update(removed_by_user=user, removed_at=timezone.now())
 
-    def lookup(self, query: str) -> Optional[CollectionItem]:
+    def lookup(self, query: str) -> CollectionItem | None:
         """
         Return one CollectionItem based on the query.
 

@@ -64,7 +64,7 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
     default_template_name = "web/work_request-detail.html"
 
     @functools.cached_property
-    def _validation_error_message(self) -> Optional[str]:
+    def _validation_error_message(self) -> str | None:
         """If the work request fails validation, return a suitable message."""
         try:
             self.object.full_clean()

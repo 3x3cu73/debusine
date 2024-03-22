@@ -13,7 +13,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import parse_qsl
 
 from channels.db import database_sync_to_async
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 class RequestAdaptor:
     """Minimal class used when helper classes expect a Request."""
 
-    def __init__(self, token: Optional[str]):
+    def __init__(self, token: str | None):
         """Initialize RequestAdaptor."""
         self.headers = {}
 
@@ -49,7 +49,7 @@ class ConsumerMixin:
 
     def get_header_value(
         self: AsyncWebsocketConsumer, header_field_name: str
-    ) -> Optional[str]:
+    ) -> str | None:
         """
         Return the value of header_field_name from self.scope['headers'].
 
@@ -69,7 +69,7 @@ class ConsumerMixin:
         self: AsyncWebsocketConsumer,
         reason,
         *,
-        reason_code: Optional[str] = None,
+        reason_code: str | None = None,
     ) -> None:
         """Send JSON rejecting the connection and logs it."""
         msg = {
@@ -87,7 +87,7 @@ class ConsumerMixin:
         self, permission_class: type[BasePermission]
     ) -> bool:
         """Return bool checking if the request has permission to connect."""
-        token_header: Optional[str] = self.get_header_value("token")
+        token_header: str | None = self.get_header_value("token")
         request_adaptor = RequestAdaptor(token_header)
 
         return await database_sync_to_async(permission_class().has_permission)(
@@ -110,8 +110,8 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize WorkerConsumer member variables."""
         super().__init__(*args, **kwargs)
-        self._worker: Optional[Worker] = None
-        self._request_dynamic_metadata_task: Optional[asyncio.Task[None]] = None
+        self._worker: Worker | None = None
+        self._request_dynamic_metadata_task: asyncio.Task[None] | None = None
 
     async def _channel_layer_group_add(
         self, token_hash: str, channel_name: str
@@ -130,8 +130,8 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             )
             return
 
-        token_header: Optional[str] = self.get_header_value("token")
-        token_hash: Optional[str] = (
+        token_header: str | None = self.get_header_value("token")
+        token_hash: str | None = (
             Token._generate_hash(token_header) if token_header else None
         )
 
@@ -235,7 +235,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         # If _workspaces is not None: list of the workspaces that are being
         # monitored, otherwise all the workspaces that the client has access to
-        self._workspaces_only: Optional[list[int]] = None
+        self._workspaces_only: list[int] | None = None
 
         self._query_string: dict[str, str] = {}
 

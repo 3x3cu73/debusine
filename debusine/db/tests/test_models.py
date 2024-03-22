@@ -14,7 +14,7 @@ import hashlib
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional, cast
+from typing import cast
 
 from asgiref.sync import sync_to_async
 
@@ -1276,9 +1276,9 @@ class FileInArtifactTests(FileHelpersMixin, TestHelpersMixin, TestCase):
 
     def create_file_in_artifact(
         self,
-        fileobj: Optional[File] = None,
-        artifact: Optional[Artifact] = None,
-        path: Optional[str] = None,
+        fileobj: File | None = None,
+        artifact: Artifact | None = None,
+        path: str | None = None,
     ) -> FileInArtifact:
         """Return FileInArtifact to be used in tests."""
         if fileobj is None:

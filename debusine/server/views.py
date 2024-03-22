@@ -15,7 +15,7 @@ import logging
 import tempfile
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
+from typing import Any, Generic, TYPE_CHECKING, TypeVar
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -129,7 +129,7 @@ class IsTokenAuthenticated(BasePermission):
     """Allow access to requests with a valid token."""
 
     @lru_cache(1)
-    def token(self, request) -> Optional[Token]:
+    def token(self, request) -> Token | None:
         """Return the token or None (if no token header or not found in DB)."""
         token_key = request.headers.get('token')
 
@@ -141,7 +141,7 @@ class IsTokenAuthenticated(BasePermission):
         return token
 
     @staticmethod
-    def _enabled_token(token: Optional[Token]) -> bool:
+    def _enabled_token(token: Token | None) -> bool:
         return token is not None and token.enabled
 
     def has_permission(self, request, view):  # noqa: U100
@@ -266,7 +266,7 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
     pagination_class = WorkRequestPagination
     queryset = WorkRequest.objects.all()
 
-    def get(self, request, work_request_id: Optional[int] = None):
+    def get(self, request, work_request_id: int | None = None):
         """Return status information for WorkRequest or not found."""
         if work_request_id is None:
             return super().get(request)
@@ -468,10 +468,10 @@ class ArtifactView(views.APIView):
                 f'Workspace "{workspace_name}" cannot be found'
             )
 
-        work_request_id: Optional[int] = (
-            artifact_deserialized.validated_data.get("work_request")
+        work_request_id: int | None = artifact_deserialized.validated_data.get(
+            "work_request"
         )
-        created_by: Optional[User] = None
+        created_by: User | None = None
 
         if work_request_id is not None:
             if not IsWorkerAuthenticated().has_permission(request, self):

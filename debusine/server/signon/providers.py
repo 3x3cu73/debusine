@@ -44,7 +44,7 @@ All listed restrictions must be met (i.e. they are AND-ed together).
 import functools
 import json
 from collections.abc import Sequence
-from typing import Any, Optional, TYPE_CHECKING, Union
+from typing import Any, TYPE_CHECKING
 
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.crypto import constant_time_compare
@@ -133,7 +133,7 @@ class Provider:
         name: str,
         label: str,
         *,
-        icon: Optional[str] = None,
+        icon: str | None = None,
     ):
         """
         Define an external authentication provider.
@@ -189,8 +189,8 @@ class BoundOIDCProvider(BoundProvider):
             ),
         )
         self.tokens = None
-        self.id_token_claims: Optional[dict[str, Any]] = None
-        self.options: Optional[Sequence[str]] = None
+        self.id_token_claims: dict[str, Any] | None = None
+        self.options: Sequence[str] | None = None
 
     def get_authorization_url(self, *options: str) -> str:
         """Return an authorization URL for this provider."""
@@ -331,7 +331,7 @@ class OIDCProvider(Provider):
         url_token: str,
         url_userinfo: str,
         url_jwks: str,
-        scope: Union[str, Sequence[str]],
+        scope: str | Sequence[str],
         restrict: Sequence[str] = ("email-verified",),
         **kwargs,
     ):

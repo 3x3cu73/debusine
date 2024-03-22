@@ -11,7 +11,7 @@
 import shlex
 import subprocess
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
@@ -33,8 +33,8 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         """Initialize MmDebstrap."""
         super().__init__(task_data)
 
-        self._host_sources_file: Optional[Path] = None
-        self._chroot_sources_file: Optional[Path] = None
+        self._host_sources_file: Path | None = None
+        self._chroot_sources_file: Path | None = None
 
         # keyrings that will be uploaded into the chroot
         self._upload_keyrings: list[Path] = []
@@ -43,7 +43,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         self._keyrings: list[Path] = []
 
         # customization_script file
-        self._customization_script: Optional[Path] = None
+        self._customization_script: Path | None = None
 
     @classmethod
     def analyze_worker(cls):

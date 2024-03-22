@@ -10,7 +10,7 @@
 """Unit tests for the Executor basic interface."""
 from pathlib import Path, PurePath
 from subprocess import CalledProcessError, CompletedProcess, PIPE
-from typing import Any, AnyStr, Literal, Union
+from typing import Any, AnyStr, Literal
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
@@ -58,7 +58,7 @@ class TestInstance(InstanceInterface):
     def do_run(
         self,
         args: list[str],
-        text: Union[Literal[True], Literal[False], None] = None,
+        text: Literal[True] | Literal[False] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:

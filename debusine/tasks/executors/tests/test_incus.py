@@ -15,7 +15,7 @@ from pathlib import Path
 from shutil import rmtree
 from subprocess import CalledProcessError, CompletedProcess, DEVNULL, PIPE
 from tempfile import NamedTemporaryFile, mkdtemp
-from typing import Optional, cast
+from typing import cast
 from unittest import TestCase
 from unittest.mock import ANY, MagicMock, call, create_autospec, patch
 
@@ -73,7 +73,7 @@ class IncusImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
 
     def create_tar(
         self,
-        path: Optional[Path] = None,
+        path: Path | None = None,
         dirs: tuple[str, ...] = ("./", "./sbin"),
         files: tuple[str, ...] = ("./test-file", "./sbin/init"),
         special_files: bool = False,

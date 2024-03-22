@@ -17,7 +17,7 @@ from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Any, Optional, Union, cast
+from typing import Any, cast
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -150,7 +150,7 @@ class WorkRequestMixin:
         """Ensure the json data corresponds to the supplied work request."""
         assert isinstance(response, JSONResponseProtocol)
 
-        def _timestamp(ts: Optional[datetime]) -> Optional[str]:
+        def _timestamp(ts: datetime | None) -> str | None:
             if ts is None:
                 return None
             return date_time_to_isoformat_rest_framework(ts)
@@ -185,20 +185,20 @@ class WorkRequestMixin:
         response: HttpResponse,
         work_requests: list[WorkRequest],
         start: int = 0,
-        page_size: Optional[int] = None,
+        page_size: int | None = None,
     ):
         """Ensure the json data corresponds to this list of work requests."""
         assert isinstance(response, JSONResponseProtocol)
 
-        def _timestamp(ts: Optional[datetime]) -> Optional[str]:
+        def _timestamp(ts: datetime | None) -> str | None:
             if ts is None:
                 return None
             return date_time_to_isoformat_rest_framework(ts)
 
         def _encode_cursor(
-            *, reverse: bool = False, position: Optional[str] = None
+            *, reverse: bool = False, position: str | None = None
         ) -> str:
-            tokens: dict[str, Union[int, str]] = {}
+            tokens: dict[str, int | str] = {}
             if reverse:
                 tokens['r'] = 1
             if position is not None:  # pragma: no cover
@@ -516,7 +516,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def verify_post_success(self, *, workspace_name: Optional[str]):
+    def verify_post_success(self, *, workspace_name: str | None):
         """Client POST a WorkRequest and verifies it gets created."""
 
         def mark_running():
@@ -900,7 +900,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         *,
         token_key: str,
         data: dict[str, Any],
-        hostname: Optional[str] = None,
+        hostname: str | None = None,
     ) -> HttpResponseBase:
         """
         Call self.client.post() to api-artifact-create.
@@ -1621,13 +1621,13 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
 
     def put_file(
         self,
-        range_start: Optional[int] = None,
-        range_end: Optional[int] = None,
-        extra_put_params: Optional[dict[str, str]] = None,
+        range_start: int | None = None,
+        range_end: int | None = None,
+        extra_put_params: dict[str, str] | None = None,
         *,
-        path_in_artifact: Optional[str] = None,
-        artifact_id: Optional[int] = None,
-        forced_data: Optional[bytes] = None,
+        path_in_artifact: str | None = None,
+        artifact_id: int | None = None,
+        forced_data: bytes | None = None,
         include_data=True,
     ):
         """
@@ -2293,9 +2293,9 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
     def request_relations(
         method,
         *,
-        artifact_id: Optional[int],
-        target_artifact_id: Optional[int],
-        body: Optional[dict[str, Any]] = None,
+        artifact_id: int | None,
+        target_artifact_id: int | None,
+        body: dict[str, Any] | None = None,
     ):
         """
         Call method with reverse("api:artifact-relation-list").
@@ -2333,8 +2333,8 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
     def get_relations(
         self,
         *,
-        artifact_id: Optional[int] = None,
-        target_artifact_id: Optional[int] = None,
+        artifact_id: int | None = None,
+        target_artifact_id: int | None = None,
     ):
         """
         Make an HTTP GET request to api:artifact-relation-list URL.

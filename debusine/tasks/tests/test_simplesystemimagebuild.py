@@ -11,7 +11,7 @@
 import importlib.resources
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from unittest import TestCase
 from unittest.mock import call, patch
 
@@ -83,7 +83,7 @@ class SimpleSystemImageBuildTests(
 
     def findActionByDescription(
         self, description: str, recipe: dict[str, Any]
-    ) -> Optional[dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Find an action with description in recipe. Return it."""
         for action in recipe["actions"]:
             if action.get("description") == description:

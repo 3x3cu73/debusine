@@ -10,7 +10,7 @@
 """View for Lintian work request."""
 import json
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from django.urls import reverse
 
@@ -158,7 +158,7 @@ class LintianView(WorkRequestPlugin):
         return analyses
 
     @staticmethod
-    def _find_lintian_txt_url_path(artifacts) -> Optional[str]:
+    def _find_lintian_txt_url_path(artifacts) -> str | None:
         """
         Return the URL path for the lintian.txt file.
 

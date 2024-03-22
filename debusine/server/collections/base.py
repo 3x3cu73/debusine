@@ -9,7 +9,7 @@
 
 """Interface for collections."""
 from abc import ABC, abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 from debusine.db.models import (
     Artifact,
@@ -112,7 +112,7 @@ class CollectionManagerInterface(ABC):
         self,
         artifact: Artifact,
         *,
-        user: Optional[User] = None,
+        user: User | None = None,
     ):
         """
         Remove the artifact from the managed collection.
@@ -131,7 +131,7 @@ class CollectionManagerInterface(ABC):
         self,
         collection: Collection,
         *,
-        user: Optional[User],
+        user: User | None,
     ):
         """
         Remove the collection from the managed collection.
@@ -166,7 +166,7 @@ class CollectionManagerInterface(ABC):
         self,
         artifact: Artifact,  # noqa: U100
         *,
-        user: Optional[User] = None,  # noqa: U100
+        user: User | None = None,  # noqa: U100
     ):  # pragma: no cover
         """
         Remove the artifact from the managed collection.
@@ -203,7 +203,7 @@ class CollectionManagerInterface(ABC):
         self,
         collection: Collection,  # noqa: U100
         *,
-        user: Optional[User] = None,  # noqa: U100
+        user: User | None = None,  # noqa: U100
     ):
         """
         Remove the collection from the managed collection.
@@ -218,7 +218,7 @@ class CollectionManagerInterface(ABC):
         )
 
     @abstractmethod
-    def lookup(self, query: str) -> Optional[CollectionItem]:
+    def lookup(self, query: str) -> CollectionItem | None:
         """
         Return one CollectionItem.
 

@@ -12,7 +12,7 @@
 
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 import django.contrib.sessions.backends.base
 from django.contrib import auth
@@ -86,7 +86,7 @@ class TestAuthentication(TestCase):
         self,
         user=None,
         issuer: str = "salsa",
-        claims: Optional[dict[str, Any]] = None,
+        claims: dict[str, Any] | None = None,
     ):
         """Create a test identity."""
         subject = f"{issuer}@debian.org"

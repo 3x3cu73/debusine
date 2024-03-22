@@ -9,7 +9,6 @@
 
 """Unit tests for Autopkgtest work request plugin."""
 
-from typing import Optional
 
 from django.template.loader import get_template
 from django.test import TestCase
@@ -29,7 +28,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         environment_artifact: Artifact,
         source_artifact: Artifact,
         binary_artifacts: list[Artifact],
-        context_artifacts: Optional[list[Artifact]] = None,
+        context_artifacts: list[Artifact] | None = None,
     ) -> WorkRequest:
         """Create an autopkgtest work request for some artifacts."""
         task_data_input = {

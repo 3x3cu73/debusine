@@ -11,7 +11,6 @@
 import asyncio
 import itertools
 import logging
-from typing import Optional
 
 from aiohttp.test_utils import unittest_run_loop
 
@@ -51,7 +50,7 @@ class TestDebusineAsyncHttpClient(
         await self.debusine_async_http_client.close()
 
     def build_basic_config(
-        self, overwrite_url: Optional[str] = None
+        self, overwrite_url: str | None = None
     ) -> ConfigHandler:
         """Build a basic configuration with log-file = /dev/null."""
         url = overwrite_url or self.debusine_url
@@ -98,7 +97,7 @@ class TestDebusineAsyncHttpClient(
 
     async def make_http_request(
         self, method: str, path: str
-    ) -> Optional[dict[str, str]]:
+    ) -> dict[str, str] | None:
         """
         Make HTTP request, return data sent (or None if no data was sent).
 

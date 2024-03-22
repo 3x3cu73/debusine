@@ -11,7 +11,7 @@
 import itertools
 import textwrap
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -81,9 +81,9 @@ class SbuildTaskTests(
 
     def configure_task(
         self,
-        task_data: Optional[dict[str, Any]] = None,
-        override: Optional[dict[str, Any]] = None,
-        remove: Optional[list[str]] = None,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
     ):
         """Perform further setup."""
         if hasattr(self, "task"):

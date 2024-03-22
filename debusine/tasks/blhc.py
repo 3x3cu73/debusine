@@ -10,7 +10,7 @@
 """Task to use blhc in debusine."""
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
@@ -37,7 +37,7 @@ class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
         super().__init__(task_data)
 
         # list of build logs to be checked
-        self._blhc_target: Optional[Path] = None
+        self._blhc_target: Path | None = None
 
         self._known_flags = [
             "--all",
@@ -139,7 +139,7 @@ class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
             )
 
     def task_succeeded(
-        self, returncode: Optional[int], execute_directory: Path  # noqa: U100
+        self, returncode: int | None, execute_directory: Path  # noqa: U100
     ) -> bool:
         """
         Evaluate task output and return success.

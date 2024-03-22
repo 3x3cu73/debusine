@@ -10,7 +10,7 @@
 """Tests for generic notifications."""
 
 import logging
-from typing import Any, Optional
+from typing import Any
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -119,9 +119,9 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
         status: WorkRequest.Results,
         expected_subject: str,
         *,
-        expected_to: Optional[list[str]] = None,
-        notification_data: Optional[NotificationDataEmail] = None,
-        expected_cc: Optional[list[str]] = None,
+        expected_to: list[str] | None = None,
+        notification_data: NotificationDataEmail | None = None,
+        expected_cc: list[str] | None = None,
     ):
         """Assert WorkRequest completed in failure or error."""
         notification_channel_name = "deblts-email"

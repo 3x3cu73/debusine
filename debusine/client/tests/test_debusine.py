@@ -20,8 +20,9 @@ import stat
 import tarfile
 import textwrap
 import urllib
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
@@ -109,9 +110,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
         self.assert_token_key_included_in_all_requests('token')
 
-    def verify_work_request_create_success(
-        self, workspace: Optional[str] = None
-    ):
+    def verify_work_request_create_success(self, workspace: str | None = None):
         """
         Verify Debusine.work_request_create().
 
@@ -711,9 +710,7 @@ class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.logger = mock.create_autospec(spec=logging.Logger)
         self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
-    def on_complete_url(
-        self, *, params: Optional[dict[str, str]] = None
-    ) -> str:
+    def on_complete_url(self, *, params: dict[str, str] | None = None) -> str:
         """Return the WebSocket on-completed-url."""
         url = self.api_url + "/ws/1.0/work-request/on-completed/"
         url = url.replace("http", "ws", 1)

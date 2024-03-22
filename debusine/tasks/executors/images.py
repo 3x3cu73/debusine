@@ -13,7 +13,6 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
-from typing import Optional
 
 from fasteners import InterProcessLock  # type: ignore
 
@@ -37,7 +36,7 @@ class ImageCache:
 
     image_cache_path: Path = Path.home() / "system-images"
     image_category: str
-    backend: Optional[str] = None
+    backend: str | None = None
 
     def __init__(self, debusine_api: Debusine, image_category: str):
         """
@@ -54,7 +53,7 @@ class ImageCache:
         return self.image_cache_path / str(artifact_id)
 
     def cache_artifact_image_path(
-        self, artifact_id: int, filename: str, backend: Optional[str] = None
+        self, artifact_id: int, filename: str, backend: str | None = None
     ) -> Path:
         """Return the path to the cached image for filename, for backend."""
         cache_path = self.cache_artifact_path(artifact_id)

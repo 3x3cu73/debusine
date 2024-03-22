@@ -18,11 +18,12 @@ import re
 import shutil
 import signal
 import sys
+from collections.abc import Callable
 from datetime import datetime
 from functools import partial
 from itertools import islice
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 
 from dateutil.parser import isoparse
 
@@ -461,7 +462,7 @@ class Cli:
         return result
 
     @classmethod
-    def _parse_yaml_data(cls, data_yaml: Optional[str]) -> dict[str, Any]:
+    def _parse_yaml_data(cls, data_yaml: str | None) -> dict[str, Any]:
         if data_yaml is not None:
             if data_yaml.strip() == "":
                 cls._fail("Error: data must be a dictionary. It is empty")
@@ -489,8 +490,8 @@ class Cli:
         artifact_type: str,
         workspace: str,
         upload_paths: list[str],
-        upload_base_directory: Optional[str],
-        expire_at: Optional[datetime],
+        upload_base_directory: str | None,
+        expire_at: datetime | None,
         data_yaml,
     ):
         data = self._parse_yaml_data(data_yaml)
@@ -636,7 +637,7 @@ class Cli:
         debusine: Debusine,
         workspace: str,
         upload: str,
-        expire_at: Optional[datetime],
+        expire_at: datetime | None,
     ):
         result: dict[str, Any] = {}
         uploaded = []
@@ -735,7 +736,7 @@ class Cli:
         debusine: Debusine,
         *,
         workspaces: list[str],
-        last_completed_at: Optional[Path],
+        last_completed_at: Path | None,
         command: str,
     ):
         if shutil.which(command) is None:

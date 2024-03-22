@@ -63,7 +63,7 @@ class TokenManager(models.Manager["Token"]):
     """Manager for Token model."""
 
     def get_tokens(
-        self, username: Optional[str] = None, key: Optional[str] = None
+        self, username: str | None = None, key: str | None = None
     ) -> QuerySet["Token"]:
         """
         Return all the tokens filtered by a specific owner and/or token.
@@ -349,7 +349,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
 
     def pending(
-        self, exclude_assigned: bool = False, worker: Optional[Worker] = None
+        self, exclude_assigned: bool = False, worker: Worker | None = None
     ) -> QuerySet["WorkRequest"]:
         """
         Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status.
@@ -376,9 +376,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         return qs
 
-    def running(
-        self, worker: Optional[Worker] = None
-    ) -> QuerySet["WorkRequest"]:
+    def running(self, worker: Worker | None = None) -> QuerySet["WorkRequest"]:
         """Return a QuerySet of tasks in running status."""
         qs = WorkRequest.objects.filter(status=WorkRequest.Statuses.RUNNING)
 
@@ -594,14 +592,14 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def assign_worker(self, worker: Optional[Worker]) -> None:
+    def assign_worker(self, worker: Worker | None) -> None:
         """Assign worker and save it."""
         self.worker = worker
         self.save()
         notifications.notify_work_request_assigned(self)
 
     @property
-    def duration(self) -> Optional[float]:
+    def duration(self) -> float | None:
         """Return duration in seconds between started_at and completed_at."""
         if self.started_at and self.completed_at:
             return (self.completed_at - self.started_at).total_seconds()
@@ -828,7 +826,7 @@ class ArtifactManager(models.Manager["Artifact"]):
         local_artifact: LocalArtifact[Any],
         workspace: Workspace,
         *,
-        created_by_work_request: Optional[WorkRequest] = None,
+        created_by_work_request: WorkRequest | None = None,
     ) -> "Artifact":
         """Return a new Artifact based on a :class:`LocalArtifact`."""
         file_store = workspace.default_file_store.get_backend_object()
@@ -950,7 +948,7 @@ class Artifact(models.Model):
         return expiration_delay
 
     @property
-    def expire_at(self) -> Optional[datetime]:
+    def expire_at(self) -> datetime | None:
         """Return computed expiration date."""
         delay = self.effective_expiration_delay()
         if delay == timedelta(0):

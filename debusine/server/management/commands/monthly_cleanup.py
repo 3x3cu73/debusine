@@ -9,9 +9,9 @@
 
 """debusine-admin for the monthly_cleanup."""
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable, Optional, Union
 
 from django.utils import timezone
 
@@ -227,11 +227,11 @@ class Command(DebusineBaseCommand):
 
     @staticmethod
     def _list_directory(
-        directory: Union[Path, str],
+        directory: Path | str,
         *,
         files_only: bool = False,
         directories_only: bool = False,
-        filters: Optional[list[Callable[[Path], bool]]] = None,
+        filters: list[Callable[[Path], bool]] | None = None,
     ) -> set[Path]:
         if files_only and directories_only:
             raise ValueError(

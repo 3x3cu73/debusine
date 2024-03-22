@@ -19,7 +19,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
-from typing import Any, ClassVar, Generic, Optional, TypeVar, Union
+from typing import Any, ClassVar, Generic, TypeVar
 
 from debian import deb822, debfile
 
@@ -127,8 +127,8 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         self,
         file: Path,
         *,
-        artifact_base_dir: Optional[Path] = None,
-        override_name: Optional[str] = None,
+        artifact_base_dir: Path | None = None,
+        override_name: str | None = None,
     ):
         """
         Add a local file in the artifact.
@@ -194,9 +194,9 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     def serialize_for_create_artifact(
         self,
         *,
-        workspace: Optional[str],
-        work_request: Optional[int] = None,
-        expire_at: Optional[datetime] = None,
+        workspace: str | None,
+        work_request: int | None = None,
+        expire_at: datetime | None = None,
     ) -> dict[str, Any]:
         """Return dictionary to be used by the API to create an artifact."""
         files: FilesRequestType = FilesRequestType({})
@@ -368,7 +368,7 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         cls,
         *,
         changes_file: Path,
-        exclude_files: Union[frozenset[Path], set[Path]] = frozenset(),
+        exclude_files: frozenset[Path] | set[Path] = frozenset(),
     ) -> "Upload":
         """
         Return a Upload. Add the changes_files and files listed in it.

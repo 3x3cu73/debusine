@@ -22,10 +22,8 @@ from configparser import ConfigParser
 from pathlib import Path
 from typing import (
     Any,
-    Optional,
     Protocol,
     TYPE_CHECKING,
-    Union,
     cast,
     runtime_checkable,
 )
@@ -137,10 +135,10 @@ class _BaseTestHelpersMixin:
     def create_temporary_file(
         self,
         *,
-        prefix: Optional[str] = None,
-        suffix: Optional[str] = None,
-        contents: Optional[bytes] = None,
-        directory: Optional[Union[Path, str]] = None,
+        prefix: str | None = None,
+        suffix: str | None = None,
+        contents: bytes | None = None,
+        directory: Path | str | None = None,
     ) -> Path:
         """
         Create a temporary file and schedules the deletion via self.addCleanup.
@@ -174,7 +172,7 @@ class _BaseTestHelpersMixin:
         return file_path
 
     def create_temporary_directory(
-        self, *, directory: Optional[Union[Path, str]] = None
+        self, *, directory: Path | str | None = None
     ) -> Path:
         """
         Create and return a temporary directory. Schedules deletion.
@@ -253,7 +251,7 @@ class _BaseTestHelpersMixin:
         self,
         response: "ProblemResponse",
         title: str,
-        detail_pattern: Optional[str] = None,
+        detail_pattern: str | None = None,
         status_code: int = requests.codes.bad_request,
     ):
         """
@@ -363,9 +361,9 @@ class _BaseTestHelpersMixin:
         self,
         path: Path,
         *,
-        source_name: Optional[str] = None,
-        source_version: Optional[str] = None,
-        control_file_names: Optional[list[str]] = None,
+        source_name: str | None = None,
+        source_version: str | None = None,
+        control_file_names: list[str] | None = None,
     ) -> dict[str, Any]:
         build_directory = self.create_temporary_directory()
         (build_directory / "DEBIAN").mkdir()

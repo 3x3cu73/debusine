@@ -11,7 +11,7 @@
 
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 
 try:
     import pydantic.v1 as pydantic
@@ -103,7 +103,7 @@ def create_work_request_response(**kwargs) -> WorkRequestResponse:
 
 
 def create_listing_response(
-    *args: StrictBaseModel, next_url: Optional[str] = None
+    *args: StrictBaseModel, next_url: str | None = None
 ) -> PaginatedResponse:
     """Return a single page of PaginatedResponse, containing args."""
     return PaginatedResponse(

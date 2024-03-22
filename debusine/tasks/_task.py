@@ -38,7 +38,6 @@ from typing import (
     ClassVar,
     Generic,
     IO,
-    Optional,
     TYPE_CHECKING,
     TextIO,
     TypeVar,
@@ -70,7 +69,7 @@ class TaskConfigError(Exception):
     """Exception raised when there is an issue with a task configuration."""
 
     def __init__(
-        self, message: str, original_exception: Optional[Exception] = None
+        self, message: str, original_exception: Exception | None = None
     ):
         """
         Initialize the TaskConfigError.
@@ -125,7 +124,7 @@ class BaseTask(Generic[TD]):
     #: Must be overridden by child classes to document the current version of
     #: the task's code. A task will only be scheduled on a worker if its task
     #: version is the same as the one running on the scheduler.
-    TASK_VERSION: Optional[int] = None
+    TASK_VERSION: int | None = None
 
     # If True, this task must be executed on an internal worker with
     # database access; if False, it must be executed on an external worker.
@@ -191,22 +190,22 @@ class BaseTask(Generic[TD]):
         # stopped if it is already running
         self._aborted = False
 
-        self.work_request: Optional[int] = None
+        self.work_request: int | None = None
 
         # Workspace is used when uploading artifacts.
         # If it's None: the artifacts are created in the default workspace.
         # When the worker instantiates the task it should set self.workspace
         # (see issue #186).
-        self.workspace: Optional[str] = None
+        self.workspace: str | None = None
 
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
         self._source_artifacts_ids: list[int] = []
 
-        self._debug_log_files_directory: Optional[
+        self._debug_log_files_directory: None | (
             tempfile.TemporaryDirectory[str]
-        ] = None
+        ) = None
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -474,10 +473,10 @@ class BaseExternalTask(BaseTask[TD], Generic[TD]):
         """Initialize the task."""
         super().__init__(task_data)
 
-        self.debusine: Optional[Debusine] = None
+        self.debusine: Debusine | None = None
 
-        self.executor: Optional[ExecutorInterface] = None
-        self.executor_instance: Optional[InstanceInterface] = None
+        self.executor: ExecutorInterface | None = None
+        self.executor_instance: InstanceInterface | None = None
 
     def configure_server_access(self, debusine: Debusine):
         """Set the object to access the server."""
@@ -598,7 +597,7 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
     # If CAPTURE_OUTPUT_FILENAME is not None: self._execute() create a file
     # in the cwd of the command to save the stdout. The file is available
     # in the self.upload_artifacts().
-    CAPTURE_OUTPUT_FILENAME: Optional[str] = None
+    CAPTURE_OUTPUT_FILENAME: str | None = None
 
     CMD_LOG_SEPARATOR = "--------------------"
     CMD_LOG_FILENAME = "cmd-output.log"
@@ -709,7 +708,7 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
 
     def task_succeeded(
         self,  # noqa: U100
-        returncode: Optional[int],  # noqa: U100
+        returncode: int | None,  # noqa: U100
         execute_directory: Path,  # noqa: U100
     ) -> bool:
         """
@@ -803,8 +802,8 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
         working_directory: Path,
         *,
         run_as_root: bool = False,
-        capture_stdout_filename: Optional[str] = None,
-    ) -> Optional[int]:
+        capture_stdout_filename: str | None = None,
+    ) -> int | None:
         """
         Run cmd in working_directory. Create self.CMD_OUTPUT_FILE log file.
 
@@ -872,7 +871,7 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
         run_as_root: bool,
         cmd_log: BinaryIO,
         out_file: BinaryIO,
-    ) -> Optional[int]:
+    ) -> int | None:
         """
         Execute cmd.
 

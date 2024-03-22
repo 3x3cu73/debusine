@@ -14,7 +14,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Generic, Optional, Protocol, TypeVar, cast
+from typing import Any, Generic, Protocol, TypeVar, cast
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -66,9 +66,9 @@ class TaskHelperMixin(Generic[TaskClass]):
 
     def configure_task(
         self: TaskTestProtocol[TaskClass],
-        task_data: Optional[dict[str, Any]] = None,
-        override: Optional[dict[str, Any]] = None,
-        remove: Optional[list[str]] = None,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
     ):
         """
         Run self.task.configure(task_data) with different inputs.
@@ -208,7 +208,7 @@ class ExternalTaskHelperMixin(
             workspace="Testing",
             category="debian:system-tarball",
             created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),
             data={
                 "architecture": "amd64",
@@ -247,7 +247,7 @@ class ExternalTaskHelperMixin(
             workspace="Testing",
             category="debian:system-image",
             created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),
             data={
                 "architecture": "amd64",
@@ -290,7 +290,7 @@ class ExternalTaskHelperMixin(
             workspace="Testing",
             category="debian:source-package",
             created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),
             data={
                 "name": "foo",
@@ -328,7 +328,7 @@ class ExternalTaskHelperMixin(
             workspace="Testing",
             category="debian:binary-package",
             created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),
             data={
                 "srcpkg_name": "foo",

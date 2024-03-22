@@ -16,7 +16,7 @@ import logging
 import signal
 import socket
 import threading
-from typing import Any, Optional
+from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -57,7 +57,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
     async def setUpAsync(self) -> None:
         """Initialize TestWorker."""
         await super().setUpAsync()
-        self.worker: Optional[Worker] = None
+        self.worker: Worker | None = None
 
         self.api_url = str(self.server.make_url('')) + "/api"
 

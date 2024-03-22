@@ -19,10 +19,11 @@ import os
 import signal
 import stat
 import textwrap
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from itertools import count
 from pathlib import Path
-from typing import Any, Callable, Literal, Optional, Union
+from typing import Any, Literal
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -108,8 +109,8 @@ class BaseCliTests(TestHelpersMixin, TestCase):
     def capture_output(
         self,
         func: Callable[..., Any],
-        args: Optional[list[Any]] = None,
-        assert_system_exit_code: Optional[int] = None,
+        args: list[Any] | None = None,
+        assert_system_exit_code: int | None = None,
     ) -> tuple[str, str]:
         """
         Execute func() and return stderr and stdout output.
@@ -435,7 +436,7 @@ class CliCreateArtifactTests(BaseCliTests):
         expected_files_to_upload_count: int,
         stdout: str,
         stderr: str,
-        expected_expire_at: Optional[datetime] = None,
+        expected_expire_at: datetime | None = None,
         data_from_stdin: bool = False,
     ) -> LocalArtifact[Any]:
         """
@@ -487,16 +488,16 @@ class CliCreateArtifactTests(BaseCliTests):
         self,
         category: str,
         *,
-        workspace: Optional[str] = None,
-        files_to_upload: Optional[list[str]] = None,
-        upload_base_directory: Optional[Path] = None,
-        expire_at: Optional[datetime] = None,
-        data: Optional[bytes] = None,
-        data_file: Optional[Union[Path, Literal["-"]]] = None,
-        stdin: Optional[dict[str, Any]] = None,
+        workspace: str | None = None,
+        files_to_upload: list[str] | None = None,
+        upload_base_directory: Path | None = None,
+        expire_at: datetime | None = None,
+        data: bytes | None = None,
+        data_file: Path | Literal["-"] | None = None,
+        stdin: dict[str, Any] | None = None,
         create_artifact_return_value=None,
         create_artifact_side_effect=None,
-        assert_system_exit_code: Optional[int] = None,
+        assert_system_exit_code: int | None = None,
     ) -> tuple[str, str, MagicMock]:
         """
         Call CLI create-artifact with the correct parameters.
@@ -576,8 +577,8 @@ class CliCreateArtifactTests(BaseCliTests):
     def assert_create_artifact_success(
         self,
         files_to_upload: list[Path],
-        upload_base_directory: Optional[Path] = None,
-        expire_at: Optional[datetime] = None,
+        upload_base_directory: Path | None = None,
+        expire_at: datetime | None = None,
     ):
         """
         Cli parse the command line and calls Debusine.create_artifact.
@@ -886,7 +887,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
     Remote sources are tested through the DGet test suite, so not repeated here.
     """
 
-    def create_dsc(self, directory: Optional[Path] = None) -> list[Path]:
+    def create_dsc(self, directory: Path | None = None) -> list[Path]:
         """
         Create a simple Debian source package in a temporary directory.
 
@@ -948,8 +949,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
             self,
             local_artifact,  # noqa: U100
             *,
-            workspace: Optional[str],  # noqa: U100
-            expire_at: Optional[datetime],  # noqa: U100
+            workspace: str | None,  # noqa: U100
+            expire_at: datetime | None,  # noqa: U100
         ) -> RemoteArtifact:
             if workspace is None:  # pragma: no cover
                 workspace = "System"
@@ -977,9 +978,9 @@ class CliImportDebianArtifactTests(BaseCliTests):
         expected_files: int,
         stdout: str,
         stderr: str,
-        extended_artifacts: Optional[list[str]] = None,
-        related_artifacts: Optional[list[str]] = None,
-        expected_expire_at: Optional[datetime] = None,
+        extended_artifacts: list[str] | None = None,
+        related_artifacts: list[str] | None = None,
+        expected_expire_at: datetime | None = None,
     ) -> list[LocalArtifact[Any]]:
         """
         Assert that mocked_upload_artifact uploaded expected_artifacts only.
@@ -1047,13 +1048,13 @@ class CliImportDebianArtifactTests(BaseCliTests):
     def import_debian_artifact(
         self,
         *,
-        workspace: Optional[str] = None,
-        upload: Optional[str] = None,
-        expire_at: Optional[datetime] = None,
-        upload_artifact_side_effect: Union[
-            BaseException, type[BaseException], None
-        ] = None,
-        assert_system_exit_code: Optional[int] = None,
+        workspace: str | None = None,
+        upload: str | None = None,
+        expire_at: datetime | None = None,
+        upload_artifact_side_effect: (
+            BaseException | type[BaseException] | None
+        ) = None,
+        assert_system_exit_code: int | None = None,
     ) -> tuple[str, str, MagicMock]:
         """
         Call CLI import-debian-artifact with the correct parameters.
@@ -1102,7 +1103,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         dsc: Path,
         files: list[Path],
         workspace: str = "test",
-        expire_at: Optional[datetime] = None,
+        expire_at: datetime | None = None,
     ):
         """
         Call import-debian-artifact to import a source package.
@@ -1550,7 +1551,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
     def verify_create_work_request_scenario(
         self,
         cli_args: list[str],
-        workspace: Optional[str] = None,
+        workspace: str | None = None,
         use_stdin: bool = False,
     ):
         """
@@ -1945,9 +1946,9 @@ class CliOnWorkRequestTests(BaseCliTests):
     def debusine_on_work_request_completed_is_called(
         self,
         *,
-        workspaces: Optional[list[str]] = None,
-        last_completed_at: Optional[Path] = None,
-        silent: Optional[bool] = False,
+        workspaces: list[str] | None = None,
+        last_completed_at: Path | None = None,
+        silent: bool | None = False,
     ):
         """Cli call debusine.on_work_request_completed."""
         command = self.create_temporary_file()

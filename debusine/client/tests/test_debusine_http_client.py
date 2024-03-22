@@ -12,7 +12,7 @@
 import json
 from collections import deque
 from itertools import count
-from typing import Any, Optional
+from typing import Any
 from unittest import TestCase, mock
 
 import requests
@@ -29,7 +29,7 @@ class TestResponse(StrictBaseModel):
     """A dummy model for test cases."""
 
     id: int
-    page: Optional[int] = None
+    page: int | None = None
 
 
 class DebusineHttpClientTests(TestHelpersMixin, TestCase):

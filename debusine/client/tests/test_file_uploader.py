@@ -383,7 +383,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             uploaded_size=2, status_code_upload=requests.codes.conflict
         )
 
-        error_msg = r"Error uploading .* to %s \(%s retries\)" % (
+        error_msg = r"Error uploading .* to {} \({} retries\)".format(
             self.url,
             self.file_uploader._MAX_FILE_UPLOAD_RETRIES,
         )

@@ -12,7 +12,7 @@ import importlib.resources
 import os
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import yaml
 
@@ -96,7 +96,7 @@ class SimpleSystemImageBuild(SystemImageBuild):
         """Initialize SimpleSystemImageBuild."""
         super().__init__(task_data)
 
-        self._debos_recipe: Optional[Path] = None
+        self._debos_recipe: Path | None = None
         if self.data.disk_image.format == DiskImageFormat.QCOW2:
             self.filename = f"{self.data.disk_image.filename}.qcow2"
         else:

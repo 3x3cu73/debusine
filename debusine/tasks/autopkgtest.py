@@ -12,7 +12,7 @@ import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Any, Optional, TypeAlias
+from typing import Any, TypeAlias
 
 try:
     import pydantic.v1 as pydantic
@@ -54,12 +54,12 @@ class Autopkgtest(
         """Initialize object."""
         super().__init__(task_data)
 
-        self._source_package_name: Optional[str] = None
-        self._source_package_version: Optional[str] = None
-        self._source_package_url: Optional[str] = None
-        self._source_package_path: Optional[str] = None
+        self._source_package_name: str | None = None
+        self._source_package_version: str | None = None
+        self._source_package_url: str | None = None
+        self._source_package_path: str | None = None
 
-        self._parsed: Optional[ParsedSummaryFile] = None
+        self._parsed: ParsedSummaryFile | None = None
         self._autopkgtest_targets: list[Path] = []
 
     @classmethod
@@ -267,7 +267,7 @@ class Autopkgtest(
         return True
 
     def task_succeeded(
-        self, returncode: Optional[int], execute_directory: Path  # noqa: U100
+        self, returncode: int | None, execute_directory: Path  # noqa: U100
     ) -> bool:
         """
         Parse the summary file and return success.

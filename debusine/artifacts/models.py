@@ -10,7 +10,7 @@
 """Models used for artifact data."""
 
 import enum
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 try:
     import pydantic.v1 as pydantic
@@ -154,7 +154,7 @@ class DebianSystemTarball(ArtifactData):
     vendor: str
     codename: str
     mirror: pydantic.AnyUrl
-    variant: Optional[str]
+    variant: str | None
     pkglist: dict[str, str]
     architecture: str
     with_dev: bool
@@ -212,7 +212,7 @@ class DebianAutopkgtestResult(ArtifactData):
     """A single result for an autopkgtest test."""
 
     status: DebianAutopkgtestResultStatus
-    details: Optional[str] = None
+    details: str | None = None
 
 
 class DebianAutopkgtestSource(ArtifactData):

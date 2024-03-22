@@ -9,7 +9,8 @@
 
 """Mapping database models to REST Api support."""
 
-from typing import Any, Callable, Never
+from collections.abc import Callable
+from typing import Any, Never
 
 from django.urls import reverse
 
