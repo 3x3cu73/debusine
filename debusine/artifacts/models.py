@@ -170,8 +170,7 @@ class DebianSystemImage(DebianSystemTarball):
     boot_mechanism: Literal["efi", "bios"]
 
 
-# Convert to StrEnum on python 3.11+
-class DebianLintianSeverity(str, enum.Enum):
+class DebianLintianSeverity(enum.StrEnum):
     """Possible values for lintian tag severities."""
 
     ERROR = "error"
@@ -181,10 +180,6 @@ class DebianLintianSeverity(str, enum.Enum):
     EXPERIMENTAL = "experimental"
     OVERRIDDEN = "overridden"
     CLASSIFICATION = "classification"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class DebianLintianSummary(ArtifactData):
@@ -204,18 +199,13 @@ class DebianLintian(ArtifactData):
     summary: DebianLintianSummary
 
 
-# Convert to StrEnum on python 3.11+
-class DebianAutopkgtestResultStatus(str, enum.Enum):
+class DebianAutopkgtestResultStatus(enum.StrEnum):
     """Possible values for status."""
 
     PASS = "PASS"
     FAIL = "FAIL"
     FLAKY = "FLAKY"
     SKIP = "SKIP"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class DebianAutopkgtestResult(ArtifactData):

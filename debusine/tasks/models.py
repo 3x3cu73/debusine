@@ -10,7 +10,7 @@
 """Models used by debusine tasks."""
 
 from datetime import datetime
-from enum import Enum, auto
+from enum import Enum, StrEnum, auto
 from typing import Any, Optional, Union
 
 
@@ -22,17 +22,14 @@ except ImportError:
 import yaml
 
 
-# Convert enums to StrEnum on python 3.11+
-
-
-class WorkerType(str, Enum):
+class WorkerType(StrEnum):
     """The type of a Worker: external or Celery."""
 
     EXTERNAL = "external"
     CELERY = "celery"
 
 
-class BackendType(str, Enum):
+class BackendType(StrEnum):
     """Possible values for backend."""
 
     AUTO = "auto"
@@ -42,21 +39,13 @@ class BackendType(str, Enum):
     INCUS_VM = "incus-vm"
     QEMU = "qemu"
 
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
-
-class AutopkgtestNeedsInternet(str, Enum):
+class AutopkgtestNeedsInternet(StrEnum):
     """Possible values for needs_internet."""
 
     RUN = "run"
     TRY = "try"
     SKIP = "skip"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class LintianPackageType(Enum):
@@ -67,8 +56,7 @@ class LintianPackageType(Enum):
     BINARY_ANY = auto()
 
 
-# Convert to StrEnum on python 3.11+
-class LintianFailOnSeverity(str, Enum):
+class LintianFailOnSeverity(StrEnum):
     """Possible values for fail_on_severity."""
 
     ERROR = "error"
@@ -78,10 +66,6 @@ class LintianFailOnSeverity(str, Enum):
     EXPERIMENTAL = "experimental"
     OVERRIDDEN = "overridden"
     NONE = "none"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class BaseTaskDataModel(pydantic.BaseModel):
@@ -253,7 +237,7 @@ class BlhcOutput(BaseTaskDataModel):
     source_analysis: bool = True
 
 
-class BlhcFlags(str, Enum):
+class BlhcFlags(StrEnum):
     """Possible values for extra_flags."""
 
     ALL = "--all"
@@ -263,10 +247,6 @@ class BlhcFlags(str, Enum):
     DEBIAN = "--debian"
     LINE_NUMBERS = "--line-numbers"
     PIE = "--pie"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class BlhcData(BaseTaskDataWithExecutor):
@@ -278,7 +258,7 @@ class BlhcData(BaseTaskDataWithExecutor):
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
 
-class MmDebstrapVariant(str, Enum):
+class MmDebstrapVariant(StrEnum):
     """Possible values for variant."""
 
     BUILDD = "buildd"
@@ -293,20 +273,12 @@ class MmDebstrapVariant(str, Enum):
     REQUIRED = "required"
     STANDARD = "standard"
 
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
-
-class SystemBootstrapOptionsVariant(str, Enum):
+class SystemBootstrapOptionsVariant(StrEnum):
     """Possible values for system bootstrap variant."""
 
     BUILDD = "buildd"
     MINBASE = "minbase"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 # Currently needed by SimpleSystemImageBuild, workaround for
@@ -325,27 +297,19 @@ class SystemBootstrapOptions(BaseTaskDataModel):
     extra_packages: list[str] = pydantic.Field(default_factory=list)
 
 
-class SystemBootstrapRepositoryType(str, Enum):
+class SystemBootstrapRepositoryType(StrEnum):
     """Possible values for repository types."""
 
     DEB = "deb"
     DEB_SRC = "deb-src"
 
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
-
-class SystemBootstrapRepositoryCheckSignatureWith(str, Enum):
+class SystemBootstrapRepositoryCheckSignatureWith(StrEnum):
     """Possible values for check_signature_with."""
 
     SYSTEM = "system"
     EXTERNAL = "external"
     NO_CHECK = "no-check"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class SystemBootstrapRepositoryKeyring(BaseTaskDataModel):
@@ -422,15 +386,11 @@ class MmDebstrapData(BaseTaskData):
     customization_script: Optional[str] = None
 
 
-class DiskImageFormat(str, Enum):
+class DiskImageFormat(StrEnum):
     """Possible disk image formats."""
 
     RAW = "raw"
     QCOW2 = "qcow2"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class Partition(BaseTaskDataModel):
@@ -484,16 +444,12 @@ class SbuildInput(BaseTaskDataModel):
     extra_binary_artifact_ids: list[int] = pydantic.Field(default_factory=list)
 
 
-class SbuildBuildComponent(str, Enum):
+class SbuildBuildComponent(StrEnum):
     """Possible values for build_components."""
 
     ANY = "any"
     ALL = "all"
     SOURCE = "source"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class SbuildData(BaseTaskDataWithExecutor):
