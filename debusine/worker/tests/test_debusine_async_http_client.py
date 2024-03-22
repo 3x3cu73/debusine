@@ -34,12 +34,7 @@ class TestDebusineAsyncHttpClient(
         # but the "<some information> is serving" message can be discarded.
         logger = logging.getLogger(asyncio.log.logger.name)
 
-        # The lambda function runs only on bookworm (where the warning
-        # that is being ignored appears). "pragma: no cover" to have
-        # 100% coverage on bullseye
-        logger.addFilter(
-            lambda record: not record.msg.endswith("is serving")
-        )  # pragma: no cover
+        logger.addFilter(lambda record: not record.msg.endswith("is serving"))
 
         await super().setUpAsync()
         self.debusine_url = str(self.server.make_url(''))

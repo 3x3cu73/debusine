@@ -12,7 +12,7 @@ import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, TypeAlias
 
 try:
     import pydantic.v1 as pydantic
@@ -36,8 +36,7 @@ from debusine.tasks.models import AutopkgtestData
 
 log = logging.getLogger(__name__)
 
-# Use TypeAlias when not supporting Python 3.9 from bullseye
-ParsedSummaryFile = dict[str, DebianAutopkgtestResult]
+ParsedSummaryFile: TypeAlias = dict[str, DebianAutopkgtestResult]
 
 
 class Autopkgtest(
@@ -97,7 +96,7 @@ class Autopkgtest(
     @staticmethod
     def _parse_summary_file(
         summary_file: Path,
-    ) -> dict[str, DebianAutopkgtestResult]:
+    ) -> ParsedSummaryFile:
         """
         Parse autopkgtest summary file (from autopkgtest --summary).
 

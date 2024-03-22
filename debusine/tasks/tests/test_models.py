@@ -9,12 +9,7 @@
 
 """Unit tests for task models."""
 from datetime import datetime, timezone
-from unittest import SkipTest, TestCase
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
+from unittest import TestCase
 
 import debusine.tasks.models as task_models
 
@@ -92,14 +87,6 @@ class SystemBootstrapDataTests(TestCase):
 
     def test_repository_validation_duplicate_list_items(self):
         """Test SystemBootstrapRepository validation of duplicate list items."""
-        # This is separate from test_repository_validation in order to be
-        # skipped for bullseye. Enforcement of unique values in list was only
-        # introduced from pydantic 1.9.0, while bullseye has 1.7.4-1.
-        # This is a minor check that we have decided is not worth the effort to
-        # support in bullseye.
-        if pydantic.VERSION.startswith(("1.7.", "1.8.")):  # pragma: no cover
-            raise SkipTest("feature not present in bullseye")
-
         common_kwargs = {
             "mirror": "https://deb.debian.org/deb",
             "suite": "bookworm",
