@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
     dependencies = [
         (
             'db',
-            '0022_collectionitem_db_collectionitem_unique_debian_environment',
+            '0026_suite_collection',
         ),
     ]
 
