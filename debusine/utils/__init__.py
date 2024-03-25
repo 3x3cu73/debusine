@@ -15,7 +15,7 @@ import shutil
 from collections.abc import Sequence
 from itertools import chain
 from pathlib import Path
-from typing import Optional, Union, get_args
+from typing import get_args
 
 from debian import deb822
 
@@ -41,7 +41,7 @@ def _error_message_invalid_header(header_name, header_value):
 
 def parse_range_header(
     headers: CaseInsensitiveDict[str],
-) -> Optional[dict[str, int]]:
+) -> dict[str, int] | None:
     """Parse headers["Range"]. Return dictionary with information."""
     header_name = "Range"
     header_value = headers.get(header_name)
@@ -57,7 +57,7 @@ def parse_range_header(
 
 def parse_content_range_header(
     headers: dict[str, str]
-) -> Optional[dict[str, Union[int, str, None]]]:
+) -> dict[str, int | str | None] | None:
     """Parse headers["Content-Range"]. Return dictionary with information."""
     header_name = "Content-Range"
     header_value = headers.get("Content-Range")
@@ -86,7 +86,7 @@ def parse_content_range_header(
     raise ValueError(_error_message_invalid_header(header_name, header_value))
 
 
-def read_dsc(dsc_path: Optional[Path]) -> Optional[deb822.Dsc]:
+def read_dsc(dsc_path: Path | None) -> deb822.Dsc | None:
     """
     If dsc_path is not None: read the file and return the contents.
 
@@ -106,7 +106,7 @@ def read_dsc(dsc_path: Optional[Path]) -> Optional[deb822.Dsc]:
     return None
 
 
-def read_changes(build_directory: Path) -> Optional[deb822.Changes]:
+def read_changes(build_directory: Path) -> deb822.Changes | None:
     """
     Find the file .changes in build_directory, read and return it.
 
@@ -151,9 +151,7 @@ def find_files_suffixes(
     return sorted(found_files)
 
 
-def find_file_suffixes(
-    directory: Path, endswith: Sequence[str]
-) -> Optional[Path]:
+def find_file_suffixes(directory: Path, endswith: Sequence[str]) -> Path | None:
     """
     Find and return file ending with any of the endswith in directory.
 

@@ -10,7 +10,6 @@
 """Utils for the artifacts module."""
 
 from pathlib import Path
-from typing import Optional
 
 from debian import deb822 as deb822
 
@@ -31,7 +30,7 @@ def files_in_meta_file_match_files(
     :param metafile_reader: for example, deb822.Dsc or deb822.Changes.
     :param files: files in the artifact.
     """
-    metafile: Optional[Path] = None
+    metafile: Path | None = None
 
     # Find the .dsc file.
     for file_name, file_path in files.items():

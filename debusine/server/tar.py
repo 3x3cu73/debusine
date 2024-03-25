@@ -14,7 +14,6 @@ import os
 import shutil
 import tarfile
 import tempfile
-from typing import Optional
 
 from debusine.db.models import Artifact
 
@@ -22,7 +21,7 @@ from debusine.db.models import Artifact
 class TarArtifact:
     """Create a .tar.gz file."""
 
-    def __init__(self, artifact: Artifact, subdirectory: Optional[str] = None):
+    def __init__(self, artifact: Artifact, subdirectory: str | None = None):
         """Initialize member variables."""
         self._artifact = artifact
 

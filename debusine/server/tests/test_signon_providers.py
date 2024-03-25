@@ -14,7 +14,7 @@ import io
 import json
 import re
 from collections.abc import Sequence
-from typing import Any, ClassVar, Optional
+from typing import Any, ClassVar
 from unittest import mock
 
 import django.http
@@ -119,9 +119,9 @@ class SignonProviders(TestCase):
 
     def _make_request(
         self,
-        session_state: Optional[str] = "teststate",
-        remote_state: Optional[str] = "teststate",
-        session_options: Optional[Sequence[str]] = (),
+        session_state: str | None = "teststate",
+        remote_state: str | None = "teststate",
+        session_options: Sequence[str] | None = (),
     ) -> django.http.HttpRequest:
         """Create a test request."""
         # Mock request
@@ -140,7 +140,7 @@ class SignonProviders(TestCase):
     def _make_identity(
         self,
         issuer: str = "salsa",
-        claims: Optional[dict[str, Any]] = None,
+        claims: dict[str, Any] | None = None,
     ):
         """Create a test identity."""
         subject = f"{issuer}@debian.org"
@@ -274,8 +274,8 @@ class SignonProviders(TestCase):
     def _make_response_token(
         self,
         provider: providers.OIDCProvider,
-        iss: Optional[str] = None,
-        aud: Optional[str] = None,
+        iss: str | None = None,
+        aud: str | None = None,
         exp: int = 123456,
         key=None,
     ) -> str:

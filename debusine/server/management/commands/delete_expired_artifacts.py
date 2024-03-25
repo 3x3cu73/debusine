@@ -12,7 +12,6 @@
 import contextlib
 from datetime import datetime
 from io import TextIOWrapper
-from typing import Optional
 
 import django
 from django.db import connection, transaction
@@ -85,7 +84,7 @@ class DeleteExpiredArtifacts:
         self._dry_run: bool = True
 
         # datetime that run() was called:
-        self._initial_time: Optional[datetime] = None
+        self._initial_time: datetime | None = None
 
         self._lock_timeout_secs: float = 5
 

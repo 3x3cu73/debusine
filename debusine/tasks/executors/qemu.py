@@ -11,7 +11,6 @@
 import os
 import platform
 from pathlib import Path
-from typing import Optional
 
 from debusine import utils
 from debusine.client.debusine import Debusine
@@ -29,7 +28,7 @@ class QemuExecutor(ExecutorInterface, backend_name="qemu"):
 
     system_image: ArtifactResponse
     _image_cache: ImageCache
-    _local_path: Optional[Path] = None
+    _local_path: Path | None = None
 
     def __init__(
         self,

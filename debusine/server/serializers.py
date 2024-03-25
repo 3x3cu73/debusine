@@ -9,7 +9,8 @@
 
 """Mapping database models to REST Api support."""
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any, Never
 
 from django.urls import reverse
 
@@ -23,12 +24,6 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-
-try:
-    from typing import Never
-except ImportError:
-    # Python < 3.11
-    from typing import NoReturn as Never
 
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):

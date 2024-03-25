@@ -10,7 +10,6 @@
 """Schedule WorkRequests to Workers."""
 
 import logging
-from typing import Optional
 from uuid import uuid4
 
 import django.db
@@ -48,7 +47,7 @@ def _worker_changed(sender, instance: Worker, **kwargs):  # noqa: U100
 
 
 @transaction.atomic
-def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
+def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     """
     Schedule a new work request for the worker.
 
@@ -56,7 +55,7 @@ def schedule_for_worker(worker: Worker) -> Optional[WorkRequest]:
       assigned.
     :return: The assigned work request. None if no suitable work request could
       be found.
-    :rtype: Optional[WorkRequest].
+    :rtype: WorkRequest | None.
     """
     if not _possible_to_schedule_for_worker(worker):
         return None

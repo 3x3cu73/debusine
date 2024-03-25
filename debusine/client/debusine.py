@@ -26,7 +26,7 @@ import tempfile
 import urllib
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Optional, Protocol
+from typing import Any, Protocol
 from urllib.parse import urlencode
 
 import aiohttp
@@ -67,7 +67,7 @@ class Debusine:
     def __init__(
         self,
         base_api_url: str,
-        api_token: Optional[str] = None,
+        api_token: str | None = None,
         *,
         logger: logging.Logger,
     ):
@@ -78,7 +78,7 @@ class Debusine:
         :param api_token: optional token to be used for the calls.
         """
         self.base_api_url: str = base_api_url
-        self.token: Optional[str] = api_token
+        self.token: str | None = api_token
         self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
 
         self._logger = logger
@@ -159,9 +159,9 @@ class Debusine:
         self,
         artifact: LocalArtifact[Any],
         *,
-        workspace: Optional[str],
-        work_request: Optional[int] = None,
-        expire_at: Optional[datetime.datetime] = None,
+        workspace: str | None,
+        work_request: int | None = None,
+        expire_at: datetime.datetime | None = None,
     ) -> ArtifactResponse:
         """Create artifact in the debusine server."""
         return self._debusine_http_client.post(
@@ -190,7 +190,7 @@ class Debusine:
         self,
         artifact_id: int,
         upload_files: dict[str, Path],
-        base_directory: Optional[Path] = None,
+        base_directory: Path | None = None,
     ) -> None:
         """
         Upload into artifact the files.
@@ -220,9 +220,9 @@ class Debusine:
         self,
         local_artifact: LocalArtifact[Any],
         *,
-        workspace: Optional[str],
-        work_request: Optional[int] = None,
-        expire_at: Optional[datetime.datetime] = None,
+        workspace: str | None,
+        work_request: int | None = None,
+        expire_at: datetime.datetime | None = None,
     ) -> RemoteArtifact:
         """Upload (create and upload files) the local_artifact to the server."""
         artifact_response = self.artifact_create(
@@ -274,7 +274,7 @@ class Debusine:
         )
 
     @staticmethod
-    def _get_fileobj_streaming(url: str, *, headers: dict[str, Optional[str]]):
+    def _get_fileobj_streaming(url: str, *, headers: dict[str, str | None]):
         # Implemented to mock it in unit tests (since responses does not support
         # mocking when stream=True)
         # TODO: Simplify to just requests.get once
@@ -410,7 +410,7 @@ class Debusine:
         *,
         command: str,
         working_directory: Path,
-        last_completed_at: Optional[Path],
+        last_completed_at: Path | None,
         msg_content,
     ):
         on_work_request_completed = OnWorkRequestCompleted.parse_obj(
@@ -438,7 +438,7 @@ class Debusine:
         url: str,
         command: str,
         working_directory: Path,
-        last_completed_at: Optional[Path],
+        last_completed_at: Path | None,
     ):
         """
         Connect using websockets to URL and wait for msg. Execute command.
@@ -485,8 +485,8 @@ class Debusine:
 
     @staticmethod
     def write_last_completed_at(
-        completed_at_file: Optional[Path],
-        completed_at: Optional[datetime.datetime],
+        completed_at_file: Path | None,
+        completed_at: datetime.datetime | None,
     ) -> None:
         """Write to completed_at_file the completed_at datetime."""
         if completed_at_file is None:
@@ -503,8 +503,8 @@ class Debusine:
 
     @staticmethod
     def _read_last_completed_at(
-        last_completed_at: Optional[Path],
-    ) -> Optional[str]:
+        last_completed_at: Path | None,
+    ) -> str | None:
         if last_completed_at is None:
             return None
 
@@ -519,8 +519,8 @@ class Debusine:
     def on_work_request_completed(
         self,
         *,
-        workspaces: Optional[list[str]] = None,
-        last_completed_at: Optional[Path] = None,
+        workspaces: list[str] | None = None,
+        last_completed_at: Path | None = None,
         command: str,
         working_directory: Path,
     ):

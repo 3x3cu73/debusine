@@ -11,7 +11,7 @@
 
 import asyncio
 from datetime import timedelta
-from typing import Any, Optional, cast
+from typing import Any, cast
 from unittest import TestCase
 from unittest.util import safe_repr
 
@@ -112,14 +112,14 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
 
     def create_artifact(
         self,
-        paths: Optional[list[str]] = None,
+        paths: list[str] | None = None,
         files_size: int = 100,
         *,
         category: str = "test",
-        data: Optional[dict[str, Any]] = None,
-        expiration_delay: Optional[int] = None,
-        work_request: Optional[WorkRequest] = None,
-        created_by: Optional[User] = None,
+        data: dict[str, Any] | None = None,
+        expiration_delay: int | None = None,
+        work_request: WorkRequest | None = None,
+        created_by: User | None = None,
         create_files: bool = False,
         skip_add_files_in_store: bool = False,
     ) -> tuple[Artifact, dict[str, bytes]]:
@@ -192,7 +192,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         cls,
         mark_running: bool = False,
         assign_new_worker: bool = False,
-        result: Optional[WorkRequest.Results] = None,
+        result: WorkRequest.Results | None = None,
         **kwargs,
     ) -> WorkRequest:
         """

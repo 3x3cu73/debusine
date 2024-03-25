@@ -16,7 +16,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 import tarfile
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import debusine.utils
 from debusine.tasks import (
@@ -44,11 +44,11 @@ class Piuparts(
 
         # --basetgz=... option for piuparts cmdline.
         # Set by self.configure_for_execution()
-        self._base_tar: Optional[Path] = None
+        self._base_tar: Path | None = None
 
         # --distribution... option for piuparts cmdline.
         # Set by self.configure_for_execution()
-        self._distribution_codename: Optional[str] = None
+        self._distribution_codename: str | None = None
 
     def fetch_input(self, destination: Path) -> bool:
         # FetchBuildUploadMixin method

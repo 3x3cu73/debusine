@@ -12,7 +12,6 @@
 import functools
 import logging
 from collections.abc import Iterable
-from typing import Optional
 
 import django.http
 from django.conf import settings
@@ -46,7 +45,7 @@ class Signon:
 
     def status(
         self,
-    ) -> Iterable[tuple[providers.BoundProvider, Optional[Identity]]]:
+    ) -> Iterable[tuple[providers.BoundProvider, Identity | None]]:
         """
         Query the status of remote authentication providers.
 
@@ -142,7 +141,7 @@ class Signon:
             if isinstance(stored_backend, SignonAuthBackend):
                 auth.logout(self.request)
 
-    def _map_identity_to_user(self, identity: Identity) -> Optional[User]:
+    def _map_identity_to_user(self, identity: Identity) -> User | None:
         """Create a user model from the given identity, and bind it to it."""
         # Validate identity claims
         if not (provider := self._provider_for_identity(identity)):
@@ -172,7 +171,7 @@ class Signon:
 
     def _provider_for_identity(
         self, identity: Identity
-    ) -> Optional[providers.Provider]:
+    ) -> providers.Provider | None:
         """Find the Provider for an identity."""
         for provider in self.providers:
             if provider.name == identity.issuer:
@@ -183,7 +182,7 @@ class Signon:
         )
         return None
 
-    def _lookup_user_from_identity(self, identity: Identity) -> Optional[User]:
+    def _lookup_user_from_identity(self, identity: Identity) -> User | None:
         """Lookup an existing user from claims in an Identity."""
         User = auth.get_user_model()
         try:
@@ -191,7 +190,7 @@ class Signon:
         except User.DoesNotExist:
             return None
 
-    def _create_user_from_identity(self, identity: Identity) -> Optional[User]:
+    def _create_user_from_identity(self, identity: Identity) -> User | None:
         """Lookup or create a user from the data in an Identity."""
         User = auth.get_user_model()
         first_name, last_name = split_full_name(identity.claims["name"])

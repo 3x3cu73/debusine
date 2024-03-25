@@ -11,7 +11,7 @@
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any, Optional, Union
+from typing import Any
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
@@ -32,7 +32,7 @@ from debusine.client.models import (
 class ServerConfig:
     """Settings that define server's behaviour when receiving requests."""
 
-    registered_token: Optional[str] = None
+    registered_token: str | None = None
 
     # HTTP status code returned by /api/1.0/worker/register/ endpoint
     register_response_status_code: int = HTTPCreated.status_code
@@ -49,7 +49,7 @@ class ServerConfig:
         INVALID_WORK_REQUEST = auto()  # missing mandatory fields
         INVALID_JSON = auto()  # server did not return valid JSON
 
-    get_next_for_worker: Union[GetNextForWorkerResponse, web.Response] = (
+    get_next_for_worker: GetNextForWorkerResponse | web.Response = (
         GetNextForWorkerResponse.VALID_WORK_REQUEST
     )
 
@@ -67,16 +67,16 @@ class ServerConfig:
 class RequestStorage:
     """Storage for the latest requests received by the server's endpoints."""
 
-    method: Optional[str] = None
-    path: Optional[str] = None
-    json_content: Optional[dict[Any, Any]] = None
+    method: str | None = None
+    path: str | None = None
+    json_content: dict[Any, Any] | None = None
 
     # the token received from the Worker matched the registered_token
     # from the server's registered_token
     is_authenticated: bool = False
 
     # received headers
-    headers: Optional[CIMultiDictProxy[str]] = None
+    headers: CIMultiDictProxy[str] | None = None
 
 
 class DebusineAioHTTPTestCase(AioHTTPTestCase):
@@ -101,7 +101,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         self.server_requests: list[RequestStorage] = []
 
     @property
-    def server_latest_request(self) -> Optional[RequestStorage]:
+    def server_latest_request(self) -> RequestStorage | None:
         """Return the latest request done to the server or None."""
         if self.server_requests:
             return self.server_requests[-1]

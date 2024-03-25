@@ -99,8 +99,7 @@ def run(cmd: list[str], *, stdin=None, timeout=None) -> RunResult:
     completed_process = subprocess.run(
         cmd,
         universal_newlines=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         timeout=timeout,
         **kwargs,
     )

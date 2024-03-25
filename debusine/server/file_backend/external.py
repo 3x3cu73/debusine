@@ -10,7 +10,7 @@
 """Implementation of external file backends."""
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -56,7 +56,7 @@ class ExternalDebianSuiteFileBackend(FileBackendInterface):
         raise NotImplementedError()
 
     def add_file(
-        self, local_path: Path, db_file: Optional[File] = None  # noqa: U100
+        self, local_path: Path, db_file: File | None = None  # noqa: U100
     ) -> File:
         """
         Copy local_path to underlying storage and register it in the FileStore.
@@ -68,7 +68,7 @@ class ExternalDebianSuiteFileBackend(FileBackendInterface):
             "ExternalDebianSuiteFileBackend is a read-only file backend"
         )
 
-    def get_local_path(self, db_file: File) -> Optional[Path]:  # noqa: U100
+    def get_local_path(self, db_file: File) -> Path | None:  # noqa: U100
         """
         Return None: no local path for now.
 
@@ -76,7 +76,7 @@ class ExternalDebianSuiteFileBackend(FileBackendInterface):
         """
         return None
 
-    def get_url(self, db_file: File) -> Optional[str]:
+    def get_url(self, db_file: File) -> str | None:
         """Return a URL pointing to the content when possible or None."""
         file_in_store = FileInStore.objects.get(
             file=db_file, store=self.db_store

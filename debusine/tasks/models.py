@@ -10,8 +10,8 @@
 """Models used by debusine tasks."""
 
 from datetime import datetime
-from enum import Enum, auto
-from typing import Any, Optional, Union
+from enum import Enum, StrEnum, auto
+from typing import Any
 
 
 try:
@@ -22,17 +22,14 @@ except ImportError:
 import yaml
 
 
-# Convert enums to StrEnum on python 3.11+
-
-
-class WorkerType(str, Enum):
+class WorkerType(StrEnum):
     """The type of a Worker: external or Celery."""
 
     EXTERNAL = "external"
     CELERY = "celery"
 
 
-class BackendType(str, Enum):
+class BackendType(StrEnum):
     """Possible values for backend."""
 
     AUTO = "auto"
@@ -42,21 +39,13 @@ class BackendType(str, Enum):
     INCUS_VM = "incus-vm"
     QEMU = "qemu"
 
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
-
-class AutopkgtestNeedsInternet(str, Enum):
+class AutopkgtestNeedsInternet(StrEnum):
     """Possible values for needs_internet."""
 
     RUN = "run"
     TRY = "try"
     SKIP = "skip"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class LintianPackageType(Enum):
@@ -67,8 +56,7 @@ class LintianPackageType(Enum):
     BINARY_ANY = auto()
 
 
-# Convert to StrEnum on python 3.11+
-class LintianFailOnSeverity(str, Enum):
+class LintianFailOnSeverity(StrEnum):
     """Possible values for fail_on_severity."""
 
     ERROR = "error"
@@ -78,10 +66,6 @@ class LintianFailOnSeverity(str, Enum):
     EXPERIMENTAL = "experimental"
     OVERRIDDEN = "overridden"
     NONE = "none"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class BaseTaskDataModel(pydantic.BaseModel):
@@ -102,19 +86,17 @@ class BaseTaskDataModel(pydantic.BaseModel):
 class NotificationDataEmail(BaseTaskDataModel):
     """Channel data for email notifications."""
 
-    from_: Optional[pydantic.EmailStr] = pydantic.Field(None, alias="from")
+    from_: pydantic.EmailStr | None = pydantic.Field(None, alias="from")
     to: list[pydantic.EmailStr]
     cc: list[pydantic.EmailStr] = pydantic.Field(default_factory=list)
-    subject: Optional[str] = None
+    subject: str | None = None
 
 
 class TaskNotification(BaseTaskDataModel):
     """on_failure structure for task notifications."""
 
     channel: str
-    # Use Union instead of Optional to mark that this can hold multiple kinds
-    # of notification channel data
-    data: Union[NotificationDataEmail, None] = None
+    data: NotificationDataEmail | None = None
 
 
 class TaskNotifications(BaseTaskDataModel):
@@ -132,14 +114,14 @@ class BaseTaskData(BaseTaskDataModel):
     validation.
     """
 
-    notifications: Optional[TaskNotifications] = None
+    notifications: TaskNotifications | None = None
 
 
 class BaseTaskDataWithExecutor(BaseTaskData):
     """Base task data with fields used to configure executors."""
 
     backend: BackendType = BackendType.AUTO
-    environment_id: Optional[int] = None
+    environment_id: int | None = None
 
 
 class NoopData(BaseTaskData):
@@ -167,12 +149,12 @@ class AutopkgtestFailOn(BaseTaskDataModel):
 class AutopkgtestTimeout(BaseTaskDataModel):
     """Timeout specifications for an autopkgtest task."""
 
-    global_: Optional[int] = pydantic.Field(alias="global", ge=0)
-    factor: Optional[int] = pydantic.Field(ge=0)
-    short: Optional[int] = pydantic.Field(ge=0)
-    install: Optional[int] = pydantic.Field(ge=0)
-    test: Optional[int] = pydantic.Field(ge=0)
-    copy_: Optional[int] = pydantic.Field(alias="copy", ge=0)
+    global_: int | None = pydantic.Field(alias="global", ge=0)
+    factor: int | None = pydantic.Field(ge=0)
+    short: int | None = pydantic.Field(ge=0)
+    install: int | None = pydantic.Field(ge=0)
+    test: int | None = pydantic.Field(ge=0)
+    copy_: int | None = pydantic.Field(alias="copy", ge=0)
 
 
 class AutopkgtestData(BaseTaskDataWithExecutor):
@@ -190,7 +172,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     fail_on: AutopkgtestFailOn = pydantic.Field(
         default_factory=AutopkgtestFailOn
     )
-    timeout: Optional[AutopkgtestTimeout]
+    timeout: AutopkgtestTimeout | None
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment_id: int
@@ -199,7 +181,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
 class LintianInput(BaseTaskDataModel):
     """Input for a lintian task."""
 
-    source_artifact_id: Optional[int] = None
+    source_artifact_id: int | None = None
     binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
@@ -253,7 +235,7 @@ class BlhcOutput(BaseTaskDataModel):
     source_analysis: bool = True
 
 
-class BlhcFlags(str, Enum):
+class BlhcFlags(StrEnum):
     """Possible values for extra_flags."""
 
     ALL = "--all"
@@ -263,10 +245,6 @@ class BlhcFlags(str, Enum):
     DEBIAN = "--debian"
     LINE_NUMBERS = "--line-numbers"
     PIE = "--pie"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class BlhcData(BaseTaskDataWithExecutor):
@@ -278,7 +256,7 @@ class BlhcData(BaseTaskDataWithExecutor):
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
 
-class MmDebstrapVariant(str, Enum):
+class MmDebstrapVariant(StrEnum):
     """Possible values for variant."""
 
     BUILDD = "buildd"
@@ -293,20 +271,12 @@ class MmDebstrapVariant(str, Enum):
     REQUIRED = "required"
     STANDARD = "standard"
 
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
-
-class SystemBootstrapOptionsVariant(str, Enum):
+class SystemBootstrapOptionsVariant(StrEnum):
     """Possible values for system bootstrap variant."""
 
     BUILDD = "buildd"
     MINBASE = "minbase"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 # Currently needed by SimpleSystemImageBuild, workaround for
@@ -321,31 +291,23 @@ class SystemBootstrapOptions(BaseTaskDataModel):
     """Structure of SystemBootstrap options."""
 
     architecture: str
-    variant: Optional[SystemBootstrapOptionsVariant] = None
+    variant: SystemBootstrapOptionsVariant | None = None
     extra_packages: list[str] = pydantic.Field(default_factory=list)
 
 
-class SystemBootstrapRepositoryType(str, Enum):
+class SystemBootstrapRepositoryType(StrEnum):
     """Possible values for repository types."""
 
     DEB = "deb"
     DEB_SRC = "deb-src"
 
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
-
-class SystemBootstrapRepositoryCheckSignatureWith(str, Enum):
+class SystemBootstrapRepositoryCheckSignatureWith(StrEnum):
     """Possible values for check_signature_with."""
 
     SYSTEM = "system"
     EXTERNAL = "external"
     NO_CHECK = "no-check"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class SystemBootstrapRepositoryKeyring(BaseTaskDataModel):
@@ -366,12 +328,12 @@ class SystemBootstrapRepository(BaseTaskDataModel):
         min_items=1,
         unique_items=True,
     )
-    components: Optional[list[str]] = pydantic.Field(None, unique_items=True)
+    components: list[str] | None = pydantic.Field(None, unique_items=True)
     check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
         SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
     )
-    keyring_package: Optional[str] = None
-    keyring: Optional[SystemBootstrapRepositoryKeyring] = None
+    keyring_package: str | None = None
+    keyring: SystemBootstrapRepositoryKeyring | None = None
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
@@ -398,7 +360,7 @@ class SystemBootstrapData(BaseTaskData):
     bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
         min_items=1
     )
-    customization_script: Optional[str] = None
+    customization_script: str | None = None
 
 
 class MmDebstrapBootstrapOptions(BaseTaskDataModel):
@@ -407,7 +369,7 @@ class MmDebstrapBootstrapOptions(BaseTaskDataModel):
     architecture: str
     # TODO: enums cannot inherit from other enums: find out how to make this
     # extension type safe
-    variant: Optional[MmDebstrapVariant] = None
+    variant: MmDebstrapVariant | None = None
     extra_packages: list[str] = pydantic.Field(default_factory=list)
     use_signed_by: bool = True
 
@@ -419,18 +381,14 @@ class MmDebstrapData(BaseTaskData):
     bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
         min_items=1
     )
-    customization_script: Optional[str] = None
+    customization_script: str | None = None
 
 
-class DiskImageFormat(str, Enum):
+class DiskImageFormat(StrEnum):
     """Possible disk image formats."""
 
     RAW = "raw"
     QCOW2 = "qcow2"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class Partition(BaseTaskDataModel):
@@ -446,8 +404,8 @@ class DiskImage(BaseTaskDataModel):
 
     format: DiskImageFormat
     filename: str = "image"
-    kernel_package: Optional[str] = None
-    bootloader: Optional[str] = None
+    kernel_package: str | None = None
+    bootloader: str | None = None
     partitions: list[Partition] = pydantic.Field(min_items=1)
 
 
@@ -456,7 +414,7 @@ class SystemImageBuildData(BaseTaskData):
 
     bootstrap_options: SystemBootstrapOptions
     bootstrap_repositories: list[SystemBootstrapRepository]
-    customization_script: Optional[str] = None
+    customization_script: str | None = None
     disk_image: DiskImage
 
 
@@ -484,16 +442,12 @@ class SbuildInput(BaseTaskDataModel):
     extra_binary_artifact_ids: list[int] = pydantic.Field(default_factory=list)
 
 
-class SbuildBuildComponent(str, Enum):
+class SbuildBuildComponent(StrEnum):
     """Possible values for build_components."""
 
     ANY = "any"
     ALL = "all"
     SOURCE = "source"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class SbuildData(BaseTaskDataWithExecutor):
@@ -501,7 +455,7 @@ class SbuildData(BaseTaskDataWithExecutor):
 
     input: SbuildInput
     host_architecture: str
-    distribution: Optional[str] = None
+    distribution: str | None = None
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
@@ -541,7 +495,7 @@ class ImageCacheUsageLogEntry(BaseTaskDataModel):
     """Entry in ImageCacheUsageLog for cached executor images."""
 
     filename: str
-    backend: Optional[str] = None
+    backend: str | None = None
     timestamp: datetime
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the

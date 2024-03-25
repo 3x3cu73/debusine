@@ -9,7 +9,7 @@
 
 """DebusineAsyncHttpClient: interact with the debusine server."""
 
-from typing import Any, Optional
+from typing import Any
 
 import aiohttp
 from aiohttp import ClientSession
@@ -25,7 +25,7 @@ class DebusineAsyncHttpClient:
         self._logging = logging
         self._config = config
 
-        self._client_session: Optional[ClientSession] = None
+        self._client_session: ClientSession | None = None
 
     def get(self, path: str):
         """Make a GET request."""

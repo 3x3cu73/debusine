@@ -8,8 +8,8 @@
 # contained in the LICENSE file.
 
 """DebusineHttpClient interact with the debusine server API."""
-from collections.abc import Iterable
-from typing import Any, Callable, Optional, TypeVar, overload
+from collections.abc import Callable, Iterable
+from typing import Any, TypeVar, overload
 
 try:
     from pydantic.v1 import BaseModel, ValidationError
@@ -29,12 +29,12 @@ ClientModel = TypeVar("ClientModel", bound=BaseModel)
 class DebusineHttpClient:
     """DebusineHttpClient interact with the debusine server API."""
 
-    def __init__(self, api_url: str, token: Optional[str]):
+    def __init__(self, api_url: str, token: str | None):
         """Initialize DebusineHttpClient."""
         self._api_url = api_url
         self._token = token
 
-        self._session: Optional[requests.Session] = None
+        self._session: requests.Session | None = None
 
     def get(self, path: str, expected_class: type[ClientModel]) -> ClientModel:
         """Make an HTTP GET request to path, return object of expected_class."""
@@ -67,9 +67,9 @@ class DebusineHttpClient:
         self,
         path: str,
         expected_class: type[ClientModel],
-        data: Optional[dict[str, Any]],
+        data: dict[str, Any] | None,
         *,
-        expected_statuses: Optional[list[int]] = None,
+        expected_statuses: list[int] | None = None,
     ) -> ClientModel:
         """
         Make an HTTP POST request to path.
@@ -87,11 +87,11 @@ class DebusineHttpClient:
     def put(
         self,
         path: str,
-        expected_class: Optional[type[ClientModel]],
-        data: Optional[dict[str, Any]],
+        expected_class: type[ClientModel] | None,
+        data: dict[str, Any] | None,
         *,
-        expected_statuses: Optional[list[int]] = None,
-    ) -> Optional[ClientModel]:
+        expected_statuses: list[int] | None = None,
+    ) -> ClientModel | None:
         """
         Make an HTTP PUT request to path.
 
@@ -123,9 +123,9 @@ class DebusineHttpClient:
     @staticmethod
     def _handle_response_content(
         response: requests.Response,
-        expected_class: Optional[type[ClientModel]],
+        expected_class: type[ClientModel] | None,
         url: str,
-    ) -> Optional[ClientModel]:
+    ) -> ClientModel | None:
         if expected_class is None:
             if response.content != b"":
                 raise exceptions.UnexpectedResponseError(
@@ -149,9 +149,9 @@ class DebusineHttpClient:
         method: str,
         url: str,
         expected_class: None,
-        data: Optional[dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
         *,
-        expected_statuses: Optional[list[int]] = None,
+        expected_statuses: list[int] | None = None,
     ) -> None: ...
 
     @overload
@@ -160,20 +160,20 @@ class DebusineHttpClient:
         method: str,
         url: str,
         expected_class: type[ClientModel],
-        data: Optional[dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
         *,
-        expected_statuses: Optional[list[int]] = None,
+        expected_statuses: list[int] | None = None,
     ) -> ClientModel: ...
 
     def _api_request(
         self,
         method: str,
         url: str,
-        expected_class: Optional[type[ClientModel]],
-        data: Optional[dict[str, Any]] = None,
+        expected_class: type[ClientModel] | None,
+        data: dict[str, Any] | None = None,
         *,
-        expected_statuses: Optional[list[int]] = None,
-    ) -> Optional[ClientModel]:
+        expected_statuses: list[int] | None = None,
+    ) -> ClientModel | None:
         """
         Request to the server.
 
@@ -244,7 +244,7 @@ class DebusineHttpClient:
             self._session = requests.Session()
 
     @staticmethod
-    def _debusine_problem(response) -> Optional[dict[Any, Any]]:
+    def _debusine_problem(response) -> dict[Any, Any] | None:
         """If response is an application/problem+json returns the body JSON."""
         if response.headers["content-type"] == "application/problem+json":
             try:

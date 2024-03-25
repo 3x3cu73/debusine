@@ -10,7 +10,7 @@
 """Models used for artifact data."""
 
 import enum
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 try:
     import pydantic.v1 as pydantic
@@ -154,7 +154,7 @@ class DebianSystemTarball(ArtifactData):
     vendor: str
     codename: str
     mirror: pydantic.AnyUrl
-    variant: Optional[str]
+    variant: str | None
     pkglist: dict[str, str]
     architecture: str
     with_dev: bool
@@ -170,8 +170,7 @@ class DebianSystemImage(DebianSystemTarball):
     boot_mechanism: Literal["efi", "bios"]
 
 
-# Convert to StrEnum on python 3.11+
-class DebianLintianSeverity(str, enum.Enum):
+class DebianLintianSeverity(enum.StrEnum):
     """Possible values for lintian tag severities."""
 
     ERROR = "error"
@@ -181,10 +180,6 @@ class DebianLintianSeverity(str, enum.Enum):
     EXPERIMENTAL = "experimental"
     OVERRIDDEN = "overridden"
     CLASSIFICATION = "classification"
-
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
 
 
 class DebianLintianSummary(ArtifactData):
@@ -204,8 +199,7 @@ class DebianLintian(ArtifactData):
     summary: DebianLintianSummary
 
 
-# Convert to StrEnum on python 3.11+
-class DebianAutopkgtestResultStatus(str, enum.Enum):
+class DebianAutopkgtestResultStatus(enum.StrEnum):
     """Possible values for status."""
 
     PASS = "PASS"
@@ -213,16 +207,12 @@ class DebianAutopkgtestResultStatus(str, enum.Enum):
     FLAKY = "FLAKY"
     SKIP = "SKIP"
 
-    def __str__(self):
-        """Use enum value as string representation."""
-        return self.value
-
 
 class DebianAutopkgtestResult(ArtifactData):
     """A single result for an autopkgtest test."""
 
     status: DebianAutopkgtestResultStatus
-    details: Optional[str] = None
+    details: str | None = None
 
 
 class DebianAutopkgtestSource(ArtifactData):

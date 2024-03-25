@@ -12,7 +12,7 @@
 import io
 import sys
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from typing import TextIO, Union
+from typing import TextIO
 
 from django.core.management import call_command as django_call_command
 
@@ -23,7 +23,7 @@ def call_command(
     verbosity: int = 0,
     stdin: TextIO = sys.stdin,
     **kwargs,
-) -> tuple[str, str, Union[int, str]]:
+) -> tuple[str, str, int | str]:
     """
     Call command cmd with arguments.
 
@@ -37,9 +37,7 @@ def call_command(
     """
     stdout = io.StringIO()
     stderr = io.StringIO()
-    exit_code: Union[int, str] = (
-        "command did not raise SystemExit or call sys.exit"
-    )
+    exit_code: int | str = "command did not raise SystemExit or call sys.exit"
 
     try:
         with redirect_stderr(stderr), redirect_stdout(stdout), _redirect_stdin(

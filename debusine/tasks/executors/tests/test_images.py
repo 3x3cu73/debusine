@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Optional
 from unittest import TestCase
 from unittest.mock import MagicMock, create_autospec, patch
 
@@ -294,8 +293,8 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
     def write_image_usage_log(
         self,
         artifact_id: int,
-        timestamp: Optional[datetime] = None,
-        backends: Optional[set[str]] = None,
+        timestamp: datetime | None = None,
+        backends: set[str] | None = None,
     ):
         """Create an image usage log for artifact_id, with timestamp."""
         if timestamp is None:

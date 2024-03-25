@@ -17,7 +17,6 @@ Test autopkgtest related code.
 import logging
 import subprocess
 import unittest
-from pathlib import Path
 
 from utils.client import Client
 from utils.common import Configuration, launch_tests
@@ -66,9 +65,6 @@ class IntegrationTaskAutopkgtestTests(
 
     def test_autopkgtest(self):
         """Create an autopkgtest job: download the artifact and build."""
-        if "bullseye" in Path("/etc/os-release").read_text():
-            self.skipTest("hello in bullseye does not have autopkgtest tests")
-
         source_artifact_id = self.create_artifact_source("hello")
         upload_artifact_id = self.create_artifact_upload(["hello"])
 

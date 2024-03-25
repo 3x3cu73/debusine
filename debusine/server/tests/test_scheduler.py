@@ -11,7 +11,6 @@
 
 import inspect
 from datetime import timedelta
-from typing import Optional
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -60,7 +59,7 @@ class HelperMixin:
         token = Token.objects.create(enabled=enabled)
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
 
-        sbuild_chroots = "%s-%s" % (
+        sbuild_chroots = "{}-{}".format(
             cls.SAMPLE_TASK_DATA['distribution'],
             cls.SAMPLE_TASK_DATA['host_architecture'],
         )
@@ -78,7 +77,7 @@ class HelperMixin:
         return worker
 
     @classmethod
-    def create_work_request(cls, assign_to: Optional[Worker] = None):
+    def create_work_request(cls, assign_to: Worker | None = None):
         """Create and return a WorkRequest."""
         work_request = TestHelpersMixin.create_work_request(task_name='sbuild')
         work_request.task_data = cls.SAMPLE_TASK_DATA

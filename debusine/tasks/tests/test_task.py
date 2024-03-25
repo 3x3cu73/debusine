@@ -15,12 +15,10 @@ import os
 import shlex
 import signal
 import subprocess
-import sys
 import textwrap
 import time
 import traceback
 from pathlib import Path
-from typing import Optional, Union
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -62,8 +60,8 @@ class TestBaseTask2Data(BaseTaskData):
     """Data representation for TestBaseTask2."""
 
     foo: str
-    bar: Optional[float] = None
-    host_architecture: Optional[str] = None
+    bar: float | None = None
+    host_architecture: str | None = None
 
 
 class TestBaseTask2(BaseExternalTask[TestBaseTask2Data]):
@@ -418,7 +416,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         self.assertFalse(self.task2.can_run_on(metadata))
 
     def setup_upload_work_request_debug_logs(
-        self, source_artifacts_ids: Optional[list[int]] = None
+        self, source_artifacts_ids: list[int] | None = None
     ):
         """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
         self.task.debusine = mock.create_autospec(spec=Debusine)
@@ -520,7 +518,7 @@ class RunCommandTaskForTesting(RunCommandTask[BaseTaskData]):
 
     def __init__(
         self,
-        abort_after_aborted_calls: Union[int, float] = math.inf,
+        abort_after_aborted_calls: int | float = math.inf,
         wait_popen_sigkill=False,
         pids_directory=None,
         wait_for_sigusr1=True,
@@ -789,10 +787,8 @@ class RunCommandTaskTests(
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
-        if sys.version_info >= (3, 10):  # pragma: no cover
-            # traceback.format_exception(exc) works on Python => 3.10
-            traceback_str = "".join(traceback.format_exception(exc))
-            self.assertIn(traceback_str, log)
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
 
     def test_execute_cmdline_logs(self):
         """_execute(): if _cmdline() raise an exc: log it."""
@@ -812,10 +808,8 @@ class RunCommandTaskTests(
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
-        if sys.version_info >= (3, 10):  # pragma: no cover
-            # traceback.format_exception(exc) works on Python => 3.10
-            traceback_str = "".join(traceback.format_exception(exc))
-            self.assertIn(traceback_str, log)
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
 
     def test_execute_check_directory_for_consistency_errors_logs(self):
         """_execute(): if check_directory_for_consistency_errors() fails."""
@@ -840,10 +834,8 @@ class RunCommandTaskTests(
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
-        if sys.version_info >= (3, 10):  # pragma: no cover
-            # traceback.format_exception(exc) works on Python => 3.10
-            traceback_str = "".join(traceback.format_exception(exc))
-            self.assertIn(traceback_str, log)
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
 
     def patch_task(self, method: str) -> MagicMock:
         """Patch self.task.{method}, return its mock."""
@@ -892,7 +884,7 @@ class RunCommandTaskTests(
 
     def run_signal_logger(
         self, task: RunCommandTaskForTesting, options
-    ) -> Optional[int]:
+    ) -> int | None:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it
@@ -915,9 +907,7 @@ class RunCommandTaskTests(
             self.temp_directory,
         )
 
-    def run_success_failure(
-        self, task: RunCommandTaskForTesting
-    ) -> Optional[int]:
+    def run_success_failure(self, task: RunCommandTaskForTesting) -> int | None:
         """Run success/failure script in task."""
         # Block SIGUSR1 signal in case that it is delivered before
         # _do_wait_for_sigusr1 collects it

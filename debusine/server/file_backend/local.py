@@ -14,7 +14,6 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Optional
 
 from django.conf import settings
 from django.db import transaction
@@ -101,9 +100,7 @@ class LocalFileBackend(FileBackendInterface):
             accumulating.mkdir(exist_ok=True)
 
     @transaction.atomic
-    def add_file(
-        self, local_path: Path, fileobj: Optional[File] = None
-    ) -> File:
+    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
         """Add local_path to the filestore. Reuse fileobj if size matches."""
         # fileobj.hash is not compared to avoid recalculating the hash
         # of the file

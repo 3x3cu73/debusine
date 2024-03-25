@@ -16,7 +16,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packag
 
 import subprocess
 from pathlib import Path
-from typing import Any, Optional, Union, cast
+from typing import Any, cast
 
 import debian.deb822 as deb822
 
@@ -54,13 +54,13 @@ class Sbuild(
         self.builder = "sbuild"
 
         # dsc_file Path. Set by self.configure_for_execution()
-        self._dsc_file: Optional[Path] = None
+        self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
 
     @property
     def chroot_name(self) -> str:
         """Build name of required chroot."""
-        return "%s-%s" % (
+        return "{}-{}".format(
             self.data.distribution,
             self.data.host_architecture,
         )
@@ -284,7 +284,7 @@ class Sbuild(
 
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
-    ) -> Optional[RemoteArtifact]:
+    ) -> RemoteArtifact | None:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
@@ -305,7 +305,7 @@ class Sbuild(
 
     def _upload_binary_upload(
         self, build_directory: Path
-    ) -> Optional[RemoteArtifact]:
+    ) -> RemoteArtifact | None:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
@@ -330,12 +330,12 @@ class Sbuild(
         dsc: deb822.Dsc,
         architecture: str,
         suffixes: list[str],
-    ) -> list[Union[BinaryPackage, BinaryPackages]]:
+    ) -> list[BinaryPackage | BinaryPackages]:
         deb_paths = debusine.utils.find_files_suffixes(
             build_directory, suffixes
         )
 
-        artifacts: list[Union[BinaryPackage, BinaryPackages]] = []
+        artifacts: list[BinaryPackage | BinaryPackages] = []
         for deb_path in deb_paths:
             artifacts.append(BinaryPackage.create(file=deb_path))
         artifacts.append(
@@ -397,8 +397,8 @@ class Sbuild(
 
     def _create_remote_binary_packages_relations(
         self,
-        remote_build_log: Optional[RemoteArtifact],
-        remote_binary_upload: Optional[RemoteArtifact],
+        remote_build_log: RemoteArtifact | None,
+        remote_binary_upload: RemoteArtifact | None,
         remote_binary_packages: list[RemoteArtifact],
     ):
         if not self.debusine:

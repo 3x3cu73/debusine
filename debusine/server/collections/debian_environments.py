@@ -9,7 +9,7 @@
 
 """The collection manager for debian:environments collections."""
 
-from typing import Any, Optional
+from typing import Any
 
 from django.db import IntegrityError
 from django.db.models import Q
@@ -68,7 +68,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         self,
         artifact: Artifact,
         *,
-        user: Optional[User] = None,
+        user: User | None = None,
     ):
         """Remove the artifact from the collection."""
         # Retention logic will remove the artifact, now only marked as
@@ -77,7 +77,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             artifact=artifact, parent_collection=self.collection
         ).update(removed_by_user=user, removed_at=timezone.now())
 
-    def lookup(self, query: str) -> Optional[CollectionItem]:
+    def lookup(self, query: str) -> CollectionItem | None:
         """
         Return one CollectionItem based on the query.
 

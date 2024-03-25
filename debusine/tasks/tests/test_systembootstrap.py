@@ -12,7 +12,6 @@ import copy
 import hashlib
 import textwrap
 from pathlib import Path
-from typing import Optional
 from unittest import TestCase, mock
 
 try:
@@ -119,11 +118,11 @@ class SystemBootstrapTests(
     def create_and_validate_repo(
         check_signature_with: SystemBootstrapRepositoryCheckSignatureWith,
         *,
-        keyring_url: Optional[str] = None,
+        keyring_url: str | None = None,
         keyring_sha256sum: str = "",
     ) -> SystemBootstrapRepository:
         """Create a basic repository, validates and return it."""
-        keyring: Optional[SystemBootstrapRepositoryKeyring] = None
+        keyring: SystemBootstrapRepositoryKeyring | None = None
         if keyring_url is not None:
             keyring = SystemBootstrapRepositoryKeyring(
                 url=pydantic.parse_obj_as(pydantic.AnyUrl, keyring_url),

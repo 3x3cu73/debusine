@@ -12,7 +12,7 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, NewType, Optional
+from typing import Any, Literal, NewType
 
 try:
     import pydantic.v1 as pydantic
@@ -34,9 +34,9 @@ class StrictBaseModel(pydantic.BaseModel):
 class PaginatedResponse(StrictBaseModel):
     """Paginated response from the API."""
 
-    count: Optional[int]
-    next: Optional[pydantic.AnyUrl]
-    previous: Optional[pydantic.AnyUrl]
+    count: int | None
+    next: pydantic.AnyUrl | None
+    previous: pydantic.AnyUrl | None
     results: list[dict[str, Any]]
 
 
@@ -44,7 +44,7 @@ class WorkRequestRequest(StrictBaseModel):
     """Client send a WorkRequest to the server."""
 
     task_name: str
-    workspace: Optional[str] = None
+    workspace: str | None = None
     task_data: dict[str, Any]
 
 
@@ -53,12 +53,12 @@ class WorkRequestResponse(StrictBaseModel):
 
     id: int
     created_at: datetime
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
-    duration: Optional[int] = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    duration: int | None = None
     status: str
     result: str
-    worker: Optional[int] = None
+    worker: int | None = None
     task_name: str
     task_data: dict[str, Any]
     artifacts: list[int]
@@ -132,11 +132,11 @@ class ArtifactCreateRequest(StrictBaseModel):
     """Declare an ArtifactCreateRequest: client sends it to the server."""
 
     category: str
-    workspace: Optional[str] = None
+    workspace: str | None = None
     files: FilesRequestType = FilesRequestType({})
     data: dict[str, Any] = {}
-    work_request: Optional[int] = None
-    expire_at: Optional[datetime] = None
+    work_request: int | None = None
+    expire_at: datetime | None = None
 
 
 class ArtifactResponse(StrictBaseModel):
@@ -149,7 +149,7 @@ class ArtifactResponse(StrictBaseModel):
     data: dict[str, Any]
     download_tar_gz_url: pydantic.AnyUrl
     files_to_upload: list[str]
-    expire_at: Optional[datetime] = None
+    expire_at: datetime | None = None
     files: FilesResponseType = FilesResponseType({})
 
 

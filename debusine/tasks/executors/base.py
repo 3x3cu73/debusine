@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path, PurePath
 from stat import S_IMODE
 from subprocess import CalledProcessError, CompletedProcess, PIPE
-from typing import Any, AnyStr, Literal, Optional, Union, overload
+from typing import Any, AnyStr, Literal, overload
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
@@ -368,7 +368,7 @@ class InstanceInterface(ABC):
         self,
         args: list[str],
         *,
-        text: Union[Literal[False], None] = None,
+        text: Literal[False] | None = None,
         run_as_root: bool = False,
         **kwargs,
     ) -> CompletedProcess[bytes]: ...
@@ -406,7 +406,7 @@ class InstanceInterface(ABC):
     def do_run(
         self,
         args: list[str],
-        text: Union[Literal[False], None] = None,
+        text: Literal[False] | None = None,
         run_as_root: bool = False,
         **kwargs,
     ) -> CompletedProcess[bytes]: ...
@@ -415,7 +415,7 @@ class InstanceInterface(ABC):
     def do_run(
         self,
         args: list[str],
-        text: Union[Literal[False], Literal[True], None] = None,
+        text: Literal[False] | Literal[True] | None = None,
         run_as_root: bool = False,
         **kwargs,
     ) -> CompletedProcess[AnyStr]:
@@ -462,7 +462,7 @@ class InstanceInterface(ABC):
             self._gid_map[group] = gid
         return self._gid_map[group]
 
-    def create_user(self, username: Optional[str] = None) -> int:
+    def create_user(self, username: str | None = None) -> int:
         """Provision a non-root user (if necessary) and return its user id."""
         if username is None:
             username = self.non_root_user

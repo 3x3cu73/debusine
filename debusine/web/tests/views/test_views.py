@@ -14,7 +14,7 @@ import tarfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import GeneratorType
-from typing import Any, Optional, Union
+from typing import Any
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -519,8 +519,8 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
     def get_artifact(
         self,
         artifact_id: int,
-        archive: Optional[str] = None,
-        subdirectory: Optional[str] = None,
+        archive: str | None = None,
+        subdirectory: str | None = None,
         **get_kwargs,
     ) -> HttpResponseBase:
         """Request to download an artifact_id."""
@@ -791,8 +791,8 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self,
         artifact: Artifact,
         expected_paths: list[str],
-        subdirectory: Optional[str] = None,
-        parent_directory: Optional[str] = None,
+        subdirectory: str | None = None,
+        parent_directory: str | None = None,
     ):
         """Assert DownloadArtifactView.get_queryset() return expected files."""
         # To help debugging: assert the paths first (and check sorting)
@@ -811,10 +811,10 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         # Create list of the expected result (based on expected_paths
         # and FileInArtifact).
-        expected: list[dict[str, Union[int, str]]] = []
+        expected: list[dict[str, int | str]] = []
         for path in expected_paths:
             name = Path(path).name
-            size: Union[int, str]
+            size: int | str
             if path.endswith("/"):
                 # it's a directory
                 path = path.removesuffix("/")
@@ -1369,7 +1369,7 @@ class CreateArtifactViewTests(TestCase):
         workspace = default_workspace()
         category = "debusine:work-request-debug-logs"
 
-        files_to_upload: Union[SimpleUploadedFile, list[SimpleUploadedFile]]
+        files_to_upload: SimpleUploadedFile | list[SimpleUploadedFile]
         if len(files) == 1:
             files_to_upload = files[0]
         else:

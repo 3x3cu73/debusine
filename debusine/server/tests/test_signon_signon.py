@@ -12,7 +12,7 @@
 
 
 import re
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any
 
 import django.contrib.sessions.backends.base
 from django.contrib import auth
@@ -25,21 +25,6 @@ from debusine.db.models import Identity
 from debusine.server.signon import providers
 from debusine.server.signon.auth import SignonAuthBackend
 from debusine.server.signon.signon import Signon
-
-
-# Remove from python 3.10+
-if not hasattr(TestCase, "assertNoLogs"):  # pragma: no cover
-    if TYPE_CHECKING:
-        from unittest._log import _AssertLogsContext
-
-        _AssertLogsContextBase = _AssertLogsContext
-    else:
-
-        class _AssertLogsContextBase:
-            def __class_getitem__(*args):
-                from unittest._log import _AssertLogsContext
-
-                return _AssertLogsContext
 
 
 class MockSession(django.contrib.sessions.backends.base.SessionBase):
@@ -88,33 +73,6 @@ class MockSession(django.contrib.sessions.backends.base.SessionBase):
 class TestAuthentication(TestCase):
     """Test Signon."""
 
-    # Remove from python 3.10+
-    if not hasattr(TestCase, "assertNoLogs"):  # pragma: no cover
-
-        class _AssertNoLogsContext(_AssertLogsContextBase[None]):
-            """A context manager for polyfilling assertNoLogs()."""
-
-            def __exit__(self, exc_type, *args):
-                self.logger.handlers = self.old_handlers
-                self.logger.propagate = self.old_propagate
-                self.logger.setLevel(self.old_level)
-
-                if exc_type is not None:
-                    # let unexpected exceptions pass through
-                    return False
-
-                # assertNoLogs
-                if len(self.watcher.records) > 0:
-                    self._raiseFailure(
-                        f"Unexpected logs found: {self.watcher.output!r}"
-                    )
-
-                return None
-
-        def assertNoLogs(self, logger=None, level=None):
-            """Polyfill assertNoLogs for older pythons."""
-            return TestAuthentication._AssertNoLogsContext(self, logger, level)
-
     def setUp(self):
         """Provide a mock unauthenticated request for tests."""
         super().setUp()
@@ -128,7 +86,7 @@ class TestAuthentication(TestCase):
         self,
         user=None,
         issuer: str = "salsa",
-        claims: Optional[dict[str, Any]] = None,
+        claims: dict[str, Any] | None = None,
     ):
         """Create a test identity."""
         subject = f"{issuer}@debian.org"

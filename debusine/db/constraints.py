@@ -9,7 +9,7 @@
 
 """DB constraints."""
 
-from typing import Any, Optional, Union
+from typing import Any
 
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.backends.ddl_references import Statement, Table
@@ -26,10 +26,10 @@ class JsonDataUniqueConstraint(BaseConstraint):
     def __init__(
         self,
         *,
-        fields: Union[list[str], tuple[str, ...]],
+        fields: list[str] | tuple[str, ...],
         name: str,
-        condition: Optional[Q] = None,
-        nulls_distinct: Optional[bool] = None,
+        condition: Q | None = None,
+        nulls_distinct: bool | None = None,
     ):
         """
         Create a UniqueConstraint operating on a JsonField.
@@ -62,16 +62,16 @@ class JsonDataUniqueConstraint(BaseConstraint):
 
     def constraint_sql(
         self,
-        model: Optional[type[Model]],
-        schema_editor: Optional[BaseDatabaseSchemaEditor],
+        model: type[Model] | None,
+        schema_editor: BaseDatabaseSchemaEditor | None,
     ):
         """Not currently used."""
         raise NotImplementedError()
 
     def create_sql(
         self,
-        model: Optional[type[Model]],
-        schema_editor: Optional[BaseDatabaseSchemaEditor],
+        model: type[Model] | None,
+        schema_editor: BaseDatabaseSchemaEditor | None,
     ) -> str:
         """Return the statement to create the index."""
         assert model
@@ -117,8 +117,8 @@ class JsonDataUniqueConstraint(BaseConstraint):
 
     def remove_sql(
         self,
-        model: Optional[type[Model]],  # noqa: U100
-        schema_editor: Optional[BaseDatabaseSchemaEditor],  # noqa: U100
+        model: type[Model] | None,  # noqa: U100
+        schema_editor: BaseDatabaseSchemaEditor | None,  # noqa: U100
     ) -> str:
         """Remove the index."""
         sql = "DROP INDEX %(name)s"

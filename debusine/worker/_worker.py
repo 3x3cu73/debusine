@@ -49,7 +49,7 @@ import signal
 import socket
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock
-from typing import Any, Optional
+from typing import Any
 
 import aiohttp
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
@@ -79,7 +79,7 @@ class Worker:
     def __init__(
         self,
         *,
-        log_file: Optional[str] = None,
+        log_file: str | None = None,
         log_level=None,
         config=None,
     ):
@@ -105,7 +105,7 @@ class Worker:
 
         self._config.validate_config_or_fail()
 
-        self._aiohttp_client_session: Optional[aiohttp.ClientSession] = None
+        self._aiohttp_client_session: aiohttp.ClientSession | None = None
 
         self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
 
@@ -114,13 +114,13 @@ class Worker:
 
         # BaseTask.execute (e.g. Sbuild.exec) future is stored here (avoids
         # garbage collection deletion)
-        self._task_exec_future: Optional[Future[bool]] = None
+        self._task_exec_future: Future[bool] | None = None
 
         # Used by ThreadPoolExecutor to submit tasks to the main event loop
-        self._main_event_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._main_event_loop: asyncio.AbstractEventLoop | None = None
 
         # Running task
-        self._task_running: Optional[BaseTask[Any]] = None
+        self._task_running: BaseTask[Any] | None = None
 
         # Lock to protect from concurrent work request execution
         self._task_lock: Lock = Lock()
@@ -400,7 +400,7 @@ class Worker:
             logger=logging,
         )
 
-    async def _request_work_request(self) -> Optional[WorkRequestResponse]:
+    async def _request_work_request(self) -> WorkRequestResponse | None:
         """Request a work request and returns it."""
         work_request = await self._async_http_client.get(
             '/1.0/work-request/get-next-for-worker/'

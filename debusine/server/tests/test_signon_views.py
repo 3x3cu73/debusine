@@ -15,7 +15,7 @@ import datetime
 import html
 import re
 from collections.abc import Sequence
-from typing import Any, Optional, cast
+from typing import Any, cast
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
@@ -66,7 +66,7 @@ class SalsaSignonViews(TestCase):
         self,
         user=None,
         issuer: str = "salsa",
-        subject: Optional[str] = None,
+        subject: str | None = None,
         **kwargs,
     ):
         """Create a test identity."""
@@ -167,7 +167,7 @@ class SalsaSignonViews(TestCase):
     @contextlib.contextmanager
     def setup_mock_auth(
         self,
-        identity: Optional[Identity] = None,
+        identity: Identity | None = None,
         options: Sequence[str] = (),
         **claims: Any,
     ):

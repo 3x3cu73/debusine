@@ -11,7 +11,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 from unittest import mock
 
 from django.conf import settings
@@ -37,7 +36,7 @@ class FakeFileBackend(FileBackendInterface):
         )
         self.remove_file_calls = []
 
-    def add_file(self, local_path, fileobj: Optional[File] = None) -> File:
+    def add_file(self, local_path, fileobj: File | None = None) -> File:
         """Add file in the store."""
         fileobj = File.from_local_path(local_path)
         FileInStore.objects.get_or_create(

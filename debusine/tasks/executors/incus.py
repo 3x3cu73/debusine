@@ -30,7 +30,7 @@ from subprocess import (
 )
 from tarfile import TarFile, TarInfo
 from tempfile import TemporaryDirectory
-from typing import Any, AnyStr, Literal, Optional, Union, overload
+from typing import Any, AnyStr, Literal, overload
 
 import yaml
 
@@ -394,7 +394,7 @@ class IncusExecutorMixin:
     image_cache_class: type[ImageCache]
     image_category: str
     incus_driver: str
-    _image_id: Optional[str] = None
+    _image_id: str | None = None
 
     def __init__(
         self,
@@ -407,7 +407,7 @@ class IncusExecutorMixin:
         :param debusine_api: The object to use the debusine client API.
         :param system_image_id: An artifact id pointing to the system tarball.
         """
-        self._extracted: Optional[Path] = None
+        self._extracted: Path | None = None
         self._image_cache = self.image_cache_class(
             debusine_api, self.image_category
         )
@@ -501,7 +501,7 @@ class IncusInstance(InstanceInterface):
     """Support instances of the Incus executor."""
 
     _image: str
-    _instance: Optional[str] = None
+    _instance: str | None = None
 
     def __init__(self, image: str):
         """Initialize the object."""
@@ -661,7 +661,7 @@ class IncusInstance(InstanceInterface):
     def do_run(
         self,
         args: list[str],
-        text: Union[Literal[False], None] = None,
+        text: Literal[False] | None = None,
         run_as_root: bool = False,
         **kwargs,
     ) -> CompletedProcess[bytes]: ...
@@ -669,7 +669,7 @@ class IncusInstance(InstanceInterface):
     def do_run(
         self,
         args: list[str],
-        text: Union[Literal[False], Literal[True], None] = None,
+        text: Literal[False] | Literal[True] | None = None,
         run_as_root: bool = False,
         **kwargs,
     ) -> CompletedProcess[AnyStr]:

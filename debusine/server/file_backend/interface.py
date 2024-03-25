@@ -13,7 +13,6 @@ import contextlib
 import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Optional
 
 import requests
 
@@ -32,12 +31,12 @@ class FileBackendInterface(ABC):
         self.db_store = None
 
     @abstractmethod
-    def get_url(self, fileobj: File) -> Optional[str]:
+    def get_url(self, fileobj: File) -> str | None:
         """Return a URL pointing to the content when possible or None."""
         raise NotImplementedError()
 
     @abstractmethod
-    def get_local_path(self, fileobj: File) -> Optional[Path]:
+    def get_local_path(self, fileobj: File) -> Path | None:
         """Return the path to a local copy of the file when possible or None."""
         raise NotImplementedError()
 
@@ -62,9 +61,7 @@ class FileBackendInterface(ABC):
         raise NotImplementedError()
 
     @abstractmethod
-    def add_file(
-        self, local_path: Path, fileobj: Optional[File] = None
-    ) -> File:
+    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
         """
         Copy local_path to underlying storage and register it in the FileStore.
 

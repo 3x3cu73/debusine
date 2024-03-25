@@ -20,7 +20,7 @@ import subprocess
 import time
 import unittest
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from utils import common
 from utils.client import Client
@@ -56,7 +56,7 @@ class IntegrationTaskSbuildTests(
 
     def setUp(self) -> None:
         """Initialize test."""
-        self._sbuild_changes_file_path: Optional[Path] = None
+        self._sbuild_changes_file_path: Path | None = None
 
         # If debusine-server or nginx was launched just before the
         # integration-tests.py is launched the debusine-server might not be
@@ -248,8 +248,8 @@ class IntegrationTaskSbuildTests(
         architecture: str,
         source_artifact_id: int,
         backend: str,
-        environment_id: Optional[int] = None,
-        distribution: Optional[str] = None,
+        environment_id: int | None = None,
+        distribution: str | None = None,
     ) -> str:
         """Return valid task_data for an sbuild work request from artifact."""
         data: dict[str, Any] = {

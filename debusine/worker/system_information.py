@@ -9,7 +9,7 @@
 
 """Functions to get system information."""
 import subprocess
-from typing import Any, Optional
+from typing import Any
 
 import psutil
 
@@ -26,7 +26,7 @@ def cpu_count() -> int:
     return psutil.cpu_count()
 
 
-def architecture() -> Optional[str]:
+def architecture() -> str | None:
     """Return the architecture of the system or None if dpkg not available."""
     try:
         return subprocess.check_output(

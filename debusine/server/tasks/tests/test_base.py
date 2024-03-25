@@ -10,7 +10,6 @@
 """Unit tests for base server-side task classes."""
 
 from pathlib import Path
-from typing import Optional
 
 from django.test import TestCase
 
@@ -55,7 +54,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.task.can_run_on(metadata), False)
 
     def setup_upload_work_request_debug_logs(
-        self, source_artifacts: Optional[list[Artifact]] = None
+        self, source_artifacts: list[Artifact] | None = None
     ):
         """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
         # Add a file to be uploaded

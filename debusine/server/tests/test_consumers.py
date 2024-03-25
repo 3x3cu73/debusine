@@ -11,7 +11,7 @@
 
 import asyncio
 from datetime import timedelta
-from typing import Optional, cast
+from typing import cast
 from unittest import mock
 from unittest.mock import PropertyMock
 from urllib.parse import urlencode
@@ -82,7 +82,7 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
         return worker
 
-    async def connect(self, *, token_key: Optional[str] = None):
+    async def connect(self, *, token_key: str | None = None):
         """Return WebsocketCommunicator to api/ws/1.0/worker/connect/."""
         headers = [(b'User-Agent', b'A user agent')]
 
@@ -151,9 +151,9 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
     async def assert_client_rejected(
         self,
-        token_key: Optional[str],
+        token_key: str | None,
         reason: str,
-        reason_code: Optional[str] = None,
+        reason_code: str | None = None,
     ):
         """Assert that the client is rejected with a reason."""
         communicator = await self.connect(token_key=token_key)
@@ -492,7 +492,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
     async def connect(
         self,
         *,
-        token_key: Optional[str] = None,
+        token_key: str | None = None,
         query_params: dict[str, str] = {},
     ):
         """Connect to the WorkRequestCompleted endpoint."""

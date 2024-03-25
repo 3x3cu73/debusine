@@ -14,7 +14,7 @@ import io
 import mmap
 from collections.abc import Iterable
 from pathlib import Path, PurePath
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from django.contrib.auth import views as auth_views
 from django.db.models.functions import Lower
@@ -160,8 +160,8 @@ class DownloadPathView(
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize object."""
-        self._subdirectory: Optional[str] = None
-        self._artifact: Optional[Artifact] = None
+        self._subdirectory: str | None = None
+        self._artifact: Artifact | None = None
         super().__init__(*args, **kwargs)
 
     def get(self, request, artifact_id: int, path=None):
@@ -219,8 +219,8 @@ class DownloadPathView(
     def _get_directory(
         self,
         artifact: Artifact,
-        subdirectory: Optional[str],
-        archive: Optional[str],
+        subdirectory: str | None,
+        archive: str | None,
     ):
         if archive == "tar.gz":
             return self._get_directory_tar_gz(artifact, subdirectory)
@@ -228,7 +228,7 @@ class DownloadPathView(
             return super().get(self.request, self.args, self.kwargs)
 
     def _get_directory_tar_gz(
-        self, artifact: Artifact, subdirectory: Optional[str]
+        self, artifact: Artifact, subdirectory: str | None
     ):
         # Currently due to https://code.djangoproject.com/ticket/33735
         # the .tar.gz file is kept in memory by Django (asgi) and the

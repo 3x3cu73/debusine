@@ -13,7 +13,7 @@ import shutil
 import tempfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union, cast
+from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -283,7 +283,7 @@ class MultipleFileField(FileField):
         kwargs.setdefault("widget", MultipleFileInput())
         super().__init__(*args, **kwargs, allow_empty_file=True)
 
-    def clean(self, data: Union[list[Any], tuple[Any, ...]], initial=None):
+    def clean(self, data: list[Any] | tuple[Any, ...], initial=None):
         """Call super().clean() for each file."""  # noqa: D402
         single_file_clean = super().clean
         return [single_file_clean(file, initial) for file in data]
