@@ -22,7 +22,6 @@ from unittest.mock import MagicMock
 
 import aiohttp
 from aiohttp import RequestInfo, WSMessage, WSMsgType
-from aiohttp.test_utils import unittest_run_loop
 from aiohttp.web import json_response
 from aiohttp.web_exceptions import (
     HTTPForbidden,
@@ -112,7 +111,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         try:
             # If the caller of setup_worker created an event loop
-            # (e.g. using @unittest_run_loop) then let the worker use it.
+            # then let the worker use it.
             self.worker._set_main_event_loop()
         except RuntimeError:
             pass
@@ -267,7 +266,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
         self.assertFalse(self.server_latest_request.is_authenticated)
 
-    @unittest_run_loop
     async def test_connection_reset_error(self):
         """Worker client handles ConnectionResetError exception."""
         self.setup_valid_token()
@@ -294,7 +292,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # and exception because side_effect=[None]
         self.assertEqual(mock_wait_before_reconnect.call_count, 2)
 
-    @unittest_run_loop
     async def test_connection_read_error(self):
         """Worker cannot read data from the server (low level disconnection)."""
         self.setup_worker()
@@ -316,7 +313,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(mock_post.called)
 
-    @unittest_run_loop
     async def test_client_connector_error(self):
         """Worker cannot connect to the server: server unreachable."""
         self.setup_worker()
@@ -354,7 +350,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ):
             self.async_run(self.worker.connect())
 
-    @unittest_run_loop
     async def test_connection_error_connection_refused(self):
         """Worker client cannot connect: connection refused."""
         # Because the token exists the worker will try to connect
@@ -384,7 +379,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # and exception because mocked_sleep.side_effect=[None, None]
         self.assertEqual(mocked_sleep.call_count, 3)
 
-    @unittest_run_loop
     async def test_do_wait_for_messages_raise_value_error(self):
         """Exception ValueError is raised (not retried via tenacity)."""
         self.setup_valid_token()
@@ -400,7 +394,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         with self.assertRaises(exception):
             await self.worker.connect()
 
-    @unittest_run_loop
     async def test_connection_error_token_disabled_try_again(self):
         """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
         self.setup_valid_token()
@@ -436,7 +429,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(token_is_disabled_found)
 
-    @unittest_run_loop
     async def test_process_message_dynamic_metadata_request(self):
         """Worker receives a request to send the dynamic metadata."""
         executors_metadata = {"executor:unshare:available": True}
@@ -556,17 +548,14 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             work_request_completed_mocked.mock_calls[0][1][1], json_result
         )
 
-    @unittest_run_loop
     async def test_task_is_received_executed_submit_success(self):
         """Receive a task, execute it and submit success completion."""
         await self.receive_task_submit_result(True, 'success')
 
-    @unittest_run_loop
     async def test_task_is_received_executed_submit_failure(self):
         """Receive a task, executes it (failure) and submits failure."""
         await self.receive_task_submit_result(False, 'failure')
 
-    @unittest_run_loop
     async def test_print_no_work_request_available(self):
         """Worker logs 'No work request available'."""
         self.setup_valid_token()
@@ -584,7 +573,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             await self.worker.connect()
 
-    @unittest_run_loop
     async def test_log_work_request_ignored_already_running(self):
         """Worker receive two Work Request available, fetches only one."""
         lock = threading.Lock()
@@ -647,7 +635,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         while self.worker._task_exec_future is not None:
             await asyncio.sleep(0)
 
-    @unittest_run_loop
     async def test_log_work_request_cannot_report_exit(self):
         """Worker can't report to the server, exits."""
         # Can't catch SystemExit from main thread in async tests
@@ -704,14 +691,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ):
             await self.worker.connect()
 
-    @unittest_run_loop
     async def test_request_work_request_invalid_work_request_response(self):
         """Worker logs 'Invalid content of...'."""
         await self.assert_invalid_get_next_for_worker_logging(
             ServerConfig.GetNextForWorkerResponse.INVALID_WORK_REQUEST
         )
 
-    @unittest_run_loop
     async def test_request_work_request_invalid_json_response(self):
         """Worker logs 'Invalid JSON response...'."""
         await self.assert_invalid_get_next_for_worker_logging(
@@ -749,7 +734,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
         self.assertEqual(work_request_completed_mocked.call_args[0][1], "error")
 
-    @unittest_run_loop
     async def test_task_configure_error_submit_error(self):
         """Sbuild.configure fails, Worker submits error."""
         patcher = mock.patch.object(Sbuild, '_configure', autospec=True)
@@ -761,7 +745,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             'Task: sbuild Error configure: Invalid schema'
         )
 
-    @unittest_run_loop
     async def test_internal_task(self):
         """An external worker refuses to run an internal task."""
 
@@ -810,7 +793,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    @unittest_run_loop
     async def test_task_execution_error_submit_error(self):
         """Sbuild.execute raises TaskConfigError, Worker submits error."""
         patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
@@ -822,7 +804,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             'Task: sbuild Error execute: No suitable schroot'
         )
 
-    @unittest_run_loop
     async def test_process_message_invalid_msg(self):
         """Worker._process_message returns False."""
         msg = WSMessage(WSMsgType.TEXT, '{"text": "something"}', None)
@@ -833,7 +814,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
-    @unittest_run_loop
     async def test_process_message_txt_without_msg_key(self):
         """Worker._process_message returns False (no msg text)."""
         msg = WSMessage(WSMsgType.TEXT, '{"foo": "bar"}', None)
@@ -846,7 +826,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
-    @unittest_run_loop
     async def test_process_message_raise_token_disabled_error_disabled(self):
         """Worker._process_message logs reason of worker's not connection."""
         msg = WSMessage(
@@ -861,7 +840,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertEqual(str(exc.exception), "Disabled token")
 
-    @unittest_run_loop
     async def test_process_message_raise_token_disabled_error_unknown(self):
         """Worker._process_message logs reason of worker's, exc is 'Unknown'."""
         msg = WSMessage(
@@ -876,7 +854,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertEqual(str(exc.exception), "Unknown")
 
-    @unittest_run_loop
     async def test_process_message_unknown_reason_code_is_logged_ignored(self):
         """Worker logs and returns False for msg with an unknown reason_code."""
         msg = WSMessage(
@@ -893,7 +870,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(processed)
 
-    @unittest_run_loop
     async def test_process_message_non_text_type(self):
         """Worker._process_message returns False for non-text type."""
         msg = WSMessage(WSMsgType.PING, None, None)
@@ -903,7 +879,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
-    @unittest_run_loop
     async def test_process_message_invalid_msg_type(self):
         """Worker._process_message return False for an invalid message type."""
         msg = 'Something not an instance of WMessage'
@@ -919,7 +894,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
-    @unittest_run_loop
     async def test_process_message_invalid_json(self):
         """Worker._process_message return False if the JSON is invalid."""
         msg = WSMessage(WSMsgType.TEXT, '{[', None)
@@ -943,7 +917,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         return fail_mocked
 
-    @unittest_run_loop
     async def test_invalid_configuration_missing_debusine_url(self):
         """Worker() raises an exception: api_url is not in [General]."""
         config_temp_directory = self.create_temp_config_directory(
@@ -964,7 +937,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called_with(log_message)
 
-    @unittest_run_loop
     async def test_invalid_configuration_missing_general_section(self):
         """Worker() raises an exception: [General] section is not available."""
         config_temp_directory = self.create_temp_config_directory({})
@@ -989,7 +961,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.assertEqual(partial1.args, partial2.args)
         self.assertEqual(partial1.keywords, partial2.keywords)
 
-    @unittest_run_loop
     async def test_main_calls_connect(self):
         """Ensure worker.main() calls worker.connect()."""
         self.setup_worker()
@@ -1025,7 +996,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         mock_connect.assert_awaited()
 
-    @unittest_run_loop
     async def test_create_task_signal_int_term_handler(self):
         """
         Test Task returned from Worker._create_task_signal_int_term_handler.
@@ -1155,7 +1125,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ):
             self.worker.log_forced_exit(signal.SIGINT)
 
-    @unittest_run_loop
     async def test_asyncio_sleep(self):
         """Worker._asyncio_sleep calls asyncio.sleep."""
         patched = mock.patch('asyncio.sleep', autospec=True)
@@ -1166,7 +1135,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         mocked.assert_called_with(1.5)
 
-    @unittest_run_loop
     async def test_send_task_result_do_not_send_aborted_task(self):
         """Assert that _send_task_result does not send the result (aborted)."""
         self.setup_worker()
@@ -1186,7 +1154,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         work_request_completed_update.assert_not_called()
 
-    @unittest_run_loop
     async def test_signal_int_term_handler(self):
         """Test signal handler logs "Terminated..." and closes the session."""
         self.setup_worker()
@@ -1200,7 +1167,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(self.worker._aiohttp_client_session.closed)
 
-    @unittest_run_loop
     async def test_signal_int_term_handler_cancels_task(self):
         """Test signal handler aborts() the task."""
         self.setup_worker()
@@ -1213,7 +1179,6 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(self.worker._task_running.aborted)
 
-    @unittest_run_loop
     async def test_setup_signal_int_term_handler(self):
         """Test that SIGINT/SIGTERM setup is done in Worker.main()."""
         self.setup_worker()
