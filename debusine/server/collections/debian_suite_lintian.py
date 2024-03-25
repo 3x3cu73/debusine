@@ -135,9 +135,8 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         }
         name = f"{source_name}_{source_version}_{architecture}"
 
-        manager = CollectionItem.objects
         try:
-            return manager.create_from_artifact(  # type: ignore[attr-defined]
+            return CollectionItem.objects.create_from_artifact(
                 artifact,
                 parent_collection=self.collection,
                 name=name,
