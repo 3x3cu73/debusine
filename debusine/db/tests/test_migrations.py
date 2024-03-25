@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
@@ -231,10 +231,6 @@ class MigrationTests(TestCase):
             old_work_requests,
         )
 
-
-class TransactionTests(TransactionTestCase):
-    """Test migrations."""
-
     def test_hash_added(self):
         """Assert token hash has been added."""
         migrate_from = [
@@ -243,7 +239,7 @@ class TransactionTests(TransactionTestCase):
                 '0022_collectionitem_db_collectionitem_unique_debian_environment',  # noqa: E501
             )
         ]
-        migrate_to = [('db', '0023_token_hash')]
+        migrate_to = [('db', '0025_token_hash_final')]
 
         executor = MigrationExecutor(connection)
         executor.migrate(migrate_from)
@@ -252,6 +248,7 @@ class TransactionTests(TransactionTestCase):
         old_token = Token.objects.create(
             comment="Test token",
         )
+        connection.check_constraints()
         self.assertIsNotNone(old_token.key)
         with self.assertRaises(AttributeError):
             old_token.hash
@@ -274,13 +271,8 @@ class TransactionTests(TransactionTestCase):
 
     def test_hash_migration_irreversible(self):
         """Assert token hash migration is irreversible if there are tokens."""
-        migrate_from = [('db', '0023_token_hash')]
-        migrate_to = [
-            (
-                'db',
-                '0022_collectionitem_db_collectionitem_unique_debian_environment',  # noqa: E501
-            )
-        ]
+        migrate_from = [('db', '0025_token_hash_final')]
+        migrate_to = [('db', '0023_token_hash_initial')]
 
         executor = MigrationExecutor(connection)
         executor.migrate(migrate_from)
@@ -289,6 +281,7 @@ class TransactionTests(TransactionTestCase):
         Token.objects.create(
             comment="Test token",
         )
+        connection.check_constraints()
 
         with self.assertRaises(IrreversibleError):
             executor.loader.build_graph()

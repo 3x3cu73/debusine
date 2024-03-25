@@ -9,12 +9,7 @@ import django.db.models.expressions
 
 class Migration(migrations.Migration):
 
-    dependencies = [
-        (
-            'db',
-            '0023_token_hash',
-        ),
-    ]
+    dependencies = [('db', '0025_token_hash_final')]
 
     operations = [
         django.contrib.postgres.operations.BtreeGistExtension(),
