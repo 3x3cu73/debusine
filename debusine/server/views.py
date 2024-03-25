@@ -52,7 +52,6 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.server.scheduler import schedule
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
     ArtifactSerializer,
@@ -334,10 +333,6 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
             )
 
         w = work_request_deserialized.save()
-
-        # FIXME: is this needed? It should be handled by the WorkRequest
-        # post_save signal
-        schedule()
 
         w.refresh_from_db()
 

@@ -521,10 +521,25 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
         def mark_running():
             work_request = WorkRequest.objects.latest('created_at')
+
+            # Here we would be calling ourselves twice via Django signals: one
+            # for assign_worker and one for mark_running. Testing those two
+            # cases explicitly then bailing out to prevent infinite recursion
+            if work_request.status == work_request.Statuses.RUNNING:
+                self.assertEqual(work_request.worker, self.worker_01)
+                return
+            if work_request.worker is not None:
+                self.assertEqual(
+                    work_request.status, work_request.Statuses.PENDING
+                )
+                return
+
             work_request.assign_worker(self.worker_01)
             work_request.mark_running()
 
-        patcher = mock.patch('debusine.server.views.schedule', autospec=True)
+        patcher = mock.patch(
+            'debusine.server.scheduler.schedule', autospec=True
+        )
         schedule_mock = patcher.start()
         # Patching and using schedule_mock.side_effect to avoid the
         # complexity in this test of using a real worker to let the real
@@ -568,10 +583,16 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+    @override_settings(
+        DISABLE_AUTOMATIC_SCHEDULING=False, CELERY_TASK_ALWAYS_EAGER=True
+    )
     def test_post_success_workspace_testing(self):
         """Client POST a WorkRequest with a specific workspace."""
         self.verify_post_success(workspace_name="Testing")
 
+    @override_settings(
+        DISABLE_AUTOMATIC_SCHEDULING=False, CELERY_TASK_ALWAYS_EAGER=True
+    )
     def test_post_success_workspace_default(self):
         """Client POST a WorkRequest without specifying a workspace."""
         self.verify_post_success(workspace_name=None)

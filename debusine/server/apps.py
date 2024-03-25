@@ -20,6 +20,9 @@ class ServerConfig(AppConfig):
 
     def ready(self):
         """Mark workers as disconnected. Runs on Django startup."""
+        # Import the scheduler so that its signal receiver is registered.
+        import debusine.server.scheduler  # noqa: F401
+
         # Import server-side tasks so that they are registered.
         import debusine.server.tasks  # noqa: F401
 
