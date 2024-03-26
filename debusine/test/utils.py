@@ -13,6 +13,7 @@ import contextlib
 import copy
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
+from itertools import count
 from typing import Any
 
 try:
@@ -29,21 +30,22 @@ from debusine.client.models import (
 from debusine.tasks import BaseTask
 
 
+_data_generator_counter = count(0)
+
+
 def data_generator(size: int) -> Iterator[bytes]:
     """
     Return a data generator of size bytes.
 
     Each time generates different data.
     """
-    number = 0
     while True:
         chunk = bytearray()
 
         while len(chunk) < size:
-            s = str(number).encode("ascii")
+            s = str(next(_data_generator_counter)).encode("ascii")
             remaining_space = size - len(chunk)
             chunk.extend(s[:remaining_space])
-            number += 1
         yield bytes(chunk)
 
 

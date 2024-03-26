@@ -2193,7 +2193,7 @@ class UploadFileViewTests(TestHelpersMixin, TestCase):
             upload_size = file_in_artifact.file.size
 
         file_upload.absolute_file_path().write_bytes(
-            next(data_generator(upload_size))
+            self.file_contents[:upload_size]
         )
 
         return file_upload
