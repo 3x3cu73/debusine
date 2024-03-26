@@ -44,11 +44,9 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
-    NonNegativeInt,
     RelationCreateRequest,
     RelationResponse,
     RemoteArtifact,
-    StrMaxLength255,
     WorkRequestRequest,
     model_to_json_serializable_dict,
 )
@@ -593,14 +591,9 @@ class DebusineTests(TestHelpersMixin, TestCase):
             files=FilesResponseType(
                 {
                     "system.tar.xz": FileResponse(
-                        size=pydantic.parse_obj_as(
-                            NonNegativeInt, len(contents)
-                        ),
+                        size=len(contents),
                         checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255,
-                                hashlib.sha256(contents).hexdigest(),
-                            ),
+                            "sha256": hashlib.sha256(contents).hexdigest()
                         },
                         type="file",
                         url=pydantic.parse_obj_as(

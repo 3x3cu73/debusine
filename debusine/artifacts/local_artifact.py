@@ -19,7 +19,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from json import JSONDecodeError
 from pathlib import Path
-from typing import Any, ClassVar, Generic, TypeVar
+from typing import Any, ClassVar, Generic, Self, TypeVar
 
 from debian import deb822, debfile
 
@@ -279,11 +279,9 @@ class WorkRequestDebugLogs(LocalArtifact[data_models.EmptyArtifactData]):
     )
 
     @classmethod
-    def create(cls, *, files: Iterable[Path]) -> "WorkRequestDebugLogs":
+    def create(cls, *, files: Iterable[Path]) -> Self:
         """Return a WorkRequestDebugLogs."""
-        artifact = WorkRequestDebugLogs(
-            category=cls._category,
-        )
+        artifact = cls(category=cls._category)
 
         for file in files:
             artifact.add_local_file(file)
@@ -295,7 +293,6 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
     """PackageBuildLog: represents a build log file."""
 
     _category = "debian:package-build-log"
-    data: data_models.DebianPackageBuildLog
 
     @classmethod
     def create(
@@ -304,7 +301,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
         file: Path,
         source: str,
         version: str,
-    ) -> "PackageBuildLog":
+    ) -> Self:
         """Return a PackageBuildLog."""
         artifact = cls(
             category=cls._category,
@@ -361,7 +358,6 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
     """Upload: encapsulate a .changes and files listed in it."""
 
     _category = "debian:upload"
-    data: data_models.DebianUpload
 
     @classmethod
     def create(
@@ -369,7 +365,7 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         *,
         changes_file: Path,
         exclude_files: frozenset[Path] | set[Path] = frozenset(),
-    ) -> "Upload":
+    ) -> Self:
         """
         Return a Upload. Add the changes_files and files listed in it.
 
@@ -423,12 +419,9 @@ class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
     """SourcePackage: contains source code to be built into BinaryPackages."""
 
     _category = "debian:source-package"
-    data: data_models.DebianSourcePackage
 
     @classmethod
-    def create(
-        cls, *, name: str, version: str, files: list[Path]
-    ) -> "SourcePackage":
+    def create(cls, *, name: str, version: str, files: list[Path]) -> Self:
         """Return a SourcePackage setting files and data."""
         dsc_fields = {}
         for file in files:
@@ -468,10 +461,9 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
     r"""BinaryPackage: encapsulates a single \*.deb / \*.udeb."""
 
     _category = "debian:binary-package"
-    data: data_models.DebianBinaryPackage
 
     @classmethod
-    def create(cls, *, file: Path) -> "BinaryPackage":
+    def create(cls, *, file: Path) -> Self:
         """Return a BinaryPackage setting file and data."""
         pkg = debfile.DebFile(file)
         try:
@@ -523,7 +515,6 @@ class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
     r"""BinaryPackages: encapsulates a group of \*.deb / \*.udeb."""
 
     _category = "debian:binary-packages"
-    data: data_models.DebianBinaryPackages
 
     @classmethod
     def create(
@@ -534,7 +525,7 @@ class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
         version: str,
         architecture: str,
         files: list[Path],
-    ) -> "BinaryPackages":
+    ) -> Self:
         """Return a BinaryPackages setting files and data."""
         data = data_models.DebianBinaryPackages(
             srcpkg_name=srcpkg_name,
@@ -576,7 +567,6 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
     """LintianArtifact: encapsulate result of the Lintian run."""
 
     _category = "debian:lintian"
-    data: data_models.DebianLintian
 
     @classmethod
     def create(
@@ -584,7 +574,7 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
         analysis: Path,
         lintian_output: Path,
         summary: data_models.DebianLintianSummary,
-    ) -> "LintianArtifact":
+    ) -> Self:
         """Return a LintianArtifact with the files set."""
         data = data_models.DebianLintian(summary=summary)
 
@@ -635,12 +625,11 @@ class AutopkgtestArtifact(LocalArtifact[data_models.DebianAutopkgtest]):
     """Autopkgtest: encapsulate result of the Autopkgtest run."""
 
     _category = "debian:autopkgtest"
-    data: data_models.DebianAutopkgtest
 
     @classmethod
     def create(
         cls, artifact_directory: Path, data: data_models.DebianAutopkgtest
-    ) -> "AutopkgtestArtifact":
+    ) -> Self:
         """Return AutopkgtestArtifact with the files and data set."""
         artifact = cls(category=cls._category, data=data)
 
@@ -668,12 +657,9 @@ class DebianSystemTarballArtifact(
     """
 
     _category = "debian:system-tarball"
-    data: data_models.DebianSystemTarball
 
     @classmethod
-    def create(
-        cls, tarball: Path, data: dict[str, Any]
-    ) -> "DebianSystemTarballArtifact":
+    def create(cls, tarball: Path, data: dict[str, Any]) -> Self:
         """Return a DebianSystemTarballArtifact with the tarball file."""
         data = data.copy()
         data["filename"] = tarball.name
@@ -710,7 +696,7 @@ class BlhcArtifact(LocalArtifact[data_models.EmptyArtifactData]):
     )
 
     @classmethod
-    def create(cls, blhc_output: Path) -> "BlhcArtifact":
+    def create(cls, blhc_output: Path) -> Self:
         """Return a BlhcArtifact with the files set."""
         artifact = cls(category=cls._category)
 
@@ -727,12 +713,9 @@ class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
     """
 
     _category = "debian:system-image"
-    data: data_models.DebianSystemImage
 
     @classmethod
-    def create(
-        cls, image: Path, data: dict[str, Any]
-    ) -> "DebianSystemImageArtifact":
+    def create(cls, image: Path, data: dict[str, Any]) -> Self:
         """Return a DebianSystemImageArtifact with the image file."""
         data = data.copy()
         data["filename"] = image.name
