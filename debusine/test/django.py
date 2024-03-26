@@ -22,6 +22,7 @@ from django.contrib.auth import get_user_model
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
     DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     File,
@@ -277,6 +278,17 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         )
 
         return workspace
+
+    def create_collection(
+        self, name: str, category: str, *, data: dict[str, Any] | None = None
+    ) -> Collection:
+        """Create a collection."""
+        return Collection.objects.create(
+            name=name,
+            category=category,
+            workspace=default_workspace(),
+            data=data or {},
+        )
 
 
 class ChannelsHelpersMixin:

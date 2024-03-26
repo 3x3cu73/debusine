@@ -9,17 +9,31 @@ artifacts as required.
 
 The ``task_data`` for this task may contain the following keys:
 
-* ``url`` (required): the base URL of the external suite
+* ``collection`` (required): the name of the ``debian:suite`` collection to
+  update
+* ``url`` (required): the base URL of the external repository
+* ``suite`` (required): the name of the suite in the external repository; if
+  this ends with ``/``, then this is a `flat repository
+  <https://wiki.debian.org/DebianRepository/Format#Flat_Repository_Format>`_
+  and ``components`` must be omitted
 * ``components`` (optional): if set, only mirror these components
-* ``architectures`` (optional): if set, only mirror binary packages for this
+* ``architectures`` (required): if set, only mirror binary packages for this
   list of architectures
 * ``signing_key`` (optional): ASCII-armored public key used to authenticate
   this suite
 
+.. todo::
+
+   ``architectures`` should be optional, but discovering the available
+   architectures without having to implement delicate GPG verification code
+   ourselves is hard; see `message #49 in #848194
+   <https://bugs.debian.org/848194#49>`_.
+
 The suite must have at least a ``Release`` file to make it possible to
 handle multiple architectures in a reasonable way, and if ``signing_key`` is
 specified then it must also have either an ``InRelease`` or a
-``Release.gpg`` file.
+``Release.gpg`` file.  Source and binary packages must have SHA256
+checksums.
 
 Additions and removals of collection items are timestamped as described in
 :ref:`explanation-collections`, so tasks that need a static view of a

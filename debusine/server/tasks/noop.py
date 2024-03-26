@@ -18,7 +18,7 @@ class InternalNoop(BaseInternalTask[InternalNoopData]):
 
     TASK_VERSION = 1
 
-    def execute(self) -> bool:
+    def _execute(self) -> bool:
         """Act as specified by the client."""
         if self.data.exception:
             raise RuntimeError("Client requested an exception")
