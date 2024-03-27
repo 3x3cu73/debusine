@@ -51,13 +51,19 @@ from debusine.test import TestHelpersMixin
 class TestBaseTask(BaseExternalTask[BaseTaskData]):
     """Sample class to test BaseExternalTask class."""
 
+    __test__ = False
+
 
 class TestBaseTaskWithExecutor(BaseTaskWithExecutor[BaseTaskDataWithExecutor]):
     """Sample class to test BaseTaskWithExecutor class."""
 
+    __test__ = False
+
 
 class TestBaseTask2Data(BaseTaskData):
     """Data representation for TestBaseTask2."""
+
+    __test__ = False
 
     foo: str
     bar: float | None = None
@@ -66,6 +72,8 @@ class TestBaseTask2Data(BaseTaskData):
 
 class TestBaseTask2(BaseExternalTask[TestBaseTask2Data]):
     """Test BaseExternalTask class with data validation."""
+
+    __test__ = False
 
     TASK_VERSION = 1
 
@@ -373,9 +381,13 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 class TestBaseExternalTask(BaseExternalTask[BaseTaskData]):
     """Sample class to test BaseExternalTask class."""
 
+    __test__ = False
+
 
 class TestBaseExternalTask2(BaseExternalTask[TestBaseTask2Data]):
     """Test BaseExternalTask class with data validation."""
+
+    __test__ = False
 
     TASK_VERSION = 1
 
@@ -515,6 +527,8 @@ class TestsTaskConfigError(TestCase):
 
 class RunCommandTaskForTesting(RunCommandTask[BaseTaskData]):
     """Used in TaskTests."""
+
+    __test__ = False
 
     def __init__(
         self,
