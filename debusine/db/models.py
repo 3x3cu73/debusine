@@ -616,6 +616,20 @@ class WorkRequest(models.Model):
         notifications.notify_work_request_completed(self)
         return True
 
+    def mark_pending(self) -> bool:
+        """Worker is ready for execution."""
+        if self.status not in (self.Statuses.BLOCKED):
+            logger.debug(
+                "Cannot mark WorkRequest %s as pending: current status is %s",
+                self.pk,
+                self.status,
+            )
+            return False
+        self.status = self.Statuses.PENDING
+        self.save()
+        logger.debug("Marked WorkRequest %s as pending", self.pk)
+        return True
+
     def unblock_reverse_dependencies(self):
         """Unblock reverse dependencies."""
         # Shortcuts to keep line length sane
@@ -626,8 +640,7 @@ class WorkRequest(models.Model):
                 if rdep.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
                     other_deps = rdep.dependencies.filter(~Q(id=self.id))
                     if other_deps.filter(~Q(status=s.COMPLETED)).count() == 0:
-                        rdep.status = s.PENDING
-                        rdep.save()
+                        rdep.mark_pending()
         else:  # failures
             # TODO: check future self.workflow.allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):

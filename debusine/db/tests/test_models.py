@@ -854,6 +854,12 @@ class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         self.assertIsNone(self.work_request.duration)
 
+    def test_invalid_pending(self):
+        """Reject invalid pending state change."""
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        self.assertFalse(self.work_request.mark_pending())
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
+
     def create_rdep(self):
         """Create a reverse-dependency for the default work request."""
         rdep = self.create_work_request(
