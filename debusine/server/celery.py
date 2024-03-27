@@ -17,6 +17,7 @@ from django.db import transaction
 
 from debusine.db.models import WorkRequest
 from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks.models import TaskTypes
 
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ def run_internal_task(work_request_id: int) -> bool:
         work_request.mark_completed(WorkRequest.Results.ERROR)
         raise
 
-    if not task.TASK_INTERNAL:
+    if task.TASK_TYPE is not TaskTypes.SERVER:
         logger.error("Task: %s cannot run on a Celery worker", task_name)
         work_request.mark_completed(WorkRequest.Results.ERROR)
         raise CeleryWorkerRequiresInternalTask

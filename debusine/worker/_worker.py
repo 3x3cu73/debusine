@@ -66,6 +66,7 @@ from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
 from debusine.tasks import BaseExternalTask, BaseTask, TaskConfigError
 from debusine.tasks.executors import analyze_worker_all_executors
+from debusine.tasks.models import TaskTypes
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
 from debusine.worker.system_information import WorkerType, system_metadata
@@ -461,7 +462,7 @@ class Worker:
             self._reset_state()
             return
 
-        if self._task_running.TASK_INTERNAL:
+        if self._task_running.TASK_TYPE is TaskTypes.SERVER:
             logging.error(
                 "Task: %s cannot run on an external worker",
                 work_request.task_name,

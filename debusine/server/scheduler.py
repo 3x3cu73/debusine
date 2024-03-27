@@ -23,6 +23,7 @@ from django.dispatch import receiver
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import run_internal_task
 from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks.models import TaskTypes
 
 logger = logging.getLogger(__name__)
 
@@ -70,8 +71,8 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     # appropriate.
     qs = WorkRequest.objects.pending(exclude_assigned=True).filter(
         task_type__in=(
-            WorkRequest.TaskTypes.WORKER,
-            WorkRequest.TaskTypes.SERVER,
+            TaskTypes.WORKER,
+            TaskTypes.SERVER,
         )
     )
     if tasks_allowlist is not None:
@@ -113,7 +114,7 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
                 continue
 
             work_request.assign_worker(worker)
-            if task.TASK_INTERNAL:
+            if task.TASK_TYPE is TaskTypes.SERVER:
                 # Use a slightly more informative task ID than the default.
                 task_id = (
                     f"{work_request.task_name}_{work_request.id}_{uuid4()}"

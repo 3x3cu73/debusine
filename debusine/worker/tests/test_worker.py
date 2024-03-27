@@ -40,6 +40,7 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks.models import TaskTypes
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -753,7 +754,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         class InternalTest(BaseTask[InternalTestData]):
             TASK_VERSION = 1
-            TASK_INTERNAL = True
+            TASK_TYPE = TaskTypes.SERVER
 
         self.addCleanup(BaseTask._sub_tasks.__delitem__, "internaltest")
 

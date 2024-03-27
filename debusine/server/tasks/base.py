@@ -20,7 +20,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import BaseTaskData
+from debusine.tasks.models import BaseTaskData, TaskTypes
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -29,7 +29,7 @@ TD = TypeVar("TD", bound=BaseTaskData)
 class BaseInternalTask(BaseTask[TD], Generic[TD]):
     """Base class for tasks that run on internal workers."""
 
-    TASK_INTERNAL = True
+    TASK_TYPE = TaskTypes.SERVER
 
     def _upload_work_request_debug_logs(self):
         """

@@ -56,6 +56,7 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import data_generator
@@ -553,7 +554,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.created_by, user)
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
-        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.WORKFLOW)
+        self.assertEqual(wr.task_type, TaskTypes.WORKFLOW)
         self.assertEqual(wr.task_name, workflow_name)
         self.assertEqual(wr.task_data, {})
 
@@ -597,7 +598,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         parent = WorkRequest.objects.create(
             workspace=default_workspace(),
             created_by=user,
-            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_type=TaskTypes.WORKFLOW,
             task_name="test",
             task_data={},
         )
@@ -612,7 +613,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
-        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.workflow_data, {})
@@ -623,7 +624,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         parent = WorkRequest.objects.create(
             workspace=workspace,
             created_by=user,
-            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_type=TaskTypes.WORKFLOW,
             task_name="test",
             task_data={},
         )
@@ -640,7 +641,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
-        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.workflow_data, {})
@@ -653,7 +654,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         parent = WorkRequest.objects.create(
             workspace=default_workspace(),
             created_by=user,
-            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_type=TaskTypes.WORKFLOW,
             task_name="test",
             task_data={},
         )
@@ -670,7 +671,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
-        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(
@@ -683,7 +684,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         parent = WorkRequest.objects.create(
             workspace=workspace,
             created_by=user,
-            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_type=TaskTypes.WORKFLOW,
             task_name="test",
             task_data={},
         )
@@ -702,7 +703,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
-        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(
@@ -945,7 +946,7 @@ class WorkRequestTests(TestCase):
             },
         )
 
-        wr.task_type = WorkRequest.TaskTypes.INTERNAL
+        wr.task_type = TaskTypes.INTERNAL
 
         wr.task_name = "synchronization_point"
         wr.clean()
@@ -965,11 +966,11 @@ class WorkRequestTests(TestCase):
             },
         )
 
-        wr.task_type = WorkRequest.TaskTypes.SERVER
+        wr.task_type = TaskTypes.SERVER
         with self.assertRaises(NotImplementedError):
             wr.clean()
 
-        wr.task_type = WorkRequest.TaskTypes.WORKFLOW
+        wr.task_type = TaskTypes.WORKFLOW
         with self.assertRaises(NotImplementedError):
             wr.clean()
 
