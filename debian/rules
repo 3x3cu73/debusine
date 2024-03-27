@@ -1,10 +1,9 @@
 #!/usr/bin/make -f
 
 %:
-	dh $@ --with python3,sphinxdoc --buildsystem=pybuild
+	dh $@ --buildsystem=pybuild
 
-override_dh_auto_build:
-	dh_auto_build
+execute_after_dh_auto_build:
 	bin/quick-setup.sh create_directories # so data/logs exist, needed during the documentation building step
 	# LANG settings to work around a bug in Python: https://github.com/python/cpython/issues/93251
 	# The ticket talks about:
@@ -24,9 +23,7 @@ override_dh_auto_test:
 	# space.
 	# dh_auto_test -- --system=custom --test-args="make coverage"
 
-override_dh_auto_install:
-	dh_auto_install
-	
+execute_after_dh_auto_install:
 	# Copy python3-debusine-server settings from the distributed ones into
 	# /etc/debusine/server . Create a link from selected.py to production.py
 	set -e; \
@@ -45,8 +42,7 @@ override_dh_python3:
 	dh_python3 --package=python3-debusine --requires=debusine.egg-info/requires.txt
 	dh_python3 --no-package=python3-debusine --no-package=python3-debusine-server
 
-override_dh_installsystemd:
-	dh_installsystemd
+execute_after_dh_installsystemd:
 	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-celery
 	dh_installsystemd --package=debusine-server \

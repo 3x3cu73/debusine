@@ -28,6 +28,8 @@ from debusine.test import TestHelpersMixin
 class TestResponse(StrictBaseModel):
     """A dummy model for test cases."""
 
+    __test__ = False
+
     id: int
     page: int | None = None
 

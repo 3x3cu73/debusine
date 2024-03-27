@@ -27,6 +27,8 @@ from debusine.test import TestHelpersMixin
 class TestInstance(InstanceInterface):
     """Instance used for testing."""
 
+    __test__ = False
+
     started: bool = False
 
     def is_started(self) -> bool:
