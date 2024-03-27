@@ -25,5 +25,6 @@ rm -f /etc/nginx/sites-enabled/default
 
 systemctl restart debusine-server
 systemctl restart debusine-server-celery
+systemctl restart debusine-server-periodic-tasks
 systemctl restart debusine-server-scheduler
 systemctl restart nginx

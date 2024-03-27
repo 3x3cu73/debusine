@@ -50,6 +50,8 @@ override_dh_installsystemd:
 	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-celery
 	dh_installsystemd --package=debusine-server \
+		--name=debusine-server-periodic-tasks
+	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-scheduler
 	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-artifacts-cleanup \
