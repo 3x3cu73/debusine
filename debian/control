@@ -5,7 +5,7 @@ Maintainer: Raphaël Hertzog <raphael@freexian.com>
 Uploaders: Colin Watson <cjwatson@debian.org>
 Build-Depends:
  debhelper-compat (= 13),
- dh-python,
+ dh-sequence-python3,
  dh-sequence-sphinxdoc,
  graphviz,
  libjs-jquery-isonscreen,
