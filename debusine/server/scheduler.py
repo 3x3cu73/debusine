@@ -17,7 +17,7 @@ from celery import shared_task
 
 import django.db
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
@@ -129,7 +129,14 @@ def _work_request_changed(
     sender, instance: WorkRequest, **kwargs  # noqa: U100
 ):
     if not getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False):
-        schedule_task.delay()
+        # Run the scheduler on commit, but only once per savepoint.  This
+        # uses undocumented Django internals, but if it goes wrong without
+        # an obvious unit test failure, then the worst case should be some
+        # extra calls to the scheduler, which is relatively harmless.
+        if (set(connection.savepoint_ids), schedule_task.delay) not in [
+            hook[:2] for hook in connection.run_on_commit
+        ]:
+            transaction.on_commit(schedule_task.delay)
 
 
 def schedule() -> list[WorkRequest]:
