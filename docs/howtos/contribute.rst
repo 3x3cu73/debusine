@@ -141,6 +141,17 @@ development:
 
      Visit the URL returned to have access to the test website.
 
+  #. If you want to run tasks, then start the Celery workers, from separate
+     shells:
+
+     .. code-block:: console
+
+       $ python3 -m celery -A debusine.project worker -l INFO -Q scheduler --concurrency 1
+
+     .. code-block:: console
+
+       $ python3 -m celery -A debusine.project worker -l INFO
+
   #. Create a local Django superuser on your test instance:
 
      .. code-block:: console
