@@ -515,7 +515,13 @@ class WorkRequest(models.Model):
     dependencies = models.ManyToManyField(
         "self", symmetrical=False, related_name="reverse_dependencies"
     )
-    # TODO: workflow_instance = ...
+    parent = models.ForeignKey(
+        "self",
+        # WorkRequests are only deleted through expiration, use CASCADE
+        on_delete=models.CASCADE,
+        blank=True,
+        null=True,
+    )
     workflow_data = JSONField(default=dict, blank=True)
     event_reactions = JSONField(default=dict, blank=True)
 
