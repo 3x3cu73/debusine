@@ -13,20 +13,31 @@ Workflow implementation
 -----------------------
 
 On the Python side, a workflow is orchestrated by a subclass of
-``Workflow``. This is a class that is in charge of:
+``Workflow``, which derives from ``BaseTask`` and has its own subclass
+hierarchy.
 
-* creating the (set of) ``WorkRequest``
-* analyzing the results of any completed ``WorkRequest``
-* possibly extending/modifying the graph of work requests after this analysis
+When instantiating a "Workflow", a new ``WorkRequest`` is created with:
 
-It is passed a ``WorkflowInstance`` to manage; it has direct
-database-access and can thus analyze all the data related to the workflow.
+* ``task_type`` set to ``"workflow"``
+* ``task_name`` pointing to the ``Workflow`` subclass used to orchestrate
+* ``task_data`` set to the workflow parameters instantiated from the template (or from the parent workflow)
 
-When a workflow is instantiated, the ``Workflow`` object lays out an execution
-plan under the form of a directed acyclic graph of ``WorkRequest``. All
-the work requests start in the ``blocked`` status using the ``deps``
-unblock strategy and must have at least one dependency (even if only on a
-synchronization point representing the workflow's entry point).
+This ``WorkRequest`` acts as the root of the ``WorkRequest`` hierarchy for the running workflow.
+
+The ``Workflow`` class runs on the server with full database access and is in charge of:
+
+* on instantiation, laying out an execution plan under the form of a directed acyclic graph of newly created ``WorkRequest`` instances.
+* analyzing the results of any completed ``WorkRequest`` in the graph
+* possibly extending/modifying the graph after this analysis
+
+``WorkRequest`` elements in a Workflow can only depend among each other, and
+cannot have dependencies on ``WorkRequest`` elements outside the workflow.
+
+All the child work requests start in the ``blocked`` status using the ``deps``
+unblock strategy. When the Workflow ``WorkRequest`` is ready to run, all the
+child ``WorkRequest`` elements that don't have any further dependencies can
+immediately start.
+
 
 Special work requests
 ---------------------
@@ -37,10 +48,9 @@ Server-side task
 While worker-side tasks can be scheduled by any user, only ``Workflow``
 objects can schedule execution of server-side tasks.
 
-Server-side tasks have database access and are fed their parent
-``WorkflowInstance``: they can thus analyze all the completed work requests
+Server-side tasks have database access: they can thus analyze their parent workflow, including all the completed work requests
 and the generated artifacts, they can also consume and generate runtime
-data that will be available for other steps in the workflow.
+data that will be available for other steps in the workflow (through the internal collection associated with the workflow's root ``WorkRequest``).
 
 Workflow callback
 ~~~~~~~~~~~~~~~~~
@@ -51,12 +61,11 @@ it runs (either inline in the scheduler or in a celery task) the
 requests. It can add additional work requests in the workflow instance,
 perhaps after analyzing the results of previously-completed work requests.
 
-This special work request is identified with its ``task_name`` being
-``internal:workflow``. Its associated ``task_data`` is an empty
-dictionary.
+This special work request is identified with its ``task_type`` being
+``internal`` and with ``task_name`` being ``workflow``. Its associated ``task_data`` is an empty dictionary but the ``workflow_data`` dictionary must have a ``step`` key to identify the callback.
 
 The ``Workflow`` object to use is identified by looking up its name on the
-associated ``WorkflowInstance``.
+associated ``WorkRequest``.
 
 Synchronization point
 ~~~~~~~~~~~~~~~~~~~~~
@@ -72,9 +81,8 @@ completed, thus unblocking work requests that depend on it.
 This work request typically has metadata explaining its purpose and
 influencing the rendering of the workflow's visual representation.
 
-This kind of work request is identified with its ``task_name`` being
-``internal:synchronization-point``. Its associated ``task_data`` is an
-empty dictionary.
+This kind of work request is identified with its ``task_type`` being
+``internal`` and with ``task_name`` being ``synchronization_point``. Its associated ``task_data`` is an empty dictionary.
 
 Advanced workflows
 ------------------
@@ -83,13 +91,7 @@ Advanced workflows can be created by combining multiple limited-purpose
 workflows.
 
 Sub-workflows are integrated in the general graph of their parent workflow
-by adding dependencies between nodes of the two graphs:
-
-* the entry-point of the sub-workflow should have one or more
-  dependencies on work requests of the parent workflow
-* optionally, if something needs to happen after completion of the
-  sub-workflow, one or more work requests of the parent workflow
-  can have a dependency on the exit-point of the sub-workflow
+as WorkRequests of type ``workflow``.
 
 From a user interface perspective, sub-workflows are typically hidden as a
 single step in the visual representation of the parent's workflow.
@@ -99,9 +101,7 @@ Group of work requests
 
 When a workflow generates a large number of related/similar work requests,
 it might want to hide all those work requests behind a group that would
-appear a single step in the visual representation of the workflow. Groups,
-much like sub-workflows, rely on two synchronization points serving as entry
-and exit points for the group.
+appear a single step in the visual representation of the workflow.
 
 Database models
 ===============
@@ -113,40 +113,40 @@ The ``WorkflowTemplate`` model has (at least) the following fields:
 
 * ``name``: a unique name given to the workflow within the workspace
 * ``workspace``: a foreign key to the workspace containing the workflow
-* ``workflow_name``: a name that refers back to the ``Workflow`` class to
+* ``task_name``: a name that refers back to the ``Workflow`` class to
   use to manage the execution of the workflow
-* ``workflow_data``: JSON dict field representing a subset of the parameters
-  needed by the workflow that cannot be overridden by the
-  ``WorkflowInstance``
+* ``task_data``: JSON dict field representing a subset of the parameters
+  needed by the workflow that cannot be overridden when instantiating the root
+  ``WorkRequest``
 
-WorkflowInstance
-----------------
+WorkRequest
+-----------
 
-The ``WorkflowInstance`` model copies the following fields from
+The root ``WorkRequest`` of the workflow copies the following fields from
 ``WorkflowTemplate``:
 
 * ``workspace``
-* ``workflow_name``
-* ``workflow_data``: JSON dict field to represent the parameters
-  (obtained by combining the user-supplied data and the
+* ``task_name``
+* ``task_data``, combining the user-supplied data and the
   ``WorkflowTemplate``-imposed data)
 
-It also has the following additional fields:
+This blueprint extends ``WorkRequest`` with the following additional fields:
 
-* ``entry_point`` and ``exit_point`` (required): foreign keys to ``WorkRequest``
-  for synchronization points that represent the start and the end of the
-  workflow.
+* ``parent``: foreign key to the containing WorkRequest (or NULL when scheduled
+  outside of a workflow)
+* ``workflow_data``: JSON dict controlling some workflow specific behaviour
 * ``internal_collection``: foreign key to a ``Collection`` used to store
   runtime data of the workflow: bare items can be used to store arbitrary
   JSON data, while artifact items can help to share artifacts between all
   the tasks (and help retain them for long-running workflows)
 * ``expiration_delay``: minimal time where workflow is kept after
   completion
-* ``created_at``: creation timestamp
-* ``created_by_user``: user that created the workflow
-* ``completed_at``: timestamp when workflow was either aborted or completed
-* ``status``: running / aborted / completed
-* ``result``: success / failure / error / neutral
+
+.. note::
+
+   When a workflow is contained within another workflow they share the same
+   internal collection, so that a sub-workflow can access the artifacts
+   produced by its parent workflow
 
 .. note::
 
@@ -164,8 +164,10 @@ It also has the following additional fields:
    to facilitate the analysis of (the origin of) artifacts that were created
    by the workflow.
 
-WorkRequest
------------
+.. todo::
+
+   The whole expiration point needs some redesign, tracked in issue #356
+
 
 The new ``workflow_data`` field is expected to support the following keys:
 
@@ -174,11 +176,10 @@ The new ``workflow_data`` field is expected to support the following keys:
   workflow can continue, otherwise the workflow is interrupted.
 * ``display_name``: name of the step in the visual representation of the
   workflow
-* ``role``: indicate that the work request has a special role. Allowed
-  values are ``entry-point``, ``exit-point``, ``other-point``.
-* ``entity``: when role is entry-point or exit-point, documents the kind
-  of entity that it refers to. Allowed values are ``workflow`` or
-  ``group``.
+* ``step``: internal identifier used to differentiate multiple workflow callbacks inside a single workflow.
+  It acts like a machine equivalent for "display_name", to allow the
+  orchestrator to encode the plan about what it is supposed to do at this point
+  in the workflow.
 
 The new ``event_reactions`` field is a dictionary mapping events
 to a list of actions. Each action is described with a dictionary where the
@@ -246,10 +247,11 @@ task with names like ``$PACKAGE_$VERSION`` by using this action::
       package: 'deb_fields.Package'
       version: 'deb_fields.Version'
 
+
 Expected changes
 ================
 
-* The work-request-completed view should perform extra work:
+* The work-request-completed view, or the scheduler, should perform extra work:
 
   * execute the ``event_reactions`` actions
   * lookup work requests that depend on the completed work request and
@@ -282,6 +284,10 @@ Expected changes
   create-work-request`` CLI should be updated to have a new command line
   parameter ``--events-reactions PATH`` pointing to a YAML file with the
   desired content for that field.
+
+* During implementation it may become apparent that the foreign key to a
+  ``WorkRequest``'s parent should be replaced with a foreign key to the closest
+  parent node of type ``"workflow"``
 
 Validation of the design for various expected steps
 ===================================================

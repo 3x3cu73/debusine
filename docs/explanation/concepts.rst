@@ -300,9 +300,10 @@ Work Requests have the following important properties:
 * dependencies: ManyToMany relation with other ``WorkRequest`` that
   need to complete before this one can be unblocked (if using the ``deps``
   unblock_strategy)
-* workflow_instance: foreign key to the :ref:`workflow instance
-  <explanation-workflows>` containing the work request, can be NULL for
-  work requests scheduled outside of a workflow.
+* parent: foreign key to the containing WorkRequest (or NULL when scheduled
+  outside of a workflow). The parent hierarchy will eventually reach a node of
+  type ``"workflow"``` which is the node that manages this ``WorkRequest``
+  hierarchy. See :ref:`Workflows <explanation-workflows>`.
 * workflow_data: JSON dict controlling some workflow specific behaviour
 * event_reactions: JSON dict describing actions to perform in response to
   specific events.
@@ -340,20 +341,14 @@ process:
   starts the workflow
 
 Those workflow templates can then be turned into actual running workflows
-(called *workflow instances*) by users or external events, through the web
+by users or external events, through the web
 interface or through the API.
 
 The input parameters that are not set in the workflow template are called
 run-time parameters and they have to be provided by the user that starts
-the workflow. Those parameters are stored in the WorkflowInstance model
-that will be used during the whole duration of the process controlled
+the workflow. Those parameters are stored in a WorkRequest model with task_type ``workflow``
+that will be used as the root of a WorkRequest hierarchy covering the whole duration of the process controlled
 by the workflow.
-
-Workflow instances have the following properties:
-
-* status: running / aborted / completed
-* result: success / failure / error / neutral
-* parameters: dictionary of run-time parameters
 
 Once completed, the remaining lifetime of the workflow instances is
 controlled by their expiration date and the expiration of some associated
