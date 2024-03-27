@@ -28,8 +28,6 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
-    NonNegativeInt,
-    StrMaxLength255,
 )
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
@@ -223,12 +221,8 @@ class ExternalTaskHelperMixin(
             files=FilesResponseType(
                 {
                     "system.tar.xz": FileResponse(
-                        size=pydantic.parse_obj_as(NonNegativeInt, 4001),
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            ),
-                        },
+                        size=4001,
+                        checksums={"sha256": "abc123"},
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -266,12 +260,8 @@ class ExternalTaskHelperMixin(
             files=FilesResponseType(
                 {
                     "image.qcow2": FileResponse(
-                        size=pydantic.parse_obj_as(NonNegativeInt, 4001),
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            ),
-                        },
+                        size=4001,
+                        checksums={"sha256": "abc123"},
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -304,12 +294,8 @@ class ExternalTaskHelperMixin(
             files=FilesResponseType(
                 {
                     "foo_1.0-1.dsc": FileResponse(
-                        size=pydantic.parse_obj_as(NonNegativeInt, 10),
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            ),
-                        },
+                        size=10,
+                        checksums={"sha256": "abc123"},
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -343,12 +329,8 @@ class ExternalTaskHelperMixin(
             files=FilesResponseType(
                 {
                     "foo_1.0-1_all.deb": FileResponse(
-                        size=pydantic.parse_obj_as(NonNegativeInt, 10),
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            ),
-                        },
+                        size=10,
+                        checksums={"sha256": "abc123"},
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,

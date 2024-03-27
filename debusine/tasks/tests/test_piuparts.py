@@ -25,8 +25,6 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
-    NonNegativeInt,
-    StrMaxLength255,
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.piuparts import Piuparts
@@ -110,10 +108,8 @@ class PiupartsTaskTests(
             }
 
             file_model = FileResponse(
-                size=pydantic.parse_obj_as(NonNegativeInt, 100),
-                checksums={
-                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "not-used")
-                },
+                size=100,
+                checksums={"sha256": "not-used"},
                 type="file",
                 url=pydantic.parse_obj_as(pydantic.AnyUrl, "https://not-used"),
             )
