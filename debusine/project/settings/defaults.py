@@ -89,6 +89,7 @@ More settings:
 """
 import os.path
 import socket
+from datetime import timedelta
 from os.path import dirname
 
 import django
@@ -365,9 +366,21 @@ LOGGING = {
 
 AUTH_USER_MODEL = "db.User"
 
+CELERY_BEAT_SCHEDULE = {
+    # Run the scheduler once every five minutes, just in case we have a bug
+    # where something forgot to request a run of the scheduler when data
+    # changed.
+    "fallback-scheduler": {
+        "task": "debusine.server.scheduler.schedule_task",
+        "schedule": timedelta(minutes=5),
+    }
+}
 CELERY_BROKER_URL = "redis://localhost:6379"
 CELERY_RESULT_BACKEND = "django-db"
 CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"global_keyprefix": "celery"}
+CELERY_TASK_ROUTES = {
+    "debusine.server.scheduler.schedule_task": {"queue": "scheduler"}
+}
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
 # === Debusine specific settings ===

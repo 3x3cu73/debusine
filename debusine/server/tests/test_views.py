@@ -518,20 +518,6 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
     def verify_post_success(self, *, workspace_name: str | None):
         """Client POST a WorkRequest and verifies it gets created."""
-
-        def mark_running():
-            work_request = WorkRequest.objects.latest('created_at')
-            work_request.assign_worker(self.worker_01)
-            work_request.mark_running()
-
-        patcher = mock.patch('debusine.server.views.schedule', autospec=True)
-        schedule_mock = patcher.start()
-        # Patching and using schedule_mock.side_effect to avoid the
-        # complexity in this test of using a real worker to let the real
-        # schedule() to assign the WorkRequest to the worker
-        schedule_mock.side_effect = mark_running
-        self.addCleanup(patcher.stop)
-
         work_request_serialized = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
@@ -544,7 +530,10 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
             work_request_serialized['workspace'] = workspace_name
 
-        response = self.post_work_requests(work_request_serialized)
+        with self.captureOnCommitCallbacks(execute=True), mock.patch(
+            "debusine.server.scheduler.schedule_task.delay"
+        ) as mock_schedule_task_delay:
+            response = self.post_work_requests(work_request_serialized)
         assert isinstance(response, JSONResponseProtocol)
         work_request = WorkRequest.objects.latest('created_at')
 
@@ -556,22 +545,20 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         # Response contains fields that were posted
         self.assertDictContainsAll(response.json(), work_request_serialized)
 
-        # WorkRequest has the worker assigned because the mocked schedule()
-        # was called (it is assigned and it's running)
-        self.assertEqual(response.json()['worker'], self.worker_01.id)
-        self.assertEqual(
-            response.json()['status'], WorkRequest.Statuses.RUNNING
-        )
+        # A scheduler run was requested via Celery
+        mock_schedule_task_delay.assert_called_once()
 
         expected_workspace_name = workspace_name or DEFAULT_WORKSPACE_NAME
         self.assertEqual(response.json()["workspace"], expected_workspace_name)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_testing(self):
         """Client POST a WorkRequest with a specific workspace."""
         self.verify_post_success(workspace_name="Testing")
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_default(self):
         """Client POST a WorkRequest without specifying a workspace."""
         self.verify_post_success(workspace_name=None)
