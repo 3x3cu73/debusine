@@ -140,6 +140,11 @@ class Cli:
             "for the work request. YAML format. Defaults to stdin.",
             default="-",
         )
+        create_work_request.add_argument(
+            "--event-reactions",
+            type=argparse.FileType("r"),
+            help="File path in YAML format requesting notifications.",
+        )
 
         create_artifact = subparsers.add_parser(
             "create-artifact", help="Create an artifact"
@@ -318,14 +323,7 @@ class Cli:
         elif sub_command == 'show-work-request':
             self._show_work_request(debusine, self.args.work_request_id)
         elif sub_command == 'create-work-request':
-            data = self.args.data.read()
-            self.args.data.close()
-            if self.args.data == sys.stdin:
-                print("---")  # avoid confusion between input and output
-
-            self._create_work_request(
-                debusine, self.args.task_name, self.args.workspace, data
-            )
+            self.execute_create_work_request(debusine)
         elif sub_command == "create-artifact":
             if self.args.data is not None:
                 data = self.args.data.read()
@@ -369,6 +367,26 @@ class Cli:
             )
         else:  # pragma: no cover
             pass  # Can never be reached
+
+    def execute_create_work_request(self, debusine):
+        """Execute the work request action requested by the user."""
+        data = self.args.data.read()
+        self.args.data.close()
+        if self.args.data == sys.stdin:
+            print("---")  # avoid confusion between input and output
+
+        event_reactions = '{}'
+        if self.args.event_reactions:
+            event_reactions = self.args.event_reactions.read()
+            self.args.event_reactions.close()
+
+        self._create_work_request(
+            debusine,
+            self.args.task_name,
+            self.args.workspace,
+            data,
+            event_reactions,
+        )
 
     @staticmethod
     def _print_yaml(dictionary):
@@ -414,12 +432,21 @@ class Cli:
         self._print_yaml(result)
 
     def _create_work_request(
-        self, debusine: Debusine, task_name: str, workspace: str, task_data
+        self,
+        debusine: Debusine,
+        task_name: str,
+        workspace: str,
+        task_data,
+        event_reactions,
     ):
         task_data = self._parse_yaml_data(task_data)
+        event_reactions = self._parse_yaml_data(event_reactions)
 
         work_request = WorkRequestRequest(
-            task_name=task_name, workspace=workspace, task_data=task_data
+            task_name=task_name,
+            workspace=workspace,
+            task_data=task_data,
+            event_reactions=event_reactions,
         )
 
         try:

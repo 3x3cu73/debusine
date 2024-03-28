@@ -21,7 +21,7 @@ from channels_redis.core import RedisChannelLayer
 
 from django.core.mail import EmailMessage
 
-from debusine.tasks.models import TaskNotification, TaskNotifications
+from debusine.tasks.models import ActionNotification
 
 if TYPE_CHECKING:
     from debusine.db.models import NotificationChannel, Token, WorkRequest
@@ -76,53 +76,58 @@ def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
         },
     )
 
-    # Prepare the notifications to the Notification channel based on the
-    # WorkRequest "notifications" section in task_data (e.g. email
-    # notifications)
-    if (
-        notifications_dict := work_request.task_data.get("notifications")
-    ) is None:
-        # WorkRequest didn't have any notifications to be sent
-        return
-
-    work_request_notifications = TaskNotifications(**notifications_dict)
-
     from debusine.db.models import WorkRequest
     from debusine.db.models import NotificationChannel
+
+    # Prepare the notifications to the Notification channel based on the
+    # WorkRequest "notifications" section in event_reactions (e.g. email
+    # notifications)
+    notifications = []
+    if work_request.result in (WorkRequest.Results.SUCCESS,):
+        for action, params in work_request.event_reactions.get(
+            "on_success", []
+        ):
+            if action == "send-notification":
+                notifications.append(ActionNotification(**params))
 
     if work_request.result in (
         WorkRequest.Results.FAILURE,
         WorkRequest.Results.ERROR,
     ):
-        for work_request_notification in work_request_notifications.on_failure:
-            name = work_request_notification.channel
-            try:
-                notification_channel = NotificationChannel.objects.get(
-                    name=name
-                )
-            except NotificationChannel.DoesNotExist:
-                logger.debug(
-                    "WorkRequest %s: on_failure notification cannot be sent: "
-                    "NotificationChannel %s does not exist",
-                    work_request.id,
-                    name,
-                )
-                continue
+        for action, params in work_request.event_reactions.get(
+            "on_failure", []
+        ):
+            if action == "send-notification":
+                notifications.append(ActionNotification(**params))
 
-            body = "Sent by debusine"
-
-            _send_work_request_completed_notification(
-                notification_channel,
-                work_request,
-                work_request_notification,
-                body,
+    for work_request_notification in notifications:
+        name = work_request_notification.channel
+        try:
+            notification_channel = NotificationChannel.objects.get(name=name)
+        except NotificationChannel.DoesNotExist:
+            logger.debug(
+                "WorkRequest %s: work-request-completed notification "
+                "cannot be sent: "
+                "NotificationChannel %s does not exist",
+                work_request.id,
+                name,
             )
+            continue
+
+        body = "Sent by debusine"
+
+        _send_work_request_completed_notification(
+            notification_channel,
+            work_request,
+            work_request_notification,
+            body,
+        )
 
 
 def _send_work_request_completed_notification(
     notification_channel: "NotificationChannel",  # noqa: F821
     work_request: "WorkRequest",  # noqa: F821
-    work_request_notification: TaskNotification,
+    work_request_notification: ActionNotification,
     body: str,
 ):
     from debusine.db.models import NotificationChannel
@@ -132,7 +137,9 @@ def _send_work_request_completed_notification(
 
     email_data = {**notification_channel.data}
     if work_request_notification.data is not None:
-        email_data.update(work_request_notification.data)
+        email_data.update(
+            (k, v) for k, v in work_request_notification.data if v is not None
+        )
 
     if (subject := email_data.get("subject")) is None:
         subject = (

@@ -1506,6 +1506,9 @@ def _html_work_request_status(status: str) -> str:
     elif status == "aborted":
         text_bg = "text-bg-dark"
         text = "Aborted"
+    elif status == "blocked":
+        text_bg = "text-bg-secondary"
+        text = "Blocked"
     else:
         assert False
 

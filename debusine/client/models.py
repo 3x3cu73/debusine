@@ -46,6 +46,7 @@ class WorkRequestRequest(StrictBaseModel):
     task_name: str
     workspace: str | None = None
     task_data: dict[str, Any]
+    event_reactions: dict[str, Any]
 
 
 class WorkRequestResponse(StrictBaseModel):

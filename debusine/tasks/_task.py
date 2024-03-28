@@ -179,7 +179,7 @@ class BaseTask(Generic[TD]):
     def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
-        # BaseTask generic data (e.g. "notifications")
+        # BaseTask generic data
         self._configure(task_data)
 
         #: A :class:`logging.Logger` instance that can be used in child classes

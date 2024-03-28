@@ -87,22 +87,16 @@ class NotificationDataEmail(BaseTaskDataModel):
     """Channel data for email notifications."""
 
     from_: pydantic.EmailStr | None = pydantic.Field(None, alias="from")
-    to: list[pydantic.EmailStr]
+    to: list[pydantic.EmailStr] | None
     cc: list[pydantic.EmailStr] = pydantic.Field(default_factory=list)
     subject: str | None = None
 
 
-class TaskNotification(BaseTaskDataModel):
-    """on_failure structure for task notifications."""
+class ActionNotification(BaseTaskDataModel):
+    """structure for notifications."""
 
     channel: str
     data: NotificationDataEmail | None = None
-
-
-class TaskNotifications(BaseTaskDataModel):
-    """Data structure for task notifications."""
-
-    on_failure: list[TaskNotification] = pydantic.Field(min_items=1)
 
 
 class BaseTaskData(BaseTaskDataModel):
@@ -114,7 +108,7 @@ class BaseTaskData(BaseTaskDataModel):
     validation.
     """
 
-    notifications: TaskNotifications | None = None
+    pass
 
 
 class BaseTaskDataWithExecutor(BaseTaskData):

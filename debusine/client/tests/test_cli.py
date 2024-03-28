@@ -1552,6 +1552,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         self,
         cli_args: list[str],
         workspace: str | None = None,
+        event_reactions: dict[str, Any] = {},
         use_stdin: bool = False,
     ):
         """
@@ -1587,12 +1588,21 @@ class CliCreateWorkRequestTests(BaseCliTests):
             )
             data_option = str(data_file)
 
+        if event_reactions:
+            event_reactions_file = self.create_temporary_file(
+                contents=yaml.safe_dump(event_reactions).encode("utf-8")
+            )
+            cli_args += ["--event-reactions", str(event_reactions_file)]
+
         cli = self.create_cli(
             ["create-work-request"] + cli_args + (["--data", data_option])
         )
 
         expected_work_request_request = WorkRequestRequest(
-            task_name=task_name, workspace=workspace, task_data=data
+            task_name=task_name,
+            workspace=workspace,
+            task_data=data,
+            event_reactions=event_reactions,
         )
         self.assert_create_work_request(
             cli,
@@ -1606,6 +1616,13 @@ class CliCreateWorkRequestTests(BaseCliTests):
         workspace_name = "Testing"
         args = ["sbuild", "--workspace", workspace_name]
         self.verify_create_work_request_scenario(args, workspace=workspace_name)
+
+    def test_create_work_request_event_reactions(self):
+        """Cli parse the command line and provide even_reactions."""
+        args = ["sbuild"]
+        self.verify_create_work_request_scenario(
+            args, event_reactions={'on_success': [{'send-notifications': {}}]}
+        )
 
     def test_create_work_request_success_data_from_file(self):
         """Cli parse the command line and read file to create a work request."""

@@ -455,12 +455,17 @@ class WorkRequest(models.Model):
         RUNNING = "running", "Running"
         COMPLETED = "completed", "Completed"
         ABORTED = "aborted", "Aborted"
+        BLOCKED = "blocked", "Blocked"
 
     class Results(models.TextChoices):
         NONE = "", ""
         SUCCESS = "success", "Success"
         FAILURE = "failure", "Failure"
         ERROR = "error", "Error"
+
+    class UnblockStrategy(models.TextChoices):
+        DEPS = "deps", "Dependencies have completed"
+        MANUAL = "manual", "Manually unblocked"
 
     workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -499,6 +504,26 @@ class WorkRequest(models.Model):
         max_length=100, verbose_name='Name of the task to execute'
     )
     task_data = JSONField(default=dict, blank=True)
+
+    # Workflows
+    unblock_strategy = models.CharField(
+        max_length=6,
+        choices=UnblockStrategy.choices,
+        default=UnblockStrategy.DEPS,
+        editable=False,
+    )
+    dependencies = models.ManyToManyField(
+        "self", symmetrical=False, related_name="reverse_dependencies"
+    )
+    parent = models.ForeignKey(
+        "self",
+        # WorkRequests are only deleted through expiration, use CASCADE
+        on_delete=models.CASCADE,
+        blank=True,
+        null=True,
+    )
+    workflow_data = JSONField(default=dict, blank=True)
+    event_reactions = JSONField(default=dict, blank=True)
 
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
@@ -586,8 +611,40 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.COMPLETED
         self.save()
         logger.debug("Marked WorkRequest %s as completed", self.pk)
+        # mark dependencies ready before sending notification
+        self.unblock_reverse_dependencies()
         notifications.notify_work_request_completed(self)
         return True
+
+    def mark_pending(self) -> bool:
+        """Worker is ready for execution."""
+        if self.status not in (self.Statuses.BLOCKED):
+            logger.debug(
+                "Cannot mark WorkRequest %s as pending: current status is %s",
+                self.pk,
+                self.status,
+            )
+            return False
+        self.status = self.Statuses.PENDING
+        self.save()
+        logger.debug("Marked WorkRequest %s as pending", self.pk)
+        return True
+
+    def unblock_reverse_dependencies(self):
+        """Unblock reverse dependencies."""
+        # Shortcuts to keep line length sane
+        r = WorkRequest.Results
+        s = WorkRequest.Statuses
+        if self.result == r.SUCCESS:
+            for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
+                if rdep.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
+                    other_deps = rdep.dependencies.filter(~Q(id=self.id))
+                    if other_deps.filter(~Q(status=s.COMPLETED)).count() == 0:
+                        rdep.mark_pending()
+        else:  # failures
+            # TODO: check future self.workflow.allow_failure
+            for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
+                rdep.mark_aborted()
 
     def mark_aborted(self) -> bool:
         """

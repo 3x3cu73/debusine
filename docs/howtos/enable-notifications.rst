@@ -1,11 +1,11 @@
 .. _configure-notifications:
 
-=============================================
-Enable notifications for failed work requests
-=============================================
+======================================
+Enable notifications for work requests
+======================================
 
-Currently debusine only supports email notifications and can only send
-notifications when a work request fails. Getting this to work involves
+Currently debusine only supports email notifications and can send
+notifications when a work request completes. Getting this to work involves
 setting up a notification channel and configuring the work request to
 trigger notifications.
 
@@ -26,8 +26,6 @@ the ``debusine-admin create_notification_channel`` command.
 To create a notification channel with the name ``admin-team`` and type
 ``email`` (the only supported channel type at the moment) to send emails
 to ``admin@example.org`` you would do:
-
-and subject ``Debusine work request {work_request_id}: {work_request_result}``.
 
 .. code-block:: console
 
@@ -52,11 +50,11 @@ Related commands of ``create_notification_channel`` are
 Configuring a work request with a notification
 ----------------------------------------------
 
-Once you have a notification channel setup, you can add a "notifications"
-key to any task data that you would submit as a work request. The key
+Once you have a notification channel setup, you can add the
+``--event-reactions`` option to any work request that you would submit. The key
 value should be a dictionary mapping an event to a list of 
-channels that must be notified. Right now the only supported event
-is ``on_failure``.
+channels that must be notified. Right now the supported events
+are ``on_failure`` and ``on_error``.
 
 For instance, with the command below, and with the notification channel
 configured in the former section, any failure to build the package
@@ -64,23 +62,16 @@ would result in an email notification to ``admin@example.org`` with
 a copy to ``qa-team@example.org``:
 
 .. code-block:: console
-    :emphasize-lines: 9-13
 
-    $ debusine create-work-request sbuild << END
-    build_components:
-    - any
-    - all
-    host_architecture: amd64
-    input:
-        source_artifact_id: 536
-    environment_id: 534
-    notifications:
-        on_failure:
-        - channel: admin-team
-          data:
-              cc: ["qa-team@example.org"]
-              subject: "Work request ${work_request_id}: result: ${work_request_result}"
-    END
+    $ cat qa.yaml
+    on_failure:
+    - - send-notification
+      - channel: admin-team
+        data:
+          cc: [qa-team@example.org]
+          subject: 'Work request ${work_request_id}: result: ${work_request_result}'
+    
+    $ debusine create-work-request ... --event-reactions qa.yaml
 
 In this case, the main recipients (``To`` field) is defined by the
 notification channel configuration, but the work request overrides
@@ -94,4 +85,3 @@ The possible ``data`` fields for email notifications are:
 - ``to``: a default is provided by the debusine admin
 - ``subject``: a default is provided by the debusine admin
 - ``cc``: list of emails
-

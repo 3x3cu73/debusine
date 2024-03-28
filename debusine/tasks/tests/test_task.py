@@ -39,8 +39,6 @@ from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
     BaseTaskDataWithExecutor,
-    TaskNotification,
-    TaskNotifications,
     WorkerType,
 )
 from debusine.tasks.sbuild import Sbuild
@@ -117,7 +115,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """task.data is set with configure."""
         task_data = {
             "foo": "bar",
-            "notifications": {"on_failure": [{"channel": "deblts-email"}]},
         }
 
         data = TestBaseTask2Data(**task_data)
@@ -126,16 +123,15 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             data,
             TestBaseTask2Data(
                 foo="bar",
-                notifications=TaskNotifications(
-                    on_failure=[TaskNotification(channel="deblts-email")]
-                ),
             ),
         )
 
     def test_configure_task_data_notification_drop(self):
-        """Raise TaskConfigError: "notifications" is not valid."""
+        """Raise TaskConfigError: "notifications" is not valid anymore."""
         task_data = TestBaseTask2Data(foo="bar")
-        task_data_notification = {"notifications": 10}
+        task_data_notification = {
+            "notifications": {"on_failure": [{"channel": "test"}]}
+        }
 
         with self.assertRaisesRegex(TaskConfigError, "notifications"):
             TestBaseTask2({**task_data.dict(), **task_data_notification})

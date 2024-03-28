@@ -86,6 +86,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             'worker',
             'task_name',
             'task_data',
+            'event_reactions',
             'status',
             'result',
             'artifacts',
