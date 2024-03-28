@@ -68,7 +68,12 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
 
     # TODO: Optimization: pre-filter for external/internal tasks as
     # appropriate.
-    qs = WorkRequest.objects.pending(exclude_assigned=True)
+    qs = WorkRequest.objects.pending(exclude_assigned=True).filter(
+        task_type__in=(
+            WorkRequest.TaskTypes.WORKER,
+            WorkRequest.TaskTypes.SERVER,
+        )
+    )
     if tasks_allowlist is not None:
         qs = qs.filter(task_name__in=tasks_allowlist)
     elif tasks_denylist:

@@ -18,7 +18,7 @@ from channels.db import database_sync_to_async
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import Token, WorkRequest, Worker, default_workspace
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.scheduler import (
     _work_request_changed,
@@ -111,6 +111,27 @@ class SchedulerTests(HelperMixin, TestCase):
         """schedule() returns nothing when no work request is available."""
         self.create_worker(enabled=True)
         WorkRequest.objects.all().delete()
+
+        self.assertEqual(schedule(), [])
+
+    def test_only_internal_work_requests_available(self):
+        """schedule() returns nothing when no work request is available."""
+        self.create_worker(enabled=True)
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            status=WorkRequest.Statuses.RUNNING,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+
+        WorkRequest.objects.create_synchronization_point(
+            parent=parent, status=WorkRequest.Statuses.PENDING
+        )
 
         self.assertEqual(schedule(), [])
 

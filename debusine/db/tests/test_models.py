@@ -510,6 +510,58 @@ class WorkerTests(TestHelpersMixin, TestCase):
 class WorkRequestManagerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestManager."""
 
+    def test_create_synchronization_point(self) -> None:
+        """Synchronization points are created correctly."""
+        user = self.get_test_user()
+
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+
+        wr = WorkRequest.objects.create_synchronization_point(parent=parent)
+        self.assertEqual(wr.workspace, parent.workspace)
+        self.assertEqual(wr.parent, parent)
+        self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.started_at)
+        self.assertIsNone(wr.completed_at)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr.result, WorkRequest.Results.NONE)
+        self.assertIsNone(wr.worker)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_name, "synchronization_point")
+        self.assertEqual(wr.task_data, {})
+
+        workspace = Workspace.objects.create_with_name(name="test")
+
+        parent = WorkRequest.objects.create(
+            workspace=workspace,
+            created_by=user,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+        wr = WorkRequest.objects.create_synchronization_point(
+            parent=parent,
+            status=WorkRequest.Statuses.PENDING,
+        )
+        self.assertEqual(wr.workspace, workspace)
+        self.assertEqual(wr.parent, parent)
+        self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.started_at)
+        self.assertIsNone(wr.completed_at)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.result, WorkRequest.Results.NONE)
+        self.assertIsNone(wr.worker)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_name, "synchronization_point")
+        self.assertEqual(wr.task_data, {})
+
     def test_pending(self):
         """WorkRequestManager.pending() returns pending WorkRequests."""
         work_request_1 = self.create_work_request(
@@ -670,8 +722,146 @@ class FileHelpersMixin(TestHelpersMixin):
         return file
 
 
-class WorkRequestTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
+class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""
+
+    def setUp(self) -> None:
+        """Add a sample user to the test fixture."""
+        super().setUp()
+        self.user = get_user_model().objects.create_user(
+            username="usertest", password="userpassword"
+        )
+
+    def test_clean_task_data_must_be_dict(self) -> None:
+        """Ensure that task_data is a dict."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_name="noop",
+            task_data={},
+        )
+        wr.clean()
+
+        def assert_data_must_be_dictionary():
+            with self.assertRaises(ValidationError) as raised:
+                wr.clean()
+            self.assertEqual(
+                raised.exception.message_dict,
+                {"task_data": ["task data must be a dictionary"]},
+            )
+
+        wr.task_data = None
+        assert_data_must_be_dictionary()
+
+        wr.task_data = ""
+        assert_data_must_be_dictionary()
+
+        wr.task_data = 3
+        assert_data_must_be_dictionary()
+
+        wr.task_data = []
+        assert_data_must_be_dictionary()
+
+        wr.task_data = object()
+        assert_data_must_be_dictionary()
+
+    def test_clean_task_name_must_be_valid(self) -> None:
+        """Check validation of the task name."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_name="noop",
+            task_data={},
+        )
+        wr.clean()
+
+        wr.task_name = "does-not-exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.clean()
+
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_name": ['does-not-exist: invalid task name']},
+        )
+
+        wr.task_name = "does_not_exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.clean()
+
+        self.assertEqual(
+            raised.exception.message_dict,
+            {
+                "task_name": [
+                    "does_not_exist: invalid task name",
+                ]
+            },
+        )
+
+        wr.task_type = WorkRequest.TaskTypes.INTERNAL
+
+        wr.task_name = "synchronization_point"
+        wr.clean()
+
+        wr.task_name = "does_not_exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {
+                "task_name": [
+                    "does_not_exist: invalid task name for internal task",
+                ]
+            },
+        )
+
+        wr.task_type = WorkRequest.TaskTypes.SERVER
+        with self.assertRaises(NotImplementedError):
+            wr.clean()
+
+        wr.task_type = WorkRequest.TaskTypes.WORKFLOW
+        with self.assertRaises(NotImplementedError):
+            wr.clean()
+
+    def test_clean_data_task_data_raise_validation_error(self) -> None:
+        """Check validation of task data."""
+
+        def make_task_data():
+            return {
+                "build_components": ["any", "all"],
+                "host_architecture": "amd64",
+                "environment_id": 1,
+                "input": {
+                    "source_artifact_id": 5,
+                },
+            }
+
+        wr = WorkRequest.objects.create(
+            created_by=self.user,
+            workspace=default_workspace(),
+            task_name="sbuild",
+            task_data=make_task_data(),
+        )
+        wr.clean()
+
+        wr.task_data = make_task_data()
+        wr.task_data["invalid-key"] = None
+        with self.assertRaisesRegex(
+            ValidationError,
+            "extra fields not permitted",
+        ):
+            wr.clean()
+
+        wr.task_data = make_task_data()
+        del wr.task_data["environment_id"]
+        with self.assertRaisesRegex(
+            ValidationError,
+            'The backend "auto" requires "environment_id" to be set',
+        ):
+            wr.clean()
+
+
+class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
+    """Tests for the WorkRequest class scheduling."""
 
     def setUp(self):
         """Set up WorkRequest to be used in the tests."""

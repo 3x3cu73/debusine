@@ -348,6 +348,28 @@ class Worker(models.Model):
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
 
+    def create_synchronization_point(
+        self,
+        *,
+        parent: "WorkRequest",
+        status: Optional["WorkRequest.Statuses"] = None,
+    ):
+        """
+        Create a synchronization point WorkRequest.
+
+        A parent is always required, as a synchronization point only make sense
+        as part of a workflow.
+        """
+        return self.create(
+            workspace=parent.workspace,
+            parent=parent,
+            created_by=parent.created_by,
+            status=status or WorkRequest.Statuses.BLOCKED,
+            task_type=WorkRequest.TaskTypes.INTERNAL,
+            task_name="synchronization_point",
+            task_data={},
+        )
+
     def pending(
         self, exclude_assigned: bool = False, worker: Worker | None = None
     ) -> QuerySet["WorkRequest"]:
@@ -540,19 +562,36 @@ class WorkRequest(models.Model):
                 {"task_data": "task data must be a dictionary"}
             )
 
-        try:
-            task_cls = BaseTask.class_from_name(self.task_name)
-        except (KeyError, ValueError) as e:
-            raise ValidationError(
-                {"task_name": f"{self.task_name}: invalid task name"}
-            ) from e
+        match self.task_type:
+            case self.TaskTypes.WORKER:
+                try:
+                    task_cls = BaseTask.class_from_name(self.task_name)
+                except (KeyError, ValueError) as e:
+                    raise ValidationError(
+                        {"task_name": f"{self.task_name}: invalid task name"}
+                    ) from e
 
-        try:
-            task_cls(task_data=self.task_data)
-        except TaskConfigError as e:
-            raise ValidationError(
-                {"task_data": f"invalid task data: {e}"}
-            ) from e
+                try:
+                    task_cls(task_data=self.task_data)
+                except TaskConfigError as e:
+                    raise ValidationError(
+                        {"task_data": f"invalid task data: {e}"}
+                    ) from e
+            case self.TaskTypes.INTERNAL:
+                if self.task_name != "synchronization_point":
+                    raise ValidationError(
+                        {
+                            "task_name": f"{self.task_name}:"
+                            " invalid task name for internal task"
+                        }
+                    )
+                # Without this pass, python coverage is currently unable to
+                # detect that code does flow through here
+                pass
+            case _:
+                raise NotImplementedError(
+                    f"task type {self.task_type} not yet supported"
+                )
 
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""
