@@ -462,7 +462,7 @@ class Worker:
             self._reset_state()
             return
 
-        if self._task_running.TASK_TYPE is TaskTypes.SERVER:
+        if self._task_running.TASK_TYPE is not TaskTypes.WORKER:
             logging.error(
                 "Task: %s cannot run on an external worker",
                 work_request.task_name,

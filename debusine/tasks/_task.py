@@ -453,6 +453,24 @@ class BaseTask(Generic[TD]):
         """Return list of sub-task names."""
         return sorted(BaseTask._sub_tasks)
 
+    @staticmethod
+    def is_worker_task(task_name: str) -> bool:
+        """Check if task_name is a task that can run on external workers."""
+        return (
+            BaseTask._sub_tasks[task_name.lower()].TASK_TYPE == TaskTypes.WORKER
+        )
+
+    @staticmethod
+    def worker_task_names() -> list[str]:
+        """Return list of sub-task names not of type TaskTypes.SERVER."""
+        return sorted(
+            [
+                task
+                for task in BaseTask._sub_tasks
+                if BaseTask.is_worker_task(task)
+            ]
+        )
+
     def _upload_work_request_debug_logs(self):
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.

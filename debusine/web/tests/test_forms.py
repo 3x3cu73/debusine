@@ -382,6 +382,25 @@ class WorkRequestFormTests(TestCase):
         """The field "task_name" is a choice field with the expected names."""
         form = WorkRequestForm(user=self.user)
 
+        task_names = [
+            [name, name]
+            for name in sorted(BaseTask.worker_task_names())
+            if "internal" not in name
+        ]
+
+        self.assertEqual(
+            list(form.fields["task_name"].widget.choices), task_names
+        )
+
+    def test_task_name_superuser(self):
+        """The field "task_name" is a choice field with the expected names."""
+        user = get_user_model().objects.create_superuser(
+            username="testsuperuser",
+            email="superuser@mail.none",
+            password="testsuperpass",
+        )
+        form = WorkRequestForm(user=user)
+
         task_names = [[name, name] for name in sorted(BaseTask.task_names())]
 
         self.assertEqual(
