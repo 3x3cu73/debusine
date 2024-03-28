@@ -585,6 +585,9 @@ class WorkRequest(models.Model):
                             " invalid task name for internal task"
                         }
                     )
+                # Without this pass, python coverage is currently unable to
+                # detect that code does flow through here
+                pass
             case _:
                 raise NotImplementedError(
                     f"task type {self.task_type} not yet supported"
