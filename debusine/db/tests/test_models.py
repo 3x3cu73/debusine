@@ -47,6 +47,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
+from debusine.server.collections import DebianSuiteManager
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import data_generator
@@ -1718,6 +1719,13 @@ class CollectionTests(TestHelpersMixin, TestCase):
             Collection.objects.create(
                 name="name", category="", workspace=self.workspace
             )
+
+    def test_manager(self):
+        """Test getting specialized manager."""
+        collection = Collection.objects.create(
+            name="Testing", category="debian:suite", workspace=self.workspace
+        )
+        self.assertEqual(type(collection.manager), DebianSuiteManager)
 
     def test_child_items_artifacts_collections(self):
         """Child items returns expected CollectionItems, artifacts, etc."""

@@ -15,7 +15,7 @@ import logging
 import os
 import secrets
 from datetime import datetime, timedelta
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING
 
@@ -1307,6 +1307,14 @@ class Collection(models.Model):
                 name="%(app_label)s_%(class)s_category_not_empty",
             ),
         ]
+
+    @cached_property
+    def manager(self):
+        """Get collection manager for this collection category."""
+        # Local import to avoid circular dependency
+        from debusine.server.collections import CollectionManagerInterface
+
+        return CollectionManagerInterface.get_manager_for(self)
 
     def __str__(self) -> str:
         """Return id, name, category."""
