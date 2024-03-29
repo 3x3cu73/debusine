@@ -2679,3 +2679,29 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         self.assertNotIn("Collection id:", str(collection_item))
         self.assertNotIn("Artifact id:", str(collection_item))
+
+    def test_expand_name(self):
+        """Item name is correctly expanded, with error handling."""
+        variables = {
+            "package": "deb_fields.Package",
+            "version": "deb_fields.Version",
+        }
+        artifact = Artifact()
+
+        item_template = "{package}_{version}"
+        artifact.data = {
+            "deb_fields": {"Package": "hello", "Version": "2.10-3"}
+        }
+        item_name = CollectionItem.expand_name(
+            item_template, variables, artifact
+        )
+        self.assertEqual(item_name, "hello_2.10-3")
+
+        item_name = CollectionItem.expand_name(None, variables, artifact)
+        self.assertEqual(item_name, None)
+
+        artifact.data = {}
+        with self.assertRaises(KeyError):
+            item_name = CollectionItem.expand_name(
+                item_template, variables, artifact
+            )

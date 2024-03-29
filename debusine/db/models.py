@@ -42,6 +42,8 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
 
+import jsonpath_rw  # type: ignore
+
 from debusine.artifacts import LocalArtifact
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.server import notifications
@@ -1587,6 +1589,32 @@ class CollectionItem(models.Model):
     )
     # removed_by_workflow = models.ForeignKey(Workflow,
     # on_delete=models.PROTECT, null=True)
+
+    @staticmethod
+    def expand_name(
+        name_template: str, variables: dict[str, str], artifact: Artifact
+    ):
+        """
+        Format item name following item_template.
+
+        Expand JSONPath variables against an Artifact data.
+        """
+        if name_template is None:
+            return None
+
+        jsonpaths = {}
+        for name, path in variables.items():
+            jsonpaths[name] = jsonpath_rw.parse(path)
+
+        expanded_variables = {}
+        for name, jsonpath in jsonpaths.items():
+            matches = jsonpath.find(artifact.data)
+            if len(matches) > 0:
+                expanded_variables[name] = matches[0].value
+            else:
+                raise KeyError(variables[name], artifact.data)
+
+        return name_template.format(**expanded_variables)
 
     def __str__(self) -> str:
         """Return id, name, collection_id, child_type."""
