@@ -48,6 +48,8 @@ class CollectionManagerInterface(ABC):
     # Valid categories of the collections added in the collection
     VALID_COLLECTION_CATEGORIES: frozenset[str] = frozenset()
 
+    MANAGERS: dict[str, type["CollectionManagerInterface"]] = {}
+
     def __init__(self, collection: Collection):
         """
         Instantiate collection manager.
@@ -62,6 +64,19 @@ class CollectionManagerInterface(ABC):
 
         # collection that the items will be added / removed / looked up
         self.collection = collection
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Register the subclass."""
+        super().__init_subclass__(**kwargs)
+        cls.MANAGERS[cls.COLLECTION_CATEGORY] = cls
+
+    @classmethod
+    def get_manager_for(
+        cls, collection: Collection
+    ) -> "CollectionManagerInterface":
+        """Get specialized manager subclass."""
+        manager_cls = cls.MANAGERS[collection.category]
+        return manager_cls(collection)
 
     def add_artifact(
         self, artifact: Artifact, *, user: User, **kwargs: Any

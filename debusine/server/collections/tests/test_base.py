@@ -23,6 +23,7 @@ from debusine.db.models import (
 )
 from debusine.server.collections import (
     CollectionManagerInterface,
+    DebianSuiteManager,
     ItemAdditionError,
 )
 from debusine.test import TestHelpersMixin
@@ -168,3 +169,11 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.remove_collection(collection, user=self.user)
 
         mocked.assert_called_with(collection, user=self.user)
+
+    def test_get_manager_for(self):
+        """Test getting specialized manager."""
+        collection = Collection.objects.create(
+            name="Testing", category="debian:suite", workspace=self.workspace
+        )
+        manager = CollectionManagerInterface.get_manager_for(collection)
+        self.assertEqual(type(manager), DebianSuiteManager)

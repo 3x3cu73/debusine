@@ -15,7 +15,7 @@ import logging
 import os
 import secrets
 from datetime import datetime, timedelta
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING
 
@@ -52,6 +52,7 @@ from debusine.utils import calculate_hash
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
+    from debusine.server.collections import CollectionManagerInterface
     from debusine.server.file_backend.local import LocalFileBackend
 else:
     TypedModelMeta = object
@@ -1346,6 +1347,14 @@ class Collection(models.Model):
                 name="%(app_label)s_%(class)s_category_not_empty",
             ),
         ]
+
+    @cached_property
+    def manager(self) -> "CollectionManagerInterface":
+        """Get collection manager for this collection category."""
+        # Local import to avoid circular dependency
+        from debusine.server.collections import CollectionManagerInterface
+
+        return CollectionManagerInterface.get_manager_for(self)
 
     def __str__(self) -> str:
         """Return id, name, category."""
