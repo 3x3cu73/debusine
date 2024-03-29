@@ -52,6 +52,7 @@ from debusine.utils import calculate_hash
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
+    from debusine.server.collections import CollectionManagerInterface
     from debusine.server.file_backend.local import LocalFileBackend
 else:
     TypedModelMeta = object
@@ -1309,7 +1310,7 @@ class Collection(models.Model):
         ]
 
     @cached_property
-    def manager(self):
+    def manager(self) -> "CollectionManagerInterface":
         """Get collection manager for this collection category."""
         # Local import to avoid circular dependency
         from debusine.server.collections import CollectionManagerInterface
