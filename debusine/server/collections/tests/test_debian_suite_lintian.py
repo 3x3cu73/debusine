@@ -24,6 +24,7 @@ from debusine.db.models import (
 )
 from debusine.server.collections import (
     DebianSuiteLintianManager,
+    DebianSuiteManager,
     ItemAdditionError,
     ItemRemovalError,
 )
@@ -385,6 +386,38 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             ItemAdditionError, "has multiple related source packages"
         ):
             self.manager.add_artifact(lintian_artifact, user=self.user)
+
+    def test_do_add_artifact_derived_from(self) -> None:
+        """`do_add_artifact` stores derived-from information if given."""
+        source_package_artifact = self.create_source_package("hello", "1.0")
+        suite_collection = Collection.objects.create(
+            name="test", category="debian:suite", workspace=self.workspace
+        )
+        suite_manager = DebianSuiteManager(collection=suite_collection)
+        source_package_item = suite_manager.add_source_package(
+            source_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+        )
+        summary = {
+            **self.basic_summary,
+            "package_filename": {"hello": "hello_1.0.dsc"},
+        }
+        lintian_artifact, _ = self.create_artifact(
+            category="debian:lintian", data={"summary": summary}
+        )
+        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+
+        collection_item = self.manager.add_artifact(
+            lintian_artifact,
+            user=self.user,
+            derived_from_ids=[source_package_item.id],
+        )
+
+        self.assertEqual(
+            collection_item.data["derived_from"], [source_package_item.id]
+        )
 
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the artifact."""
