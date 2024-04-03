@@ -26,6 +26,10 @@ if TYPE_CHECKING:
 Model = TypeVar("Model", bound=BaseWorkflowData)
 
 
+class WorkflowValidationError(Exception):
+    """Raised if a workflow fails to validate its inputs."""
+
+
 class Workflow(abc.ABC, BaseTask[Model]):
     """
     Base class for workflow orchestrators.

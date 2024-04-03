@@ -14,6 +14,7 @@ from typing import cast
 
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.noop import NoopWorkflow
+from debusine.server.workflows.sbuild import SbuildWorkflow
 
 # Import the documentation from where the code lives
 __doc__ = cast(str, sys.modules[Workflow.__module__].__doc__)
@@ -21,4 +22,5 @@ __doc__ = cast(str, sys.modules[Workflow.__module__].__doc__)
 __all__ = [
     "Workflow",
     "NoopWorkflow",
+    "SbuildWorkflow",
 ]

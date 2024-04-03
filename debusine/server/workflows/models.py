@@ -14,7 +14,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.tasks.models import BaseTaskData
+from debusine.tasks.models import BackendType, BaseTaskData, SbuildInput
 
 
 class BaseWorkflowData(BaseTaskData):
@@ -46,3 +46,15 @@ class TaskWorkflowData(pydantic.BaseModel):
     #: inside a single workflow. It allows the orchestrator to encode the plan
     #: about what it is supposed to do at this point in the workflow.
     step: str = pydantic.Field(allow_mutation=False)
+
+
+class SbuildWorkflowData(BaseWorkflowData):
+    """Sbuild workflow data."""
+
+    input: SbuildInput
+    target_distribution: str
+    backend: BackendType = BackendType.AUTO
+    architectures: list[str] = pydantic.Field(
+        min_items=1,
+        unique_items=True,
+    )
