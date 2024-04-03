@@ -413,6 +413,28 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workflow_data={"step": step, "display_name": display_name or step},
         )
 
+    def create_workflow(
+        self,
+        *,
+        template: WorkflowTemplate,
+        data: dict[str, Any],
+        created_by: "User",
+        parent: Optional["WorkRequest"] = None,
+        status: Optional["WorkRequest.Statuses"] = None,
+    ) -> "WorkRequest":
+        """Create a workflow from a template and user-provided data."""
+        data = data.copy()
+        data.update(template.task_data)
+        return self.create(
+            workspace=template.workspace,
+            parent=parent,
+            created_by=created_by,
+            status=status or WorkRequest.Statuses.BLOCKED,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name=template.task_name,
+            task_data=data,
+        )
+
     def create_synchronization_point(
         self,
         *,

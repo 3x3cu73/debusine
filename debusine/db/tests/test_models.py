@@ -512,6 +512,28 @@ class WorkerTests(TestHelpersMixin, TestCase):
 class WorkRequestManagerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestManager."""
 
+    def test_create_workflow(self) -> None:
+        """Workflows are created correctly."""
+        user = self.get_test_user()
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="noopworkflow",
+            task_data={},
+        )
+
+        wr = WorkRequest.objects.create_workflow(
+            template=template, created_by=user, data={}
+        )
+        self.assertEqual(wr.workspace, template.workspace)
+        self.assertIsNone(wr.parent)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.WORKFLOW)
+        self.assertEqual(wr.task_name, "noopworkflow")
+        self.assertEqual(wr.task_data, {})
+
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""
         user = self.get_test_user()
