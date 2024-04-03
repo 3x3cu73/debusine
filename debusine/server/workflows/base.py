@@ -38,6 +38,8 @@ class Workflow(abc.ABC, BaseTask[Model]):
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
         super().__init__(task_data=work_request.task_data)
+        self.work_request = work_request.id
+        self.work_request_instance = work_request
 
     @classmethod
     def from_name(cls, name: str) -> type['Workflow[Any]']:
@@ -67,8 +69,41 @@ class Workflow(abc.ABC, BaseTask[Model]):
         data.update(template_data)
         return data
 
-    @classmethod
-    def validate_workflow_data(cls, data: dict[str, Any]) -> None:
-        """Check that the full workflow task_data is valid."""
-        # By default, validate data using the pydantic model
-        cls.task_data_type(**data)
+    def validate_input(self) -> None:
+        """
+        Thorough validation of input data.
+
+        This is run only once at workflow instantiation time, and can do
+        slower things like database lookups to validate artifact or collection
+        types.
+        """
+        # Do nothing by default
+
+    def populate(self) -> None:
+        """
+        Create the initial WorkRequest structure.
+
+        This is called once, at workflow instantiation time, after
+        validate_input.
+
+        This method is required to be idempotent: calling it multiple times
+        with the same argument MUST result in the same WorkRequest structure as
+        calling it once
+        """
+        # Do nothing by default
+
+    def callback(self, work_request: "WorkRequest") -> None:
+        """
+        Perform an orchestration step.
+
+        Called with self.work_request when the workflow node becomes ready to
+        execute.
+
+        Called with a WorkRequest of type internal/workflow to perform an
+        orchestration step triggered by a workflow callback.
+
+        This method is required to be idempotent: calling it multiple times
+        with the same argument MUST result in the same WorkRequest structure as
+        calling it once
+        """
+        # Do nothing by default

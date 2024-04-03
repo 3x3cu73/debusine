@@ -450,10 +450,14 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         status: _WorkRequestStatuses | None = None,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
+        # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
+
+        # Merge user provided data into template data
         task_data = workflow_cls.build_workflow_data(template.task_data, data)
-        workflow_cls.validate_workflow_data(task_data)
-        return self.create(
+
+        # Build the WorkRequest
+        work_request = self.create(
             workspace=template.workspace,
             parent=parent,
             created_by=created_by,
@@ -463,6 +467,20 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_data=task_data,
             priority_base=template.priority,
         )
+        # TODO: catch exceptions here, and mark the WorkRequest as
+        # completed/error. What else? How can we store the error so that the
+        # user can see it?
+
+        # Instantiate the orchestrator
+        orchestrator = workflow_cls(work_request)
+
+        # Thorough input validation
+        orchestrator.validate_input()
+
+        # Populate the workflow with initial work requests
+        orchestrator.populate()
+
+        return work_request
 
     def create_synchronization_point(
         self,
