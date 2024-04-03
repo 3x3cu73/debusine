@@ -15,6 +15,7 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
+from unittest import mock
 
 from asgiref.sync import sync_to_async
 
@@ -53,7 +54,10 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.collections import DebianSuiteManager
+from debusine.server.collections import (
+    CollectionManagerInterface,
+    DebianSuiteManager,
+)
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import TaskTypes
@@ -1247,6 +1251,85 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_event_reactions_update_collection(self):
+        """Update collection on task completion."""
+        c = Collection.objects.create(
+            name="test", category="debian:suite", workspace=default_workspace()
+        )
+        cm = CollectionManagerInterface.get_manager_for(c)
+        a1 = Artifact(
+            workspace=default_workspace(), category='debian:binary-package'
+        )
+        a1.data = {
+            'deb_fields': {
+                'Package': 'actiontest',
+                'Version': '1.0-1',
+                'Architecture': 'amd64',
+                'Section': 'python',
+                'Depends': 'libpython3.12',
+            },
+            'srcpkg_name': 'actiontest',
+            'srcpkg_version': '1.0-1',
+            'deb_control_files': [],
+        }
+        a1.save()
+        cm.add_artifact(
+            a1,
+            user=self.work_request.created_by,
+            component='main',
+            section='python',
+            priority='Optional',
+        )
+        item = cm.lookup("binary:actiontest_amd64")
+        self.assertEqual(item.artifact.id, a1.id)
+
+        a2 = Artifact(
+            workspace=default_workspace(),
+            category='debian:binary-package',
+            created_by_work_request=self.work_request,
+        )
+        a2.data = {
+            'deb_fields': {
+                'Package': 'actiontest',
+                'Version': '1.0-2',
+                'Architecture': 'amd64',
+                'Section': 'python',
+                'Depends': 'libpython3.12',
+            },
+            'srcpkg_name': 'actiontest',
+            'srcpkg_version': '1.0-2',
+            'deb_control_files': [],
+        }
+        a2.save()
+
+        action = [
+            'update-collection-with-artifacts',
+            {
+                'artifact_filters': {
+                    'category': 'debian:binary-package',
+                    'data__deb_fields__Section': 'python',
+                    'data__deb_fields__Depends__contains': 'libpython3.12',
+                },
+                'collection_id': c.id,
+                'name_template': '{package}_{version}',
+                'variables': {
+                    'package': 'deb_fields.Package',
+                    'version': 'deb_fields.Version',
+                },
+            },
+        ]
+
+        self.work_request.event_reactions = {
+            'on_success': [action],
+            'on_failure': [action],
+        }
+        with mock.patch(
+            'debusine.server.notifications.notify_work_request_completed'
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        item = cm.lookup("binary:actiontest_amd64")
+        self.assertEqual(item.artifact.id, a2.id)
 
 
 class WorkflowTemplateTests(TestCase):

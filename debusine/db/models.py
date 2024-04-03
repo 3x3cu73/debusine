@@ -749,8 +749,65 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
-        notifications.notify_work_request_completed(self)
+        self.process_event_reactions()
         return True
+
+    def process_event_reactions(self):
+        """Process list of actions to perform on completion."""
+        notifications.notify_work_request_completed(self)  # send-notification
+        self.process_update_collection_with_artifacts()
+
+    def get_triggered_actions(self, action_type: str):
+        """Filter events to trigger."""
+        actions = []
+        if self.result in (WorkRequest.Results.SUCCESS,):
+            for action, params in self.event_reactions.get("on_success", []):
+                if action == action_type:
+                    actions.append(params)
+        if self.result in (
+            WorkRequest.Results.FAILURE,
+            WorkRequest.Results.ERROR,
+        ):
+            for action, params in self.event_reactions.get("on_failure", []):
+                if action == action_type:
+                    actions.append(params)
+        return actions
+
+    def process_update_collection_with_artifacts(self):
+        """Update collection following event_reactions."""
+        # local import to avoid circular dependency
+        from debusine.server.collections import (
+            CollectionManagerInterface,
+        )
+
+        updates = self.get_triggered_actions("update-collection-with-artifacts")
+
+        for update in updates:
+            collection = Collection.objects.get(id=update['collection_id'])
+            manager = CollectionManagerInterface.get_manager_for(collection)
+
+            name_template = update.get('name_template', None)
+
+            artifact_filters = update['artifact_filters']
+            artifacts_to_add = self.artifact_set.filter(**artifact_filters)
+
+            for artifact in artifacts_to_add:
+                item_name = CollectionItem.expand_name(
+                    name_template,
+                    update["variables"],
+                    artifact,
+                )
+                # TODO: check for ItemRemovalError
+                # (but no Collection raises that yet)
+                manager.remove_artifact(artifact)
+                manager.add_artifact(
+                    artifact,
+                    user=self.created_by,
+                    name=item_name,
+                    component="main",
+                    section="python",
+                    priority="Optional",
+                )
 
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""

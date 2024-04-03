@@ -76,29 +76,15 @@ def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
         },
     )
 
-    from debusine.db.models import WorkRequest
     from debusine.db.models import NotificationChannel
 
     # Prepare the notifications to the Notification channel based on the
     # WorkRequest "notifications" section in event_reactions (e.g. email
     # notifications)
+    actions = work_request.get_triggered_actions("send-notification")
     notifications = []
-    if work_request.result in (WorkRequest.Results.SUCCESS,):
-        for action, params in work_request.event_reactions.get(
-            "on_success", []
-        ):
-            if action == "send-notification":
-                notifications.append(ActionNotification(**params))
-
-    if work_request.result in (
-        WorkRequest.Results.FAILURE,
-        WorkRequest.Results.ERROR,
-    ):
-        for action, params in work_request.event_reactions.get(
-            "on_failure", []
-        ):
-            if action == "send-notification":
-                notifications.append(ActionNotification(**params))
+    for action in actions:
+        notifications.append(ActionNotification(**action))
 
     for work_request_notification in notifications:
         name = work_request_notification.channel
