@@ -52,6 +52,7 @@ If you are new to debusine, you will want to read
    reference/tasks
    reference/artifacts
    reference/collections
+   reference/workflows
    reference/faq
    reference/runtime-environment
    reference/package-repositories
