@@ -1,0 +1,22 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Debusine Workflow orchestration infrastructure."""
+
+import sys
+from typing import cast
+
+from debusine.server.workflows.base import Workflow
+
+# Import the documentation from where the code lives
+__doc__ = cast(str, sys.modules[Workflow.__module__].__doc__)
+
+__all__ = [
+    "Workflow",
+]
