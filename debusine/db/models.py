@@ -346,6 +346,43 @@ class Worker(models.Model):
     objects = WorkerManager()
 
 
+class WorkflowTemplate(models.Model):
+    """
+    Database model for Workflow templates.
+
+    Workflow templates contain the information needed to instantiate a
+    workflow, with a Workflow orchestrator and mandatory parameters.
+    """
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["name", "workspace"],
+                name="%(app_label)s_%(class)s_unique_name_workspace",
+            ),
+        ]
+
+    name = models.CharField(max_length=255)
+    workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
+    task_name = models.CharField(
+        max_length=100, verbose_name='Name of the Workflow orchestrator class'
+    )
+    task_data = JSONField(default=dict, blank=True)
+
+    def clean(self):
+        """
+        Ensure that task_name and task data are valid.
+
+        :raise ValidationError: for invalid data.
+        """
+        if not isinstance(self.task_data, dict):
+            raise ValidationError(
+                {"task_data": "task data must be a dictionary"}
+            )
+
+        # TODO: instantiate the orchestrator and use it to validate task_data
+
+
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
 

@@ -43,6 +43,7 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
     WorkerManager,
+    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
@@ -1096,6 +1097,44 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
+
+class WorkflowTemplateTests(TestCase):
+    """Unit tests for the WorkflowTemplate class."""
+
+    def assert_data_must_be_dictionary(self, wt: WorkflowTemplate):
+        """Check that a WorkflowTemplate's task_data is a dictionary."""
+        with self.assertRaises(ValidationError) as raised:
+            wt.clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_data": ["task data must be a dictionary"]},
+        )
+
+    def test_clean_task_data_must_be_dict(self) -> None:
+        """Ensure that task_data is a dict."""
+        wt = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="noop",
+            task_data={},
+        )
+        wt.clean()
+
+        wt.task_data = None
+        self.assert_data_must_be_dictionary(wt)
+
+        wt.task_data = ""
+        self.assert_data_must_be_dictionary(wt)
+
+        wt.task_data = 3
+        self.assert_data_must_be_dictionary(wt)
+
+        wt.task_data = []
+        self.assert_data_must_be_dictionary(wt)
+
+        wt.task_data = object()
+        self.assert_data_must_be_dictionary(wt)
 
 
 class FileManagerTests(FileHelpersMixin, TestCase):
