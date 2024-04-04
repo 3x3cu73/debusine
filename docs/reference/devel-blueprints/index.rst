@@ -11,3 +11,4 @@ Development blueprints
     acl
     derived-collections
     workflows
+    lookup-syntax
