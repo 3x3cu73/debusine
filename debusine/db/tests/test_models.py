@@ -595,7 +595,9 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
-        self.assertEqual(wr.workflow_data, {"step": "test"})
+        self.assertEqual(
+            wr.workflow_data, {"step": "test", "display_name": "test"}
+        )
         wr.full_clean()
 
         workspace = Workspace.objects.create_with_name(name="test")
@@ -611,6 +613,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             parent=parent,
             status=WorkRequest.Statuses.PENDING,
             step="test1",
+            display_name="Test One",
         )
         self.assertEqual(wr.workspace, workspace)
         self.assertEqual(wr.parent, parent)
@@ -624,7 +627,9 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
-        self.assertEqual(wr.workflow_data, {"step": "test1"})
+        self.assertEqual(
+            wr.workflow_data, {"step": "test1", "display_name": "Test One"}
+        )
         wr.full_clean()
 
     def test_pending(self):

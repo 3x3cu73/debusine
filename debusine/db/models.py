@@ -391,6 +391,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         *,
         parent: "WorkRequest",
         step: str,
+        display_name: str | None = None,
         status: Optional["WorkRequest.Statuses"] = None,
     ):
         """
@@ -409,7 +410,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_type=WorkRequest.TaskTypes.INTERNAL,
             task_name="workflow",
             task_data={},
-            workflow_data={"step": step},
+            workflow_data={"step": step, "display_name": display_name or step},
         )
 
     def create_synchronization_point(
