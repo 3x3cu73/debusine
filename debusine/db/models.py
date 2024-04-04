@@ -386,6 +386,32 @@ class WorkflowTemplate(models.Model):
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
 
+    def create_workflow_callback(
+        self,
+        *,
+        parent: "WorkRequest",
+        step: str,
+        status: Optional["WorkRequest.Statuses"] = None,
+    ):
+        """
+        Create a workflow callback WorkRequest.
+
+        A parent is always required, as a callback only makes sense as part of
+        a workflow.
+
+        :param step: string set by the workflow to identify this callback
+        """
+        return self.create(
+            workspace=parent.workspace,
+            parent=parent,
+            created_by=parent.created_by,
+            status=status or WorkRequest.Statuses.BLOCKED,
+            task_type=WorkRequest.TaskTypes.INTERNAL,
+            task_name="workflow",
+            task_data={},
+            workflow_data={"step": step},
+        )
+
     def create_synchronization_point(
         self,
         *,
@@ -395,8 +421,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """
         Create a synchronization point WorkRequest.
 
-        A parent is always required, as a synchronization point only make sense
-        as part of a workflow.
+        A parent is always required, as a synchronization point only makes
+        sense as part of a workflow.
         """
         return self.create(
             workspace=parent.workspace,
@@ -616,7 +642,7 @@ class WorkRequest(models.Model):
                         {"task_data": f"invalid task data: {e}"}
                     ) from e
             case self.TaskTypes.INTERNAL:
-                if self.task_name != "synchronization_point":
+                if self.task_name not in ("synchronization_point", "workflow"):
                     raise ValidationError(
                         {
                             "task_name": f"{self.task_name}:"
