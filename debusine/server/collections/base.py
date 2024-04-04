@@ -11,6 +11,8 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+from django.db.models import Q
+
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -158,6 +160,12 @@ class CollectionManagerInterface(ABC):
         # raise ItemRemovalError() if needed
         self.do_remove_collection(collection, user=user)
 
+    def replace_or_add_artifact(
+        self, artifact: Artifact, *, user: User, **kwargs: Any
+    ) -> CollectionItem:
+        """Replace the artifact into the managed collection."""
+        return self.do_replace_or_add_artifact(artifact, user=user, **kwargs)
+
     def do_add_artifact(
         self,
         artifact: Artifact,  # noqa: U100
@@ -230,6 +238,46 @@ class CollectionManagerInterface(ABC):
         """
         raise ItemRemovalError(
             f'Cannot remove collections from "{self.COLLECTION_CATEGORY}"'
+        )
+
+    def do_replace_or_add_artifact(
+        self, artifact: Artifact, *, user: User, **kwargs: Any
+    ) -> CollectionItem:
+        """
+        Replace the artifact into the managed collection.
+
+        Default implementation, respects collection/child_type/name constraint.
+        Subclasses implementations can implement different constraints.
+        """
+        # Locate
+        old_artifact = None
+        if kwargs.get("name") is None:
+            raise LookupError(
+                "Can't locate artifact to be replaced without its 'name'"
+            )
+        query_filter = Q(
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            removed_at__isnull=True,
+            name=kwargs["name"],
+        )
+        try:
+            old_item = CollectionItem.objects.filter(query_filter).latest(
+                "created_at"
+            )
+            old_artifact = old_item.artifact
+        except CollectionItem.DoesNotExist:
+            pass
+
+        # Remove
+        if old_artifact is not None:
+            self.remove_artifact(old_artifact)
+
+        # Add
+        return self.add_artifact(
+            artifact,
+            user=user,
+            **kwargs,
         )
 
     @abstractmethod

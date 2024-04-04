@@ -177,3 +177,10 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         )
         manager = CollectionManagerInterface.get_manager_for(collection)
         self.assertEqual(type(manager), DebianSuiteManager)
+
+    def test_do_replace_or_add_artifact_no_name(self):
+        """Handle missing name parameter."""
+        artifact, _ = self.create_artifact()
+
+        with self.assertRaises(LookupError):
+            self.manager.replace_or_add_artifact(artifact, user=self.user)

@@ -23,7 +23,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
-from django.core.exceptions import ValidationError
+from django.core.exceptions import FieldError, ValidationError
 from django.core.validators import (
     MaxLengthValidator,
     MinLengthValidator,
@@ -778,6 +778,8 @@ class WorkRequest(models.Model):
         # local import to avoid circular dependency
         from debusine.server.collections import (
             CollectionManagerInterface,
+            ItemAdditionError,
+            ItemRemovalError,
         )
 
         updates = self.get_triggered_actions("update-collection-with-artifacts")
@@ -789,25 +791,45 @@ class WorkRequest(models.Model):
             name_template = update.get('name_template', None)
 
             artifact_filters = update['artifact_filters']
-            artifacts_to_add = self.artifact_set.filter(**artifact_filters)
+            try:
+                artifacts_to_add = self.artifact_set.filter(**artifact_filters)
+            except FieldError:
+                logger.exception(
+                    "Invalid update-collection-with-artifacts"
+                    " artifact_filters in WorkRequest %s",
+                    self.pk,
+                )
+                continue
 
             for artifact in artifacts_to_add:
-                item_name = CollectionItem.expand_name(
-                    name_template,
-                    update["variables"],
-                    artifact,
-                )
-                # TODO: check for ItemRemovalError
-                # (but no Collection raises that yet)
-                manager.remove_artifact(artifact)
-                manager.add_artifact(
-                    artifact,
-                    user=self.created_by,
-                    name=item_name,
-                    component="main",
-                    section="python",
-                    priority="Optional",
-                )
+                try:
+                    item_name = CollectionItem.expand_name(
+                        name_template,
+                        update["variables"],
+                        artifact,
+                    )
+                except KeyError:
+                    logger.exception(
+                        "Invalid update-collection-with-artifacts"
+                        " variables in WorkRequest %s",
+                        self.pk,
+                    )
+                    continue
+
+                try:
+                    manager.replace_or_add_artifact(
+                        artifact,
+                        user=self.created_by,
+                        name=item_name,
+                    )
+                except (ItemAdditionError, ItemRemovalError):
+                    logger.exception(
+                        "Cannot replace or add artifact %s to collection %s"
+                        " from WorkRequest %s",
+                        artifact,
+                        collection,
+                        self.pk,
+                    )
 
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""

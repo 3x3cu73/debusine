@@ -259,12 +259,12 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
                 status=WorkRequest.Statuses.RUNNING,
                 event_reactions=event_reactions,
             )
-        with mock.patch(
-            'debusine.db.models.WorkRequest'
-            '.process_update_collection_with_artifacts'
-        ):
-            work_request.mark_completed(result)
-        self.assertEqual(len(mail.outbox), 0)
+            with mock.patch(
+                'debusine.db.models.WorkRequest'
+                '.process_update_collection_with_artifacts'
+            ):
+                work_request.mark_completed(result)
+                self.assertEqual(len(mail.outbox), 0)
 
     def test_log_notification_channel_does_not_exist(self) -> None:
         """Log contains debug error that notification channel does not exist."""

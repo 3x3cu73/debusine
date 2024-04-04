@@ -57,6 +57,7 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections import (
     CollectionManagerInterface,
     DebianSuiteManager,
+    ItemAdditionError,
 )
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
@@ -1255,81 +1256,168 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
     def test_event_reactions_update_collection(self):
         """Update collection on task completion."""
         c = Collection.objects.create(
-            name="test", category="debian:suite", workspace=default_workspace()
+            name="test",
+            category="debusine:workflow-internal",
+            workspace=default_workspace(),
         )
         cm = CollectionManagerInterface.get_manager_for(c)
-        a1 = Artifact(
-            workspace=default_workspace(), category='debian:binary-package'
-        )
-        a1.data = {
-            'deb_fields': {
-                'Package': 'actiontest',
-                'Version': '1.0-1',
-                'Architecture': 'amd64',
-                'Section': 'python',
-                'Depends': 'libpython3.12',
-            },
-            'srcpkg_name': 'actiontest',
-            'srcpkg_version': '1.0-1',
-            'deb_control_files': [],
-        }
-        a1.save()
-        cm.add_artifact(
-            a1,
-            user=self.work_request.created_by,
-            component='main',
-            section='python',
-            priority='Optional',
-        )
-        item = cm.lookup("binary:actiontest_amd64")
-        self.assertEqual(item.artifact.id, a1.id)
-
-        a2 = Artifact(
+        a_replaced = Artifact(
             workspace=default_workspace(),
-            category='debian:binary-package',
+            category="debusine:workflow-runtime-data",
+        )
+        a_replaced.data = {
+            'deb_fields': {
+                "Package": "actiontest",
+                "Version": "1.0-1",
+            },
+            "type": "rebuild",
+        }
+        a_replaced.save()
+        cm.add_artifact(
+            a_replaced,
+            user=self.work_request.created_by,
+            name="actiontest_rebuild",
+        )
+        item = cm.lookup(f"artifact-id:{a_replaced.id}")
+        self.assertEqual(item.artifact.id, a_replaced.id)
+
+        a_ignored = Artifact(
+            workspace=default_workspace(),
+            category="debusine:workflow-runtime-data",
+        )
+        a_ignored.data = {
+            'deb_fields': {
+                "Package": "ignored",
+                "Version": "1.0-1",
+            },
+            "type": "rebuild",
+        }
+        a_ignored.save()
+        cm.add_artifact(
+            a_ignored,
+            user=self.work_request.created_by,
+            name="ignored_rebuild",
+        )
+        item = cm.lookup(f"artifact-id:{a_ignored.id}")
+        self.assertEqual(item.artifact.id, a_ignored.id)
+
+        a_replacement = Artifact(
+            workspace=default_workspace(),
+            category="debusine:workflow-runtime-data",
             created_by_work_request=self.work_request,
         )
-        a2.data = {
+        a_replacement.data = {
             'deb_fields': {
-                'Package': 'actiontest',
-                'Version': '1.0-2',
-                'Architecture': 'amd64',
-                'Section': 'python',
-                'Depends': 'libpython3.12',
+                "Package": "actiontest",
+                "Version": "1.0-1+b1",
             },
-            'srcpkg_name': 'actiontest',
-            'srcpkg_version': '1.0-2',
-            'deb_control_files': [],
+            "type": "rebuild",
         }
-        a2.save()
+        a_replacement.save()
+
+        a_added = Artifact(
+            workspace=default_workspace(),
+            category="debusine:workflow-runtime-data",
+            created_by_work_request=self.work_request,
+        )
+        a_added.data = {
+            'deb_fields': {
+                "Package": "actiontest2",
+                "Version": "2.0-1+b1",
+            },
+            "type": "rebuild",
+        }
+        a_added.save()
 
         action = [
-            'update-collection-with-artifacts',
+            "update-collection-with-artifacts",
             {
-                'artifact_filters': {
-                    'category': 'debian:binary-package',
-                    'data__deb_fields__Section': 'python',
-                    'data__deb_fields__Depends__contains': 'libpython3.12',
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data",
+                    "data__deb_fields__Package__startswith": "actiontest",
                 },
-                'collection_id': c.id,
-                'name_template': '{package}_{version}',
-                'variables': {
-                    'package': 'deb_fields.Package',
-                    'version': 'deb_fields.Version',
+                "collection_id": c.id,
+                "name_template": "{name}_{type}",
+                "variables": {
+                    "name": "deb_fields.Package",
+                    "type": "type",
                 },
             },
         ]
 
         self.work_request.event_reactions = {
-            'on_success': [action],
-            'on_failure': [action],
+            "on_success": [action],
+            "on_failure": [action],
         }
-        with mock.patch(
-            'debusine.server.notifications.notify_work_request_completed'
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        item = cm.lookup(f"artifact-id:{a_replaced.id}")
+        self.assertEqual(item, None)
+        item = cm.lookup(f"artifact-id:{a_ignored.id}")
+        self.assertEqual(item.artifact.id, a_ignored.id)
+        item = cm.lookup(f"artifact-id:{a_replacement.id}")
+        self.assertEqual(item.artifact.id, a_replacement.id)
+        item = cm.lookup(f"artifact-id:{a_added.id}")
+        self.assertEqual(item.artifact.id, a_added.id)
+
+        # Error handling
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Cannot replace or add artifact",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+            expected_count=2,
+        ):
+            with mock.patch(
+                "debusine.server.collections.workflow_internal"
+                ".WorkflowInternalManager.replace_or_add_artifact"
+            ) as mocked:
+                mocked.side_effect = ItemAdditionError
+                self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+        action = [
+            "update-collection-with-artifacts",
+            {
+                "artifact_filters": {
+                    "xxx": "yyy",
+                },
+                "collection_id": c.id,
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action],
+        }
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Invalid update-collection-with-artifacts artifact_filters",
+            logger="debusine.db.models",
+            level=logging.ERROR,
         ):
             self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        item = cm.lookup("binary:actiontest_amd64")
-        self.assertEqual(item.artifact.id, a2.id)
+
+        action = [
+            "update-collection-with-artifacts",
+            {
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data",
+                },
+                "collection_id": c.id,
+                "name_template": "{name}",
+                "variables": {
+                    "name": "zzz",
+                },
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action],
+        }
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Invalid update-collection-with-artifacts variables",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+            expected_count=2,
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
 
 class WorkflowTemplateTests(TestCase):
