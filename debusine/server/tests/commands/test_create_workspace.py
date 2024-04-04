@@ -14,7 +14,7 @@ from datetime import timedelta
 from django.core.management import CommandError
 from django.test import TestCase
 
-from debusine.db.models import DEFAULT_WORKSPACE_NAME, Workspace
+from debusine.db.models import DEFAULT_WORKSPACE_NAME, FileStore, Workspace
 from debusine.server.tests.commands import call_command
 
 
@@ -64,6 +64,34 @@ class CreateWorkspaceCommandTests(TestCase):
         )
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
+
+    def test_create_workspace_with_default_file_store(self):
+        """Create a workspace with a different default file store."""
+        name = "test"
+        default_file_store = FileStore.objects.create(
+            name="different", backend=FileStore.BackendChoices.LOCAL
+        )
+        stdout, stderr, exit_code = call_command(
+            "create_workspace", name, default_file_store="different"
+        )
+
+        workspace = Workspace.objects.get(name=name)
+
+        self.assertFalse(workspace.public)
+        self.assertEqual(workspace.default_file_store, default_file_store)
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_create_workspace_with_default_file_store_not_found(self):
+        """create_workspace: default file store not found."""
+        with self.assertRaisesRegex(
+            CommandError, 'File store "nonexistent" not found'
+        ) as exc:
+            call_command(
+                "create_workspace", "test", default_file_store="nonexistent"
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
 
     def test_create_workspace_duplicated_name(self):
         """create_workspace raise CommandError."""

@@ -12,7 +12,7 @@
 from django.core.management import CommandError
 from django.db import IntegrityError
 
-from debusine.db.models import Workspace
+from debusine.db.models import FileStore, Workspace
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -37,6 +37,11 @@ class Command(DebusineBaseCommand):
             help="Minimal time (in days) that a new artifact is kept in the"
             " workspace before being expired (default: 0)",
         )
+        parser.add_argument(
+            "--default-file-store",
+            metavar="NAME",
+            help="Name of the default file store to use for this workspace",
+        )
 
     def handle(self, *args, **options):
         """Create the workspace."""
@@ -48,10 +53,19 @@ class Command(DebusineBaseCommand):
                 workspace.default_expiration_delay = options[
                     "default_expiration_delay"
                 ]
+            if options["default_file_store"]:
+                workspace.default_file_store = FileStore.objects.get(
+                    name=options["default_file_store"]
+                )
             workspace.save()
         except IntegrityError:
             raise CommandError(
                 "A workspace with this name already exists",
+                returncode=3,
+            )
+        except FileStore.DoesNotExist:
+            raise CommandError(
+                f'File store "{options["default_file_store"]}" not found',
                 returncode=3,
             )
 
