@@ -133,6 +133,10 @@ class SchedulerTests(HelperMixin, TestCase):
             parent=parent, status=WorkRequest.Statuses.PENDING
         )
 
+        WorkRequest.objects.create_workflow_callback(
+            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+        )
+
         self.assertEqual(schedule(), [])
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)

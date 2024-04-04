@@ -537,6 +537,8 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.workflow_data, {})
+        wr.full_clean()
 
         workspace = Workspace.objects.create_with_name(name="test")
 
@@ -563,6 +565,72 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.workflow_data, {})
+        wr.full_clean()
+
+    def test_create_workflow_callback(self) -> None:
+        """Workflow callbacks are created correctly."""
+        user = self.get_test_user()
+
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, step="test"
+        )
+        self.assertEqual(wr.workspace, parent.workspace)
+        self.assertEqual(wr.parent, parent)
+        self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.started_at)
+        self.assertIsNone(wr.completed_at)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr.result, WorkRequest.Results.NONE)
+        self.assertIsNone(wr.worker)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_name, "workflow")
+        self.assertEqual(wr.task_data, {})
+        self.assertEqual(
+            wr.workflow_data, {"step": "test", "display_name": "test"}
+        )
+        wr.full_clean()
+
+        workspace = Workspace.objects.create_with_name(name="test")
+
+        parent = WorkRequest.objects.create(
+            workspace=workspace,
+            created_by=user,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent,
+            status=WorkRequest.Statuses.PENDING,
+            step="test1",
+            display_name="Test One",
+        )
+        self.assertEqual(wr.workspace, workspace)
+        self.assertEqual(wr.parent, parent)
+        self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.started_at)
+        self.assertIsNone(wr.completed_at)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.result, WorkRequest.Results.NONE)
+        self.assertIsNone(wr.worker)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.INTERNAL)
+        self.assertEqual(wr.task_name, "workflow")
+        self.assertEqual(wr.task_data, {})
+        self.assertEqual(
+            wr.workflow_data, {"step": "test1", "display_name": "Test One"}
+        )
+        wr.full_clean()
 
     def test_pending(self):
         """WorkRequestManager.pending() returns pending WorkRequests."""
@@ -802,6 +870,9 @@ class WorkRequestTests(TestCase):
         wr.task_type = WorkRequest.TaskTypes.INTERNAL
 
         wr.task_name = "synchronization_point"
+        wr.clean()
+
+        wr.task_name = "workflow"
         wr.clean()
 
         wr.task_name = "does_not_exist"
