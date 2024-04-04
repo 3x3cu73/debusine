@@ -423,8 +423,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         status: Optional["WorkRequest.Statuses"] = None,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
+        # Merge data from template and user-provided data.
+        # Data from the template has priority over user-provided.
+        # Merging of lists and dictionaries is not supported: only toplevel
+        # keys are considered, and if a list or a dict exists both in the
+        # user-provided data and in the template, the user-provided version is
+        # ignored.
         data = data.copy()
         data.update(template.task_data)
+        # TODO: validate data using the pydantic model, once we have lookup
+        # from #348
         return self.create(
             workspace=template.workspace,
             parent=parent,
