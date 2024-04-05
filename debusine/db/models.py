@@ -413,6 +413,36 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workflow_data={"step": step, "display_name": display_name or step},
         )
 
+    def create_workflow(
+        self,
+        *,
+        template: WorkflowTemplate,
+        data: dict[str, Any],
+        created_by: "User",
+        parent: Optional["WorkRequest"] = None,
+        status: Optional["WorkRequest.Statuses"] = None,
+    ) -> "WorkRequest":
+        """Create a workflow from a template and user-provided data."""
+        # Merge data from template and user-provided data.
+        # Data from the template has priority over user-provided.
+        # Merging of lists and dictionaries is not supported: only toplevel
+        # keys are considered, and if a list or a dict exists both in the
+        # user-provided data and in the template, the user-provided version is
+        # ignored.
+        data = data.copy()
+        data.update(template.task_data)
+        # TODO: validate data using the pydantic model, once we have lookup
+        # from #348
+        return self.create(
+            workspace=template.workspace,
+            parent=parent,
+            created_by=created_by,
+            status=status or WorkRequest.Statuses.BLOCKED,
+            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_name=template.task_name,
+            task_data=data,
+        )
+
     def create_synchronization_point(
         self,
         *,

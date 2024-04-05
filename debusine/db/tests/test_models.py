@@ -14,7 +14,7 @@ import hashlib
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from asgiref.sync import sync_to_async
 
@@ -25,6 +25,11 @@ from django.core.exceptions import ValidationError
 from django.db.utils import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.models import (
@@ -49,6 +54,8 @@ from debusine.db.models import (
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections import DebianSuiteManager
+from debusine.server.workflows import Workflow
+from debusine.server.workflows.models import BaseWorkflowData
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import data_generator
@@ -509,8 +516,79 @@ class WorkerTests(TestHelpersMixin, TestCase):
         )
 
 
+class TestWorkflowData(BaseWorkflowData):
+    """Workflow data to test instantiation."""
+
+    ivar: int = 1
+    dvar: dict[str, Any] = pydantic.Field(default_factory=dict)
+
+
+class WorkRequestManagerTestsTestWorkflow(Workflow[TestWorkflowData]):
+    """Workflow used to test instantiation of data."""
+
+    # This needs a unique name to avoid conflicting with other tests, because
+    # it gets registered as a Workflow subclass
+
+
 class WorkRequestManagerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestManager."""
+
+    def test_create_workflow(self) -> None:
+        """Workflows are created correctly."""
+        user = self.get_test_user()
+
+        workflow_name = "workrequestmanagerteststestworkflow"
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name=workflow_name,
+            task_data={},
+        )
+
+        wr = WorkRequest.objects.create_workflow(
+            template=template, created_by=user, data={}
+        )
+        self.assertEqual(wr.workspace, template.workspace)
+        self.assertIsNone(wr.parent)
+        self.assertEqual(wr.created_by, user)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr.task_type, WorkRequest.TaskTypes.WORKFLOW)
+        self.assertEqual(wr.task_name, workflow_name)
+        self.assertEqual(wr.task_data, {})
+
+    def test_create_workflow_with_parms(self) -> None:
+        """Check that WorkflowTemplate parameters have precedence."""
+        user = self.get_test_user()
+
+        workflow_name = "workrequestmanagerteststestworkflow"
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name=workflow_name,
+            task_data={"ivar": 2, "dvar": {"a": 1}},
+        )
+
+        wr = WorkRequest.objects.create_workflow(
+            template=template, created_by=user, data={}
+        )
+        self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
+
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            created_by=user,
+            data={"ivar": 3, "dvar": {"b": 2}},
+        )
+        self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
+
+        template.task_data = {"ivar": 1}
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            created_by=user,
+            data={"ivar": 3, "dvar": {"b": 2}},
+        )
+        self.assertEqual(wr.task_data, {"ivar": 1, "dvar": {"b": 2}})
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""

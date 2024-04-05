@@ -1,0 +1,27 @@
+# Copyright 2024 The Debusine developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for the NoopWorkflow class."""
+from django.test import TestCase
+
+from debusine.db.models import WorkRequest
+from debusine.server.workflows import (
+    NoopWorkflow,
+)
+from debusine.server.workflows.models import BaseWorkflowData
+
+
+class NoopWorkflowTests(TestCase):
+    """Unit tests for NoopWorkflow class."""
+
+    def test_create(self):
+        """Test instantiating a NoopWorkflow."""
+        wr = WorkRequest(task_data={})
+        wf = NoopWorkflow(wr)
+        self.assertEqual(wf.data, BaseWorkflowData())
