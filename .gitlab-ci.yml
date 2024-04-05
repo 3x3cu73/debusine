@@ -92,8 +92,7 @@ migrations:
   - service redis-server start
   - su - postgres -c "createuser -d debusine-test" || true
 
-.unit-tests-shared-report: &unit-tests-shared-report
-  - python3 -m coverage report -m | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
+.unit-tests-shared-cleanup: &unit-tests-shared-cleanup
   - service postgresql stop || true
 
 unit-tests-trixie:
@@ -107,7 +106,7 @@ unit-tests-trixie:
     - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
     - *unit-tests-shared-prepare
     - su - debusine-test -c "make coverage VERBOSE=1"
-    - *unit-tests-shared-report
+    - *unit-tests-shared-cleanup
   allow_failure: true
 
 unit-tests:
@@ -117,7 +116,7 @@ unit-tests:
     - *before-test
     - *unit-tests-shared-prepare
     - su - debusine-test -c "make coverage VERBOSE=1"
-    - *unit-tests-shared-report
+    - *unit-tests-shared-cleanup
     - "(python3 -m coverage report -m | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
     - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
 
@@ -132,7 +131,7 @@ unit-tests-pip:
     - pip install -e .[server,tests] coverage
     - *unit-tests-shared-prepare
     - su - debusine-test -c ". venv/bin/activate; make coverage VERBOSE=1"
-    - *unit-tests-shared-report
+    - *unit-tests-shared-cleanup
 
 autopkgtest:
   extends: .test-autopkgtest
