@@ -42,7 +42,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
 
-import jsonpath_rw  # type: ignore
+import jsonpath_rw
 
 from debusine.artifacts import LocalArtifact
 from debusine.db.constraints import JsonDataUniqueConstraint

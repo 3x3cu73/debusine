@@ -26,7 +26,7 @@ from debusine.test import TestHelpersMixin
 
 
 class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
-    """Tests for WorkflowInternalManager skeleton."""
+    """Tests for WorkflowInternalManager skeleton/placeholder."""
 
     def setUp(self):
         """Set up tests."""
@@ -38,7 +38,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
         self.collection = Collection.objects.create(
             name="Test",
-            category="debusine:workflow-internal",
+            category="debusine:workflow-internal-PLACEHOLDER",
             workspace=self.workspace,
         )
 
@@ -47,7 +47,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
     def test_do_add_artifact_raise_item_addition_error(self):
         """Test do_add_artifact raise error on Integrity issue."""
         artifact_1, _ = self.create_artifact(
-            category="debusine:workflow-runtime-data", data={}
+            category="debusine:workflow-runtime-data-PLACEHOLDER", data={}
         )
         with mock.patch(
             "debusine.db.models.CollectionItem.objects.create_from_artifact"

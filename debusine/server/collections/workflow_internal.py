@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""The collection manager for debusine:workflow-internal collections."""
+"""Manager for debusine:workflow-internal-PLACEHOLDER collections."""
 
 import re
 from typing import Any
@@ -25,13 +25,17 @@ from debusine.server.collections.base import (
 
 class WorkflowInternalManager(CollectionManagerInterface):
     """
-    Manage collection of category debusine:workflow-internal.
+    Manage collection of category debusine:workflow-internal-PLACEHOLDER.
 
-    Skeleton class for now.
+    Skeleton/placeholder class for upcoming, unspecified collection,
+    allowing to test `update-collection-with-artifacts`
+    event_reactions.
     """
 
-    COLLECTION_CATEGORY = "debusine:workflow-internal"
-    VALID_ARTIFACT_CATEGORIES = frozenset({"debusine:workflow-runtime-data"})
+    COLLECTION_CATEGORY = "debusine:workflow-internal-PLACEHOLDER"
+    VALID_ARTIFACT_CATEGORIES = frozenset(
+        {"debusine:workflow-runtime-data-PLACEHOLDER"}
+    )
 
     def do_add_artifact(
         self, artifact: Artifact, *, user: User, **kwargs: Any
@@ -75,7 +79,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
         )
 
         if m := re.match(r"^artifact-id:(.+?)$", query):
-            query_filter &= Q(artifact__id=m.group(1))
+            query_filter &= Q(artifact_id=m.group(1))
         else:
             raise LookupError(f'Unexpected lookup format: "{query}"')
 

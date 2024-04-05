@@ -1257,13 +1257,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         """Update collection on task completion."""
         c = Collection.objects.create(
             name="test",
-            category="debusine:workflow-internal",
+            category="debusine:workflow-internal-PLACEHOLDER",
             workspace=default_workspace(),
         )
         cm = CollectionManagerInterface.get_manager_for(c)
         a_replaced = Artifact(
             workspace=default_workspace(),
-            category="debusine:workflow-runtime-data",
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
         )
         a_replaced.data = {
             'deb_fields': {
@@ -1283,7 +1283,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         a_ignored = Artifact(
             workspace=default_workspace(),
-            category="debusine:workflow-runtime-data",
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
         )
         a_ignored.data = {
             'deb_fields': {
@@ -1303,7 +1303,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         a_replacement = Artifact(
             workspace=default_workspace(),
-            category="debusine:workflow-runtime-data",
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
             created_by_work_request=self.work_request,
         )
         a_replacement.data = {
@@ -1317,7 +1317,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         a_added = Artifact(
             workspace=default_workspace(),
-            category="debusine:workflow-runtime-data",
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
             created_by_work_request=self.work_request,
         )
         a_added.data = {
@@ -1333,7 +1333,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             "update-collection-with-artifacts",
             {
                 "artifact_filters": {
-                    "category": "debusine:workflow-runtime-data",
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
                     "data__deb_fields__Package__startswith": "actiontest",
                 },
                 "collection_id": c.id,
@@ -1398,7 +1398,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             "update-collection-with-artifacts",
             {
                 "artifact_filters": {
-                    "category": "debusine:workflow-runtime-data",
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
                 },
                 "collection_id": c.id,
                 "name_template": "{name}",
