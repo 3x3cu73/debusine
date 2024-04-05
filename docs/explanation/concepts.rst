@@ -257,7 +257,12 @@ tasks. From lightweight containers (e.g. ``unshare``) to VMs (e.g.
 
 When tasks are executed in an executor backend, one of the task inputs
 is an environment, an artifact containing a system image that the task
-is executed in.
+is executed in. These image artifacts are downloaded by the worker and
+cached locally. For some backends (e.g. Incus) they'll be converted
+and/or imported into an image store.
+
+The worker maintains an LRU cache of up to 10 images. When cleaning up
+images, they'll also be removed from any relevant image stores.
 
 .. _explanation-work-requests:
 
