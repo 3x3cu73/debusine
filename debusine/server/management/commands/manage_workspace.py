@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from django.core.management import CommandError
 
-from debusine.db.models import Workspace
+from debusine.db.models import FileStore, Workspace
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -41,6 +41,11 @@ class Command(DebusineBaseCommand):
             help="Minimal time (in days) that a new artifact is kept in the"
             " workspace before being expired (default: 0)",
         )
+        parser.add_argument(
+            "--default-file-store",
+            metavar="NAME",
+            help="Name of the default file store to use for this workspace",
+        )
 
     def handle(self, *args, **options):
         """Manage the workspace."""
@@ -55,6 +60,16 @@ class Command(DebusineBaseCommand):
         if options["default_expiration_delay"] is not None:
             workspace.default_expiration_delay = timedelta(
                 days=options["default_expiration_delay"]
+            )
+        try:
+            if options["default_file_store"]:
+                workspace.default_file_store = FileStore.objects.get(
+                    name=options["default_file_store"]
+                )
+        except FileStore.DoesNotExist:
+            raise CommandError(
+                f'File store "{options["default_file_store"]}" not found',
+                returncode=3,
             )
         workspace.save()
 
