@@ -243,10 +243,12 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
         super().__init__(*args, **kwargs)
 
         self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
+        if self.user.is_superuser:
+            tasks = BaseTask.task_names()
+        else:
+            tasks = BaseTask.worker_task_names()
         self.fields["task_name"] = ChoiceField(
-            choices=lambda: [
-                [name, name] for name in sorted(BaseTask.task_names())
-            ]
+            choices=lambda: [[name, name] for name in sorted(tasks)]
         )
 
     def save(self, commit=True):

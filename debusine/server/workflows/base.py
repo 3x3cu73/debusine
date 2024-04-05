@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks import BaseTask
+from debusine.tasks.models import TaskTypes
 
 if TYPE_CHECKING:
     from debusine.db.models import WorkRequest
@@ -31,6 +32,8 @@ class Workflow(abc.ABC, BaseTask[Model]):
 
     This is the base API for running :class:`WorkflowInstance` logic
     """
+
+    TASK_TYPE = TaskTypes.WORKFLOW
 
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""

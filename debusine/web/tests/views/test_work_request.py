@@ -471,6 +471,11 @@ class WorkRequestCreateViewTests(TestCase):
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
+        cls.superuser = get_user_model().objects.create_superuser(
+            username="testsuperuser",
+            password="testsuperpass",
+            email="superuser@mail.none",
+        )
 
     def test_create_work_request_permission_denied(self):
         """A non-authenticated request cannot get the form (or post)."""
@@ -523,4 +528,61 @@ class WorkRequestCreateViewTests(TestCase):
         self.assertRedirects(
             response,
             reverse("work_requests:detail", kwargs={"pk": work_request.id}),
+        )
+
+    def test_create_work_request_user_rights(self):
+        """Test "work_requests:create" depending on user rights."""
+        self.client.force_login(self.superuser)
+        workspace = Workspace.objects.first()
+        name = "internalnoop"
+        task_data_yaml = textwrap.dedent(
+            """
+        """  # noqa: E501
+        )
+
+        self.assertEqual(WorkRequest.objects.count(), 0)
+
+        response = self.client.post(
+            reverse("work_requests:create"),
+            {
+                "workspace": workspace.id,
+                "task_name": name,
+                "task_data": task_data_yaml,
+            },
+        )
+
+        # The work request got created
+        work_request = WorkRequest.objects.first()
+        self.assertIsNotNone(work_request.id)
+
+        # and has the user assigned
+        self.assertEqual(work_request.created_by, self.superuser)
+
+        # the browser got redirected to the work_requests:detail
+        self.assertRedirects(
+            response,
+            reverse("work_requests:detail", kwargs={"pk": work_request.id}),
+        )
+
+        self.client.force_login(self.user)
+        workspace = Workspace.objects.first()
+        name = "internalnoop"
+        task_data_yaml = textwrap.dedent(
+            """
+        """  # noqa: E501
+        )
+
+        self.assertEqual(WorkRequest.objects.count(), 1)
+
+        response = self.client.post(
+            reverse("work_requests:create"),
+            {
+                "workspace": workspace.id,
+                "task_name": name,
+                "task_data": task_data_yaml,
+            },
+        )
+        self.assertTrue(
+            "Select a valid choice. internalnoop is not one"
+            in response.content.decode()
         )

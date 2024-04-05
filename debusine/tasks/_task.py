@@ -60,6 +60,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    TaskTypes,
     WorkerType,
 )
 from debusine.utils import extract_generic_type_argument
@@ -126,9 +127,10 @@ class BaseTask(Generic[TD]):
     #: version is the same as the one running on the scheduler.
     TASK_VERSION: int | None = None
 
-    # If True, this task must be executed on an internal worker with
-    # database access; if False, it must be executed on an external worker.
-    TASK_INTERNAL: bool
+    # If TaskTypes.SERVER, this task must be executed on an internal worker with
+    # database access; if TaskTypes.WORKER, it must be executed on an external
+    # worker.
+    TASK_TYPE: TaskTypes
 
     name: ClassVar[str]
     _sub_tasks: dict[str, type["BaseTask['Any']"]] = {}
@@ -309,7 +311,7 @@ class BaseTask(Generic[TD]):
         ``worker_metadata`` and on the configured task data (``self.data``).
 
         The default implementation always returns True unless
-        :py:attr:`TASK_INTERNAL` doesn't match the worker type or there's a
+        :py:attr:`TASK_TYPE` doesn't match the worker type or there's a
         mismatch between the :py:attr:`TASK_VERSION` on the scheduler side
         and on the worker side.
 
@@ -331,9 +333,9 @@ class BaseTask(Generic[TD]):
         :rtype: bool.
         """
         worker_type = worker_metadata.get("system:worker_type")
-        if (self.TASK_INTERNAL, worker_type) not in {
-            (False, WorkerType.EXTERNAL),
-            (True, WorkerType.CELERY),
+        if (self.TASK_TYPE, worker_type) not in {
+            (TaskTypes.WORKER, WorkerType.EXTERNAL),
+            (TaskTypes.SERVER, WorkerType.CELERY),
         }:
             return False
 
@@ -451,6 +453,24 @@ class BaseTask(Generic[TD]):
         """Return list of sub-task names."""
         return sorted(BaseTask._sub_tasks)
 
+    @staticmethod
+    def is_worker_task(task_name: str) -> bool:
+        """Check if task_name is a task that can run on external workers."""
+        return (
+            BaseTask._sub_tasks[task_name.lower()].TASK_TYPE == TaskTypes.WORKER
+        )
+
+    @staticmethod
+    def worker_task_names() -> list[str]:
+        """Return list of sub-task names not of type TaskTypes.SERVER."""
+        return sorted(
+            [
+                task
+                for task in BaseTask._sub_tasks
+                if BaseTask.is_worker_task(task)
+            ]
+        )
+
     def _upload_work_request_debug_logs(self):
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
@@ -467,7 +487,7 @@ class BaseTask(Generic[TD]):
 class BaseExternalTask(BaseTask[TD], Generic[TD]):
     """A :class:`BaseTask` that runs on an external worker."""
 
-    TASK_INTERNAL = False
+    TASK_TYPE = TaskTypes.WORKER
 
     def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize the task."""

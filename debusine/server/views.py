@@ -351,6 +351,20 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
                 f"Registered task names: {valid_task_names}",
             )
 
+        if not token.user.is_superuser and not BaseTask.is_worker_task(
+            task_name
+        ):
+            valid_task_names = ', '.join(BaseTask.task_names())
+            logger.debug(
+                "Error creating work request. "
+                "Not enough rights for task name: %s",
+                task_name,
+            )
+            return ProblemResponse(
+                "Cannot create work request: not enough rights for task name",
+                detail=f'Task name: "{task_name}".',
+            )
+
         w = work_request_deserialized.save()
 
         w.refresh_from_db()

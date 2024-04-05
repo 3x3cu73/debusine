@@ -46,7 +46,7 @@ from debusine.artifacts import LocalArtifact
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.models import NotificationDataEmail
+from debusine.tasks.models import NotificationDataEmail, TaskTypes
 from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
@@ -407,7 +407,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             parent=parent,
             created_by=parent.created_by,
             status=status or WorkRequest.Statuses.BLOCKED,
-            task_type=WorkRequest.TaskTypes.INTERNAL,
+            task_type=TaskTypes.INTERNAL,
             task_name="workflow",
             task_data={},
             workflow_data={"step": step, "display_name": display_name or step},
@@ -438,7 +438,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             parent=parent,
             created_by=created_by,
             status=status or WorkRequest.Statuses.BLOCKED,
-            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_type=TaskTypes.WORKFLOW,
             task_name=template.task_name,
             task_data=data,
         )
@@ -460,7 +460,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             parent=parent,
             created_by=parent.created_by,
             status=status or WorkRequest.Statuses.BLOCKED,
-            task_type=WorkRequest.TaskTypes.INTERNAL,
+            task_type=TaskTypes.INTERNAL,
             task_name="synchronization_point",
             task_data={},
         )
@@ -561,12 +561,6 @@ class WorkRequest(models.Model):
 
     objects = WorkRequestManager()
 
-    class TaskTypes(models.TextChoices):
-        WORKER = "worker", "Worker"
-        SERVER = "server", "Server"
-        INTERNAL = "internal", "Internal"
-        WORKFLOW = "workflow", "Workflow"
-
     class Statuses(models.TextChoices):
         PENDING = "pending", "Pending"
         RUNNING = "running", "Running"
@@ -658,7 +652,7 @@ class WorkRequest(models.Model):
             )
 
         match self.task_type:
-            case self.TaskTypes.WORKER:
+            case TaskTypes.WORKER:
                 try:
                     task_cls = BaseTask.class_from_name(self.task_name)
                 except (KeyError, ValueError) as e:
@@ -672,7 +666,7 @@ class WorkRequest(models.Model):
                     raise ValidationError(
                         {"task_data": f"invalid task data: {e}"}
                     ) from e
-            case self.TaskTypes.INTERNAL:
+            case TaskTypes.INTERNAL:
                 if self.task_name not in ("synchronization_point", "workflow"):
                     raise ValidationError(
                         {

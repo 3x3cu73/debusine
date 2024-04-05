@@ -579,6 +579,20 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
             '^Task name: "bad-name". Registered task names: .*sbuild.*$',
         )
 
+    def test_post_non_worker_task(self):
+        """Client POST a WorkRequest without enough rights for that type."""
+        work_request_serialized = {
+            'task_name': 'internalnoop',
+            'task_data': {'foo': 'bar'},
+        }
+        response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: not enough rights for task name",
+            '^Task name: "internalnoop"',
+        )
+
     def test_post_work_request_too_many_fields(self):
         """Post request with too many fields: returns HTTP 400 and error."""
         work_request_serialized = {

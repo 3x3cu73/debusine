@@ -22,6 +22,38 @@ except ImportError:
 import yaml
 
 
+# taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
+class classproperty:
+    """
+    classproperty definition.
+
+    Decorator that converts a method with a single cls argument into a property
+    that can be accessed directly from the class.
+    """
+
+    def __init__(self, method=None):
+        """Define __init__."""
+        self.fget = method
+
+    def __get__(self, instance, cls=None):  # noqa:
+        """Define __get__."""
+        return self.fget(cls)
+
+
+class TaskTypes(StrEnum):
+    """Possible values for task_type."""
+
+    WORKER = "Worker"
+    SERVER = "Server"
+    INTERNAL = "Internal"
+    WORKFLOW = "Workflow"
+
+    @classproperty
+    def choices(cls):
+        """To be compatible with django.db.models.TextChoice."""
+        return [(item, item) for item in cls]
+
+
 class WorkerType(StrEnum):
     """The type of a Worker: external or Celery."""
 

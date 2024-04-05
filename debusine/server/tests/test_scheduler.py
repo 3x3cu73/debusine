@@ -27,7 +27,7 @@ from debusine.server.scheduler import (
     schedule_for_worker,
 )
 from debusine.server.tasks.noop import InternalNoop
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import TaskTypes, WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
 
@@ -124,7 +124,7 @@ class SchedulerTests(HelperMixin, TestCase):
             workspace=default_workspace(),
             created_by=user,
             status=WorkRequest.Statuses.RUNNING,
-            task_type=WorkRequest.TaskTypes.WORKFLOW,
+            task_type=TaskTypes.WORKFLOW,
             task_name="test",
             task_data={},
         )
