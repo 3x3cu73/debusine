@@ -15,7 +15,6 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
-from unittest import mock
 
 from asgiref.sync import sync_to_async
 
@@ -57,7 +56,6 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections import (
     CollectionManagerInterface,
     DebianSuiteManager,
-    ItemAdditionError,
 )
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
@@ -1360,6 +1358,18 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(item.artifact.id, a_added.id)
 
         # Error handling
+        action = [
+            "update-collection-with-artifacts",
+            {
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
+                },
+                "collection_id": c.id,
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action],
+        }
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Cannot replace or add artifact",
@@ -1367,12 +1377,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             level=logging.ERROR,
             expected_count=2,
         ):
-            with mock.patch(
-                "debusine.server.collections.workflow_internal"
-                ".WorkflowInternalManager.replace_or_add_artifact"
-            ) as mocked:
-                mocked.side_effect = ItemAdditionError
-                self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
         action = [
             "update-collection-with-artifacts",
@@ -2868,9 +2873,24 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(item_name, "hello_2.10-3")
 
-        item_name = CollectionItem.expand_name(None, variables, artifact)
-        self.assertEqual(item_name, None)
+        variables = {
+            "package": "deb_fields.*",
+            "version": "deb_fields.Version",
+        }
+        with self.assertRaises(ValueError):
+            item_name = CollectionItem.expand_name(
+                item_template, variables, artifact
+            )
 
+        variables = {
+            "package": "]",
+        }
+        with self.assertRaises(ValueError):
+            item_name = CollectionItem.expand_name(
+                item_template, variables, artifact
+            )
+
+        variables = {"version": "deb_fields.Version"}
         artifact.data = {}
         with self.assertRaises(KeyError):
             item_name = CollectionItem.expand_name(

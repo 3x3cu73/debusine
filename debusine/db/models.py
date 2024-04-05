@@ -802,19 +802,21 @@ class WorkRequest(models.Model):
                 continue
 
             for artifact in artifacts_to_add:
-                try:
-                    item_name = CollectionItem.expand_name(
-                        name_template,
-                        update["variables"],
-                        artifact,
-                    )
-                except KeyError:
-                    logger.exception(
-                        "Invalid update-collection-with-artifacts"
-                        " variables in WorkRequest %s",
-                        self.pk,
-                    )
-                    continue
+                item_name = None
+                if name_template is not None:
+                    try:
+                        item_name = CollectionItem.expand_name(
+                            name_template,
+                            update["variables"],
+                            artifact,
+                        )
+                    except (KeyError, ValueError):
+                        logger.exception(
+                            "Invalid update-collection-with-artifacts"
+                            " variables in WorkRequest %s",
+                            self.pk,
+                        )
+                        continue
 
                 try:
                     manager.replace_or_add_artifact(
@@ -822,7 +824,7 @@ class WorkRequest(models.Model):
                         user=self.created_by,
                         name=item_name,
                     )
-                except (ItemAdditionError, ItemRemovalError):
+                except (ItemAdditionError, ItemRemovalError, LookupError):
                     logger.exception(
                         "Cannot replace or add artifact %s to collection %s"
                         " from WorkRequest %s",
@@ -1672,24 +1674,28 @@ class CollectionItem(models.Model):
     @staticmethod
     def expand_name(
         name_template: str, variables: dict[str, str], artifact: Artifact
-    ):
+    ) -> str:
         """
         Format item name following item_template.
 
         Expand JSONPath variables against an Artifact data.
         """
-        if name_template is None:
-            return None
-
         jsonpaths = {}
         for name, path in variables.items():
-            jsonpaths[name] = jsonpath_rw.parse(path)
+            try:
+                jsonpaths[name] = jsonpath_rw.parse(path)
+            except Exception as e:
+                raise ValueError(e)
 
         expanded_variables = {}
         for name, jsonpath in jsonpaths.items():
             matches = jsonpath.find(artifact.data)
-            if len(matches) > 0:
+            if len(matches) == 1:
                 expanded_variables[name] = matches[0].value
+            elif len(matches) > 1:
+                raise ValueError(
+                    "Too many values expanding", variables[name], artifact.data
+                )
             else:
                 raise KeyError(variables[name], artifact.data)
 
