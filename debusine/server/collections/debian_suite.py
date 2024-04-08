@@ -204,7 +204,7 @@ class DebianSuiteManager(CollectionManagerInterface):
                 collection_item_id__in=item_ids, constraint_name="pool-file"
             ).delete()
 
-    def lookup(self, query: str) -> CollectionItem | None:
+    def do_lookup(self, query: str) -> CollectionItem | None:
         """
         Return one CollectionItem based on the query.
 

@@ -154,7 +154,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
             artifact=artifact, parent_collection=self.collection
         ).update(removed_by_user=user, removed_at=timezone.now())
 
-    def lookup(self, query: str) -> CollectionItem | None:
+    def do_lookup(self, query: str) -> CollectionItem | None:
         """
         Return one CollectionItem based on the query.
 

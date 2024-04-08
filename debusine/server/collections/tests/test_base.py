@@ -64,10 +64,6 @@ class TestInstance(CollectionManagerInterface):
         """Raise NotImplementedError."""
         raise NotImplementedError
 
-    def lookup(self, query: str) -> CollectionItem:
-        """Raise NotImplementedError."""
-        raise NotImplementedError()
-
 
 class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
     """Tests for CollectionManagerInterface."""
@@ -169,6 +165,17 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.remove_collection(collection, user=self.user)
 
         mocked.assert_called_with(collection, user=self.user)
+
+    def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
+        """`lookup` raises `LookupError`: invalid format."""
+        with self.assertRaisesRegex(
+            LookupError, '^Unexpected lookup format: "nonsense"$'
+        ):
+            self.manager.lookup("nonsense")
+
+    def test_lookup_return_none(self) -> None:
+        """`lookup` returns None if there are no matches."""
+        self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
     def test_get_manager_for(self):
         """Test getting specialized manager."""

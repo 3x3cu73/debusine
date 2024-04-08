@@ -1875,7 +1875,7 @@ class CollectionItem(models.Model):
                 name="%(app_label)s_%(class)s_unique_debian_environment",
             ),
             UniqueConstraint(
-                fields=["name", "child_type", "parent_collection"],
+                fields=["name", "parent_collection"],
                 condition=Q(removed_at__isnull=True),
                 name="%(app_label)s_%(class)s_unique_active_name",
             ),

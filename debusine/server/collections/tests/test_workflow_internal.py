@@ -60,7 +60,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_lookup_unexpected_format_raise_lookup_error(self):
         """Test lookup raise LookupError: invalid format."""
-        msg = '^Unexpected lookup format: "name:actiontest"$'
+        msg = '^Unexpected lookup format: "foo:bar"$'
 
         with self.assertRaisesRegex(LookupError, msg):
-            self.manager.lookup("name:actiontest")
+            self.manager.lookup("foo:bar")
