@@ -12,23 +12,44 @@
 import contextlib
 import logging
 from abc import ABC, abstractmethod
+from functools import cached_property
 from pathlib import Path
+from typing import Generic, TypeVar
 
 import requests
 
-from debusine.db.models import File, FileInStore
-from debusine.utils import NotSupportedError
+from debusine.db.models import File, FileInStore, FileStore
+from debusine.server.file_backend.models import FileBackendConfiguration
+from debusine.utils import NotSupportedError, extract_generic_type_argument
 
 logger = logging.getLogger(__name__)
 
+FBC = TypeVar("FBC", bound=FileBackendConfiguration)
 
-class FileBackendInterface(ABC):
+
+class FileBackendInterface(Generic[FBC], ABC):
     """Interface to operate files in a storage."""
 
-    def __init__(self):
-        """Initialize object."""
-        # self.db_store holds the FileStore in use
-        self.db_store = None
+    db_store: FileStore
+
+    # Class used as the in-memory representation of file backend
+    # configuration.
+    _configuration_type: type[FBC]
+
+    def __init_subclass__(cls, **kwargs):
+        """Register configuration type for a subclass."""
+        super().__init_subclass__(**kwargs)
+
+        # The configuration type, computed by introspecting the type
+        # argument used to specialize this generic class.
+        cls._configuration_type = extract_generic_type_argument(
+            cls, FileBackendInterface, FileBackendConfiguration
+        )
+
+    @cached_property
+    def configuration(self) -> FBC:
+        """Return the configuration for this file backend."""
+        return self._configuration_type(**self.db_store.configuration)
 
     @abstractmethod
     def get_url(self, fileobj: File) -> str | None:

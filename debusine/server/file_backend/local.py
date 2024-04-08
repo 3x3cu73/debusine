@@ -20,12 +20,13 @@ from django.db import transaction
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.file_backend.models import LocalFileBackendConfiguration
 
 
 logger = logging.getLogger(__name__)
 
 
-class LocalFileBackend(FileBackendInterface):
+class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
     """Local file backend (in settings.DEBUSINE_STORE_DIRECTORY)."""
 
     def __init__(self, file_store: FileStore):
@@ -33,9 +34,7 @@ class LocalFileBackend(FileBackendInterface):
         super().__init__()
         self.db_store = file_store
 
-        if (
-            base_directory := file_store.configuration.get("base_directory")
-        ) is None:
+        if (base_directory := self.configuration.base_directory) is None:
             if file_store.name == "Default":
                 base_directory = settings.DEBUSINE_STORE_DIRECTORY
             else:

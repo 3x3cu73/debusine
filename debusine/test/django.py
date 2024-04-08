@@ -80,7 +80,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
 
     def create_file_in_backend(
         self,
-        backend: FileBackendInterface,
+        backend: FileBackendInterface[Any],
         contents: bytes = b"test",
         *,
         remove_file_from_backend=True,
