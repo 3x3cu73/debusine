@@ -11,6 +11,7 @@
 
 import binascii
 import copy
+import itertools
 import logging
 import tempfile
 from functools import lru_cache
@@ -61,6 +62,7 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
 )
 from debusine.tasks import BaseTask
+from debusine.tasks.models import TaskTypes
 from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
@@ -339,33 +341,33 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
 
         task_name = data['task_name']
 
-        if not BaseTask.is_valid_task_name(task_name):
-            valid_task_names = ', '.join(BaseTask.task_names())
+        task_types = [TaskTypes.WORKER]
+        if token.user.is_superuser:
+            task_types.append(TaskTypes.SERVER)
+
+        for task_type in task_types:
+            if BaseTask.is_valid_task_name(task_type, task_name):
+                break
+        else:
+            valid_task_names = ', '.join(
+                itertools.chain(
+                    *(
+                        BaseTask.task_names(task_type)
+                        for task_type in task_types
+                    ),
+                ),
+            )
             logger.debug(
-                "Error creating work request. Non-registered task name: %s",
+                "Error creating work request: task name is not registered: %s",
                 task_name,
             )
             return ProblemResponse(
-                "Cannot create work request: not registered task name",
+                "Cannot create work request: task name is not registered",
                 detail=f'Task name: "{task_name}". '
                 f"Registered task names: {valid_task_names}",
             )
 
-        if not token.user.is_superuser and not BaseTask.is_worker_task(
-            task_name
-        ):
-            valid_task_names = ', '.join(BaseTask.task_names())
-            logger.debug(
-                "Error creating work request. "
-                "Not enough rights for task name: %s",
-                task_name,
-            )
-            return ProblemResponse(
-                "Cannot create work request: not enough rights for task name",
-                detail=f'Task name: "{task_name}".',
-            )
-
-        w = work_request_deserialized.save()
+        w = work_request_deserialized.save(task_type=task_type)
 
         w.refresh_from_db()
 

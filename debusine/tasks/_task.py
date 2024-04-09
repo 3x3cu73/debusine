@@ -28,6 +28,7 @@ import signal
 import subprocess
 import tempfile
 import traceback
+from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -133,7 +134,9 @@ class BaseTask(Generic[TD]):
     TASK_TYPE: TaskTypes
 
     name: ClassVar[str]
-    _sub_tasks: dict[str, type["BaseTask['Any']"]] = {}
+    _sub_tasks: dict[TaskTypes, dict[str, type["BaseTask['Any']"]]] = (
+        defaultdict(dict)
+    )
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
@@ -163,20 +166,28 @@ class BaseTask(Generic[TD]):
             # because is probably an ontology and not a task.
             return
 
-        sub_task_name_lowercase = cls.__name__.lower()
+        registry = cls._sub_tasks[cls.TASK_TYPE]
 
         # The same sub-task could register twice
         # (but assert that is the *same* class, not a different
         # subtask with a name with a different capitalisation)
-        if (
-            sub_task_name_lowercase in cls._sub_tasks
-            and cls._sub_tasks[sub_task_name_lowercase] != cls
-        ):
-            raise AssertionError(
-                f'Two Tasks with the same name: "{sub_task_name_lowercase}"'
-            )
+        if cls.name in registry and registry[cls.name] != cls:
+            raise AssertionError(f'Two Tasks with the same name: "{cls.name}"')
 
-        cls._sub_tasks[sub_task_name_lowercase] = cls
+        # Make sure SERVER and WORKER do not have conflicting task names
+        match cls.TASK_TYPE:
+            case TaskTypes.SERVER:
+                if cls.name in cls._sub_tasks[TaskTypes.WORKER]:
+                    raise AssertionError(
+                        f'{cls.name!r} already registered as a Worker task'
+                    )
+            case TaskTypes.WORKER:
+                if cls.name in cls._sub_tasks[TaskTypes.SERVER]:
+                    raise AssertionError(
+                        f'{cls.name!r} already registered as a Server task'
+                    )
+
+        registry[cls.name] = cls
 
     def __init__(self, task_data: dict[str, Any]) -> None:
         """Initialize the task."""
@@ -254,7 +265,11 @@ class BaseTask(Generic[TD]):
     @classmethod
     def prefix_with_task_name(cls, text: str) -> str:
         """:return: the ``text`` prefixed with the task name and a colon."""
-        return f"{cls.name}:{text}"
+        if cls.TASK_TYPE is TaskTypes.WORKER:
+            # Worker tasks are left unprefixed for compatibility
+            return f"{cls.name}:{text}"
+        else:
+            return f"{cls.TASK_TYPE.lower()}:{cls.name}:{text}"
 
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
@@ -298,8 +313,9 @@ class BaseTask(Generic[TD]):
         """
         metadata = {}
 
-        for task_class in cls._sub_tasks.values():
-            metadata.update(task_class.analyze_worker())
+        for registry in cls._sub_tasks.values():
+            for task_class in registry.values():
+                metadata.update(task_class.analyze_worker())
 
         return metadata
 
@@ -427,49 +443,50 @@ class BaseTask(Generic[TD]):
         return self._aborted
 
     @staticmethod
-    def class_from_name(sub_task_class_name: str) -> type["BaseTask['Any']"]:
+    def class_from_name(
+        task_type: TaskTypes, task_name: str
+    ) -> type["BaseTask['Any']"]:
         """
-        Return class for :param sub_task_class_name (case-insensitive).
+        Return class for :param task_name (case-insensitive).
+
+        :param task_type: type of task to look up
 
         __init_subclass__() registers BaseTask subclasses' into
         BaseTask._sub_tasks.
         """
-        sub_task_class_name_lowercase = sub_task_class_name.lower()
+        if (registry := BaseTask._sub_tasks.get(task_type)) is None:
+            raise ValueError(f"{task_type!r} is not a registered task type")
 
-        if sub_task_class_name_lowercase in BaseTask._sub_tasks:
-            return BaseTask._sub_tasks[sub_task_class_name_lowercase]
+        task_name_lowercase = task_name.lower()
+        if (cls := registry.get(task_name_lowercase)) is None:
+            raise ValueError(
+                f"{task_name_lowercase!r} is not a registered"
+                f" {task_type} task_name"
+            )
 
-        raise ValueError(
-            f"'{sub_task_class_name_lowercase}' is not a registered task_name"
-        )
+        return cls
 
     @staticmethod
-    def is_valid_task_name(task_name) -> bool:
+    def is_valid_task_name(task_type: TaskTypes, task_name: str) -> bool:
         """Return True if task_name is registered (its class is imported)."""
-        return task_name.lower() in BaseTask._sub_tasks
+        if (registry := BaseTask._sub_tasks.get(task_type)) is None:
+            return False
+        return task_name.lower() in registry
 
     @staticmethod
-    def task_names() -> list[str]:
+    def task_names(task_type: TaskTypes) -> list[str]:
         """Return list of sub-task names."""
-        return sorted(BaseTask._sub_tasks)
+        return sorted(BaseTask._sub_tasks[task_type])
 
     @staticmethod
     def is_worker_task(task_name: str) -> bool:
         """Check if task_name is a task that can run on external workers."""
-        return (
-            BaseTask._sub_tasks[task_name.lower()].TASK_TYPE == TaskTypes.WORKER
-        )
+        return task_name.lower() in BaseTask._sub_tasks[TaskTypes.WORKER]
 
     @staticmethod
     def worker_task_names() -> list[str]:
         """Return list of sub-task names not of type TaskTypes.SERVER."""
-        return sorted(
-            [
-                task
-                for task in BaseTask._sub_tasks
-                if BaseTask.is_worker_task(task)
-            ]
-        )
+        return sorted(BaseTask._sub_tasks[TaskTypes.WORKER].keys())
 
     def _upload_work_request_debug_logs(self):
         """

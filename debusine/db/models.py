@@ -656,9 +656,11 @@ class WorkRequest(models.Model):
             )
 
         match self.task_type:
-            case TaskTypes.WORKER:
+            case TaskTypes.WORKER | TaskTypes.SERVER:
                 try:
-                    task_cls = BaseTask.class_from_name(self.task_name)
+                    task_cls = BaseTask.class_from_name(
+                        self.task_type, self.task_name
+                    )
                 except (KeyError, ValueError) as e:
                     raise ValidationError(
                         {"task_name": f"{self.task_name}: invalid task name"}

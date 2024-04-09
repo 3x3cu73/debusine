@@ -326,17 +326,17 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         worker.concurrency = 3
         worker.dynamic_metadata = {
             "system:worker_type": WorkerType.CELERY,
-            "internalnoop:version": InternalNoop.TASK_VERSION,
+            "server:internalnoop:version": InternalNoop.TASK_VERSION,
         }
 
         for _ in range(3):
             work_request = TestHelpersMixin.create_work_request(
-                task_name="internalnoop"
+                task_type=TaskTypes.SERVER, task_name="internalnoop"
             )
             self.assertEqual(work_request, schedule_for_worker(worker))
 
         work_request = TestHelpersMixin.create_work_request(
-            task_name="internalnoop"
+            task_type=TaskTypes.SERVER, task_name="internalnoop"
         )
         self.assertIsNone(schedule_for_worker(worker))
 
@@ -482,10 +482,10 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         worker = Worker.objects.get_or_create_celery()
         worker.dynamic_metadata = {
             "system:worker_type": WorkerType.CELERY,
-            "internalnoop:version": InternalNoop.TASK_VERSION,
+            "server:internalnoop:version": InternalNoop.TASK_VERSION,
         }
         work_request = TestHelpersMixin.create_work_request(
-            task_name="internalnoop"
+            task_type=TaskTypes.SERVER, task_name="internalnoop"
         )
 
         result = schedule_for_worker(worker)

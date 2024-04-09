@@ -18,6 +18,7 @@ from debusine.server.workflows import (
 )
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks import BaseTask
+from debusine.tasks.models import TaskTypes
 
 
 class ExampleWorkflow(Workflow[BaseWorkflowData]):
@@ -44,5 +45,9 @@ class WorkflowTests(TestCase):
         self.assertEqual(ExampleWorkflowABC.name, "exampleworkflowabc")
 
         # Subclasses that are not ABC get registered
-        self.assertIn("exampleworkflow", BaseTask._sub_tasks)
-        self.assertNotIn("exampleworkflowabc", BaseTask._sub_tasks)
+        self.assertIn(
+            "exampleworkflow", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+        )
+        self.assertNotIn(
+            "exampleworkflowabc", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+        )

@@ -50,7 +50,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
-        metadata["testbaseinternaltask:version"] = 1
+        metadata["server:testbaseinternaltask:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
 
     def setup_upload_work_request_debug_logs(

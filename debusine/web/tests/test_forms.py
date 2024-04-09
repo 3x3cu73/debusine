@@ -29,6 +29,7 @@ from debusine.artifacts import PackageBuildLog
 from debusine.db.models import Artifact, Token, Workspace
 from debusine.db.tests.test_models import FileHelpersMixin
 from debusine.tasks import BaseTask
+from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 from debusine.web.forms import (
     ArtifactForm,
@@ -401,7 +402,13 @@ class WorkRequestFormTests(TestCase):
         )
         form = WorkRequestForm(user=user)
 
-        task_names = [[name, name] for name in sorted(BaseTask.task_names())]
+        task_names = [
+            [name, name]
+            for name in sorted(
+                BaseTask.task_names(TaskTypes.WORKER)
+                + BaseTask.task_names(TaskTypes.SERVER)
+            )
+        ]
 
         self.assertEqual(
             list(form.fields["task_name"].widget.choices), task_names
