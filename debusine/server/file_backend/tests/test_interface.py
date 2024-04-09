@@ -13,11 +13,12 @@ from django.test import TestCase
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.file_backend.models import FileBackendConfiguration
 from debusine.test import TestHelpersMixin
 from debusine.utils import NotSupportedError
 
 
-class FakeFileBackend(FileBackendInterface):
+class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
     """Fake file backend to test methods in FileBackendInterface."""
 
     def __init__(self):

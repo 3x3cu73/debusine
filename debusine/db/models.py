@@ -45,6 +45,10 @@ from django.utils.text import slugify
 from debusine.artifacts import LocalArtifact
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.server import notifications
+from debusine.server.file_backend.models import (
+    ExternalDebianSuiteBackendConfiguration,
+    LocalFileBackendConfiguration,
+)
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import NotificationDataEmail, TaskTypes
 from debusine.utils import calculate_hash
@@ -908,6 +912,13 @@ class FileStore(models.Model):
     # (https://docs.djangoproject.com/en/3.2/topics/migrations/#historical-models)
     BackendChoices = _FileStoreBackendChoices
 
+    configuration_validators = {
+        BackendChoices.LOCAL: LocalFileBackendConfiguration,
+        BackendChoices.EXTERNAL_DEBIAN_SUITE: (
+            ExternalDebianSuiteBackendConfiguration
+        ),
+    }
+
     name = models.CharField(max_length=255, unique=True)
     backend = models.CharField(max_length=255, choices=BackendChoices.choices)
     configuration = models.JSONField(default=dict, blank=True)
@@ -921,6 +932,24 @@ class FileStore(models.Model):
     def __str__(self) -> str:
         """Return basic information of FileStore."""
         return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
+
+    def clean(self):
+        """
+        Ensure that data is valid for this backend type.
+
+        :raise ValidationError: for invalid data.
+        """
+        if not isinstance(self.configuration, dict):
+            raise ValidationError(
+                {"configuration": "configuration must be a dictionary"}
+            )
+
+        try:
+            self.configuration_validators[self.backend](**self.configuration)
+        except (TypeError, ValueError) as e:
+            raise ValidationError(
+                {"configuration": f"invalid file store configuration: {e}"}
+            )
 
     def get_backend_object(self) -> "LocalFileBackend":  # noqa: F821
         """Instantiate the correct FileBackend and return it."""

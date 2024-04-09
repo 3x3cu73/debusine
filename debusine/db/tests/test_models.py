@@ -1445,6 +1445,31 @@ class FileStoreTests(FileHelpersMixin, TestCase):
         """Assert FileStore.BackendChoices is correctly accessed."""
         self.assertEqual(self.file_store.backend, self.backend)
 
+    def test_configuration_validation_error(self):
+        """`ValidationError` is raised if configuration is invalid."""
+        file_store = FileStore.objects.create(
+            name="test",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration=[],
+        )
+        with self.assertRaises(ValidationError) as raised:
+            file_store.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"configuration": ["configuration must be a dictionary"]},
+        )
+
+        file_store.configuration = {"nonexistent": ""}
+        with self.assertRaises(ValidationError) as raised:
+            file_store.full_clean()
+        messages = raised.exception.message_dict
+        self.assertCountEqual(messages.keys(), ["configuration"])
+        self.assertRegex(
+            messages["configuration"][0],
+            r"(?s)invalid file store configuration:.*"
+            r"extra fields not permitted",
+        )
+
     def test_files_through(self):
         """FileStore.files() return the expected file."""
         # Create a new file

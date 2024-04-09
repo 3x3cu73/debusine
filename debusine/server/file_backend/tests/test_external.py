@@ -29,15 +29,14 @@ class ExternalDebianSuiteFileBackendTests(TestHelpersMixin, TestCase):
         self.db_store = FileStore.objects.create(
             name="ExternalDebianSuite",
             backend=FileStore.BackendChoices.EXTERNAL_DEBIAN_SUITE,
-            configuration={},
+            configuration={
+                "archive_root_url": "http://ftp.debian.org/debian/",
+                "suite": "bookworm",
+                "components": ["main", "contrib"],
+            },
         )
 
-        self.file_backend = ExternalDebianSuiteFileBackend(
-            self.db_store,
-            "http://ftp.debian.org/debian/",
-            "bookworm",
-            "main contrib",
-        )
+        self.file_backend = ExternalDebianSuiteFileBackend(self.db_store)
 
     @responses.activate
     def test_remote_file(self):  # pragma: no cover

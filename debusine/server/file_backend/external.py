@@ -14,28 +14,27 @@ from typing import Any
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.file_backend.models import (
+    ExternalDebianSuiteBackendConfiguration,
+)
 from debusine.utils import NotSupportedError
 
 
-class ExternalDebianSuiteFileBackend(FileBackendInterface):
+class ExternalDebianSuiteFileBackend(
+    FileBackendInterface[ExternalDebianSuiteBackendConfiguration]
+):
     """Mirror an external repository in debusine."""
 
-    def __init__(
-        self,
-        file_store: FileStore,
-        archive_root_url: str,
-        dist: str,
-        components: str,
-    ):
+    def __init__(self, file_store: FileStore):
         """Initialize instance."""
         super().__init__()
         self.db_store = file_store
         # All files are relative to the archive root
         # https://wiki.debian.org/DebianRepository/Format
-        self.archive_root_url = archive_root_url
+        self.archive_root_url = self.configuration.archive_root_url
         # For Collections to grab and parse the appropriate Packages files
-        self.dist = dist
-        self.components = components
+        self.suite = self.configuration.suite
+        self.components = self.configuration.components
 
     def remove_file(self, db_file: File):  # noqa: U100
         """
