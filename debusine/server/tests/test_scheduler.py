@@ -281,6 +281,26 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         self.assertEqual(work_request, result)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_highest_priority_work_request_is_picked_first(self):
+        """schedule_for_worker() picks the highest-priority work request."""
+        list_of_work_requests = []
+        for priority_base, priority_adjustment in (
+            (0, 0),
+            (0, 10),
+            (10, 0),
+            (10, 1),
+        ):
+            work_request = self.create_work_request()
+            work_request.priority_base = priority_base
+            work_request.priority_adjustment = priority_adjustment
+            work_request.save()
+            list_of_work_requests.append(work_request)
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertEqual(list_of_work_requests[3], result)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_oldest_work_request_is_picked_first(self):
         """schedule_for_worker() picks the oldest work request."""
         now = timezone.now()

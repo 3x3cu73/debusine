@@ -372,6 +372,10 @@ class WorkflowTemplate(models.Model):
         max_length=100, verbose_name='Name of the Workflow orchestrator class'
     )
     task_data = JSONField(default=dict, blank=True)
+    priority = models.IntegerField(
+        default=0,
+        help_text="Base priority for work requests created from this template",
+    )
 
     def clean(self):
         """
@@ -387,6 +391,16 @@ class WorkflowTemplate(models.Model):
         # TODO: instantiate the orchestrator and use it to validate task_data
 
 
+class _WorkRequestStatuses(models.TextChoices):
+    """Choices for WorkRequest.status."""
+
+    PENDING = "pending", "Pending"
+    RUNNING = "running", "Running"
+    COMPLETED = "completed", "Completed"
+    ABORTED = "aborted", "Aborted"
+    BLOCKED = "blocked", "Blocked"
+
+
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
 
@@ -396,7 +410,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         parent: "WorkRequest",
         step: str,
         display_name: str | None = None,
-        status: Optional["WorkRequest.Statuses"] = None,
+        status: _WorkRequestStatuses | None = None,
     ):
         """
         Create a workflow callback WorkRequest.
@@ -414,6 +428,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
             task_data={},
+            priority_base=parent.priority_effective,
             workflow_data={"step": step, "display_name": display_name or step},
         )
 
@@ -424,7 +439,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         data: dict[str, Any],
         created_by: "User",
         parent: Optional["WorkRequest"] = None,
-        status: Optional["WorkRequest.Statuses"] = None,
+        status: _WorkRequestStatuses | None = None,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Merge data from template and user-provided data.
@@ -445,13 +460,14 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_type=TaskTypes.WORKFLOW,
             task_name=template.task_name,
             task_data=data,
+            priority_base=template.priority,
         )
 
     def create_synchronization_point(
         self,
         *,
         parent: "WorkRequest",
-        status: Optional["WorkRequest.Statuses"] = None,
+        status: _WorkRequestStatuses | None = None,
     ):
         """
         Create a synchronization point WorkRequest.
@@ -467,6 +483,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_type=TaskTypes.INTERNAL,
             task_name="synchronization_point",
             task_data={},
+            priority_base=parent.priority_effective,
         )
 
     def pending(
@@ -475,7 +492,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """
         Return a QuerySet of tasks in WorkRequest.Statuses.PENDING status.
 
-        QuerySet is ordered by created_at.
+        QuerySet is ordered by descending effective priority, then by
+        created_at.
 
         Filter out the assigned pending ones if exclude_assigned=True,
         and include only the WorkRequest for worker.
@@ -493,7 +511,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         if worker is not None:
             qs = qs.filter(worker=worker)
 
-        qs = qs.order_by('created_at')
+        qs = qs.order_by(
+            (F("priority_base") + F("priority_adjustment")).desc(), "created_at"
+        )
 
         return qs
 
@@ -565,12 +585,7 @@ class WorkRequest(models.Model):
 
     objects = WorkRequestManager()
 
-    class Statuses(models.TextChoices):
-        PENDING = "pending", "Pending"
-        RUNNING = "running", "Running"
-        COMPLETED = "completed", "Completed"
-        ABORTED = "aborted", "Aborted"
-        BLOCKED = "blocked", "Blocked"
+    Statuses = _WorkRequestStatuses
 
     class Results(models.TextChoices):
         NONE = "", ""
@@ -619,6 +634,15 @@ class WorkRequest(models.Model):
         max_length=100, verbose_name='Name of the task to execute'
     )
     task_data = JSONField(default=dict, blank=True)
+    priority_base = models.IntegerField(
+        default=0, help_text="Base priority of this work request"
+    )
+    priority_adjustment = models.IntegerField(
+        default=0,
+        help_text=(
+            "Administrator adjustment to the priority of this work request"
+        ),
+    )
 
     # Workflows
     unblock_strategy = models.CharField(
@@ -639,6 +663,28 @@ class WorkRequest(models.Model):
     )
     workflow_data = JSONField(default=dict, blank=True)
     event_reactions = JSONField(default=dict, blank=True)
+
+    class Meta(TypedModelMeta):
+        indexes = [
+            # Handles the main scheduler query.
+            models.Index(
+                (F("priority_base") + F("priority_adjustment")).desc(),
+                "created_at",
+                name="%(app_label)s_%(class)s_pending_idx",
+                condition=Q(status=_WorkRequestStatuses.PENDING),
+            ),
+            # Handles queries from workers.
+            models.Index(
+                "worker",
+                name="%(app_label)s_%(class)s_worker_idx",
+                condition=Q(
+                    status__in=(
+                        _WorkRequestStatuses.PENDING,
+                        _WorkRequestStatuses.RUNNING,
+                    )
+                ),
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
@@ -807,6 +853,11 @@ class WorkRequest(models.Model):
             return (self.completed_at - self.started_at).total_seconds()
         else:
             return None
+
+    @property
+    def priority_effective(self) -> int:
+        """The effective priority of this work request."""
+        return self.priority_base + self.priority_adjustment
 
 
 class File(models.Model):

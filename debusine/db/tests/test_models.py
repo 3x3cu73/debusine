@@ -545,6 +545,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             workspace=default_workspace(),
             task_name=workflow_name,
             task_data={},
+            priority=10,
         )
 
         wr = WorkRequest.objects.create_workflow(
@@ -557,6 +558,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, TaskTypes.WORKFLOW)
         self.assertEqual(wr.task_name, workflow_name)
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.priority_base, 10)
 
     def test_create_workflow_with_parms(self) -> None:
         """Check that WorkflowTemplate parameters have precedence."""
@@ -601,6 +603,8 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
             task_data={},
+            priority_base=5,
+            priority_adjustment=1,
         )
 
         wr = WorkRequest.objects.create_synchronization_point(parent=parent)
@@ -616,6 +620,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.priority_base, 6)
         self.assertEqual(wr.workflow_data, {})
         wr.full_clean()
 
@@ -674,6 +679,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.priority_base, 0)
         self.assertEqual(
             wr.workflow_data, {"step": "test", "display_name": "test"}
         )
@@ -687,6 +693,8 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
             task_data={},
+            priority_base=20,
+            priority_adjustment=10,
         )
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent,
@@ -706,6 +714,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.priority_base, 30)
         self.assertEqual(
             wr.workflow_data, {"step": "test1", "display_name": "Test One"}
         )
@@ -729,6 +738,20 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
 
         work_request_1.created_at = timezone.now()
         work_request_1.save()
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(), [work_request_2, work_request_1]
+        )
+
+        work_request_1.priority_adjustment = 1
+        work_request_1.save()
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.pending(), [work_request_1, work_request_2]
+        )
+
+        work_request_2.priority_base = 2
+        work_request_2.save()
 
         self.assertQuerysetEqual(
             WorkRequest.objects.pending(), [work_request_2, work_request_1]
@@ -1195,6 +1218,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.work_request.completed_at = datetime(2022, 3, 7, 10, 51)
 
         self.assertIsNone(self.work_request.duration)
+
+    def test_priority_effective(self):
+        """priority_effective() returns the effective priority."""
+        self.work_request.priority_base = 10
+        self.work_request.priority_adjustment = 1
+
+        self.assertEqual(self.work_request.priority_effective, 11)
 
     def test_invalid_pending(self):
         """Reject invalid pending state change."""

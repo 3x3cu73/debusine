@@ -8,7 +8,7 @@ Lifecycle of a work request
 ===========================
 
 When a work request gets submitted, debusine records it with a ``pending``
-status and with no worker assignd. The list of pending work requests
+status and with no worker assigned. The list of pending work requests
 constitutes the queue of work requests that are waiting to be processed.
 
 When the debusine scheduler finds a suitable worker (it must be idle and
@@ -30,19 +30,47 @@ The ``aborted`` status is a special case, it can only be set by the
 submitter or by an administrator. It is the official way to cancel a work
 request.
 
+Priorities
+==========
+
+Work requests have a base priority and a priority adjustment.  The former is
+set automatically, and the latter by administrators.  The effective priority
+of a work request is the sum of its base priority and its priority
+adjustment.  The scheduler considers eligible tasks in descending order of
+effective priority.
+
+The base priority of a work request is normally set by a workflow template
+or a workflow orchestrator.  Failing that, it defaults to the effective
+priority of the parent work request (computed at creation time).  If there
+is no parent work request, it defaults to 0.
+
+Workflow templates have a priority, which is used as the initial base
+priority for work requests created from that template.  This can be set by
+administrators, and it is expected that workflows used by automated QA tasks
+would be given a negative priority.
+
+When workflow orchestrators lay out an execution plan, they may adjust the
+base priority of each resulting work request relative to the parent work
+request's effective priority.  For example, an orchestrator planning several
+different kinds of tasks might choose to give quicker static analysis tasks
+a slightly higher base priority than slower dynamic analysis tasks.
+
+Separating the priority adjustment from the base priority allows us to tell
+more easily when effective priorities have been adjusted manually.
+
 Ordering of work request
 ========================
 
-The scheduler handles the queue of pending work requests by chronological
-order (first in, first out). There's currently no way to prioritize some
-work requests over others.
+The scheduler handles the queue of pending work requests in descending order
+of effective priority, breaking ties by chronological order of creation
+(first in, first out).
 
 .. note::
 
-   This doesn't mean that all work requests will be processed in the order
-   that they have been submitted because they can have different
-   requirements for workers. If work request N has no suitable worker
-   available, but N+1 has one worker available, then N+1 will start before N.
+   This doesn't mean that all work requests will be processed in that
+   priority order because they can have different requirements for workers.
+   If work request N has no suitable worker available, but N+1 has one
+   worker available, then N+1 will start before N.
 
 Matching of workers and work requests
 =====================================
