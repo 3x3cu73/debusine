@@ -59,7 +59,7 @@ from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
-from debusine.test.utils import data_generator
+from debusine.test.utils import data_generator, preserve_task_registry
 
 
 class TokenTests(ChannelsHelpersMixin, TestCase):
@@ -1252,13 +1252,17 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 class WorkflowTemplateTests(TestCase):
     """Unit tests for the WorkflowTemplate class."""
 
-    def assert_data_must_be_dictionary(self, wt: WorkflowTemplate):
+    def assert_data_must_be_dictionary(
+        self, wt: WorkflowTemplate, messages: list[str] | None = None
+    ):
         """Check that a WorkflowTemplate's task_data is a dictionary."""
+        if messages is None:
+            messages = ["task data must be a dictionary"]
         with self.assertRaises(ValidationError) as raised:
-            wt.clean()
+            wt.full_clean()
         self.assertEqual(
             raised.exception.message_dict,
-            {"task_data": ["task data must be a dictionary"]},
+            {"task_data": messages},
         )
 
     def test_clean_task_data_must_be_dict(self) -> None:
@@ -1269,7 +1273,7 @@ class WorkflowTemplateTests(TestCase):
             task_name="noop",
             task_data={},
         )
-        wt.clean()
+        wt.full_clean()
 
         wt.task_data = None
         self.assert_data_must_be_dictionary(wt)
@@ -1284,7 +1288,42 @@ class WorkflowTemplateTests(TestCase):
         self.assert_data_must_be_dictionary(wt)
 
         wt.task_data = object()
-        self.assert_data_must_be_dictionary(wt)
+        self.assert_data_must_be_dictionary(
+            wt,
+            messages=[
+                'Value must be valid JSON.',
+                'task data must be a dictionary',
+            ],
+        )
+
+    def test_validate_task_data(self) -> None:
+        """Test orchestrator validation of task data."""
+        with preserve_task_registry():
+
+            class ValidatingWorkflow(Workflow[BaseWorkflowData]):
+                """Workflow used to test validation of template data."""
+
+                @classmethod
+                def validate_template_data(cls, data: dict[str, Any]) -> None:
+                    """data-controlled validation."""
+                    if msg := data.get("error"):
+                        raise ValueError(msg)
+
+            wt = WorkflowTemplate.objects.create(
+                name="test",
+                workspace=default_workspace(),
+                task_name="validatingworkflow",
+                task_data={},
+            )
+            wt.full_clean()
+
+            wt.task_data = {"error": "example message"}
+            with self.assertRaises(ValidationError) as raised:
+                wt.full_clean()
+            self.assertEqual(
+                raised.exception.message_dict,
+                {"task_data": ["example message"]},
+            )
 
 
 class FileManagerTests(FileHelpersMixin, TestCase):

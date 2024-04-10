@@ -68,7 +68,7 @@ class WorkflowTests(TestCase):
                 "examplename", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
             )
 
-    def test_loopup(self):
+    def test_lookup(self):
         """Test lookup of Workflow orchestrators."""
         self.assertEqual(
             BaseTask.class_from_name(TaskTypes.WORKFLOW, "noop"), NoopWorkflow

@@ -43,4 +43,9 @@ class Workflow(abc.ABC, BaseTask[Model]):
     def from_name(cls, name: str) -> type['Workflow[Any]']:
         """Instantiate a workflow by name."""
         res = super().class_from_name(TaskTypes.WORKFLOW, name)
-        return cast(Workflow[Any], res)
+        return cast(type[Workflow[Any]], res)
+
+    @classmethod
+    def validate_template_data(cls, data: dict[str, Any]) -> None:
+        """Validate WorkflowTemplate data."""
+        # By default nothing is enforced
