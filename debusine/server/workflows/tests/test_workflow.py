@@ -17,6 +17,7 @@ from debusine.server.workflows import (
     Workflow,
 )
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.noop import NoopWorkflow
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
 from debusine.test.utils import preserve_task_registry
@@ -66,3 +67,10 @@ class WorkflowTests(TestCase):
             self.assertIn(
                 "examplename", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
             )
+
+    def test_loopup(self):
+        """Test lookup of Workflow orchestrators."""
+        self.assertEqual(
+            BaseTask.class_from_name(TaskTypes.WORKFLOW, "noop"), NoopWorkflow
+        )
+        self.assertEqual(Workflow.from_name("noop"), NoopWorkflow)
