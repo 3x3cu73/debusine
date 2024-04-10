@@ -9,8 +9,6 @@
 
 """Unit tests for the base Task classes."""
 import abc
-import contextlib
-import copy
 import datetime
 import math
 import os
@@ -47,6 +45,7 @@ from debusine.tasks.models import (
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
+from debusine.test.utils import preserve_task_registry
 
 
 class TestBaseTask(BaseExternalTask[BaseTaskData]):
@@ -116,7 +115,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         # Cannot import InternalNoop or NoopWorkflow because sometimes these
         # tests are run without the django test runner
-        with self.preserve_task_registry():
+        with preserve_task_registry():
 
             class TestServer(BaseTask[BaseTaskData]):
                 TASK_TYPE = TaskTypes.SERVER
@@ -239,16 +238,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         ):
             BaseTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
 
-    @contextlib.contextmanager
-    def preserve_task_registry(self):
-        """Make task registry changes ephemeral."""
-        orig = BaseTask._sub_tasks
-        BaseTask._sub_tasks = copy.deepcopy(BaseTask._sub_tasks)
-        try:
-            yield
-        finally:
-            BaseTask._sub_tasks = orig
-
     def test_class_for_name_no_duplicates(self) -> None:
         """
         BaseTask.__init_subclass__ raises AssertionError for duplicated names.
@@ -256,8 +245,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         BaseTask.__init_subclass__ uses the class name in lowercase: it can
         cause unexpected duplicated names. Check that are detected.
         """
-        with self.preserve_task_registry():
-            msg = 'Two Tasks with the same name: "somesubclassname"'
+        with preserve_task_registry():
+            msg = "Two Tasks with the same name: 'somesubclassname'"
             with self.assertRaisesRegex(AssertionError, msg):
 
                 class Somesubclassname(BaseExternalTask[BaseTaskData]):
@@ -268,7 +257,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
     def test_conflict_names_server_worker(self) -> None:
         """Server and Worker tasks namespaces are shared."""
-        with self.preserve_task_registry():
+        with preserve_task_registry():
             msg = "'somesubclassname' already registered as a Server task"
             with self.assertRaisesRegex(AssertionError, msg):
 
@@ -278,7 +267,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 class SomeSubclassName(BaseExternalTask[BaseTaskData]):
                     pass
 
-        with self.preserve_task_registry():
+        with preserve_task_registry():
             msg = "'somesubclassname1' already registered as a Worker task"
             with self.assertRaisesRegex(AssertionError, msg):
 

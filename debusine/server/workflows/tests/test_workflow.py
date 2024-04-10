@@ -19,14 +19,7 @@ from debusine.server.workflows import (
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
-
-
-class ExampleWorkflow(Workflow[BaseWorkflowData]):
-    """Concrete workflow instance to use for tests."""
-
-
-class ExampleWorkflowABC(Workflow[BaseWorkflowData], abc.ABC):
-    """Abstract workflow subclass to use for tests."""
+from debusine.test.utils import preserve_task_registry
 
 
 class WorkflowTests(TestCase):
@@ -34,20 +27,42 @@ class WorkflowTests(TestCase):
 
     def test_create(self):
         """Test instantiating a Workflow."""
-        wr = WorkRequest(task_data={})
-        wf = ExampleWorkflow(wr)
-        self.assertEqual(wf.data, BaseWorkflowData())
+        with preserve_task_registry():
+
+            class ExampleWorkflow(Workflow[BaseWorkflowData]):
+                """Concrete workflow instance to use for tests."""
+
+            wr = WorkRequest(task_data={})
+            wf = ExampleWorkflow(wr)
+            self.assertEqual(wf.data, BaseWorkflowData())
 
     def test_registration(self):
         """Test class subclass registry."""
-        # name gets filled
-        self.assertEqual(ExampleWorkflow.name, "exampleworkflow")
-        self.assertEqual(ExampleWorkflowABC.name, "exampleworkflowabc")
+        with preserve_task_registry():
 
-        # Subclasses that are not ABC get registered
-        self.assertIn(
-            "exampleworkflow", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
-        )
-        self.assertNotIn(
-            "exampleworkflowabc", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
-        )
+            class ExampleWorkflow(Workflow[BaseWorkflowData]):
+                """Concrete workflow instance to use for tests."""
+
+            class ExampleWorkflowABC(Workflow[BaseWorkflowData], abc.ABC):
+                """Abstract workflow subclass to use for tests."""
+
+            class ExampleWorkflowName(Workflow[BaseWorkflowData]):
+                """Workflow subclass with a custom name."""
+
+                TASK_NAME = "examplename"
+
+            # name gets filled
+            self.assertEqual(ExampleWorkflow.name, "exampleworkflow")
+            self.assertEqual(ExampleWorkflowABC.name, "exampleworkflowabc")
+            self.assertEqual(ExampleWorkflowName.name, "examplename")
+
+            # Subclasses that are not ABC get registered
+            self.assertIn(
+                "exampleworkflow", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+            )
+            self.assertNotIn(
+                "exampleworkflowabc", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+            )
+            self.assertIn(
+                "examplename", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+            )

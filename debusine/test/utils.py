@@ -9,6 +9,8 @@
 
 """Utility functions for tests."""
 
+import contextlib
+import copy
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -24,6 +26,7 @@ from debusine.client.models import (
     StrictBaseModel,
     WorkRequestResponse,
 )
+from debusine.tasks import BaseTask
 
 
 def data_generator(size: int) -> Iterator[bytes]:
@@ -116,3 +119,14 @@ def create_listing_response(
         previous=None,
         results=[arg.dict() for arg in args],
     )
+
+
+@contextlib.contextmanager
+def preserve_task_registry():
+    """Make task registry changes ephemeral."""
+    orig = BaseTask._sub_tasks
+    BaseTask._sub_tasks = copy.deepcopy(BaseTask._sub_tasks)
+    try:
+        yield
+    finally:
+        BaseTask._sub_tasks = orig

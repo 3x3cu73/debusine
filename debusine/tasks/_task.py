@@ -148,7 +148,7 @@ class BaseTask(Generic[TD]):
 
         # The name of the task. It is computed by converting the class name
         # to lowercase.
-        cls.name = cls.__name__.lower()
+        cls.name = getattr(cls, "TASK_NAME", cls.__name__.lower())
 
         # The task data type, computed by introspecting the type argument
         # used to specialize this generic class.
@@ -172,7 +172,7 @@ class BaseTask(Generic[TD]):
         # (but assert that is the *same* class, not a different
         # subtask with a name with a different capitalisation)
         if cls.name in registry and registry[cls.name] != cls:
-            raise AssertionError(f'Two Tasks with the same name: "{cls.name}"')
+            raise AssertionError(f'Two Tasks with the same name: {cls.name!r}')
 
         # Make sure SERVER and WORKER do not have conflicting task names
         match cls.TASK_TYPE:
