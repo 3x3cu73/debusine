@@ -785,7 +785,19 @@ class WorkRequest(models.Model):
         updates = self.get_triggered_actions("update-collection-with-artifacts")
 
         for update in updates:
-            collection = Collection.objects.get(id=update['collection_id'])
+            try:
+                collection = Collection.objects.filter(
+                    workspace=self.workspace
+                ).get(id=update['collection_id'])
+            except Collection.DoesNotExist:
+                logger.exception(
+                    "Invalid update-collection-with-artifacts"
+                    " collection_id %s in WorkRequest %s",
+                    update['collection_id'],
+                    self.pk,
+                )
+                continue
+
             manager = CollectionManagerInterface.get_manager_for(collection)
 
             name_template = update.get('name_template', None)

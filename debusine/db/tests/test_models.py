@@ -1358,7 +1358,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(item.artifact.id, a_added.id)
 
         # Error handling
-        action = [
+        action_noname_collectionconstraint = [
             "update-collection-with-artifacts",
             {
                 "artifact_filters": {
@@ -1368,7 +1368,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             },
         ]
         self.work_request.event_reactions = {
-            "on_success": [action],
+            "on_success": [action_noname_collectionconstraint],
         }
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
@@ -1379,7 +1379,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         ):
             self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
-        action = [
+        action_invalid_artifact_filters = [
             "update-collection-with-artifacts",
             {
                 "artifact_filters": {
@@ -1389,7 +1389,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             },
         ]
         self.work_request.event_reactions = {
-            "on_success": [action],
+            "on_success": [action_invalid_artifact_filters],
         }
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
@@ -1399,7 +1399,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         ):
             self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
-        action = [
+        action_invalid_variables = [
             "update-collection-with-artifacts",
             {
                 "artifact_filters": {
@@ -1413,7 +1413,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             },
         ]
         self.work_request.event_reactions = {
-            "on_success": [action],
+            "on_success": [action_invalid_variables],
         }
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
@@ -1421,6 +1421,32 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             logger="debusine.db.models",
             level=logging.ERROR,
             expected_count=2,
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+        different_workspace = Workspace.objects.create_with_name(name="test")
+        c_differentworkspace = Collection.objects.create(
+            name="test_differentworkspace",
+            category="debusine:workflow-internal-PLACEHOLDER",
+            workspace=different_workspace,
+        )
+        action_different_workspace = [
+            "update-collection-with-artifacts",
+            {
+                "collection_id": c_differentworkspace.id,
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
+                },
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action_different_workspace],
+        }
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Invalid update-collection-with-artifacts collection_id",
+            logger="debusine.db.models",
+            level=logging.ERROR,
         ):
             self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
