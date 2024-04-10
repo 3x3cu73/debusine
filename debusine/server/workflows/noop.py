@@ -14,3 +14,5 @@ from debusine.server.workflows.models import BaseWorkflowData
 
 class NoopWorkflow(Workflow[BaseWorkflowData]):
     """Workflow that does nothing."""
+
+    TASK_NAME = "noop"
