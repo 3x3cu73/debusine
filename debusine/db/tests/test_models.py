@@ -881,6 +881,19 @@ class WorkRequestTests(TestCase):
             username="usertest", password="userpassword"
         )
 
+    def assert_data_must_be_dictionary(
+        self, wr: WorkRequest, messages: list[str] | None = None
+    ):
+        """Check that a WorkRequest's task_data is a dictionary."""
+        if messages is None:
+            messages = ["task data must be a dictionary"]
+        with self.assertRaises(ValidationError) as raised:
+            wr.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_data": messages},
+        )
+
     def test_clean_task_data_must_be_dict(self) -> None:
         """Ensure that task_data is a dict."""
         wr = WorkRequest.objects.create(
@@ -889,30 +902,28 @@ class WorkRequestTests(TestCase):
             task_name="noop",
             task_data={},
         )
-        wr.clean()
-
-        def assert_data_must_be_dictionary():
-            with self.assertRaises(ValidationError) as raised:
-                wr.clean()
-            self.assertEqual(
-                raised.exception.message_dict,
-                {"task_data": ["task data must be a dictionary"]},
-            )
+        wr.full_clean()
 
         wr.task_data = None
-        assert_data_must_be_dictionary()
+        self.assert_data_must_be_dictionary(wr)
 
         wr.task_data = ""
-        assert_data_must_be_dictionary()
+        self.assert_data_must_be_dictionary(wr)
 
         wr.task_data = 3
-        assert_data_must_be_dictionary()
+        self.assert_data_must_be_dictionary(wr)
 
         wr.task_data = []
-        assert_data_must_be_dictionary()
+        self.assert_data_must_be_dictionary(wr)
 
         wr.task_data = object()
-        assert_data_must_be_dictionary()
+        self.assert_data_must_be_dictionary(
+            wr,
+            messages=[
+                'Value must be valid JSON.',
+                'task data must be a dictionary',
+            ],
+        )
 
     def test_clean_task_name_must_be_valid(self) -> None:
         """Check validation of the task name."""
