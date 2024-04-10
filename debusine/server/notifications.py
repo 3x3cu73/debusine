@@ -61,7 +61,9 @@ def notify_worker_token_disabled(token: "Token"):  # noqa: F821
     )
 
 
-def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
+def notify_work_request_completed(
+    work_request: "WorkRequest", actions: list[dict[str, Any]]
+):  # noqa: F821
     """Notify to the interested parties that work_request is completed."""
     # Send to the channel_layer (Websockets) that the work request has completed
     assert work_request.completed_at is not None
@@ -81,7 +83,6 @@ def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
     # Prepare the notifications to the Notification channel based on the
     # WorkRequest "notifications" section in event_reactions (e.g. email
     # notifications)
-    actions = work_request.get_triggered_actions("send-notification")
     notifications = []
     for action in actions:
         notifications.append(ActionNotification(**action))

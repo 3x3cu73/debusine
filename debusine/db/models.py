@@ -754,26 +754,32 @@ class WorkRequest(models.Model):
 
     def process_event_reactions(self):
         """Process list of actions to perform on completion."""
-        notifications.notify_work_request_completed(self)  # send-notification
-        self.process_update_collection_with_artifacts()
+        actions = self.get_triggered_actions()
+        notifications.notify_work_request_completed(
+            self, actions['send-notification']
+        )
+        self.process_update_collection_with_artifacts(
+            actions['update-collection-with-artifacts']
+        )
 
-    def get_triggered_actions(self, action_type: str):
-        """Filter events to trigger."""
-        actions = []
+    def get_triggered_actions(self):
+        """Filter events to trigger, grouped by type."""
+        actions = {
+            'send-notification': [],
+            'update-collection-with-artifacts': [],
+        }
         if self.result in (WorkRequest.Results.SUCCESS,):
             for action, params in self.event_reactions.get("on_success", []):
-                if action == action_type:
-                    actions.append(params)
-        if self.result in (
+                actions[action].append(params)
+        elif self.result in (
             WorkRequest.Results.FAILURE,
             WorkRequest.Results.ERROR,
         ):
             for action, params in self.event_reactions.get("on_failure", []):
-                if action == action_type:
-                    actions.append(params)
+                actions[action].append(params)
         return actions
 
-    def process_update_collection_with_artifacts(self):
+    def process_update_collection_with_artifacts(self, actions):
         """Update collection following event_reactions."""
         # local import to avoid circular dependency
         from debusine.server.collections import (
@@ -782,9 +788,7 @@ class WorkRequest(models.Model):
             ItemRemovalError,
         )
 
-        updates = self.get_triggered_actions("update-collection-with-artifacts")
-
-        for update in updates:
+        for update in actions:
             try:
                 collection = Collection.objects.filter(
                     workspace=self.workspace

@@ -1357,6 +1357,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         item = cm.lookup(f"artifact-id:{a_added.id}")
         self.assertEqual(item.artifact.id, a_added.id)
 
+        # For completeness, test NONE
+        self.work_request.result = WorkRequest.Results.NONE
+        actions = self.work_request.get_triggered_actions()
+        for action_type, actions in actions.items():
+            self.assertEqual(len(actions), 0)
+
         # Error handling
         action_noname_collectionconstraint = [
             "update-collection-with-artifacts",
