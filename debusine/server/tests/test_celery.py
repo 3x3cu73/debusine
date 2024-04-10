@@ -21,6 +21,7 @@ from debusine.server.celery import (
     run_internal_task,
 )
 from debusine.tasks import TaskConfigError
+from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 
 
@@ -52,7 +53,7 @@ class TestRunInternalTask(TestHelpersMixin, TestCase):
     def test_bad_task_name(self):
         """The Celery task fails if the work request has a bad task name."""
         work_request = self.create_assigned_work_request(
-            task_name="nonexistent"
+            task_type=TaskTypes.SERVER, task_name="nonexistent"
         )
         with self.assertLogsContains(
             "Task: nonexistent does not exist",
@@ -71,7 +72,9 @@ class TestRunInternalTask(TestHelpersMixin, TestCase):
     def test_bad_task_data(self):
         """The Celery task fails if the work request has bad task data."""
         work_request = self.create_assigned_work_request(
-            task_name="internalnoop", task_data={"nonexistent": True}
+            task_type=TaskTypes.SERVER,
+            task_name="internalnoop",
+            task_data={"nonexistent": True},
         )
         with self.assertLogsContains(
             "Task: internalnoop failed to configure",
@@ -109,7 +112,9 @@ class TestRunInternalTask(TestHelpersMixin, TestCase):
     def test_task_raises_exception(self):
         """The Celery task fails if the task raises an exception."""
         work_request = self.create_assigned_work_request(
-            task_name="internalnoop", task_data={"exception": True}
+            task_type=TaskTypes.SERVER,
+            task_name="internalnoop",
+            task_data={"exception": True},
         )
         with self.assertLogsContains(
             "Task: internalnoop failed to execute",
@@ -129,7 +134,7 @@ class TestRunInternalTask(TestHelpersMixin, TestCase):
     def test_task_aborted(self):
         """If the task is aborted, the Celery task logs but does not fail."""
         work_request = self.create_assigned_work_request(
-            task_name="internalnoop"
+            task_type=TaskTypes.SERVER, task_name="internalnoop"
         )
         with self.assertLogsContains(
             "Task: internalnoop has been aborted",
@@ -151,7 +156,9 @@ class TestRunInternalTask(TestHelpersMixin, TestCase):
     def test_task_returns_false(self):
         """If the task returns False, the Celery task records that."""
         work_request = self.create_assigned_work_request(
-            task_name="internalnoop", task_data={"result": False}
+            task_type=TaskTypes.SERVER,
+            task_name="internalnoop",
+            task_data={"result": False},
         )
         with transaction.atomic():
             result = run_internal_task.apply(args=(work_request.id,))
@@ -166,7 +173,9 @@ class TestRunInternalTask(TestHelpersMixin, TestCase):
     def test_task_returns_true(self):
         """If the task returns True, the Celery task records that."""
         work_request = self.create_assigned_work_request(
-            task_name="internalnoop", task_data={"result": True}
+            task_type=TaskTypes.SERVER,
+            task_name="internalnoop",
+            task_data={"result": True},
         )
         with transaction.atomic():
             result = run_internal_task.apply(args=(work_request.id,))

@@ -82,9 +82,9 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
 
     for work_request in qs:
         try:
-            task = BaseTask.class_from_name(work_request.task_name)(
-                work_request.task_data
-            )
+            task = BaseTask.class_from_name(
+                TaskTypes(work_request.task_type), work_request.task_name
+            )(work_request.task_data)
         except TaskConfigError as exc:
             logger.warning(  # noqa: G200
                 "WorkRequest %s failed to configure, aborting it. "

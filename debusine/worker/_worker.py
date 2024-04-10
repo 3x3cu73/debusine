@@ -449,9 +449,21 @@ class Worker:
         self, work_request: WorkRequestResponse
     ):
         try:
-            self._task_running = BaseTask.class_from_name(
-                work_request.task_name
-            )(work_request.task_data)
+            task_class = BaseTask.class_from_name(
+                TaskTypes.WORKER, work_request.task_name
+            )
+        except ValueError as exc:
+            logging.error(  # noqa: G200
+                'Task: %s Error setup: %s', work_request.task_name, exc
+            )
+            self._debusine.work_request_completed_update(
+                work_request.id, "error"
+            )
+            self._reset_state()
+            return
+
+        try:
+            self._task_running = task_class(work_request.task_data)
         except TaskConfigError as exc:
             logging.error(  # noqa: G200
                 'Task: %s Error configure: %s', work_request.task_name, exc
@@ -462,16 +474,7 @@ class Worker:
             self._reset_state()
             return
 
-        if self._task_running.TASK_TYPE is not TaskTypes.WORKER:
-            logging.error(
-                "Task: %s cannot run on an external worker",
-                work_request.task_name,
-            )
-            self._debusine.work_request_completed_update(
-                work_request.id, "error"
-            )
-            self._reset_state()
-            return
+        assert self._task_running.TASK_TYPE is TaskTypes.WORKER
         assert isinstance(self._task_running, BaseExternalTask)
 
         logger = logging.getLogger()

@@ -39,8 +39,13 @@ def run_internal_task(work_request_id: int) -> bool:
     task_data = work_request.task_data
     work_request.mark_running()
 
+    if work_request.task_type != TaskTypes.SERVER:
+        logger.error("Task: %s cannot run on a Celery worker", task_name)
+        work_request.mark_completed(WorkRequest.Results.ERROR)
+        raise CeleryWorkerRequiresInternalTask
+
     try:
-        task = BaseTask.class_from_name(task_name)(task_data)
+        task = BaseTask.class_from_name(TaskTypes.SERVER, task_name)(task_data)
     except ValueError:
         logger.error("Task: %s does not exist", task_name)
         work_request.mark_completed(WorkRequest.Results.ERROR)
@@ -50,10 +55,7 @@ def run_internal_task(work_request_id: int) -> bool:
         work_request.mark_completed(WorkRequest.Results.ERROR)
         raise
 
-    if task.TASK_TYPE is not TaskTypes.SERVER:
-        logger.error("Task: %s cannot run on a Celery worker", task_name)
-        work_request.mark_completed(WorkRequest.Results.ERROR)
-        raise CeleryWorkerRequiresInternalTask
+    assert task.TASK_TYPE == TaskTypes.SERVER
 
     task.work_request = work_request.id
     task.workspace = work_request.workspace.name

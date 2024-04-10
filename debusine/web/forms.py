@@ -51,6 +51,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks import BaseTask
+from debusine.tasks.models import TaskTypes
 
 if TYPE_CHECKING:
     ModelFormBase = ModelForm
@@ -244,17 +245,34 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
 
         self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
         if self.user.is_superuser:
-            tasks = BaseTask.task_names()
+            tasks = BaseTask.task_names(TaskTypes.WORKER) + BaseTask.task_names(
+                TaskTypes.SERVER
+            )
         else:
             tasks = BaseTask.worker_task_names()
         self.fields["task_name"] = ChoiceField(
             choices=lambda: [[name, name] for name in sorted(tasks)]
         )
 
+    def _get_task_type(self, name: str) -> TaskTypes:
+        """Infer a task type from a task name."""
+        if self.user.is_superuser and not BaseTask.is_worker_task(name):
+            return TaskTypes.SERVER
+        return TaskTypes.WORKER
+
+    def full_clean(self):
+        """Make sure task_type is filled."""
+        if "task_name" in self.data:
+            self.instance.task_type = self._get_task_type(
+                self.data["task_name"]
+            )
+        super().full_clean()
+
     def save(self, commit=True):
         """Save the work request."""
         instance = super().save(commit=False)
         instance.created_by = self.user
+        instance.task_type = self._get_task_type(instance.task_name)
 
         if commit:
             instance.save()

@@ -437,14 +437,28 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
         self.work_request_01.save()
 
+    def create_superuser_token(self):
+        """Create a token for a superuser."""
+        user = get_user_model().objects.create_superuser(
+            username="testsuperuser",
+            email="superuser@mail.none",
+            password="testsuperpass",
+        )
+        return self.create_token_enabled(user=user)
+
     def post_work_requests(
-        self, work_request_serialized: dict[str, Any]
+        self,
+        work_request_serialized: dict[str, Any],
+        token: Token | None = None,
     ) -> HttpResponseBase:
         """Post work_request to the endpoint api:work-requests."""
+        if token is None:
+            token = self.token
+
         response = self.client.post(
             reverse('api:work-requests'),
             data=work_request_serialized,
-            HTTP_TOKEN=self.token.key,
+            HTTP_TOKEN=token.key,
             content_type="application/json",
         )
 
@@ -565,6 +579,12 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         """Client POST a WorkRequest without specifying a workspace."""
         self.verify_post_success(workspace_name=None)
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
+    def test_post_success_workspace_default_superuser(self):
+        """Client POST a WorkRequest without specifying a workspace."""
+        self.token = self.create_superuser_token()
+        self.verify_post_success(workspace_name=None)
+
     def test_post_task_name_invalid(self):
         """Client POST a WorkRequest its task_name is invalid."""
         work_request_serialized = {
@@ -575,7 +595,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
         self.assertResponseProblem(
             response,
-            "Cannot create work request: not registered task name",
+            "Cannot create work request: task name is not registered",
             '^Task name: "bad-name". Registered task names: .*sbuild.*$',
         )
 
@@ -589,9 +609,21 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
         self.assertResponseProblem(
             response,
-            "Cannot create work request: not enough rights for task name",
+            "Cannot create work request: task name is not registered",
             '^Task name: "internalnoop"',
         )
+
+    def test_post_non_worker_task_superuser(self):
+        """Superusers can POST an internal task."""
+        token = self.create_superuser_token()
+
+        work_request_serialized = {
+            'task_name': 'internalnoop',
+            'task_data': {'foo': 'bar'},
+        }
+        response = self.post_work_requests(work_request_serialized, token=token)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_post_work_request_too_many_fields(self):
         """Post request with too many fields: returns HTTP 400 and error."""

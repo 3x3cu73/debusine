@@ -756,7 +756,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
 
-        self.addCleanup(BaseTask._sub_tasks.__delitem__, "internaltest")
+        self.addCleanup(
+            BaseTask._sub_tasks[TaskTypes.SERVER].__delitem__, "internaltest"
+        )
 
         next_work_request = WorkRequestResponse(
             id=52,
@@ -777,7 +779,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
 
         await self.assert_execute_work_request_send_and_log_error(
-            "Task: internaltest cannot run on an external worker"
+            "Task: internaltest Error setup:"
+            " 'internaltest' is not a registered Worker task_name"
         )
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:

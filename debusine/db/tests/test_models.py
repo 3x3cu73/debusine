@@ -922,11 +922,11 @@ class WorkRequestTests(TestCase):
             task_name="noop",
             task_data={},
         )
-        wr.clean()
+        wr.full_clean()
 
         wr.task_name = "does-not-exist"
         with self.assertRaises(ValidationError) as raised:
-            wr.clean()
+            wr.full_clean()
 
         self.assertEqual(
             raised.exception.message_dict,
@@ -935,7 +935,7 @@ class WorkRequestTests(TestCase):
 
         wr.task_name = "does_not_exist"
         with self.assertRaises(ValidationError) as raised:
-            wr.clean()
+            wr.full_clean()
 
         self.assertEqual(
             raised.exception.message_dict,
@@ -949,14 +949,14 @@ class WorkRequestTests(TestCase):
         wr.task_type = TaskTypes.INTERNAL
 
         wr.task_name = "synchronization_point"
-        wr.clean()
+        wr.full_clean()
 
         wr.task_name = "workflow"
-        wr.clean()
+        wr.full_clean()
 
         wr.task_name = "does_not_exist"
         with self.assertRaises(ValidationError) as raised:
-            wr.clean()
+            wr.full_clean()
         self.assertEqual(
             raised.exception.message_dict,
             {
@@ -967,12 +967,12 @@ class WorkRequestTests(TestCase):
         )
 
         wr.task_type = TaskTypes.SERVER
-        with self.assertRaises(NotImplementedError):
-            wr.clean()
+        wr.task_name = "internalnoop"
+        wr.full_clean()
 
         wr.task_type = TaskTypes.WORKFLOW
         with self.assertRaises(NotImplementedError):
-            wr.clean()
+            wr.full_clean()
 
     def test_clean_data_task_data_raise_validation_error(self) -> None:
         """Check validation of task data."""

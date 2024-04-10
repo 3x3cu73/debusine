@@ -9,6 +9,8 @@
 
 """Unit tests for the base Task classes."""
 import abc
+import contextlib
+import copy
 import datetime
 import math
 import os
@@ -39,6 +41,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    TaskTypes,
     WorkerType,
 )
 from debusine.tasks.sbuild import Sbuild
@@ -104,12 +107,39 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """task.logger is available."""
         self.assertIsNotNone(self.task.logger)
 
-    def test_prefix_with_task_name(self):
+    def test_prefix_with_task_name(self) -> None:
         """task.prefix_with_task_name does what it says."""
         self.assertEqual(
             self.task.prefix_with_task_name("foobar"),
             f"{self.task.name}:foobar",
         )
+
+        # Cannot import InternalNoop or NoopWorkflow because sometimes these
+        # tests are run without the django test runner
+        with self.preserve_task_registry():
+
+            class TestServer(BaseTask[BaseTaskData]):
+                TASK_TYPE = TaskTypes.SERVER
+
+            self.assertEqual(
+                TestServer.prefix_with_task_name("foo"), "server:testserver:foo"
+            )
+
+            class TestInternal(BaseTask[BaseTaskData]):
+                TASK_TYPE = TaskTypes.INTERNAL
+
+            self.assertEqual(
+                TestInternal.prefix_with_task_name("foo"),
+                "internal:testinternal:foo",
+            )
+
+            class TestWorkflow(BaseTask[BaseTaskData]):
+                TASK_TYPE = TaskTypes.WORKFLOW
+
+            self.assertEqual(
+                TestWorkflow.prefix_with_task_name("foo"),
+                "workflow:testworkflow:foo",
+            )
 
     def test_configure_sets_data_attribute(self):
         """task.data is set with configure."""
@@ -166,7 +196,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         patcher = mock.patch.object(
             BaseTask,
             "_sub_tasks",
-            new={"task": TestBaseTask, "task2": TestBaseTask2},
+            new={
+                TaskTypes.WORKER: {"task": TestBaseTask, "task2": TestBaseTask2}
+            },
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -186,32 +218,75 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaises(NotImplementedError):
             self.task.execute()
 
+    def test_class_for_name_invalid_type(self):
+        """class_from_name raises a ValueError exception."""
+        with self.assertRaisesRegex(
+            ValueError, "'not-existing-type' is not a registered task type"
+        ):
+            BaseTask.class_from_name("not-existing-type", 'non-existing-class')
+
     def test_class_for_name_sbuild(self):
         """class_from_name returns Sbuild (case-insensitive)."""
-        self.assertEqual(BaseTask.class_from_name('sBuIlD'), Sbuild)
+        self.assertEqual(
+            BaseTask.class_from_name(TaskTypes.WORKER, 'sBuIlD'), Sbuild
+        )
 
     def test_class_for_name_no_class(self):
         """class_from_name raises a ValueError exception."""
         with self.assertRaisesRegex(
-            ValueError, "'non-existing-class' is not a registered task_name"
+            ValueError,
+            "'non-existing-class' is not a registered Worker task_name",
         ):
-            BaseTask.class_from_name('non-existing-class')
+            BaseTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
 
-    def test_class_for_name_no_duplicates(self):
+    @contextlib.contextmanager
+    def preserve_task_registry(self):
+        """Make task registry changes ephemeral."""
+        orig = BaseTask._sub_tasks
+        BaseTask._sub_tasks = copy.deepcopy(BaseTask._sub_tasks)
+        try:
+            yield
+        finally:
+            BaseTask._sub_tasks = orig
+
+    def test_class_for_name_no_duplicates(self) -> None:
         """
         BaseTask.__init_subclass__ raises AssertionError for duplicated names.
 
         BaseTask.__init_subclass__ uses the class name in lowercase: it can
         cause unexpected duplicated names. Check that are detected.
         """
-        msg = 'Two Tasks with the same name: "somesubclassname"'
-        with self.assertRaisesRegex(AssertionError, msg):
+        with self.preserve_task_registry():
+            msg = 'Two Tasks with the same name: "somesubclassname"'
+            with self.assertRaisesRegex(AssertionError, msg):
 
-            class Somesubclassname(BaseTask[BaseTaskData]):
-                pass
+                class Somesubclassname(BaseExternalTask[BaseTaskData]):
+                    pass
 
-            class SomeSubclassName(BaseTask[BaseTaskData]):
-                pass
+                class SomeSubclassName(BaseExternalTask[BaseTaskData]):
+                    pass
+
+    def test_conflict_names_server_worker(self) -> None:
+        """Server and Worker tasks namespaces are shared."""
+        with self.preserve_task_registry():
+            msg = "'somesubclassname' already registered as a Server task"
+            with self.assertRaisesRegex(AssertionError, msg):
+
+                class Somesubclassname(BaseTask[BaseTaskData]):
+                    TASK_TYPE = TaskTypes.SERVER
+
+                class SomeSubclassName(BaseExternalTask[BaseTaskData]):
+                    pass
+
+        with self.preserve_task_registry():
+            msg = "'somesubclassname1' already registered as a Worker task"
+            with self.assertRaisesRegex(AssertionError, msg):
+
+                class SomeSubclassName1(BaseExternalTask[BaseTaskData]):
+                    pass
+
+                class Somesubclassname1(BaseTask[BaseTaskData]):
+                    TASK_TYPE = TaskTypes.SERVER
 
     def test_init_subclass_no_register_abstract_class(self):
         """BaseTask.__init_subclass__ does not register abstract classes."""
@@ -221,7 +296,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             def _do_something(self):
                 raise NotImplementedError()
 
-        self.assertNotIn("abstract", BaseTask.task_names())
+        for task_type, registry in BaseTask._sub_tasks.items():
+            with self.subTest(type=task_type):
+                self.assertNotIn("abstract", registry)
 
     def test_execute_logging_exceptions_execute(self):
         """BaseTask.execute_logging_exceptions() executes self.execute."""
@@ -363,15 +440,27 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
     def test_is_valid_task_name(self):
         """BaseTask.is_valid_task_name() with a valid name."""
-        self.assertTrue(self.task.is_valid_task_name("sbuild"))
+        self.assertTrue(
+            self.task.is_valid_task_name(TaskTypes.WORKER, "sbuild")
+        )
 
     def test_is_valid_task_name_lowercases(self):
         """BaseTask.is_valid_task_name() with a valid name with upper case."""
-        self.assertTrue(self.task.is_valid_task_name("Sbuild"))
+        self.assertTrue(
+            self.task.is_valid_task_name(TaskTypes.WORKER, "Sbuild")
+        )
+
+    def test_is_valid_task_name_invalid_type(self):
+        """BaseTask.is_valid_task_name() with an invalid type."""
+        self.assertFalse(
+            self.task.is_valid_task_name("does-not-exist", "sbuild")
+        )
 
     def test_is_valid_task_name_invalid(self):
         """BaseTask.is_valid_task_name() with an invalid name."""
-        self.assertFalse(self.task.is_valid_task_name("not_a_real_task"))
+        self.assertFalse(
+            self.task.is_valid_task_name(TaskTypes.WORKER, "not_a_real_task")
+        )
 
 
 class TestBaseExternalTask(BaseExternalTask[BaseTaskData]):
