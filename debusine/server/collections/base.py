@@ -164,7 +164,14 @@ class CollectionManagerInterface(ABC):
         self, artifact: Artifact, *, user: User, **kwargs: Any
     ) -> CollectionItem:
         """Replace the artifact into the managed collection."""
-        return self.do_replace_or_add_artifact(artifact, user=user, **kwargs)
+        old_artifact = self.do_find_artifact_to_replace_by(artifact, **kwargs)
+        if old_artifact is not None:
+            self.remove_artifact(old_artifact)
+        return self.add_artifact(
+            artifact,
+            user=user,
+            **kwargs,
+        )
 
     def do_add_artifact(
         self,
@@ -240,16 +247,15 @@ class CollectionManagerInterface(ABC):
             f'Cannot remove collections from "{self.COLLECTION_CATEGORY}"'
         )
 
-    def do_replace_or_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
-    ) -> CollectionItem:
+    def do_find_artifact_to_replace_by(
+        self, new_artifact: Artifact, **kwargs: Any  # noqa: U100,
+    ) -> Artifact | None:
         """
-        Replace the artifact into the managed collection.
+        Find the artifact to would replaced by :param new_artifact.
 
         Default implementation, respects collection/child_type/name constraint.
         Subclasses implementations can implement different constraints.
         """
-        # Locate
         old_artifact = None
         if kwargs.get("name") is None:
             raise LookupError(
@@ -268,17 +274,7 @@ class CollectionManagerInterface(ABC):
             old_artifact = old_item.artifact
         except CollectionItem.DoesNotExist:
             pass
-
-        # Remove
-        if old_artifact is not None:
-            self.remove_artifact(old_artifact)
-
-        # Add
-        return self.add_artifact(
-            artifact,
-            user=user,
-            **kwargs,
-        )
+        return old_artifact
 
     @abstractmethod
     def lookup(self, query: str) -> CollectionItem | None:
