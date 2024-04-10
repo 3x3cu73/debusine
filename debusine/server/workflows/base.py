@@ -13,7 +13,7 @@ See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
 import abc
-from typing import TYPE_CHECKING, TypeVar
+from typing import Any, TYPE_CHECKING, TypeVar, cast
 
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks import BaseTask
@@ -38,3 +38,14 @@ class Workflow(abc.ABC, BaseTask[Model]):
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
         super().__init__(task_data=work_request.task_data)
+
+    @classmethod
+    def from_name(cls, name: str) -> type['Workflow[Any]']:
+        """Instantiate a workflow by name."""
+        res = super().class_from_name(TaskTypes.WORKFLOW, name)
+        return cast(type[Workflow[Any]], res)
+
+    @classmethod
+    def validate_template_data(cls, data: dict[str, Any]) -> None:
+        """Validate WorkflowTemplate data."""
+        # By default nothing is enforced

@@ -49,6 +49,7 @@ from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
 )
+from debusine.server.workflows import Workflow
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import NotificationDataEmail, TaskTypes
 from debusine.utils import calculate_hash
@@ -384,7 +385,12 @@ class WorkflowTemplate(models.Model):
                 {"task_data": "task data must be a dictionary"}
             )
 
-        # TODO: instantiate the orchestrator and use it to validate task_data
+        # Instantiate the orchestrator and use it to validate task_data
+        workflow_cls = Workflow.from_name(self.task_name)
+        try:
+            workflow_cls.validate_template_data(self.task_data)
+        except Exception as exc:
+            raise ValidationError({"task_data": str(exc)})
 
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
@@ -435,8 +441,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # ignored.
         data = data.copy()
         data.update(template.task_data)
-        # TODO: validate data using the pydantic model, once we have lookup
-        # from #348
+
+        # Validate data using the pydantic model
+        workflow_cls = Workflow.from_name(template.task_name)
+        workflow_cls.task_data_type(**data)
+
         return self.create(
             workspace=template.workspace,
             parent=parent,
