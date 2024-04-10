@@ -441,8 +441,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # ignored.
         data = data.copy()
         data.update(template.task_data)
-        # TODO: validate data using the pydantic model, once we have lookup
-        # from #348
+
+        # Validate data using the pydantic model
+        workflow_cls = Workflow.from_name(template.task_name)
+        workflow_cls.task_data_type(**data)
+
         return self.create(
             workspace=template.workspace,
             parent=parent,

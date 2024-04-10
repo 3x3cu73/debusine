@@ -591,6 +591,26 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(wr.task_data, {"ivar": 1, "dvar": {"b": 2}})
 
+    def test_create_workflow_validation(self) -> None:
+        """Check validation of parameters on workflow instantiation."""
+        user = self.get_test_user()
+
+        workflow_name = "workrequestmanagerteststestworkflow"
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name=workflow_name,
+            task_data={},
+        )
+
+        with self.assertRaisesRegex(ValueError, "extra fields not permitted"):
+            WorkRequest.objects.create_workflow(
+                template=template,
+                created_by=user,
+                data={"noise": 1},
+            )
+
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""
         user = self.get_test_user()
