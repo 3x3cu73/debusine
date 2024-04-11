@@ -448,19 +448,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         status: _WorkRequestStatuses | None = None,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
-        # Merge data from template and user-provided data.
-        # Data from the template has priority over user-provided.
-        # Merging of lists and dictionaries is not supported: only toplevel
-        # keys are considered, and if a list or a dict exists both in the
-        # user-provided data and in the template, the user-provided version is
-        # ignored.
-        data = data.copy()
-        data.update(template.task_data)
-
-        # Validate data using the pydantic model
         workflow_cls = Workflow.from_name(template.task_name)
-        workflow_cls.task_data_type(**data)
-
+        task_data = workflow_cls.build_workflow_data(template.task_data, data)
+        workflow_cls.validate_workflow_data(task_data)
         return self.create(
             workspace=template.workspace,
             parent=parent,
@@ -468,7 +458,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             status=status or WorkRequest.Statuses.BLOCKED,
             task_type=TaskTypes.WORKFLOW,
             task_name=template.task_name,
-            task_data=data,
+            task_data=task_data,
             priority_base=template.priority,
         )
 
