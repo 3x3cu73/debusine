@@ -790,9 +790,9 @@ class WorkRequest(models.Model):
 
         for update in actions:
             try:
-                collection = Collection.objects.filter(
-                    workspace=self.workspace
-                ).get(id=update['collection_id'])
+                collection = Collection.objects.get(
+                    workspace=self.workspace, id=update['collection_id']
+                )
             except Collection.DoesNotExist:
                 logger.exception(
                     "Invalid update-collection-with-artifacts"
