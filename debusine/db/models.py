@@ -51,7 +51,6 @@ from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
 )
-from debusine.server.workflows import Workflow
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import NotificationDataEmail, TaskTypes
 from debusine.utils import calculate_hash
@@ -386,6 +385,9 @@ class WorkflowTemplate(models.Model):
 
         :raise ValidationError: for invalid data.
         """
+        # Import here to prevent circular imports
+        from debusine.server.workflows import Workflow
+
         if not isinstance(self.task_data, dict):
             raise ValidationError(
                 {"task_data": "task data must be a dictionary"}
@@ -450,6 +452,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         status: _WorkRequestStatuses | None = None,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
+        # Import here to prevent circular imports
+        from debusine.server.workflows import Workflow
+
         # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
 
@@ -467,18 +472,21 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_data=task_data,
             priority_base=template.priority,
         )
-        # TODO: catch exceptions here, and mark the WorkRequest as
-        # completed/error. What else? How can we store the error so that the
-        # user can see it?
 
-        # Instantiate the orchestrator
-        orchestrator = workflow_cls(work_request)
+        try:
+            # Instantiate the orchestrator
+            orchestrator = workflow_cls(work_request)
 
-        # Thorough input validation
-        orchestrator.validate_input()
+            # Thorough input validation
+            orchestrator.validate_input()
 
-        # Populate the workflow with initial work requests
-        orchestrator.populate()
+            # Populate the workflow with initial work requests
+            orchestrator.populate()
+        except Exception as exc:
+            # TODO: How can we store the error so that the user can see it?
+            logger.error("Cannot start a workflow", exc_info=exc)
+            work_request.status = WorkRequest.Statuses.RUNNING
+            work_request.mark_completed(WorkRequest.Results.ERROR)
 
         return work_request
 

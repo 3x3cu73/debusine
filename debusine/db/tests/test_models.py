@@ -609,12 +609,18 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             task_data={},
         )
 
-        with self.assertRaisesRegex(ValueError, "extra fields not permitted"):
-            WorkRequest.objects.create_workflow(
+        with self.assertLogsContains(
+            "Cannot start a workflow",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+        ):
+            wr = WorkRequest.objects.create_workflow(
                 template=template,
                 created_by=user,
                 data={"noise": 1},
             )
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""
