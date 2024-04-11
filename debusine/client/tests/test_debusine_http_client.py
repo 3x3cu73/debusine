@@ -154,7 +154,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         """Raise ValueError if the method is not recognized."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
-            ValueError, "^Method must be one of: GET, POST, PUT$"
+            ValueError, "^Method must be one of: GET, POST, PUT, PATCH$"
         ):
             debusine_client._api_request("BAD-METHOD", "", TestResponse)
 

@@ -108,6 +108,16 @@ class Debusine:
             f"/work-request/{work_request_id}/", WorkRequestResponse
         )
 
+    def work_request_update(
+        self, work_request_id: int, *, priority_adjustment: int
+    ) -> None:
+        """Update properties of work_request_id."""
+        return self._debusine_http_client.patch(
+            path=f"/work-request/{work_request_id}/",
+            data={"priority_adjustment": priority_adjustment},
+            expected_class=WorkRequestResponse,
+        )
+
     @staticmethod
     def work_request_completed_path(work_request_id: int) -> str:
         """Return path to update the completed result for work_request_id."""

@@ -146,6 +146,19 @@ class Cli:
             help="File path in YAML format requesting notifications.",
         )
 
+        manage_work_request = subparsers.add_parser(
+            "manage-work-request", help="Manage a work request"
+        )
+        manage_work_request.add_argument(
+            "work_request_id", type=int, help="Work request id to manage"
+        )
+        manage_work_request.add_argument(
+            "--set-priority-adjustment",
+            type=int,
+            metavar="ADJUSTMENT",
+            help="Set priority adjustment (positive or negative number)",
+        )
+
         create_artifact = subparsers.add_parser(
             "create-artifact", help="Create an artifact"
         )
@@ -324,6 +337,12 @@ class Cli:
             self._show_work_request(debusine, self.args.work_request_id)
         elif sub_command == 'create-work-request':
             self.execute_create_work_request(debusine)
+        elif sub_command == "manage-work-request":
+            self._manage_work_request(
+                debusine,
+                self.args.work_request_id,
+                priority_adjustment=self.args.set_priority_adjustment,
+            )
         elif sub_command == "create-artifact":
             if self.args.data is not None:
                 data = self.args.data.read()
@@ -464,6 +483,23 @@ class Cli:
                 'work_request_id': work_request_created.id,
             }
         self._print_yaml(output)
+
+    def _manage_work_request(
+        self,
+        debusine: Debusine,
+        work_request_id: int,
+        *,
+        priority_adjustment: int | None = None,
+    ) -> None:
+        """Make changes to an existing work request."""
+        if priority_adjustment is None:
+            self._fail("Error: no changes specified")
+
+        self._api_call_or_fail(
+            debusine.work_request_update,
+            work_request_id,
+            priority_adjustment=priority_adjustment,
+        )
 
     def _api_call_or_fail(self, method, *args, **kwargs):
         """

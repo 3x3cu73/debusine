@@ -1684,6 +1684,36 @@ class CliCreateWorkRequestTests(BaseCliTests):
                 )
 
 
+class CliManageWorkRequestTests(BaseCliTests):
+    """Tests for CLI manage-work-request subcommand."""
+
+    def test_no_changes(self) -> None:
+        """manage-work-request fails if no changes are specified."""
+        cli = self.create_cli(["manage-work-request", "1"])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(stderr, "Error: no changes specified\n")
+        self.assertEqual(stdout, "")
+
+    def test_set_priority_adjustment(self) -> None:
+        """manage-work-request sets the priority adjustment."""
+        debusine = self.patch_build_debusine_object()
+        cli = self.create_cli(
+            ["manage-work-request", "--set-priority-adjustment", "100", "1"]
+        )
+
+        stderr, stdout = self.capture_output(cli.execute)
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        debusine.return_value.work_request_update.assert_called_once_with(
+            1, priority_adjustment=100
+        )
+
+
 class CliWorkRequestListTests(BaseCliTests):
     """Tests for CLI list-work-requests method."""
 
@@ -1728,6 +1758,8 @@ class CliWorkRequestListTests(BaseCliTests):
                         "worker": work_request_response.worker,
                         "task_name": work_request_response.task_name,
                         "task_data": work_request_response.task_data,
+                        "priority_base": 0,
+                        "priority_adjustment": 0,
                         "artifacts": [],
                         "workspace": work_request_response.workspace,
                     }
@@ -1816,6 +1848,10 @@ class CliWorkRequestStatusTests(BaseCliTests):
                 'worker': work_request_response.worker,
                 'task_name': work_request_response.task_name,
                 'task_data': work_request_response.task_data,
+                "priority_base": work_request_response.priority_base,
+                "priority_adjustment": (
+                    work_request_response.priority_adjustment
+                ),
                 "artifacts": expected_artifacts,
                 "workspace": work_request_response.workspace,
             },

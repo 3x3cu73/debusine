@@ -105,6 +105,27 @@ class DebusineHttpClient:
             expected_statuses=expected_statuses,
         )
 
+    def patch(
+        self,
+        path: str,
+        expected_class: type[ClientModel] | None,
+        data: dict[str, Any] | None,
+        *,
+        expected_statuses: list[int] | None = None,
+    ):
+        """
+        Make an HTTP PATCH request to path.
+
+        Send data and return an object of expected_class.
+        """
+        return self._api_request(
+            "PATCH",
+            self._api_url + path,
+            expected_class,
+            data,
+            expected_statuses=expected_statuses,
+        )
+
     def _method(self, method: str) -> Callable[..., requests.Response]:
         if not self._session:
             raise AssertionError("self._session not set")
@@ -112,6 +133,7 @@ class DebusineHttpClient:
             'GET': self._session.get,
             'POST': self._session.post,
             'PUT': self._session.put,
+            'PATCH': self._session.patch,
         }
 
         if method not in method_to_func:

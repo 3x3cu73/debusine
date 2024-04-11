@@ -58,6 +58,10 @@ a slightly higher base priority than slower dynamic analysis tasks.
 Separating the priority adjustment from the base priority allows us to tell
 more easily when effective priorities have been adjusted manually.
 
+Users with the ``db.change_workrequest`` permission (including superusers)
+can use ``debusine manage-work-request --set-priority-adjustment ADJUSTMENT
+WORK_REQUEST_ID`` to adjust a work request's priority.
+
 Ordering of work request
 ========================
 

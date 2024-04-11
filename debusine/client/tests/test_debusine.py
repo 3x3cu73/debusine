@@ -107,6 +107,28 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
         self.assert_token_key_included_in_all_requests('token')
 
+    @responses.activate
+    def test_work_request_update(self) -> None:
+        """Debusine.work_request_update patches the work request."""
+        work_request_id = 10
+        work_request_response = create_work_request_response(
+            id=work_request_id, priority_adjustment=100
+        )
+
+        responses.add(
+            responses.PATCH,
+            f"{self.debusine.api_url}/work-request/{work_request_id}/",
+            json=model_to_json_serializable_dict(work_request_response),
+        )
+
+        self.assertEqual(
+            self.debusine.work_request_update(
+                work_request_id, priority_adjustment=100
+            ),
+            work_request_response,
+        )
+        self.assert_token_key_included_in_all_requests("token")
+
     def verify_work_request_create_success(self, workspace: str | None = None):
         """
         Verify Debusine.work_request_create().

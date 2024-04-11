@@ -23,9 +23,10 @@ from unittest.mock import MagicMock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, Permission, User
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
-from django.db.models import Max
+from django.db.models import Max, Model
 from django.http import Http404, HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 from django.test import RequestFactory, TestCase, override_settings
@@ -172,6 +173,8 @@ class WorkRequestMixin:
                 'duration': work_request.duration,
                 'worker': work_request.worker_id,
                 'task_data': work_request.task_data,
+                'priority_base': work_request.priority_base,
+                'priority_adjustment': work_request.priority_adjustment,
                 'event_reactions': work_request.event_reactions,
                 'status': work_request.status,
                 'result': work_request.result,
@@ -250,6 +253,8 @@ class WorkRequestMixin:
                         'duration': work_request.duration,
                         'worker': work_request.worker_id,
                         'task_data': work_request.task_data,
+                        'priority_base': work_request.priority_base,
+                        'priority_adjustment': work_request.priority_adjustment,
                         'event_reactions': work_request.event_reactions,
                         'status': work_request.status,
                         'result': work_request.result,
@@ -268,7 +273,7 @@ class WorkRequestMixin:
 
 
 class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
-    """Tests for WorkRequestView."""
+    """Tests for GetNextWorkRequestView."""
 
     def setUp(self):
         """Set up common data."""
@@ -463,6 +468,17 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
 
         return response
+
+    def add_user_permission(
+        self, user: User, model: type[Model], codename: str
+    ) -> None:
+        """Add a permission to a user."""
+        user.user_permissions.add(
+            Permission.objects.get(
+                codename=codename,
+                content_type=ContentType.objects.get_for_model(model),
+            )
+        )
 
     def test_check_permissions_get_token_must_be_enabled(self):
         """An enabled token is needed to request a WorkRequest."""
@@ -726,6 +742,153 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request_list(
             response, work_requests, start=5, page_size=5
+        )
+
+    def test_patch_work_request_success(self):
+        """Patch a work request and return its new representation."""
+        self.create_test_work_request()
+        token = self.create_token_enabled(with_user=True)
+        self.add_user_permission(
+            token.user, WorkRequest, "manage_workrequest_priorities"
+        )
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            data={"priority_adjustment": 100},
+            HTTP_TOKEN=token.key,
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request_01.refresh_from_db()
+        self.assertEqual(self.work_request_01.priority_adjustment, 100)
+        self.check_response_for_work_request(response, self.work_request_01)
+
+    def test_patch_work_request_empty(self):
+        """An empty patch to a work request does nothing."""
+        self.create_test_work_request()
+        token = self.create_token_enabled(with_user=True)
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            data={},
+            HTTP_TOKEN=token.key,
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request_01.refresh_from_db()
+        self.assertEqual(self.work_request_01.priority_adjustment, 0)
+        self.check_response_for_work_request(response, self.work_request_01)
+
+    def test_patch_work_request_anonymous(self):
+        """Anonymous users may not patch work requests."""
+        self.create_test_work_request()
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            data={"priority_adjustment": -100},
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Authentication credentials were not provided.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_patch_work_request_own_request_negative_adjustment(self):
+        """Users can set negative adjustments on their own work requests."""
+        self.create_test_work_request()
+        token = self.create_token_enabled(user=self.work_request_01.created_by)
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            data={"priority_adjustment": -100},
+            HTTP_TOKEN=token.key,
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request_01.refresh_from_db()
+        self.assertEqual(self.work_request_01.priority_adjustment, -100)
+        self.check_response_for_work_request(response, self.work_request_01)
+
+    def test_patch_work_request_own_request_positive_adjustment(self):
+        """Users cannot set positive adjustments on their own work requests."""
+        self.create_test_work_request()
+        token = self.create_token_enabled(user=self.work_request_01.created_by)
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            data={"priority_adjustment": 100},
+            HTTP_TOKEN=token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            "You are not permitted to set priority adjustments",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_patch_work_request_without_permission(self):
+        """Setting positive adjustments requires a special permission."""
+        self.create_test_work_request()
+        token = self.create_token_enabled(with_user=True)
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            data={"priority_adjustment": 100},
+            HTTP_TOKEN=token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            "You are not permitted to set priority adjustments",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_patch_work_request_disallowed_property(self):
+        """Only certain properties of work requests may be patched."""
+        self.create_test_work_request()
+        token = self.create_token_enabled(with_user=True)
+        self.add_user_permission(
+            token.user, WorkRequest, "manage_workrequest_priorities"
+        )
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": self.work_request_01.id},
+            ),
+            data={"priority_base": 100},
+            HTTP_TOKEN=token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response, "Error", detail_pattern="Invalid fields: priority_base"
         )
 
 

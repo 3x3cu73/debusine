@@ -97,6 +97,8 @@ def create_work_request_response(**kwargs) -> WorkRequestResponse:
         "result": "",
         "task_name": "sbuild",
         "task_data": {},
+        "priority_base": 0,
+        "priority_adjustment": 0,
         "artifacts": [],
         "workspace": "Testing",
     }

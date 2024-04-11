@@ -769,6 +769,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             duration=None,
             worker=58,
             task_data={},
+            priority_base=0,
+            priority_adjustment=0,
             status="running",
             result="",
             artifacts=[],
