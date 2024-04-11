@@ -251,7 +251,7 @@ class CollectionManagerInterface(ABC):
         self, new_artifact: Artifact, **kwargs: Any  # noqa: U100,
     ) -> Artifact | None:
         """
-        Find the artifact to would replaced by :param new_artifact.
+        Find the artifact that would be replaced by :param new_artifact.
 
         Default implementation, respects collection/child_type/name constraint.
         Subclasses implementations can implement different constraints.
