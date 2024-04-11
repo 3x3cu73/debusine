@@ -28,6 +28,7 @@ Build-Depends:
  python3-doc,
  python3-email-validator,
  python3-fasteners,
+ python3-jsonpath-rw,
  python3-jwcrypto,
  python3-psutil,
  python3-psycopg2,

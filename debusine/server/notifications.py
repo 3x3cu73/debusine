@@ -61,7 +61,9 @@ def notify_worker_token_disabled(token: "Token"):  # noqa: F821
     )
 
 
-def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
+def notify_work_request_completed(
+    work_request: "WorkRequest", actions: list[dict[str, Any]]
+):  # noqa: F821
     """Notify to the interested parties that work_request is completed."""
     # Send to the channel_layer (Websockets) that the work request has completed
     assert work_request.completed_at is not None
@@ -76,29 +78,14 @@ def notify_work_request_completed(work_request: "WorkRequest"):  # noqa: F821
         },
     )
 
-    from debusine.db.models import WorkRequest
     from debusine.db.models import NotificationChannel
 
     # Prepare the notifications to the Notification channel based on the
     # WorkRequest "notifications" section in event_reactions (e.g. email
     # notifications)
     notifications = []
-    if work_request.result in (WorkRequest.Results.SUCCESS,):
-        for action, params in work_request.event_reactions.get(
-            "on_success", []
-        ):
-            if action == "send-notification":
-                notifications.append(ActionNotification(**params))
-
-    if work_request.result in (
-        WorkRequest.Results.FAILURE,
-        WorkRequest.Results.ERROR,
-    ):
-        for action, params in work_request.event_reactions.get(
-            "on_failure", []
-        ):
-            if action == "send-notification":
-                notifications.append(ActionNotification(**params))
+    for action in actions:
+        notifications.append(ActionNotification(**action))
 
     for work_request_notification in notifications:
         name = work_request_notification.channel

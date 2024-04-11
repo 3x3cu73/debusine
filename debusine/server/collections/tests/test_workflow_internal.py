@@ -1,0 +1,66 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for the WorkflowInternalManager."""
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError
+from django.test import TestCase
+
+from debusine.db.models import (
+    Collection,
+    default_workspace,
+)
+from debusine.server.collections import (
+    ItemAdditionError,
+    WorkflowInternalManager,
+)
+from debusine.test import TestHelpersMixin
+
+
+class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
+    """Tests for WorkflowInternalManager skeleton/placeholder."""
+
+    def setUp(self):
+        """Set up tests."""
+        self.user = get_user_model().objects.create_user(
+            username="John", email="john@example.org"
+        )
+
+        self.workspace = default_workspace()
+
+        self.collection = Collection.objects.create(
+            name="Test",
+            category="debusine:workflow-internal-PLACEHOLDER",
+            workspace=self.workspace,
+        )
+
+        self.manager = WorkflowInternalManager(collection=self.collection)
+
+    def test_do_add_artifact_raise_item_addition_error(self):
+        """Test do_add_artifact raise error on Integrity issue."""
+        artifact_1, _ = self.create_artifact(
+            category="debusine:workflow-runtime-data-PLACEHOLDER", data={}
+        )
+        with mock.patch(
+            "debusine.db.models.CollectionItem.objects.create_from_artifact"
+        ) as mocked:
+            mocked.side_effect = IntegrityError
+            with self.assertRaises(ItemAdditionError):
+                self.manager.add_artifact(
+                    artifact_1, user=self.user, name="actiontest"
+                )
+
+    def test_lookup_unexpected_format_raise_lookup_error(self):
+        """Test lookup raise LookupError: invalid format."""
+        msg = '^Unexpected lookup format: "name:actiontest"$'
+
+        with self.assertRaisesRegex(LookupError, msg):
+            self.manager.lookup("name:actiontest")

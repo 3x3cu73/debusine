@@ -263,3 +263,11 @@ would exist:
 * ``hello_1.0_s390x``, with ``{"package": "hello", "version": "1.0",
   "architecture": "s390x"}`` as per-item data, derived from
   ``hello_1.0.dsc``, ``hello-doc_1.0_all.deb``, and ``hello_1.0_s390x.deb``
+
+Category ``debusine:workflow-internal-PLACEHOLDER``
+===================================================
+
+.. todo::
+
+   This is a placeholder for the upcoming internal collection for
+   Workflows.

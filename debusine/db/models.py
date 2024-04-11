@@ -23,7 +23,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
-from django.core.exceptions import ValidationError
+from django.core.exceptions import FieldError, ValidationError
 from django.core.validators import (
     MaxLengthValidator,
     MinLengthValidator,
@@ -41,6 +41,8 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
+
+import jsonpath_rw
 
 from debusine.artifacts import LocalArtifact
 from debusine.db.constraints import JsonDataUniqueConstraint
@@ -792,8 +794,105 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
-        notifications.notify_work_request_completed(self)
+        self.process_event_reactions()
         return True
+
+    def process_event_reactions(self):
+        """Process list of actions to perform on completion."""
+        actions = self.get_triggered_actions()
+        notifications.notify_work_request_completed(
+            self, actions['send-notification']
+        )
+        self.process_update_collection_with_artifacts(
+            actions['update-collection-with-artifacts']
+        )
+
+    def get_triggered_actions(self):
+        """Filter events to trigger, grouped by type."""
+        actions = {
+            'send-notification': [],
+            'update-collection-with-artifacts': [],
+        }
+        if self.result in (WorkRequest.Results.SUCCESS,):
+            for action, params in self.event_reactions.get("on_success", []):
+                actions[action].append(params)
+        elif self.result in (
+            WorkRequest.Results.FAILURE,
+            WorkRequest.Results.ERROR,
+        ):
+            for action, params in self.event_reactions.get("on_failure", []):
+                actions[action].append(params)
+        return actions
+
+    def process_update_collection_with_artifacts(self, actions):
+        """Update collection following event_reactions."""
+        # local import to avoid circular dependency
+        from debusine.server.collections import (
+            CollectionManagerInterface,
+            ItemAdditionError,
+            ItemRemovalError,
+        )
+
+        for update in actions:
+            try:
+                collection = Collection.objects.get(
+                    workspace=self.workspace, id=update['collection_id']
+                )
+            except Collection.DoesNotExist:
+                logger.exception(
+                    "Invalid update-collection-with-artifacts"
+                    " collection_id %s in WorkRequest %s",
+                    update['collection_id'],
+                    self.pk,
+                )
+                continue
+
+            manager = CollectionManagerInterface.get_manager_for(collection)
+
+            name_template = update.get('name_template', None)
+
+            artifact_filters = update['artifact_filters']
+            try:
+                artifacts_to_add = self.artifact_set.filter(**artifact_filters)
+            except FieldError:
+                logger.exception(
+                    "Invalid update-collection-with-artifacts"
+                    " artifact_filters in WorkRequest %s",
+                    self.pk,
+                )
+                continue
+
+            for artifact in artifacts_to_add:
+                item_name = None
+                if name_template is not None:
+                    try:
+                        item_name = CollectionItem.expand_name(
+                            name_template,
+                            update["variables"],
+                            artifact,
+                        )
+                    except (KeyError, ValueError):
+                        logger.exception(
+                            "Invalid update-collection-with-artifacts"
+                            " variables in WorkRequest %s",
+                            self.pk,
+                        )
+                        continue
+
+                try:
+                    manager.replace_or_add_artifact(
+                        artifact,
+                        user=self.created_by,
+                        name=item_name,
+                    )
+                except (ItemAdditionError, ItemRemovalError, LookupError):
+                    logger.exception(
+                        "Cannot replace or add artifact %s to collection %s"
+                        " from WorkRequest %s",
+                        artifact,
+                        collection,
+                        self.pk,
+                    )
 
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""
@@ -1637,6 +1736,36 @@ class CollectionItem(models.Model):
     )
     # removed_by_workflow = models.ForeignKey(Workflow,
     # on_delete=models.PROTECT, null=True)
+
+    @staticmethod
+    def expand_name(
+        name_template: str, variables: dict[str, str], artifact: Artifact
+    ) -> str:
+        """
+        Format item name following item_template.
+
+        Expand JSONPath variables against an Artifact data.
+        """
+        jsonpaths = {}
+        for name, path in variables.items():
+            try:
+                jsonpaths[name] = jsonpath_rw.parse(path)
+            except Exception as e:
+                raise ValueError(e)
+
+        expanded_variables = {}
+        for name, jsonpath in jsonpaths.items():
+            matches = jsonpath.find(artifact.data)
+            if len(matches) == 1:
+                expanded_variables[name] = matches[0].value
+            elif len(matches) > 1:
+                raise ValueError(
+                    "Too many values expanding", variables[name], artifact.data
+                )
+            else:
+                raise KeyError(variables[name], artifact.data)
+
+        return name_template.format(**expanded_variables)
 
     def __str__(self) -> str:
         """Return id, name, collection_id, child_type."""

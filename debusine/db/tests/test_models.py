@@ -53,7 +53,10 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.collections import DebianSuiteManager
+from debusine.server.collections import (
+    CollectionManagerInterface,
+    DebianSuiteManager,
+)
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import TaskTypes
@@ -1308,6 +1311,211 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_event_reactions_update_collection(self):
+        """Update collection on task completion."""
+        c = Collection.objects.create(
+            name="test",
+            category="debusine:workflow-internal-PLACEHOLDER",
+            workspace=default_workspace(),
+        )
+        cm = CollectionManagerInterface.get_manager_for(c)
+        a_replaced = Artifact(
+            workspace=default_workspace(),
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
+        )
+        a_replaced.data = {
+            'deb_fields': {
+                "Package": "actiontest",
+                "Version": "1.0-1",
+            },
+            "type": "rebuild",
+        }
+        a_replaced.save()
+        cm.add_artifact(
+            a_replaced,
+            user=self.work_request.created_by,
+            name="actiontest_rebuild",
+        )
+        item = cm.lookup(f"artifact-id:{a_replaced.id}")
+        self.assertEqual(item.artifact.id, a_replaced.id)
+
+        a_ignored = Artifact(
+            workspace=default_workspace(),
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
+        )
+        a_ignored.data = {
+            'deb_fields': {
+                "Package": "ignored",
+                "Version": "1.0-1",
+            },
+            "type": "rebuild",
+        }
+        a_ignored.save()
+        cm.add_artifact(
+            a_ignored,
+            user=self.work_request.created_by,
+            name="ignored_rebuild",
+        )
+        item = cm.lookup(f"artifact-id:{a_ignored.id}")
+        self.assertEqual(item.artifact.id, a_ignored.id)
+
+        a_replacement = Artifact(
+            workspace=default_workspace(),
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
+            created_by_work_request=self.work_request,
+        )
+        a_replacement.data = {
+            'deb_fields': {
+                "Package": "actiontest",
+                "Version": "1.0-1+b1",
+            },
+            "type": "rebuild",
+        }
+        a_replacement.save()
+
+        a_added = Artifact(
+            workspace=default_workspace(),
+            category="debusine:workflow-runtime-data-PLACEHOLDER",
+            created_by_work_request=self.work_request,
+        )
+        a_added.data = {
+            'deb_fields': {
+                "Package": "actiontest2",
+                "Version": "2.0-1+b1",
+            },
+            "type": "rebuild",
+        }
+        a_added.save()
+
+        action = [
+            "update-collection-with-artifacts",
+            {
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
+                    "data__deb_fields__Package__startswith": "actiontest",
+                },
+                "collection_id": c.id,
+                "name_template": "{name}_{type}",
+                "variables": {
+                    "name": "deb_fields.Package",
+                    "type": "type",
+                },
+            },
+        ]
+
+        self.work_request.event_reactions = {
+            "on_success": [action],
+            "on_failure": [action],
+        }
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        item = cm.lookup(f"artifact-id:{a_replaced.id}")
+        self.assertEqual(item, None)
+        item = cm.lookup(f"artifact-id:{a_ignored.id}")
+        self.assertEqual(item.artifact.id, a_ignored.id)
+        item = cm.lookup(f"artifact-id:{a_replacement.id}")
+        self.assertEqual(item.artifact.id, a_replacement.id)
+        item = cm.lookup(f"artifact-id:{a_added.id}")
+        self.assertEqual(item.artifact.id, a_added.id)
+
+        # For completeness, test NONE
+        self.work_request.result = WorkRequest.Results.NONE
+        actions = self.work_request.get_triggered_actions()
+        for action_type, actions in actions.items():
+            self.assertEqual(len(actions), 0)
+
+        # Error handling
+        action_noname_collectionconstraint = [
+            "update-collection-with-artifacts",
+            {
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
+                },
+                "collection_id": c.id,
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action_noname_collectionconstraint],
+        }
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Cannot replace or add artifact",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+            expected_count=2,
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+        action_invalid_artifact_filters = [
+            "update-collection-with-artifacts",
+            {
+                "artifact_filters": {
+                    "xxx": "yyy",
+                },
+                "collection_id": c.id,
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action_invalid_artifact_filters],
+        }
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Invalid update-collection-with-artifacts artifact_filters",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+        action_invalid_variables = [
+            "update-collection-with-artifacts",
+            {
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
+                },
+                "collection_id": c.id,
+                "name_template": "{name}",
+                "variables": {
+                    "name": "zzz",
+                },
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action_invalid_variables],
+        }
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Invalid update-collection-with-artifacts variables",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+            expected_count=2,
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+        different_workspace = Workspace.objects.create_with_name(name="test")
+        c_differentworkspace = Collection.objects.create(
+            name="test_differentworkspace",
+            category="debusine:workflow-internal-PLACEHOLDER",
+            workspace=different_workspace,
+        )
+        action_different_workspace = [
+            "update-collection-with-artifacts",
+            {
+                "collection_id": c_differentworkspace.id,
+                "artifact_filters": {
+                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
+                },
+            },
+        ]
+        self.work_request.event_reactions = {
+            "on_success": [action_different_workspace],
+        }
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        with self.assertLogsContains(
+            "Invalid update-collection-with-artifacts collection_id",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+        ):
+            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
 
 class WorkflowTemplateTests(TestCase):
@@ -2779,3 +2987,44 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         self.assertNotIn("Collection id:", str(collection_item))
         self.assertNotIn("Artifact id:", str(collection_item))
+
+    def test_expand_name(self):
+        """Item name is correctly expanded, with error handling."""
+        variables = {
+            "package": "deb_fields.Package",
+            "version": "deb_fields.Version",
+        }
+        artifact = Artifact()
+
+        item_template = "{package}_{version}"
+        artifact.data = {
+            "deb_fields": {"Package": "hello", "Version": "2.10-3"}
+        }
+        item_name = CollectionItem.expand_name(
+            item_template, variables, artifact
+        )
+        self.assertEqual(item_name, "hello_2.10-3")
+
+        variables = {
+            "package": "deb_fields.*",
+            "version": "deb_fields.Version",
+        }
+        with self.assertRaises(ValueError):
+            item_name = CollectionItem.expand_name(
+                item_template, variables, artifact
+            )
+
+        variables = {
+            "package": "]",
+        }
+        with self.assertRaises(ValueError):
+            item_name = CollectionItem.expand_name(
+                item_template, variables, artifact
+            )
+
+        variables = {"version": "deb_fields.Version"}
+        artifact.data = {}
+        with self.assertRaises(KeyError):
+            item_name = CollectionItem.expand_name(
+                item_template, variables, artifact
+            )
