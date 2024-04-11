@@ -59,7 +59,11 @@ from debusine.server.collections import (
 )
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData, TaskWorkflowData
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    EventReactions,
+    TaskTypes,
+)
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import data_generator, preserve_task_registry
@@ -1474,8 +1478,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         }
         a_added.save()
 
-        action = [
-            "update-collection-with-artifacts",
+        action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {
                     "category": "debusine:workflow-runtime-data-PLACEHOLDER",
@@ -1487,13 +1490,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
                     "name": "deb_fields.Package",
                     "type": "type",
                 },
-            },
-        ]
-
-        self.work_request.event_reactions = {
-            "on_success": [action],
-            "on_failure": [action],
-        }
+            }
+        )
+        self.work_request.event_reactions = EventReactions(
+            on_success=[action],
+            on_failure=[action],
+        )
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
         item = cm.lookup(f"artifact-id:{a_replaced.id}")
         self.assertEqual(item, None)
@@ -1511,18 +1513,17 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             self.assertEqual(len(actions), 0)
 
         # Error handling
-        action_noname_collectionconstraint = [
-            "update-collection-with-artifacts",
-            {
-                "artifact_filters": {
+        action_noname_collectionconstraint = (
+            ActionUpdateCollectionWithArtifacts(
+                artifact_filters={
                     "category": "debusine:workflow-runtime-data-PLACEHOLDER",
                 },
-                "collection_id": c.id,
-            },
-        ]
-        self.work_request.event_reactions = {
-            "on_success": [action_noname_collectionconstraint],
-        }
+                collection_id=c.id,
+            )
+        )
+        self.work_request.event_reactions = EventReactions(
+            on_success=[action_noname_collectionconstraint]
+        )
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Cannot replace or add artifact",
@@ -1532,18 +1533,19 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         ):
             self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
-        action_invalid_artifact_filters = [
-            "update-collection-with-artifacts",
-            {
-                "artifact_filters": {
-                    "xxx": "yyy",
-                },
-                "collection_id": c.id,
-            },
-        ]
-        self.work_request.event_reactions = {
-            "on_success": [action_invalid_artifact_filters],
-        }
+        action_invalid_artifact_filters = (
+            ActionUpdateCollectionWithArtifacts.parse_obj(
+                {
+                    "artifact_filters": {
+                        "xxx": "yyy",
+                    },
+                    "collection_id": c.id,
+                }
+            )
+        )
+        self.work_request.event_reactions = EventReactions(
+            on_success=[action_invalid_artifact_filters]
+        )
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Invalid update-collection-with-artifacts artifact_filters",
@@ -1552,8 +1554,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         ):
             self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
-        action_invalid_variables = [
-            "update-collection-with-artifacts",
+        action_invalid_vars = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {
                     "category": "debusine:workflow-runtime-data-PLACEHOLDER",
@@ -1563,11 +1564,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
                 "variables": {
                     "name": "zzz",
                 },
-            },
-        ]
-        self.work_request.event_reactions = {
-            "on_success": [action_invalid_variables],
-        }
+            }
+        )
+        self.work_request.event_reactions = EventReactions(
+            on_success=[action_invalid_vars]
+        )
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Invalid update-collection-with-artifacts variables",
@@ -1583,18 +1584,17 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             category="debusine:workflow-internal-PLACEHOLDER",
             workspace=different_workspace,
         )
-        action_different_workspace = [
-            "update-collection-with-artifacts",
+        action_diff_workspace = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "collection_id": c_differentworkspace.id,
                 "artifact_filters": {
                     "category": "debusine:workflow-runtime-data-PLACEHOLDER",
                 },
-            },
-        ]
-        self.work_request.event_reactions = {
-            "on_success": [action_different_workspace],
-        }
+            }
+        )
+        self.work_request.event_reactions = EventReactions(
+            on_success=[action_diff_workspace]
+        )
         self.work_request.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Invalid update-collection-with-artifacts collection_id",

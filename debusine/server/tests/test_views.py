@@ -175,7 +175,7 @@ class WorkRequestMixin:
                 'task_data': work_request.task_data,
                 'priority_base': work_request.priority_base,
                 'priority_adjustment': work_request.priority_adjustment,
-                'event_reactions': work_request.event_reactions,
+                'event_reactions': work_request.event_reactions_json,
                 'status': work_request.status,
                 'result': work_request.result,
                 'artifacts': artifact_ids,
@@ -255,7 +255,7 @@ class WorkRequestMixin:
                         'task_data': work_request.task_data,
                         'priority_base': work_request.priority_base,
                         'priority_adjustment': work_request.priority_adjustment,
-                        'event_reactions': work_request.event_reactions,
+                        'event_reactions': work_request.event_reactions_json,
                         'status': work_request.status,
                         'result': work_request.result,
                         'artifacts': list(
@@ -659,7 +659,9 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         work_request_serialized = {
             "task_name": "sbuild",
             "event_reactions": {
-                "on_failure": [("send-notification", {"channel": channel})]
+                "on_failure": [
+                    {"action": "send-notification", "channel": channel}
+                ]
             },
         }
         response = self.post_work_requests(work_request_serialized)
@@ -667,6 +669,16 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         self.assertResponseProblem(
             response, f"Non-existing channels: ['{channel}']"
         )
+
+    def test_post_work_request_invalid_reaction_events(self):
+        """Post request with an invalid channel: returns HTTP 400 and error."""
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "event_reactions": {"on_invalid": []},
+        }
+        response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(response, "Invalid event_reactions")
 
     def test_post_work_request_invalid_data(self):
         """Post request with an invalid data: returns HTTP 400 and error."""

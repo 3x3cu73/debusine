@@ -33,6 +33,9 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
     workspace = serializers.SlugRelatedField(
         queryset=Workspace.objects.all(), slug_field="name"
     )
+    event_reactions = serializers.JSONField(
+        source='event_reactions_json', required=False
+    )
 
     def __init__(self, *args, **kwargs):
         """

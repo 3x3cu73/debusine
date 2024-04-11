@@ -12,8 +12,7 @@
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from itertools import groupby
-from typing import Any, TypeAlias
-
+from typing import Annotated, Any, Literal, TypeAlias, Union
 
 try:
     import pydantic.v1 as pydantic
@@ -119,17 +118,52 @@ class BaseTaskDataModel(pydantic.BaseModel):
 class NotificationDataEmail(BaseTaskDataModel):
     """Channel data for email notifications."""
 
-    from_: pydantic.EmailStr | None = pydantic.Field(None, alias="from")
+    from_: pydantic.EmailStr | None = pydantic.Field(default=None, alias="from")
     to: list[pydantic.EmailStr] | None
     cc: list[pydantic.EmailStr] = pydantic.Field(default_factory=list)
     subject: str | None = None
 
 
-class ActionNotification(BaseTaskDataModel):
+class ActionTypes(StrEnum):
+    """Possible values for EventReaction actions."""
+
+    SEND_NOTIFICATION = "send-notification"
+    UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
+
+
+class ActionSendNotification(BaseTaskDataModel):
     """structure for notifications."""
 
+    action: Literal[ActionTypes.SEND_NOTIFICATION] = (
+        ActionTypes.SEND_NOTIFICATION
+    )
     channel: str
     data: NotificationDataEmail | None = None
+
+
+class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
+    """structure for collection update."""
+
+    action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS] = (
+        ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
+    )
+    collection_id: int
+    name_template: str | None = None
+    variables: dict[str, str] | None = None
+    artifact_filters: dict[str, Any]
+
+
+EventReaction = Annotated[
+    Union[ActionSendNotification, ActionUpdateCollectionWithArtifacts],
+    pydantic.Field(discriminator="action"),
+]
+
+
+class EventReactions(BaseTaskDataModel):
+    """Structure for event reactions."""
+
+    on_success: list[EventReaction] = []
+    on_failure: list[EventReaction] = []
 
 
 class BaseTaskData(BaseTaskDataModel):
