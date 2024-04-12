@@ -51,6 +51,7 @@ from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
 )
+from debusine.server.workflows.models import TaskWorkflowData
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import NotificationDataEmail, TaskTypes
 from debusine.utils import calculate_hash
@@ -439,7 +440,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name="workflow",
             task_data={},
             priority_base=parent.priority_effective,
-            workflow_data={"step": step, "display_name": display_name or step},
+            workflow_data_json=TaskWorkflowData(
+                step=step, display_name=display_name or step
+            ).dict(exclude_unset=True),
         )
 
     def create_workflow(
@@ -690,7 +693,9 @@ class WorkRequest(models.Model):
         blank=True,
         null=True,
     )
-    workflow_data = JSONField(default=dict, blank=True)
+    workflow_data_json = JSONField(
+        default=dict, blank=True, db_column="workflow_data"
+    )
     event_reactions = JSONField(default=dict, blank=True)
 
     class Meta(TypedModelMeta):
@@ -724,6 +729,24 @@ class WorkRequest(models.Model):
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
         return str(self.id)
+
+    @property
+    def workflow_data(self) -> TaskWorkflowData | None:
+        """Access workflow_data_json as a python structure."""
+        if self.workflow_data_json:
+            return TaskWorkflowData(**self.workflow_data_json)
+        else:
+            return None
+
+    @workflow_data.setter
+    def workflow_data(self, value: TaskWorkflowData | None) -> None:
+        """Set workflow_data_json from a python structure."""
+        if value is None:
+            self.workflow_data_json = {}
+        else:
+            self.workflow_data_json = value.dict(
+                exclude_unset=True,
+            )
 
     def clean(self):
         """

@@ -58,7 +58,7 @@ from debusine.server.collections import (
     DebianSuiteManager,
 )
 from debusine.server.workflows import Workflow
-from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.models import BaseWorkflowData, TaskWorkflowData
 from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
@@ -650,7 +650,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 6)
-        self.assertEqual(wr.workflow_data, {})
+        self.assertIsNone(wr.workflow_data)
         wr.full_clean()
 
         workspace = Workspace.objects.create_with_name(name="test")
@@ -678,7 +678,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
-        self.assertEqual(wr.workflow_data, {})
+        self.assertIsNone(wr.workflow_data)
         wr.full_clean()
 
     def test_create_workflow_callback(self) -> None:
@@ -710,7 +710,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 0)
         self.assertEqual(
-            wr.workflow_data, {"step": "test", "display_name": "test"}
+            wr.workflow_data, TaskWorkflowData(step="test", display_name="test")
         )
         wr.full_clean()
 
@@ -745,7 +745,8 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 30)
         self.assertEqual(
-            wr.workflow_data, {"step": "test1", "display_name": "Test One"}
+            wr.workflow_data,
+            TaskWorkflowData(step="test1", display_name="Test One"),
         )
         wr.full_clean()
 
@@ -1106,6 +1107,52 @@ class WorkRequestTests(TestCase):
             "extra fields not permitted",
         ):
             wr.full_clean()
+
+    def test_workflow_data_accessors(self) -> None:
+        """Test the custom pydantic accessors for workflow_data."""
+        common_args = {
+            "created_by": self.user,
+            "workspace": default_workspace(),
+            "task_type": TaskTypes.WORKER,
+            "task_name": "noop",
+            "task_data": {},
+        }
+
+        # Empty workflow_data
+        wr = WorkRequest.objects.create(**common_args)
+        self.assertEqual(wr.workflow_data_json, {})
+        self.assertIsNone(wr.workflow_data)
+
+        wr = WorkRequest.objects.create(**common_args)
+        self.assertEqual(wr.workflow_data_json, {})
+        self.assertIsNone(wr.workflow_data)
+
+        # Filled workflow data
+        wr = WorkRequest.objects.create(
+            workflow_data_json={"display_name": "Test", "step": "test"},
+            **common_args,
+        )
+        self.assertEqual(
+            wr.workflow_data_json,
+            {"display_name": "Test", "step": "test"},
+        )
+        self.assertEqual(
+            wr.workflow_data, TaskWorkflowData(display_name="Test", step="test")
+        )
+
+        wr.workflow_data = None
+        self.assertEqual(wr.workflow_data_json, {})
+        self.assertIsNone(wr.workflow_data)
+
+        wr.workflow_data = TaskWorkflowData(display_name="Test1", step="test1")
+        self.assertEqual(
+            wr.workflow_data_json,
+            {"display_name": "Test1", "step": "test1"},
+        )
+        self.assertEqual(
+            wr.workflow_data,
+            TaskWorkflowData(display_name="Test1", step="test1"),
+        )
 
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
