@@ -482,9 +482,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
             # Populate the workflow with initial work requests
             orchestrator.populate()
-        except Exception as exc:
+        except Exception:
+            # TODO: Can we have a better except than something which catches
+            #       also things like SyntaxError?
             # TODO: How can we store the error so that the user can see it?
-            logger.error("Cannot start a workflow", exc_info=exc)
+            logger.exception("Cannot start a workflow")
             work_request.status = WorkRequest.Statuses.RUNNING
             work_request.mark_completed(WorkRequest.Results.ERROR)
 
@@ -742,15 +744,45 @@ class WorkRequest(models.Model):
                     )
                 except (KeyError, ValueError) as e:
                     raise ValidationError(
-                        {"task_name": f"{self.task_name}: invalid task name"}
+                        {
+                            "task_name": f"{self.task_name}:"
+                            f" invalid {self.task_type} task name"
+                        }
                     ) from e
 
                 try:
                     task_cls(task_data=self.task_data)
                 except TaskConfigError as e:
                     raise ValidationError(
-                        {"task_data": f"invalid task data: {e}"}
+                        {
+                            "task_data": f"invalid {self.task_type}"
+                            f" task data: {e}"
+                        }
                     ) from e
+            case TaskTypes.WORKFLOW:
+                # Import here to prevent circular imports
+                from debusine.server.workflows import Workflow
+
+                try:
+                    workflow_cls = Workflow.from_name(self.task_name)
+                except (KeyError, ValueError) as e:
+                    raise ValidationError(
+                        {
+                            "task_name": f"{self.task_name}:"
+                            f" invalid workflow name"
+                        }
+                    ) from e
+
+                try:
+                    workflow_cls(self)
+                except TaskConfigError as e:
+                    raise ValidationError(
+                        {"task_data": f"invalid workflow data: {e}"}
+                    ) from e
+
+                # TODO: do we want to run expensive tests here
+                # (Workflow.validate_input), like looking up the types of
+                # references artifacts to validate them?
             case TaskTypes.INTERNAL:
                 if self.task_name not in ("synchronization_point", "workflow"):
                     raise ValidationError(
