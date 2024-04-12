@@ -8,10 +8,222 @@
 # contained in the LICENSE file.
 
 """Unit tests for task models."""
+
+import re
 from datetime import datetime, timezone
 from unittest import TestCase
 
 import debusine.tasks.models as task_models
+
+
+class CollectionItemLookupTests(TestCase):
+    """Tests for collection item lookups."""
+
+    def test_string(self) -> None:
+        """Single-item lookups are just strings."""
+        task_models.CollectionItemLookupSingle("debian@debian:archive")
+
+    def test_dict(self) -> None:
+        """Multiple-item lookups accept dicts."""
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
+            {"collection": "debian@debian:archive"}
+        )
+        self.assertEqual(
+            lookup.dict(),
+            {
+                "__root__": [
+                    {
+                        "collection": "debian@debian:archive",
+                        "child_type": "artifact",
+                        "category": None,
+                        "name_matcher": None,
+                        "data_matchers": {},
+                    }
+                ]
+            },
+        )
+
+    def test_name_matcher(self) -> None:
+        """A `name` lookup is accepted."""
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
+            {"collection": "debian@debian:archive", "name": "foo"}
+        )
+        self.assertEqual(
+            lookup.dict()["__root__"][0]["name_matcher"],
+            task_models.CollectionItemMatcher(
+                kind=task_models.CollectionItemMatcherKind.EXACT, value="foo"
+            ),
+        )
+
+    def test_name_matcher_rejects_exact(self) -> None:
+        """`name__exact` is rejected."""
+        with self.assertRaisesRegex(
+            ValueError, "Unrecognized matcher: name__exact"
+        ):
+            task_models.CollectionItemLookupMultiple.parse_obj(
+                {"collection": "debian@debian:archive", "name__exact": "foo"}
+            )
+
+    def test_name_matcher_lookup(self) -> None:
+        """Lookups such as `name__contains` are accepted."""
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
+            {"collection": "debian@debian:archive", "name__contains": "foo"}
+        )
+        self.assertEqual(
+            lookup.dict()["__root__"][0]["name_matcher"],
+            task_models.CollectionItemMatcher(
+                kind=task_models.CollectionItemMatcherKind.CONTAINS, value="foo"
+            ),
+        )
+
+    def test_name_matcher_rejects_extra_segments(self) -> None:
+        """A `name` lookup followed by two segments is rejected."""
+        with self.assertRaisesRegex(
+            ValueError, "Unrecognized matcher: name__foo__bar"
+        ):
+            task_models.CollectionItemLookupMultiple.parse_obj(
+                {"collection": "debian@debian:archive", "name__foo__bar": "foo"}
+            )
+
+    def test_name_matcher_conflict(self) -> None:
+        """Conflicting name lookups are rejected."""
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape(
+                "Conflicting matchers: ['name', 'name__contains', "
+                "'name__endswith', 'name__startswith']"
+            ),
+        ):
+            task_models.CollectionItemLookupMultiple.parse_obj(
+                {
+                    "collection": "debian@debian:archive",
+                    "name": "foo",
+                    "name__contains": "foo",
+                    "name__endswith": "foo",
+                    "name__startswith": "foo",
+                }
+            )
+
+    def test_data_matcher(self) -> None:
+        """A `data__KEY` lookup is accepted."""
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
+            {"collection": "debian@debian:archive", "data__package": "foo"}
+        )
+        self.assertEqual(
+            lookup.dict()["__root__"][0]["data_matchers"],
+            {
+                "package": task_models.CollectionItemMatcher(
+                    kind=task_models.CollectionItemMatcherKind.EXACT,
+                    value="foo",
+                )
+            },
+        )
+
+    def test_data_matcher_rejects_exact(self) -> None:
+        """`data__KEY__exact` is rejected."""
+        with self.assertRaisesRegex(
+            ValueError, "Unrecognized matcher: data__package__exact"
+        ):
+            task_models.CollectionItemLookupMultiple.parse_obj(
+                {
+                    "collection": "debian@debian:archive",
+                    "data__package__exact": "foo",
+                }
+            )
+
+    def test_data_matcher_lookup(self) -> None:
+        """Lookups such as `data__KEY__contains` are accepted."""
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
+            {
+                "collection": "debian@debian:archive",
+                "data__package__contains": "foo",
+                "data__version__startswith": "1.",
+            }
+        )
+        self.assertEqual(
+            lookup.dict()["__root__"][0]["data_matchers"],
+            {
+                "package": task_models.CollectionItemMatcher(
+                    kind=task_models.CollectionItemMatcherKind.CONTAINS,
+                    value="foo",
+                ),
+                "version": task_models.CollectionItemMatcher(
+                    kind=task_models.CollectionItemMatcherKind.STARTSWITH,
+                    value="1.",
+                ),
+            },
+        )
+
+    def test_data_matcher_rejects_extra_segments(self) -> None:
+        """A `data` lookup followed by three segments is rejected."""
+        with self.assertRaisesRegex(
+            ValueError, "Unrecognized matcher: data__package__foo__bar"
+        ):
+            task_models.CollectionItemLookupMultiple.parse_obj(
+                {
+                    "collection": "debian@debian:archive",
+                    "data__package__foo__bar": "foo",
+                }
+            )
+
+    def test_data_matcher_conflict(self) -> None:
+        """Conflicting data lookups are rejected."""
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape(
+                "Conflicting matchers: ['data__package', "
+                "'data__package__contains', 'data__package__endswith', "
+                "'data__package__startswith']"
+            ),
+        ):
+            task_models.CollectionItemLookupMultiple.parse_obj(
+                {
+                    "collection": "debian@debian:archive",
+                    "data__package": "foo",
+                    "data__package__contains": "foo",
+                    "data__package__endswith": "foo",
+                    "data__package__startswith": "foo",
+                }
+            )
+
+    def test_list(self) -> None:
+        """Multiple-item lookups accept lists."""
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
+            [
+                {"collection": "debian@debian:archive"},
+                {"collection": "kali@debian:archive"},
+            ]
+        )
+        self.assertEqual(
+            lookup.dict(),
+            {
+                "__root__": [
+                    {
+                        "collection": "debian@debian:archive",
+                        "child_type": "artifact",
+                        "category": None,
+                        "name_matcher": None,
+                        "data_matchers": {},
+                    },
+                    {
+                        "collection": "kali@debian:archive",
+                        "child_type": "artifact",
+                        "category": None,
+                        "name_matcher": None,
+                        "data_matchers": {},
+                    },
+                ]
+            },
+        )
+
+    def test_wrong_type(self) -> None:
+        """Multiple-item lookups only accept dicts or lists."""
+        with self.assertRaisesRegex(
+            ValueError,
+            "Lookup of multiple collection items must be a dictionary or a "
+            "list",
+        ):
+            task_models.CollectionItemLookupMultiple.parse_obj("foo")
 
 
 class EnumTests(TestCase):
