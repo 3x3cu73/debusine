@@ -166,7 +166,7 @@ This blueprint extends ``WorkRequest`` with the following additional fields:
 
 .. todo::
 
-   The whole expiration point needs some redesign, tracked in issue #356
+   The whole expiration point needs some redesign, tracked in issue #346
 
 
 The new ``workflow_data`` field is expected to support the following keys:
