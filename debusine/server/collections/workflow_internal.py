@@ -56,10 +56,8 @@ class WorkflowInternalManager(CollectionManagerInterface):
         self, artifact: Artifact, *, user: User | None = None
     ) -> None:
         """Remove the artifact from the collection."""
-        CollectionItem.objects.filter(
-            artifact=artifact,
-            parent_collection=self.collection,
-            removed_at__isnull=True,
+        CollectionItem.active_objects.filter(
+            artifact=artifact, parent_collection=self.collection
         ).update(removed_by_user=user, removed_at=timezone.now())
 
     def lookup(self, query: str) -> CollectionItem | None:
@@ -75,7 +73,6 @@ class WorkflowInternalManager(CollectionManagerInterface):
             parent_collection=self.collection,
             child_type=CollectionItem.Types.ARTIFACT,
             category__in=self.VALID_ARTIFACT_CATEGORIES,
-            removed_at__isnull=True,
         )
 
         if m := re.match(r"^artifact-id:(.+?)$", query):
@@ -84,7 +81,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
             raise LookupError(f'Unexpected lookup format: "{query}"')
 
         try:
-            return CollectionItem.objects.filter(query_filter).latest(
+            return CollectionItem.active_objects.filter(query_filter).latest(
                 "created_at"
             )
         except CollectionItem.DoesNotExist:

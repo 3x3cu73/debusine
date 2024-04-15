@@ -1737,6 +1737,14 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         )
 
 
+class CollectionItemActiveManager(CollectionItemManager):
+    """Manager for active collection items."""
+
+    def get_queryset(self) -> QuerySet["CollectionItem"]:
+        """Return only active collection items."""
+        return super().get_queryset().filter(removed_at__isnull=True)
+
+
 class _CollectionItemTypes(models.TextChoices):
     """Choices for the CollectionItem.type."""
 
@@ -1749,6 +1757,7 @@ class CollectionItem(models.Model):
     """CollectionItem model."""
 
     objects = CollectionItemManager()
+    active_objects = CollectionItemActiveManager()
 
     name = models.CharField(max_length=255)
 

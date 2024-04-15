@@ -194,10 +194,8 @@ class DebianSuiteManager(CollectionManagerInterface):
         self, artifact: Artifact, *, user: User | None = None
     ) -> None:
         """Remove the artifact from the collection."""
-        items = CollectionItem.objects.select_for_update().filter(
-            artifact=artifact,
-            parent_collection=self.collection,
-            removed_at__isnull=True,
+        items = CollectionItem.active_objects.select_for_update().filter(
+            artifact=artifact, parent_collection=self.collection
         )
         item_ids = {item.id for item in items.only("id")}
         items.update(removed_by_user=user, removed_at=timezone.now())
@@ -220,7 +218,6 @@ class DebianSuiteManager(CollectionManagerInterface):
         query_filter = Q(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.ARTIFACT,
-            removed_at__isnull=True,
         )
 
         if m := re.match(r"^source:(.+)$", query):
@@ -256,7 +253,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         # single suite to contain many active versions of a single package,
         # so doing the sorting in Python should be fine in practice.
         items = sorted(
-            CollectionItem.objects.filter(query_filter),
+            CollectionItem.active_objects.filter(query_filter),
             key=lambda item: Version(item.data["version"]),
         )
         if not items:
