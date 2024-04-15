@@ -609,12 +609,18 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             task_data={},
         )
 
-        with self.assertRaisesRegex(ValueError, "extra fields not permitted"):
-            WorkRequest.objects.create_workflow(
+        with self.assertLogsContains(
+            "Cannot start a workflow",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+        ):
+            wr = WorkRequest.objects.create_workflow(
                 template=template,
                 created_by=user,
                 data={"noise": 1},
             )
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""
@@ -987,7 +993,7 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(
             raised.exception.message_dict,
-            {"task_name": ['does-not-exist: invalid task name']},
+            {"task_name": ['does-not-exist: invalid Worker task name']},
         )
 
         wr.task_name = "does_not_exist"
@@ -998,7 +1004,7 @@ class WorkRequestTests(TestCase):
             raised.exception.message_dict,
             {
                 "task_name": [
-                    "does_not_exist: invalid task name",
+                    "does_not_exist: invalid Worker task name",
                 ]
             },
         )
@@ -1028,6 +1034,21 @@ class WorkRequestTests(TestCase):
         wr.full_clean()
 
         wr.task_type = TaskTypes.WORKFLOW
+        with self.assertRaises(ValidationError) as raised:
+            wr.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict,
+            {
+                "task_name": [
+                    "internalnoop: invalid workflow name",
+                ]
+            },
+        )
+
+        wr.task_name = "noop"
+        wr.full_clean()
+
+        wr.task_type = "does-not-exist"
         with self.assertRaises(NotImplementedError):
             wr.full_clean()
 
@@ -1050,7 +1071,7 @@ class WorkRequestTests(TestCase):
             task_name="sbuild",
             task_data=make_task_data(),
         )
-        wr.clean()
+        wr.full_clean()
 
         wr.task_data = make_task_data()
         wr.task_data["invalid-key"] = None
@@ -1058,7 +1079,7 @@ class WorkRequestTests(TestCase):
             ValidationError,
             "extra fields not permitted",
         ):
-            wr.clean()
+            wr.full_clean()
 
         wr.task_data = make_task_data()
         del wr.task_data["environment_id"]
@@ -1066,7 +1087,25 @@ class WorkRequestTests(TestCase):
             ValidationError,
             'The backend "auto" requires "environment_id" to be set',
         ):
-            wr.clean()
+            wr.full_clean()
+
+    def test_clean_workflow_data_raise_validation_error(self) -> None:
+        """Check validation of workflow data."""
+        wr = WorkRequest.objects.create(
+            created_by=self.user,
+            workspace=default_workspace(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="noop",
+            task_data={},
+        )
+        wr.full_clean()
+
+        wr.task_data["spurious"] = True
+        with self.assertRaisesRegex(
+            ValidationError,
+            "extra fields not permitted",
+        ):
+            wr.full_clean()
 
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
