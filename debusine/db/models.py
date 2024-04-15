@@ -699,6 +699,7 @@ class WorkRequest(models.Model):
         on_delete=models.CASCADE,
         blank=True,
         null=True,
+        related_name="children",
     )
     workflow_data_json = JSONField(
         default=dict, blank=True, db_column="workflow_data"
@@ -1082,6 +1083,14 @@ class WorkRequest(models.Model):
         while parent.parent is not None:
             parent = parent.parent
         return parent
+
+    @property
+    def workflow_display_name(self) -> str:
+        """Return this work request's name for display in a workflow."""
+        if self.workflow_data is not None:
+            return self.workflow_data.display_name
+        else:
+            return self.task_name
 
 
 class File(models.Model):

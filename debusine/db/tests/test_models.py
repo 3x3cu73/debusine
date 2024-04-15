@@ -1255,6 +1255,20 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(wr.get_workflow_root(), root)
 
+    def test_workflow_display_name_explicit(self) -> None:
+        """`workflow_display_name` returns an explicitly-set display name."""
+        wr = self.create_work_request(
+            workflow_data_json={"display_name": "Foo", "step": "foo"}
+        )
+
+        self.assertEqual(wr.workflow_display_name, "Foo")
+
+    def test_workflow_display_name_task_name(self) -> None:
+        """`workflow_display_name` defaults to the task name."""
+        wr = self.create_work_request(task_name="noop")
+
+        self.assertEqual(wr.workflow_display_name, "noop")
+
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
     """Tests for the WorkRequest class scheduling."""

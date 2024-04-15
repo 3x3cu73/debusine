@@ -34,6 +34,7 @@ from debusine.db.models import (
     Token,
     User,
     WorkRequest,
+    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
@@ -174,6 +175,37 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
 
         # latest first
         self.assertEqual(response.context["work_request_list"][0].id, 12)
+
+    def test_homepage_exclude_internal_work_requests(self):
+        """The homepage excludes the user's INTERNAL work requests."""
+        username = "testuser"
+
+        user = get_user_model().objects.create_user(
+            username=username, password="password"
+        )
+
+        self.client.force_login(user)
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="noop",
+            task_data={},
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=user
+        )
+        synchronization_point = (
+            WorkRequest.objects.create_synchronization_point(parent=root)
+        )
+
+        response = self.client.get(reverse("homepage:homepage"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, _html_work_request_row(root), html=True)
+        self.assertNotContains(
+            response, _html_work_request_row(synchronization_point), html=True
+        )
 
 
 class LoginViewTests(TestCase):

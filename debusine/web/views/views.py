@@ -53,6 +53,7 @@ from debusine.server.views import (
     ProblemResponse,
     ValidatePermissionsMixin,
 )
+from debusine.tasks.models import TaskTypes
 from debusine.utils import parse_range_header
 from debusine.web.forms import ArtifactForm, TokenForm
 from debusine.web.views.mixins import PaginationMixin
@@ -96,9 +97,11 @@ class HomepageView(TemplateView):
         context = super().get_context_data(**kwargs)
 
         if self.request.user.is_authenticated:
-            context["work_request_list"] = WorkRequest.objects.filter(
-                created_by=self.request.user
-            ).order_by("-created_at")[0:5]
+            context["work_request_list"] = (
+                WorkRequest.objects.filter(created_by=self.request.user)
+                .exclude(task_type=TaskTypes.INTERNAL)
+                .order_by("-created_at")[0:5]
+            )
 
             # Access to public and not public workspaces
             context["workspace_list"] = Workspace.objects.order_by("name")
