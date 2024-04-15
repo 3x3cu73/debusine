@@ -105,14 +105,13 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             & Q(data__codename=codename)
             & Q(data__architecture=arch)
             & Q(child_type=CollectionItem.Types.ARTIFACT)
-            & Q(removed_at__isnull=True)
         )
 
         if variant is not None:
             query_filter &= Q(data__variant=variant)
 
         try:
-            return CollectionItem.objects.filter(query_filter).latest(
+            return CollectionItem.active_objects.filter(query_filter).latest(
                 "created_at"
             )
         except CollectionItem.DoesNotExist:

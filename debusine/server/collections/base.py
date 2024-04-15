@@ -264,13 +264,12 @@ class CollectionManagerInterface(ABC):
         query_filter = Q(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.ARTIFACT,
-            removed_at__isnull=True,
             name=kwargs["name"],
         )
         try:
-            old_item = CollectionItem.objects.filter(query_filter).latest(
-                "created_at"
-            )
+            old_item = CollectionItem.active_objects.filter(
+                query_filter
+            ).latest("created_at")
             old_artifact = old_item.artifact
         except CollectionItem.DoesNotExist:
             pass
