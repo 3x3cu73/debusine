@@ -1044,14 +1044,14 @@ class SbuildTaskTests(
                         source=dsc["Source"],
                         version=dsc["Version"],
                     ),
-                    workspace=self.task.workspace,
+                    workspace=self.task.workspace_name,
                     work_request=None,
                 ),
                 call(
                     Upload.create(
                         changes_file=changes_file, exclude_files=set()
                     ),
-                    workspace=self.task.workspace,
+                    workspace=self.task.workspace_name,
                     work_request=None,
                 ),
             ]
@@ -1068,7 +1068,7 @@ class SbuildTaskTests(
         dsc = self.write_dsc_example_file(self.task._dsc_file)
         (log_file := temp_directory / "log.build").write_text("log file")
 
-        self.task.work_request = 5
+        self.task.work_request_id = 5
 
         self.task.upload_artifacts(temp_directory, execution_success=False)
 
@@ -1084,8 +1084,8 @@ class SbuildTaskTests(
                         source=dsc["Source"],
                         version=dsc["Version"],
                     ),
-                    workspace=self.task.workspace,
-                    work_request=self.task.work_request,
+                    workspace=self.task.workspace_name,
+                    work_request=self.task.work_request_id,
                 )
             ]
         )
@@ -1127,12 +1127,12 @@ class SbuildTaskTests(
                 PackageBuildLog.create(
                     file=build_file, source=source, version=version
                 ),
-                workspace=self.task.workspace,
+                workspace=self.task.workspace_name,
                 work_request=None,
             ),
             call(
                 Upload.create(changes_file=changes_file, exclude_files=set()),
-                workspace=self.task.workspace,
+                workspace=self.task.workspace_name,
                 work_request=None,
             ),
         ]
@@ -1341,18 +1341,18 @@ class SbuildTaskTests(
         dsc_data = self.write_dsc_example_file(self.task._dsc_file)
         self.write_deb_file(build_directory / "hello_1.0_amd64.deb")
         debusine_mock = self.patch_sbuild_debusine()
-        self.task.work_request = 8
+        self.task.work_request_id = 8
 
         self.task.upload_artifacts(build_directory, execution_success=True)
 
-        workspace = self.task.workspace
+        workspace_name = self.task.workspace_name
         expected_upload_artifact_calls = [
             call(
                 BinaryPackage.create(
                     file=build_directory / "hello_1.0_amd64.deb",
                 ),
-                workspace=workspace,
-                work_request=self.task.work_request,
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
             ),
             call(
                 BinaryPackages.create(
@@ -1362,8 +1362,8 @@ class SbuildTaskTests(
                     architecture="amd64",
                     files=[build_directory / "hello_1.0_amd64.deb"],
                 ),
-                workspace=workspace,
-                work_request=self.task.work_request,
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
             ),
         ]
         self.assertEqual(
@@ -1397,11 +1397,11 @@ class SbuildTaskTests(
         changes_file = temp_directory / "python-network.changes"
         self.write_changes_file(changes_file, [file1, file2])
 
-        self.task.work_request = 8
+        self.task.work_request_id = 8
 
         self.task.upload_artifacts(temp_directory, execution_success=True)
 
-        workspace = self.task.workspace
+        workspace_name = self.task.workspace_name
 
         expected_upload_artifact_calls = [
             call(
@@ -1410,18 +1410,18 @@ class SbuildTaskTests(
                     source=dsc_data["Source"],
                     version=dsc_data["Version"],
                 ),
-                workspace=workspace,
-                work_request=self.task.work_request,
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
             ),
             call(
                 BinaryPackage.create(file=file1),
-                workspace=workspace,
-                work_request=self.task.work_request,
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
             ),
             call(
                 BinaryPackage.create(file=file2),
-                workspace=workspace,
-                work_request=self.task.work_request,
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
             ),
             call(
                 BinaryPackages.create(
@@ -1431,15 +1431,15 @@ class SbuildTaskTests(
                     architecture="amd64",
                     files=[file1, file2],
                 ),
-                workspace=workspace,
-                work_request=self.task.work_request,
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
             ),
             call(
                 Upload.create(
                     changes_file=changes_file,
                 ),
-                workspace=workspace,
-                work_request=self.task.work_request,
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
             ),
         ]
         self.assertEqual(

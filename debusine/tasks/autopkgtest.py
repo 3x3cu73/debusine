@@ -343,6 +343,6 @@ class Autopkgtest(
 
         self.debusine.upload_artifact(
             autopkgtest_artifact,
-            workspace=self.workspace,
-            work_request=self.work_request,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
         )

@@ -129,8 +129,8 @@ class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
 
         uploaded = self.debusine.upload_artifact(
             blhc_artifact,
-            workspace=self.workspace,
-            work_request=self.work_request,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
         )
 
         for source_artifact_id in self._source_artifacts_ids:

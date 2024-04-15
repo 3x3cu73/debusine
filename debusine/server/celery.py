@@ -16,6 +16,7 @@ from celery import shared_task
 from django.db import transaction
 
 from debusine.db.models import WorkRequest
+from debusine.server.tasks import BaseInternalTask
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import TaskTypes
 
@@ -54,11 +55,9 @@ def run_internal_task(work_request_id: int) -> bool:
         logger.error("Task: %s failed to configure", task_name)
         work_request.mark_completed(WorkRequest.Results.ERROR)
         raise
+    assert isinstance(task, BaseInternalTask)
 
-    assert task.TASK_TYPE == TaskTypes.SERVER
-
-    task.work_request = work_request.id
-    task.workspace = work_request.workspace.name
+    task.set_work_request(work_request)
 
     try:
         with transaction.atomic():

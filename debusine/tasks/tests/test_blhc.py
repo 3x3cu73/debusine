@@ -140,14 +140,14 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
 
         debusine_mock.upload_artifact.side_effect = uploaded_artifacts
 
-        # self.task.workspace is set by the Worker
+        # self.task.workspace_name is set by the Worker
         # and is the workspace that downloads the artifact
         # containing the files needed for Blhc
-        self.task.workspace = workspace_name
+        self.task.workspace_name = workspace_name
 
-        # The worker set self.task.work_request of the task
-        work_request = 147
-        self.task.work_request = work_request
+        # The worker set self.task.work_request_id of the task
+        work_request_id = 147
+        self.task.work_request_id = work_request_id
 
         self.task.upload_artifacts(exec_dir, execution_success=True)
 
@@ -159,7 +159,7 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
             call(
                 blhc_artifact,
                 workspace=workspace_name,
-                work_request=work_request,
+                work_request=work_request_id,
             )
         )
 
@@ -180,13 +180,13 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         """Test full (mocked) execution."""
         # Full execution
         self.configure_task(override={"input": {'artifact_id': 1}})
-        self.task.workspace = "testing"
+        self.task.workspace_name = "testing"
         download_directory = self.create_temporary_directory()
 
         debusine_mock = self.mock_debusine()
         debusine_mock.download_artifact.return_value = True
         debusine_mock.upload_artifact.return_value = RemoteArtifact(
-            id=2, workspace=self.task.workspace
+            id=2, workspace=self.task.workspace_name
         )
 
         self.assertTrue(self.task.fetch_input(download_directory))
@@ -224,8 +224,8 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
             BlhcArtifact.create(
                 blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME
             ),
-            workspace=self.task.workspace,
-            work_request=self.task.work_request,
+            workspace=self.task.workspace_name,
+            work_request=self.task.work_request_id,
         )
         debusine_mock.relation_create.assert_called_once_with(
             2, 1, "relates-to"

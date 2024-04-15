@@ -299,8 +299,8 @@ class Sbuild(
         )
         return self.debusine.upload_artifact(
             package_build_log,
-            workspace=self.workspace,
-            work_request=self.work_request,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
         )
 
     def _upload_binary_upload(
@@ -320,8 +320,8 @@ class Sbuild(
         )
         return self.debusine.upload_artifact(
             artifact_binary_upload,
-            workspace=self.workspace,
-            work_request=self.work_request,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
         )
 
     def _create_binary_package_local_artifacts(
@@ -388,8 +388,8 @@ class Sbuild(
                 remote_artifacts.append(
                     self.debusine.upload_artifact(
                         package,
-                        workspace=self.workspace,
-                        work_request=self.work_request,
+                        workspace=self.workspace_name,
+                        work_request=self.work_request_id,
                     )
                 )
 
