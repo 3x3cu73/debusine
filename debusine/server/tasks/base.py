@@ -44,8 +44,8 @@ class BaseInternalTask(BaseTask[TD], Generic[TD]):
         if self._debug_log_files_directory is None:
             return
 
-        work_request = WorkRequest.objects.get(pk=self.work_request)
-        workspace = Workspace.objects.get(name=self.workspace)
+        work_request = WorkRequest.objects.get(pk=self.work_request_id)
+        workspace = Workspace.objects.get(name=self.workspace_name)
 
         work_request_debug_logs = WorkRequestDebugLogs.create(
             files=Path(self._debug_log_files_directory.name).glob("*")

@@ -593,8 +593,8 @@ class MmDebstrapTests(
         calls.append(
             call(
                 expected_system_artifact,
-                workspace=self.task.workspace,
-                work_request=self.task.work_request,
+                workspace=self.task.workspace_name,
+                work_request=self.task.work_request_id,
             )
         )
 

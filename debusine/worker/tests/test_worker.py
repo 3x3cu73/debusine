@@ -528,7 +528,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         # Check the workspace assigned in server.py
         self.assertEqual(
-            mocked_execute.call_args[0][0].workspace, "TestWorkspace"
+            mocked_execute.call_args[0][0].workspace_name, "TestWorkspace"
         )
 
         # BaseTask.configure_server_access was called

@@ -883,11 +883,12 @@ class AutopkgtestTests(
         # Worker would set the server
         self.task.configure_server_access(debusine_mock)
 
-        # self.task.workspace and self.task.work_request are set by the Worker.
+        # self.task.workspace_name and self.task.work_request_id are set by
+        # the Worker.
         workspace_name = "testing"
-        self.task.workspace = workspace_name
-        work_request = 170
-        self.task.work_request = work_request
+        self.task.workspace_name = workspace_name
+        work_request_id = 170
+        self.task.work_request_id = work_request_id
 
         results = {"testname": DebianAutopkgtestResult(status="PASS")}
         self.task._parsed = results
@@ -920,7 +921,7 @@ class AutopkgtestTests(
             call(
                 expected_autopkgtest_artifact,
                 workspace=workspace_name,
-                work_request=work_request,
+                work_request=work_request_id,
             )
         )
 

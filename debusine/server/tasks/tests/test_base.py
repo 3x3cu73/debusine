@@ -62,9 +62,9 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
             file.write("log")
         assert self.task._debug_log_files_directory is not None
 
-        self.task.workspace = "System"
-        self.workspace = Workspace.objects.get(name=self.task.workspace)
-        self.task.work_request = self.create_work_request().id
+        self.task.workspace_name = "System"
+        self.workspace = Workspace.objects.get(name=self.task.workspace_name)
+        self.task.work_request_id = self.create_work_request().id
         self.task._source_artifacts_ids = [
             artifact.id for artifact in source_artifacts or []
         ]
@@ -118,7 +118,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         self.task._upload_work_request_debug_logs()
 
         artifact = self.assert_uploaded_work_request_debug_logs_artifact(
-            self.workspace, self.task.work_request, expected_files
+            self.workspace, self.task.work_request_id, expected_files
         )
 
         self.assertEqual(artifact.relations.count(), 1)
@@ -135,7 +135,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         self.task._upload_work_request_debug_logs()
 
         self.assert_uploaded_work_request_debug_logs_artifact(
-            self.workspace, self.task.work_request, expected_files
+            self.workspace, self.task.work_request_id, expected_files
         )
 
     def test_upload_work_request_no_log_files(self):

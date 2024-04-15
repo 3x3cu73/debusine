@@ -203,13 +203,13 @@ class BaseTask(Generic[TD]):
         # stopped if it is already running
         self._aborted = False
 
-        self.work_request: int | None = None
+        self.work_request_id: int | None = None
 
         # Workspace is used when uploading artifacts.
         # If it's None: the artifacts are created in the default workspace.
-        # When the worker instantiates the task it should set self.workspace
-        # (see issue #186).
-        self.workspace: str | None = None
+        # When the worker instantiates the task it should set
+        # self.workspace_name (see issue #186).
+        self.workspace_name: str | None = None
 
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
@@ -538,8 +538,8 @@ class BaseExternalTask(BaseTask[TD], Generic[TD]):
 
         remote_artifact = self.debusine.upload_artifact(
             work_request_debug_logs_artifact,
-            workspace=self.workspace,
-            work_request=self.work_request,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
         )
 
         for source_artifact_id in self._source_artifacts_ids:

@@ -482,8 +482,8 @@ class Worker:
         self._task_running.configure_server_access(
             Debusine(self._config.api_url, self._config.token, logger=logger)
         )
-        self._task_running.work_request = work_request.id
-        self._task_running.workspace = work_request.workspace
+        self._task_running.work_request_id = work_request.id
+        self._task_running.workspace_name = work_request.workspace
 
         self._task_name = self._task_running.name
 

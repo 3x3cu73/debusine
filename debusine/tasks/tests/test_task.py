@@ -95,7 +95,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
     def test_task_initialize_member_variables(self):
         """Member variables expected used in other methods are initialized."""
-        self.assertIsNone(self.task.workspace)
+        self.assertIsNone(self.task.workspace_name)
         self.assertEqual(self.task._source_artifacts_ids, [])
 
     def test_name_is_set(self):
@@ -511,8 +511,8 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         with self.task.open_debug_log_file("test.log") as file:
             file.write("log")
 
-        self.task.workspace = "System"
-        self.task.work_request = 5
+        self.task.workspace_name = "System"
+        self.task.work_request_id = 5
 
         if source_artifacts_ids is None:
             self.task._source_artifacts_ids = []
@@ -541,8 +541,8 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         self.task.debusine.upload_artifact.assert_called_with(
             work_request_debug_logs_artifact,
-            workspace=self.task.workspace,
-            work_request=self.task.work_request,
+            workspace=self.task.workspace_name,
+            work_request=self.task.work_request_id,
         )
 
         self.task.debusine.relation_create.assert_called_with(
@@ -561,8 +561,8 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         self.task.debusine.upload_artifact.assert_called_with(
             work_request_debug_logs_artifact,
-            workspace=self.task.workspace,
-            work_request=self.task.work_request,
+            workspace=self.task.workspace_name,
+            work_request=self.task.work_request_id,
         )
 
     def test_upload_work_request_no_log_files(self):

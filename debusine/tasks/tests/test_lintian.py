@@ -943,14 +943,14 @@ class LintianTests(
 
         debusine_mock.upload_artifact.side_effect = uploaded_artifacts
 
-        # self.task.workspace is set by the Worker
+        # self.task.workspace_name is set by the Worker
         # and is the workspace that downloads the artifact
         # containing the files needed for Lintian
-        self.task.workspace = workspace_name
+        self.task.workspace_name = workspace_name
 
-        # The worker set self.task.work_request of the task
-        work_request = 147
-        self.task.work_request = work_request
+        # The worker set self.task.work_request_id of the task
+        work_request_id = 147
+        self.task.work_request_id = work_request_id
 
         self.task.upload_artifacts(exec_dir, execution_success=True)
 
@@ -973,7 +973,7 @@ class LintianTests(
                 call(
                     lintian_artifact,
                     workspace=workspace_name,
-                    work_request=work_request,
+                    work_request=work_request_id,
                 )
             )
 

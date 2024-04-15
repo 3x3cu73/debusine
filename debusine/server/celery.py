@@ -57,8 +57,8 @@ def run_internal_task(work_request_id: int) -> bool:
 
     assert task.TASK_TYPE == TaskTypes.SERVER
 
-    task.work_request = work_request.id
-    task.workspace = work_request.workspace.name
+    task.work_request_id = work_request.id
+    task.workspace_name = work_request.workspace.name
 
     try:
         with transaction.atomic():
