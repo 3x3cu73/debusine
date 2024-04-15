@@ -45,11 +45,9 @@ Dictionary
 A dictionary lookup specifies a collection and a list of filters that are
 applied to it, returning all the artifacts or collections that match.
 
-The ``.collection`` key provides a string lookup (as above) which is
-resolved to a collection.  It is an error if this lookup does not return a
+The ``collection`` key provides a string lookup (as above) which is resolved
+to a collection.  It is an error if this lookup does not return a
 collection.
-
-Other keys beginning with a dot are reserved for future use.
 
 All other keys are filters on properties of the active items in this
 collection.  Only certain keys are allowed:
@@ -81,7 +79,7 @@ in their per-item data:
 
 .. code-block:: yaml
 
-   .collection: debian/trixie
+   collection: debian/trixie
    child_type: artifact
    category: debian:binary-package
    data__package: libc6
@@ -101,9 +99,9 @@ collection looked up by ``debian/trixie`` that have either (1) ``package:
 
 .. code-block:: yaml
 
-   - .collection: debian/trixie
+   - collection: debian/trixie
      data__package: libc6-dev
      data__version: "2.37-15"
-   - .collection: debian/trixie
+   - collection: debian/trixie
      name__startswith: debhelper_13.15.3_
    - 123@artifacts

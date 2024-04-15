@@ -11,7 +11,8 @@
 
 from datetime import datetime
 from enum import Enum, StrEnum, auto
-from typing import Any
+from itertools import groupby
+from typing import Any, TypeAlias
 
 
 try:
@@ -141,6 +142,144 @@ class BaseTaskData(BaseTaskDataModel):
     """
 
     pass
+
+
+# Lookups resulting in exactly one collection item.
+CollectionItemLookupSingle: TypeAlias = str
+
+
+class CollectionItemLookupChildType(StrEnum):
+    """Possible values for CollectionItemLookupDict.child_type."""
+
+    BARE = "bare"
+    ARTIFACT = "artifact"
+    COLLECTION = "collection"
+
+
+class CollectionItemMatcherKind(StrEnum):
+    """Possible values for CollectionItemMatcher.kind."""
+
+    CONTAINS = "contains"
+    ENDSWITH = "endswith"
+    EXACT = "exact"
+    STARTSWITH = "startswith"
+
+
+class CollectionItemMatcher(BaseTaskDataModel):
+    """A matcher for collection item name or per-item data fields."""
+
+    kind: CollectionItemMatcherKind
+    value: str
+
+
+class CollectionItemLookupDict(BaseTaskDataModel):
+    """Dictionary lookups for collection items."""
+
+    collection: CollectionItemLookupSingle
+    child_type: CollectionItemLookupChildType = (
+        CollectionItemLookupChildType.ARTIFACT
+    )
+    category: str | None = None
+    name_matcher: CollectionItemMatcher | None = None
+    data_matchers: dict[str, CollectionItemMatcher] = pydantic.Field(
+        default_factory=dict
+    )
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.root_validator(pre=True, allow_reuse=True)
+    def normalize_matchers(
+        cls, values: dict[str, Any]  # noqa: U100
+    ) -> dict[str, Any]:
+        """
+        Transform the lookup syntax into a form more convenient for pydantic.
+
+        `name`, `name__*`, `data__KEY`, and `data__KEY__*` keys in `values`
+        are transformed into :py:class:`CollectionItemMatcher` instances
+        stored in `name_matcher` and `data_matchers`.  Conflicting lookup
+        suffixes are rejected.
+        """
+
+        def split_words(s: str) -> list[str]:
+            return s.split("__")
+
+        def matcher_prefix(s: str) -> tuple[str, ...]:
+            match split_words(s):
+                case ["name", *_]:
+                    return ("name",)
+                case ["data", data_key, *_]:
+                    return ("data", data_key)
+                case _:
+                    return ()
+
+        for key, group in groupby(
+            sorted(values, key=matcher_prefix), matcher_prefix
+        ):
+            if not key:
+                # Only keys with `name` or `data` as their first segment
+                # need transformation.
+                continue
+            matcher_names = list(group)
+            if len(matcher_names) > 1:
+                raise ValueError(
+                    f"Conflicting matchers: {sorted(matcher_names)}"
+                )
+            assert len(matcher_names) == 1
+            matcher_name = matcher_names[0]
+
+            data_key: str | None = None
+            match (words := split_words(matcher_name)):
+                case ["name"]:
+                    kind = "exact"
+                case ["name", kind] if kind != "exact":
+                    pass
+                case ["data", data_key]:
+                    kind = "exact"
+                case ["data", data_key, kind] if kind != "exact":
+                    pass
+                case _:
+                    # We filter out keys with first segments other than
+                    # `name` and `data` earlier, so anything that reaches
+                    # here must be a malformed lookup.
+                    raise ValueError(f"Unrecognized matcher: {matcher_name}")
+
+            matcher = CollectionItemMatcher(
+                kind=CollectionItemMatcherKind(kind), value=values[matcher_name]
+            )
+            if words[0] == "name":
+                values["name_matcher"] = matcher
+            else:
+                assert words[0] == "data"
+                assert data_key is not None
+                values.setdefault("data_matchers", {})[data_key] = matcher
+            for k in matcher_names:
+                del values[k]
+
+        return values
+
+
+class CollectionItemLookupMultiple(BaseTaskDataModel):
+    """Lookups resulting in multiple collection items."""
+
+    # CollectionItemLookupMultiple parses a list instead of an object/dict
+    __root__: list[CollectionItemLookupDict]
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.validator("__root__", pre=True, allow_reuse=True)
+    def normalize(cls, values: Any) -> list[Any]:  # noqa: U100
+        """Normalize into a list of multiple matchers."""
+        if isinstance(values, dict):
+            return [values]
+        elif isinstance(values, list):
+            return values
+        else:
+            raise ValueError(
+                "Lookup of multiple collection items must be a dictionary or "
+                "a list"
+            )
 
 
 class BaseTaskDataWithExecutor(BaseTaskData):
