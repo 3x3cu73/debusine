@@ -14,7 +14,7 @@ from pathlib import Path
 from django.test import TestCase
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
-from debusine.db.models import Artifact, ArtifactRelation, Workspace
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.tasks.base import BaseInternalTask
 from debusine.tasks.models import BaseTaskData, WorkerType
 from debusine.tasks.tests.test_task import TestBaseTask2Data
@@ -62,9 +62,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
             file.write("log")
         assert self.task._debug_log_files_directory is not None
 
-        self.task.workspace_name = "System"
-        self.workspace = Workspace.objects.get(name=self.task.workspace_name)
-        self.task.work_request_id = self.create_work_request().id
+        self.task.set_work_request(self.create_work_request())
         self.task._source_artifacts_ids = [
             artifact.id for artifact in source_artifacts or []
         ]
@@ -78,8 +76,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
 
     def assert_uploaded_work_request_debug_logs_artifact(
         self,
-        workspace: Workspace,
-        work_request_id: int,
+        work_request: WorkRequest,
         expected_files: list[tuple[str, bytes]],
     ) -> Artifact:
         """Assert that an Artifact was created."""
@@ -90,10 +87,12 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         assert artifact.created_by_work_request is not None
 
         self.assertEqual(artifact.category, WorkRequestDebugLogs._category)
-        self.assertEqual(artifact.workspace, workspace)
+        self.assertEqual(artifact.workspace, work_request.workspace)
         self.assertEqual(artifact.data, {})
-        self.assertEqual(artifact.created_by_work_request.id, work_request_id)
-        file_store = workspace.default_file_store.get_backend_object()
+        self.assertEqual(artifact.created_by_work_request, work_request)
+        file_store = (
+            work_request.workspace.default_file_store.get_backend_object()
+        )
         for file_in_artifact, (name, contents) in zip(
             artifact.fileinartifact_set.order_by("id"), expected_files
         ):
@@ -118,7 +117,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         self.task._upload_work_request_debug_logs()
 
         artifact = self.assert_uploaded_work_request_debug_logs_artifact(
-            self.workspace, self.task.work_request_id, expected_files
+            self.task.work_request, expected_files
         )
 
         self.assertEqual(artifact.relations.count(), 1)
@@ -135,7 +134,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         self.task._upload_work_request_debug_logs()
 
         self.assert_uploaded_work_request_debug_logs_artifact(
-            self.workspace, self.task.work_request_id, expected_files
+            self.task.work_request, expected_files
         )
 
     def test_upload_work_request_no_log_files(self):

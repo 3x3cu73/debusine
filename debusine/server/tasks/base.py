@@ -31,6 +31,20 @@ class BaseInternalTask(BaseTask[TD], Generic[TD]):
 
     TASK_TYPE = TaskTypes.SERVER
 
+    # Set by the Celery worker via :py:meth:`set_work_request`.
+    work_request: WorkRequest | None = None
+    workspace: Workspace | None = None
+
+    def set_work_request(self, work_request: WorkRequest) -> None:
+        """Set this task's work request and workspace."""
+        self.work_request = work_request
+        self.workspace = work_request.workspace
+
+        # BaseTask attributes; less useful for server tasks since we have
+        # the model instances, but we set them anyway for compatibility.
+        self.work_request_id = work_request.id
+        self.workspace_name = work_request.workspace.name
+
     def _upload_work_request_debug_logs(self):
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
@@ -44,17 +58,14 @@ class BaseInternalTask(BaseTask[TD], Generic[TD]):
         if self._debug_log_files_directory is None:
             return
 
-        work_request = WorkRequest.objects.get(pk=self.work_request_id)
-        workspace = Workspace.objects.get(name=self.workspace_name)
-
         work_request_debug_logs = WorkRequestDebugLogs.create(
             files=Path(self._debug_log_files_directory.name).glob("*")
         )
 
         artifact = Artifact.objects.create_from_local_artifact(
             work_request_debug_logs,
-            workspace,
-            created_by_work_request=work_request,
+            self.workspace,
+            created_by_work_request=self.work_request,
         )
 
         for source_artifact_id in self._source_artifacts_ids:
