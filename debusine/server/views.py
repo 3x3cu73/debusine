@@ -30,7 +30,12 @@ from django.http import (
 from django.utils import timezone
 
 from rest_framework import status, views
-from rest_framework.generics import CreateAPIView, DestroyAPIView, ListAPIView
+from rest_framework.generics import (
+    CreateAPIView,
+    DestroyAPIView,
+    ListAPIView,
+    UpdateAPIView,
+)
 from rest_framework.pagination import CursorPagination
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.permissions import BasePermission
@@ -59,6 +64,7 @@ from debusine.server.serializers import (
     ArtifactSerializerResponse,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
+    WorkRequestUpdateSerializer,
     WorkerRegisterSerializer,
 )
 from debusine.tasks import BaseTask
@@ -71,6 +77,7 @@ if TYPE_CHECKING:
     CreateAPIViewBase = CreateAPIView
     DestroyAPIViewBase = DestroyAPIView
     ListAPIViewBase = ListAPIView
+    UpdateAPIViewBase = UpdateAPIView
 else:
     # REST framework's generic views don't support generic types at run-time
     # yet.
@@ -86,9 +93,14 @@ else:
         def __class_getitem__(*args):
             return ListAPIView
 
+    class _UpdateAPIViewBase:
+        def __class_getitem__(*args):
+            return UpdateAPIView
+
     CreateAPIViewBase = _CreateAPIViewBase
     DestroyAPIViewBase = _DestroyAPIViewBase
     ListAPIViewBase = _ListAPIViewBase
+    UpdateAPIViewBase = _UpdateAPIViewBase
 
 
 class ProblemResponse(JsonResponse):
@@ -257,7 +269,9 @@ class WorkRequestPagination(CursorPagination):
     ordering = "-created_at"
 
 
-class WorkRequestView(ListAPIViewBase[WorkRequest]):
+class WorkRequestView(
+    ListAPIViewBase[WorkRequest], UpdateAPIViewBase[WorkRequest]
+):
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [
@@ -266,6 +280,7 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
     serializer_class = WorkRequestSerializer
     pagination_class = WorkRequestPagination
     queryset = WorkRequest.objects.all()
+    lookup_url_kwarg = "work_request_id"
 
     def get(self, request, work_request_id: int | None = None):
         """Return status information for WorkRequest or not found."""
@@ -390,6 +405,50 @@ class WorkRequestView(ListAPIViewBase[WorkRequest]):
                     non_existing_channels.add(channel_name)
 
         return non_existing_channels
+
+    # TODO: We can't declare the return type properly here because the
+    # return type of UpdateAPIView.patch is rest_framework.response.Response
+    # and ProblemResponse isn't a subtype of that.  It works anyway, but
+    # needs to be fixed somehow.
+    def patch(self, request: Request, *args: Any, **kwargs: Any):
+        """Update properties of a work request."""
+        # Only a subset of properties may be patched.
+        work_request_deserialized = WorkRequestUpdateSerializer(
+            data=request.data
+        )
+        work_request_deserialized.is_valid(raise_exception=True)
+
+        # Only users with appropriate permissions may set priority
+        # adjustments.
+        priority_adjustment = work_request_deserialized.validated_data.get(
+            "priority_adjustment"
+        )
+        if priority_adjustment is None:
+            pass
+        else:
+            token = IsTokenUserAuthenticated().token(request)
+            # permission_classes is declared such that we won't get this far
+            # unless the request has an enabled token with an associated
+            # user.
+            assert token is not None
+            assert token.user is not None
+            # Users with manage_workrequest_priorities have full access.
+            if token.user.has_perm("db.manage_workrequest_priorities"):
+                pass
+            # Users can set non-positive priority adjustments on their own
+            # work requests.
+            elif (
+                priority_adjustment <= 0
+                and token.user == self.get_object().created_by
+            ):
+                pass
+            else:
+                return ProblemResponse(
+                    "You are not permitted to set priority adjustments",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+        return super().patch(request, *args, **kwargs)
 
 
 class UpdateWorkRequestAsCompletedView(views.APIView):

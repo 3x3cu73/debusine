@@ -86,12 +86,27 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             'worker',
             'task_name',
             'task_data',
+            'priority_base',
+            'priority_adjustment',
             'event_reactions',
             'status',
             'result',
             'artifacts',
             'workspace',
         ]
+
+
+class WorkRequestUpdateSerializer(WorkRequestSerializer):
+    """Serializer for updating work requests."""
+
+    class Meta:
+        model = WorkRequest
+        fields = ['priority_adjustment']
+
+    def __init__(self, *args, **kwargs):
+        """Ensure that only expected fields are passed."""
+        kwargs["only_fields"] = self.Meta.fields
+        super().__init__(*args, **kwargs)
 
 
 class WorkerRegisterSerializer(serializers.Serializer[Never]):

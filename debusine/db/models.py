@@ -686,6 +686,12 @@ class WorkRequest(models.Model):
                 ),
             ),
         ]
+        permissions = [
+            (
+                "manage_workrequest_priorities",
+                "Can set positive priority adjustments on work requests",
+            )
+        ]
 
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
