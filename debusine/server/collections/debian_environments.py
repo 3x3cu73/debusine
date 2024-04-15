@@ -45,13 +45,19 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         architecture = artifact_data["architecture"]
         variant = artifact_data["variant"]
 
+        if artifact.category == "debian:system-tarball":
+            format_ = "tarball"
+        else:
+            assert artifact.category == "debian:system-image"
+            format_ = "image"
+
         data = {
             "codename": codename,
             "architecture": architecture,
             "variant": variant,
         }
 
-        name = ":".join([codename, architecture, variant])
+        name = ":".join([format_, codename, architecture, variant])
 
         try:
             return CollectionItem.objects.create_from_artifact(
@@ -77,7 +83,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             artifact=artifact, parent_collection=self.collection
         ).update(removed_by_user=user, removed_at=timezone.now())
 
-    def lookup(self, query: str) -> CollectionItem | None:
+    def do_lookup(self, query: str) -> CollectionItem | None:
         """
         Return one CollectionItem based on the query.
 

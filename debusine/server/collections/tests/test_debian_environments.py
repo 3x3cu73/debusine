@@ -76,7 +76,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         collection_item.refresh_from_db()
 
-        self.assertEqual(collection_item.name, "bookworm:amd64:apt")
+        self.assertEqual(collection_item.name, "tarball:bookworm:amd64:apt")
         self.assertEqual(collection_item.data, data)
 
     def test_do_add_artifact_raise_item_addition_error(self):
@@ -120,7 +120,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         collection_item.refresh_from_db()
 
-        self.assertEqual(collection_item.name, "trixie:amd64:apt")
+        self.assertEqual(collection_item.name, "tarball:trixie:amd64:apt")
         self.assertEqual(
             collection_item.data,
             {"codename": "trixie", "architecture": "amd64", "variant": "apt"},
@@ -206,9 +206,10 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(LookupError, msg):
             self.manager.lookup("targz:bookworm:amd64")
 
-    def test_lookup_return_empty_lists(self):
-        """Test lookup return empty lists."""
+    def test_lookup_return_none(self):
+        """`lookup` returns None if there are no matches."""
         self.assertIsNone(self.manager.lookup("tarball:bookworm:amd64"))
+        self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
     def test_lookup_return_matching_collection_item(self):
         """Test lookup return artifacts."""
@@ -276,3 +277,14 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(self.manager.lookup("image:bullseye:amd64"), item_3)
+
+        self.assertEqual(
+            self.manager.lookup("name:tarball:bookworm:amd64:apt"), item_1
+        )
+        self.assertEqual(
+            self.manager.lookup("name:tarball:bookworm:amd64:buildd"), item_2
+        )
+        self.assertEqual(
+            self.manager.lookup("name:image:bullseye:amd64:custom"), item_3
+        )
+        self.assertIsNone(self.manager.lookup("name:image:bullseye:amd64:apt"))

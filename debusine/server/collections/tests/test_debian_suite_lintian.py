@@ -552,3 +552,11 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             self.manager.lookup("version:base-files_1.0_source"), items[3]
         )
         self.assertIsNone(self.manager.lookup("version:base-files_1.0_amd64"))
+
+        self.assertEqual(self.manager.lookup("name:hello_1.0_source"), items[0])
+        self.assertEqual(self.manager.lookup("name:hello_1.0_amd64"), items[1])
+        self.assertEqual(self.manager.lookup("name:hello_1.1_source"), items[2])
+        self.assertEqual(
+            self.manager.lookup("name:base-files_1.0_source"), items[3]
+        )
+        self.assertIsNone(self.manager.lookup("name:hello_1.2_source"))

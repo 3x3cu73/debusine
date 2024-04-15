@@ -534,6 +534,8 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
     def test_lookup_return_none(self) -> None:
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(self.manager.lookup("source:hello"))
+        self.assertIsNone(self.manager.lookup("binary:hello_amd64"))
+        self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
     def test_lookup_source(self) -> None:
         """`lookup` returns a matching source package item."""
@@ -590,6 +592,11 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
             self.manager.lookup("source-version:hello_1.1"), items[1]
         )
         self.assertIsNone(self.manager.lookup("source-version:hello_1.2"))
+
+        self.assertEqual(self.manager.lookup("name:hello_1.0"), items[0])
+        self.assertEqual(self.manager.lookup("name:hello_1.1"), items[1])
+        self.assertEqual(self.manager.lookup("name:base-files_1.0"), items[2])
+        self.assertIsNone(self.manager.lookup("name:hello_1.2"))
 
     def test_lookup_binary(self) -> None:
         """`lookup` returns a matching binary package item."""
@@ -666,3 +673,20 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNone(
             self.manager.lookup("binary-version:libhello1_1.2_amd64")
         )
+
+        self.assertEqual(
+            self.manager.lookup("name:libhello1_1.0_amd64"), items[0]
+        )
+        self.assertEqual(
+            self.manager.lookup("name:libhello1_1.0_s390x"), items[1]
+        )
+        self.assertEqual(
+            self.manager.lookup("name:libhello-doc_1.0_all"), items[2]
+        )
+        self.assertEqual(
+            self.manager.lookup("name:libhello1_1.1_amd64"), items[3]
+        )
+        self.assertEqual(
+            self.manager.lookup("name:base-files_1:1.0_amd64"), items[4]
+        )
+        self.assertIsNone(self.manager.lookup("name:libhello1_1.2_amd64"))

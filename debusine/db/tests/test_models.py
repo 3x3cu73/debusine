@@ -2674,16 +2674,19 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             artifact=self.artifact,
             created_by_user=self.user,
         )
-        CollectionItem.objects.create(
-            name=name,
-            category=category,
-            parent_collection=self.collection,
-            child_type=CollectionItem.Types.COLLECTION,
-            collection=Collection.objects.create(
-                name="Test", category="test", workspace=self.workspace
-            ),
-            created_by_user=self.user,
-        )
+        with self.assertRaisesRegex(
+            IntegrityError, "db_collectionitem_unique_active_name"
+        ):
+            CollectionItem.objects.create(
+                name=name,
+                category=category,
+                parent_collection=self.collection,
+                child_type=CollectionItem.Types.COLLECTION,
+                collection=Collection.objects.create(
+                    name="Test", category="test", workspace=self.workspace
+                ),
+                created_by_user=self.user,
+            )
 
     def test_collection_and_parent_collection_not_the_same(self):
         """Cannot create CollectionItem with collection == parent_collection."""
