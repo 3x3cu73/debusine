@@ -51,8 +51,15 @@ from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
 )
+from debusine.server.workflows.models import TaskWorkflowData
 from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.models import NotificationDataEmail, TaskTypes
+from debusine.tasks.models import (
+    ActionTypes,
+    EventReaction,
+    EventReactions,
+    NotificationDataEmail,
+    TaskTypes,
+)
 from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
@@ -439,7 +446,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name="workflow",
             task_data={},
             priority_base=parent.priority_effective,
-            workflow_data={"step": step, "display_name": display_name or step},
+            workflow_data_json=TaskWorkflowData(
+                step=step, display_name=display_name or step
+            ).dict(exclude_unset=True),
         )
 
     def create_workflow(
@@ -690,8 +699,12 @@ class WorkRequest(models.Model):
         blank=True,
         null=True,
     )
-    workflow_data = JSONField(default=dict, blank=True)
-    event_reactions = JSONField(default=dict, blank=True)
+    workflow_data_json = JSONField(
+        default=dict, blank=True, db_column="workflow_data"
+    )
+    event_reactions_json = JSONField(
+        default=dict, blank=True, db_column="event_reactions"
+    )
 
     class Meta(TypedModelMeta):
         indexes = [
@@ -724,6 +737,34 @@ class WorkRequest(models.Model):
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
         return str(self.id)
+
+    @property
+    def workflow_data(self) -> TaskWorkflowData | None:
+        """Access workflow_data_json as a python structure."""
+        if self.workflow_data_json:
+            return TaskWorkflowData(**self.workflow_data_json)
+        else:
+            return None
+
+    @workflow_data.setter
+    def workflow_data(self, value: TaskWorkflowData | None) -> None:
+        """Set workflow_data_json from a python structure."""
+        if value is None:
+            self.workflow_data_json = {}
+        else:
+            self.workflow_data_json = value.dict(
+                exclude_unset=True,
+            )
+
+    @property
+    def event_reactions(self) -> EventReactions:
+        """Access event_reactions_json as a pydantic structure."""
+        return EventReactions(**self.event_reactions_json)
+
+    @event_reactions.setter
+    def event_reactions(self, value: EventReactions) -> None:
+        """Set event_reactions_json from a pydantic structure."""
+        self.event_reactions_json = value.dict()
 
     def clean(self):
         """
@@ -865,27 +906,30 @@ class WorkRequest(models.Model):
         """Process list of actions to perform on completion."""
         actions = self.get_triggered_actions()
         notifications.notify_work_request_completed(
-            self, actions['send-notification']
+            self, actions[ActionTypes.SEND_NOTIFICATION]
         )
         self.process_update_collection_with_artifacts(
-            actions['update-collection-with-artifacts']
+            actions[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS]
         )
 
-    def get_triggered_actions(self):
+    def get_triggered_actions(self) -> dict[str, list[EventReaction]]:
         """Filter events to trigger, grouped by type."""
-        actions = {
-            'send-notification': [],
-            'update-collection-with-artifacts': [],
+        actions: dict[str, list[EventReaction]] = {
+            action: [] for action in ActionTypes
         }
         if self.result in (WorkRequest.Results.SUCCESS,):
-            for action, params in self.event_reactions.get("on_success", []):
-                actions[action].append(params)
+            for action in self.event_reactions.on_success:
+                action_type = action.action
+                actions[action_type].append(action)
         elif self.result in (
             WorkRequest.Results.FAILURE,
             WorkRequest.Results.ERROR,
         ):
-            for action, params in self.event_reactions.get("on_failure", []):
-                actions[action].append(params)
+            for action in self.event_reactions.on_failure:
+                action_type = action.action
+                actions[action_type].append(action)
+        else:  # Results.NONE
+            pass
         return actions
 
     def process_update_collection_with_artifacts(self, actions):
@@ -900,24 +944,23 @@ class WorkRequest(models.Model):
         for update in actions:
             try:
                 collection = Collection.objects.get(
-                    workspace=self.workspace, id=update['collection_id']
+                    workspace=self.workspace, id=update.collection_id
                 )
             except Collection.DoesNotExist:
                 logger.exception(
                     "Invalid update-collection-with-artifacts"
                     " collection_id %s in WorkRequest %s",
-                    update['collection_id'],
+                    update.collection_id,
                     self.pk,
                 )
                 continue
 
             manager = CollectionManagerInterface.get_manager_for(collection)
 
-            name_template = update.get('name_template', None)
-
-            artifact_filters = update['artifact_filters']
             try:
-                artifacts_to_add = self.artifact_set.filter(**artifact_filters)
+                artifacts_to_add = self.artifact_set.filter(
+                    **update.artifact_filters
+                )
             except FieldError:
                 logger.exception(
                     "Invalid update-collection-with-artifacts"
@@ -928,11 +971,11 @@ class WorkRequest(models.Model):
 
             for artifact in artifacts_to_add:
                 item_name = None
-                if name_template is not None:
+                if update.name_template is not None:
                     try:
                         item_name = CollectionItem.expand_name(
-                            name_template,
-                            update["variables"],
+                            update.name_template,
+                            update.variables,
                             artifact,
                         )
                     except (KeyError, ValueError):

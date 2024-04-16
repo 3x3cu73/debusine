@@ -65,11 +65,11 @@ a copy to ``qa-team@example.org``:
 
     $ cat qa.yaml
     on_failure:
-    - - send-notification
-      - channel: admin-team
-        data:
-          cc: [qa-team@example.org]
-          subject: 'Work request ${work_request_id}: result: ${work_request_result}'
+    - action: send-notification
+      channel: admin-team
+      data:
+        cc: [qa-team@example.org]
+        subject: 'Work request ${work_request_id}: result: ${work_request_result}'
     
     $ debusine create-work-request ... --event-reactions qa.yaml
 

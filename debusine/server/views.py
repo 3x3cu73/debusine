@@ -29,6 +29,11 @@ from django.http import (
 )
 from django.utils import timezone
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from rest_framework import status, views
 from rest_framework.generics import (
     CreateAPIView,
@@ -68,7 +73,7 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import ActionTypes, TaskTypes
 from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
@@ -311,14 +316,14 @@ class WorkRequestView(
         # only accept send-notification actions
         try:
             data["event_reactions"] = {
-                ev: [
-                    (action, data)
-                    for action, data in rs
-                    if action == "send-notification"
+                event: [
+                    action
+                    for action in reactions
+                    if action["action"] == ActionTypes.SEND_NOTIFICATION
                 ]
-                for ev, rs in data.get("event_reactions", {}).items()
+                for event, reactions in data.get("event_reactions", {}).items()
             }
-        except (TypeError, ValueError, AttributeError):
+        except (TypeError, KeyError, ValueError, AttributeError):
             return ProblemResponse("Invalid event_reactions")
 
         token = Token.objects.get(
@@ -386,6 +391,12 @@ class WorkRequestView(
 
         w.refresh_from_db()
 
+        # Force EventReactions parsing
+        try:
+            w.event_reactions
+        except (TypeError, pydantic.ValidationError):
+            return ProblemResponse("Invalid event_reactions")
+
         return Response(
             WorkRequestSerializer(w).data, status=status.HTTP_200_OK
         )
@@ -396,9 +407,11 @@ class WorkRequestView(
         non_existing_channels: set[str] = set()
 
         for event, reactions in data.get("event_reactions", {}).items():
-            for action, data in reactions:
-                assert action == 'send-notification'  # filtered above
-                channel_name = data["channel"]
+            for action in reactions:
+                assert (
+                    action["action"] == ActionTypes.SEND_NOTIFICATION
+                )  # filtered above
+                channel_name = action["channel"]
                 try:
                     NotificationChannel.objects.get(name=channel_name)
                 except NotificationChannel.DoesNotExist:

@@ -9,6 +9,10 @@
 
 """Models used by debusine workflows."""
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.tasks.models import BaseTaskData
 
@@ -20,3 +24,25 @@ class BaseWorkflowData(BaseTaskData):
     Workflow data is encoded as JSON in the database, and it is modeled as a
     pydantic data structure in memory for both ease of access and validation.
     """
+
+
+class TaskWorkflowData(pydantic.BaseModel):
+    """Data structure for WorkRequest.workflow_data."""
+
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+    #: If the work request fails, if True the workflow can continue, if false
+    #: it is interrupted
+    allow_failure: bool = pydantic.Field(default=False, allow_mutation=False)
+
+    #: name of the step in the visual representation of the workflow
+    display_name: str = pydantic.Field(allow_mutation=False)
+
+    #: internal identifier used to differentiate multiple workflow callbacks
+    #: inside a single workflow. It allows the orchestrator to encode the plan
+    #: about what it is supposed to do at this point in the workflow.
+    step: str = pydantic.Field(allow_mutation=False)

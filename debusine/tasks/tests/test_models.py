@@ -373,3 +373,45 @@ class ImageCacheUsageLogTests(TestCase):
         """Test ImageCacheUsageLog rejects version 99."""
         with self.assertRaisesRegex(ValueError, "Unknown usage log version 99"):
             task_models.ImageCacheUsageLog(version=99)
+
+
+class EventReactionsTests(TestCase):
+    """Tests for EventReactions."""
+
+    def test_deserialize(self):
+        """Test basic deserialization."""
+        task_models.EventReactions.parse_raw(
+            """
+            {
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "collection_id": 1,
+                        "artifact_filters": {
+                            "category": "debian:binary-package",
+                            "data__deb_fields__Section": "python"
+                        },
+                        "name_template": "{package}_{version}",
+                        "variables": {
+                            "package": "deb_fields.Package",
+                            "version": "deb_fields.Version"
+                        }
+                    }
+                ],
+                "on_failure": [
+                    {
+                        "action": "send-notification",
+                        "channel": "admin-team",
+                        "data": {
+                            "cc": [ "qa-team@example.org " ],
+                            "subject": "Work request ${work_request_id}"
+                        }
+                    },
+                    {
+                        "action": "send-notification",
+                        "channel": "security-team"
+                    }
+                ]
+            }
+        """
+        )

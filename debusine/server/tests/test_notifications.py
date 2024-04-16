@@ -10,7 +10,6 @@
 """Tests for generic notifications."""
 
 import logging
-from typing import Any
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -18,6 +17,11 @@ from asgiref.sync import sync_to_async
 from django.core import mail
 from django.core.mail import EmailMessage
 from django.test import TestCase
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.db.models import (
     FileStore,
@@ -28,7 +32,11 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.server import notifications
-from debusine.tasks.models import ActionNotification, NotificationDataEmail
+from debusine.tasks.models import (
+    ActionSendNotification,
+    EventReactions,
+    NotificationDataEmail,
+)
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 
@@ -127,13 +135,20 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
         """Assert WorkRequest completed in failure or error."""
         notification_channel_name = "deblts-email"
 
-        event_reactions: dict[str, Any] = {
-            event_name: [
-                ("send-notification", {"channel": notification_channel_name})
-            ]
-        }
+        event_reactions = EventReactions.parse_obj(
+            {
+                event_name: [
+                    {
+                        "action": "send-notification",
+                        "channel": notification_channel_name,
+                    }
+                ]
+            }
+        )
         if notification_data is not None:
-            event_reactions[event_name][0][1]["data"] = notification_data.dict()
+            getattr(event_reactions, event_name)[
+                0
+            ].data = notification_data.dict()
 
         work_request: WorkRequest = self.create_work_request(
             status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
@@ -247,18 +262,14 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
 
     def test_no_notification_is_sent(self) -> None:
         """No mail notification is sent."""
-        event_reactions: dict[str, Any] = {
-            "on_success": [['update-collection-with-artifacts', []]],
-            "on_failure": [['update-collection-with-artifacts', []]],
-        }
         for result in (
             WorkRequest.Results.SUCCESS,
             WorkRequest.Results.FAILURE,
         ):
             work_request: WorkRequest = self.create_work_request(
                 status=WorkRequest.Statuses.RUNNING,
-                event_reactions=event_reactions,
             )
+            work_request.event_reactions = EventReactions()
             with mock.patch(
                 'debusine.db.models.WorkRequest'
                 '.process_update_collection_with_artifacts'
@@ -269,19 +280,19 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
     def test_log_notification_channel_does_not_exist(self) -> None:
         """Log contains debug error that notification channel does not exist."""
         channel_name = "does-not-exist"
-        event_reactions = {
-            "on_failure": [
-                [
-                    "send-notification",
-                    {
-                        "channel": channel_name,
-                        "data": {"to": ["a@example.com"]},
-                    },
-                ]
+        event_reactions = EventReactions(
+            on_failure=[
+                ActionSendNotification(
+                    channel=channel_name,
+                    data=NotificationDataEmail(
+                        to=[pydantic.EmailStr("a@example.com")]
+                    ),
+                )
             ]
-        }
+        )
         work_request: WorkRequest = self.create_work_request(
-            status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
+            status=WorkRequest.Statuses.RUNNING,
+            event_reactions_json=event_reactions.dict(),
         )
 
         expected_log = (
@@ -305,7 +316,8 @@ class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
                 "to": ["rcpt@example.com"],
             },
         )
-        work_request_notification = ActionNotification(channel="test")
+
+        work_request_notification = ActionSendNotification(channel="test")
         body = "Not used"
 
         email_send_patch = mock.patch.object(
