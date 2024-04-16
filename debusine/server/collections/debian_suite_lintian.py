@@ -128,11 +128,16 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         summary = LintianArtifact.create_data(artifact.data).summary
         architecture = self.get_lintian_architecture(summary.package_filename)
 
-        data = {
+        data: dict[str, Any] = {
             "package": source_name,
             "version": source_version,
             "architecture": architecture,
         }
+        if "derived_from_ids" in kwargs:
+            derived_from_ids = kwargs["derived_from_ids"]
+            assert isinstance(derived_from_ids, list)
+            assert all(isinstance(item, int) for item in derived_from_ids)
+            data["derived_from"] = derived_from_ids
         name = f"{source_name}_{source_version}_{architecture}"
 
         try:

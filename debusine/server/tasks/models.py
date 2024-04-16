@@ -9,6 +9,8 @@
 
 """Models used by debusine server-side tasks."""
 
+from typing import Any
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -52,3 +54,16 @@ class APTMirrorData(BaseTaskData):
                     '"/") must have components'
                 )
         return values
+
+
+class UpdateDerivedCollectionData(BaseTaskData):
+    """In-memory task data for the UpdateDerivedCollection task."""
+
+    base_collection_id: int
+    derived_collection_id: int
+    child_task_data: dict[str, Any] | None = None
+    force: bool = False
+
+
+class UpdateSuiteLintianCollectionData(UpdateDerivedCollectionData):
+    """In-memory task data for the UpdateSuiteLintianCollection task."""
