@@ -151,11 +151,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
-        existing = WorkRequest.objects.filter(parent=self.work_request_instance)
-        # TODO: add a method to WorkRequest to instantiate the task class
-        # (after #348)
+        existing = WorkRequest.objects.filter(parent=self.work_request)
         existing_arches = {e.task_data["host_architecture"] for e in existing}
-
         if arches := self.architectures - existing_arches:
             match self.data.backend:
                 case BackendType.SCHROOT:
@@ -184,14 +181,11 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 backend=backend,
                 distribution=codename,
             )
-            WorkRequest.objects.create(
-                workspace=self.work_request_instance.workspace,
-                parent=self.work_request_instance,
-                created_by=self.work_request_instance.created_by,
+            self.work_request.create_child(
                 status=WorkRequest.Statuses.BLOCKED,
-                task_type=TaskTypes.WORKER,
                 task_name="sbuild",
                 task_data=task_data.dict(),
+                # TODO: workflow_data=
             )
 
     def _populate_any(self, architectures: set[str]):
@@ -208,12 +202,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 environment=env.artifact.id,
                 backend=self.data.backend,
             )
-            WorkRequest.objects.create(
-                workspace=self.work_request_instance.workspace,
-                parent=self.work_request_instance,
-                created_by=self.work_request_instance.created_by,
+            self.work_request.create_child(
                 status=WorkRequest.Statuses.BLOCKED,
-                task_type=TaskTypes.WORKER,
                 task_name="sbuild",
                 task_data=task_data.dict(),
+                # TODO: workflow_data=
             )

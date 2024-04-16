@@ -637,7 +637,7 @@ class WorkRequest(models.Model):
 
     objects = WorkRequestManager()
 
-    Statuses = _WorkRequestStatuses
+    Statuses: TypeAlias = _WorkRequestStatuses
 
     class Results(models.TextChoices):
         NONE = "", ""
@@ -786,6 +786,26 @@ class WorkRequest(models.Model):
     def event_reactions(self, value: EventReactions) -> None:
         """Set event_reactions_json from a pydantic structure."""
         self.event_reactions_json = value.dict()
+
+    def create_child(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        task_type: TaskTypes = TaskTypes.WORKER,
+        task_data: dict[str, Any] | None = None,
+        workflow_data: Optional["TaskWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a child WorkRequest."""
+        return self.objects.create(
+            workspace=self.workspace,
+            parent=self,
+            created_by=self.created_by,
+            status=status,
+            task_type=task_type,
+            task_name=task_name,
+            task_data=task_data or {},
+            workflow_data_json=workflow_data.dict() if workflow_data else {},
+        )
 
     def clean(self):
         """
