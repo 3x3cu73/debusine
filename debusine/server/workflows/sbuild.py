@@ -9,14 +9,14 @@
 """Sbuild Workflow."""
 
 from functools import cached_property
-from typing import cast
+from typing import assert_never, cast
 
 from debusine.artifacts import SourcePackage
 from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import SbuildWorkflowData
-from debusine.tasks.models import BackendType, SbuildData, TaskTypes
+from debusine.tasks.models import BackendType, SbuildData
 
 
 class SbuildWorkflow(Workflow[SbuildWorkflowData]):
@@ -31,7 +31,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         if artifact.category != "debian:source-package":
             raise ValueError(
                 f"source artifact is type {artifact.category!r}"
-                " instead of debian:source"
+                " instead of debian:source-package"
             )
         return artifact
 
@@ -73,16 +73,53 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
             )
         return cast(DebianEnvironmentsManager, environments.manager)
 
-    def _get_environment(self, architecture: str) -> CollectionItem | None:
+    @cached_property
+    def environment_type(self) -> str:
+        """Return image or tarball based on backend."""
+        assert self.data.backend != BackendType.SCHROOT
+
+        match self.data.backend:
+            case BackendType.QEMU | BackendType.INCUS_VM:
+                return "image"
+            # Auto is defaulted to UNSHARE
+            case BackendType.AUTO | BackendType.UNSHARE | BackendType.INCUS_LXC:
+                return "tarball"
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    def _get_environment(self, architecture: str) -> CollectionItem:
         """Lookup an environment to build on the given architecture."""
         vendor, codename = self.data.target_distribution.split(":", 1)
+        envtype = self.environment_type
 
-        # TODO: tarball or image?
         if architecture == "all":
-            lookup = f"image:{codename}:amd64"
+            lookup = f"{envtype}:{codename}:amd64"
         else:
-            lookup = f"image:{codename}:{architecture}"
-        return self.environments_manager.lookup(lookup)
+            lookup = f"{envtype}:{codename}:{architecture}"
+
+        env = self.environments_manager.lookup(lookup)
+        if env is None:
+            raise WorkflowValidationError(
+                "environment not found for "
+                f" {self.data.target_distribution!r} {architecture!r}"
+            )
+        if env.child_type != env.Types.ARTIFACT:
+            raise WorkflowValidationError(
+                "environment for"
+                f" {self.data.target_distribution!r} {architecture!r}"
+                f" has type {env.child_type}"
+                f" instead of {env.Types.ARTIFACT}"
+            )
+        assert env.artifact is not None
+        if env.artifact.category != f"debian:system-{envtype}":
+            raise WorkflowValidationError(
+                "environment for"
+                f" {self.data.target_distribution!r} {architecture!r}"
+                f" has category {env.artifact.category}"
+                F" instead of debian:system-{envtype}"
+            )
+
+        return env
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
@@ -109,28 +146,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
             case _:
                 # Make sure we have environments for all architectures we need
                 for arch in self.architectures:
-                    env = self._get_environment(arch)
-                    if env is None:
-                        raise WorkflowValidationError(
-                            "environment not found for "
-                            f" {self.data.target_distribution!r} {arch!r}"
-                        )
-                    if env.child_type != env.Types.ARTIFACT:
-                        raise WorkflowValidationError(
-                            "environment for"
-                            f" {self.data.target_distribution!r} {arch!r}"
-                            f" has type {env.child_type}"
-                            f" instead of {env.Types.ARTIFACT}"
-                        )
-                    assert env.artifact is not None
-                    # TODO: tarball or image?
-                    if env.artifact.category != "debian:system-image":
-                        raise WorkflowValidationError(
-                            "environment for"
-                            f" {self.data.target_distribution!r} {arch!r}"
-                            f" has category {env.artifact.category}"
-                            " instead of debian:system-image"
-                        )
+                    # Attempt to get the environment to validate its lookup
+                    self._get_environment(arch)
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
@@ -151,13 +168,20 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         # Log something?
 
     def _populate_schroot(self, architectures: set[str]):
+        """Create WorkRequests using the schroot backend."""
+        assert self.work_request is not None
+
         vendor, codename = self.data.target_distribution.split(":", 1)
+
+        # Apply the default selection for "AUTO" here
+        if (backend := self.data.backend) == BackendType.AUTO:
+            backend = BackendType.UNSHARE
 
         for architecture in architectures:
             task_data = SbuildData(
                 input=self.data.input,
                 host_architecture=architecture,
-                backend=self.data.backend,
+                backend=backend,
                 distribution=codename,
             )
             WorkRequest.objects.create(
@@ -171,6 +195,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
             )
 
     def _populate_any(self, architectures: set[str]):
+        """Create WorkRequests using non-schroot backends."""
+        assert self.work_request is not None
         for architecture in architectures:
             env = self._get_environment(architecture)
             assert env is not None

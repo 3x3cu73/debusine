@@ -53,6 +53,7 @@ class SbuildWorkflowData(BaseWorkflowData):
 
     input: SbuildInput
     target_distribution: str
+    # If AUTO is used, default to BackendType.UNSHARE
     backend: BackendType = BackendType.AUTO
     architectures: list[str] = pydantic.Field(
         min_items=1,
