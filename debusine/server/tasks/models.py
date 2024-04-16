@@ -9,6 +9,11 @@
 
 """Models used by debusine server-side tasks."""
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.tasks.models import BaseTaskData
 
 
@@ -17,3 +22,33 @@ class InternalNoopData(BaseTaskData):
 
     exception: bool = False
     result: bool = False
+
+
+class APTMirrorData(BaseTaskData):
+    """In-memory task data for the APTMirror task."""
+
+    collection: str
+    url: pydantic.AnyUrl
+    suite: str
+    components: list[str] | None = None
+    # TODO: This should ideally be optional, but discovery is harder than it
+    # ought to be.  See https://bugs.debian.org/848194#49.
+    architectures: list[str]
+    signing_key: str | None = None
+
+    @pydantic.root_validator
+    def check_suite_components_consistency(cls, values):  # noqa: U100
+        """Components are only allowed/required for non-flat repositories."""
+        if values["suite"].endswith("/"):
+            if values.get("components") is not None:
+                raise ValueError(
+                    'Flat repositories (where suite ends with "/") must not '
+                    'have components'
+                )
+        else:
+            if values.get("components") is None:
+                raise ValueError(
+                    'Non-flat repositories (where suite does not end with '
+                    '"/") must have components'
+                )
+        return values

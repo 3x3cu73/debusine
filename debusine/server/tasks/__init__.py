@@ -18,6 +18,7 @@ from debusine.server.tasks.base import BaseInternalTask
 # Sub-tasks need to be imported in order to be available to BaseTask
 # (e.g. for BaseTask.is_valid_task_name). They are registered via
 # BaseTask.__init_subclass__.
+from debusine.server.tasks.aptmirror import APTMirror  # noqa: F401, I100, I202
 from debusine.server.tasks.noop import InternalNoop  # noqa: F401, I202
 
 __all__ = [
