@@ -112,6 +112,17 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             user=self.user,
         )
 
+    def test_add_artifact_any_category_valid(self):
+        """If VALID_ARTIFACT_CATEGORIES is None, any category is valid."""
+        category = "debusine:anything"
+        artifact, _ = self.create_artifact(category=category)
+        self.manager.VALID_ARTIFACT_CATEGORIES = None
+
+        with patch.object(self.manager, "do_add_artifact") as mocked:
+            self.manager.add_artifact(artifact, user=self.user)
+
+        mocked.assert_called_with(artifact, user=self.user)
+
     def test_add_collection(self):
         """Test add_collection() call do_add_collection()."""
         category = "debusine:something"
@@ -145,6 +156,19 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             collection,
             user=self.user,
         )
+
+    def test_add_collection_any_category_valid(self):
+        """If VALID_COLLECTION_CATEGORIES is None, any category is valid."""
+        category = "debusine:anything"
+        collection = Collection.objects.create(
+            name="Some name", category=category, workspace=self.workspace
+        )
+        self.manager.VALID_COLLECTION_CATEGORIES = None
+
+        with patch.object(self.manager, "do_add_collection") as mocked:
+            self.manager.add_collection(collection, user=self.user)
+
+        mocked.assert_called_with(collection, user=self.user)
 
     def test_remove_artifact(self):
         """Test remove_artifact() call do_remove_artifact()."""

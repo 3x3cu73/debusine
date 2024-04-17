@@ -46,11 +46,13 @@ class CollectionManagerInterface(ABC):
     # Category of the managed collection
     COLLECTION_CATEGORY: str = ""
 
-    # Valid categories of the artifacts added in the collection
-    VALID_ARTIFACT_CATEGORIES: frozenset[str] = frozenset()
+    # Valid categories of the artifacts added in the collection; if None,
+    # any category is valid
+    VALID_ARTIFACT_CATEGORIES: frozenset[str] | None = frozenset()
 
-    # Valid categories of the collections added in the collection
-    VALID_COLLECTION_CATEGORIES: frozenset[str] = frozenset()
+    # Valid categories of the collections added in the collection; if None,
+    # any category is valid
+    VALID_COLLECTION_CATEGORIES: frozenset[str] | None = frozenset()
 
     MANAGERS: dict[str, type["CollectionManagerInterface"]] = {}
 
@@ -96,7 +98,10 @@ class CollectionManagerInterface(ABC):
         :param kwargs: additional keyword arguments passed down to the
           specific collection's :py:meth:`do_add_artifact`
         """
-        if artifact.category not in self.VALID_ARTIFACT_CATEGORIES:
+        if (
+            self.VALID_ARTIFACT_CATEGORIES is not None
+            and artifact.category not in self.VALID_ARTIFACT_CATEGORIES
+        ):
             raise ItemAdditionError(
                 f'Artifact category "{artifact.category}" '
                 f'not supported by the collection'
@@ -119,7 +124,10 @@ class CollectionManagerInterface(ABC):
         :param kwargs: additional keyword arguments passed down to the
           specific collection's :py:meth:`do_add_collection`
         """
-        if collection.category not in self.VALID_COLLECTION_CATEGORIES:
+        if (
+            self.VALID_COLLECTION_CATEGORIES is not None
+            and collection.category not in self.VALID_COLLECTION_CATEGORIES
+        ):
             raise ItemAdditionError(
                 f'Collection category "{collection.category}" '
                 f'not supported by the collection'

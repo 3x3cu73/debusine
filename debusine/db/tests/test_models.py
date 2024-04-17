@@ -1406,13 +1406,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         """Update collection on task completion."""
         c = Collection.objects.create(
             name="test",
-            category="debusine:workflow-internal-PLACEHOLDER",
+            category="debusine:workflow-internal",
             workspace=default_workspace(),
         )
         cm = CollectionManagerInterface.get_manager_for(c)
         a_replaced = Artifact(
-            workspace=default_workspace(),
-            category="debusine:workflow-runtime-data-PLACEHOLDER",
+            workspace=default_workspace(), category="debusine:test"
         )
         a_replaced.data = {
             'deb_fields': {
@@ -1427,12 +1426,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             user=self.work_request.created_by,
             name="actiontest_rebuild",
         )
-        item = cm.lookup(f"artifact-id:{a_replaced.id}")
-        self.assertEqual(item.artifact.id, a_replaced.id)
+        item = cm.lookup("name:actiontest_rebuild")
+        self.assertEqual(item.artifact, a_replaced)
 
         a_ignored = Artifact(
-            workspace=default_workspace(),
-            category="debusine:workflow-runtime-data-PLACEHOLDER",
+            workspace=default_workspace(), category="debusine:test"
         )
         a_ignored.data = {
             'deb_fields': {
@@ -1447,12 +1445,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             user=self.work_request.created_by,
             name="ignored_rebuild",
         )
-        item = cm.lookup(f"artifact-id:{a_ignored.id}")
-        self.assertEqual(item.artifact.id, a_ignored.id)
+        item = cm.lookup("name:ignored_rebuild")
+        self.assertEqual(item.artifact, a_ignored)
 
         a_replacement = Artifact(
             workspace=default_workspace(),
-            category="debusine:workflow-runtime-data-PLACEHOLDER",
+            category="debusine:test",
             created_by_work_request=self.work_request,
         )
         a_replacement.data = {
@@ -1466,7 +1464,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         a_added = Artifact(
             workspace=default_workspace(),
-            category="debusine:workflow-runtime-data-PLACEHOLDER",
+            category="debusine:test",
             created_by_work_request=self.work_request,
         )
         a_added.data = {
@@ -1481,7 +1479,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {
-                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
+                    "category": "debusine:test",
                     "data__deb_fields__Package__startswith": "actiontest",
                 },
                 "collection_id": c.id,
@@ -1497,13 +1495,16 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             on_failure=[action],
         )
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        item = cm.lookup(f"artifact-id:{a_replaced.id}")
-        self.assertEqual(item, None)
-        item = cm.lookup(f"artifact-id:{a_ignored.id}")
-        self.assertEqual(item.artifact.id, a_ignored.id)
-        item = cm.lookup(f"artifact-id:{a_replacement.id}")
-        self.assertEqual(item.artifact.id, a_replacement.id)
-        item = cm.lookup(f"artifact-id:{a_added.id}")
+        self.assertIsNotNone(
+            CollectionItem.objects.get(
+                parent_collection=c, artifact=a_replaced
+            ).removed_at
+        )
+        item = cm.lookup("name:ignored_rebuild")
+        self.assertEqual(item.artifact, a_ignored)
+        item = cm.lookup("name:actiontest_rebuild")
+        self.assertEqual(item.artifact, a_replacement)
+        item = cm.lookup("name:actiontest2_rebuild")
         self.assertEqual(item.artifact.id, a_added.id)
 
         # For completeness, test NONE
@@ -1515,9 +1516,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         # Error handling
         action_noname_collectionconstraint = (
             ActionUpdateCollectionWithArtifacts(
-                artifact_filters={
-                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
-                },
+                artifact_filters={"category": "debusine:test"},
                 collection_id=c.id,
             )
         )
@@ -1535,12 +1534,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         action_invalid_artifact_filters = (
             ActionUpdateCollectionWithArtifacts.parse_obj(
-                {
-                    "artifact_filters": {
-                        "xxx": "yyy",
-                    },
-                    "collection_id": c.id,
-                }
+                {"artifact_filters": {"xxx": "yyy"}, "collection_id": c.id}
             )
         )
         self.work_request.event_reactions = EventReactions(
@@ -1556,14 +1550,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         action_invalid_vars = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
-                "artifact_filters": {
-                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
-                },
+                "artifact_filters": {"category": "debusine:test"},
                 "collection_id": c.id,
                 "name_template": "{name}",
-                "variables": {
-                    "name": "zzz",
-                },
+                "variables": {"name": "zzz"},
             }
         )
         self.work_request.event_reactions = EventReactions(
@@ -1581,15 +1571,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         different_workspace = Workspace.objects.create_with_name(name="test")
         c_differentworkspace = Collection.objects.create(
             name="test_differentworkspace",
-            category="debusine:workflow-internal-PLACEHOLDER",
+            category="debusine:workflow-internal",
             workspace=different_workspace,
         )
         action_diff_workspace = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "collection_id": c_differentworkspace.id,
-                "artifact_filters": {
-                    "category": "debusine:workflow-runtime-data-PLACEHOLDER",
-                },
+                "artifact_filters": {"category": "debusine:test"},
             }
         )
         self.work_request.event_reactions = EventReactions(
