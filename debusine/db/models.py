@@ -17,7 +17,7 @@ import secrets
 from datetime import datetime, timedelta
 from functools import cached_property, partial
 from pathlib import Path
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING, TypeAlias
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -1804,7 +1804,7 @@ class CollectionItem(models.Model):
 
     name = models.CharField(max_length=255)
 
-    Types = _CollectionItemTypes
+    Types: TypeAlias = _CollectionItemTypes
 
     child_type = models.CharField(max_length=1, choices=Types.choices)
 

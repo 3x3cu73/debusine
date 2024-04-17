@@ -192,6 +192,7 @@ class CollectionItemLookupTests(TestCase):
             [
                 {"collection": "debian@debian:archive"},
                 {"collection": "kali@debian:archive"},
+                "123@artifacts",
             ]
         )
         self.assertEqual(
@@ -212,6 +213,7 @@ class CollectionItemLookupTests(TestCase):
                         "name_matcher": None,
                         "data_matchers": {},
                     },
+                    "123@artifacts",
                 ]
             },
         )

@@ -121,6 +121,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         files_size: int = 100,
         *,
         category: str = "test",
+        workspace: Workspace | None = None,
         data: dict[str, Any] | None = None,
         expiration_delay: int | None = None,
         work_request: WorkRequest | None = None,
@@ -153,7 +154,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
 
         artifact = Artifact.objects.create(
             category=category,
-            workspace=default_workspace(),
+            workspace=workspace or default_workspace(),
             data=data or {},
             expiration_delay=(
                 timedelta(expiration_delay)
@@ -280,13 +281,18 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         return workspace
 
     def create_collection(
-        self, name: str, category: str, *, data: dict[str, Any] | None = None
+        self,
+        name: str,
+        category: str,
+        *,
+        workspace: Workspace | None = None,
+        data: dict[str, Any] | None = None,
     ) -> Collection:
         """Create a collection."""
         return Collection.objects.create(
             name=name,
             category=category,
-            workspace=default_workspace(),
+            workspace=workspace or default_workspace(),
             data=data or {},
         )
 

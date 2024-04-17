@@ -1,0 +1,669 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Unit tests for lookups of items in collections."""
+
+from collections.abc import Iterable
+from typing import Any, assert_never
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
+from debusine.db.models import (
+    Artifact,
+    Collection,
+    CollectionItem,
+    Workspace,
+    default_workspace,
+)
+from debusine.server.collections.debian_suite import DebianSuiteManager
+from debusine.server.collections.lookup import (
+    LookupResult,
+    lookup_multiple,
+    lookup_single,
+)
+from debusine.tasks.models import CollectionItemLookupMultiple
+from debusine.test import TestHelpersMixin
+
+
+class LookupMixin(TestHelpersMixin):
+    """Helpers for lookup tests."""
+
+    def setUp(self) -> None:
+        """Set up tests."""
+        self.user = get_user_model().objects.create_user(
+            username="John", email="john@example.org"
+        )
+
+    def create_bare_item(
+        self,
+        parent_collection: Collection,
+        name: str,
+        *,
+        category: str = "test",
+        data: dict[str, Any] | None = None,
+    ) -> CollectionItem:
+        """Create a collection item holding bare data."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            child_type=CollectionItem.Types.BARE,
+            category=category,
+            data=data or {},
+            created_by_user=self.user,
+        )
+
+    def create_artifact_item(
+        self,
+        parent_collection: Collection,
+        name: str,
+        *,
+        category: str = "test",
+        artifact: Artifact | None = None,
+        data: dict[str, Any] | None = None,
+    ) -> CollectionItem:
+        """Create a collection item holding an artifact."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=category,
+            artifact=artifact or self.create_artifact(category=category)[0],
+            data=data or {},
+            created_by_user=self.user,
+        )
+
+    def create_collection_item(
+        self,
+        parent_collection: Collection,
+        name: str,
+        *,
+        category: str = "test",
+        collection: Collection | None = None,
+        data: dict[str, Any] | None = None,
+    ) -> CollectionItem:
+        """Create a collection item holding a collection."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            child_type=CollectionItem.Types.COLLECTION,
+            category=category,
+            collection=collection or self.create_collection(name, category),
+            data=data or {},
+            created_by_user=self.user,
+        )
+
+    def create_source_package(self, name: str, version: str) -> Artifact:
+        """Create a minimal `debian:source-package` artifact."""
+        artifact, _ = self.create_artifact(
+            category="debian:source-package",
+            data={
+                "name": name,
+                "version": version,
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+        )
+        return artifact
+
+    def create_binary_package(
+        self, name: str, version: str, architecture: str
+    ) -> Artifact:
+        """Create a minimal `debian:binary-package` artifact."""
+        artifact, _ = self.create_artifact(
+            category="debian:binary-package",
+            data={
+                "srcpkg_name": name,
+                "srcpkg_version": version,
+                "deb_fields": {
+                    "Package": name,
+                    "Version": version,
+                    "Architecture": architecture,
+                },
+                "deb_control_files": [],
+            },
+        )
+        return artifact
+
+    @staticmethod
+    def make_result(
+        obj: Artifact | Collection | CollectionItem,
+    ) -> LookupResult:
+        """Make a LookupResult from an underlying object."""
+        match obj:
+            case Artifact():
+                return LookupResult(
+                    result_type=CollectionItem.Types.ARTIFACT, artifact=obj
+                )
+            case Collection():
+                return LookupResult(
+                    result_type=CollectionItem.Types.COLLECTION, collection=obj
+                )
+            case CollectionItem():
+                return LookupResult(
+                    result_type=CollectionItem.Types(obj.child_type),
+                    collection_item=obj,
+                    artifact=obj.artifact,
+                    collection=obj.collection,
+                )
+            case _ as unreachable:
+                assert_never(unreachable)
+
+
+class LookupSingleTests(LookupMixin, TestCase):
+    """Tests for lookup_single."""
+
+    def assert_lookup_equal(
+        self,
+        lookup: str,
+        expected: Artifact | Collection | CollectionItem,
+        *,
+        workspace: Workspace | None = None,
+        **kwargs: Any,
+    ):
+        """Assert that a lookup's result is as expected."""
+        self.assertEqual(
+            lookup_single(lookup, workspace or default_workspace(), **kwargs),
+            self.make_result(expected),
+        )
+
+    def test_empty_lookup(self) -> None:
+        """An empty lookup raises LookupError."""
+        self.assertRaisesRegex(
+            LookupError, "Empty lookup", lookup_single, "", default_workspace()
+        )
+
+    def test_specific_artifact(self) -> None:
+        """`nnn@artifacts` finds a specific artifact."""
+        artifacts = [self.create_artifact()[0] for _ in range(3)]
+
+        for i, artifact in enumerate(artifacts):
+            lookup = f"{artifact.id}@artifacts"
+            with self.subTest(lookup=lookup):
+                self.assert_lookup_equal(lookup, artifact)
+
+    def test_specific_artifact_restricts_workspace(self) -> None:
+        """`nnn@artifacts` requires the given workspace or a public one."""
+        private_workspaces = [
+            self.create_workspace(name=f"private{i}") for i in range(2)
+        ]
+        public_workspace = self.create_workspace(name="public", public=True)
+        artifacts = [
+            self.create_artifact(workspace=workspace)[0]
+            for workspace in private_workspaces + [public_workspace]
+        ]
+
+        for artifact, workspace, visible in (
+            (artifacts[0], private_workspaces[0], True),
+            (artifacts[0], private_workspaces[1], False),
+            (artifacts[0], public_workspace, False),
+            (artifacts[1], private_workspaces[0], False),
+            (artifacts[1], private_workspaces[1], True),
+            (artifacts[1], public_workspace, False),
+            (artifacts[2], private_workspaces[0], True),
+            (artifacts[2], private_workspaces[1], True),
+            (artifacts[2], public_workspace, True),
+        ):
+            lookup = f"{artifact.id}@artifacts"
+            with self.subTest(lookup=lookup, workspace=workspace):
+                if visible:
+                    self.assert_lookup_equal(
+                        lookup, artifact, workspace=workspace
+                    )
+                else:
+                    self.assertRaisesRegex(
+                        LookupError,
+                        f"'{lookup}' does not exist or is hidden",
+                        lookup_single,
+                        lookup,
+                        workspace,
+                    )
+
+    def test_specific_collection(self) -> None:
+        """`nnn@collections` finds a specific collection."""
+        collections = [self.create_collection(str(i), "test") for i in range(3)]
+
+        for i, collection in enumerate(collections):
+            lookup = f"{collection.id}@collections"
+            with self.subTest(lookup=lookup):
+                self.assert_lookup_equal(lookup, collection)
+
+    def test_specific_collection_restricts_workspace(self) -> None:
+        """`nnn@collections` requires the given workspace or a public one."""
+        private_workspaces = [
+            self.create_workspace(name=f"private{i}") for i in range(2)
+        ]
+        public_workspace = self.create_workspace(name="public", public=True)
+        collections = [
+            self.create_collection(str(i), "test", workspace=workspace)
+            for i, workspace in enumerate(
+                private_workspaces + [public_workspace]
+            )
+        ]
+
+        for collection, workspace, visible in (
+            (collections[0], private_workspaces[0], True),
+            (collections[0], private_workspaces[1], False),
+            (collections[0], public_workspace, False),
+            (collections[1], private_workspaces[0], False),
+            (collections[1], private_workspaces[1], True),
+            (collections[1], public_workspace, False),
+            (collections[2], private_workspaces[0], True),
+            (collections[2], private_workspaces[1], True),
+            (collections[2], public_workspace, True),
+        ):
+            lookup = f"{collection.id}@collections"
+            with self.subTest(lookup=lookup, workspace=workspace):
+                if visible:
+                    self.assert_lookup_equal(
+                        lookup, collection, workspace=workspace
+                    )
+                else:
+                    self.assertRaisesRegex(
+                        LookupError,
+                        f"'{lookup}' does not exist or is hidden",
+                        lookup_single,
+                        lookup,
+                        workspace,
+                    )
+
+    def test_internal_collection_not_in_workflow(self) -> None:
+        """`internal@collections` is only valid in a workflow context."""
+        self.assertRaisesRegex(
+            LookupError,
+            "internal@collections is only valid in the context of a workflow",
+            lookup_single,
+            "internal@collections",
+            default_workspace(),
+        )
+
+    def test_internal_collection(self) -> None:
+        """`internal@collections` works in a workflow context."""
+        workflow_root = self.create_work_request()
+        collection = self.create_collection(
+            f"workflow-{workflow_root.id}", "debusine:workflow-internal"
+        )
+        self.create_collection("test", "debusine:test")
+
+        self.assert_lookup_equal(
+            "internal@collections", collection, workflow_root=workflow_root
+        )
+
+    def test_explicit_category(self) -> None:
+        """Collections can be looked up using an explicit category."""
+        collection = self.create_collection("debian", "debian:archive")
+        self.create_collection("kali", "debian:archive")
+        self.create_collection("debian", "debusine:test")
+
+        self.assert_lookup_equal("debian@debian:archive", collection)
+
+    def test_explicit_category_restricts_workspace(self) -> None:
+        """Collection lookups require the given workspace or a public one."""
+        private_workspaces = [
+            self.create_workspace(name=f"private{i}") for i in range(2)
+        ]
+        public_workspace = self.create_workspace(name="public", public=True)
+        collections = [
+            self.create_collection(workspace.name, "test", workspace=workspace)
+            for workspace in private_workspaces + [public_workspace]
+        ]
+
+        for collection, workspace, visible in (
+            (collections[0], private_workspaces[0], True),
+            (collections[0], private_workspaces[1], False),
+            (collections[0], public_workspace, False),
+            (collections[1], private_workspaces[0], False),
+            (collections[1], private_workspaces[1], True),
+            (collections[1], public_workspace, False),
+            (collections[2], private_workspaces[0], True),
+            (collections[2], private_workspaces[1], True),
+            (collections[2], public_workspace, True),
+        ):
+            lookup = f"{collection.name}@test"
+            with self.subTest(lookup=lookup, workspace=workspace):
+                if visible:
+                    self.assert_lookup_equal(
+                        lookup, collection, workspace=workspace
+                    )
+                else:
+                    self.assertRaisesRegex(
+                        LookupError,
+                        f"'{lookup}' does not exist or is hidden",
+                        lookup_single,
+                        lookup,
+                        workspace,
+                    )
+
+    def test_implicit_category(self) -> None:
+        """Collections can be looked up using an implicit category."""
+        collection = self.create_collection("debian", "debian:archive")
+        self.create_collection("kali", "debian:archive")
+        self.create_collection("debian", "debusine:test")
+
+        self.assert_lookup_equal(
+            "debian", collection, default_category="debian:archive"
+        )
+
+    def test_no_default_category(self) -> None:
+        """An initial segment with no `@` requires a default category."""
+        self.assertRaisesRegex(
+            LookupError,
+            "'debian' does not specify a category and the context does not "
+            "supply a default",
+            lookup_single,
+            "debian",
+            default_workspace(),
+        )
+
+    def test_collection_member(self) -> None:
+        """Looking up collection members works."""
+        self.create_collection("bullseye", "debian:suite")
+        bookworm = self.create_collection("bookworm", "debian:suite")
+        trixie = self.create_collection("trixie", "debian:suite")
+        src1 = self.create_source_package("src1", "1.0")
+        src2 = self.create_source_package("src2", "2.0")
+        items = []
+        for suite, source_package_artifact in (
+            (bookworm, src1),
+            (bookworm, src2),
+            (trixie, src2),
+        ):
+            items.append(
+                DebianSuiteManager(suite).add_source_package(
+                    source_package_artifact,
+                    user=self.user,
+                    component="main",
+                    section="devel",
+                )
+            )
+
+        self.assert_lookup_equal("bookworm@debian:suite/source:src1", items[0])
+        self.assert_lookup_equal("bookworm@debian:suite/src2_2.0", items[1])
+        self.assertRaisesRegex(
+            LookupError,
+            "'bullseye@debian:suite' has no item 'source:src1'",
+            lookup_single,
+            "bullseye@debian:suite/source:src1",
+            default_workspace(),
+        )
+
+    def test_no_lookup_through_artifact(self) -> None:
+        """Lookup segments cannot continue after an artifact."""
+        suite = self.create_collection("bookworm", "debian:suite")
+        source_package_artifact = self.create_source_package("src1", "1.0")
+        DebianSuiteManager(suite).add_source_package(
+            source_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+        )
+
+        self.assertRaisesRegex(
+            LookupError,
+            "'bookworm@debian:suite/src1_1.0' is not of type 'collection'",
+            lookup_single,
+            "bookworm@debian:suite/src1_1.0/foo",
+            default_workspace(),
+        )
+
+
+class LookupMultipleTests(LookupMixin, TestCase):
+    """Tests for lookup_multiple."""
+
+    def parse_lookup(
+        self, data: dict[str, Any] | list[str | dict[str, Any]]
+    ) -> CollectionItemLookupMultiple:
+        """Parse the lookup syntax."""
+        return CollectionItemLookupMultiple.parse_obj(data)
+
+    def assert_lookup_equal(
+        self,
+        lookup: dict[str, Any] | list[str | dict[str, Any]],
+        expected: Iterable[Artifact | Collection | CollectionItem],
+        *,
+        workspace: Workspace | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Assert that a lookup's result is as expected."""
+        self.assertCountEqual(
+            lookup_multiple(
+                self.parse_lookup(lookup),
+                workspace or default_workspace(),
+                **kwargs,
+            ),
+            [self.make_result(item) for item in expected],
+        )
+
+    def test_not_collection(self) -> None:
+        """The `collection` key does not identify a collection."""
+        artifact = self.create_artifact()[0]
+        lookup = {"collection": f"{artifact.id}@artifacts"}
+
+        self.assertRaisesRegex(
+            LookupError,
+            f"'{artifact.id}@artifacts' is not of type 'collection'",
+            lookup_multiple,
+            self.parse_lookup(lookup),
+            default_workspace(),
+        )
+
+    def test_child_type_bare(self) -> None:
+        """Restrict to bare items."""
+        collection = self.create_collection("collection", "test")
+        other_collection = self.create_collection("other-collection", "test")
+        bare1 = self.create_bare_item(collection, "bare1")
+        bare2 = self.create_bare_item(collection, "bare2")
+        self.create_artifact_item(collection, "artifact")
+        self.create_collection_item(collection, "sub-collection")
+        self.create_bare_item(other_collection, "bare3")
+
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "child_type": "bare"},
+            (bare1, bare2),
+        )
+
+    def test_child_type_artifact(self) -> None:
+        """Restrict to artifacts."""
+        bookworm = self.create_collection("bookworm", "debian:suite")
+        trixie = self.create_collection("trixie", "debian:suite")
+        src1 = self.create_source_package("src1", "1.0")
+        src2 = self.create_source_package("src2", "2.0")
+        self.create_bare_item(bookworm, "bare")
+        self.create_collection_item(bookworm, "collection")
+        items = []
+        for suite, source_package_artifact in (
+            (bookworm, src1),
+            (bookworm, src2),
+            (trixie, src2),
+        ):
+            items.append(
+                DebianSuiteManager(suite).add_source_package(
+                    source_package_artifact,
+                    user=self.user,
+                    component="main",
+                    section="devel",
+                )
+            )
+
+        self.assert_lookup_equal(
+            {"collection": "bookworm@debian:suite", "child_type": "artifact"},
+            items[:2],
+        )
+        self.assert_lookup_equal(
+            {"collection": "bookworm@debian:suite"}, items[:2]
+        )
+
+    def test_child_type_collection(self) -> None:
+        """Restrict to collections."""
+        collection = self.create_collection("collection", "test")
+        other_collection = self.create_collection("other-collection", "test")
+        self.create_bare_item(collection, "bare1")
+        self.create_artifact_item(collection, "artifact")
+        collection1 = self.create_collection_item(collection, "collection1")
+        collection2 = self.create_collection_item(collection, "collection2")
+        self.create_collection_item(other_collection, "collection3")
+
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "child_type": "collection"},
+            (collection1, collection2),
+        )
+
+    def test_category(self) -> None:
+        """Restrict by category."""
+        bookworm = self.create_collection("bookworm", "debian:suite")
+        src1 = self.create_source_package("src1", "1.0")
+        src2 = self.create_source_package("src2", "2.0")
+        bin1 = self.create_binary_package("bin1", "1.0", "amd64")
+        bin2 = self.create_binary_package("bin2", "2.0", "s390x")
+        items = []
+        for source_package_artifact in (src1, src2):
+            items.append(
+                DebianSuiteManager(bookworm).add_source_package(
+                    source_package_artifact,
+                    user=self.user,
+                    component="main",
+                    section="devel",
+                )
+            )
+        for binary_package_artifact in (bin1, bin2):
+            items.append(
+                DebianSuiteManager(bookworm).add_binary_package(
+                    binary_package_artifact,
+                    user=self.user,
+                    component="main",
+                    section="devel",
+                    priority="optional",
+                )
+            )
+
+        self.assert_lookup_equal(
+            {
+                "collection": "bookworm@debian:suite",
+                "category": "debian:source-package",
+            },
+            items[:2],
+        )
+        self.assert_lookup_equal(
+            {
+                "collection": "bookworm@debian:suite",
+                "category": "debian:binary-package",
+            },
+            items[2:],
+        )
+
+    def test_name_matcher(self) -> None:
+        """Restrict by name."""
+        collection = self.create_collection("collection", "test")
+        items = [
+            self.create_artifact_item(collection, name)
+            for name in ("foo", "foobar", "rebar")
+        ]
+
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "name": "foo"}, (items[0],)
+        )
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "name__startswith": "foo"},
+            items[:2],
+        )
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "name__endswith": "bar"},
+            items[1:],
+        )
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "name__contains": "oo"}, items[:2]
+        )
+
+    def test_data_matchers(self) -> None:
+        """Restrict by data."""
+        collection = self.create_collection("collection", "test")
+        items = [
+            self.create_artifact_item(collection, name, data=data)
+            for name, data in (
+                ("foo", {"package": "foo"}),
+                ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
+                ("rebar", {"package": "rebar"}),
+            )
+        ]
+
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "data__package": "foo"},
+            (items[0],),
+        )
+        self.assert_lookup_equal(
+            {
+                "collection": "collection@test",
+                "data__package__startswith": "foo",
+            },
+            items[:2],
+        )
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "data__package__endswith": "bar"},
+            items[1:],
+        )
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "data__package__contains": "oo"},
+            items[:2],
+        )
+        self.assert_lookup_equal(
+            {"collection": "collection@test", "data__version": "1.0"},
+            (items[1],),
+        )
+
+    def test_alternatives(self) -> None:
+        """The list syntax allows specifying several lookups at once."""
+        trixie = self.create_collection("trixie", "debian:suite")
+        items = [
+            self.create_artifact_item(trixie, name, data=data)
+            for name, data in (
+                (
+                    "libc6-dev_2.37-15",
+                    {"package": "libc6-dev", "version": "2.37-15"},
+                ),
+                (
+                    "libc6-dev_2.37-16",
+                    {"package": "libc6-dev", "version": "2.37-16"},
+                ),
+                (
+                    "debhelper_13.15.3_amd64",
+                    {
+                        "package": "debhelper",
+                        "version": "13.15.3",
+                        "architecture": "amd64",
+                    },
+                ),
+                (
+                    "debhelper_13.15.3_s390x",
+                    {
+                        "package": "debhelper",
+                        "version": "13.15.3",
+                        "architecture": "s390x",
+                    },
+                ),
+                ("hello_1.0", {"package": "hello", "version": "1.0"}),
+            )
+        ]
+        loose_artifact, _ = self.create_artifact()
+
+        self.assert_lookup_equal(
+            [
+                {
+                    "collection": "trixie",
+                    "data__package": "libc6-dev",
+                    "data__version": "2.37-15",
+                },
+                {
+                    "collection": "trixie",
+                    "name__startswith": "debhelper_13.15.3_",
+                },
+                f"{loose_artifact.id}@artifacts",
+            ],
+            [items[0], items[2], items[3], loose_artifact],
+            default_category="debian:suite",
+        )

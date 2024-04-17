@@ -297,7 +297,7 @@ class CollectionItemLookupMultiple(BaseTaskDataModel):
     """Lookups resulting in multiple collection items."""
 
     # CollectionItemLookupMultiple parses a list instead of an object/dict
-    __root__: list[CollectionItemLookupDict]
+    __root__: list[CollectionItemLookupSingle | CollectionItemLookupDict]
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
