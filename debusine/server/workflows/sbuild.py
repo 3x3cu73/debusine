@@ -153,16 +153,20 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         """Create sbuild WorkRequests for all architectures."""
         existing = WorkRequest.objects.filter(parent=self.work_request)
         existing_arches = {e.task_data["host_architecture"] for e in existing}
+
+        # It is unlikely that there are workrequests already created that we do
+        # not need anymore, and I cannot think of a scenario when that may
+        # happen. Still, I'm leaving an assertion to catch it, so that if it
+        # happens it can be detected and studied to figure out what corner case
+        # has been hit and how to handle it
+        assert not existing_arches - self.architectures
+
         if arches := self.architectures - existing_arches:
             match self.data.backend:
                 case BackendType.SCHROOT:
                     self._populate_schroot(arches)
                 case _:
                     self._populate_any(arches)
-
-        # TODO: what if there are workrequests already created that we do not
-        # need anymore? I'd leave them be, as deleting them is complicated.
-        # Log something?
 
     def _populate_schroot(self, architectures: set[str]):
         """Create WorkRequests using the schroot backend."""
