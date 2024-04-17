@@ -129,8 +129,10 @@ containing collection. The metadata is as follows:
 
 * audit log fields for changes in the item's state:
 
-  * timestamp, user, and workflow for when it was created
-  * timestamp, user, and workflow for when it was removed
+  * timestamp (``created_at``), user (``created_by_user``),
+    and workflow (``created_by_workflow``) for when it was created
+  * timestamp (``removed_at``), user (``removed_by_user``),
+    and workflow (``removed_by_workflow``) for when it was removed
 
 This metadata may be retained even after a linked artifact has been expired
 (see :ref:`explanation-collection-item-retention`). This means that it is
