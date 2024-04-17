@@ -26,6 +26,7 @@ from debusine.server.collections import (
     DebianSuiteLintianManager,
     DebianSuiteManager,
 )
+from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.tasks.update_derived_collection import (
     DerivedCollectionChange,
     DerivedCollectionChangeKind,
@@ -36,7 +37,7 @@ from debusine.server.tasks.update_suite_lintian_collection import (
 from debusine.test import TestHelpersMixin
 
 
-class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
+class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
     """Test the `updatesuitelintiancollection` task."""
 
     def setUp(self) -> None:
@@ -68,110 +69,6 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                 "base_collection_id": self.base_collection.id,
                 "derived_collection_id": self.derived_collection.id,
             }
-        )
-
-    def create_source_package(self, name: str, version: str) -> Artifact:
-        """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.create_artifact(
-            category="debian:source-package",
-            data={
-                "name": name,
-                "version": version,
-                "type": "dpkg",
-                "dsc_fields": {},
-            },
-            paths=[f"{name}_{version}.dsc"],
-            create_files=True,
-            skip_add_files_in_store=True,
-        )
-        return artifact
-
-    def create_source_package_item(
-        self, manager: DebianSuiteManager, name: str, version: str
-    ) -> CollectionItem:
-        """Create a minimal source package collection item."""
-        return manager.add_source_package(
-            self.create_source_package(name, version),
-            user=self.user,
-            component="main",
-            section="devel",
-        )
-
-    def create_binary_package(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        name: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.create_artifact(
-            category="debian:binary-package",
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "deb_fields": {
-                    "Package": name,
-                    "Version": version,
-                    "Architecture": architecture,
-                },
-                "deb_control_files": [],
-            },
-            paths=[f"{name}_{version}_{architecture}.deb"],
-            create_files=True,
-            skip_add_files_in_store=True,
-        )
-        return artifact
-
-    def create_binary_package_item(
-        self,
-        manager: DebianSuiteManager,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        name: str,
-        version: str,
-        architecture: str,
-    ) -> CollectionItem:
-        """Create a minimal source package collection item."""
-        return manager.add_binary_package(
-            self.create_binary_package(
-                srcpkg_name, srcpkg_version, name, version, architecture
-            ),
-            user=self.user,
-            component="main",
-            section="devel",
-            priority="optional",
-        )
-
-    def create_lintian_artifact(self, related_artifact: Artifact) -> Artifact:
-        """Create a minimal `debian:lintian` artifact."""
-        summary = {
-            "tags_count_by_severity": {},
-            "tags_found": [],
-            "overridden_tags_found": [],
-            "lintian_version": "1.0.0",
-            "distribution": "bookworm",
-            "package_filename": {
-                fileinartifact.path.split("_")[0]: fileinartifact.path
-                for fileinartifact in related_artifact.fileinartifact_set.all()
-            },
-        }
-        lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
-        )
-        self.create_artifact_relation(lintian_artifact, related_artifact)
-        return lintian_artifact
-
-    def create_lintian_item(
-        self, manager: DebianSuiteLintianManager, related_item: CollectionItem
-    ) -> CollectionItem:
-        """Create a minimal Lintian collection item."""
-        assert related_item.artifact is not None
-        return manager.add_artifact(
-            self.create_lintian_artifact(related_item.artifact),
-            user=self.user,
-            derived_from_ids=[related_item.id],
         )
 
     def test_find_relevant_base_items(self) -> None:

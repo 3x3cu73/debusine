@@ -405,7 +405,12 @@ class WorkflowTemplate(models.Model):
         workflow_cls = Workflow.from_name(self.task_name)
         try:
             workflow_cls.validate_template_data(self.task_data)
-        except Exception as exc:
+        except (
+            KeyError,
+            ValueError,
+            RuntimeError,
+            WorkflowValidationError,
+        ) as exc:
             raise ValidationError({"task_data": str(exc)})
 
 
@@ -466,7 +471,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
-        from debusine.server.workflows import Workflow
+        from debusine.server.workflows import Workflow, WorkflowValidationError
 
         # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
@@ -505,7 +510,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
             # Populate the workflow with initial work requests
             orchestrator.populate()
-        except Exception:
+        except (KeyError, ValueError, RuntimeError, WorkflowValidationError):
+            import traceback
+
+            traceback.print_exc()
             # TODO: Can we have a better except than something which catches
             #       also things like SyntaxError?
             # TODO: How can we store the error so that the user can see it?
@@ -796,7 +804,7 @@ class WorkRequest(models.Model):
         workflow_data: Optional["TaskWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
-        return self.objects.create(
+        return WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,

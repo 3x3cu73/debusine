@@ -36,8 +36,10 @@ class WorkflowTests(TestCase):
             wr = WorkRequest(task_data={}, workspace=default_workspace())
             wf = ExampleWorkflow(wr)
             self.assertEqual(wf.data, BaseWorkflowData())
-            self.assertEqual(wf.work_request, wr.id)
-            self.assertEqual(wf.work_request_instance, wr)
+            self.assertEqual(wf.work_request, wr)
+            self.assertEqual(wf.workspace, default_workspace())
+            self.assertEqual(wf.work_request_id, wr.id)
+            self.assertEqual(wf.workspace_name, wr.workspace.name)
 
     def test_registration(self):
         """Test class subclass registry."""

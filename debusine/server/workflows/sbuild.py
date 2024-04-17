@@ -41,8 +41,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         workflow_arches = set(self.data.architectures)
 
         artifact_data = SourcePackage.create_data(self.source_package.data)
+        # TODO: support arch: any, os-any, any-cpu?
         package_arches = set(
-            artifact_data.dsc_fields.get("Architecture", ()).split()
+            artifact_data.dsc_fields.get("Architecture", "").split()
         )
         if not package_arches:
             raise WorkflowValidationError("package architecture list is empty")
@@ -178,7 +179,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         if (backend := self.data.backend) == BackendType.AUTO:
             backend = BackendType.UNSHARE
 
-        for architecture in architectures:
+        for architecture in sorted(architectures):
             task_data = SbuildData(
                 input=self.data.input,
                 host_architecture=architecture,
@@ -195,7 +196,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
     def _populate_any(self, architectures: set[str]):
         """Create WorkRequests using non-schroot backends."""
         assert self.work_request is not None
-        for architecture in architectures:
+        for architecture in sorted(architectures):
             env = self._get_environment(architecture)
             assert env is not None
             assert env.artifact is not None
