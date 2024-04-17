@@ -388,7 +388,7 @@ class EventReactionsTests(TestCase):
                 "on_success": [
                     {
                         "action": "update-collection-with-artifacts",
-                        "collection_id": 1,
+                        "collection": "internal@collections",
                         "artifact_filters": {
                             "category": "debian:binary-package",
                             "data__deb_fields__Section": "python"

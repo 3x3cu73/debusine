@@ -928,7 +928,7 @@ class FileHelpersMixin(TestHelpersMixin):
         return file
 
 
-class WorkRequestTests(TestCase):
+class WorkRequestTests(TestHelpersMixin, TestCase):
     """Tests for the WorkRequest class."""
 
     def setUp(self) -> None:
@@ -1157,6 +1157,103 @@ class WorkRequestTests(TestCase):
             wr.workflow_data,
             TaskWorkflowData(display_name="Test1", step="test1"),
         )
+
+    def test_is_part_of_workflow_standalone(self) -> None:
+        """A standalone work request is not part of a workflow."""
+        wr = self.create_work_request()
+
+        self.assertFalse(wr.is_part_of_workflow)
+
+    def test_is_part_of_workflow_root(self) -> None:
+        """A work request of type WORKFLOW is part of a workflow."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="noop",
+            task_data={},
+        )
+        wr = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+
+        self.assertTrue(wr.is_part_of_workflow)
+
+    def test_is_part_of_workflow_child(self) -> None:
+        """A work request with a parent is part of a workflow."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="noop",
+            task_data={},
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        wr = self.create_work_request(parent=root)
+
+        self.assertTrue(wr.is_part_of_workflow)
+
+    def test_get_workflow_root_standalone(self) -> None:
+        """A standalone work request has no workflow root."""
+        wr = self.create_work_request()
+
+        self.assertIsNone(wr.get_workflow_root())
+
+    def test_get_workflow_root_root(self) -> None:
+        """A top-level work request in a workflow is its own root."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="noop",
+            task_data={},
+        )
+        wr = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+
+        self.assertEqual(wr.get_workflow_root(), wr)
+
+    def test_get_workflow_root_child(self) -> None:
+        """A child work request in a workflow has a root."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="noop",
+            task_data={},
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        wr = self.create_work_request(parent=root)
+
+        self.assertEqual(wr.get_workflow_root(), root)
+
+    def test_get_workflow_root_grandchild(self) -> None:
+        """A grandchild work request in a workflow has a root."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="workrequestmanagerteststestworkflow",
+            task_data={},
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        child_template = WorkflowTemplate.objects.create(
+            name="child",
+            workspace=default_workspace(),
+            task_name="noop",
+            task_data={},
+        )
+        child = WorkRequest.objects.create_workflow(
+            template=child_template,
+            data={},
+            created_by=self.get_test_user(),
+            parent=root,
+        )
+        wr = self.create_work_request(parent=child)
+
+        self.assertEqual(wr.get_workflow_root(), root)
 
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
@@ -1404,8 +1501,15 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
     def test_event_reactions_update_collection(self):
         """Update collection on task completion."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
         c = Collection.objects.create(
-            name="test",
+            name=f"workflow-{wr.id}",
             category="debusine:workflow-internal",
             workspace=default_workspace(),
         )
@@ -1422,9 +1526,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         }
         a_replaced.save()
         cm.add_artifact(
-            a_replaced,
-            user=self.work_request.created_by,
-            name="actiontest_rebuild",
+            a_replaced, user=wr.created_by, name="actiontest_rebuild"
         )
         item = cm.lookup("name:actiontest_rebuild")
         self.assertEqual(item.artifact, a_replaced)
@@ -1440,18 +1542,14 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             "type": "rebuild",
         }
         a_ignored.save()
-        cm.add_artifact(
-            a_ignored,
-            user=self.work_request.created_by,
-            name="ignored_rebuild",
-        )
+        cm.add_artifact(a_ignored, user=wr.created_by, name="ignored_rebuild")
         item = cm.lookup("name:ignored_rebuild")
         self.assertEqual(item.artifact, a_ignored)
 
         a_replacement = Artifact(
             workspace=default_workspace(),
             category="debusine:test",
-            created_by_work_request=self.work_request,
+            created_by_work_request=wr,
         )
         a_replacement.data = {
             'deb_fields': {
@@ -1465,7 +1563,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         a_added = Artifact(
             workspace=default_workspace(),
             category="debusine:test",
-            created_by_work_request=self.work_request,
+            created_by_work_request=wr,
         )
         a_added.data = {
             'deb_fields': {
@@ -1482,7 +1580,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
                     "category": "debusine:test",
                     "data__deb_fields__Package__startswith": "actiontest",
                 },
-                "collection_id": c.id,
+                "collection": "internal@collections",
                 "name_template": "{name}_{type}",
                 "variables": {
                     "name": "deb_fields.Package",
@@ -1490,11 +1588,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
                 },
             }
         )
-        self.work_request.event_reactions = EventReactions(
+        wr.event_reactions = EventReactions(
             on_success=[action],
             on_failure=[action],
         )
-        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        wr.mark_completed(WorkRequest.Results.SUCCESS)
         self.assertIsNotNone(
             CollectionItem.objects.get(
                 parent_collection=c, artifact=a_replaced
@@ -1508,8 +1606,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(item.artifact.id, a_added.id)
 
         # For completeness, test NONE
-        self.work_request.result = WorkRequest.Results.NONE
-        actions = self.work_request.get_triggered_actions()
+        wr.result = WorkRequest.Results.NONE
+        actions = wr.get_triggered_actions()
         for action_type, actions in actions.items():
             self.assertEqual(len(actions), 0)
 
@@ -1517,79 +1615,81 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         action_noname_collectionconstraint = (
             ActionUpdateCollectionWithArtifacts(
                 artifact_filters={"category": "debusine:test"},
-                collection_id=c.id,
+                collection="internal@collections",
             )
         )
-        self.work_request.event_reactions = EventReactions(
+        wr.event_reactions = EventReactions(
             on_success=[action_noname_collectionconstraint]
         )
-        self.work_request.status = WorkRequest.Statuses.RUNNING
+        wr.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Cannot replace or add artifact",
             logger="debusine.db.models",
             level=logging.ERROR,
             expected_count=2,
         ):
-            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+            wr.mark_completed(WorkRequest.Results.SUCCESS)
 
         action_invalid_artifact_filters = (
             ActionUpdateCollectionWithArtifacts.parse_obj(
-                {"artifact_filters": {"xxx": "yyy"}, "collection_id": c.id}
+                {
+                    "artifact_filters": {"xxx": "yyy"},
+                    "collection": "internal@collections",
+                }
             )
         )
-        self.work_request.event_reactions = EventReactions(
+        wr.event_reactions = EventReactions(
             on_success=[action_invalid_artifact_filters]
         )
-        self.work_request.status = WorkRequest.Statuses.RUNNING
+        wr.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Invalid update-collection-with-artifacts artifact_filters",
             logger="debusine.db.models",
             level=logging.ERROR,
         ):
-            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+            wr.mark_completed(WorkRequest.Results.SUCCESS)
 
         action_invalid_vars = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {"category": "debusine:test"},
-                "collection_id": c.id,
+                "collection": "internal@collections",
                 "name_template": "{name}",
                 "variables": {"name": "zzz"},
             }
         )
-        self.work_request.event_reactions = EventReactions(
-            on_success=[action_invalid_vars]
-        )
-        self.work_request.status = WorkRequest.Statuses.RUNNING
+        wr.event_reactions = EventReactions(on_success=[action_invalid_vars])
+        wr.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Invalid update-collection-with-artifacts variables",
             logger="debusine.db.models",
             level=logging.ERROR,
             expected_count=2,
         ):
-            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+            wr.mark_completed(WorkRequest.Results.SUCCESS)
 
         different_workspace = Workspace.objects.create_with_name(name="test")
-        c_differentworkspace = Collection.objects.create(
+        Collection.objects.create(
             name="test_differentworkspace",
             category="debusine:workflow-internal",
             workspace=different_workspace,
         )
         action_diff_workspace = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
-                "collection_id": c_differentworkspace.id,
+                "collection": (
+                    "test_differentworkspace@debusine:workflow-internal"
+                ),
                 "artifact_filters": {"category": "debusine:test"},
             }
         )
-        self.work_request.event_reactions = EventReactions(
-            on_success=[action_diff_workspace]
-        )
-        self.work_request.status = WorkRequest.Statuses.RUNNING
+        wr.event_reactions = EventReactions(on_success=[action_diff_workspace])
+        wr.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
-            "Invalid update-collection-with-artifacts collection_id",
+            "'test_differentworkspace@debusine:workflow-internal' does not "
+            "exist or is hidden",
             logger="debusine.db.models",
             level=logging.ERROR,
         ):
-            self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+            wr.mark_completed(WorkRequest.Results.SUCCESS)
 
 
 class WorkflowTemplateTests(TestCase):

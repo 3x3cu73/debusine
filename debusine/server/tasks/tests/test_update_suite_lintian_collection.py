@@ -360,7 +360,9 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                     {
                         "action": "update-collection-with-artifacts",
                         "artifact_filters": {"category": "debian:lintian"},
-                        "collection_id": self.derived_collection.id,
+                        "collection": (
+                            f"{self.derived_collection.id}@collections"
+                        ),
                     }
                 ]
             },
@@ -411,7 +413,9 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                     {
                         "action": "update-collection-with-artifacts",
                         "artifact_filters": {"category": "debian:lintian"},
-                        "collection_id": self.derived_collection.id,
+                        "collection": (
+                            f"{self.derived_collection.id}@collections"
+                        ),
                     }
                 ]
             },
@@ -456,7 +460,9 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                     {
                         "action": "update-collection-with-artifacts",
                         "artifact_filters": {"category": "debian:lintian"},
-                        "collection_id": self.derived_collection.id,
+                        "collection": (
+                            f"{self.derived_collection.id}@collections"
+                        ),
                     }
                 ]
             },
@@ -548,7 +554,9 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                     {
                         "action": "update-collection-with-artifacts",
                         "artifact_filters": {"category": "debian:lintian"},
-                        "collection_id": self.derived_collection.id,
+                        "collection": (
+                            f"{self.derived_collection.id}@collections"
+                        ),
                     }
                 ]
             },
@@ -630,7 +638,9 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                         {
                             "action": "update-collection-with-artifacts",
                             "artifact_filters": {"category": "debian:lintian"},
-                            "collection_id": self.derived_collection.id,
+                            "collection": (
+                                f"{self.derived_collection.id}@collections"
+                            ),
                         }
                     ]
                 },
