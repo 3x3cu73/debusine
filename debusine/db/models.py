@@ -51,7 +51,6 @@ from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
 )
-from debusine.server.workflows.models import TaskWorkflowData
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
@@ -68,6 +67,7 @@ if TYPE_CHECKING:
 
     from debusine.server.collections import CollectionManagerInterface
     from debusine.server.file_backend.local import LocalFileBackend
+    from debusine.server.workflows.models import TaskWorkflowData
 else:
     TypedModelMeta = object
 
@@ -438,6 +438,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         :param step: string set by the workflow to identify this callback
         """
+        # Import here to prevent circular imports
+        from debusine.server.workflows.models import TaskWorkflowData
+
         return self.create(
             workspace=parent.workspace,
             parent=parent,
@@ -754,15 +757,18 @@ class WorkRequest(models.Model):
         return str(self.id)
 
     @property
-    def workflow_data(self) -> TaskWorkflowData | None:
+    def workflow_data(self) -> Optional["TaskWorkflowData"]:
         """Access workflow_data_json as a python structure."""
+        # Import here to avoid a circular dependency
+        from debusine.server.workflows.models import TaskWorkflowData
+
         if self.workflow_data_json:
             return TaskWorkflowData(**self.workflow_data_json)
         else:
             return None
 
     @workflow_data.setter
-    def workflow_data(self, value: TaskWorkflowData | None) -> None:
+    def workflow_data(self, value: Optional["TaskWorkflowData"]) -> None:
         """Set workflow_data_json from a python structure."""
         if value is None:
             self.workflow_data_json = {}
