@@ -19,7 +19,7 @@ from debusine.server.tasks.models import UpdateSuiteLintianCollectionData
 from debusine.server.tasks.update_derived_collection import (
     UpdateDerivedCollection,
 )
-from debusine.tasks.models import LintianData
+from debusine.tasks.models import EventReactions, LintianData
 
 
 class UpdateSuiteLintianCollection(
@@ -119,15 +119,23 @@ class UpdateSuiteLintianCollection(
             task_data["input"]["source_artifact_id"] = source_artifact_ids[0]
         task_data["input"]["binary_artifacts_ids"] = binary_artifacts_ids
 
-        # TODO: This doesn't currently tell the child tasks to add their
-        # output to the derived collection.  See
-        # https://salsa.debian.org/freexian-team/debusine/-/issues/347.
         params: dict[str, Any] = {
             "task_name": "lintian",
             "task_data": LintianData(**task_data).dict(exclude_unset=True),
             "workspace": self.workspace,
             "created_by": self.work_request.created_by,
             "parent": self.work_request,
+            "event_reactions_json": EventReactions.parse_obj(
+                {
+                    "on_success": [
+                        {
+                            "action": "update-collection-with-artifacts",
+                            "artifact_filters": {"category": "debian:lintian"},
+                            "collection_id": self.data.derived_collection_id,
+                        }
+                    ]
+                }
+            ).dict(exclude_unset=True),
         }
         if force or not WorkRequest.objects.filter(**params).exists():
             return WorkRequest.objects.create(**params)

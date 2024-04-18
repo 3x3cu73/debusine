@@ -353,6 +353,18 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
         self.assertEqual(child_work_request.workspace, self.workspace)
         self.assertEqual(child_work_request.created_by, work_request.created_by)
         self.assertEqual(child_work_request.parent, work_request)
+        self.assertEqual(
+            child_work_request.event_reactions_json,
+            {
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {"category": "debian:lintian"},
+                        "collection_id": self.derived_collection.id,
+                    }
+                ]
+            },
+        )
 
     def test_make_child_work_request_with_binaries(self) -> None:
         """Make a child work request with binary packages."""
@@ -392,6 +404,18 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
         self.assertEqual(child_work_request.workspace, self.workspace)
         self.assertEqual(child_work_request.created_by, work_request.created_by)
         self.assertEqual(child_work_request.parent, work_request)
+        self.assertEqual(
+            child_work_request.event_reactions_json,
+            {
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {"category": "debian:lintian"},
+                        "collection_id": self.derived_collection.id,
+                    }
+                ]
+            },
+        )
 
     def test_make_child_work_request_with_only_binaries(self) -> None:
         """Make a child work request with binary packages but no sources."""
@@ -425,6 +449,18 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
         self.assertEqual(child_work_request.workspace, self.workspace)
         self.assertEqual(child_work_request.created_by, work_request.created_by)
         self.assertEqual(child_work_request.parent, work_request)
+        self.assertEqual(
+            child_work_request.event_reactions_json,
+            {
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {"category": "debian:lintian"},
+                        "collection_id": self.derived_collection.id,
+                    }
+                ]
+            },
+        )
 
     def test_make_child_work_request_with_no_packages(self) -> None:
         """`make_child_work_request` raises ValueError: no packages."""
@@ -507,6 +543,15 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
             workspace=self.workspace,
             created_by=work_request.created_by,
             parent=work_request,
+            event_reactions_json={
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {"category": "debian:lintian"},
+                        "collection_id": self.derived_collection.id,
+                    }
+                ]
+            },
         )
 
         self.assertIsNone(
@@ -578,6 +623,18 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                 child_work_request.created_by, work_request.created_by
             )
             self.assertEqual(child_work_request.parent, work_request)
+            self.assertEqual(
+                child_work_request.event_reactions_json,
+                {
+                    "on_success": [
+                        {
+                            "action": "update-collection-with-artifacts",
+                            "artifact_filters": {"category": "debian:lintian"},
+                            "collection_id": self.derived_collection.id,
+                        }
+                    ]
+                },
+            )
         # The task removed items that were planned to be removed.
         self.assertQuerysetEqual(
             CollectionItem.active_objects.filter(
