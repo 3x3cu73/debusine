@@ -1,0 +1,319 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Tests for the management command create_work_request."""
+
+import io
+
+from django.core.management import CommandError
+from django.test import TestCase
+
+import yaml
+
+from debusine.db.models import WorkRequest, Workspace, default_workspace
+from debusine.server.management.commands.tests import call_command
+from debusine.tasks.models import (
+    ActionSendNotification,
+    ActionUpdateCollectionWithArtifacts,
+    EventReactions,
+    TaskTypes,
+)
+from debusine.test import TestHelpersMixin
+
+
+class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
+    """Tests for the create_work_request command."""
+
+    def setUp(self) -> None:
+        """Set up test data."""
+        self.user = self.get_test_user()
+
+    def test_data_from_file(self):
+        """`create_work_request` accepts data from a file."""
+        data = {"result": True}
+        data_file = self.create_temporary_file(
+            contents=yaml.safe_dump(data).encode()
+        )
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "worker",
+            "noop",
+            self.user.username,
+            "--data",
+            str(data_file),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.assertEqual(work_request.workspace, default_workspace())
+        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.task_data, data)
+        self.assertEqual(work_request.event_reactions, EventReactions())
+
+    def test_data_from_stdin(self):
+        """`create_work_request` accepts data from stdin."""
+        data = {"result": True}
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "worker",
+            "noop",
+            self.user.username,
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.assertEqual(work_request.workspace, default_workspace())
+        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.task_data, data)
+        self.assertEqual(work_request.event_reactions, EventReactions())
+
+    def test_event_reactions(self):
+        """`create_work_request` handles event reactions."""
+        data = {"result": True}
+        event_reactions = {
+            "on_success": [{"action": "send-notification", "channel": "foo"}]
+        }
+        event_reactions_file = self.create_temporary_file(
+            contents=yaml.safe_dump(event_reactions).encode()
+        )
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "worker",
+            "noop",
+            self.user.username,
+            "--event-reactions",
+            str(event_reactions_file),
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.assertEqual(work_request.workspace, default_workspace())
+        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.task_data, data)
+        self.assertEqual(
+            work_request.event_reactions,
+            EventReactions(on_success=[ActionSendNotification(channel="foo")]),
+        )
+
+    def test_server(self):
+        """`create_work_request` can create server work requests."""
+        data = {"result": True}
+        event_reactions = {
+            "on_success": [
+                {
+                    "action": "update-collection-with-artifacts",
+                    "collection_id": 123,
+                    "artifact_filters": {"category": "test"},
+                }
+            ]
+        }
+        event_reactions_file = self.create_temporary_file(
+            contents=yaml.safe_dump(event_reactions).encode()
+        )
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "server",
+            "internalnoop",
+            self.user.username,
+            "--event-reactions",
+            str(event_reactions_file),
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.SERVER, task_name="internalnoop"
+        )
+        self.assertEqual(work_request.workspace, default_workspace())
+        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.task_data, data)
+        self.assertEqual(
+            work_request.event_reactions,
+            EventReactions(
+                on_success=[
+                    ActionUpdateCollectionWithArtifacts(
+                        collection_id=123, artifact_filters={"category": "test"}
+                    )
+                ]
+            ),
+        )
+
+    def test_empty_data(self):
+        """`create_work_request` defaults data to {}."""
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "worker",
+            "noop",
+            self.user.username,
+            stdin=io.StringIO(),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.assertEqual(work_request.task_data, {})
+
+    def test_different_workspace(self):
+        """`create_work_request` can use a non-default workspace."""
+        workspace_name = "test-workspace"
+        Workspace.objects.create_with_name(workspace_name)
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "worker",
+            "noop",
+            self.user.username,
+            "--workspace",
+            workspace_name,
+            stdin=io.StringIO(),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.assertEqual(work_request.workspace.name, workspace_name)
+
+    def test_invalid_data_yaml(self):
+        """`create_work_request` returns error: cannot parse data."""
+        with self.assertRaisesRegex(
+            CommandError, r"^Error parsing YAML:"
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "worker",
+                "noop",
+                self.user.username,
+                stdin=io.StringIO(":"),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_invalid_event_reactions_yaml(self):
+        """`create_work_request` returns error: cannot parse data."""
+        event_reactions_file = self.create_temporary_file(contents=b":")
+
+        with self.assertRaisesRegex(
+            CommandError, r"^Error parsing YAML:"
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "worker",
+                "noop",
+                self.user.username,
+                "--event-reactions",
+                str(event_reactions_file),
+                stdin=io.StringIO(),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_bad_task_type(self):
+        """`create_work_request` returns error: bad task type."""
+        with self.assertRaisesRegex(
+            CommandError, r"task_type: invalid choice: 'nonexistent'"
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "nonexistent",
+                "noop",
+                self.user.username,
+                stdin=io.StringIO(),
+            )
+
+        self.assertEqual(exc.exception.returncode, 1)
+
+    def test_user_not_found(self):
+        """`create_work_request` returns error: user not found."""
+        with self.assertRaisesRegex(
+            CommandError, r'^User "nonexistent" not found'
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "worker",
+                "noop",
+                "nonexistent",
+                stdin=io.StringIO(),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_workspace_not_found(self):
+        """`create_work_request` returns error: workspace not found."""
+        with self.assertRaisesRegex(
+            CommandError, r'^Workspace "nonexistent" not found'
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "worker",
+                "noop",
+                self.user.username,
+                "--workspace",
+                "nonexistent",
+                stdin=io.StringIO(),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_task_name_not_found(self):
+        """`create_work_request` returns error: task name not found."""
+        with self.assertRaisesRegex(
+            CommandError,
+            r"'task_name': \['nonexistent: invalid Worker task name'\]",
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "worker",
+                "nonexistent",
+                self.user.username,
+                stdin=io.StringIO(),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_bad_task_data(self):
+        """`create_work_request` returns error: bad task data."""
+        with self.assertRaisesRegex(
+            CommandError, r"invalid Worker task data"
+        ) as exc:
+            call_command(
+                "create_work_request",
+                "worker",
+                "noop",
+                self.user.username,
+                stdin=io.StringIO("foo: bar\n"),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)

@@ -1,0 +1,110 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""
+debusine-admin command to create work requests.
+
+This has fewer restrictions on task types or event reactions than the API
+endpoint, and doesn't require a token so it's easier to use in simple
+automation.
+"""
+
+import argparse
+
+from django.contrib.auth import get_user_model
+from django.core.management import CommandError
+
+from debusine.db.models import (
+    DEFAULT_WORKSPACE_NAME,
+    User,
+    WorkRequest,
+    Workspace,
+)
+from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.tasks.models import TaskTypes
+
+
+class Command(DebusineBaseCommand):
+    """Command to create a work request."""
+
+    help = "Create a new work request"
+
+    def add_arguments(self, parser):
+        """Add CLI arguments for the create_work_request command."""
+        parser.add_argument(
+            "task_type",
+            choices=[TaskTypes.WORKER.lower(), TaskTypes.SERVER.lower()],
+            help="Task type",
+        )
+        parser.add_argument("task_name", help="Task name")
+        parser.add_argument(
+            "created_by", help="Name of the user creating the work request"
+        )
+        parser.add_argument(
+            "--workspace", help="Workspace", default=DEFAULT_WORKSPACE_NAME
+        )
+        parser.add_argument(
+            "--data",
+            type=argparse.FileType("r"),
+            help=(
+                "File path (or - for stdin) to read the data for the work "
+                "request. YAML format. Defaults to stdin."
+            ),
+            default="-",
+        )
+        parser.add_argument(
+            "--event-reactions",
+            type=argparse.FileType("r"),
+            help="File path in YAML format requesting notifications.",
+        )
+
+    def handle(self, *args, **options):
+        """Create the work request."""
+        task_type = TaskTypes[options["task_type"].upper()]
+        task_name = options["task_name"]
+        created_by_name = options["created_by"]
+        workspace_name = options["workspace"]
+        data = self.parse_yaml_data(options["data"].read()) or {}
+        if options["event_reactions"] is not None:
+            event_reactions = (
+                self.parse_yaml_data(options["event_reactions"].read()) or {}
+            )
+        else:
+            event_reactions = {}
+
+        try:
+            created_by = get_user_model().objects.get(username=created_by_name)
+        except User.DoesNotExist:
+            raise CommandError(
+                f'User "{created_by_name}" not found', returncode=3
+            )
+
+        try:
+            workspace = Workspace.objects.get(name=workspace_name)
+        except Workspace.DoesNotExist:
+            raise CommandError(
+                f'Workspace "{workspace_name}" not found', returncode=3
+            )
+
+        try:
+            work_request = WorkRequest.objects.create(
+                workspace=workspace,
+                created_by=created_by,
+                task_type=task_type,
+                task_name=task_name,
+                task_data=data,
+                event_reactions_json=event_reactions,
+            )
+            work_request.full_clean()
+        except Exception as e:
+            raise CommandError(
+                f"Failed to create work request: {e}", returncode=3
+            )
+
+        raise SystemExit(0)
