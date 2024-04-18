@@ -135,39 +135,10 @@ This blueprint extends ``WorkRequest`` with the following additional fields:
 * ``parent``: foreign key to the containing WorkRequest (or NULL when scheduled
   outside of a workflow)
 * ``workflow_data``: JSON dict controlling some workflow specific behaviour
-* ``internal_collection``: foreign key to a ``Collection`` used to store
-  runtime data of the workflow: bare items can be used to store arbitrary
-  JSON data, while artifact items can help to share artifacts between all
-  the tasks (and help retain them for long-running workflows)
+* ``internal_collection``: foreign key to a :ref:`workflow-internal
+  collection <collection-workflow-internal>`
 * ``expiration_delay``: minimal time where workflow is kept after
   completion
-
-.. note::
-
-   When a workflow is contained within another workflow they share the same
-   internal collection, so that a sub-workflow can access the artifacts
-   produced by its parent workflow
-
-.. note::
-
-   The artifacts referenced through the internal collection should not
-   expire while the workflow is running. But they should be allowed to
-   expire once the workflow expiration delay is over.
-
-   This will likely require to be able to flag a collection as not
-   retaining their contained artifacts. And the delete-expired-artifact
-   will thus have to be able to remove artifacts from collections that
-   do not retain their artifacts.
-
-   Workflow instances can only expire when their internal collection no
-   longer contains any artifact. Otherwise the workflow instance is kept
-   to facilitate the analysis of (the origin of) artifacts that were created
-   by the workflow.
-
-.. todo::
-
-   The whole expiration point needs some redesign, tracked in issue #346
-
 
 The new ``workflow_data`` field is expected to support the following keys:
 
@@ -202,6 +173,8 @@ Sends a notification of the event using an existing notification channel.
 
 * ``channel``: name of the notification channel to use
 * ``data``: parameters for the notification method
+
+.. _action-update-collection-with-artifacts:
 
 ``update-collection-with-artifacts``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

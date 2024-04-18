@@ -7,13 +7,11 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Manager for debusine:workflow-internal-PLACEHOLDER collections."""
+"""Manager for debusine:workflow-internal collections."""
 
-import re
 from typing import Any
 
 from django.db import IntegrityError
-from django.db.models import Q
 from django.utils import timezone
 
 from debusine.db.models import Artifact, CollectionItem, User
@@ -25,17 +23,16 @@ from debusine.server.collections.base import (
 
 class WorkflowInternalManager(CollectionManagerInterface):
     """
-    Manage collection of category debusine:workflow-internal-PLACEHOLDER.
+    Manage collection of category debusine:workflow-internal.
 
-    Skeleton/placeholder class for upcoming, unspecified collection,
-    allowing to test `update-collection-with-artifacts`
-    event_reactions.
+    This collection stores runtime data of a workflow.  Bare items can be
+    used to store arbitrary JSON data, while artifact items can help to
+    share artifacts between all the tasks (and help retain them for
+    long-running workflows).
     """
 
-    COLLECTION_CATEGORY = "debusine:workflow-internal-PLACEHOLDER"
-    VALID_ARTIFACT_CATEGORIES = frozenset(
-        {"debusine:workflow-runtime-data-PLACEHOLDER"}
-    )
+    COLLECTION_CATEGORY = "debusine:workflow-internal"
+    VALID_ARTIFACT_CATEGORIES = None
 
     def do_add_artifact(
         self, artifact: Artifact, *, user: User, **kwargs: Any
@@ -59,30 +56,3 @@ class WorkflowInternalManager(CollectionManagerInterface):
         CollectionItem.active_objects.filter(
             artifact=artifact, parent_collection=self.collection
         ).update(removed_by_user=user, removed_at=timezone.now())
-
-    def do_lookup(self, query: str) -> CollectionItem | None:
-        """
-        Return one CollectionItem based on the query.
-
-        :param query: `artifact-id:ID`.  If more than one possible
-          CollectionItem matches the query (which is possible for
-          `latest:` queries): return the most recently added one.
-
-        """
-        query_filter = Q(
-            parent_collection=self.collection,
-            child_type=CollectionItem.Types.ARTIFACT,
-            category__in=self.VALID_ARTIFACT_CATEGORIES,
-        )
-
-        if m := re.match(r"^artifact-id:(.+?)$", query):
-            query_filter &= Q(artifact_id=m.group(1))
-        else:
-            raise LookupError(f'Unexpected lookup format: "{query}"')
-
-        try:
-            return CollectionItem.active_objects.filter(query_filter).latest(
-                "created_at"
-            )
-        except CollectionItem.DoesNotExist:
-            return None

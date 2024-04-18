@@ -20,6 +20,9 @@ an item may be accessible via more than one name.  The existence of multiple
 "lookup names" that resolve to an item does not imply duplicates of that
 item or any associated artifacts.
 
+All collections support a generic ``name:NAME`` lookup, which returns the
+active item whose ``name`` is equal to ``NAME``.
+
 Data and per-item data key names are used in ``pydantic`` models, and must
 therefore be valid Python identifiers.
 
@@ -284,10 +287,49 @@ would exist:
   "architecture": "s390x"}`` as per-item data, derived from
   ``hello_1.0.dsc``, ``hello-doc_1.0_all.deb``, and ``hello_1.0_s390x.deb``
 
-Category ``debusine:workflow-internal-PLACEHOLDER``
-===================================================
+.. _collection-workflow-internal:
+
+Category ``debusine:workflow-internal``
+=======================================
+
+This collection stores runtime data of a :ref:`workflow
+<explanation-workflows>`.  Bare items can be used to store arbitrary JSON
+data, while artifact items can help to share artifacts between all the tasks
+(and help retain them for long-running workflows).
+
+Items are normally added to this collection using the
+:ref:`action-update-collection-with-artifacts` action.
+
+* Data: none
+
+* Valid items: artifacts of any category
+
+* Per-item data: none
+
+* Lookup names: only the standard ``name:NAME`` lookup
+
+.. note::
+
+   When a workflow is contained within another workflow they share the same
+   internal collection, so that a sub-workflow can access the artifacts
+   produced by its parent workflow
+
+.. note::
+
+   The artifacts referenced through the internal collection should not
+   expire while the workflow is running. But they should be allowed to
+   expire once the workflow expiration delay is over.
+
+   This will likely require to be able to flag a collection as not
+   retaining their contained artifacts. And the delete-expired-artifact
+   will thus have to be able to remove artifacts from collections that
+   do not retain their artifacts.
+
+   Workflow instances can only expire when their internal collection no
+   longer contains any artifact. Otherwise the workflow instance is kept
+   to facilitate the analysis of (the origin of) artifacts that were created
+   by the workflow.
 
 .. todo::
 
-   This is a placeholder for the upcoming internal collection for
-   Workflows.
+   The whole expiration point needs some redesign, tracked in issue #346
