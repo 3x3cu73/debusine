@@ -109,7 +109,7 @@ def _lookup_single_first(
                 ),
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
-        raise LookupError(f"'{lookup}' does not exist or is hidden")
+        raise LookupError(f"{lookup!r} does not exist or is hidden")
 
 
 def lookup_single(
@@ -159,7 +159,7 @@ def lookup_single(
 
     if expect_type is not None and result.result_type != expect_type:
         raise LookupError(
-            f"{lookup!r} is not of type '{expect_type.name.lower()}'"
+            f"{lookup!r} is not of type {expect_type.name.lower()!r}"
         )
 
     return result
@@ -171,6 +171,7 @@ def _lookup_dict(
     *,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
+    expect_type: CollectionItem.Types | None = None,
 ) -> list[LookupResult]:
     """
     Look up collection items using the dictionary lookup syntax.
@@ -193,13 +194,19 @@ def _lookup_dict(
     # it's good enough if the item is in a collection we can see.
     match lookup.child_type:
         case CollectionItemLookupChildType.BARE:
-            objects = objects.filter(child_type=CollectionItem.Types.BARE)
+            child_type = CollectionItem.Types.BARE
         case CollectionItemLookupChildType.ARTIFACT:
-            objects = objects.filter(child_type=CollectionItem.Types.ARTIFACT)
+            child_type = CollectionItem.Types.ARTIFACT
         case CollectionItemLookupChildType.COLLECTION:
-            objects = objects.filter(child_type=CollectionItem.Types.COLLECTION)
+            child_type = CollectionItem.Types.COLLECTION
         case _ as unreachable:
             assert_never(unreachable)
+    if expect_type is not None and expect_type != child_type:
+        raise LookupError(
+            f"Only lookups for type {expect_type.name.lower()!r} are allowed "
+            f"here"
+        )
+    objects = objects.filter(child_type=child_type)
     if lookup.category is not None:
         objects = objects.filter(category=lookup.category)
     if lookup.name_matcher is not None:
@@ -230,6 +237,7 @@ def lookup_multiple(
     *,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
+    expect_type: CollectionItem.Types | None = None,
 ) -> list[LookupResult]:
     """
     Look up collection items using the dictionary or list lookup syntaxes.
@@ -246,6 +254,7 @@ def lookup_multiple(
                         workspace,
                         default_category=default_category,
                         workflow_root=workflow_root,
+                        expect_type=expect_type,
                     )
                 )
             case CollectionItemLookupDict():
@@ -255,6 +264,7 @@ def lookup_multiple(
                         workspace,
                         default_category=default_category,
                         workflow_root=workflow_root,
+                        expect_type=expect_type,
                     )
                 )
             case _ as unreachable:

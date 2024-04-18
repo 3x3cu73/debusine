@@ -412,6 +412,49 @@ class LookupSingleTests(LookupMixin, TestCase):
             default_workspace(),
         )
 
+    def test_expect_type(self) -> None:
+        """`expect_type` requires the result to be of that type."""
+        collection = self.create_collection(
+            "collection", "debusine:workflow-internal"
+        )
+        bare_item = self.create_bare_item(collection, "bare")
+        artifact_item = self.create_artifact_item(collection, "artifact")
+        collection_item = self.create_collection_item(
+            collection, "sub-collection"
+        )
+
+        for name, expect_type, expected in (
+            ("bare", CollectionItem.Types.BARE, bare_item),
+            ("bare", CollectionItem.Types.ARTIFACT, None),
+            ("bare", CollectionItem.Types.COLLECTION, None),
+            ("artifact", CollectionItem.Types.BARE, None),
+            ("artifact", CollectionItem.Types.ARTIFACT, artifact_item),
+            ("artifact", CollectionItem.Types.COLLECTION, None),
+            ("sub-collection", CollectionItem.Types.BARE, None),
+            ("sub-collection", CollectionItem.Types.ARTIFACT, None),
+            (
+                "sub-collection",
+                CollectionItem.Types.COLLECTION,
+                collection_item,
+            ),
+        ):
+            lookup = f"collection@debusine:workflow-internal/{name}"
+            with self.subTest(lookup=lookup, expect_type=expect_type):
+                if expected is not None:
+                    self.assert_lookup_equal(
+                        lookup, expected, expect_type=expect_type
+                    )
+                else:
+                    self.assertRaisesRegex(
+                        LookupError,
+                        f"{lookup!r} is not of type "
+                        f"{expect_type.name.lower()!r}",
+                        lookup_single,
+                        lookup,
+                        default_workspace(),
+                        expect_type=expect_type,
+                    )
+
 
 class LookupMultipleTests(LookupMixin, TestCase):
     """Tests for lookup_multiple."""
@@ -513,6 +556,38 @@ class LookupMultipleTests(LookupMixin, TestCase):
             {"collection": "collection@test", "child_type": "collection"},
             (collection1, collection2),
         )
+
+    def test_expect_type(self) -> None:
+        """If `expect_type` is given, the child type must match it."""
+        self.create_collection("collection", "test")
+
+        for child_type, expect_type, allowed in (
+            ("bare", CollectionItem.Types.BARE, True),
+            ("bare", CollectionItem.Types.ARTIFACT, False),
+            ("bare", CollectionItem.Types.COLLECTION, False),
+            ("artifact", CollectionItem.Types.BARE, False),
+            ("artifact", CollectionItem.Types.ARTIFACT, True),
+            ("artifact", CollectionItem.Types.COLLECTION, False),
+            ("collection", CollectionItem.Types.BARE, False),
+            ("collection", CollectionItem.Types.ARTIFACT, False),
+            ("collection", CollectionItem.Types.COLLECTION, True),
+        ):
+            lookup = {"collection": "collection@test", "child_type": child_type}
+            with self.subTest(lookup=lookup, expect_type=expect_type):
+                if allowed:
+                    self.assert_lookup_equal(
+                        lookup, (), expect_type=expect_type
+                    )
+                else:
+                    self.assertRaisesRegex(
+                        LookupError,
+                        f"Only lookups for type {expect_type.name.lower()!r} "
+                        f"are allowed here",
+                        lookup_multiple,
+                        self.parse_lookup(lookup),
+                        default_workspace(),
+                        expect_type=expect_type,
+                    )
 
     def test_category(self) -> None:
         """Restrict by category."""
