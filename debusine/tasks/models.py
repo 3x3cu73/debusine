@@ -115,69 +115,6 @@ class BaseTaskDataModel(pydantic.BaseModel):
         return super().dict(**kwargs)
 
 
-class NotificationDataEmail(BaseTaskDataModel):
-    """Channel data for email notifications."""
-
-    from_: pydantic.EmailStr | None = pydantic.Field(default=None, alias="from")
-    to: list[pydantic.EmailStr] | None
-    cc: list[pydantic.EmailStr] = pydantic.Field(default_factory=list)
-    subject: str | None = None
-
-
-class ActionTypes(StrEnum):
-    """Possible values for EventReaction actions."""
-
-    SEND_NOTIFICATION = "send-notification"
-    UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
-
-
-class ActionSendNotification(BaseTaskDataModel):
-    """structure for notifications."""
-
-    action: Literal[ActionTypes.SEND_NOTIFICATION] = (
-        ActionTypes.SEND_NOTIFICATION
-    )
-    channel: str
-    data: NotificationDataEmail | None = None
-
-
-class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
-    """structure for collection update."""
-
-    action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS] = (
-        ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
-    )
-    collection_id: int
-    name_template: str | None = None
-    variables: dict[str, str] | None = None
-    artifact_filters: dict[str, Any]
-
-
-EventReaction = Annotated[
-    Union[ActionSendNotification, ActionUpdateCollectionWithArtifacts],
-    pydantic.Field(discriminator="action"),
-]
-
-
-class EventReactions(BaseTaskDataModel):
-    """Structure for event reactions."""
-
-    on_success: list[EventReaction] = []
-    on_failure: list[EventReaction] = []
-
-
-class BaseTaskData(BaseTaskDataModel):
-    """
-    Base class for task data.
-
-    Task data is encoded as JSON in the database and in the API, and it is
-    modeled as a pydantic data structure in memory for both ease of access and
-    validation.
-    """
-
-    pass
-
-
 # Lookups resulting in exactly one collection item.
 CollectionItemLookupSingle: TypeAlias = str
 
@@ -297,7 +234,7 @@ class CollectionItemLookupMultiple(BaseTaskDataModel):
     """Lookups resulting in multiple collection items."""
 
     # CollectionItemLookupMultiple parses a list instead of an object/dict
-    __root__: list[CollectionItemLookupDict]
+    __root__: list[CollectionItemLookupSingle | CollectionItemLookupDict]
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
@@ -314,6 +251,69 @@ class CollectionItemLookupMultiple(BaseTaskDataModel):
                 "Lookup of multiple collection items must be a dictionary or "
                 "a list"
             )
+
+
+class NotificationDataEmail(BaseTaskDataModel):
+    """Channel data for email notifications."""
+
+    from_: pydantic.EmailStr | None = pydantic.Field(default=None, alias="from")
+    to: list[pydantic.EmailStr] | None
+    cc: list[pydantic.EmailStr] = pydantic.Field(default_factory=list)
+    subject: str | None = None
+
+
+class ActionTypes(StrEnum):
+    """Possible values for EventReaction actions."""
+
+    SEND_NOTIFICATION = "send-notification"
+    UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
+
+
+class ActionSendNotification(BaseTaskDataModel):
+    """structure for notifications."""
+
+    action: Literal[ActionTypes.SEND_NOTIFICATION] = (
+        ActionTypes.SEND_NOTIFICATION
+    )
+    channel: str
+    data: NotificationDataEmail | None = None
+
+
+class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
+    """structure for collection update."""
+
+    action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS] = (
+        ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
+    )
+    collection: CollectionItemLookupSingle
+    name_template: str | None = None
+    variables: dict[str, str] | None = None
+    artifact_filters: dict[str, Any]
+
+
+EventReaction = Annotated[
+    Union[ActionSendNotification, ActionUpdateCollectionWithArtifacts],
+    pydantic.Field(discriminator="action"),
+]
+
+
+class EventReactions(BaseTaskDataModel):
+    """Structure for event reactions."""
+
+    on_success: list[EventReaction] = []
+    on_failure: list[EventReaction] = []
+
+
+class BaseTaskData(BaseTaskDataModel):
+    """
+    Base class for task data.
+
+    Task data is encoded as JSON in the database and in the API, and it is
+    modeled as a pydantic data structure in memory for both ease of access and
+    validation.
+    """
+
+    pass
 
 
 class BaseTaskDataWithExecutor(BaseTaskData):

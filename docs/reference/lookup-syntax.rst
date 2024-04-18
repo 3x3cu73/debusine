@@ -10,8 +10,10 @@ language with a more expressive syntax.
 
 This syntax has three forms with different YAML types:
 
-String
-======
+.. _lookup-string:
+
+String lookups
+==============
 
 A string lookup consists of one or more segments, separated by the slash
 character (``/``).
@@ -39,8 +41,10 @@ Some strings have a special meaning:
 This lookup always returns exactly one artifact or collection.  It is an
 error if no match is found.
 
-Dictionary
-==========
+.. _lookup-dict:
+
+Dictionary lookups
+==================
 
 A dictionary lookup specifies a collection and a list of filters that are
 applied to it, returning all the artifacts or collections that match.
@@ -85,8 +89,10 @@ in their per-item data:
    data__package: libc6
    data__version: "2.37-15"
 
-List
-====
+.. _lookup-list:
+
+List lookups
+============
 
 A list lookup returns all the artifacts or collections that match any one of
 the items in the list, where each item is a string or dictionary lookup as

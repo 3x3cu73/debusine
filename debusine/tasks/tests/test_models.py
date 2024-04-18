@@ -192,6 +192,7 @@ class CollectionItemLookupTests(TestCase):
             [
                 {"collection": "debian@debian:archive"},
                 {"collection": "kali@debian:archive"},
+                "123@artifacts",
             ]
         )
         self.assertEqual(
@@ -212,6 +213,7 @@ class CollectionItemLookupTests(TestCase):
                         "name_matcher": None,
                         "data_matchers": {},
                     },
+                    "123@artifacts",
                 ]
             },
         )
@@ -386,7 +388,7 @@ class EventReactionsTests(TestCase):
                 "on_success": [
                     {
                         "action": "update-collection-with-artifacts",
-                        "collection_id": 1,
+                        "collection": "internal@collections",
                         "artifact_filters": {
                             "category": "debian:binary-package",
                             "data__deb_fields__Section": "python"

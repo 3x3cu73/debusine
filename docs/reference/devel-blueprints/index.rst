@@ -10,4 +10,3 @@ Development blueprints
     aptmirror-task
     acl
     workflows
-    lookup-syntax

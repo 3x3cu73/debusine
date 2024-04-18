@@ -1,0 +1,262 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Lookups of items in collections."""
+
+import re
+from dataclasses import dataclass
+from typing import assert_never
+
+from django.db.models import Q, TextField
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast
+
+from debusine.db.models import (
+    Artifact,
+    Collection,
+    CollectionItem,
+    WorkRequest,
+    Workspace,
+)
+from debusine.tasks.models import (
+    CollectionItemLookupChildType,
+    CollectionItemLookupDict,
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
+)
+
+
+@dataclass
+class LookupResult:
+    """
+    The result of a collection item lookup.
+
+    None of :py:class:`Artifact`, :py:class:`Collection`, or
+    :py:class:`CollectionItem` are entirely suitable return types: a lookup
+    that returns a bare item needs to return the collection item, but in the
+    case of a single-segment lookup there's no collection item available,
+    only an artifact or collection.
+
+    The least bad option seems to be to define a custom return type
+    returning all the different things callers might need.
+    """
+
+    result_type: CollectionItem.Types
+    collection_item: CollectionItem | None = None
+    artifact: Artifact | None = None
+    collection: Collection | None = None
+
+
+def _lookup_single_first(
+    lookup: str,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+) -> LookupResult:
+    """
+    Resolve the first segment of a string lookup.
+
+    This is handled differently from the other segments, because the lookup
+    doesn't happen in the context of a collection.
+    """
+    workspace_filter = Q(workspace=workspace) | Q(workspace__public=True)
+    visible_artifacts = Artifact.objects.filter(workspace_filter)
+    visible_collections = Collection.objects.filter(workspace_filter)
+
+    try:
+        if m := re.match(r"^([0-9]+)@artifacts$", lookup):
+            return LookupResult(
+                result_type=CollectionItem.Types.ARTIFACT,
+                artifact=visible_artifacts.get(id=int(m.group(1))),
+            )
+        elif m := re.match(r"^([0-9]+)@collections$", lookup):
+            return LookupResult(
+                result_type=CollectionItem.Types.COLLECTION,
+                collection=visible_collections.get(id=int(m.group(1))),
+            )
+        else:
+            if lookup == "internal@collections":
+                if workflow_root is None:
+                    raise LookupError(
+                        "internal@collections is only valid in the context of "
+                        "a workflow"
+                    )
+                name = f"workflow-{workflow_root.id}"
+                category = "debusine:workflow-internal"
+            elif "@" in lookup:
+                name, category = lookup.rsplit("@", 1)
+            elif default_category is not None:
+                name = lookup
+                category = default_category
+            else:
+                raise LookupError(
+                    f"{lookup!r} does not specify a category and the context "
+                    f"does not supply a default"
+                )
+            # TODO: The details of this may need to change depending on
+            # https://salsa.debian.org/freexian-team/debusine/-/issues/352.
+            return LookupResult(
+                result_type=CollectionItem.Types.COLLECTION,
+                collection=visible_collections.get(
+                    name=name, category=category
+                ),
+            )
+    except (Artifact.DoesNotExist, Collection.DoesNotExist):
+        raise LookupError(f"'{lookup}' does not exist or is hidden")
+
+
+def lookup_single(
+    lookup: CollectionItemLookupSingle,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: CollectionItem.Types | None = None,
+) -> LookupResult:
+    """
+    Look up a collection item using the string lookup syntax.
+
+    See :ref:`lookup-string`.
+    """
+    if not lookup:
+        raise LookupError("Empty lookup")
+    segments = lookup.split("/")
+
+    # Look up the first segment as a collection by name and category.
+    result = _lookup_single_first(
+        segments[0],
+        workspace,
+        default_category=default_category,
+        workflow_root=workflow_root,
+    )
+    container: Collection | None = None
+
+    # Resolve each subsequent segment by calling `lookup`.
+    for i, segment in enumerate(segments[1:], start=1):
+        container_name = "/".join(segments[:i])
+        if result.result_type != CollectionItem.Types.COLLECTION:
+            raise LookupError(f"{container_name!r} is not of type 'collection'")
+        container = result.collection
+        assert container is not None
+        if ":" not in segment:
+            segment = f"name:{segment}"
+        item = container.manager.lookup(segment)
+        if item is None:
+            raise LookupError(f"{container_name!r} has no item {segment!r}")
+        result = LookupResult(
+            result_type=CollectionItem.Types(item.child_type),
+            collection_item=item,
+            artifact=item.artifact,
+            collection=item.collection,
+        )
+
+    if expect_type is not None and result.result_type != expect_type:
+        raise LookupError(
+            f"{lookup!r} is not of type '{expect_type.name.lower()}'"
+        )
+
+    return result
+
+
+def _lookup_dict(
+    lookup: CollectionItemLookupDict,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+) -> list[LookupResult]:
+    """
+    Look up collection items using the dictionary lookup syntax.
+
+    See :ref:`lookup-dict`.
+    """
+    # Find the containing collection.
+    collection_result = lookup_single(
+        lookup.collection,
+        workspace,
+        default_category=default_category,
+        workflow_root=workflow_root,
+        expect_type=CollectionItem.Types.COLLECTION,
+    )
+    collection = collection_result.collection
+    assert collection is not None
+    objects = CollectionItem.active_objects.filter(parent_collection=collection)
+
+    # Prepare query conditions.  We don't need to check the workspace here;
+    # it's good enough if the item is in a collection we can see.
+    match lookup.child_type:
+        case CollectionItemLookupChildType.BARE:
+            objects = objects.filter(child_type=CollectionItem.Types.BARE)
+        case CollectionItemLookupChildType.ARTIFACT:
+            objects = objects.filter(child_type=CollectionItem.Types.ARTIFACT)
+        case CollectionItemLookupChildType.COLLECTION:
+            objects = objects.filter(child_type=CollectionItem.Types.COLLECTION)
+        case _ as unreachable:
+            assert_never(unreachable)
+    if lookup.category is not None:
+        objects = objects.filter(category=lookup.category)
+    if lookup.name_matcher is not None:
+        objects = objects.filter(
+            **{f"name__{lookup.name_matcher.kind}": lookup.name_matcher.value}
+        )
+    for key, matcher in lookup.data_matchers.items():
+        annotation = f"data_text_{key}"
+        objects = objects.annotate(
+            **{annotation: Cast(KeyTextTransform(key, "data"), TextField())}
+        ).filter(**{f"{annotation}__{matcher.kind}": matcher.value})
+
+    # Execute the query.
+    return [
+        LookupResult(
+            result_type=CollectionItem.Types(item.child_type),
+            collection_item=item,
+            artifact=item.artifact,
+            collection=item.collection,
+        )
+        for item in objects.all()
+    ]
+
+
+def lookup_multiple(
+    lookup: CollectionItemLookupMultiple,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+) -> list[LookupResult]:
+    """
+    Look up collection items using the dictionary or list lookup syntaxes.
+
+    See :ref:`lookup-dict` and :ref:`lookup-list`.
+    """
+    results: list[LookupResult] = []
+    for alternative in lookup.__root__:
+        match alternative:
+            case CollectionItemLookupSingle():
+                results.append(
+                    lookup_single(
+                        alternative,
+                        workspace,
+                        default_category=default_category,
+                        workflow_root=workflow_root,
+                    )
+                )
+            case CollectionItemLookupDict():
+                results.extend(
+                    _lookup_dict(
+                        alternative,
+                        workspace,
+                        default_category=default_category,
+                        workflow_root=workflow_root,
+                    )
+                )
+            case _ as unreachable:
+                assert_never(unreachable)
+    return results

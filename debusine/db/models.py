@@ -17,7 +17,7 @@ import secrets
 from datetime import datetime, timedelta
 from functools import cached_property, partial
 from pathlib import Path
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING, TypeAlias
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -940,20 +940,21 @@ class WorkRequest(models.Model):
             ItemAdditionError,
             ItemRemovalError,
         )
+        from debusine.server.collections.lookup import lookup_single
 
         for update in actions:
             try:
-                collection = Collection.objects.get(
-                    workspace=self.workspace, id=update.collection_id
+                result = lookup_single(
+                    update.collection,
+                    self.workspace,
+                    workflow_root=self.get_workflow_root(),
+                    expect_type=CollectionItem.Types.COLLECTION,
                 )
-            except Collection.DoesNotExist:
-                logger.exception(
-                    "Invalid update-collection-with-artifacts"
-                    " collection_id %s in WorkRequest %s",
-                    update.collection_id,
-                    self.pk,
-                )
+            except LookupError as e:
+                logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
                 continue
+            collection = result.collection
+            assert collection is not None
 
             manager = CollectionManagerInterface.get_manager_for(collection)
 
@@ -1065,6 +1066,20 @@ class WorkRequest(models.Model):
     def priority_effective(self) -> int:
         """The effective priority of this work request."""
         return self.priority_base + self.priority_adjustment
+
+    @property
+    def is_part_of_workflow(self) -> bool:
+        """Return whether this work request is part of a workflow."""
+        return self.task_type == TaskTypes.WORKFLOW or self.parent is not None
+
+    def get_workflow_root(self) -> Optional["WorkRequest"]:
+        """Return the root of this work request's workflow, if any."""
+        if not self.is_part_of_workflow:
+            return None
+        parent = self
+        while parent.parent is not None:
+            parent = parent.parent
+        return parent
 
 
 class File(models.Model):
@@ -1804,7 +1819,7 @@ class CollectionItem(models.Model):
 
     name = models.CharField(max_length=255)
 
-    Types = _CollectionItemTypes
+    Types: TypeAlias = _CollectionItemTypes
 
     child_type = models.CharField(max_length=1, choices=Types.choices)
 

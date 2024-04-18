@@ -131,7 +131,9 @@ class UpdateSuiteLintianCollection(
                         {
                             "action": "update-collection-with-artifacts",
                             "artifact_filters": {"category": "debian:lintian"},
-                            "collection_id": self.data.derived_collection_id,
+                            "collection": (
+                                f"{self.data.derived_collection_id}@collections"
+                            ),
                         }
                     ]
                 }

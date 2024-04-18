@@ -182,7 +182,8 @@ Sends a notification of the event using an existing notification channel.
 Adds or replaces artifact-based collection items with artifacts generated
 by the current work request.
 
-* ``collection_id`` (required): collection to update
+* ``collection`` (required): collection to update, as a :ref:`string lookup
+  <lookup-string>`
 * ``name_template`` (string, optional): template used to generate the name for the collection
   item associated to a given artifact. Uses the ``str.format`` templating
   syntax (with variables inside curly braces).
@@ -214,7 +215,7 @@ task with names like ``$PACKAGE_$VERSION`` by using this action::
       category: 'debian:binary-package'
       data__deb_fields__Section: 'python'
       data__deb_fields__Depends__contains: 'libpython3.12'
-    collection_id: 123
+    collection: 'internal@collections'
     name_template: '{package}_{version}'
     variables:
       package: 'deb_fields.Package'
