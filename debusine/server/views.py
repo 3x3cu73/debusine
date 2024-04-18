@@ -63,17 +63,25 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
     ArtifactSerializer,
     ArtifactSerializerResponse,
+    LookupMultipleSerializer,
+    LookupResponseSerializer,
+    LookupSingleSerializer,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkRequestUpdateSerializer,
     WorkerRegisterSerializer,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import ActionTypes, TaskTypes
+from debusine.tasks.models import (
+    ActionTypes,
+    CollectionItemLookupMultiple,
+    TaskTypes,
+)
 from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
@@ -1043,3 +1051,110 @@ class ArtifactRelationsView(
         self.queryset = ArtifactRelation.objects.filter(**filter_kwargs)
 
         return super().get(request, *args, **kwargs)
+
+
+class LookupSingleView(views.APIView):
+    """View used to look up a single collection item."""
+
+    permission_classes = [IsWorkerAuthenticated]
+    parser_classes = [JSONParser]
+
+    def post(self, request):
+        """
+        Resolve a lookup for a single collection item.
+
+        The request data must be a :ref:`lookup-single`.
+        """
+        token_key = request.headers["token"]
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        lookup_deserialized = LookupSingleSerializer(data=request.data)
+        lookup_deserialized.is_valid(raise_exception=True)
+        work_request = lookup_deserialized.validated_data["work_request"]
+
+        if work_request.worker != worker:
+            return ProblemResponse(
+                f"Work request {work_request.id} is not assigned to the "
+                f"authenticated worker",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        try:
+            result = lookup_single(
+                lookup_deserialized.validated_data["lookup"],
+                work_request.workspace,
+                default_category=lookup_deserialized.validated_data.get(
+                    "default_category"
+                ),
+                workflow_root=work_request.get_workflow_root(),
+                expect_type=lookup_deserialized.validated_data["expect_type"],
+            )
+        except LookupError as e:
+            return ProblemResponse(
+                "Lookup error",
+                detail=str(e),
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(
+            LookupResponseSerializer(result).data, status=status.HTTP_200_OK
+        )
+
+
+class LookupMultipleView(views.APIView):
+    """View used to look up multiple collection items."""
+
+    permission_classes = [IsWorkerAuthenticated]
+    parser_classes = [JSONParser]
+
+    def post(self, request):
+        """
+        Resolve a lookup for a single collection item.
+
+        The request data must be a :ref:`lookup-multiple`.
+        """
+        token_key = request.headers["token"]
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        lookup_deserialized = LookupMultipleSerializer(data=request.data)
+        lookup_deserialized.is_valid(raise_exception=True)
+        work_request = lookup_deserialized.validated_data["work_request"]
+
+        if work_request.worker != worker:
+            return ProblemResponse(
+                f"Work request {work_request.id} is not assigned to the "
+                f"authenticated worker",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        try:
+            lookup = CollectionItemLookupMultiple.parse_obj(
+                lookup_deserialized.validated_data["lookup"]
+            )
+        except ValueError as e:
+            return ProblemResponse(
+                "Cannot deserialize lookup",
+                validation_errors={"lookup": str(e)},
+            )
+
+        try:
+            result = lookup_multiple(
+                lookup,
+                work_request.workspace,
+                default_category=lookup_deserialized.validated_data.get(
+                    "default_category"
+                ),
+                workflow_root=work_request.get_workflow_root(),
+                expect_type=lookup_deserialized.validated_data["expect_type"],
+            )
+        except LookupError as e:
+            return ProblemResponse(
+                "Lookup error",
+                detail=str(e),
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(
+            LookupResponseSerializer(result, many=True).data,
+            status=status.HTTP_200_OK,
+        )
