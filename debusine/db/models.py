@@ -394,7 +394,7 @@ class WorkflowTemplate(models.Model):
         :raise ValidationError: for invalid data.
         """
         # Import here to prevent circular imports
-        from debusine.server.workflows import Workflow
+        from debusine.server.workflows import Workflow, WorkflowValidationError
 
         if not isinstance(self.task_data, dict):
             raise ValidationError(
@@ -510,7 +510,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
             # Populate the workflow with initial work requests
             orchestrator.populate()
-        except (KeyError, ValueError, RuntimeError, WorkflowValidationError):
+        except (
+            KeyError,
+            ValueError,
+            RuntimeError,
+            WorkflowValidationError,
+            TaskConfigError,
+        ):
             import traceback
 
             traceback.print_exc()

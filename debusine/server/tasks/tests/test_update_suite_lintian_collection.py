@@ -16,7 +16,6 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from debusine.db.models import (
-    Artifact,
     Collection,
     CollectionItem,
     WorkRequest,
@@ -34,7 +33,6 @@ from debusine.server.tasks.update_derived_collection import (
 from debusine.server.tasks.update_suite_lintian_collection import (
     UpdateSuiteLintianCollection,
 )
-from debusine.test import TestHelpersMixin
 
 
 class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):

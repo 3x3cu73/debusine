@@ -12,9 +12,7 @@ from typing import Any, cast
 
 from django.test import TestCase
 
-from debusine.artifacts import SourcePackage
 from debusine.db.models import (
-    Artifact,
     WorkRequest,
     WorkflowTemplate,
     default_workspace,
@@ -25,7 +23,6 @@ from debusine.server.workflows import (
     SbuildWorkflow,
 )
 from debusine.tasks.models import BackendType, TaskTypes
-from debusine.test import TestHelpersMixin
 
 
 class SbuildWorkflowTests(CollectionTestMixin, TestCase):
@@ -108,12 +105,14 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         w.validate_input()
 
     #  * ``input`` (required): see :ref:`package-build-task`
-    #  * ``target_distribution`` (required string): ``vendor:codename`` to specify
-    #    the environment to use for building. It will be used to determine
-    #    ``distribution`` or ``environment_id``, depending on ``backend``.
+    #  * ``target_distribution`` (required string):
+    #    ``vendor:codename`` to specify the environment to use for
+    #    building. It will be used to determine ``distribution`` or
+    #    ``environment_id``, depending on ``backend``.
     #  * ``backend`` (optional string): see :ref:`package-build-task`
     #  * ``architectures`` (required list of strings): list of architectures to
-    #    build. It can include ``all`` to build a binary for ``Architecture: all``
+    #    build. It can include ``all`` to build a binary for
+    #    ``Architecture: all``
 
     def test_create_work_request(self):
         """Test creating a Sbuild workflow workrequest."""
@@ -152,7 +151,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 'host_architecture': 'all',
                 'input': {
                     'extra_binary_artifact_ids': [],
-                    'source_artifact_id': 1,
+                    'source_artifact_id': source.pk,
                 },
             },
         )
@@ -169,7 +168,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 'host_architecture': 'amd64',
                 'input': {
                     'extra_binary_artifact_ids': [],
-                    'source_artifact_id': 1,
+                    'source_artifact_id': source.pk,
                 },
             },
         )

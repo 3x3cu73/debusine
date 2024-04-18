@@ -11,11 +11,12 @@
 
 from typing import Any
 
+from django.test import TestCase
+
 from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    WorkRequest,
     default_workspace,
 )
 from debusine.server.collections import (
@@ -25,7 +26,7 @@ from debusine.server.collections import (
 from debusine.test import TestHelpersMixin
 
 
-class CollectionTestMixin(TestHelpersMixin):
+class CollectionTestMixin(TestHelpersMixin, TestCase):
     """Utility functions to create test collections."""
 
     def create_source_package(
@@ -50,9 +51,10 @@ class CollectionTestMixin(TestHelpersMixin):
         self, manager: DebianSuiteManager, name: str, version: str
     ) -> CollectionItem:
         """Create a minimal source package collection item."""
+        user = TestHelpersMixin.get_test_user()
         return manager.add_source_package(
             self.create_source_package(name, version),
-            user=self.user,
+            user=user,
             component="main",
             section="devel",
         )
@@ -94,11 +96,12 @@ class CollectionTestMixin(TestHelpersMixin):
         architecture: str,
     ) -> CollectionItem:
         """Create a minimal source package collection item."""
+        user = TestHelpersMixin.get_test_user()
         return manager.add_binary_package(
             self.create_binary_package(
                 srcpkg_name, srcpkg_version, name, version, architecture
             ),
-            user=self.user,
+            user=user,
             component="main",
             section="devel",
             priority="optional",
@@ -128,9 +131,10 @@ class CollectionTestMixin(TestHelpersMixin):
     ) -> CollectionItem:
         """Create a minimal Lintian collection item."""
         assert related_item.artifact is not None
+        user = TestHelpersMixin.get_test_user()
         return manager.add_artifact(
             self.create_lintian_artifact(related_item.artifact),
-            user=self.user,
+            user=user,
             derived_from_ids=[related_item.id],
         )
 
