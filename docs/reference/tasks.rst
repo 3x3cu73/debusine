@@ -274,8 +274,8 @@ The ``task_data`` associated to this task can contain the following keys:
   True, then we pass ``--apt-default-release=$DISTRIBUTION`` with the name
   of the base distribution given in the ``distribution`` key.
 
-* ``environment`` (optional): a dictionary listing environment variables
-  to inject in the build and test environment. Translates into
+* ``extra_environment`` (optional): a dictionary listing environment
+  variables to inject in the build and test environment. Translates into
   (multiple) ``--env=VAR=VALUE`` command line options.
 
 * ``needs_internet`` (optional, defaults to "run"): Translates directly

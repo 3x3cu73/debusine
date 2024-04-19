@@ -45,10 +45,10 @@
         {% if request_data.use_packages_from_base_repository is not None %}
             <li>Use packages from base repository: {{ request_data.use_packages_from_base_repository }}</li>
         {% endif %}
-        {% if request_data.environment %}
+        {% if request_data.extra_environment %}
             <li>Environment variables:
                 <ul>
-                    {% for key, value in request_data.environment.items %}
+                    {% for key, value in request_data.extra_environment.items %}
                         <li><code>{{ key }}</code>: <code>{{ value }}</code></li>
                     {% endfor %}
                 </ul>

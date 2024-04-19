@@ -366,7 +366,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
     extra_apt_sources: list[str] = pydantic.Field(default_factory=list)
     use_packages_from_base_repository: bool = False
-    environment: dict[str, str] = pydantic.Field(default_factory=dict)
+    extra_environment: dict[str, str] = pydantic.Field(default_factory=dict)
     needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
     fail_on: AutopkgtestFailOn = pydantic.Field(
         default_factory=AutopkgtestFailOn
