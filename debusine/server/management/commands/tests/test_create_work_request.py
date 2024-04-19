@@ -125,7 +125,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             "on_success": [
                 {
                     "action": "update-collection-with-artifacts",
-                    "collection_id": 123,
+                    "collection": 123,
                     "artifact_filters": {"category": "test"},
                 }
             ]
@@ -158,7 +158,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             EventReactions(
                 on_success=[
                     ActionUpdateCollectionWithArtifacts(
-                        collection_id=123, artifact_filters={"category": "test"}
+                        collection=123, artifact_filters={"category": "test"}
                     )
                 ]
             ),
