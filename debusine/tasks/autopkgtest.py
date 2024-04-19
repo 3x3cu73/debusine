@@ -209,7 +209,7 @@ class Autopkgtest(
             release = self.executor.system_image.data["codename"]
             cmd.append(f"--apt-default-release={release}")
 
-        for variable, value in self.data.environment.items():
+        for variable, value in self.data.extra_environment.items():
             cmd.append(f"--env={variable}={value}")
 
         cmd.append(f"--needs-internet={self.data.needs_internet}")

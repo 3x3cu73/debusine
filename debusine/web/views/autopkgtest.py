@@ -63,7 +63,7 @@ class AutopkgtestView(WorkRequestPlugin):
             "use_packages_from_base_repository": task_data.get(
                 "use_packages_from_base_repository"
             ),
-            "environment": task_data.get("environment"),
+            "extra_environment": task_data.get("extra_environment"),
             "needs_internet": task_data.get("needs_internet"),
             "fail_on_scenarios": cls._get_fail_on_scenarios(
                 task_data.get("fail_on", {})

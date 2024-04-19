@@ -314,10 +314,10 @@ class AutopkgtestTests(
         self.configure_task()
         self.assertEqual(self.task.data.needs_internet, "run")
 
-    def test_configure_environment(self):
-        """Field "environment" is accepted."""
+    def test_configure_extra_environment(self):
+        """Field "extra_environment" is accepted."""
         self.configure_task(
-            override={"environment": {"var1": "foo1", "var2": "foo2"}}
+            override={"extra_environment": {"var1": "foo1", "var2": "foo2"}}
         )
 
     def test_configure_fail_on_defaults(self):
@@ -539,12 +539,12 @@ class AutopkgtestTests(
     def test_cmdline_environment(self):
         """Command line include "--env=VAR=VALUE" for environment variables."""
         self.mock_executor()
-        environment = {"DEBUG": "1", "LOG": "NONE"}
-        self.task.data.environment = environment
+        extra_environment = {"DEBUG": "1", "LOG": "NONE"}
+        self.task.data.extra_environment = extra_environment
 
         cmdline = self.task._cmdline()
 
-        for var, value in environment.items():
+        for var, value in extra_environment.items():
             self.assertIn(f"--env={var}={value}", cmdline)
 
     def test_cmdline_includes_executor(self):

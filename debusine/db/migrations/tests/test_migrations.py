@@ -286,3 +286,63 @@ class MigrationTests(TestCase):
         with self.assertRaises(IrreversibleError):
             executor.loader.build_graph()
             executor.migrate(migrate_to)
+
+    def test_autopkgtest_work_request_environment_rename(self):
+        """Work requests for autopkgtest rename their environment field."""
+        migrate_from = [("db", "0034_workrequest_pydantic")]
+        migrate_to = [("db", "0035_autopkgtest_extra_environment")]
+
+        old_work_requests = [
+            ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
+            ("autopkgtest", {"environment": {"FOO": "foo", "BAR": "bar"}}),
+        ]
+        new_work_requests = [
+            ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
+            (
+                "autopkgtest",
+                {"extra_environment": {"FOO": "foo", "BAR": "bar"}},
+            ),
+        ]
+
+        user = get_user_model().objects.create(username="testuser")
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        for task_name, task_data in old_work_requests:
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                created_by_id=user.id,
+                task_name=task_name,
+                workspace=workspace,
+                task_data=task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertCountEqual(
+            [
+                (request.task_name, request.task_data)
+                for request in new_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.all()
+            ],
+            new_work_requests,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertCountEqual(
+            [
+                (request.task_name, request.task_data)
+                for request in old_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.all()
+            ],
+            old_work_requests,
+        )
