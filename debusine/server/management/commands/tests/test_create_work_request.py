@@ -317,3 +317,8 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             )
 
         self.assertEqual(exc.exception.returncode, 3)
+        self.assertFalse(
+            WorkRequest.objects.filter(
+                task_type=TaskTypes.WORKER, task_name="noop"
+            ).exists()
+        )

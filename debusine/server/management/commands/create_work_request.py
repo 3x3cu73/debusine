@@ -19,6 +19,7 @@ import argparse
 
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError
+from django.db import transaction
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
@@ -92,19 +93,20 @@ class Command(DebusineBaseCommand):
                 f'Workspace "{workspace_name}" not found', returncode=3
             )
 
-        try:
-            work_request = WorkRequest.objects.create(
-                workspace=workspace,
-                created_by=created_by,
-                task_type=task_type,
-                task_name=task_name,
-                task_data=data,
-                event_reactions_json=event_reactions,
-            )
-            work_request.full_clean()
-        except Exception as e:
-            raise CommandError(
-                f"Failed to create work request: {e}", returncode=3
-            )
+        with transaction.atomic():
+            try:
+                work_request = WorkRequest.objects.create(
+                    workspace=workspace,
+                    created_by=created_by,
+                    task_type=task_type,
+                    task_name=task_name,
+                    task_data=data,
+                    event_reactions_json=event_reactions,
+                )
+                work_request.full_clean()
+            except Exception as e:
+                raise CommandError(
+                    f"Failed to create work request: {e}", returncode=3
+                )
 
         raise SystemExit(0)

@@ -119,6 +119,7 @@ class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
             )
 
         self.assertEqual(exc.exception.returncode, 3)
+        self.assertFalse(FileStore.objects.filter(name="test").exists())
 
     def test_create_duplicated_name(self):
         """`create_file_store` returns error: duplicated name."""
