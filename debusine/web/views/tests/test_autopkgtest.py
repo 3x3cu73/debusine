@@ -105,7 +105,6 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             context_data,
             {
                 "request_data": {
-                    "host_architecture": "amd64",
                     "backend": "auto",
                     "binary_artifacts": [
                         {"files": ["hello-1.deb"], "id": binary_artifact_1.id},
@@ -113,13 +112,14 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                     ],
                     "codename": "bookworm",
                     "context_artifacts": [],
-                    "debug_level": None,
-                    "exclude_tests": None,
-                    "extra_apt_sources": None,
-                    "extra_environment": None,
-                    "fail_on_scenarios": [],
-                    "include_tests": None,
-                    "needs_internet": None,
+                    "debug_level": 0,
+                    "exclude_tests": [],
+                    "extra_apt_sources": [],
+                    "extra_environment": {},
+                    "fail_on_scenarios": ["failed"],
+                    "host_architecture": "amd64",
+                    "include_tests": [],
+                    "needs_internet": "run",
                     "source_artifact": {
                         "files": ["hello.dsc"],
                         "id": source_artifact.id,
@@ -128,7 +128,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                     "source_version": "1.0",
                     "task_description": "hello_1.0_amd64 in debian:bookworm",
                     "timeout": None,
-                    "use_packages_from_base_repository": None,
+                    "use_packages_from_base_repository": False,
                     "vendor": "debian",
                 },
                 "result": work_request.result,

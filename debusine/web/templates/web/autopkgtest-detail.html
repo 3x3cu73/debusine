@@ -30,9 +30,7 @@
         {% if request_data.exclude_tests %}
             <li>Exclude tests: {{ request_data.exclude_tests|join:", " }}</li>
         {% endif %}
-        {% if request_data.debug_level is not None %}
-            <li>Debug level: {{ request_data.debug_level }}</li>
-        {% endif %}
+        <li>Debug level: {{ request_data.debug_level }}</li>
         {% if request_data.extra_apt_sources %}
             <li>Extra APT sources:
                 <ul>
@@ -42,9 +40,7 @@
                 </ul>
             </li>
         {% endif %}
-        {% if request_data.use_packages_from_base_repository is not None %}
-            <li>Use packages from base repository: {{ request_data.use_packages_from_base_repository }}</li>
-        {% endif %}
+        <li>Use packages from base repository: {{ request_data.use_packages_from_base_repository }}</li>
         {% if request_data.extra_environment %}
             <li>Environment variables:
                 <ul>
@@ -54,9 +50,7 @@
                 </ul>
             </li>
         {% endif %}
-        {% if request_data.needs_internet is not None %}
-            <li>Needs internet: {{ request_data.needs_internet }}
-        {% endif %}
+        <li>Needs internet: {{ request_data.needs_internet }}
         {% if request_data.fail_on_scenarios %}
             <li>Fail on: {{ request_data.fail_on_scenarios|join:", " }}</li>
         {% endif %}
