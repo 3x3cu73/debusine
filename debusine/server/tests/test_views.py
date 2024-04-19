@@ -41,6 +41,7 @@ from rest_framework.test import APIClient
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    CollectionItem,
     DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
@@ -65,6 +66,8 @@ from debusine.server.views import (
     IsTokenUserAuthenticated,
     IsUserAuthenticated,
     IsWorkerAuthenticated,
+    LookupMultipleView,
+    LookupSingleView,
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
     UploadFileView,
@@ -2792,3 +2795,467 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertEqual(self.artifact.relations.all().count(), 0)
+
+
+class LookupSingleViewTests(TestHelpersMixin, TestCase):
+    """Tests for LookupSingleView."""
+
+    def setUp(self):
+        """Set up common objects."""
+        self.worker = Worker.objects.create_with_fqdn(
+            "worker-test", self.create_token_enabled()
+        )
+        self.work_request = self.create_work_request(
+            worker=self.worker, task_name="noop"
+        )
+
+    def test_unauthenticated(self):
+        """Authentication is required."""
+        self.assertIn(
+            IsWorkerAuthenticated, LookupSingleView.permission_classes
+        )
+
+        response = self.client.post(
+            reverse("api:lookup-single"),
+            data={
+                "lookup": "",
+                "work_request": self.work_request.id,
+                "expect_type": "artifact",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(
+            response.json(),
+            {
+                "title": "Error",
+                "detail": "Authentication credentials were not provided.",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_work_request_not_found(self):
+        """The work request must exist."""
+        response = self.client.post(
+            reverse("api:lookup-single"),
+            data={
+                "lookup": "x",
+                "work_request": self.work_request.id + 1,
+                "expect_type": CollectionItem.Types.ARTIFACT,
+            },
+            HTTP_TOKEN=self.worker.token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response, "Error", detail_pattern="Invalid pk"
+        )
+
+    def test_unauthorized(self):
+        """The work request must be assigned to this worker."""
+        another_worker = Worker.objects.create_with_fqdn(
+            "another-worker-test", self.create_token_enabled()
+        )
+        another_work_request = self.create_work_request(
+            worker=another_worker, task_name="noop"
+        )
+
+        response = self.client.post(
+            reverse("api:lookup-single"),
+            data={
+                "lookup": "x",
+                "work_request": another_work_request.id,
+                "expect_type": CollectionItem.Types.ARTIFACT,
+            },
+            HTTP_TOKEN=self.worker.token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Work request {another_work_request.id} is not assigned to the "
+            f"authenticated worker",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def post_lookup(
+        self,
+        lookup: str,
+        expect_type: CollectionItem.Types,
+        default_category: str | None = None,
+    ):
+        """Make a lookup request."""
+        data = {
+            "lookup": lookup,
+            "work_request": self.work_request.id,
+            "expect_type": expect_type,
+        }
+        if default_category is not None:
+            data["default_category"] = default_category
+        return self.client.post(
+            reverse("api:lookup-single"),
+            data=data,
+            HTTP_TOKEN=self.worker.token.key,
+            content_type="application/json",
+        )
+
+    def test_success_string(self):
+        """A string lookup succeeds and returns an artifact ID."""
+        artifact = self.create_artifact()[0]
+
+        response = self.post_lookup(
+            f"{artifact.id}@artifacts", CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {
+                "result_type": CollectionItem.Types.ARTIFACT,
+                "collection_item": None,
+                "artifact": artifact.id,
+                "collection": None,
+            },
+        )
+
+    def test_success_integer(self):
+        """An integer lookup succeeds and returns an artifact ID."""
+        artifact = self.create_artifact()[0]
+
+        response = self.post_lookup(artifact.id, CollectionItem.Types.ARTIFACT)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {
+                "result_type": CollectionItem.Types.ARTIFACT,
+                "collection_item": None,
+                "artifact": artifact.id,
+                "collection": None,
+            },
+        )
+
+    def test_lookup_error(self):
+        """The view returns an error if the lookup fails."""
+        response = self.post_lookup(
+            "nonsense@artifacts", CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern="'nonsense@artifacts' does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_wrong_workspace(self):
+        """The item must be in a visible workspace."""
+        workspace = self.create_workspace(name="test")
+        artifact = self.create_artifact(workspace=workspace)[0]
+        lookup = f"{artifact.id}@artifacts"
+
+        response = self.post_lookup(lookup, CollectionItem.Types.ARTIFACT)
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern=f"{lookup!r} does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_wrong_type(self):
+        """The item must be of the correct type."""
+        artifact = self.create_artifact()[0]
+        lookup = f"{artifact.id}@artifacts"
+
+        response = self.post_lookup(lookup, CollectionItem.Types.COLLECTION)
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern=f"{lookup!r} is not of type 'collection'",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_default_category(self):
+        """The client can request a default category."""
+        collection = self.create_collection("collection", "test")
+
+        response = self.post_lookup(
+            "collection", CollectionItem.Types.COLLECTION
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern=(
+                "'collection' does not specify a category and the context "
+                "does not supply a default"
+            ),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post_lookup(
+            "collection",
+            CollectionItem.Types.COLLECTION,
+            default_category="test",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {
+                "result_type": CollectionItem.Types.COLLECTION,
+                "collection_item": None,
+                "artifact": None,
+                "collection": collection.id,
+            },
+        )
+
+
+class LookupMultipleViewTests(TestHelpersMixin, TestCase):
+    """Tests for LookupMultipleView."""
+
+    def setUp(self):
+        """Set up common objects."""
+        self.worker = Worker.objects.create_with_fqdn(
+            "worker-test", self.create_token_enabled()
+        )
+        self.work_request = self.create_work_request(
+            worker=self.worker, task_name="noop"
+        )
+
+    def test_unauthenticated(self):
+        """Authentication is required."""
+        self.assertIn(
+            IsWorkerAuthenticated, LookupMultipleView.permission_classes
+        )
+
+        response = self.client.post(
+            reverse("api:lookup-multiple"),
+            data={
+                "lookup": {"collection": "test"},
+                "work_request": self.work_request.id,
+                "expect_type": "artifact",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(
+            response.json(),
+            {
+                "title": "Error",
+                "detail": "Authentication credentials were not provided.",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_work_request_not_found(self):
+        """The work request must exist."""
+        response = self.client.post(
+            reverse("api:lookup-multiple"),
+            data={
+                "lookup": {"collection": "test"},
+                "work_request": self.work_request.id + 1,
+                "expect_type": CollectionItem.Types.ARTIFACT,
+            },
+            HTTP_TOKEN=self.worker.token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response, "Error", detail_pattern="Invalid pk"
+        )
+
+    def test_unauthorized(self):
+        """The work request must be assigned to this worker."""
+        another_worker = Worker.objects.create_with_fqdn(
+            "another-worker-test", self.create_token_enabled()
+        )
+        another_work_request = self.create_work_request(
+            worker=another_worker, task_name="noop"
+        )
+
+        response = self.client.post(
+            reverse("api:lookup-multiple"),
+            data={
+                "lookup": {"collection": "test"},
+                "work_request": another_work_request.id,
+                "expect_type": CollectionItem.Types.ARTIFACT,
+            },
+            HTTP_TOKEN=self.worker.token.key,
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Work request {another_work_request.id} is not assigned to the "
+            f"authenticated worker",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def post_lookup(
+        self,
+        lookup: dict[str, Any] | list[str | dict[str, Any]],
+        expect_type: CollectionItem.Types,
+        default_category: str | None = None,
+    ):
+        """Make a lookup request."""
+        data = {
+            "lookup": lookup,
+            "work_request": self.work_request.id,
+            "expect_type": expect_type,
+        }
+        if default_category is not None:
+            data["default_category"] = default_category
+        return self.client.post(
+            reverse("api:lookup-multiple"),
+            data=data,
+            HTTP_TOKEN=self.worker.token.key,
+            content_type="application/json",
+        )
+
+    def test_success(self):
+        """The lookup succeeds and returns an artifact ID."""
+        collection = self.create_collection("collection", "test")
+        artifacts = [self.create_artifact(category="test")[0] for _ in range(2)]
+        collection_items = [
+            CollectionItem.objects.create(
+                parent_collection=collection,
+                name=f"artifact{i}",
+                child_type=CollectionItem.Types.ARTIFACT,
+                category="test",
+                artifact=artifact,
+                data={},
+                created_by_user=self.get_test_user(),
+            )
+            for i, artifact in enumerate(artifacts)
+        ]
+
+        response = self.post_lookup(
+            {"collection": "collection@test"}, CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            response.json(),
+            [
+                {
+                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "collection_item": collection_item.id,
+                    "artifact": artifact.id,
+                    "collection": None,
+                }
+                for artifact, collection_item in zip(
+                    artifacts, collection_items
+                )
+            ],
+        )
+
+    def test_deserialization_error(self):
+        """The view returns an error if it cannot deserialize the lookup."""
+        response = self.post_lookup("nonsense", CollectionItem.Types.ARTIFACT)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.headers["Content-Type"], "application/problem+json"
+        )
+        self.assertEqual(response.json()["title"], "Cannot deserialize lookup")
+        self.assertRegex(
+            response.json()["validation_errors"]["lookup"],
+            r"^1 validation error for CollectionItemLookupMultiple",
+        )
+
+    def test_lookup_error(self):
+        """The view returns an error if the lookup fails."""
+        response = self.post_lookup(
+            {"collection": "nonexistent@test"}, CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern="'nonexistent@test' does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_wrong_workspace(self):
+        """The item must be in a visible workspace."""
+        workspace = self.create_workspace(name="test")
+        self.create_collection("collection", "test", workspace=workspace)
+
+        response = self.post_lookup(
+            [{"collection": "collection@test"}], CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern="'collection@test' does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_wrong_type(self):
+        """The lookup must be of the correct type."""
+        self.create_collection("collection", "test")
+
+        response = self.post_lookup(
+            {"collection": "collection@test", "child_type": "bare"},
+            CollectionItem.Types.COLLECTION,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern=(
+                "Only lookups for type 'collection' are allowed here"
+            ),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_default_category(self):
+        """The client can request a default category."""
+        collection = self.create_collection("collection", "test")
+        artifact = self.create_artifact(category="test")[0]
+        collection_item = CollectionItem.objects.create(
+            parent_collection=collection,
+            name="artifact",
+            child_type=CollectionItem.Types.ARTIFACT,
+            category="test",
+            artifact=artifact,
+            data={},
+            created_by_user=self.get_test_user(),
+        )
+
+        response = self.post_lookup(
+            {"collection": "collection"}, CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern=(
+                "'collection' does not specify a category and the context "
+                "does not supply a default"
+            ),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post_lookup(
+            {"collection": "collection"},
+            CollectionItem.Types.ARTIFACT,
+            default_category="test",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            [
+                {
+                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "collection_item": collection_item.id,
+                    "artifact": artifact.id,
+                    "collection": None,
+                }
+            ],
+        )

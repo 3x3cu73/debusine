@@ -20,10 +20,13 @@ from rest_framework.request import Request
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
+    CollectionItem,
     File,
     WorkRequest,
     Workspace,
 )
+from debusine.server.collections.lookup import LookupResult
 
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
@@ -293,3 +296,42 @@ class ArtifactRelationResponseSerializer(
         # REST framework hasn't returned 400 first due to a validation
         # failure.
         validators: list[Callable[[ArtifactRelation], None]] = []
+
+
+class LookupSingleSerializer(serializers.Serializer[Never]):
+    """Serializer for the data used to look up a single collection item."""
+
+    lookup = serializers.JSONField()
+    work_request = serializers.PrimaryKeyRelatedField(
+        queryset=WorkRequest.objects
+    )
+    default_category = serializers.CharField(max_length=255, required=False)
+    expect_type = serializers.ChoiceField(choices=CollectionItem.Types)
+
+
+class LookupMultipleSerializer(serializers.Serializer[Never]):
+    """Serializer for the data used to look up multiple collection items."""
+
+    lookup = serializers.JSONField()
+    work_request = serializers.PrimaryKeyRelatedField(
+        queryset=WorkRequest.objects
+    )
+    default_category = serializers.CharField(max_length=255, required=False)
+    expect_type = serializers.ChoiceField(choices=CollectionItem.Types)
+
+
+class LookupResponseSerializer(serializers.Serializer[LookupResult]):
+    """Serializer for the response to looking up collection items."""
+
+    media_type = "application/json"
+
+    result_type = serializers.ChoiceField(choices=CollectionItem.Types)
+    collection_item: "serializers.PrimaryKeyRelatedField[CollectionItem]" = (
+        serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    )
+    artifact: "serializers.PrimaryKeyRelatedField[Artifact]" = (
+        serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    )
+    collection: "serializers.PrimaryKeyRelatedField[Collection]" = (
+        serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    )
