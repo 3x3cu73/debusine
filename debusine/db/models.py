@@ -55,6 +55,7 @@ from debusine.server.workflows.models import TaskWorkflowData
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
+    ActionUpdateCollectionWithArtifacts,
     EventReaction,
     EventReactions,
     NotificationDataEmail,
@@ -932,7 +933,9 @@ class WorkRequest(models.Model):
             pass
         return actions
 
-    def process_update_collection_with_artifacts(self, actions):
+    def process_update_collection_with_artifacts(
+        self, actions: list[EventReaction]
+    ) -> None:
         """Update collection following event_reactions."""
         # local import to avoid circular dependency
         from debusine.server.collections import (
@@ -943,18 +946,17 @@ class WorkRequest(models.Model):
         from debusine.server.collections.lookup import lookup_single
 
         for update in actions:
+            assert isinstance(update, ActionUpdateCollectionWithArtifacts)
             try:
-                result = lookup_single(
+                collection = lookup_single(
                     update.collection,
                     self.workspace,
                     workflow_root=self.get_workflow_root(),
                     expect_type=CollectionItem.Types.COLLECTION,
-                )
+                ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
                 continue
-            collection = result.collection
-            assert collection is not None
 
             manager = CollectionManagerInterface.get_manager_for(collection)
 
@@ -976,7 +978,7 @@ class WorkRequest(models.Model):
                     try:
                         item_name = CollectionItem.expand_name(
                             update.name_template,
-                            update.variables,
+                            update.variables or {},
                             artifact,
                         )
                     except (KeyError, ValueError):
