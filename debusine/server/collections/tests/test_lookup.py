@@ -161,7 +161,7 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def assert_lookup_equal(
         self,
-        lookup: str,
+        lookup: int | str,
         expected: Artifact | Collection | CollectionItem,
         *,
         workspace: Workspace | None = None,
@@ -187,6 +187,26 @@ class LookupSingleTests(LookupMixin, TestCase):
             lookup = f"{artifact.id}@artifacts"
             with self.subTest(lookup=lookup):
                 self.assert_lookup_equal(lookup, artifact)
+
+    def test_specific_artifact_integer(self) -> None:
+        """Integer lookups find a specific artifact."""
+        artifacts = [self.create_artifact()[0] for _ in range(3)]
+
+        for i, artifact in enumerate(artifacts):
+            with self.subTest(artifact=artifact):
+                self.assert_lookup_equal(
+                    artifact.id,
+                    artifact,
+                    expect_type=CollectionItem.Types.ARTIFACT,
+                )
+                self.assertRaisesRegex(
+                    LookupError,
+                    "Integer lookups only work in contexts that expect an "
+                    "artifact or a collection",
+                    lookup_single,
+                    artifact.id,
+                    default_workspace(),
+                )
 
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
@@ -233,6 +253,26 @@ class LookupSingleTests(LookupMixin, TestCase):
             lookup = f"{collection.id}@collections"
             with self.subTest(lookup=lookup):
                 self.assert_lookup_equal(lookup, collection)
+
+    def test_specific_collection_integer(self) -> None:
+        """Integer lookups find a specific collection."""
+        collections = [self.create_collection(str(i), "test") for i in range(3)]
+
+        for i, collection in enumerate(collections):
+            with self.subTest(collection=collection):
+                self.assert_lookup_equal(
+                    collection.id,
+                    collection,
+                    expect_type=CollectionItem.Types.COLLECTION,
+                )
+                self.assertRaisesRegex(
+                    LookupError,
+                    "Integer lookups only work in contexts that expect an "
+                    "artifact or a collection",
+                    lookup_single,
+                    collection.id,
+                    default_workspace(),
+                )
 
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
@@ -460,14 +500,14 @@ class LookupMultipleTests(LookupMixin, TestCase):
     """Tests for lookup_multiple."""
 
     def parse_lookup(
-        self, data: dict[str, Any] | list[str | dict[str, Any]]
+        self, data: dict[str, Any] | list[int | str | dict[str, Any]]
     ) -> CollectionItemLookupMultiple:
         """Parse the lookup syntax."""
         return CollectionItemLookupMultiple.parse_obj(data)
 
     def assert_lookup_equal(
         self,
-        lookup: dict[str, Any] | list[str | dict[str, Any]],
+        lookup: dict[str, Any] | list[int | str | dict[str, Any]],
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
         workspace: Workspace | None = None,
@@ -724,7 +764,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 ("hello_1.0", {"package": "hello", "version": "1.0"}),
             )
         ]
-        loose_artifact, _ = self.create_artifact()
+        loose_artifacts = [self.create_artifact()[0] for _ in range(3)]
 
         self.assert_lookup_equal(
             [
@@ -737,8 +777,16 @@ class LookupMultipleTests(LookupMixin, TestCase):
                     "collection": "trixie",
                     "name__startswith": "debhelper_13.15.3_",
                 },
-                f"{loose_artifact.id}@artifacts",
+                f"{loose_artifacts[0].id}@artifacts",
+                loose_artifacts[1].id,
             ],
-            [items[0], items[2], items[3], loose_artifact],
+            [
+                items[0],
+                items[2],
+                items[3],
+                loose_artifacts[0],
+                loose_artifacts[1],
+            ],
             default_category="debian:suite",
+            expect_type=CollectionItem.Types.ARTIFACT,
         )

@@ -8,12 +8,12 @@ Many tasks require users to specify artifacts or collections in some way.
 Rather than having people write IDs everywhere, it's better to have a query
 language with a more expressive syntax.
 
-This syntax has three forms with different YAML types:
+This syntax has four forms with different YAML types:
 
 .. _lookup-string:
 
-String lookups
-==============
+String lookup
+=============
 
 A string lookup consists of one or more segments, separated by the slash
 character (``/``).
@@ -41,10 +41,27 @@ Some strings have a special meaning:
 This lookup always returns exactly one artifact or collection.  It is an
 error if no match is found.
 
+.. _lookup-int:
+
+Integer lookup
+==============
+
+An integer lookup looks up an artifact or collection by ID.  For this lookup
+type to be valid, the context must specify that it expects an artifact or a
+collection respectively.
+
+.. _lookup-single:
+
+Single lookup
+=============
+
+A lookup for a single item is a :ref:`lookup-string` or an
+:ref:`lookup-int`.
+
 .. _lookup-dict:
 
-Dictionary lookups
-==================
+Dictionary lookup
+=================
 
 A dictionary lookup specifies a collection and a list of filters that are
 applied to it, returning all the artifacts or collections that match.
@@ -91,12 +108,12 @@ in their per-item data:
 
 .. _lookup-list:
 
-List lookups
-============
+List lookup
+===========
 
 A list lookup returns all the artifacts or collections that match any one of
-the items in the list, where each item is a string or dictionary lookup as
-above.
+the items in the list, where each item is a string, integer, or dictionary
+lookup as above.
 
 For example, the following lookup returns all the active items in the
 collection looked up by ``debian/trixie`` that have either (1) ``package:
@@ -111,3 +128,10 @@ collection looked up by ``debian/trixie`` that have either (1) ``package:
    - collection: debian/trixie
      name__startswith: debhelper_13.15.3_
    - 123@artifacts
+
+.. _lookup_multiple:
+
+Multiple lookup
+===============
+
+A lookup for multiple items is a :ref:`lookup-dict` or a :ref:`lookup-list`.

@@ -116,7 +116,7 @@ class BaseTaskDataModel(pydantic.BaseModel):
 
 
 # Lookups resulting in exactly one collection item.
-CollectionItemLookupSingle: TypeAlias = str
+CollectionItemLookupSingle: TypeAlias = int | str
 
 
 class CollectionItemLookupChildType(StrEnum):

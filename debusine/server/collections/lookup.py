@@ -121,12 +121,24 @@ def lookup_single(
     expect_type: CollectionItem.Types | None = None,
 ) -> LookupResult:
     """
-    Look up a collection item using the string lookup syntax.
+    Look up a collection item using a single lookup syntax.
 
-    See :ref:`lookup-string`.
+    See :ref:`lookup-single`.
     """
+    if isinstance(lookup, int):
+        if expect_type == CollectionItem.Types.ARTIFACT:
+            lookup = f"{lookup}@artifacts"
+        elif expect_type == CollectionItem.Types.COLLECTION:
+            lookup = f"{lookup}@collections"
+        else:
+            raise LookupError(
+                "Integer lookups only work in contexts that expect an "
+                "artifact or a collection"
+            )
+
     if not lookup:
         raise LookupError("Empty lookup")
+
     segments = lookup.split("/")
 
     # Look up the first segment as a collection by name and category.
@@ -240,14 +252,14 @@ def lookup_multiple(
     expect_type: CollectionItem.Types | None = None,
 ) -> list[LookupResult]:
     """
-    Look up collection items using the dictionary or list lookup syntaxes.
+    Look up collection items using a multiple lookup syntax.
 
-    See :ref:`lookup-dict` and :ref:`lookup-list`.
+    See :ref:`lookup-multiple`.
     """
     results: list[LookupResult] = []
     for alternative in lookup.__root__:
         match alternative:
-            case CollectionItemLookupSingle():
+            case int() | str():
                 results.append(
                     lookup_single(
                         alternative,
