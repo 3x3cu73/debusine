@@ -182,8 +182,8 @@ Sends a notification of the event using an existing notification channel.
 Adds or replaces artifact-based collection items with artifacts generated
 by the current work request.
 
-* ``collection`` (required): collection to update, as a :ref:`string lookup
-  <lookup-string>`
+* ``collection`` (required): collection to update, as a :ref:`single lookup
+  <lookup-single>`
 * ``name_template`` (string, optional): template used to generate the name for the collection
   item associated to a given artifact. Uses the ``str.format`` templating
   syntax (with variables inside curly braces).

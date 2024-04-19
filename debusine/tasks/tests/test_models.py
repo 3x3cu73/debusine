@@ -11,6 +11,7 @@
 
 import re
 from datetime import datetime, timezone
+from typing import get_args
 from unittest import TestCase
 
 import debusine.tasks.models as task_models
@@ -20,8 +21,17 @@ class CollectionItemLookupTests(TestCase):
     """Tests for collection item lookups."""
 
     def test_string(self) -> None:
-        """Single-item lookups are just strings."""
-        task_models.CollectionItemLookupSingle("debian@debian:archive")
+        """Single-item lookups accept strings."""
+        self.assertIsInstance(
+            "debian@debian:archive",
+            get_args(task_models.CollectionItemLookupSingle),
+        )
+
+    def test_integer(self) -> None:
+        """Single-item lookups accept integers."""
+        self.assertIsInstance(
+            1, get_args(task_models.CollectionItemLookupSingle)
+        )
 
     def test_dict(self) -> None:
         """Multiple-item lookups accept dicts."""
@@ -193,6 +203,7 @@ class CollectionItemLookupTests(TestCase):
                 {"collection": "debian@debian:archive"},
                 {"collection": "kali@debian:archive"},
                 "123@artifacts",
+                124,
             ]
         )
         self.assertEqual(
@@ -214,6 +225,7 @@ class CollectionItemLookupTests(TestCase):
                         "data_matchers": {},
                     },
                     "123@artifacts",
+                    124,
                 ]
             },
         )
