@@ -1519,9 +1519,19 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(rdep.status, WorkRequest.Statuses.ABORTED)
 
     def test_dependencies_success_only_dep(self):
-        """Success result with nothing else to do gets rdep pending."""
+        """Success result, with nothing else to do, gets rdep pending."""
         rdep = self.create_rdep()
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
+    def test_dependencies_allow_failure(self):
+        """Failure result, with allow_failure, gets rdep pending."""
+        rdep = self.create_rdep()
+        self.work_request.workflow_data = WorkRequestWorkflowData(
+            allow_failure=True, display_name="test", step="test"
+        )
+        self.work_request.mark_completed(WorkRequest.Results.FAILURE)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 

@@ -517,11 +517,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             WorkflowValidationError,
             TaskConfigError,
         ):
-            import traceback
-
-            traceback.print_exc()
-            # TODO: Can we have a better except than something which catches
-            #       also things like SyntaxError?
             # TODO: How can we store the error so that the user can see it?
             logger.exception("Cannot start a workflow")
             work_request.status = WorkRequest.Statuses.RUNNING
@@ -1077,14 +1072,18 @@ class WorkRequest(models.Model):
         # Shortcuts to keep line length sane
         r = WorkRequest.Results
         s = WorkRequest.Statuses
-        if self.result == r.SUCCESS:
+        allow_failure = self.workflow_data and self.workflow_data.allow_failure
+
+        if self.result == r.SUCCESS or allow_failure:
+            # lookup work requests that depend on the completed work
+            # request and unblock them if no other work request is
+            # blocking them
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
                 if rdep.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
                     other_deps = rdep.dependencies.filter(~Q(id=self.id))
                     if other_deps.filter(~Q(status=s.COMPLETED)).count() == 0:
                         rdep.mark_pending()
-        else:  # failures
-            # TODO: check future self.workflow.allow_failure
+        else:  # failure and !allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
                 rdep.mark_aborted()
 
