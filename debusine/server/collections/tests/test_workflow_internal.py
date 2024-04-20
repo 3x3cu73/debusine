@@ -19,6 +19,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.server.collections import (
+    CollectionManagerInterface,
     ItemAdditionError,
     WorkflowInternalManager,
 )
@@ -62,3 +63,28 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
         with self.assertRaisesRegex(LookupError, msg):
             self.manager.lookup("foo:bar")
+
+    def test_equal(self):
+        """Test __eq___."""
+        collection = Collection.objects.create(
+            name="TestDebianSuite",
+            category="debian:suite",
+            workspace=self.workspace,
+        )
+        manager_debian_suite = CollectionManagerInterface.get_manager_for(
+            collection
+        )
+        manager_debian_suite2 = CollectionManagerInterface.get_manager_for(
+            collection
+        )
+        self.assertEqual(manager_debian_suite, manager_debian_suite2)
+
+        collection = Collection.objects.create(
+            name="TestDebianSuiteLintian",
+            category="debian:suite-lintian",
+            workspace=self.workspace,
+        )
+        manager_debian_suite_lintian = (
+            CollectionManagerInterface.get_manager_for(collection)
+        )
+        self.assertNotEqual(manager_debian_suite, manager_debian_suite_lintian)

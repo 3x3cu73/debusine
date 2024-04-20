@@ -16,8 +16,8 @@ from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
-    WorkRequestWorkflowData,
     SbuildWorkflowData,
+    WorkRequestWorkflowData,
 )
 from debusine.tasks.models import BackendType, SbuildData
 

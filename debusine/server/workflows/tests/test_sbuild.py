@@ -104,16 +104,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(w._get_environment("amd64"), tarball_item)
         w.validate_input()
 
-    #  * ``input`` (required): see :ref:`package-build-task`
-    #  * ``target_distribution`` (required string):
-    #    ``vendor:codename`` to specify the environment to use for
-    #    building. It will be used to determine ``distribution`` or
-    #    ``environment_id``, depending on ``backend``.
-    #  * ``backend`` (optional string): see :ref:`package-build-task`
-    #  * ``architectures`` (required list of strings): list of architectures to
-    #    build. It can include ``all`` to build a binary for
-    #    ``Architecture: all``
-
     def test_create_work_request(self):
         """Test creating a Sbuild workflow workrequest."""
         # Create a source package
