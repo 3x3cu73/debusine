@@ -15,7 +15,10 @@ from debusine.artifacts import SourcePackage
 from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
-from debusine.server.workflows.models import SbuildWorkflowData
+from debusine.server.workflows.models import (
+    WorkRequestWorkflowData,
+    SbuildWorkflowData,
+)
 from debusine.tasks.models import BackendType, SbuildData
 
 
@@ -190,7 +193,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 status=WorkRequest.Statuses.BLOCKED,
                 task_name="sbuild",
                 task_data=task_data.dict(),
-                # TODO: workflow_data=
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Build {architecture}",
+                    step=f"build-{architecture}",
+                ),
             )
 
     def _populate_any(self, architectures: set[str]):
@@ -211,5 +217,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 status=WorkRequest.Statuses.BLOCKED,
                 task_name="sbuild",
                 task_data=task_data.dict(),
-                # TODO: workflow_data=
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Build {architecture}",
+                    step=f"build-{architecture}",
+                ),
             )

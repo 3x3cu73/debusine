@@ -67,7 +67,7 @@ if TYPE_CHECKING:
 
     from debusine.server.collections import CollectionManagerInterface
     from debusine.server.file_backend.local import LocalFileBackend
-    from debusine.server.workflows.models import TaskWorkflowData
+    from debusine.server.workflows.models import WorkRequestWorkflowData
 else:
     TypedModelMeta = object
 
@@ -444,7 +444,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         :param step: string set by the workflow to identify this callback
         """
         # Import here to prevent circular imports
-        from debusine.server.workflows.models import TaskWorkflowData
+        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         return self.create(
             workspace=parent.workspace,
@@ -455,7 +455,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name="workflow",
             task_data={},
             priority_base=parent.priority_effective,
-            workflow_data_json=TaskWorkflowData(
+            workflow_data_json=WorkRequestWorkflowData(
                 step=step, display_name=display_name or step
             ).dict(exclude_unset=True),
         )
@@ -771,18 +771,18 @@ class WorkRequest(models.Model):
         return str(self.id)
 
     @property
-    def workflow_data(self) -> Optional["TaskWorkflowData"]:
+    def workflow_data(self) -> Optional["WorkRequestWorkflowData"]:
         """Access workflow_data_json as a python structure."""
         # Import here to avoid a circular dependency
-        from debusine.server.workflows.models import TaskWorkflowData
+        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         if self.workflow_data_json:
-            return TaskWorkflowData(**self.workflow_data_json)
+            return WorkRequestWorkflowData(**self.workflow_data_json)
         else:
             return None
 
     @workflow_data.setter
-    def workflow_data(self, value: Optional["TaskWorkflowData"]) -> None:
+    def workflow_data(self, value: Optional["WorkRequestWorkflowData"]) -> None:
         """Set workflow_data_json from a python structure."""
         if value is None:
             self.workflow_data_json = {}
@@ -807,7 +807,7 @@ class WorkRequest(models.Model):
         status: Statuses = Statuses.BLOCKED,
         task_type: TaskTypes = TaskTypes.WORKER,
         task_data: dict[str, Any] | None = None,
-        workflow_data: Optional["TaskWorkflowData"] = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
         return WorkRequest.objects.create(

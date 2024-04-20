@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Models used by debusine workflows."""
+"""Pydantic models used by debusine workflows."""
 
 try:
     import pydantic.v1 as pydantic
@@ -26,7 +26,7 @@ class BaseWorkflowData(BaseTaskData):
     """
 
 
-class TaskWorkflowData(pydantic.BaseModel):
+class WorkRequestWorkflowData(pydantic.BaseModel):
     """Data structure for WorkRequest.workflow_data."""
 
     class Config:

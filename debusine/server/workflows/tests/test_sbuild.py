@@ -155,6 +155,14 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
             },
         )
+        self.assertEqual(
+            children[0].workflow_data_json,
+            {
+                'allow_failure': False,
+                'display_name': "Build all",
+                'step': "build-all",
+            },
+        )
 
         self.assertEqual(children[1].task_type, TaskTypes.WORKER)
         self.assertEqual(children[1].task_name, "sbuild")
@@ -170,5 +178,13 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     'extra_binary_artifact_ids': [],
                     'source_artifact_id': source.pk,
                 },
+            },
+        )
+        self.assertEqual(
+            children[1].workflow_data_json,
+            {
+                'allow_failure': False,
+                'display_name': "Build amd64",
+                'step': "build-amd64",
             },
         )
