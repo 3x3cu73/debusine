@@ -10,8 +10,9 @@
 """Lookups of items in collections."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import assert_never
+from typing import Literal, assert_never, overload
 
 from django.db.models import Q, TextField
 from django.db.models.fields.json import KeyTextTransform
@@ -51,6 +52,28 @@ class LookupResult:
     collection_item: CollectionItem | None = None
     artifact: Artifact | None = None
     collection: Collection | None = None
+
+
+class LookupResultArtifact(LookupResult):
+    """
+    A collection item lookup containing an artifact.
+
+    Used to assist type annotations.
+    """
+
+    result_type: Literal[CollectionItem.Types.ARTIFACT]
+    artifact: Artifact
+
+
+class LookupResultCollection(LookupResult):
+    """
+    A collection item lookup containing a collection.
+
+    Used to assist type annotations.
+    """
+
+    result_type: Literal[CollectionItem.Types.COLLECTION]
+    collection: Collection
 
 
 def _lookup_single_first(
@@ -110,6 +133,39 @@ def _lookup_single_first(
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
         raise LookupError(f"{lookup!r} does not exist or is hidden")
+
+
+@overload
+def lookup_single(
+    lookup: CollectionItemLookupSingle,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: Literal[CollectionItem.Types.ARTIFACT],
+) -> LookupResultArtifact: ...
+
+
+@overload
+def lookup_single(
+    lookup: CollectionItemLookupSingle,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: Literal[CollectionItem.Types.COLLECTION],
+) -> LookupResultCollection: ...
+
+
+@overload
+def lookup_single(
+    lookup: CollectionItemLookupSingle,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: CollectionItem.Types | None = None,
+) -> LookupResult: ...
 
 
 def lookup_single(
@@ -191,15 +247,13 @@ def _lookup_dict(
     See :ref:`lookup-dict`.
     """
     # Find the containing collection.
-    collection_result = lookup_single(
+    collection = lookup_single(
         lookup.collection,
         workspace,
         default_category=default_category,
         workflow_root=workflow_root,
         expect_type=CollectionItem.Types.COLLECTION,
-    )
-    collection = collection_result.collection
-    assert collection is not None
+    ).collection
     objects = CollectionItem.active_objects.filter(parent_collection=collection)
 
     # Prepare query conditions.  We don't need to check the workspace here;
@@ -243,6 +297,29 @@ def _lookup_dict(
     ]
 
 
+@overload
+def lookup_multiple(
+    lookup: CollectionItemLookupMultiple,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: Literal[CollectionItem.Types.ARTIFACT],
+) -> Sequence[LookupResultArtifact]: ...
+
+
+@overload
+def lookup_multiple(
+    lookup: CollectionItemLookupMultiple,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: Literal[CollectionItem.Types.COLLECTION],
+) -> Sequence[LookupResultCollection]: ...
+
+
+@overload
 def lookup_multiple(
     lookup: CollectionItemLookupMultiple,
     workspace: Workspace,
@@ -250,7 +327,17 @@ def lookup_multiple(
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
-) -> list[LookupResult]:
+) -> Sequence[LookupResult]: ...
+
+
+def lookup_multiple(
+    lookup: CollectionItemLookupMultiple,
+    workspace: Workspace,
+    *,
+    default_category: str | None = None,
+    workflow_root: WorkRequest | None = None,
+    expect_type: CollectionItem.Types | None = None,
+) -> Sequence[LookupResult]:
     """
     Look up collection items using a multiple lookup syntax.
 
@@ -281,4 +368,4 @@ def lookup_multiple(
                 )
             case _ as unreachable:
                 assert_never(unreachable)
-    return results
+    return tuple(results)
