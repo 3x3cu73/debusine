@@ -18,6 +18,7 @@ from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import ArtifactData
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Lintian
+from debusine.tasks.models import LintianData
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
@@ -200,14 +201,12 @@ class LintianView(WorkRequestPlugin):
         ]
 
     @classmethod
-    def _get_request_data(cls, work_request: WorkRequest) -> dict[str, Any]:
+    def _get_request_data(cls, task_data: LintianData) -> dict[str, Any]:
         """Prepare the requested data to be displayed."""
         request_data: dict[str, Any] = {}
 
-        task_data_input = work_request.task_data["input"]
-
-        if "source_artifact_id" in task_data_input:
-            source_artifact_id = task_data_input["source_artifact_id"]
+        if task_data.input.source_artifact_id is not None:
+            source_artifact_id = task_data.input.source_artifact_id
 
             request_data["source_artifact"] = {
                 "id": source_artifact_id,
@@ -215,9 +214,7 @@ class LintianView(WorkRequestPlugin):
             }
 
         binary_artifacts = []
-        for binary_artifact_id in task_data_input.get(
-            "binary_artifacts_ids", []
-        ):
+        for binary_artifact_id in task_data.input.binary_artifacts_ids:
             binary_artifacts.append(
                 {
                     "id": binary_artifact_id,
@@ -231,6 +228,7 @@ class LintianView(WorkRequestPlugin):
 
     def get_context_data(self, work_request: WorkRequest):
         """Return the context."""
+        task_data = LintianData(**work_request.task_data)
         artifacts = work_request.artifact_set.filter(
             category=LintianArtifact._category
         ).order_by("id")
@@ -238,10 +236,10 @@ class LintianView(WorkRequestPlugin):
         lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
 
         return {
-            "request_data": self._get_request_data(work_request),
+            "request_data": self._get_request_data(task_data),
             "result": work_request.result,
             "lintian_txt_path": lintian_txt_path,
-            "fail_on_severity": work_request.task_data.get("fail_on_severity"),
+            "fail_on_severity": task_data.fail_on_severity,
             "tags": self._artifacts_to_tags(artifacts),
             "tags_count_severity": self._count_by_severity(artifacts),
         }
