@@ -1895,6 +1895,34 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             created_by_user=created_by_user,
         )
 
+    def drop_full_history(self, at: datetime):
+        """
+        Drop artifacts from collections after full_history_retention_period.
+
+        :param at: datetime to check if the artifacts are old enough.
+        """
+        self.get_queryset().exclude(removed_at__isnull=True).filter(
+            # https://github.com/typeddjango/django-stubs/issues/1548
+            removed_at__lt=(
+                at - F("parent_collection__full_history_retention_period")  # type: ignore[operator] # noqa: E501
+            )
+        ).update(artifact=None)
+
+    def drop_metadata(self, at: datetime) -> None:
+        """
+        Delete old collection items.
+
+        After full_history_retention_period + metadata_only_retention_period.
+
+        :param at: datetime to check if the collection item is old enough.
+        """
+        self.get_queryset().exclude(removed_at__isnull=True).filter(
+            # https://github.com/typeddjango/django-stubs/issues/1548
+            removed_at__lt=(
+                at - F("parent_collection__full_history_retention_period") - F("parent_collection__metadata_only_retention_period")  # type: ignore[operator] # noqa: E501
+            )
+        ).delete()
+
 
 class CollectionItemActiveManager(CollectionItemManager):
     """Manager for active collection items."""

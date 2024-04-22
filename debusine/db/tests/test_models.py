@@ -2836,6 +2836,205 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
 
+    def test_drop_full_history(self):
+        """Verify drop_full_history method."""
+        data = {"a": "b"}
+        artifact, _ = self.create_artifact(data=data)
+
+        self.collection.full_history_retention_period = timedelta(days=2)
+        self.collection.save()
+
+        collection_item_removed = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=3),
+        )
+
+        collection_item_young = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=1),
+        )
+
+        collection_item_keep = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        CollectionItem.objects.drop_full_history(timezone.now())
+
+        collection_item_removed.refresh_from_db()
+        self.assertIsNone(collection_item_removed.artifact)
+
+        collection_item_young.refresh_from_db()
+        self.assertIsNotNone(collection_item_young.artifact)
+
+        collection_item_keep.refresh_from_db()
+        self.assertIsNotNone(collection_item_keep.artifact)
+
+    def test_drop_full_history_no_retention_period(self):
+        """Verify drop_full_history method without retention_period."""
+        data = {"a": "b"}
+        artifact, _ = self.create_artifact(data=data)
+
+        collection_item_removed = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=3),
+        )
+
+        collection_item_young = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=1),
+        )
+
+        collection_item_keep = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        CollectionItem.objects.drop_full_history(timezone.now())
+
+        collection_item_removed.refresh_from_db()
+        self.assertIsNotNone(collection_item_removed.artifact)
+
+        collection_item_young.refresh_from_db()
+        self.assertIsNotNone(collection_item_young.artifact)
+
+        collection_item_keep.refresh_from_db()
+        self.assertIsNotNone(collection_item_keep.artifact)
+
+    def test_drop_metadata(self):
+        """Verify drop_metadata method."""
+        data = {"a": "b"}
+        artifact, _ = self.create_artifact(data=data)
+
+        self.collection.full_history_retention_period = timedelta(days=1)
+        self.collection.metadata_only_retention_period = timedelta(days=1)
+        self.collection.save()
+
+        collection_item_removed = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=3),
+        )
+
+        collection_item_young = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=1),
+        )
+
+        collection_item_keep = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        CollectionItem.objects.drop_metadata(timezone.now())
+
+        with self.assertRaises(CollectionItem.DoesNotExist):
+            CollectionItem.objects.get(id=collection_item_removed.id)
+
+        collection_item_young.refresh_from_db()
+        self.assertIsNotNone(collection_item_young)
+
+        collection_item_keep.refresh_from_db()
+        self.assertIsNotNone(collection_item_keep)
+
+    def test_drop_metadata_no_retention_period(self):
+        """Verify drop_metadata method."""
+        data = {"a": "b"}
+        artifact, _ = self.create_artifact(data=data)
+
+        collection_item_removed = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=3),
+        )
+
+        collection_item_young = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+            removed_at=timezone.now() - timedelta(days=1),
+        )
+
+        collection_item_keep = CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="some-name",
+            artifact=artifact,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact.category,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        CollectionItem.objects.drop_metadata(timezone.now())
+
+        collection_item_removed.refresh_from_db()
+        self.assertIsNotNone(collection_item_removed)
+
+        collection_item_young.refresh_from_db()
+        self.assertIsNotNone(collection_item_young)
+
+        collection_item_keep.refresh_from_db()
+        self.assertIsNotNone(collection_item_keep)
+
 
 class CollectionItemTests(TestHelpersMixin, TestCase):
     """Tests for CollectionItem class."""
