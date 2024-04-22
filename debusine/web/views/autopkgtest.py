@@ -13,6 +13,7 @@ from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.db.models import Artifact, WorkRequest
+from debusine.tasks.models import AutopkgtestData
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
@@ -43,32 +44,32 @@ class AutopkgtestView(WorkRequestPlugin):
     @classmethod
     def _get_request_data(cls, work_request: WorkRequest) -> dict[str, Any]:
         """Return data about the request."""
-        task_data = work_request.task_data
+        task_data = AutopkgtestData(**work_request.task_data)
 
         # TODO: It would be useful to show the request data after default
         # values have been set, but unfortunately these are only set by the
         # task after it loads data from the database and aren't saved
         # anywhere else.
-        request_data = {
+        request_data: dict[str, Any] = {
             "source_name": None,
             "source_version": None,
-            "host_architecture": task_data["host_architecture"],
+            "host_architecture": task_data.host_architecture,
             "vendor": None,
             "codename": None,
-            "backend": task_data.get("backend", "auto"),
-            "include_tests": task_data.get("include_tests"),
-            "exclude_tests": task_data.get("exclude_tests"),
-            "debug_level": task_data.get("debug_level"),
-            "extra_apt_sources": task_data.get("extra_apt_sources"),
-            "use_packages_from_base_repository": task_data.get(
-                "use_packages_from_base_repository"
+            "backend": task_data.backend,
+            "include_tests": task_data.include_tests,
+            "exclude_tests": task_data.exclude_tests,
+            "debug_level": task_data.debug_level,
+            "extra_apt_sources": task_data.extra_apt_sources,
+            "use_packages_from_base_repository": (
+                task_data.use_packages_from_base_repository
             ),
-            "extra_environment": task_data.get("extra_environment"),
-            "needs_internet": task_data.get("needs_internet"),
+            "extra_environment": task_data.extra_environment,
+            "needs_internet": task_data.needs_internet,
             "fail_on_scenarios": cls._get_fail_on_scenarios(
-                task_data.get("fail_on", {})
+                task_data.fail_on.dict()
             ),
-            "timeout": task_data.get("timeout"),
+            "timeout": task_data.timeout,
         }
 
         # This information is in the result artifact's data if it exists,
@@ -76,7 +77,7 @@ class AutopkgtestView(WorkRequestPlugin):
         # will leave us without a result artifact.
         try:
             environment_artifact = Artifact.objects.get(
-                id=task_data["environment_id"]
+                id=task_data.environment_id
             )
             if environment_artifact.category in {
                 "debian:system-tarball",
@@ -89,9 +90,7 @@ class AutopkgtestView(WorkRequestPlugin):
         except Artifact.DoesNotExist:
             pass
 
-        task_data_input = task_data["input"]
-
-        source_artifact_id = task_data_input["source_artifact_id"]
+        source_artifact_id = task_data.input.source_artifact_id
         request_data["source_artifact"] = {
             "id": source_artifact_id,
             "files": cls._list_files(source_artifact_id),
@@ -112,7 +111,7 @@ class AutopkgtestView(WorkRequestPlugin):
             ] += f" in {request_data['vendor']}:{request_data['codename']}"
 
         binary_artifacts = []
-        for binary_artifact_id in task_data_input["binary_artifacts_ids"]:
+        for binary_artifact_id in task_data.input.binary_artifacts_ids:
             binary_artifacts.append(
                 {
                     "id": binary_artifact_id,
@@ -122,9 +121,7 @@ class AutopkgtestView(WorkRequestPlugin):
         request_data["binary_artifacts"] = binary_artifacts
 
         context_artifacts = []
-        for context_artifact_id in task_data_input.get(
-            "context_artifacts_ids", []
-        ):
+        for context_artifact_id in task_data.input.context_artifacts_ids:
             context_artifacts.append(
                 {
                     "id": context_artifact_id,
