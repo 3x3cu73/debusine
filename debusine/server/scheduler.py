@@ -129,6 +129,29 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     return None
 
 
+@transaction.atomic
+def schedule_internal() -> list[WorkRequest]:
+    """
+    Schedule internal work requests.
+
+    These don't require a worker, but need some kind of action from the
+    scheduler.
+    """
+    qs = WorkRequest.objects.pending().filter(
+        task_type=TaskTypes.INTERNAL, task_name="synchronization_point"
+    )
+
+    result: list[WorkRequest] = []
+    for work_request in qs:
+        # Synchronization points do nothing; when pending, they are
+        # immediately marked as completed, thus unblocking work requests
+        # that depend on them.
+        work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        result.append(work_request)
+
+    return result
+
+
 @receiver(post_save, sender=WorkRequest, dispatch_uid="ScheduleForWorkRequest")
 def _work_request_changed(
     sender, instance: WorkRequest, **kwargs  # noqa: U100
@@ -155,7 +178,7 @@ def schedule() -> list[WorkRequest]:
     """
     available_workers = Worker.objects.waiting_for_work_request()
 
-    result = []
+    result = list(schedule_internal())
     for available_worker in available_workers:
         work_request = schedule_for_worker(available_worker)
         if work_request:
