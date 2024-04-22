@@ -129,15 +129,41 @@ class SchedulerTests(HelperMixin, TestCase):
             task_data={},
         )
 
-        WorkRequest.objects.create_synchronization_point(
-            parent=parent, status=WorkRequest.Statuses.PENDING
-        )
-
         WorkRequest.objects.create_workflow_callback(
             parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
         )
 
         self.assertEqual(schedule(), [])
+
+    def test_synchronization_points(self):
+        """schedule() marks pending synchronization points as completed."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            status=WorkRequest.Statuses.RUNNING,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+            task_data={},
+        )
+
+        pending = [
+            WorkRequest.objects.create_synchronization_point(
+                parent=parent, status=WorkRequest.Statuses.PENDING
+            )
+            for _ in range(2)
+        ]
+        WorkRequest.objects.create_synchronization_point(
+            parent=parent, status=WorkRequest.Statuses.COMPLETED
+        )
+
+        self.assertCountEqual(schedule(), pending)
+        for wr in pending:
+            wr.refresh_from_db()
+            self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+            self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_worker_connected_without_a_work_request(self):
