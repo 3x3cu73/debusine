@@ -19,6 +19,8 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
+    WorkRequest,
+    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
@@ -325,14 +327,19 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_internal_collection(self) -> None:
         """`internal@collections` works in a workflow context."""
-        workflow_root = self.create_work_request()
-        collection = self.create_collection(
-            f"workflow-{workflow_root.id}", "debusine:workflow-internal"
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow_root = WorkRequest.objects.create_workflow(
+            template=template, created_by=self.user, data={}
         )
         self.create_collection("test", "debusine:test")
 
+        assert workflow_root.internal_collection is not None
         self.assert_lookup_equal(
-            "internal@collections", collection, workflow_root=workflow_root
+            "internal@collections",
+            workflow_root.internal_collection,
+            workflow_root=workflow_root,
         )
 
     def test_explicit_category(self) -> None:

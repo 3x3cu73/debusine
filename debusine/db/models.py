@@ -482,6 +482,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             priority_base=template.priority,
         )
 
+        # Root work requests need an internal collection
+        # (:ref:`collection-workflow-internal`)
+        if parent is None:
+            work_request.internal_collection = Collection.objects.create(
+                name=f"workflow-{work_request.id}",
+                category="debusine:workflow-internal",
+                workspace=work_request.workspace,
+            )
+            work_request.save()
+
         try:
             # Instantiate the orchestrator
             orchestrator = workflow_cls(work_request)
@@ -704,6 +714,9 @@ class WorkRequest(models.Model):
     )
     event_reactions_json = JSONField(
         default=dict, blank=True, db_column="event_reactions"
+    )
+    internal_collection = models.ForeignKey(
+        "Collection", null=True, blank=True, on_delete=models.PROTECT
     )
 
     class Meta(TypedModelMeta):
