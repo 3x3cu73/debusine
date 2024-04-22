@@ -1465,6 +1465,16 @@ class ArtifactManager(models.Manager["Artifact"]):
             )
         )
 
+    def part_of_collection_with_retains_artifacts(self) -> QuerySet["Artifact"]:
+        """
+        Return Artifacts where the parent_collections has retains_artifacts set.
+
+        :return: Artifacts that are part of a retains_artifacts collection.
+        """
+        return self.get_queryset().filter(
+            parent_collections__retains_artifacts=True
+        )
+
 
 class Artifact(models.Model):
     """Artifact model."""

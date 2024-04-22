@@ -172,7 +172,12 @@ class DeleteExpiredArtifacts:
         visited: set[int] = set()
 
         assert self._initial_time is not None
-        for artifact in Artifact.objects.not_expired(self._initial_time):
+        not_expired = Artifact.objects.not_expired(self._initial_time)
+        part_of_collection = (
+            Artifact.objects.part_of_collection_with_retains_artifacts()
+        )
+
+        for artifact in not_expired | part_of_collection:
             self._traverse_and_mark_from_artifact(
                 artifact.id, marked_to_keep, visited
             )
