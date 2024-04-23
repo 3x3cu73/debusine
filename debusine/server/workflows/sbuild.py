@@ -50,12 +50,14 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         workflow_arches = set(self.data.architectures)
 
         artifact_data = SourcePackage.create_data(self.source_package.data)
-        # TODO: support arch: any, os-any, any-cpu?
         package_arches = set(
             artifact_data.dsc_fields.get("Architecture", "").split()
         )
         if not package_arches:
             raise WorkflowValidationError("package architecture list is empty")
+
+        # TODO: support architecture wildcards? (any, <os>-any, any-<cpu>)
+        # https://www.debian.org/doc/debian-policy/ch-customized-programs.html#architecture-wildcards
 
         # Intersect architectures with dsc_fields["Architecture"]
         target_architectures = workflow_arches & package_arches
@@ -110,24 +112,16 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         env = self.environments_manager.lookup(lookup)
         if env is None:
             raise WorkflowValidationError(
-                "environment not found for "
+                "environment not found for"
                 f" {self.data.target_distribution!r} {architecture!r}"
+                f" ({lookup!r})"
             )
-        if env.child_type != env.Types.ARTIFACT:
-            raise WorkflowValidationError(
-                "environment for"
-                f" {self.data.target_distribution!r} {architecture!r}"
-                f" has type {env.child_type}"
-                f" instead of {env.Types.ARTIFACT}"
-            )
+        # DebianEnvironmentsManager.do_lookup only returns ARTIFACT children
+        assert env.child_type == env.Types.ARTIFACT
         assert env.artifact is not None
-        if env.artifact.category != f"debian:system-{envtype}":
-            raise WorkflowValidationError(
-                "environment for"
-                f" {self.data.target_distribution!r} {architecture!r}"
-                f" has category {env.artifact.category}"
-                F" instead of debian:system-{envtype}"
-            )
+        # DebianEnvironmentsManager name artifacts based on their category,
+        # not mismatch possible when looking for 'envtype'
+        assert env.artifact.category == f"debian:system-{envtype}"
 
         return env
 
