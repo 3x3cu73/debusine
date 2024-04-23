@@ -22,6 +22,7 @@ from django.dispatch import receiver
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import run_internal_task
+from debusine.server.workflows import Workflow
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import TaskTypes
 
@@ -129,6 +130,42 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     return None
 
 
+def run_workflow_callback(work_request: WorkRequest) -> bool:
+    """Run a workflow callback."""
+    workflow: WorkRequest | None = work_request
+    while workflow is not None and workflow.task_type != TaskTypes.WORKFLOW:
+        workflow = workflow.parent
+    if workflow is None:
+        logger.warning(
+            "Workflow callback %s is not contained in a workflow; aborting it.",
+            work_request.id,
+        )
+        return False
+
+    try:
+        orchestrator = Workflow.from_name(workflow.task_name)(workflow)
+    except TaskConfigError as exc:
+        logger.warning(  # noqa: G200
+            "Workflow orchestrator failed to configure for WorkRequest %s; "
+            "aborting it. Error: %s",
+            work_request.id,
+            exc,
+        )
+        return False
+
+    try:
+        orchestrator.callback(work_request)
+    except Exception as exc:
+        logger.warning(  # noqa: G200
+            "Workflow orchestrator failed for WorkRequest %s. Error: %s",
+            work_request.id,
+            exc,
+        )
+        return False
+
+    return True
+
+
 @transaction.atomic
 def schedule_internal() -> list[WorkRequest]:
     """
@@ -138,16 +175,35 @@ def schedule_internal() -> list[WorkRequest]:
     scheduler.
     """
     qs = WorkRequest.objects.pending().filter(
-        task_type=TaskTypes.INTERNAL, task_name="synchronization_point"
+        task_type=TaskTypes.INTERNAL,
+        task_name__in={"synchronization_point", "workflow"},
     )
 
     result: list[WorkRequest] = []
     for work_request in qs:
-        # Synchronization points do nothing; when pending, they are
-        # immediately marked as completed, thus unblocking work requests
-        # that depend on them.
-        work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        result.append(work_request)
+        match work_request.task_name:
+            case "synchronization_point":
+                # Synchronization points do nothing; when pending, they are
+                # immediately marked as completed, thus unblocking work
+                # requests that depend on them.
+                work_request.mark_completed(WorkRequest.Results.SUCCESS)
+                result.append(work_request)
+
+            case "workflow":
+                # Workflow callbacks are handled by the corresponding
+                # workflow orchestrator.  For now we just run this inline;
+                # if this becomes a performance problem then we can delegate
+                # it to a Celery task instead.
+                if run_workflow_callback(work_request):
+                    work_request.mark_completed(WorkRequest.Results.SUCCESS)
+                    result.append(work_request)
+                else:
+                    work_request.mark_completed(WorkRequest.Results.ERROR)
+
+            case _ as unreachable:
+                raise AssertionError(
+                    f"Unexpected internal task name: {unreachable}"
+                )
 
     return result
 
