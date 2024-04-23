@@ -23,6 +23,7 @@ from debusine.db.models import (
     default_file_store,
     default_workspace,
 )
+from debusine.tasks.models import TaskTypes
 
 
 class MigrationTests(TestCase):
@@ -345,4 +346,57 @@ class MigrationTests(TestCase):
                 ).objects.all()
             ],
             old_work_requests,
+        )
+
+    def test_fix_task_type(self):
+        """Work requests have their task_type fixed."""
+        migrate_from = [("db", "0035_autopkgtest_extra_environment")]
+        migrate_to = [("db", "0036_workrequest_fix_task_type")]
+
+        user = get_user_model().objects.create(username="testuser")
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        for task_type in ("worker", "server", "internal", "workflow"):
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                workspace=workspace,
+                created_by_id=user.id,
+                task_type=task_type,
+                task_name="noop",
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertEqual(
+            [
+                wr.task_type
+                for wr in new_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.order_by("id")
+            ],
+            [
+                TaskTypes.WORKER,
+                TaskTypes.SERVER,
+                TaskTypes.INTERNAL,
+                TaskTypes.WORKFLOW,
+            ],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertEqual(
+            [
+                wr.task_type
+                for wr in new_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.order_by("id")
+            ],
+            ["worker", "server", "internal", "workflow"],
         )
