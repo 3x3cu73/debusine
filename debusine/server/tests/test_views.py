@@ -74,6 +74,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
     WorkRequestPagination,
 )
+from debusine.tasks.models import CollectionItemLookupMultiple
 from debusine.test import JSONResponseProtocol, TestHelpersMixin
 from debusine.test.utils import (
     data_generator,
@@ -3135,6 +3136,57 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
         response = self.post_lookup(
             {"collection": "collection@test"}, CollectionItem.Types.ARTIFACT
         )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            response.json(),
+            [
+                {
+                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "collection_item": collection_item.id,
+                    "artifact": artifact.id,
+                    "collection": None,
+                }
+                for artifact, collection_item in zip(
+                    artifacts, collection_items
+                )
+            ],
+        )
+
+    def test_normalized(self):
+        """The view accepts fully-normalized lookups."""
+        collection = self.create_collection("collection", "test")
+        artifacts = [self.create_artifact(category="test")[0] for _ in range(2)]
+        collection_items = [
+            CollectionItem.objects.create(
+                parent_collection=collection,
+                name=f"artifact{i}",
+                child_type=CollectionItem.Types.ARTIFACT,
+                category="test",
+                artifact=artifact,
+                data={},
+                created_by_user=self.get_test_user(),
+            )
+            for i, artifact in enumerate(artifacts)
+        ]
+
+        lookup = CollectionItemLookupMultiple.parse_obj(
+            {"collection": "collection@test"}
+        ).dict()["__root__"]
+        self.assertEqual(
+            lookup,
+            [
+                {
+                    "category": None,
+                    "child_type": "artifact",
+                    "collection": "collection@test",
+                    "data_matchers": {},
+                    "name_matcher": None,
+                }
+            ],
+        )
+
+        response = self.post_lookup(lookup, CollectionItem.Types.ARTIFACT)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertCountEqual(

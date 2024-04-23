@@ -26,7 +26,7 @@ import tempfile
 import urllib
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
 
 import aiohttp
@@ -43,6 +43,13 @@ from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
     ArtifactResponse,
+    CollectionItemType,
+    LookupMultipleRequest,
+    LookupMultipleResponse,
+    LookupSingleRequest,
+    LookupSingleResponse,
+    LookupSingleResponseArtifact,
+    LookupSingleResponseCollection,
     OnWorkRequestCompleted,
     RelationCreateRequest,
     RelationCreateRequestType,
@@ -51,6 +58,12 @@ from debusine.client.models import (
     WorkRequestRequest,
     WorkRequestResponse,
 )
+
+if TYPE_CHECKING:
+    from debusine.tasks.models import (
+        CollectionItemLookupMultiple,
+        CollectionItemLookupSingle,
+    )
 
 
 class _MessageProcessor(Protocol):
@@ -407,6 +420,96 @@ class Debusine:
         self._logger.info("Artifact file downloaded: %s", destination)
 
         return artifact
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "CollectionItemLookupSingle",
+        work_request: int,
+        expect_type: Literal[CollectionItemType.ARTIFACT],
+        default_category: str | None = None,
+    ) -> LookupSingleResponseArtifact: ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "CollectionItemLookupSingle",
+        work_request: int,
+        expect_type: Literal[CollectionItemType.COLLECTION],
+        default_category: str | None = None,
+    ) -> LookupSingleResponseCollection: ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "CollectionItemLookupSingle",
+        work_request: int,
+        expect_type: CollectionItemType,
+        default_category: str | None = None,
+    ) -> LookupSingleResponse: ...
+
+    def lookup_single(
+        self,
+        lookup: "CollectionItemLookupSingle",
+        work_request: int,
+        expect_type: CollectionItemType,
+        default_category: str | None = None,
+    ) -> LookupSingleResponse:
+        """Look up a single collection item."""
+        request = LookupSingleRequest(
+            lookup=lookup,
+            work_request=work_request,
+            expect_type=expect_type,
+            default_category=default_category,
+        )
+        return self._debusine_http_client.post(
+            "/lookup/single/", LookupSingleResponse, data=request.dict()
+        )
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "CollectionItemLookupMultiple",
+        work_request: int,
+        expect_type: Literal[CollectionItemType.ARTIFACT],
+        default_category: str | None = None,
+    ) -> LookupMultipleResponse[LookupSingleResponseArtifact]: ...
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "CollectionItemLookupMultiple",
+        work_request: int,
+        expect_type: Literal[CollectionItemType.COLLECTION],
+        default_category: str | None = None,
+    ) -> LookupMultipleResponse[LookupSingleResponseCollection]: ...
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "CollectionItemLookupMultiple",
+        work_request: int,
+        expect_type: CollectionItemType,
+        default_category: str | None = None,
+    ) -> LookupMultipleResponse[LookupSingleResponse]: ...
+
+    def lookup_multiple(
+        self,
+        lookup: "CollectionItemLookupMultiple",
+        work_request: int,
+        expect_type: CollectionItemType,
+        default_category: str | None = None,
+    ) -> LookupMultipleResponse[LookupSingleResponse]:
+        """Look up multiple collection items."""
+        request = LookupMultipleRequest(
+            lookup=lookup.dict()["__root__"],
+            work_request=work_request,
+            expect_type=expect_type,
+            default_category=default_category,
+        )
+        return self._debusine_http_client.post(
+            "/lookup/multiple/", LookupMultipleResponse, data=request.dict()
+        )
 
     def _log_tenacity_exception(self, retry_state: tenacity.RetryCallState):
         # outcome is always non-None in an "after" hook.
