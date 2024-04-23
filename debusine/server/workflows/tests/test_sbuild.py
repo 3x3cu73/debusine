@@ -54,7 +54,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         w = SbuildWorkflow(wr)
         self.assertEqual(w.data.input.source_artifact_id, 42)
         self.assertEqual(w.data.target_distribution, "Debian:bookworm")
-        self.assertEqual(w.data.backend, BackendType.AUTO)
+        self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
 
     def test_validate_input(self):

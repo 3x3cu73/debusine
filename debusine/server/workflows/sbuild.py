@@ -27,6 +27,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
 
     TASK_NAME = "sbuild"
 
+    def __init__(self, work_request: "WorkRequest"):
+        """Instantiate a Workflow with its database instance."""
+        super().__init__(work_request)
+        if self.data.backend == BackendType.AUTO:
+            self.data.backend = BackendType.UNSHARE
+
     @cached_property
     def source_package(self) -> Artifact:
         """Source package artifact."""
@@ -81,12 +87,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
     def environment_type(self) -> str:
         """Return image or tarball based on backend."""
         assert self.data.backend != BackendType.SCHROOT
+        assert self.data.backend != BackendType.AUTO
 
         match self.data.backend:
             case BackendType.QEMU | BackendType.INCUS_VM:
                 return "image"
-            # Auto is defaulted to UNSHARE
-            case BackendType.AUTO | BackendType.UNSHARE | BackendType.INCUS_LXC:
+            case BackendType.UNSHARE | BackendType.INCUS_LXC:
                 return "tarball"
             case _ as unreachable:
                 assert_never(unreachable)
@@ -145,7 +151,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 # TODO: does distribution match anything we can check?
 
                 # TODO: validate that this is using valid architecture names
-                # (depending on #310)
+                # (if #310 is accepted)
                 pass
             case _:
                 # Make sure we have environments for all architectures we need
@@ -177,10 +183,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         assert self.work_request is not None
 
         vendor, codename = self.data.target_distribution.split(":", 1)
-
-        # Apply the default selection for "AUTO" here
-        if (backend := self.data.backend) == BackendType.AUTO:
-            backend = BackendType.UNSHARE
+        backend = self.data.backend
 
         for architecture in sorted(architectures):
             task_data = SbuildData(
