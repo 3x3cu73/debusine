@@ -42,8 +42,11 @@ from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
+    CollectionItemType,
     FileResponse,
     FilesResponseType,
+    LookupMultipleResponse,
+    LookupSingleResponse,
     RelationCreateRequest,
     RelationResponse,
     RemoteArtifact,
@@ -52,6 +55,7 @@ from debusine.client.models import (
 )
 from debusine.client.tests import server
 from debusine.client.tests.server import DebusineAioHTTPTestCase
+from debusine.tasks.models import CollectionItemLookupMultiple
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
     create_artifact_response,
@@ -684,6 +688,101 @@ class DebusineTests(TestHelpersMixin, TestCase):
         self.assertEqual(destination.read_bytes(), file.getvalue())
         self.logger.info.assert_called_with(
             "Artifact file downloaded: %s", destination
+        )
+
+    @responses.activate
+    def test_lookup_single(self):
+        """lookup_single() performs the requested lookup."""
+        responses.add(
+            responses.POST,
+            f"{self.debusine.api_url}/lookup/single/",
+            json={
+                "result_type": CollectionItemType.ARTIFACT,
+                "collection_item": None,
+                "artifact": 1,
+                "collection": None,
+            },
+        )
+
+        response = self.debusine.lookup_single(
+            lookup="collection/artifact",
+            work_request=1,
+            expect_type=CollectionItemType.ARTIFACT,
+            default_category="test",
+        )
+
+        self.assertEqual(
+            response,
+            LookupSingleResponse(
+                result_type=CollectionItemType.ARTIFACT, artifact=1
+            ),
+        )
+        self.assertEqual(
+            json.loads(responses.calls[0].request.body),
+            {
+                "lookup": "collection/artifact",
+                "work_request": 1,
+                "default_category": "test",
+                "expect_type": CollectionItemType.ARTIFACT,
+            },
+        )
+
+    @responses.activate
+    def test_lookup_multiple(self):
+        """lookup_multiple() performs the requested lookup."""
+        responses.add(
+            responses.POST,
+            f"{self.debusine.api_url}/lookup/multiple/",
+            json=[
+                {
+                    "result_type": CollectionItemType.ARTIFACT,
+                    "collection_item": artifact_id,
+                    "artifact": artifact_id,
+                    "collection": None,
+                }
+                for artifact_id in (1, 2)
+            ],
+        )
+
+        response = self.debusine.lookup_multiple(
+            lookup=CollectionItemLookupMultiple.parse_obj(
+                {"collection": "collection"}
+            ),
+            work_request=1,
+            expect_type=CollectionItemType.ARTIFACT,
+            default_category="test",
+        )
+
+        self.assertEqual(
+            response,
+            LookupMultipleResponse(
+                __root__=[
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        collection_item=artifact_id,
+                        artifact=artifact_id,
+                    )
+                    for artifact_id in (1, 2)
+                ]
+            ),
+        )
+        self.assertEqual(
+            json.loads(responses.calls[0].request.body),
+            {
+                # The lookup is normalized.
+                "lookup": [
+                    {
+                        "category": None,
+                        "child_type": "artifact",
+                        "collection": "collection",
+                        "data_matchers": {},
+                        "name_matcher": None,
+                    }
+                ],
+                "work_request": 1,
+                "default_category": "test",
+                "expect_type": CollectionItemType.ARTIFACT,
+            },
         )
 
     def test_get_fileobj_streaming(self):

@@ -10,9 +10,11 @@
 """Models used by debusine client."""
 
 import json
+from collections.abc import Sequence
 from datetime import datetime
+from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Literal, NewType
+from typing import Annotated, Any, Generic, Literal, NewType, TypeVar
 
 try:
     import pydantic.v1 as pydantic
@@ -161,6 +163,73 @@ class RelationResponse(RelationCreateRequest):
     """Declare a RelationResponse."""
 
     id: int
+
+
+class CollectionItemType(StrEnum):
+    """A collection item type."""
+
+    BARE = "b"
+    ARTIFACT = "a"
+    COLLECTION = "c"
+
+
+class LookupSingleRequest(StrictBaseModel):
+    """A request from the client to look up a single collection item."""
+
+    lookup: int | str
+    work_request: int
+    expect_type: CollectionItemType
+    default_category: str | None = None
+
+
+class LookupMultipleRequest(StrictBaseModel):
+    """A request from the client to look up multiple collection items."""
+
+    lookup: list[int | str | dict[str, Any]]
+    work_request: int
+    expect_type: CollectionItemType
+    default_category: str | None = None
+
+
+class LookupSingleResponse(StrictBaseModel):
+    """A response from the server with a single lookup result."""
+
+    result_type: CollectionItemType
+    collection_item: int | None = None
+    artifact: int | None = None
+    collection: int | None = None
+
+
+class LookupSingleResponseArtifact(LookupSingleResponse):
+    """
+    A response from the server with a single lookup result for an artifact.
+
+    Used to assist type annotations.
+    """
+
+    result_type: Literal[CollectionItemType.ARTIFACT]
+    artifact: int
+
+
+class LookupSingleResponseCollection(LookupSingleResponse):
+    """
+    A response from the server with a single lookup result for a collection.
+
+    Used to assist type annotations.
+    """
+
+    result_type: Literal[CollectionItemType.COLLECTION]
+    collection: int
+
+
+LSR = TypeVar("LSR", bound=LookupSingleResponse, covariant=True)
+
+
+class LookupMultipleResponse(StrictBaseModel, Generic[LSR]):
+    """A response from the server with multiple lookup results."""
+
+    # This model parses a list, not an object/dict.
+    __root__: Sequence[LSR]
 
 
 def model_to_json_serializable_dict(
