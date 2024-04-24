@@ -7,7 +7,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("db", "0035_autopkgtest_extra_environment"),
+        ("db", "0036_workrequest_fix_task_type"),
     ]
 
     operations = [
