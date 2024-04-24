@@ -515,7 +515,7 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
 
         child_work_request = self.task.make_child_work_request(
             base_item_ids={source_package_item.id},
-            child_task_data={"environment_id": 1},
+            child_task_data={"environment": "debian/tarball:bookworm:amd64"},
             force=False,
         )
 
@@ -527,7 +527,7 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                     "source_artifact_id": source_package_item.artifact_id,
                     "binary_artifacts_ids": [],
                 },
-                "environment_id": 1,
+                "environment": "debian/tarball:bookworm:amd64",
             },
         )
 
@@ -599,7 +599,9 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
             for package in ("c", "d")
         ]
 
-        self.task.data.child_task_data = {"environment_id": 1}
+        self.task.data.child_task_data = {
+            "environment": "debian/tarball:bookworm:amd64"
+        }
         work_request = self.create_work_request()
         self.task.set_work_request(work_request)
 
@@ -623,7 +625,7 @@ class UpdateSuiteLintianCollectionTests(TestHelpersMixin, TestCase):
                         "source_artifact_id": item.artifact_id,
                         "binary_artifacts_ids": [],
                     },
-                    "environment_id": 1,
+                    "environment": "debian/tarball:bookworm:amd64",
                 },
             )
             self.assertEqual(child_work_request.workspace, self.workspace)

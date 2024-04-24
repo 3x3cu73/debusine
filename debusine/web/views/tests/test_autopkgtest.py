@@ -31,6 +31,21 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         context_artifacts: list[Artifact] | None = None,
     ) -> WorkRequest:
         """Create an autopkgtest work request for some artifacts."""
+        environment_lookup: int | str
+        if "vendor" in environment_artifact.data:
+            environments_collection = self.create_collection(
+                environment_artifact.data["vendor"], "debian:environments"
+            )
+            environments_collection.manager.add_artifact(
+                environment_artifact, user=self.get_test_user()
+            )
+            environment_lookup = (
+                "{vendor}/tarball:{codename}:{architecture}".format(
+                    **environment_artifact.data
+                )
+            )
+        else:
+            environment_lookup = environment_artifact.id
         task_data_input = {
             "source_artifact_id": source_artifact.id,
             "binary_artifacts_ids": [
@@ -46,7 +61,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             result=WorkRequest.Results.SUCCESS,
             task_data={
                 "host_architecture": "amd64",
-                "environment_id": environment_artifact.id,
+                "environment": environment_lookup,
                 "input": task_data_input,
             },
             task_name="autopkgtest",
@@ -76,7 +91,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
             category="debian:system-tarball",
-            data={"vendor": "debian", "codename": "bookworm"},
+            data={
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "",
+            },
             create_files=True,
         )
         source_artifact, _ = self.create_artifact(
@@ -145,7 +165,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
             category="debian:system-tarball",
-            data={"vendor": "debian", "codename": "bookworm"},
+            data={
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "",
+            },
             create_files=True,
         )
         source_artifact, _ = self.create_artifact(
@@ -183,7 +208,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
             category="debian:system-tarball",
-            data={"vendor": "debian", "codename": "bookworm"},
+            data={
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "",
+            },
             create_files=True,
         )
         source_artifact, _ = self.create_artifact(
@@ -254,7 +284,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
             category="debian:system-tarball",
-            data={"vendor": "debian", "codename": "bookworm"},
+            data={
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "",
+            },
             create_files=True,
         )
         source_artifact, _ = self.create_artifact(
@@ -302,7 +337,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
             category="debian:system-tarball",
-            data={"vendor": "debian", "codename": "bookworm"},
+            data={
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "",
+            },
             create_files=True,
         )
         source_artifact, _ = self.create_artifact(

@@ -34,7 +34,7 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``input`` (required): see :ref:`package-build-task`
   * ``suite_name`` (optional string): name of a ``debian:suite`` collection to
     use for building. It will be used to lookup ``distribution`` or
-    ``environment_id``, depending on ``backend``.
+    ``environment``, depending on ``backend``.
   * ``backend`` (optional string): see :ref:`package-build-task`
   * ``architectures`` (required list of strings): list of architectures to
     build. It can include ``all`` to build a binary for ``Architecture: all``

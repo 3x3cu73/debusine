@@ -37,7 +37,9 @@ class QemuExecutorTests(
         )
         self.image_artifact.data["pkglist"]["python3"] = "3.0"
 
-        self.executor = QemuExecutor(self.debusine_api, 42)
+        self.executor = QemuExecutor(
+            self.debusine_api, 7, "debian/image:bookworm:amd64"
+        )
 
     def test_backend_name(self):
         """Test that the backend_name attribute was set."""
@@ -131,7 +133,9 @@ class QemuExecutorTests(
 
     def test_executor_instantiates_qemu(self):
         """Test that executor() supports qemu."""
-        instance = executor(self.debusine_api, "qemu", 42)
+        instance = executor(
+            self.debusine_api, "qemu", 7, "debian/image:bookworm:amd64"
+        )
         self.assertIsInstance(instance, QemuExecutor)
 
     def test_create(self):

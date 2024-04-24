@@ -66,7 +66,7 @@ class IntegrationTaskLintianTests(
             input:
               source_artifact_id: {source_artifact_id}
               binary_artifacts_ids: [{upload_artifact_id}]
-            environment_id: {self._environment_id}
+            environment: {self._environment_id}
             '''
         )
 

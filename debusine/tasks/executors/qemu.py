@@ -21,6 +21,7 @@ from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
 )
 from debusine.tasks.executors.images import ImageCache
+from debusine.tasks.models import CollectionItemLookupSingle
 
 
 class QemuExecutor(ExecutorInterface, backend_name="qemu"):
@@ -33,16 +34,21 @@ class QemuExecutor(ExecutorInterface, backend_name="qemu"):
     def __init__(
         self,
         debusine_api: Debusine,
-        system_image_id: int,
+        work_request_id: int,
+        system_image: CollectionItemLookupSingle,
     ):
         """
         Instantiate a QemuExecutor.
 
         :param debusine_api: The object to use the debusine client API.
-        :param system_image_id: An artifact id pointing to the system image.
+        :param work_request_id: The ID of the current work request.
+        :param system_image: A :ref:`lookup-single` identifying the system
+          image.
         """
-        self._image_cache = ImageCache(debusine_api, "debian:system-image")
-        self.system_image = self._image_cache.image_artifact(system_image_id)
+        self._image_cache = ImageCache(
+            debusine_api, work_request_id, "debian:system-image"
+        )
+        self.system_image = self._image_cache.image_artifact(system_image)
 
     @classmethod
     def available(cls) -> bool:

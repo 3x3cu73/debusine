@@ -333,7 +333,7 @@ class WorkRequestFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertRegex(
             form.errors["task_data"][0],
-            'The backend "auto" requires "environment_id" to be set',
+            'The backend "auto" requires "environment" to be set',
         )
 
     def test_clean_data_yaml_return_dictionary(self):
@@ -343,7 +343,7 @@ class WorkRequestFormTests(TestCase):
                 "source_artifact_id": 1,
             },
             "host_architecture": "amd64",
-            "environment_id": 1,
+            "environment": "debian/tarball:bookworm:amd64",
             "build_components": ["all"],
         }
         form = WorkRequestForm(

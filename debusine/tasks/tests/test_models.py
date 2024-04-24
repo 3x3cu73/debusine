@@ -342,7 +342,7 @@ class AutopkgtestDataTests(TestCase):
                 "binary_artifacts_ids": [1, 2],
             },
             "host_architecture": "amd64",
-            "environment_id": 1,
+            "environment": 1,
         }
 
         task_models.AutopkgtestData(**common_kwargs)

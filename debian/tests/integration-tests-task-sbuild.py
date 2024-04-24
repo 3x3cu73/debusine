@@ -263,7 +263,7 @@ class IntegrationTaskSbuildTests(
             data["distribution"] = distribution
 
         if environment_id is not None:
-            data["environment_id"] = environment_id
+            data["environment"] = environment_id
 
         return yaml.safe_dump(data)
 

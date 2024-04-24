@@ -68,7 +68,7 @@ class IntegrationTaskLintianTests(
               binary_artifacts_ids:
               - {upload_artifact_id}
             host_architecture: amd64
-            environment_id: {environment_id}
+            environment: {environment_id}
             backend: unshare
             base_tgz_id: {base_tgz_id}
             '''

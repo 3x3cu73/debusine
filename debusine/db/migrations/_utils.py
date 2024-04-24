@@ -77,9 +77,10 @@ def make_artifact_field_renamer(
 
 
 def make_work_request_task_data_field_renamer(
-    task_name: str, renames: list[tuple[str, str]]
+    task_name: str | None, renames: list[tuple[str, str]]
 ) -> migrations.RunPython:
     """Make a migration operation to rename task_data in a WorkRequest."""
-    return make_data_field_renamer(
-        "WorkRequest", "task_data", {"task_name": task_name}, renames
-    )
+    filters: dict[str, Any] = {}
+    if task_name is not None:
+        filters["task_name"] = task_name
+    return make_data_field_renamer("WorkRequest", "task_data", filters, renames)

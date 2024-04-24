@@ -146,7 +146,7 @@ class IncusImageCacheTests(IncusImageCacheTestMixin, TestCase):
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusImageCache(
-            self.debusine_api, "debian:system-tarball"
+            self.debusine_api, 7, "debian:system-tarball"
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -298,7 +298,7 @@ class IncusLXCImageCacheTests(
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusLXCImageCache(
-            self.debusine_api, "debian:system-tarball"
+            self.debusine_api, 7, "debian:system-tarball"
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -408,7 +408,7 @@ class IncusVMImageCacheTests(IncusImageCacheTestMixin, TestCase):
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusVMImageCache(
-            self.debusine_api, "debian:system-tarball"
+            self.debusine_api, 7, "debian:system-tarball"
         )
         self.artifact = self.fake_system_image_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -532,7 +532,15 @@ class IncusExecutorCommon(TestHelpersMixin, ExternalTaskHelperMixin[Noop]):
         self.run_incus_cmd = run_incus_cmd_patcher.start()
         self.addCleanup(run_incus_cmd_patcher.stop)
 
-        self.executor = self.executor_cls(self.debusine_api, 42)
+        self.executor = self.executor_cls(
+            self.debusine_api,
+            7,
+            (
+                "image:bookworm:amd64"
+                if self.uses_images
+                else "tarball:bookworm:amd64"
+            ),
+        )
 
     def test_available(self):
         """Test that available() returns True if incus is available."""
@@ -648,7 +656,9 @@ class IncusLXCExecutorTests(IncusExecutorCommon, TestCase):
 
     def test_executor_instantiates_incus_lxc(self):
         """Test that executor() supports incus-lxc."""
-        instance = executor(self.debusine_api, "incus-lxc", 42)
+        instance = executor(
+            self.debusine_api, "incus-lxc", 7, "tarball:bookworm:amd64"
+        )
         self.assertIsInstance(instance, self.executor_cls)
 
     def test_available_no_driver(self):
@@ -693,7 +703,9 @@ class IncusVMExecutorTests(IncusExecutorCommon, TestCase):
 
     def test_executor_instantiates_incus_vm(self):
         """Test that executor() supports incus-vm."""
-        instance = executor(self.debusine_api, "incus-vm", 42)
+        instance = executor(
+            self.debusine_api, "incus-vm", 7, "image:bookworm:amd64"
+        )
         self.assertIsInstance(instance, self.executor_cls)
 
     def test_available_no_driver(self):

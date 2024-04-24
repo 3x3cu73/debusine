@@ -73,7 +73,8 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``distribution`` (required if ``backend`` is ``schroot``): name of the target
    distribution.
-* ``environment_id`` (required if ``backend`` is not ``schroot``): ID of an
+* ``environment`` (:ref:`lookup-string` with default category
+  ``debian:environments``, required if ``backend`` is not ``schroot``):
   artifact of category ``debian:system-tarball``. Backend will use it.
 * ``backend`` (optional, defaults to ``unshare``):
   If ``auto``, the task uses the default.
@@ -246,9 +247,10 @@ The ``task_data`` associated to this task can contain the following keys:
   matching architecture (but need not in the case of cross-architecture
   package testing, eg. testing i386 packages in an amd64 system).
 
-* ``environment_id`` (required): Artifact ID of the
-  ``debian:system-tarball`` or ``debian:system-image`` (as appropriate
-  for the selected backend) that will be used to run the tests.
+* ``environment`` (:ref:`lookup-string` with default category
+  ``debian:environments``, required): ``debian:system-tarball`` or
+  ``debian:system-image`` artifact (as appropriate for the selected backend)
+  that will be used to run the tests.
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
   ``auto`` where the task is free to use the most suitable backend.
@@ -387,7 +389,8 @@ The ``task_data`` associated to this task can contain the following keys:
    related artifacts to have the best test coverage as some tags can only
    be emitted when lintian has access to all of them at the same time.
 
-* ``environment_id`` (required): Artifact ID of the ``debian:system-tarball``
+* ``environment`` (:ref:`lookup-string` with default category
+  ``debian:environments``, required): ``debian:system-tarball`` artifact
   that will be used to run lintian. Must have ``lintian`` installed.
 
 * ``backend`` (optional): the virtualization backend to use, defaults to
@@ -518,7 +521,8 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``backend`` (optional, defaults to ``unshare``).
   If ``auto``, the task uses the default.
   Supported backends: ``incus-lxc``, ``incus-vm``, ``schroot``, and ``unshare``.
-* ``environment_id`` (required): ID of an artifact of category
+* ``environment`` (:ref:`lookup-string` with default category
+  ``debian:environments``, required): artifact of category
   ``debian:system-tarball`` that will be used to run piuparts itself.
 * ``base_tgz_id`` (required): ID of an artifact of category
   ``debian:system-tarball`` that will be used to run piuparts tests, through
@@ -572,7 +576,7 @@ The ``task_data`` for this task may contain the following keys:
 * ``child_task_data`` (optional): a dictionary to use as the ``task_data``
   of child work requests, with additional items merged into it as indicated
   by the specific implementation; for example, it may be useful to specify
-  an ``environment_id`` here
+  an ``environment`` here
 * ``force`` (boolean, defaults to False): if True, schedule work requests
   for each matching artifact in the base collection regardless of whether
   there is already a corresponding artifact in the derived collection (for

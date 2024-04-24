@@ -17,6 +17,7 @@ from typing import Any, AnyStr, Literal, overload
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
+from debusine.tasks.models import CollectionItemLookupSingle
 
 _backends = {}
 
@@ -54,13 +55,19 @@ class ExecutorInterface(ABC):
         _backends[backend_name] = cls
 
     @abstractmethod
-    def __init__(self, debusine_api: Debusine, system_image_id: int):
+    def __init__(
+        self,
+        debusine_api: Debusine,
+        work_request_id: int,
+        system_image: CollectionItemLookupSingle,
+    ):
         """
         Instantiate an ExecutorInterface.
 
         :param debusine_api: The object to use the debusine client API
-        :param system_image_id: An artifact id pointing to the system tarball
-            or disk image to use (as appropriate for each technology)
+        :param work_request_id: The ID of the current work request
+        :param system_image: A :ref:`lookup-single` identifying the system
+          tarball or disk image to use (as appropriate for each technology)
         """
 
     @classmethod
@@ -474,7 +481,10 @@ class InstanceInterface(ABC):
 
 
 def executor(
-    debusine_api: Debusine, backend: str, environment_id: int
+    debusine_api: Debusine,
+    backend: str,
+    work_request_id: int,
+    environment: CollectionItemLookupSingle,
 ) -> ExecutorInterface:
     """
     Instantiate the Executor instance.
@@ -482,7 +492,9 @@ def executor(
     :param debusine_api: Debusine API used by ExecutorInterface
       (e.g. to download the environment)
     :param backend: The name of the executor backend.
-    :param environment_id: The Artifact ID of the execution environment.
+    :param work_request_id: The ID of the current work request.
+    :param environment: A :ref:`lookup-single` identifying the execution
+      environment.
     :return: An instantiated ExecutorInterface.
     """
     if backend not in _backends:
@@ -490,7 +502,7 @@ def executor(
             f"Support for backend {backend} is not yet implemented."
         )
 
-    return _backends[backend](debusine_api, environment_id)
+    return _backends[backend](debusine_api, work_request_id, environment)
 
 
 def analyze_worker_all_executors() -> dict[str, Any]:

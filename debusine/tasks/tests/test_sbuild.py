@@ -133,7 +133,7 @@ class SbuildTaskTests(
                 override={
                     "input": {
                         "source_artifact_id": 5,
-                        "source_environment_id": 4,
+                        "source_environment": 4,
                         "source_artifact_url": "https://deb.debian.org/f.dsc",
                     }
                 }
@@ -151,27 +151,25 @@ class SbuildTaskTests(
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"build_components": ["foo", "any"]})
 
-    def test_configure_fails_distribution_and_environment_id(self):
-        """Configure fails: "distribution" and "environment_id" both set."""
+    def test_configure_fails_distribution_and_environment(self):
+        """Configure fails: "distribution" and "environment" both set."""
         error_msg = 'The backend "auto" requires "distribution" to be unset'
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 override={
                     "backend": "auto",
                     "distribution": "bookworm",
-                    "environment_id": 42,
+                    "environment": 42,
                 }
             )
 
-        error_msg = (
-            'The backend "schroot" requires "environment_id" to be unset'
-        )
+        error_msg = 'The backend "schroot" requires "environment" to be unset'
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 override={
                     "backend": "schroot",
                     "distribution": "bookworm",
-                    "environment_id": 42,
+                    "environment": 42,
                 }
             )
 
@@ -181,17 +179,17 @@ class SbuildTaskTests(
                 override={
                     "backend": "schroot",
                     "distribution": None,
-                    "environment_id": None,
+                    "environment": None,
                 }
             )
 
-        error_msg = 'The backend "auto" requires "environment_id" to be set'
+        error_msg = 'The backend "auto" requires "environment" to be set'
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 override={
                     "backend": "auto",
                     "distribution": None,
-                    "environment_id": None,
+                    "environment": None,
                 }
             )
 
@@ -200,18 +198,18 @@ class SbuildTaskTests(
         msg = 'The backend "schroot" requires "distribution" to be set'
         with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(
-                override={"environment_id": 42, "backend": "schroot"},
+                override={"environment": 42, "backend": "schroot"},
                 remove=["distribution"],
             )
 
-    def test_configure_fails_backend_unshare_no_environment_id(self):
-        """Configure fails: backend "unshare" requires "environment_id"."""
+    def test_configure_fails_backend_unshare_no_environment(self):
+        """Configure fails: backend "unshare" requires "environment"."""
         backend = "unshare"
-        msg = f'The backend "{backend}" requires "environment_id" to be set'
+        msg = f'The backend "{backend}" requires "environment" to be set'
         with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(
                 override={"distribution": "bookworm", "backend": backend},
-                remove=["environment_id"],
+                remove=["environment"],
             )
 
     def test_update_chroots_list_skips_non_desired_chroots(self):
@@ -474,7 +472,10 @@ class SbuildTaskTests(
     def test_cmdline_contains_executor_unshare_build_args(self):
         """Ensure cmdline builds correct arguments for unshare executor."""
         self.configure_task(
-            override={"backend": "unshare", "environment_id": 42},
+            override={
+                "backend": "unshare",
+                "environment": "debian/tarball:bookworm:amd64",
+            },
             remove=["distribution"],
         )
 
@@ -501,7 +502,7 @@ class SbuildTaskTests(
         """Ensure cmdline supports autopkgtest-virt-server executors."""
         data = self.configuration("amd64", ["any"])
         data["backend"] = "incus-lxc"
-        data["environment_id"] = 1
+        data["environment"] = 1
         del data["distribution"]
         self.configure_task(data)
 
@@ -535,7 +536,7 @@ class SbuildTaskTests(
     def test_cmdline_unshare_without_configure_for_execution(self):
         """_cmdline for unshare asserts that self.executor is set."""
         self.configure_task(
-            override={"backend": "unshare", "environment_id": 42},
+            override={"backend": "unshare", "environment": 42},
             remove=["distribution"],
         )
         self.assertRaisesRegex(
@@ -560,7 +561,7 @@ class SbuildTaskTests(
         """execute() backend "unshare": does not call _verify_schroots()."""
         self.configure_task(
             task_data=self.configuration("amd64", ["any"]),
-            override={"backend": "unshare", "environment_id": 42},
+            override={"backend": "unshare", "environment": 42},
             remove=["distribution"],
         )
         self.patch_sbuild_debusine()
@@ -964,7 +965,7 @@ class SbuildTaskTests(
         worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
         worker_metadata["executor:unshare:available"] = True
         self.configure_task(
-            override={"backend": "unshare", "environment_id": 42},
+            override={"backend": "unshare", "environment": 42},
             remove=["distribution"],
         )
 
@@ -975,7 +976,7 @@ class SbuildTaskTests(
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
         self.configure_task(
-            override={"backend": "unshare", "environment_id": 42},
+            override={"backend": "unshare", "environment": 42},
             remove=["distribution"],
         )
 
@@ -988,7 +989,7 @@ class SbuildTaskTests(
         worker_metadata["autopkgtest:available"] = True
         worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
         self.configure_task(
-            override={"backend": "incus-lxc", "environment_id": 42},
+            override={"backend": "incus-lxc", "environment": 42},
             remove=["distribution"],
         )
 
@@ -1000,7 +1001,7 @@ class SbuildTaskTests(
         worker_metadata["executor:incus-lxc:available"] = True
         worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
         self.configure_task(
-            override={"backend": "incus-lxc", "environment_id": 42},
+            override={"backend": "incus-lxc", "environment": 42},
             remove=["distribution"],
         )
 
@@ -1167,7 +1168,7 @@ class SbuildTaskTests(
     def test_configure_for_execution_unshare(self):
         """configure_for_execution() with unshare: call _prepare_executor."""
         configure_task = {
-            "override": {"backend": "unshare", "environment_id": 42},
+            "override": {"backend": "unshare", "environment": 42},
             "remove": ["distribution"],
         }
         self._test_configure_for_execution(
@@ -1178,7 +1179,7 @@ class SbuildTaskTests(
         """configure_for_execution() with schroot: no call _prepare_executor."""
         configure_task = {
             "override": {"backend": "schroot", "distribution": "bookworm"},
-            "remove": ["environment_id"],
+            "remove": ["environment"],
         }
         self._test_configure_for_execution(
             configure_task=configure_task, configure_for_execution_called=False
