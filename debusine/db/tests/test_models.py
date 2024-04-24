@@ -566,6 +566,33 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_name, workflow_name)
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 10)
+        assert wr.internal_collection is not None
+        self.assertEqual(wr.internal_collection.name, f"workflow-{wr.id}")
+        self.assertEqual(
+            wr.internal_collection.category, "debusine:workflow-internal"
+        )
+        self.assertEqual(wr.internal_collection.workspace, template.workspace)
+
+    def test_create_workflow_with_parent(self) -> None:
+        """A sub-workflow does not have its own internal collection."""
+        user = self.get_test_user()
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="workrequestmanagerteststestworkflow",
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, created_by=user, data={}
+        )
+        sub_template = WorkflowTemplate.objects.create(
+            name="subtest", workspace=default_workspace(), task_name="noop"
+        )
+        sub = WorkRequest.objects.create_workflow(
+            template=sub_template, created_by=user, data={}, parent=root
+        )
+
+        self.assertEqual(sub.parent, root)
+        self.assertIsNone(sub.internal_collection)
 
     def test_create_workflow_with_parms(self) -> None:
         """Check that WorkflowTemplate parameters have precedence."""
