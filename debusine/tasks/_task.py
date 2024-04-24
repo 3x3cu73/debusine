@@ -162,7 +162,7 @@ class BaseTask(Generic[TD]):
             # But, at the point that __init_subclass__ is called the
             # methods decorated as @abc.abstractmethod are not yet
             # added in cls.__abstractmethods__. For now: if the class
-            # is an direct descendent of abc.ABC is not added here
+            # is a direct descendent of abc.ABC it is not added here
             # because is probably an ontology and not a task.
             return
 
