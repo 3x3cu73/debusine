@@ -25,7 +25,12 @@ from rest_framework import status
 import yaml
 
 from debusine.artifacts import LintianArtifact
-from debusine.db.models import Artifact, WorkRequest, Workspace
+from debusine.db.models import (
+    Artifact,
+    WorkRequest,
+    WorkflowTemplate,
+    Workspace,
+)
 from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
@@ -47,7 +52,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up common objects."""
-        workspace = Workspace.objects.first()
+        self.workspace = Workspace.objects.first()
         started_at = timezone.now()
         duration = 73
         task_data = {
@@ -58,7 +63,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
 
         self.work_request = self.create_work_request(
             mark_running=True,
-            workspace=workspace,
+            workspace=self.workspace,
             started_at=timezone.now(),
             completed_at=completed_at,
             task_data=task_data,
@@ -105,6 +110,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             f"<li>Workspace: {self.work_request.workspace.name}</li>",
             html=True,
         )
+        self.assertContains(response, "<li>Task type: Worker</li>", html=True)
         self.assertContains(
             response,
             f"<li>Task name: {self.work_request.task_name}</li>",
@@ -153,6 +159,11 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             response,
             f"<li>Task data:<pre><code>{task_data_fmt}</code></pre></li>",
             html=True,
+        )
+
+        # Not in a workflow
+        self.assertNotContains(
+            response, "<h1>Workflow information</h1>", html=True
         )
 
     def make_work_request_lintian(self, work_request: WorkRequest):
@@ -319,6 +330,165 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
 
+    def test_workflow_root(self):
+        """A workflow root shows information on its descendants."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=self.workspace,
+            task_name="noop",
+            task_data={},
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        child_template = WorkflowTemplate.objects.create(
+            name="child",
+            workspace=self.workspace,
+            task_name="noop",
+            task_data={},
+        )
+        child = WorkRequest.objects.create_workflow(
+            template=child_template,
+            data={},
+            created_by=self.get_test_user(),
+            parent=root,
+        )
+        grandchildren = []
+        for i in range(2):
+            wr = self.create_work_request(
+                parent=child,
+                workflow_data_json={
+                    "display_name": f"Lintian {i + 1}",
+                    "step": f"lintian{i + 1}",
+                },
+            )
+            self.make_work_request_lintian(wr)
+            grandchildren.append(wr)
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": root.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        root_link = f'<a href="/work-request/{root.id}/">noop</a>'
+        child_link = f'<a href="/work-request/{child.id}/">noop</a>'
+        grandchild_links = [
+            f'<a href="/work-request/{grandchild.id}/">'
+            f'{grandchild.workflow_data.display_name}</a>'
+            for grandchild in grandchildren
+        ]
+        blocked = '<span class="badge text-bg-secondary">Blocked</span>'
+        pending = '<span class="badge text-bg-secondary">Pending</span>'
+        self.assertContains(
+            response,
+            textwrap.dedent(
+                f"""
+                <h1>Workflow information</h1>
+                <ul>
+                    <li>
+                        <details>
+                            <summary>{root_link} ({blocked})</summary>
+                            <ul>
+                                <li>
+                                    <details>
+                                        <summary>
+                                            {child_link} ({blocked})
+                                        </summary>
+                                        <ul>
+                                            <li>
+                                                {grandchild_links[0]}
+                                                ({pending})
+                                            </li>
+                                            <li>
+                                                {grandchild_links[1]}
+                                                ({pending})
+                                            </li>
+                                        </ul>
+                                    </details>
+                                </li>
+                            </ul>
+                        </details>
+                    </li>
+                </ul>
+                """
+            ),
+            html=True,
+        )
+
+    def test_workflow_child(self):
+        """A workflow child shows information on its root/parent/descendants."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=self.workspace,
+            task_name="noop",
+            task_data={},
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        child_template = WorkflowTemplate.objects.create(
+            name="child",
+            workspace=self.workspace,
+            task_name="noop",
+            task_data={},
+        )
+        child = WorkRequest.objects.create_workflow(
+            template=child_template,
+            data={},
+            created_by=self.get_test_user(),
+            parent=root,
+        )
+        grandchildren = []
+        for i in range(2):
+            wr = self.create_work_request(
+                parent=child,
+                workflow_data_json={
+                    "display_name": f"Lintian {i + 1}",
+                    "step": f"lintian{i + 1}",
+                },
+            )
+            self.make_work_request_lintian(wr)
+            grandchildren.append(wr)
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": child.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        root_link = f'<a href="/work-request/{root.id}/">noop</a>'
+        child_link = f'<a href="/work-request/{child.id}/">noop</a>'
+        grandchild_links = [
+            f'<a href="/work-request/{grandchild.id}/">'
+            f'{grandchild.workflow_data.display_name}</a>'
+            for grandchild in grandchildren
+        ]
+        blocked = '<span class="badge text-bg-secondary">Blocked</span>'
+        pending = '<span class="badge text-bg-secondary">Pending</span>'
+        self.assertContains(
+            response,
+            textwrap.dedent(
+                f"""
+                <h1>Workflow information</h1>
+                <ul>
+                    <li>Root: {root_link}</li>
+                    <li>Parent: {root_link}</li>
+                    <li>
+                        <details>
+                            <summary>{child_link} ({blocked})</summary>
+                            <ul>
+                                <li>{grandchild_links[0]} ({pending})</li>
+                                <li>{grandchild_links[1]} ({pending})</li>
+                            </ul>
+                        </details>
+                    </li>
+                </ul>
+                """
+            ),
+            html=True,
+        )
+
 
 class WorkRequestListViewTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestListView class."""
@@ -420,6 +590,30 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
 
         self.assertContains(
             response, f"<p>Workspace: {workspace_name}</p>", html=True
+        )
+
+    def test_get_work_requests_exclude_internal(self):
+        """The list excludes INTERNAL work requests."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=self.public_workspace,
+            task_name="noop",
+            task_data={},
+        )
+        root = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        synchronization_point = (
+            WorkRequest.objects.create_synchronization_point(parent=root)
+        )
+
+        response = self.client.get(reverse("work-requests:list"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertQuerysetEqual(response.context_data["object_list"], [root])
+        self.assertContains(response, _html_work_request_row(root), html=True)
+        self.assertNotContains(
+            response, _html_work_request_row(synchronization_point), html=True
         )
 
     def test_pagination(self):

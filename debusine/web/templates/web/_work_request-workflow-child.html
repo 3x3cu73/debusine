@@ -1,0 +1,2 @@
+<a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.workflow_display_name }}</a>
+({% include "web/_work_request-status.html" with status=work_request.status only %}{% if work_request.status != "completed" and work_request.workflow_data.allow_failure %}; allowed to fail{% endif %})

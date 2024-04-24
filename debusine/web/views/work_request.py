@@ -20,6 +20,7 @@ import yaml
 
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
+from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
 from debusine.web.views.mixins import PaginationMixin
 
@@ -163,7 +164,7 @@ class WorkRequestListView(PaginationMixin, ListViewBase[WorkRequest]):
 
     def get_queryset(self):
         """Filter work requests displayed by the workspace GET parameter."""
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().exclude(task_type=TaskTypes.INTERNAL)
 
         workspace_name = self.request.GET.get("workspace")
         if workspace_name is not None:

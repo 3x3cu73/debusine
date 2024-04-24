@@ -2,6 +2,23 @@
 {% block title %}Work request{% endblock %}
 
 {% block content %}
+    {% if work_request.is_part_of_workflow %}
+    <h1>Workflow information</h1>
+    <ul>
+        {% with work_request_root=work_request.get_workflow_root %}
+            {% if work_request_root != work_request %}
+                <li>Root: <a href="{% url "work_requests:detail" pk=work_request_root.id %}">{{ work_request_root.workflow_display_name }}</a></li>
+            {% endif %}
+        {% endwith %}
+        {% if work_request.parent %}
+            <li>Parent: <a href="{% url "work_requests:detail" pk=work_request.parent.id %}">{{ work_request.parent.workflow_display_name }}</a></li>
+        {% endif %}
+        {% if work_request.children.all %}
+            <li>{% include "web/_work_request-descendants.html" %}</li>
+        {% endif %}
+    </ul>
+    {% endif %}
+
     <h1>Work request information</h1>
     {% if specialized_view_path %}
         <p><a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a></p>
@@ -12,6 +29,7 @@
         <li>Result: {% include "web/_work_request-result.html" with result=work_request.result only %}</li>
         <li>Worker: {% if work_request.worker %}{{ work_request.worker.name }}{% else %}N/A{% endif %}</li>
         <li>Workspace: {{ work_request.workspace.name }}</li>
+        <li>Task type: {{ work_request.task_type }}</li>
         <li>Task name: {{ work_request.task_name }}</li>
         <li>Artifacts:
             <ul>
