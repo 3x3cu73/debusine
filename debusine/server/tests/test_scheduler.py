@@ -10,6 +10,7 @@
 """Tests for scheduler."""
 
 import inspect
+import logging
 from datetime import timedelta
 from unittest import mock
 
@@ -114,23 +115,28 @@ class SchedulerTests(HelperMixin, TestCase):
 
         self.assertEqual(schedule(), [])
 
-    def test_only_internal_work_requests_available(self):
+    def test_only_unhandled_work_requests_available(self):
         """schedule() returns nothing when no work request is available."""
         self.create_worker(enabled=True)
         user = TestHelpersMixin.get_test_user()
         WorkRequest.objects.all().delete()
 
-        parent = WorkRequest.objects.create(
+        WorkRequest.objects.create(
             workspace=default_workspace(),
             created_by=user,
-            status=WorkRequest.Statuses.RUNNING,
+            status=WorkRequest.Statuses.PENDING,
             task_type=TaskTypes.WORKFLOW,
-            task_name="test",
+            task_name="noop",
             task_data={},
         )
 
-        WorkRequest.objects.create_workflow_callback(
-            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+        WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            status=WorkRequest.Statuses.PENDING,
+            task_type=TaskTypes.INTERNAL,
+            task_name="unhandled",
+            task_data={},
         )
 
         self.assertEqual(schedule(), [])
@@ -164,6 +170,125 @@ class SchedulerTests(HelperMixin, TestCase):
             wr.refresh_from_db()
             self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
             self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
+
+    def test_workflow_callbacks(self) -> None:
+        """schedule() runs workflow callbacks and marks them as completed."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            status=WorkRequest.Statuses.RUNNING,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="noop",
+            task_data={},
+        )
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+        )
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.callback"
+        ) as mock_noop_callback:
+            self.assertEqual(schedule(), [wr])
+
+        mock_noop_callback.assert_called_once_with(wr)
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
+
+    def test_workflow_callback_outside_workflow(self) -> None:
+        """Workflow callbacks outside workflows are skipped."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            status=WorkRequest.Statuses.PENDING,
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+        )
+
+        with self.assertLogs(
+            "debusine.server.scheduler", level=logging.WARNING
+        ) as log:
+            self.assertEqual(schedule(), [])
+
+        self.assertIn(
+            f"Workflow callback {wr.id} is not contained in a "
+            f"workflow; aborting it.",
+            "\n".join(log.output),
+        )
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+
+    def test_workflow_callback_bad_task_data(self) -> None:
+        """Workflow callbacks with bad task data are skipped."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            status=WorkRequest.Statuses.RUNNING,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="noop",
+            task_data={"nonsense": ""},
+        )
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+        )
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.callback"
+        ) as mock_noop_callback, self.assertLogs(
+            "debusine.server.scheduler", level=logging.WARNING
+        ) as log:
+            self.assertEqual(schedule(), [])
+
+        mock_noop_callback.assert_not_called()
+        self.assertIn(
+            f"Workflow orchestrator failed to configure for WorkRequest "
+            f"{wr.id}; aborting it. Error: 1 validation error",
+            "\n".join(log.output),
+        )
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+
+    def test_workflow_callback_fails(self) -> None:
+        """schedule() logs workflow callbacks that fail."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        parent = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=user,
+            status=WorkRequest.Statuses.RUNNING,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="noop",
+            task_data={},
+        )
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+        )
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.callback",
+            side_effect=ValueError("Boom"),
+        ) as mock_noop_callback, self.assertLogs(
+            "debusine.server.scheduler", level=logging.WARNING
+        ) as log:
+            self.assertEqual(schedule(), [])
+
+        mock_noop_callback.assert_called_once_with(wr)
+        self.assertIn(
+            f"Workflow orchestrator failed for WorkRequest {wr.id}. "
+            f"Error: Boom",
+            "\n".join(log.output),
+        )
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_worker_connected_without_a_work_request(self):
