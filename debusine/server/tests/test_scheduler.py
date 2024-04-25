@@ -47,9 +47,6 @@ class HelperMixin:
             "any",
             "all",
         ],
-        "sbuild_options": [
-            "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
-        ],
     }
 
     @classmethod
