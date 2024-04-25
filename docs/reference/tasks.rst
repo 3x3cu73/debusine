@@ -73,7 +73,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``distribution`` (required if ``backend`` is ``schroot``): name of the target
    distribution.
-* ``environment`` (:ref:`lookup-string` with default category
+* ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required if ``backend`` is not ``schroot``):
   artifact of category ``debian:system-tarball``. Backend will use it.
 * ``backend`` (optional, defaults to ``unshare``):
@@ -247,7 +247,7 @@ The ``task_data`` associated to this task can contain the following keys:
   matching architecture (but need not in the case of cross-architecture
   package testing, eg. testing i386 packages in an amd64 system).
 
-* ``environment`` (:ref:`lookup-string` with default category
+* ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` or
   ``debian:system-image`` artifact (as appropriate for the selected backend)
   that will be used to run the tests.
@@ -389,7 +389,7 @@ The ``task_data`` associated to this task can contain the following keys:
    related artifacts to have the best test coverage as some tags can only
    be emitted when lintian has access to all of them at the same time.
 
-* ``environment`` (:ref:`lookup-string` with default category
+* ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` artifact
   that will be used to run lintian. Must have ``lintian`` installed.
 
@@ -521,7 +521,7 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``backend`` (optional, defaults to ``unshare``).
   If ``auto``, the task uses the default.
   Supported backends: ``incus-lxc``, ``incus-vm``, ``schroot``, and ``unshare``.
-* ``environment`` (:ref:`lookup-string` with default category
+* ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): artifact of category
   ``debian:system-tarball`` that will be used to run piuparts itself.
 * ``base_tgz_id`` (required): ID of an artifact of category
