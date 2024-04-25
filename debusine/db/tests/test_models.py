@@ -1091,7 +1091,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             return {
                 "build_components": ["any", "all"],
                 "host_architecture": "amd64",
-                "environment_id": 1,
+                "environment": "debian/tarball:bookworm:amd64",
                 "input": {
                     "source_artifact_id": 5,
                 },
@@ -1114,10 +1114,10 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             wr.full_clean()
 
         wr.task_data = make_task_data()
-        del wr.task_data["environment_id"]
+        del wr.task_data["environment"]
         with self.assertRaisesRegex(
             ValidationError,
-            'The backend "auto" requires "environment_id" to be set',
+            'The backend "auto" requires "environment" to be set',
         ):
             wr.full_clean()
 

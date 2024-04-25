@@ -12,7 +12,8 @@
 from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.server.collections.lookup import lookup_single
 from debusine.tasks.models import AutopkgtestData
 from debusine.web.views.work_request import WorkRequestPlugin
 
@@ -76,9 +77,12 @@ class AutopkgtestView(WorkRequestPlugin):
         # but it won't necessarily exist - for example, a testbed failure
         # will leave us without a result artifact.
         try:
-            environment_artifact = Artifact.objects.get(
-                id=task_data.environment_id
-            )
+            environment_artifact = lookup_single(
+                task_data.environment,
+                work_request.workspace,
+                expect_type=CollectionItem.Types.ARTIFACT,
+                default_category="debian:environments",
+            ).artifact
             if environment_artifact.category in {
                 "debian:system-tarball",
                 "debian:system-image",
@@ -87,7 +91,7 @@ class AutopkgtestView(WorkRequestPlugin):
                 request_data["codename"] = environment_artifact.data.get(
                     "codename"
                 )
-        except Artifact.DoesNotExist:
+        except LookupError:
             pass
 
         source_artifact_id = task_data.input.source_artifact_id

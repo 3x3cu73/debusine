@@ -566,11 +566,14 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
         Prepare the executor.
 
         * Set self.executor to the new executor with self.backend and
-          self.data.environment_id
+          self.data.environment
         * Download the image
         """
         self.executor = executor(
-            self.debusine, self.backend, self.data.environment_id
+            self.debusine,
+            self.backend,
+            self.work_request_id,
+            self.data.environment,
         )
         self.executor.download_image()
 

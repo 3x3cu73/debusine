@@ -400,3 +400,66 @@ class MigrationTests(TestCase):
             ],
             ["worker", "server", "internal", "workflow"],
         )
+
+    def test_environment_id_rename(self):
+        """Work requests rename their environment_id field."""
+        migrate_from = [("db", "0038_alter_workrequest_parent")]
+        migrate_to = [("db", "0039_rename_environment_id")]
+
+        old_work_requests = [
+            ("autopkgtest", {"environment_id": 1}),
+            ("lintian", {"environment_id": 1}),
+            ("piuparts", {"environment_id": 1}),
+            ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
+            ("sbuild", {"backend": "unshare", "environment_id": 1}),
+        ]
+        new_work_requests = [
+            ("autopkgtest", {"environment": 1}),
+            ("lintian", {"environment": 1}),
+            ("piuparts", {"environment": 1}),
+            ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
+            ("sbuild", {"backend": "unshare", "environment": 1}),
+        ]
+
+        user = get_user_model().objects.create(username="testuser")
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        for task_name, task_data in old_work_requests:
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                created_by_id=user.id,
+                task_name=task_name,
+                workspace=workspace,
+                task_data=task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertCountEqual(
+            [
+                (request.task_name, request.task_data)
+                for request in new_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.all()
+            ],
+            new_work_requests,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertCountEqual(
+            [
+                (request.task_name, request.task_data)
+                for request in old_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.all()
+            ],
+            old_work_requests,
+        )

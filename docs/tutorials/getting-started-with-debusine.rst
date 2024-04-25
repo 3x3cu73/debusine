@@ -223,7 +223,7 @@ Submit a work request to build binary packages
 Among the available tasks, the :ref:`sbuild <task-sbuild>` one can build
 binary packages out of a source package (provided through the parameter
 ``source_artifact_id`` below the ``input`` key) and a build chroot
-(provided through the parameter ``environment_id``).
+(provided through the parameter ``environment``).
 
 Let's generate the YAML file with the work request specification by taking care
 to refer to the IDs of the artifacts that we created in the former steps
@@ -238,7 +238,7 @@ to refer to the IDs of the artifacts that we created in the former steps
     host_architecture: amd64
     input:
       source_artifact_id: 536
-    environment_id: 534
+    environment: 534
     END
 
 Then submit the job:

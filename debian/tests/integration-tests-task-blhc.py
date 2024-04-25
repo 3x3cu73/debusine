@@ -62,7 +62,7 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
             f'''\
             input:
               artifact_id: {artifact_id}
-            environment_id: {environment_id}
+            environment: {environment_id}
             backend: unshare
             '''
         )

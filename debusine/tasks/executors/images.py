@@ -17,9 +17,13 @@ from shutil import rmtree
 from fasteners import InterProcessLock  # type: ignore
 
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
+from debusine.client.models import ArtifactResponse, CollectionItemType
 from debusine.tasks.executors.base import _backends
-from debusine.tasks.models import ImageCacheUsageLog, ImageCacheUsageLogEntry
+from debusine.tasks.models import (
+    CollectionItemLookupSingle,
+    ImageCacheUsageLog,
+    ImageCacheUsageLogEntry,
+)
 
 CACHE_SIZE = 10
 USAGE_LOG = "usage.json"
@@ -38,14 +42,18 @@ class ImageCache:
     image_category: str
     backend: str | None = None
 
-    def __init__(self, debusine_api: Debusine, image_category: str):
+    def __init__(
+        self, debusine_api: Debusine, work_request_id: int, image_category: str
+    ):
         """
         Instantiate an ImageCache.
 
         :param debusine_api: object to use the debusine client API
+        :param work_request_id: the ID of the current work request
         :param image_category: artifact category of supported images
         """
         self.debusine_api = debusine_api
+        self.work_request_id = work_request_id
         self.image_category = image_category
 
     def cache_artifact_path(self, artifact_id: int) -> Path:
@@ -61,8 +69,16 @@ class ImageCache:
             cache_path = cache_path / "backends" / backend
         return cache_path / filename
 
-    def image_artifact(self, artifact_id: int) -> ArtifactResponse:
-        """Retrieve the Artifact for artifact_id."""
+    def image_artifact(
+        self, lookup: CollectionItemLookupSingle
+    ) -> ArtifactResponse:
+        """Look up and retrieve an Artifact."""
+        artifact_id = self.debusine_api.lookup_single(
+            lookup,
+            self.work_request_id,
+            expect_type=CollectionItemType.ARTIFACT,
+            default_category="debian:environments",
+        ).artifact
         r = self.debusine_api.artifact_get(artifact_id)
         if r.category != self.image_category:
             raise ValueError(

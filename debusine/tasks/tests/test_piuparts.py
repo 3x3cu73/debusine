@@ -40,7 +40,7 @@ class PiupartsTaskTests(
     SAMPLE_TASK_DATA = {
         "input": {"binary_artifacts_ids": [421]},
         "host_architecture": "amd64",
-        "environment_id": 42,
+        "environment": "debian/tarball:bookworm:amd64",
         "base_tgz_id": 44,
     }
 
@@ -56,10 +56,10 @@ class PiupartsTaskTests(
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {"artifact_id": 1}})
 
-    def test_configure_environment_id_is_required(self):
-        """Missing required field "environment_id": raise exception."""
+    def test_configure_environment_is_required(self):
+        """Missing required field "environment": raise exception."""
         with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["environment_id"])
+            self.configure_task(remove=["environment"])
 
     def test_configure_base_tgz_id_is_required(self):
         """Missing required field "base_tgz_id": raise exception."""

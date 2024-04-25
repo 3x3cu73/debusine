@@ -1440,11 +1440,12 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         Return mock of executor().
         """
         backend = BackendType.UNSHARE
-        environment_id = 89
+        environment = 89
 
         self.task.data.backend = backend
-        self.task.data.environment_id = environment_id
+        self.task.data.environment = environment
         self.task.debusine = MagicMock(spec=Debusine)
+        self.task.work_request_id = 5
         return self.patch_executor()
 
     def test_backend_auto_default_backend(self):
@@ -1471,7 +1472,8 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         executor_mocked.assert_called_with(
             self.task.debusine,
             self.task.data.backend,
-            self.task.data.environment_id,
+            self.task.work_request_id,
+            self.task.data.environment,
         )
 
         # Executor's download_image() is called

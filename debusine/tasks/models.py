@@ -320,7 +320,7 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     """Base task data with fields used to configure executors."""
 
     backend: BackendType = BackendType.AUTO
-    environment_id: int | None = None
+    environment: CollectionItemLookupSingle | None = None
 
 
 class NoopData(BaseTaskData):
@@ -374,7 +374,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     timeout: AutopkgtestTimeout | None
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    environment_id: int
+    environment: CollectionItemLookupSingle
 
 
 class LintianInput(BaseTaskDataModel):
@@ -631,7 +631,7 @@ class PiupartsData(BaseTaskDataWithExecutor):
     base_tgz_id: int
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    environment_id: int
+    environment: CollectionItemLookupSingle
 
 
 class SbuildInput(BaseTaskDataModel):
@@ -671,16 +671,15 @@ class SbuildData(BaseTaskDataWithExecutor):
                 raise ValueError(
                     'The backend "schroot" requires "distribution" to be set'
                 )
-            if values.get("environment_id") is not None:
+            if values.get("environment") is not None:
                 raise ValueError(
-                    'The backend "schroot" requires "environment_id" to be '
-                    'unset'
+                    'The backend "schroot" requires "environment" to be unset'
                 )
         else:
-            if values.get("environment_id") is None:
+            if values.get("environment") is None:
                 raise ValueError(
                     f'''The backend "{values.get('backend')}"'''
-                    ' requires "environment_id" to be set'
+                    ' requires "environment" to be set'
                 )
             if values.get("distribution") is not None:
                 raise ValueError(

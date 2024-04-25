@@ -174,6 +174,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                     print(requests.get(file_information["url"]).text)
                     print("<<<<<<<<<<<")
 
+    # TODO: This should be replaced by a lookup in debian:environments.
     @staticmethod
     def find_system_image(
         *, suite: str, category: str = "debian:system-tarball"
@@ -203,6 +204,9 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                         return artifact["id"]
         raise Exception(f"No {suite} {category} found")
 
+    # TODO: This should be replaced by a workflow that builds the image and
+    # then adds it to debian:environments, so that tasks can look it up
+    # there.
     @staticmethod
     def create_system_image_mmdebstrap(suite: str) -> list[int]:
         """
