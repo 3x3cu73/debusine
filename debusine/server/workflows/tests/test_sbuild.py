@@ -173,6 +173,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
 
+        # populate() idempotence
+        orchestrator = SbuildWorkflow(wr)
+        orchestrator.populate()
+        children = list(WorkRequest.objects.filter(parent=wr))
+        self.assertEqual(len(children), 2)
+
     def test_source_package_error_handling(self):
         """Test source_package error handling."""
         template = self.create_sbuild_template()

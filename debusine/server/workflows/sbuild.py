@@ -141,11 +141,11 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
 
         match self.data.backend:
             case BackendType.SCHROOT:
-                # distribution = self.data.backend
-                # TODO: does distribution match anything we can check?
-
                 # TODO: validate that this is using valid architecture names
-                # (if #310 is accepted)
+                # (if #310 is accepted).
+
+                # 'distribution' is validated later through the
+                # schroot list on the Worker
                 pass
             case _:
                 # Make sure we have environments for all architectures we need
@@ -159,6 +159,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         children = self.work_request.children.all()
         existing_arches = {e.task_data["host_architecture"] for e in children}
 
+        # Idempotence
         # It is unlikely that there are workrequests already created that we do
         # not need anymore, and I cannot think of a scenario when that may
         # happen. Still, I'm leaving an assertion to catch it, so that if it
