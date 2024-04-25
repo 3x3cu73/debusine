@@ -15,6 +15,8 @@ from unittest.mock import call
 
 from debusine.artifacts import BlhcArtifact
 from debusine.client.models import (
+    CollectionItemType,
+    LookupSingleResponse,
     RemoteArtifact,
 )
 from debusine.tasks import TaskConfigError
@@ -180,10 +182,14 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         """Test full (mocked) execution."""
         # Full execution
         self.configure_task(override={"input": {'artifact_id': 1}})
+        self.task.work_request_id = 2
         self.task.workspace_name = "testing"
         download_directory = self.create_temporary_directory()
 
         debusine_mock = self.mock_debusine()
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT, artifact=1
+        )
         debusine_mock.download_artifact.return_value = True
         debusine_mock.upload_artifact.return_value = RemoteArtifact(
             id=2, workspace=self.task.workspace_name

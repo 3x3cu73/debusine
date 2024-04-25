@@ -129,7 +129,7 @@ collection looked up by ``debian/trixie`` that have either (1) ``package:
      name__startswith: debhelper_13.15.3_
    - 123@artifacts
 
-.. _lookup_multiple:
+.. _lookup-multiple:
 
 Multiple lookup
 ===============

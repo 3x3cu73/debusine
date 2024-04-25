@@ -26,7 +26,12 @@ import psutil
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
+from debusine.client.models import (
+    ArtifactResponse,
+    CollectionItemType,
+    LookupMultipleResponse,
+    LookupSingleResponse,
+)
 from debusine.tasks import (
     BaseExternalTask,
     BaseTask,
@@ -39,6 +44,7 @@ from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    CollectionItemLookupMultiple,
     TaskTypes,
     WorkerType,
 )
@@ -763,7 +769,7 @@ class RunCommandTaskTests(
 
     def test_fetch_artifact(self):
         """
-        fetch_artifact() download the artifact id and update variables.
+        fetch_artifact() looks up and downloads a single artifact.
 
         Update: self._source_artifacts_ids
         """
@@ -772,8 +778,11 @@ class RunCommandTaskTests(
         artifact_id = 5
         artifact_workspace = "test"
 
+        self.task.work_request_id = 1
         self.task.debusine = mock.create_autospec(spec=Debusine)
-
+        self.task.debusine.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT, artifact=5
+        )
         artifact_response = ArtifactResponse(
             workspace=artifact_workspace,
             id=5,
@@ -783,14 +792,19 @@ class RunCommandTaskTests(
             download_tar_gz_url="https://example.com",
             files_to_upload=[],
         )
-
         self.task.debusine.download_artifact.return_value = artifact_response
 
         self.assertEqual(
             self.task.fetch_artifact(artifact_id, directory), artifact_response
         )
 
-        self.task.debusine.download_artifact.assert_called_with(
+        self.task.debusine.lookup_single.assert_called_once_with(
+            lookup=5,
+            work_request=1,
+            expect_type=CollectionItemType.ARTIFACT,
+            default_category=None,
+        )
+        self.task.debusine.download_artifact.assert_called_once_with(
             artifact_id, directory, tarball=False
         )
 
@@ -798,13 +812,98 @@ class RunCommandTaskTests(
 
     def test_fetch_artifact_without_configure_server_access(self):
         """fetch_artifact() asserts that self.debusine is set."""
-        self.assertRaisesRegex(
-            AssertionError,
-            r"^self\.debusine not set",
-            self.task.fetch_artifact,
-            1,
-            self.create_temporary_directory(),
+        with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
+            self.task.fetch_artifact(1, self.create_temporary_directory())
+
+    def test_fetch_multiple_artifacts(self):
+        """
+        fetch_multiple_artifacts() looks up and downloads multiple artifacts.
+
+        Update: self._source_artifacts_ids
+        """
+        directory = self.create_temporary_directory()
+
+        artifact_ids = [5, 6]
+        lookup = CollectionItemLookupMultiple.parse_obj(
+            {"collection": "bookworm@debian:suite"}
         )
+        artifact_workspace = "test"
+
+        self.task.work_request_id = 1
+        self.task.debusine = mock.create_autospec(spec=Debusine)
+        self.task.debusine.lookup_multiple.return_value = (
+            LookupMultipleResponse(
+                __root__=[
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        artifact=artifact_id,
+                    )
+                    for artifact_id in artifact_ids
+                ]
+            )
+        )
+        artifact_responses = [
+            ArtifactResponse(
+                workspace=artifact_workspace,
+                id=artifact_id,
+                category="debusine:test",
+                created_at=datetime.datetime.now(),
+                data={},
+                download_tar_gz_url="https://example.com",
+                files_to_upload=[],
+            )
+            for artifact_id in artifact_ids
+        ]
+        self.task.debusine.download_artifact.side_effect = artifact_responses
+
+        self.assertEqual(
+            self.task.fetch_multiple_artifacts(lookup, directory),
+            artifact_responses,
+        )
+
+        self.task.debusine.lookup_multiple.assert_called_once_with(
+            lookup=lookup,
+            work_request=1,
+            expect_type=CollectionItemType.ARTIFACT,
+            default_category=None,
+        )
+        self.assertEqual(
+            self.task.debusine.download_artifact.call_count, len(artifact_ids)
+        )
+        self.task.debusine.download_artifact.assert_has_calls(
+            [
+                mock.call(artifact_id, directory, tarball=False)
+                for artifact_id in artifact_ids
+            ]
+        )
+
+        self.assertEqual(self.task._source_artifacts_ids, artifact_ids)
+
+    def test_fetch_multiple_artifacts_without_configure_server_access(self):
+        """fetch_multiple_artifacts() asserts that self.debusine is set."""
+        with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
+            self.task.fetch_multiple_artifacts(
+                CollectionItemLookupMultiple.parse_obj(
+                    {"collection": "bookworm@debian:suite"}
+                ),
+                self.create_temporary_directory(),
+            )
+
+    def test_fetch_multiple_artifacts_empty_lookup(self):
+        """fetch_multiple_artifacts() optimizes the empty-lookup case."""
+        directory = self.create_temporary_directory()
+        self.task.work_request_id = 1
+        self.task.debusine = mock.create_autospec(spec=Debusine)
+
+        self.assertEqual(
+            self.task.fetch_multiple_artifacts(
+                CollectionItemLookupMultiple.parse_obj([]), directory
+            ),
+            [],
+        )
+
+        self.task.debusine.lookup_multiple.assert_not_called()
+        self.task.debusine.download_artifact.assert_not_called()
 
     def test_task_succeeded(self):
         """task_succeeded() in the Mixin return True by default."""
