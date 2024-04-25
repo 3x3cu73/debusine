@@ -12,7 +12,7 @@ from functools import cached_property
 from typing import assert_never, cast
 
 from debusine.artifacts import SourcePackage
-from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
+from debusine.db.models import Artifact, Collection, WorkRequest
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -63,7 +63,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         target_architectures = workflow_arches & package_arches
         if not target_architectures:
             raise WorkflowValidationError(
-                "workflow and package architecture lists do not match:"
+                "None of the workflow architectures are supported"
+                " by this package:"
                 f" workflow: {', '.join(sorted(workflow_arches))}"
                 f" package: {', '.join(sorted(package_arches))}"
             )
@@ -99,7 +100,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
             case _ as unreachable:
                 assert_never(unreachable)
 
-    def _get_environment(self, architecture: str) -> CollectionItem:
+    def _get_environment(self, architecture: str) -> Artifact:
         """Lookup an environment to build on the given architecture."""
         vendor, codename = self.data.target_distribution.split(":", 1)
         envtype = self.environment_type
@@ -123,7 +124,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         # not mismatch possible when looking for 'envtype'
         assert env.artifact.category == f"debian:system-{envtype}"
 
-        return env
+        return env.artifact
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
@@ -174,7 +175,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 case _:
                     self._populate_any(arches)
 
-    def _populate_schroot(self, architectures: set[str]):
+    def _populate_schroot(self, architectures: set[str]) -> None:
         """Create WorkRequests using the schroot backend."""
         assert self.work_request is not None
 
@@ -198,18 +199,16 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 ),
             )
 
-    def _populate_any(self, architectures: set[str]):
+    def _populate_any(self, architectures: set[str]) -> None:
         """Create WorkRequests using non-schroot backends."""
         assert self.work_request is not None
         for architecture in sorted(architectures):
             env = self._get_environment(architecture)
-            assert env is not None
-            assert env.artifact is not None
 
             task_data = SbuildData(
                 input=self.data.input,
                 host_architecture=architecture,
-                environment=env.artifact.id,
+                environment=env.id,
                 backend=self.data.backend,
             )
             self.work_request.create_child(

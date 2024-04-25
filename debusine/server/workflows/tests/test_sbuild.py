@@ -40,14 +40,14 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "input": {
                     "source_artifact_id": 42,
                 },
-                "target_distribution": "Debian:bookworm",
+                "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64"],
             },
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
         self.assertEqual(w.data.input.source_artifact_id, 42)
-        self.assertEqual(w.data.target_distribution, "Debian:bookworm")
+        self.assertEqual(w.data.target_distribution, "debian:bookworm")
         self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
 
@@ -83,7 +83,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "input": {
                     "source_artifact_id": source.pk,
                 },
-                "target_distribution": "Debian:bookworm",
+                "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64"],
             },
             created_by=user,
@@ -95,7 +95,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(w.architectures, {"all"})
         self.assertEqual(w.environments_manager, environments_manager)
         self.assertEqual(w.environment_type, "tarball")
-        self.assertEqual(w._get_environment("amd64"), tarball_item)
+        self.assertEqual(w._get_environment("amd64"), tarball_item.artifact)
         w.validate_input()
 
     def test_create_work_request(self):
@@ -113,7 +113,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "source_artifact_id": source.pk,
                 },
                 "backend": "schroot",
-                "target_distribution": "Debian:bookworm",
+                "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64"],
             },
             created_by=self.get_test_user(),
@@ -185,7 +185,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
         def create_orchestrator(
             source,
-            target_distribution="Debian:bookworm",
+            target_distribution="debian:bookworm",
             architectures=["amd64"],
             **kwargs
         ):
@@ -227,7 +227,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         orchestrator = create_orchestrator(source, architectures=["any-armhf"])
         with self.assertRaisesRegex(
             WorkflowValidationError,
-            "workflow and package architecture lists do not match",
+            "None of the workflow architectures are supported by this package",
         ):
             orchestrator.architectures
 

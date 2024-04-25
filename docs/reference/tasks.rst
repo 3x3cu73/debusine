@@ -76,7 +76,7 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``environment`` (required if ``backend`` is not ``schroot``): ID of an
   artifact of category ``debian:system-tarball`` or ``debian:system-image``,
   depending on the backend type. ``QEMU`` and ``INCUS_VM`` require a
-  ``debian:system-image`` artifacts, while the other backends require a
+  ``debian:system-image`` artifact, while the other backends require a
   ``debian:system-tarball``.
 * ``backend`` (optional, defaults to ``unshare``):
   If ``auto``, the task uses the default.

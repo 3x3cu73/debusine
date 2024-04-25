@@ -65,7 +65,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
             self.manager.lookup("foo:bar")
 
     def test_equal(self):
-        """Test __eq___."""
+        """Test __eq__."""
         collection = Collection.objects.create(
             name="TestDebianSuite",
             category="debian:suite",

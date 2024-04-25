@@ -11,8 +11,6 @@
 
 from typing import Any
 
-from django.test import TestCase
-
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -26,7 +24,7 @@ from debusine.server.collections import (
 from debusine.test import TestHelpersMixin
 
 
-class CollectionTestMixin(TestHelpersMixin, TestCase):
+class CollectionTestMixin(TestHelpersMixin):
     """Utility functions to create test collections."""
 
     def create_source_package(
@@ -139,7 +137,7 @@ class CollectionTestMixin(TestHelpersMixin, TestCase):
         )
 
     def create_debian_environments_collection(
-        self, name: str = "Debian"
+        self, name: str = "debian"
     ) -> Collection:
         """Create a debian:environments collection."""
         return Collection.objects.create(
