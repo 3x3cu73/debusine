@@ -222,18 +222,18 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             orchestrator.architectures
 
         source = self.create_source_package(
-            "hello", "1.0", dsc_fields={"Architecture": "kfreebsd-i386"}
+            "hello", "1.0", dsc_fields={"Architecture": "any-armhf"}
         )
-        orchestrator = create_orchestrator(source, architectures=["any-armhf"])
+        orchestrator = create_orchestrator(
+            source, architectures=["kfreebsd-i386"]
+        )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "None of the workflow architectures are supported by this package",
         ):
             orchestrator.architectures
 
-        orchestrator = create_orchestrator(
-            source, architectures=["any-armhf"], backend="qemu"
-        )
+        orchestrator = create_orchestrator(source, backend="qemu")
         self.assertEqual(orchestrator.environment_type, "image")
 
         with self.assertRaisesRegex(
@@ -245,7 +245,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         with self.assertRaisesRegex(
             WorkflowValidationError, "environment not found for"
         ):
-            orchestrator._get_environment("nonexistent")
+            orchestrator._get_environment("any")
 
         orchestrator = create_orchestrator(source, target_distribution="Ubuntu")
         with self.assertRaisesRegex(

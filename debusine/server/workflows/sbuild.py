@@ -11,6 +11,8 @@
 from functools import cached_property
 from typing import assert_never, cast
 
+from debian.debian_support import DpkgArchTable
+
 from debusine.artifacts import SourcePackage
 from debusine.db.models import Artifact, Collection, WorkRequest
 from debusine.server.collections import DebianEnvironmentsManager
@@ -56,12 +58,17 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         if not package_arches:
             raise WorkflowValidationError("package architecture list is empty")
 
-        # TODO: support architecture wildcards? (any, <os>-any, any-<cpu>)
-        # https://www.debian.org/doc/debian-policy/ch-customized-programs.html#architecture-wildcards
-
         # Intersect architectures with dsc_fields["Architecture"]
-        target_architectures = workflow_arches & package_arches
-        if not target_architectures:
+        architectures_to_build = set()
+        # Support architecture wildcards (any, <os>-any, any-<cpu>)
+        # https://www.debian.org/doc/debian-policy/ch-customized-programs.html#architecture-wildcards
+        arch_table = DpkgArchTable.load_arch_table()
+        for package_arch in package_arches:
+            for workflow_arch in workflow_arches:
+                if arch_table.matches_architecture(package_arch, workflow_arch):
+                    architectures_to_build.add(workflow_arch)
+
+        if not architectures_to_build:
             raise WorkflowValidationError(
                 "None of the workflow architectures are supported"
                 " by this package:"
@@ -69,7 +76,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 f" package: {', '.join(sorted(package_arches))}"
             )
 
-        return target_architectures
+        return architectures_to_build
 
     @cached_property
     def environments_manager(self) -> DebianEnvironmentsManager:
