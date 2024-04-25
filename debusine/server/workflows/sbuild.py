@@ -155,8 +155,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
-        existing = WorkRequest.objects.filter(parent=self.work_request)
-        existing_arches = {e.task_data["host_architecture"] for e in existing}
+        assert self.work_request is not None
+        children = self.work_request.children.all()
+        existing_arches = {e.task_data["host_architecture"] for e in children}
 
         # It is unlikely that there are workrequests already created that we do
         # not need anymore, and I cannot think of a scenario when that may

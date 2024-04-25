@@ -176,21 +176,31 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
     def test_source_package_error_handling(self):
         """Test source_package error handling."""
         template = self.create_sbuild_template()
-        invalid_artifact, _ = self.create_artifact(category="test")
-        user = self.get_test_user()
 
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={
-                "input": {
-                    "source_artifact_id": invalid_artifact.pk,
+        def create_orchestrator(
+            source,
+            target_distribution="Debian:bookworm",
+            architectures=["amd64"],
+            **kwargs
+        ):
+            user = self.get_test_user()
+            workflow = WorkRequest.objects.create_workflow(
+                template=template,
+                data={
+                    "input": {
+                        "source_artifact_id": source.pk,
+                    },
+                    "target_distribution": target_distribution,
+                    "architectures": architectures,
+                    **kwargs,
                 },
-                "target_distribution": "Debian:bookworm",
-                "architectures": ["amd64"],
-            },
-            created_by=user,
-        )
-        orchestrator = SbuildWorkflow(workflow)
+                created_by=user,
+            )
+            orchestrator = SbuildWorkflow(workflow)
+            return orchestrator
+
+        invalid_artifact, _ = self.create_artifact(category="test")
+        orchestrator = create_orchestrator(invalid_artifact)
         with self.assertRaisesRegex(
             ValueError, "source artifact is type 'test'"
         ):
@@ -199,18 +209,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": ""}
         )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={
-                "input": {
-                    "source_artifact_id": source.pk,
-                },
-                "target_distribution": "Debian:bookworm",
-                "architectures": ["amd64"],
-            },
-            created_by=user,
-        )
-        orchestrator = SbuildWorkflow(workflow)
+        orchestrator = create_orchestrator(source)
         with self.assertRaisesRegex(
             WorkflowValidationError, "package architecture list is empty"
         ):
@@ -219,40 +218,16 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "kfreebsd-i386"}
         )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={
-                "input": {
-                    "source_artifact_id": source.pk,
-                },
-                "target_distribution": "Debian:bookworm",
-                "architectures": ["any-armhf"],
-            },
-            created_by=user,
-        )
-        orchestrator = SbuildWorkflow(workflow)
+        orchestrator = create_orchestrator(source, architectures=["any-armhf"])
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "workflow and package architecture lists do not match",
         ):
             orchestrator.architectures
 
-        source = self.create_source_package(
-            "hello", "1.0", dsc_fields={"Architecture": "kfreebsd-i386"}
+        orchestrator = create_orchestrator(
+            source, architectures=["any-armhf"], backend="qemu"
         )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={
-                "input": {
-                    "source_artifact_id": source.pk,
-                },
-                "target_distribution": "Debian:bookworm",
-                "architectures": ["any-armhf"],
-                "backend": "qemu",
-            },
-            created_by=user,
-        )
-        orchestrator = SbuildWorkflow(workflow)
         self.assertEqual(orchestrator.environment_type, "image")
 
         with self.assertRaisesRegex(
@@ -266,18 +241,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         ):
             orchestrator._get_environment("nonexistent")
 
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={
-                "input": {
-                    "source_artifact_id": source.pk,
-                },
-                "target_distribution": "Ubuntu",
-                "architectures": ["amd64"],
-            },
-            created_by=user,
-        )
-        orchestrator = SbuildWorkflow(workflow)
+        orchestrator = create_orchestrator(source, target_distribution="Ubuntu")
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "target_distribution must be in vendor:codename format",
