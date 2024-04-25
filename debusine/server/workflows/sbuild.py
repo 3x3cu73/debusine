@@ -9,13 +9,13 @@
 """Sbuild Workflow."""
 
 from functools import cached_property
-from typing import assert_never, cast
+from typing import assert_never
 
 from debian.debian_support import DpkgArchTable
 
 from debusine.artifacts import SourcePackage
-from debusine.db.models import Artifact, Collection, WorkRequest
-from debusine.server.collections import DebianEnvironmentsManager
+from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     SbuildWorkflowData,
@@ -79,21 +79,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         return architectures_to_build
 
     @cached_property
-    def environments_manager(self) -> DebianEnvironmentsManager:
-        """Return the DebianEnvironmentsManager for the target_distribution."""
-        vendor, codename = self.data.target_distribution.split(":", 1)
-        try:
-            environments = Collection.objects.get(
-                category="debian:environments", name=vendor
-            )
-        except Collection.DoesNotExist:
-            raise WorkflowValidationError(
-                f"debian:environments collection not found"
-                f" for vendor {vendor!r}"
-            )
-        return cast(DebianEnvironmentsManager, environments.manager)
-
-    @cached_property
     def environment_type(self) -> str:
         """Return image or tarball based on backend."""
         assert self.data.backend != BackendType.SCHROOT
@@ -112,26 +97,29 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         vendor, codename = self.data.target_distribution.split(":", 1)
         envtype = self.environment_type
 
-        if architecture == "all":
-            lookup = f"{envtype}:{codename}:amd64"
-        else:
-            lookup = f"{envtype}:{codename}:{architecture}"
+        expanded_arch = "amd64" if architecture == "all" else architecture
+        lookup = f"{vendor}/{envtype}:{codename}:{expanded_arch}"
 
-        env = self.environments_manager.lookup(lookup)
-        if env is None:
+        # set in BaseInternalTask.__init__() along with work_request
+        assert self.workspace is not None
+        try:
+            env = lookup_single(
+                lookup,
+                self.workspace,
+                default_category="debian:environments",
+                expect_type=CollectionItem.Types.ARTIFACT,
+            ).artifact
+        except LookupError:
             raise WorkflowValidationError(
                 "environment not found for"
                 f" {self.data.target_distribution!r} {architecture!r}"
                 f" ({lookup!r})"
             )
-        # DebianEnvironmentsManager.do_lookup only returns ARTIFACT children
-        assert env.child_type == env.Types.ARTIFACT
-        assert env.artifact is not None
         # DebianEnvironmentsManager name artifacts based on their category,
         # not mismatch possible when looking for 'envtype'
-        assert env.artifact.category == f"debian:system-{envtype}"
+        assert env.category == f"debian:system-{envtype}"
 
-        return env.artifact
+        return env
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""

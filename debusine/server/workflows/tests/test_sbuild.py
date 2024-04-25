@@ -93,7 +93,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         w = SbuildWorkflow(wr)
         self.assertEqual(w.source_package, source)
         self.assertEqual(w.architectures, {"all"})
-        self.assertEqual(w.environments_manager, environments_manager)
         self.assertEqual(w.environment_type, "tarball")
         self.assertEqual(w._get_environment("amd64"), tarball_item.artifact)
         w.validate_input()
@@ -235,11 +234,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
         orchestrator = create_orchestrator(source, backend="qemu")
         self.assertEqual(orchestrator.environment_type, "image")
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError, "debian:environments collection not found"
-        ):
-            orchestrator.environments_manager
 
         self.create_debian_environments_collection()
         with self.assertRaisesRegex(
