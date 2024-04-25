@@ -472,13 +472,6 @@ Currently unsupported ``PackageBuild`` task keys:
 * ``build_options``
 * ``build_path``
 
-Specific options:
-
-* ``sbuild_options``: command-line options to pass to
-  ``sbuild``. Note: this is a temporary feature; to avoid arbitrary
-  command execution on the worker, we will prevent that in the long
-  term.
-
 Output artifacts and relationships:
 
 a. ``debian:package-build-log``: sbuild output

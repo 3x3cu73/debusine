@@ -48,9 +48,6 @@ class SbuildTaskTests(
             "any",
             "all",
         ],
-        "sbuild_options": [
-            "--post-build-commands=/usr/local/bin/post-process %SBUILD_CHANGES",
-        ],
         "backend": "schroot",
     }
 
@@ -141,10 +138,9 @@ class SbuildTaskTests(
 
     def test_configure_sets_default_values(self):
         """Optional task data have good default values."""
-        self.configure_task(remove=["build_components", "sbuild_options"])
+        self.configure_task(remove=["build_components"])
 
         self.assertEqual(self.task.data.build_components, ["any"])
-        self.assertEqual(self.task.data.sbuild_options, [])
 
     def test_configure_fails_with_bad_build_components(self):
         """Configure fails with invalid build components."""
@@ -440,15 +436,6 @@ class SbuildTaskTests(
                     else:
                         self.assertNotIn(value[0], cmdline)
                         self.assertIn(value[1], cmdline)
-
-    def test_cmdline_contains_sbuild_options(self):
-        """Ensure sbuild_options are passed just before source package url."""
-        self.configure_task(override={"sbuild_options": ["--foobar"]})
-        self.patch_executor()
-
-        cmdline = self.task._cmdline()
-
-        self.assertEqual("--foobar", cmdline[-2])
 
     def test_cmdline_contains_chmod_schroot_build_args(self):
         """Ensure cmdline has the arguments for schroot backend."""
@@ -1550,10 +1537,6 @@ class SbuildTaskTests(
             "distribution": "bullseye",
             "host_architecture": host_architecture,
             "build_components": build_components,
-            "sbuild_options": [
-                "--post-build-commands="
-                "/usr/local/bin/post-process %SBUILD_CHANGES"
-            ],
             "backend": "schroot",
         }
 

@@ -1659,8 +1659,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
                 "comment": "yaml.safe_load raises ScannerError",
             },
             {
-                "task_data": "input:\n  source_url: https://example.com\n"
-                " sbuild_options:\n - --post=some_command\n",
+                "task_data": "input:\n  source_url: https://example.com\n" " )",
                 "comment": "yaml.safe_load raises ParserError",
             },
         ]

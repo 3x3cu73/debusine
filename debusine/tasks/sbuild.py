@@ -263,7 +263,6 @@ class Sbuild(
         for package in self._extra_packages:
             cmd.append(f"--extra-package={package}")
 
-        cmd.extend(self.data.sbuild_options)
         cmd.append(str(self._dsc_file))
 
         return cmd

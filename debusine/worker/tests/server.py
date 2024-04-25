@@ -174,10 +174,6 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                     "any",
                     "all",
                 ],
-                "sbuild_options": [
-                    "--post-build-commands=/usr/local/bin/"
-                    "post-process %SBUILD_CHANGES",
-                ],
             }
 
             next_work_request = WorkRequestResponse(

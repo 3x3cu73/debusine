@@ -658,7 +658,6 @@ class SbuildData(BaseTaskDataWithExecutor):
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
-    sbuild_options: list[str] = pydantic.Field(default_factory=list)
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
