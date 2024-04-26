@@ -58,7 +58,10 @@ from debusine.server.collections import (
     DebianSuiteManager,
 )
 from debusine.server.workflows import Workflow
-from debusine.server.workflows.models import BaseWorkflowData, TaskWorkflowData
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    WorkRequestWorkflowData,
+)
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     EventReactions,
@@ -741,7 +744,8 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 0)
         self.assertEqual(
-            wr.workflow_data, TaskWorkflowData(step="test", display_name="test")
+            wr.workflow_data,
+            WorkRequestWorkflowData(step="test", display_name="test"),
         )
         wr.full_clean()
 
@@ -777,7 +781,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.priority_base, 30)
         self.assertEqual(
             wr.workflow_data,
-            TaskWorkflowData(step="test1", display_name="Test One"),
+            WorkRequestWorkflowData(step="test1", display_name="Test One"),
         )
         wr.full_clean()
 
@@ -1168,21 +1172,24 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             {"display_name": "Test", "step": "test"},
         )
         self.assertEqual(
-            wr.workflow_data, TaskWorkflowData(display_name="Test", step="test")
+            wr.workflow_data,
+            WorkRequestWorkflowData(display_name="Test", step="test"),
         )
 
         wr.workflow_data = None
         self.assertEqual(wr.workflow_data_json, {})
         self.assertIsNone(wr.workflow_data)
 
-        wr.workflow_data = TaskWorkflowData(display_name="Test1", step="test1")
+        wr.workflow_data = WorkRequestWorkflowData(
+            display_name="Test1", step="test1"
+        )
         self.assertEqual(
             wr.workflow_data_json,
             {"display_name": "Test1", "step": "test1"},
         )
         self.assertEqual(
             wr.workflow_data,
-            TaskWorkflowData(display_name="Test1", step="test1"),
+            WorkRequestWorkflowData(display_name="Test1", step="test1"),
         )
 
     def test_is_part_of_workflow_standalone(self) -> None:
@@ -1512,9 +1519,19 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(rdep.status, WorkRequest.Statuses.ABORTED)
 
     def test_dependencies_success_only_dep(self):
-        """Success result with nothing else to do gets rdep pending."""
+        """Success result, with nothing else to do, gets rdep pending."""
         rdep = self.create_rdep()
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
+    def test_dependencies_allow_failure(self):
+        """Failure result, with allow_failure, gets rdep pending."""
+        rdep = self.create_rdep()
+        self.work_request.workflow_data = WorkRequestWorkflowData(
+            allow_failure=True, display_name="test", step="test"
+        )
+        self.work_request.mark_completed(WorkRequest.Results.FAILURE)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 

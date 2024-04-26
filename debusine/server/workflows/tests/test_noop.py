@@ -10,7 +10,7 @@
 """Unit tests for the NoopWorkflow class."""
 from django.test import TestCase
 
-from debusine.db.models import WorkRequest
+from debusine.db.models import WorkRequest, default_workspace
 from debusine.server.workflows import (
     NoopWorkflow,
 )
@@ -22,6 +22,6 @@ class NoopWorkflowTests(TestCase):
 
     def test_create(self):
         """Test instantiating a NoopWorkflow."""
-        wr = WorkRequest(task_data={})
+        wr = WorkRequest(task_data={}, workspace=default_workspace())
         wf = NoopWorkflow(wr)
         self.assertEqual(wf.data, BaseWorkflowData())

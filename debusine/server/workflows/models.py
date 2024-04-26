@@ -7,14 +7,14 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Models used by debusine workflows."""
+"""Pydantic models used by debusine workflows."""
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.tasks.models import BaseTaskData
+from debusine.tasks.models import BackendType, BaseTaskData, SbuildInput
 
 
 class BaseWorkflowData(BaseTaskData):
@@ -26,7 +26,7 @@ class BaseWorkflowData(BaseTaskData):
     """
 
 
-class TaskWorkflowData(pydantic.BaseModel):
+class WorkRequestWorkflowData(pydantic.BaseModel):
     """Data structure for WorkRequest.workflow_data."""
 
     class Config:
@@ -46,3 +46,16 @@ class TaskWorkflowData(pydantic.BaseModel):
     #: inside a single workflow. It allows the orchestrator to encode the plan
     #: about what it is supposed to do at this point in the workflow.
     step: str = pydantic.Field(allow_mutation=False)
+
+
+class SbuildWorkflowData(BaseWorkflowData):
+    """Sbuild workflow data."""
+
+    input: SbuildInput
+    target_distribution: str
+    # If AUTO is used, default to BackendType.UNSHARE
+    backend: BackendType = BackendType.AUTO
+    architectures: list[str] = pydantic.Field(
+        min_items=1,
+        unique_items=True,
+    )

@@ -76,6 +76,12 @@ class CollectionManagerInterface(ABC):
         super().__init_subclass__(**kwargs)
         cls.MANAGERS[cls.COLLECTION_CATEGORY] = cls
 
+    def __eq__(self, other: Any) -> bool:
+        """Two managers are equal if they manage the same collection."""
+        if not isinstance(other, self.__class__):
+            return False
+        return self.collection == other.collection
+
     @classmethod
     def get_manager_for(
         cls, collection: Collection

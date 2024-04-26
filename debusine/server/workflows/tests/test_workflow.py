@@ -12,7 +12,7 @@ import abc
 
 from django.test import TestCase
 
-from debusine.db.models import WorkRequest
+from debusine.db.models import WorkRequest, default_workspace
 from debusine.server.workflows import (
     Workflow,
 )
@@ -33,11 +33,13 @@ class WorkflowTests(TestCase):
             class ExampleWorkflow(Workflow[BaseWorkflowData]):
                 """Concrete workflow instance to use for tests."""
 
-            wr = WorkRequest(task_data={})
+            wr = WorkRequest(task_data={}, workspace=default_workspace())
             wf = ExampleWorkflow(wr)
             self.assertEqual(wf.data, BaseWorkflowData())
-            self.assertEqual(wf.work_request, wr.id)
-            self.assertEqual(wf.work_request_instance, wr)
+            self.assertEqual(wf.work_request, wr)
+            self.assertEqual(wf.workspace, default_workspace())
+            self.assertEqual(wf.work_request_id, wr.id)
+            self.assertEqual(wf.workspace_name, wr.workspace.name)
 
     def test_registration(self):
         """Test class subclass registry."""

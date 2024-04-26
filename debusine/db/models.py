@@ -51,7 +51,6 @@ from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
 )
-from debusine.server.workflows.models import TaskWorkflowData
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
@@ -68,6 +67,7 @@ if TYPE_CHECKING:
 
     from debusine.server.collections import CollectionManagerInterface
     from debusine.server.file_backend.local import LocalFileBackend
+    from debusine.server.workflows.models import WorkRequestWorkflowData
 else:
     TypedModelMeta = object
 
@@ -394,7 +394,7 @@ class WorkflowTemplate(models.Model):
         :raise ValidationError: for invalid data.
         """
         # Import here to prevent circular imports
-        from debusine.server.workflows import Workflow
+        from debusine.server.workflows import Workflow, WorkflowValidationError
 
         if not isinstance(self.task_data, dict):
             raise ValidationError(
@@ -405,7 +405,12 @@ class WorkflowTemplate(models.Model):
         workflow_cls = Workflow.from_name(self.task_name)
         try:
             workflow_cls.validate_template_data(self.task_data)
-        except Exception as exc:
+        except (
+            KeyError,
+            ValueError,
+            RuntimeError,
+            WorkflowValidationError,
+        ) as exc:
             raise ValidationError({"task_data": str(exc)})
 
 
@@ -438,6 +443,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         :param step: string set by the workflow to identify this callback
         """
+        # Import here to prevent circular imports
+        from debusine.server.workflows.models import WorkRequestWorkflowData
+
         return self.create(
             workspace=parent.workspace,
             parent=parent,
@@ -447,7 +455,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name="workflow",
             task_data={},
             priority_base=parent.priority_effective,
-            workflow_data_json=TaskWorkflowData(
+            workflow_data_json=WorkRequestWorkflowData(
                 step=step, display_name=display_name or step
             ).dict(exclude_unset=True),
         )
@@ -463,7 +471,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
-        from debusine.server.workflows import Workflow
+        from debusine.server.workflows import Workflow, WorkflowValidationError
 
         # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
@@ -502,9 +510,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
             # Populate the workflow with initial work requests
             orchestrator.populate()
-        except Exception:
-            # TODO: Can we have a better except than something which catches
-            #       also things like SyntaxError?
+        except (
+            KeyError,
+            ValueError,
+            RuntimeError,
+            WorkflowValidationError,
+            TaskConfigError,
+        ):
             # TODO: How can we store the error so that the user can see it?
             logger.exception("Cannot start a workflow")
             work_request.status = WorkRequest.Statuses.RUNNING
@@ -634,7 +646,7 @@ class WorkRequest(models.Model):
 
     objects = WorkRequestManager()
 
-    Statuses = _WorkRequestStatuses
+    Statuses: TypeAlias = _WorkRequestStatuses
 
     class Results(models.TextChoices):
         NONE = "", ""
@@ -754,15 +766,18 @@ class WorkRequest(models.Model):
         return str(self.id)
 
     @property
-    def workflow_data(self) -> TaskWorkflowData | None:
+    def workflow_data(self) -> Optional["WorkRequestWorkflowData"]:
         """Access workflow_data_json as a python structure."""
+        # Import here to avoid a circular dependency
+        from debusine.server.workflows.models import WorkRequestWorkflowData
+
         if self.workflow_data_json:
-            return TaskWorkflowData(**self.workflow_data_json)
+            return WorkRequestWorkflowData(**self.workflow_data_json)
         else:
             return None
 
     @workflow_data.setter
-    def workflow_data(self, value: TaskWorkflowData | None) -> None:
+    def workflow_data(self, value: Optional["WorkRequestWorkflowData"]) -> None:
         """Set workflow_data_json from a python structure."""
         if value is None:
             self.workflow_data_json = {}
@@ -780,6 +795,26 @@ class WorkRequest(models.Model):
     def event_reactions(self, value: EventReactions) -> None:
         """Set event_reactions_json from a pydantic structure."""
         self.event_reactions_json = value.dict()
+
+    def create_child(
+        self,
+        task_name: str,
+        status: Statuses = Statuses.BLOCKED,
+        task_type: TaskTypes = TaskTypes.WORKER,
+        task_data: dict[str, Any] | None = None,
+        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+    ) -> "WorkRequest":
+        """Create a child WorkRequest."""
+        return WorkRequest.objects.create(
+            workspace=self.workspace,
+            parent=self,
+            created_by=self.created_by,
+            status=status,
+            task_type=task_type,
+            task_name=task_name,
+            task_data=task_data or {},
+            workflow_data_json=workflow_data.dict() if workflow_data else {},
+        )
 
     def clean(self):
         """
@@ -1037,14 +1072,18 @@ class WorkRequest(models.Model):
         # Shortcuts to keep line length sane
         r = WorkRequest.Results
         s = WorkRequest.Statuses
-        if self.result == r.SUCCESS:
+        allow_failure = self.workflow_data and self.workflow_data.allow_failure
+
+        if self.result == r.SUCCESS or allow_failure:
+            # lookup work requests that depend on the completed work
+            # request and unblock them if no other work request is
+            # blocking them
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
                 if rdep.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
                     other_deps = rdep.dependencies.filter(~Q(id=self.id))
                     if other_deps.filter(~Q(status=s.COMPLETED)).count() == 0:
                         rdep.mark_pending()
-        else:  # failures
-            # TODO: check future self.workflow.allow_failure
+        else:  # failure and !allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
                 rdep.mark_aborted()
 

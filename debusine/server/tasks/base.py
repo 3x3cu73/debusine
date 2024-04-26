@@ -10,7 +10,7 @@
 """Base support for tasks that run on internal workers."""
 
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.db.models import (
@@ -26,7 +26,7 @@ from debusine.tasks.models import BaseTaskData, TaskTypes
 TD = TypeVar("TD", bound=BaseTaskData)
 
 
-class BaseInternalTask(BaseTask[TD], Generic[TD]):
+class BaseInternalTask(BaseTask[TD]):
     """Base class for tasks that run on internal workers."""
 
     TASK_TYPE = TaskTypes.SERVER

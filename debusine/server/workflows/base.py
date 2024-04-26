@@ -15,8 +15,8 @@ here.
 import abc
 from typing import Any, TYPE_CHECKING, TypeVar, cast
 
+from debusine.server.tasks.base import BaseInternalTask
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
 
 if TYPE_CHECKING:
@@ -26,7 +26,11 @@ if TYPE_CHECKING:
 Model = TypeVar("Model", bound=BaseWorkflowData)
 
 
-class Workflow(abc.ABC, BaseTask[Model]):
+class WorkflowValidationError(Exception):
+    """Raised if a workflow fails to validate its inputs."""
+
+
+class Workflow(abc.ABC, BaseInternalTask[Model]):
     """
     Base class for workflow orchestrators.
 
@@ -38,8 +42,7 @@ class Workflow(abc.ABC, BaseTask[Model]):
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
         super().__init__(task_data=work_request.task_data)
-        self.work_request = work_request.id
-        self.work_request_instance = work_request
+        self.set_work_request(work_request)
 
     @classmethod
     def from_name(cls, name: str) -> type['Workflow[Any]']:
