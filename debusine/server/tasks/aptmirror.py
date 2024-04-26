@@ -371,11 +371,21 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
                 for binary in Packages.iter_paragraphs(f):
                     name = "{Package}_{Version}_{Architecture}".format(**binary)
                     if name in indexes:
-                        raise InconsistentMirrorError(
-                            f"{name} found in multiple components: "
-                            f"{indexes[name][1]} and {paragraph['Component']}"
-                        )
-                    indexes.setdefault(name, (binary, paragraph["Component"]))
+                        if indexes[name][0] != binary:
+                            raise InconsistentMirrorError(
+                                f"{name} mismatch.  Conflicting Packages "
+                                f"entries:\n\n"
+                                + indexes[name][0].dump()
+                                + "\n"
+                                + binary.dump()
+                            )
+                        elif indexes[name][1] != paragraph["Component"]:
+                            raise InconsistentMirrorError(
+                                f"{name} found in multiple components: "
+                                f"{indexes[name][1]} and "
+                                f"{paragraph['Component']}"
+                            )
+                    indexes[name] = (binary, paragraph["Component"])
 
         # Binary packages from the local collection
         items: dict[str, tuple[Artifact, dict[str, str]]] = {}

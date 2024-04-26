@@ -782,6 +782,39 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
+    def test_plan_binaries_multiple_same_component(self) -> None:
+        """
+        `plan_binaries` accepts multiple copies of arch-all binaries.
+
+        `Architecture: all` binaries normally appear in `Packages` files for
+        multiple architectures in the same component.
+        """
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm")
+
+        paths_and_components = [
+            (temp_path / "main_Packages_amd64", "main"),
+            (temp_path / "main_Packages_s390x", "main"),
+        ]
+        package_entry = self.write_sample_binary_package(
+            temp_path, "pkg1", "1.0", "all"
+        )
+        for path, _ in paths_and_components:
+            with open(path, "w") as packages:
+                packages.write(package_entry.dump() + "\n")
+
+        with self.patch_run_indextargets(paths_and_components) as mock_run:
+            plan = task.plan_binaries(temp_path)
+
+        self.assert_ran_indextargets(mock_run, temp_path, "Packages")
+        self.assertEqual(len(plan.add), 1)
+        self.assertEqual(plan.add[0].name, "pkg1_1.0_all")
+        self.assertEqual(plan.add[0].package["Package"], "pkg1")
+        self.assertEqual(plan.add[0].component, "main")
+        self.assertEqual(plan.replace, [])
+        self.assertEqual(plan.remove, [])
+
     def test_plan_binaries_replace(self) -> None:
         """`plan_binaries` plans to replace binaries in the collection."""
         temp_path = self.create_temporary_directory()
@@ -890,8 +923,40 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, binary_package_artifacts)
 
-    def test_plan_binaries_inconsistent(self) -> None:
-        """`plan_binaries` fails with the same source in multiple components."""
+    def test_plan_binaries_inconsistent_different_binaries(self) -> None:
+        """`plan_binaries` fails with conflicting binaries."""
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm")
+
+        paths_and_components = [
+            (temp_path / "main_Packages_amd64", "main"),
+            (temp_path / "main_Packages_s390x", "contrib"),
+        ]
+        amd64_entry = self.write_sample_binary_package(
+            temp_path, "pkg1", "1.0", "all"
+        )
+        s390x_entry = self.write_sample_binary_package(
+            temp_path, "pkg1", "1.0", "all", srcpkg_version="1:1.0"
+        )
+        with open(paths_and_components[0][0], "w") as packages:
+            packages.write(amd64_entry.dump() + "\n")
+        with open(paths_and_components[1][0], "w") as packages:
+            packages.write(s390x_entry.dump() + "\n")
+
+        with self.patch_run_indextargets(paths_and_components):
+            self.assertRaisesRegex(
+                InconsistentMirrorError,
+                r"pkg1_1\.0_all mismatch.  Conflicting Packages entries:\n\n"
+                + re.escape(amd64_entry.dump())
+                + r"\n"
+                + re.escape(s390x_entry.dump()),
+                task.plan_binaries,
+                temp_path,
+            )
+
+    def test_plan_binaries_inconsistent_different_component(self) -> None:
+        """`plan_binaries` fails with the same binary in multiple components."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
