@@ -832,8 +832,8 @@ class RunCommandTaskTests(
         self.task.work_request_id = 1
         self.task.debusine = mock.create_autospec(spec=Debusine)
         self.task.debusine.lookup_multiple.return_value = (
-            LookupMultipleResponse(
-                __root__=[
+            LookupMultipleResponse.parse_obj(
+                [
                     LookupSingleResponse(
                         result_type=CollectionItemType.ARTIFACT,
                         artifact=artifact_id,

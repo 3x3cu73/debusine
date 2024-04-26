@@ -41,15 +41,15 @@ class CollectionItemLookupTests(TestCase):
         self.assertEqual(
             lookup.dict(),
             {
-                "__root__": [
+                "__root__": (
                     {
                         "collection": "debian@debian:archive",
                         "child_type": "artifact",
                         "category": None,
                         "name_matcher": None,
                         "data_matchers": {},
-                    }
-                ]
+                    },
+                )
             },
         )
 
@@ -209,7 +209,7 @@ class CollectionItemLookupTests(TestCase):
         self.assertEqual(
             lookup.dict(),
             {
-                "__root__": [
+                "__root__": (
                     {
                         "collection": "debian@debian:archive",
                         "child_type": "artifact",
@@ -226,7 +226,7 @@ class CollectionItemLookupTests(TestCase):
                     },
                     "123@artifacts",
                     124,
-                ]
+                )
             },
         )
 

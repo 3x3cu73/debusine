@@ -233,19 +233,23 @@ class CollectionItemLookupDict(BaseTaskDataModel):
 class CollectionItemLookupMultiple(BaseTaskDataModel):
     """Lookups resulting in multiple collection items."""
 
-    # CollectionItemLookupMultiple parses a list instead of an object/dict
-    __root__: list[CollectionItemLookupSingle | CollectionItemLookupDict]
+    class Config(BaseTaskDataModel.Config):
+        frozen = True
+
+    # CollectionItemLookupMultiple parses a list instead of an object/dict;
+    # we turn this into a tuple so that lookups are hashable
+    __root__: tuple[CollectionItemLookupSingle | CollectionItemLookupDict, ...]
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
     # makes flake8 complain about an unused argument
     @pydantic.validator("__root__", pre=True, allow_reuse=True)
-    def normalize(cls, values: Any) -> list[Any]:  # noqa: U100
+    def normalize(cls, values: Any) -> tuple[Any, ...]:  # noqa: U100
         """Normalize into a list of multiple matchers."""
         if isinstance(values, dict):
-            return [values]
-        elif isinstance(values, list):
-            return values
+            return (values,)
+        elif isinstance(values, (tuple, list)):
+            return tuple(values)
         else:
             raise ValueError(
                 "Lookup of multiple collection items must be a dictionary or "
@@ -335,7 +339,7 @@ class NoopData(BaseTaskData):
 
 def empty_lookup_multiple() -> CollectionItemLookupMultiple:
     """Return an empty :py:class:`CollectionItemLookupMultiple`."""
-    return CollectionItemLookupMultiple.parse_obj([])
+    return CollectionItemLookupMultiple.parse_obj(())
 
 
 class AutopkgtestInput(BaseTaskDataModel):
