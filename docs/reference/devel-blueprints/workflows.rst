@@ -96,6 +96,8 @@ as WorkRequests of type ``workflow``.
 From a user interface perspective, sub-workflows are typically hidden as a
 single step in the visual representation of the parent's workflow.
 
+.. _workflow-group:
+
 Group of work requests
 ----------------------
 
