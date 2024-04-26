@@ -232,6 +232,15 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         ):
             orchestrator.architectures
 
+        # wildcards support
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "any-amd64"}
+        )
+        orchestrator = create_orchestrator(
+            source, architectures=["i386", "hurd-amd64"]
+        )
+        self.assertEqual(orchestrator.architectures, {"hurd-amd64"})
+
         # wildcards are for packages, not workflows
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "amd64"}
