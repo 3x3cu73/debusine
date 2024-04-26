@@ -29,7 +29,7 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
     """Test the Blhc Task class."""
 
     SAMPLE_TASK_DATA = {
-        "input": {"artifact_id": 421},
+        "input": {"artifact": 421},
     }
 
     def setUp(self):  # noqa: D102
@@ -76,13 +76,13 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
             self.configure_task(
                 task_data={
                     "input": {
-                        "artifact_id": 5,
+                        "artifact": 5,
                         "some_additional_property": 87,
                     }
                 }
             )
 
-    def test_configure_for_execution_from_artifact_id_error_no_build_logs(self):
+    def test_configure_for_execution_from_artifact_error_no_build_logs(self):
         """configure_for_execution() no .build files: return False."""
         self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
@@ -181,7 +181,7 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
     def test_execute(self):
         """Test full (mocked) execution."""
         # Full execution
-        self.configure_task(override={"input": {'artifact_id': 1}})
+        self.configure_task(override={"input": {'artifact': 1}})
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
         download_directory = self.create_temporary_directory()

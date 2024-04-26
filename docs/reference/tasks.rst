@@ -536,9 +536,9 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data
 
-  * ``artifact_id`` (required): a ``debian:package-build-log`` artifact ID
-    corresponding to the build log to be checked. The file should have a
-    ``.build`` suffix.
+  * ``artifact`` (:ref:`lookup-single`, required): a
+    ``debian:package-build-log`` artifact corresponding to the build log to
+    be checked. The file should have a ``.build`` suffix.
 
 * ``extra_flags`` (optional): a list of flags to be passed to the blhc
   command, such as ``--bindnow`` or ``--pie``. If an unsupported flag is

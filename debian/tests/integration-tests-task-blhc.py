@@ -61,7 +61,7 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
         task_data = textwrap.dedent(
             f'''\
             input:
-              artifact_id: {artifact_id}
+              artifact: {artifact_id}
             environment: {environment_id}
             backend: unshare
             '''

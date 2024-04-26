@@ -7,12 +7,36 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
+import copy
+from collections.abc import Sequence
 from functools import partial
 from typing import Any
 
 from django.db import migrations, transaction
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
+from django.db.models import F, Q
+
+
+def _dict_has_path(d: dict[str, Any], path: Sequence[str]) -> bool:
+    """Does `d[path[0]][path[1]][...]` exist?"""
+    for key in path[:-1]:
+        d = d.get(key, {})
+    return path[-1] in d
+
+
+def _dict_pop_path(d: dict[str, Any], path: Sequence[str]) -> Any:
+    """Pop and return `d[path[0]][path[1]][...]`."""
+    for key in path[:-1]:
+        d = d[key]
+    return d.pop(path[-1])
+
+
+def _dict_set_path(d: dict[str, Any], path: Sequence[str], value: Any) -> None:
+    """Set `d[path[0]][path[1]][...]` to `value`."""
+    for key in path[:-1]:
+        d = d.setdefault(key, {})
+    d[path[-1]] = value
 
 
 def make_data_field_renamer(
@@ -37,21 +61,32 @@ def make_data_field_renamer(
         schema_editor: BaseDatabaseSchemaEditor,
     ) -> None:
         Model = apps.get_model("db", model_name)
-        filters = filters.copy()
-        filters[f"{data_field}__has_any_keys"] = [key for key, _ in renames]
+        rename_paths = [
+            (old_name.split("__"), new_name.split("__"))
+            for old_name, new_name in renames
+        ]
+        path_filter = Q()
+        for old_name, _ in renames:
+            path_filter |= Q(
+                **{f"{data_field}__has_key": F(f"{data_field}__{old_name}")}
+            )
         while True:
             with transaction.atomic():
-                models = Model.objects.select_for_update().filter(**filters)[
-                    :1000
-                ]
+                models = Model.objects.select_for_update().filter(
+                    path_filter, **filters
+                )[:1000]
                 if not models:
                     break
                 for model in models:
-                    data = getattr(model, data_field).copy()
-                    for old_name, new_name in renames:
-                        if old_name in data:
-                            assert new_name not in data
-                            data[new_name] = data.pop(old_name)
+                    data = copy.deepcopy(getattr(model, data_field))
+                    for old_path, new_path in rename_paths:
+                        try:
+                            old_value = _dict_pop_path(data, old_path)
+                        except KeyError:
+                            pass
+                        else:
+                            assert not _dict_has_path(data, new_path)
+                            _dict_set_path(data, new_path, old_value)
                     setattr(model, data_field, data)
                     model.save()
 
