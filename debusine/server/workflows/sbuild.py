@@ -65,7 +65,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         arch_table = DpkgArchTable.load_arch_table()
         for package_arch in package_arches:
             for workflow_arch in workflow_arches:
-                if arch_table.matches_architecture(package_arch, workflow_arch):
+                if arch_table.matches_architecture(workflow_arch, package_arch):
                     architectures_to_build.add(workflow_arch)
 
         if not architectures_to_build:
@@ -97,7 +97,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         vendor, codename = self.data.target_distribution.split(":", 1)
         envtype = self.environment_type
 
+        # TODO (#358): un-hardcode "amd64" default,
+        # possibly support XS-Build-Indep-Architecture
         expanded_arch = "amd64" if architecture == "all" else architecture
+
         lookup = f"{vendor}/{envtype}:{codename}:{expanded_arch}"
 
         # set in BaseInternalTask.__init__() along with work_request

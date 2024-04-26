@@ -232,6 +232,17 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         ):
             orchestrator.architectures
 
+        # wildcards are for packages, not workflows
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+        )
+        orchestrator = create_orchestrator(source, architectures=["any"])
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            "None of the workflow architectures are supported by this package",
+        ):
+            orchestrator.architectures
+
         orchestrator = create_orchestrator(source, backend="qemu")
         self.assertEqual(orchestrator.environment_type, "image")
 
