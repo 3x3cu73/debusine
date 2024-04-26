@@ -71,8 +71,7 @@ class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        artifact_id = self.data.input.artifact_id
-        self.fetch_artifact(artifact_id, destination)
+        self.fetch_artifact(self.data.input.artifact, destination)
 
         return True
 

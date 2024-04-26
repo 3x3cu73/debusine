@@ -10,6 +10,7 @@
 """Unit tests for the migrations."""
 
 import hashlib
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -175,25 +176,19 @@ class MigrationTests(TestCase):
             old_artifacts,
         )
 
-    def test_autopkgtest_work_request_architecture_rename(self):
-        """Work requests for autopkgtest rename their architecture field."""
-        migrate_from = [("db", "0018_workrequest_worker_blank")]
-        migrate_to = [("db", "0019_autopkgtest_task_data")]
-
-        old_work_requests = [
-            ("foo", {"architecture": "amd64"}),
-            ("autopkgtest", {"architecture": "amd64"}),
-        ]
-        new_work_requests = [
-            ("foo", {"architecture": "amd64"}),
-            ("autopkgtest", {"host_architecture": "amd64"}),
-        ]
-
+    def assert_work_request_task_data_renamed(
+        self,
+        migrate_from: str,
+        migrate_to: str,
+        old_work_requests: list[tuple[str, dict[str, Any]]],
+        new_work_requests: list[tuple[str, dict[str, Any]]],
+    ) -> None:
+        """Assert that migrations rename task data in work requests."""
         user = get_user_model().objects.create(username="testuser")
 
         executor = MigrationExecutor(connection)
-        executor.migrate(migrate_from)
-        old_apps = executor.loader.project_state(migrate_from).apps
+        executor.migrate([("db", migrate_from)])
+        old_apps = executor.loader.project_state([("db", migrate_from)]).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
             name=DEFAULT_WORKSPACE_NAME
         )
@@ -206,8 +201,8 @@ class MigrationTests(TestCase):
             )
 
         executor.loader.build_graph()
-        executor.migrate(migrate_to)
-        new_apps = executor.loader.project_state(migrate_to).apps
+        executor.migrate([("db", migrate_to)])
+        new_apps = executor.loader.project_state([("db", migrate_to)]).apps
 
         self.assertCountEqual(
             [
@@ -220,7 +215,7 @@ class MigrationTests(TestCase):
         )
 
         executor.loader.build_graph()
-        executor.migrate(migrate_from)
+        executor.migrate([("db", migrate_from)])
 
         self.assertCountEqual(
             [
@@ -230,6 +225,21 @@ class MigrationTests(TestCase):
                 ).objects.all()
             ],
             old_work_requests,
+        )
+
+    def test_autopkgtest_work_request_architecture_rename(self):
+        """Work requests for autopkgtest rename their architecture field."""
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0018_workrequest_worker_blank",
+            migrate_to="0019_autopkgtest_task_data",
+            old_work_requests=[
+                ("foo", {"architecture": "amd64"}),
+                ("autopkgtest", {"architecture": "amd64"}),
+            ],
+            new_work_requests=[
+                ("foo", {"architecture": "amd64"}),
+                ("autopkgtest", {"host_architecture": "amd64"}),
+            ],
         )
 
     def test_hash_added(self):
@@ -290,62 +300,20 @@ class MigrationTests(TestCase):
 
     def test_autopkgtest_work_request_environment_rename(self):
         """Work requests for autopkgtest rename their environment field."""
-        migrate_from = [("db", "0034_workrequest_pydantic")]
-        migrate_to = [("db", "0035_autopkgtest_extra_environment")]
-
-        old_work_requests = [
-            ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
-            ("autopkgtest", {"environment": {"FOO": "foo", "BAR": "bar"}}),
-        ]
-        new_work_requests = [
-            ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
-            (
-                "autopkgtest",
-                {"extra_environment": {"FOO": "foo", "BAR": "bar"}},
-            ),
-        ]
-
-        user = get_user_model().objects.create(username="testuser")
-
-        executor = MigrationExecutor(connection)
-        executor.migrate(migrate_from)
-        old_apps = executor.loader.project_state(migrate_from).apps
-        workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
-        )
-        for task_name, task_data in old_work_requests:
-            old_apps.get_model("db", "WorkRequest").objects.create(
-                created_by_id=user.id,
-                task_name=task_name,
-                workspace=workspace,
-                task_data=task_data,
-            )
-
-        executor.loader.build_graph()
-        executor.migrate(migrate_to)
-        new_apps = executor.loader.project_state(migrate_to).apps
-
-        self.assertCountEqual(
-            [
-                (request.task_name, request.task_data)
-                for request in new_apps.get_model(
-                    "db", "WorkRequest"
-                ).objects.all()
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0034_workrequest_pydantic",
+            migrate_to="0035_autopkgtest_extra_environment",
+            old_work_requests=[
+                ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
+                ("autopkgtest", {"environment": {"FOO": "foo", "BAR": "bar"}}),
             ],
-            new_work_requests,
-        )
-
-        executor.loader.build_graph()
-        executor.migrate(migrate_from)
-
-        self.assertCountEqual(
-            [
-                (request.task_name, request.task_data)
-                for request in old_apps.get_model(
-                    "db", "WorkRequest"
-                ).objects.all()
+            new_work_requests=[
+                ("foo", {"environment": {"FOO": "foo", "BAR": "bar"}}),
+                (
+                    "autopkgtest",
+                    {"extra_environment": {"FOO": "foo", "BAR": "bar"}},
+                ),
             ],
-            old_work_requests,
         )
 
     def test_fix_task_type(self):
@@ -403,63 +371,40 @@ class MigrationTests(TestCase):
 
     def test_environment_id_rename(self):
         """Work requests rename their environment_id field."""
-        migrate_from = [("db", "0038_alter_workrequest_parent")]
-        migrate_to = [("db", "0039_rename_environment_id")]
-
-        old_work_requests = [
-            ("autopkgtest", {"environment_id": 1}),
-            ("lintian", {"environment_id": 1}),
-            ("piuparts", {"environment_id": 1}),
-            ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
-            ("sbuild", {"backend": "unshare", "environment_id": 1}),
-        ]
-        new_work_requests = [
-            ("autopkgtest", {"environment": 1}),
-            ("lintian", {"environment": 1}),
-            ("piuparts", {"environment": 1}),
-            ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
-            ("sbuild", {"backend": "unshare", "environment": 1}),
-        ]
-
-        user = get_user_model().objects.create(username="testuser")
-
-        executor = MigrationExecutor(connection)
-        executor.migrate(migrate_from)
-        old_apps = executor.loader.project_state(migrate_from).apps
-        workspace = old_apps.get_model("db", "Workspace").objects.get(
-            name=DEFAULT_WORKSPACE_NAME
-        )
-        for task_name, task_data in old_work_requests:
-            old_apps.get_model("db", "WorkRequest").objects.create(
-                created_by_id=user.id,
-                task_name=task_name,
-                workspace=workspace,
-                task_data=task_data,
-            )
-
-        executor.loader.build_graph()
-        executor.migrate(migrate_to)
-        new_apps = executor.loader.project_state(migrate_to).apps
-
-        self.assertCountEqual(
-            [
-                (request.task_name, request.task_data)
-                for request in new_apps.get_model(
-                    "db", "WorkRequest"
-                ).objects.all()
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0038_alter_workrequest_parent",
+            migrate_to="0039_rename_environment_id",
+            old_work_requests=[
+                ("autopkgtest", {"environment_id": 1}),
+                ("lintian", {"environment_id": 1}),
+                ("piuparts", {"environment_id": 1}),
+                ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
+                ("sbuild", {"backend": "unshare", "environment_id": 1}),
             ],
-            new_work_requests,
+            new_work_requests=[
+                ("autopkgtest", {"environment": 1}),
+                ("lintian", {"environment": 1}),
+                ("piuparts", {"environment": 1}),
+                ("sbuild", {"backend": "schroot", "distribution": "bookworm"}),
+                ("sbuild", {"backend": "unshare", "environment": 1}),
+            ],
         )
 
-        executor.loader.build_graph()
-        executor.migrate(migrate_from)
-
-        self.assertCountEqual(
-            [
-                (request.task_name, request.task_data)
-                for request in old_apps.get_model(
-                    "db", "WorkRequest"
-                ).objects.all()
+    def test_blhc_artifact_id_rename(self):
+        """Work requests for blhc rename their artifact_id field."""
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0039_rename_environment_id",
+            migrate_to="0040_blhc_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"artifact_id": 1}}),
+                ("blhc", {"input": {}}),
+                ("blhc", {"output": {"source_analysis": False}}),
+                ("blhc", {"input": {"artifact_id": 1}}),
             ],
-            old_work_requests,
+            new_work_requests=[
+                ("foo", {"input": {"artifact_id": 1}}),
+                ("blhc", {"input": {}}),
+                ("blhc", {"output": {"source_analysis": False}}),
+                ("blhc", {"input": {"artifact": 1}}),
+            ],
         )

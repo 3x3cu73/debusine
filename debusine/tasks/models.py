@@ -425,7 +425,7 @@ class LintianData(BaseTaskDataWithExecutor):
 class BlhcInput(BaseTaskDataModel):
     """Input for a blhc task."""
 
-    artifact_id: int
+    artifact: CollectionItemLookupSingle
 
 
 class BlhcOutput(BaseTaskDataModel):
