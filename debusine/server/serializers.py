@@ -305,7 +305,9 @@ class LookupSingleSerializer(serializers.Serializer[Never]):
     work_request = serializers.PrimaryKeyRelatedField(
         queryset=WorkRequest.objects
     )
-    default_category = serializers.CharField(max_length=255, required=False)
+    default_category = serializers.CharField(
+        max_length=255, required=False, allow_null=True
+    )
     expect_type = serializers.ChoiceField(choices=CollectionItem.Types)
 
 
@@ -316,7 +318,9 @@ class LookupMultipleSerializer(serializers.Serializer[Never]):
     work_request = serializers.PrimaryKeyRelatedField(
         queryset=WorkRequest.objects
     )
-    default_category = serializers.CharField(max_length=255, required=False)
+    default_category = serializers.CharField(
+        max_length=255, required=False, allow_null=True
+    )
     expect_type = serializers.ChoiceField(choices=CollectionItem.Types)
 
 

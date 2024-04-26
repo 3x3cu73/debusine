@@ -23,7 +23,12 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse, RemoteArtifact
+from debusine.client.models import (
+    ArtifactResponse,
+    CollectionItemType,
+    LookupSingleResponse,
+    RemoteArtifact,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.models import WorkerType
@@ -231,7 +236,11 @@ class SbuildTaskTests(
                 },
             }
         )
+        self.task.work_request_id = 5
         debusine_mock = self.mock_debusine()
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        )
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(
@@ -255,7 +264,11 @@ class SbuildTaskTests(
                 },
             }
         )
+        self.task.work_request_id = 5
         debusine_mock = self.mock_debusine()
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        )
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(
@@ -298,7 +311,11 @@ class SbuildTaskTests(
                 },
             }
         )
+        self.task.work_request_id = 5
         debusine_mock = self.mock_debusine()
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        )
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(
@@ -323,6 +340,7 @@ class SbuildTaskTests(
                 },
             }
         )
+        self.task.work_request_id = 5
         debusine_mock = self.mock_debusine()
 
         def artifact_get(artifact_id: int) -> ArtifactResponse:
@@ -360,7 +378,11 @@ class SbuildTaskTests(
                 },
             }
         )
+        self.task.work_request_id = 5
         debusine_mock = self.mock_debusine()
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        )
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(
@@ -551,6 +573,7 @@ class SbuildTaskTests(
             override={"backend": "unshare", "environment": 42},
             remove=["distribution"],
         )
+        self.task.work_request_id = 5
         self.patch_sbuild_debusine()
 
         with mock.patch.object(

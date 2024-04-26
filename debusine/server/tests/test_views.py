@@ -2890,9 +2890,8 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
             "lookup": lookup,
             "work_request": self.work_request.id,
             "expect_type": expect_type,
+            "default_category": default_category,
         }
-        if default_category is not None:
-            data["default_category"] = default_category
         return self.client.post(
             reverse("api:lookup-single"),
             data=data,
@@ -3106,9 +3105,8 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
             "lookup": lookup,
             "work_request": self.work_request.id,
             "expect_type": expect_type,
+            "default_category": default_category,
         }
-        if default_category is not None:
-            data["default_category"] = default_category
         return self.client.post(
             reverse("api:lookup-multiple"),
             data=data,

@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
+from debusine.client.models import ArtifactResponse, CollectionItemType
 from debusine.tasks.executors import (
     ExecutorInterface,
     InstanceInterface,
@@ -61,6 +61,8 @@ from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
     TaskTypes,
     WorkerType,
 )
@@ -615,7 +617,7 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
       uploaded artifacts and downloaded artifacts.
     * ``fetch_input(self, destination) -> bool``. Download the needed
       artifacts into destination. Suggestion: can use
-      ``fetch_artifact(artifact_id, dir)`` to download them.
+      ``fetch_artifact(artifact, dir)`` to download them.
 
     * ``check_directory_for_consistency_errors(self, build_directory: Path)
       -> list[str]`` (defaults return an empty list: no-errors)
@@ -791,8 +793,8 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
 
         Task might use self.data.input to download the relevant artifacts.
 
-        The method self.download_artifact(artifact_id, destination) might be
-        used to download the relevant artifacts and update
+        The method self.fetch_artifact(artifact, destination) might be used
+        to download the relevant artifacts and update
         self.source_artifacts_ids.
         """
         raise NotImplementedError()
@@ -803,22 +805,101 @@ class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
         """Upload the artifacts for the task."""
         raise NotImplementedError()
 
+    def lookup_single_artifact(
+        self,
+        lookup: CollectionItemLookupSingle,
+        default_category: str | None = None,
+    ) -> int:
+        """Look up a single artifact using :ref:`lookup-single`."""
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+        assert self.work_request_id is not None
+
+        return self.debusine.lookup_single(
+            lookup=lookup,
+            work_request=self.work_request_id,
+            expect_type=CollectionItemType.ARTIFACT,
+            default_category=default_category,
+        ).artifact
+
     def fetch_artifact(
-        self, artifact_id: int, destination: Path
+        self,
+        artifact: CollectionItemLookupSingle,
+        destination: Path,
+        default_category: str | None = None,
     ) -> ArtifactResponse:
         """
-        Download artifact_id to destination.
+        Look up artifact and download it to destination.
 
-        Add artifact_id to self._source_artifacts_ids.
+        The artifact is looked up using :ref:`lookup-single`.
+
+        Add the artifact ID to self._source_artifacts_ids.
         """
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
+        artifact_id = self.lookup_single_artifact(
+            artifact, default_category=default_category
+        )
         artifact_response = self.debusine.download_artifact(
             artifact_id, destination, tarball=False
         )
         self._source_artifacts_ids.append(artifact_id)
         return artifact_response
+
+    def lookup_multiple_artifacts(
+        self,
+        lookup: CollectionItemLookupMultiple,
+        default_category: str | None = None,
+    ) -> list[int]:
+        """
+        Look up multiple artifacts.
+
+        The artifacts are looked up using :ref:`lookup-multiple`.
+        """
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+        assert self.work_request_id is not None
+
+        if not lookup.__root__:
+            return []
+        return [
+            result.artifact
+            for result in self.debusine.lookup_multiple(
+                lookup=lookup,
+                work_request=self.work_request_id,
+                expect_type=CollectionItemType.ARTIFACT,
+                default_category=default_category,
+            )
+        ]
+
+    def fetch_multiple_artifacts(
+        self,
+        artifacts: CollectionItemLookupMultiple,
+        destination: Path,
+        default_category: str | None = None,
+    ) -> list[ArtifactResponse]:
+        """
+        Look up multiple artifacts and download them all to destination.
+
+        The artifacts are looked up using :ref:`lookup-multiple`.
+
+        Add the artifact IDs to self._source_artifacts_ids.
+        """
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
+        artifact_responses: list[ArtifactResponse] = []
+        for artifact_id in self.lookup_multiple_artifacts(
+            artifacts, default_category=default_category
+        ):
+            artifact_responses.append(
+                self.debusine.download_artifact(
+                    artifact_id, destination, tarball=False
+                )
+            )
+            self._source_artifacts_ids.append(artifact_id)
+        return artifact_responses
 
     @staticmethod
     @contextmanager

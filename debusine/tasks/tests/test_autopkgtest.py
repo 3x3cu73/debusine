@@ -19,7 +19,11 @@ from unittest.mock import MagicMock, call, create_autospec, patch
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import DebianAutopkgtest, DebianAutopkgtestResult
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
+from debusine.client.models import (
+    ArtifactResponse,
+    CollectionItemType,
+    LookupSingleResponse,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import (
     Autopkgtest,
@@ -47,6 +51,11 @@ class AutopkgtestTests(
     def setUp(self):
         """Initialize test."""
         self.configure_task()
+
+        # self.task.workspace_name and self.task.work_request_id are set by
+        # the Worker.
+        self.task.workspace_name = "testing"
+        self.task.work_request_id = 170
 
     def tearDown(self):
         """Delete debug log files directory if it exists."""
@@ -701,6 +710,17 @@ class AutopkgtestTests(
             },
         }
 
+        data_input = self.task.data.input
+
+        debusine_mock.lookup_single.side_effect = [
+            LookupSingleResponse(
+                result_type=CollectionItemType.ARTIFACT, artifact=artifact_id
+            )
+            for artifact_id in (
+                data_input.source_artifact_id,
+                *data_input.binary_artifacts_ids,
+            )
+        ]
         debusine_mock.download_artifact.return_value = ArtifactResponse(
             id=10,
             workspace=workspace,
@@ -715,8 +735,6 @@ class AutopkgtestTests(
         destination = self.create_temporary_directory()
 
         self.task.fetch_input(destination)
-
-        data_input = self.task.data.input
 
         calls = [
             call(data_input.source_artifact_id, destination, tarball=False)
@@ -739,6 +757,17 @@ class AutopkgtestTests(
         data_input = self.task.data.input
 
         data_input.context_artifacts_ids = [50, 51]
+
+        debusine_mock.lookup_single.side_effect = [
+            LookupSingleResponse(
+                result_type=CollectionItemType.ARTIFACT, artifact=artifact_id
+            )
+            for artifact_id in (
+                data_input.source_artifact_id,
+                *data_input.binary_artifacts_ids,
+                *data_input.context_artifacts_ids,
+            )
+        ]
 
         self.task.fetch_input(destination)
 
@@ -883,13 +912,6 @@ class AutopkgtestTests(
         # Worker would set the server
         self.task.configure_server_access(debusine_mock)
 
-        # self.task.workspace_name and self.task.work_request_id are set by
-        # the Worker.
-        workspace_name = "testing"
-        self.task.workspace_name = workspace_name
-        work_request_id = 170
-        self.task.work_request_id = work_request_id
-
         results = {"testname": DebianAutopkgtestResult(status="PASS")}
         self.task._parsed = results
 
@@ -920,8 +942,8 @@ class AutopkgtestTests(
         calls.append(
             call(
                 expected_autopkgtest_artifact,
-                workspace=workspace_name,
-                work_request=work_request_id,
+                workspace=self.task.workspace_name,
+                work_request=self.task.work_request_id,
             )
         )
 

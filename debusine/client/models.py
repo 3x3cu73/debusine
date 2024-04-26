@@ -231,6 +231,10 @@ class LookupMultipleResponse(StrictBaseModel, Generic[LSR]):
     # This model parses a list, not an object/dict.
     __root__: Sequence[LSR]
 
+    def __iter__(self):
+        """Iterate over individual results."""
+        return iter(self.__root__)
+
 
 def model_to_json_serializable_dict(
     model: pydantic.BaseModel,
