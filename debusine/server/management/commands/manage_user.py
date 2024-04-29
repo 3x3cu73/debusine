@@ -43,7 +43,9 @@ class Command(DebusineBaseCommand):
 
     def _change_email(self, username: str, email: str):
         try:
-            user = get_user_model().objects.get(username=username)
+            user = get_user_model().objects.get(
+                username=username, is_system=False
+            )
         except get_user_model().DoesNotExist:
             raise CommandError(f'Username "{username}" not found', returncode=3)
 

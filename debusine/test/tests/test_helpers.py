@@ -515,16 +515,14 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_create_token_existing_user(self):
         """Test create_token_enabled with_user use the existing user."""
-        user = get_user_model().objects.create_user(
-            username="usertest", password="userpassword"
-        )
-        self.assertEqual(get_user_model().objects.count(), 1)
+        user = self.get_test_user()
+        user_count = get_user_model().objects.count()
 
         token = self.create_token_enabled(with_user=True)
         token.refresh_from_db()
         self.assertEqual(token.user, user)
 
-        self.assertEqual(get_user_model().objects.count(), 1)
+        self.assertEqual(get_user_model().objects.count(), user_count)
 
     @staticmethod
     def _process_json_response(response):

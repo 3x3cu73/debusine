@@ -75,3 +75,13 @@ class ManageUserCommandTests(TestCase):
             )
 
         self.assertEqual(exc.exception.returncode, 3)
+
+    def test_change_email_username_system(self):
+        """manage_user excludes system users."""
+        expected_error = 'Username "_system" not found'
+        with self.assertRaisesRegex(CommandError, expected_error) as exc:
+            call_command(
+                "manage_user", "change-email", "_system", "email@example.com"
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
