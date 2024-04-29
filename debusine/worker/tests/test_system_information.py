@@ -119,6 +119,6 @@ class TestSystemInformation(TestCase):
                 "system:total_physical_memory": total_physical_memory,
                 "system:worker_type": WorkerType.CELERY,
                 "system:host_architecture": host_architecture,
-                "system:architectures": ["amd64"],
+                "system:architectures": [host_architecture],
             },
         )
