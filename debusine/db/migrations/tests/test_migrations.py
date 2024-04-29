@@ -408,3 +408,37 @@ class MigrationTests(TestCase):
                 ("blhc", {"input": {"artifact": 1}}),
             ],
         )
+
+    def test_piuparts_binary_artifacts_ids_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0040_blhc_lookup",
+            migrate_to="0041_piuparts_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                ("piuparts", {"input": {}}),
+                ("piuparts", {"backend": "incus-lxc"}),
+                ("piuparts", {"input": {"binary_artifacts_ids": [1, 2]}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                ("piuparts", {"input": {}}),
+                ("piuparts", {"backend": "incus-lxc"}),
+                ("piuparts", {"input": {"binary_artifacts": [1, 2]}}),
+            ],
+        )
+
+    def test_piuparts_base_tgz_id_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0040_blhc_lookup",
+            migrate_to="0041_piuparts_lookup",
+            old_work_requests=[
+                ("foo", {"base_tgz_id": 1}),
+                ("piuparts", {"backend": "incus-lxc"}),
+                ("piuparts", {"base_tgz_id": 1}),
+            ],
+            new_work_requests=[
+                ("foo", {"base_tgz_id": 1}),
+                ("piuparts", {"backend": "incus-lxc"}),
+                ("piuparts", {"base_tgz": 1}),
+            ],
+        )

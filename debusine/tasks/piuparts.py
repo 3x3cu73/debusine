@@ -53,8 +53,9 @@ class Piuparts(
     def fetch_input(self, destination: Path) -> bool:
         # FetchBuildUploadMixin method
         """Populate work directory with user-specified binary artifact(s)."""
-        for artifact_id in self.data.input.binary_artifacts_ids:
-            self.fetch_artifact(artifact_id, destination)
+        self.fetch_multiple_artifacts(
+            self.data.input.binary_artifacts, destination
+        )
         return True
 
     def configure_for_execution(self, download_directory: Path) -> bool:
@@ -125,7 +126,7 @@ class Piuparts(
         (base_tar_dir := download_directory / "base_tar").mkdir()
 
         base_tgz_response = self.fetch_artifact(
-            self.data.base_tgz_id, base_tar_dir
+            self.data.base_tgz, base_tar_dir
         )
 
         self._distribution_codename = base_tgz_response.data["codename"]

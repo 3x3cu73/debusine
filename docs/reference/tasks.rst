@@ -507,11 +507,10 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data
 
-  * ``binary_artifacts_ids`` (required): a list of
-    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
-    representing the binary packages to be tested. Multiple Artifacts can be
-    provided so as to support e.g. testing binary packages from split
-    indep/arch builds.
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
+    ``debian:binary-packages`` or ``debian:upload`` artifacts representing
+    the binary packages to be tested. Multiple artifacts can be provided so
+    as to support e.g. testing binary packages from split indep/arch builds.
 
 * ``backend`` (optional, defaults to ``unshare``).
   If ``auto``, the task uses the default.
@@ -519,10 +518,10 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): artifact of category
   ``debian:system-tarball`` that will be used to run piuparts itself.
-* ``base_tgz_id`` (required): ID of an artifact of category
+* ``base_tgz`` (:ref:`lookup-single`, required): artifact of category
   ``debian:system-tarball`` that will be used to run piuparts tests, through
-  ``piuparts --base-tgz``. If the artifact's data has ``with_dev: True``, the task
-  will remove the files ``/dev/*`` before using it.
+  ``piuparts --base-tgz``. If the artifact's data has ``with_dev: True``,
+  the task will remove the files ``/dev/*`` before using it.
 
 * ``host_architecture`` (required): the architecture that we want to
   test on.

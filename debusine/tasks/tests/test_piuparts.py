@@ -27,6 +27,7 @@ from debusine.client.models import (
     FilesResponseType,
 )
 from debusine.tasks import TaskConfigError
+from debusine.tasks.models import CollectionItemLookupMultiple
 from debusine.tasks.piuparts import Piuparts
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
@@ -38,10 +39,10 @@ class PiupartsTaskTests(
     """Test the Piuparts Task class."""
 
     SAMPLE_TASK_DATA = {
-        "input": {"binary_artifacts_ids": [421]},
+        "input": {"binary_artifacts": [421]},
         "host_architecture": "amd64",
         "environment": "debian/tarball:bookworm:amd64",
-        "base_tgz_id": 44,
+        "base_tgz": 44,
     }
 
     def setUp(self):  # noqa: D102
@@ -54,17 +55,17 @@ class PiupartsTaskTests(
 
     def test_configure_fails_with_missing_required_data(self):  # noqa: D102
         with self.assertRaises(TaskConfigError):
-            self.configure_task(override={"input": {"artifact_id": 1}})
+            self.configure_task(override={"input": {"artifact": 1}})
 
     def test_configure_environment_is_required(self):
         """Missing required field "environment": raise exception."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["environment"])
 
-    def test_configure_base_tgz_id_is_required(self):
-        """Missing required field "base_tgz_id": raise exception."""
+    def test_configure_base_tgz_is_required(self):
+        """Missing required field "base_tgz": raise exception."""
         with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["base_tgz_id"])
+            self.configure_task(remove=["base_tgz"])
 
     def test_configure_host_architecture_is_required(self):
         """Missing required field "host_architecture": raise exception."""
@@ -218,7 +219,7 @@ class PiupartsTaskTests(
         destination_dir = download_directory / "base_tar"
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz_id, destination_dir
+            self.task.data.base_tgz, destination_dir
         )
         self.assertEqual(self.task._base_tar, destination_dir / filename)
         self.assertEqual(self.task._distribution_codename, codename)
@@ -241,7 +242,7 @@ class PiupartsTaskTests(
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz_id, destination_dir
+            self.task.data.base_tgz, destination_dir
         )
 
         # Downloaded system.tar.xz, then processed it and renamed to system.tar
@@ -296,7 +297,7 @@ class PiupartsTaskTests(
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz_id, destination_dir
+            self.task.data.base_tgz, destination_dir
         )
 
         self.assertEqual(
@@ -316,18 +317,21 @@ class PiupartsTaskTests(
 
     def test_execute(self):
         """Test full (mocked) execution."""
-        self.configure_task(
-            override={"input": {'binary_artifacts_ids': [1, 2]}}
-        )
+        self.configure_task(override={"input": {'binary_artifacts': [1, 2]}})
         self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
 
         with mock.patch.object(
-            self.task, "fetch_artifact", autospec=True, return_value=True
+            self.task,
+            "fetch_multiple_artifacts",
+            autospec=True,
+            return_value=True,
         ) as mocked:
             self.assertTrue(self.task.fetch_input(download_directory))
-            mocked.assert_any_call(1, download_directory)
-            mocked.assert_any_call(2, download_directory)
+            mocked.assert_called_once_with(
+                CollectionItemLookupMultiple.parse_obj([1, 2]),
+                download_directory,
+            )
 
         (file2 := download_directory / "file2.deb").write_text("")
         (file1 := download_directory / "file1.deb").write_text("")
