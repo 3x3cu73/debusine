@@ -931,7 +931,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
 
         paths_and_components = [
             (temp_path / "main_Packages_amd64", "main"),
-            (temp_path / "main_Packages_s390x", "contrib"),
+            (temp_path / "main_Packages_s390x", "main"),
         ]
         amd64_entry = self.write_sample_binary_package(
             temp_path, "pkg1", "1.0", "all"
@@ -949,7 +949,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
                 InconsistentMirrorError,
                 r"pkg1_1\.0_all mismatch.  Conflicting Packages entries:\n\n"
                 + re.escape(amd64_entry.dump())
-                + r"\n"
+                + r"\n\n"
                 + re.escape(s390x_entry.dump()),
                 task.plan_binaries,
                 temp_path,
