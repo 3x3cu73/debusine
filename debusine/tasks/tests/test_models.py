@@ -338,8 +338,8 @@ class AutopkgtestDataTests(TestCase):
         """Test AutopkgtestData validation."""
         common_kwargs = {
             "input": {
-                "source_artifact_id": 1,
-                "binary_artifacts_ids": [1, 2],
+                "source_artifact": 1,
+                "binary_artifacts": [1, 2],
             },
             "host_architecture": "amd64",
             "environment": 1,

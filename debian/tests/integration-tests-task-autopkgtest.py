@@ -70,8 +70,8 @@ class IntegrationTaskAutopkgtestTests(
 
         task_data = {
             "input": {
-                "source_artifact_id": source_artifact_id,
-                "binary_artifacts_ids": [upload_artifact_id],
+                "source_artifact": source_artifact_id,
+                "binary_artifacts": [upload_artifact_id],
             },
             "host_architecture": self.architecture,
             "environment": self.environment_id,

@@ -13,7 +13,7 @@ from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
-from debusine.server.collections.lookup import lookup_single
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.tasks.models import AutopkgtestData
 from debusine.web.views.work_request import WorkRequestPlugin
 
@@ -94,7 +94,11 @@ class AutopkgtestView(WorkRequestPlugin):
         except LookupError:
             pass
 
-        source_artifact_id = task_data.input.source_artifact_id
+        source_artifact_id = lookup_single(
+            task_data.input.source_artifact,
+            work_request.workspace,
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ).artifact.id
         request_data["source_artifact"] = {
             "id": source_artifact_id,
             "files": cls._list_files(source_artifact_id),
@@ -115,21 +119,29 @@ class AutopkgtestView(WorkRequestPlugin):
             ] += f" in {request_data['vendor']}:{request_data['codename']}"
 
         binary_artifacts = []
-        for binary_artifact_id in task_data.input.binary_artifacts_ids:
+        for result in lookup_multiple(
+            task_data.input.binary_artifacts,
+            work_request.workspace,
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ):
             binary_artifacts.append(
                 {
-                    "id": binary_artifact_id,
-                    "files": cls._list_files(binary_artifact_id),
+                    "id": result.artifact.id,
+                    "files": cls._list_files(result.artifact.id),
                 }
             )
         request_data["binary_artifacts"] = binary_artifacts
 
         context_artifacts = []
-        for context_artifact_id in task_data.input.context_artifacts_ids:
+        for result in lookup_multiple(
+            task_data.input.context_artifacts,
+            work_request.workspace,
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ):
             context_artifacts.append(
                 {
-                    "id": context_artifact_id,
-                    "files": cls._list_files(context_artifact_id),
+                    "id": result.artifact.id,
+                    "files": cls._list_files(result.artifact.id),
                 }
             )
         request_data["context_artifacts"] = context_artifacts
