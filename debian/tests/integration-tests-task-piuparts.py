@@ -15,6 +15,7 @@ Test Piuparts task.
 """
 
 import logging
+import subprocess
 import textwrap
 import unittest
 
@@ -26,11 +27,11 @@ from utils.server import DebusineServer
 logger = logging.getLogger(__name__)
 
 
-class IntegrationTaskLintianTests(
+class IntegrationTaskPiupartsTests(
     IntegrationTestHelpersMixin, unittest.TestCase
 ):
     """
-    Integration test for the Lintian task.
+    Integration test for the Piuparts task.
 
     These tests assume:
     - debusine-server is running
@@ -54,6 +55,10 @@ class IntegrationTaskLintianTests(
             f'{Configuration.BASE_URL}) before the integration tests are ran',
         )
 
+        self.architecture = subprocess.check_output(
+            ["dpkg", "--print-architecture"], text=True
+        ).strip()
+
     def test_piuparts_input_source_artifact(self):
         """Create piuparts job: input is "hello" source package."""
         upload_artifact_id = self.create_artifact_upload(["hello"])
@@ -67,7 +72,7 @@ class IntegrationTaskLintianTests(
             input:
               binary_artifacts:
               - {upload_artifact_id}
-            host_architecture: amd64
+            host_architecture: {self.architecture}
             environment: {environment_id}
             backend: unshare
             base_tgz: {base_tgz_id}
@@ -87,4 +92,4 @@ class IntegrationTaskLintianTests(
 
 
 if __name__ == '__main__':
-    launch_tests("Task lintian integration tests for debusine")
+    launch_tests("Task piuparts integration tests for debusine")
