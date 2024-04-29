@@ -65,12 +65,12 @@ class IntegrationTaskLintianTests(
         task_data = textwrap.dedent(
             f'''\
             input:
-              binary_artifacts_ids:
+              binary_artifacts:
               - {upload_artifact_id}
             host_architecture: amd64
             environment: {environment_id}
             backend: unshare
-            base_tgz_id: {base_tgz_id}
+            base_tgz: {base_tgz_id}
             '''
         )
 

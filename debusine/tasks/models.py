@@ -620,7 +620,7 @@ class SystemImageBuildData(BaseTaskData):
 class PiupartsDataInput(BaseTaskDataModel):
     """Input for a piuparts task."""
 
-    binary_artifacts_ids: list[int]
+    binary_artifacts: CollectionItemLookupMultiple
 
 
 class PiupartsData(BaseTaskDataWithExecutor):
@@ -628,7 +628,7 @@ class PiupartsData(BaseTaskDataWithExecutor):
 
     input: PiupartsDataInput
     host_architecture: str
-    base_tgz_id: int
+    base_tgz: CollectionItemLookupSingle
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: CollectionItemLookupSingle
