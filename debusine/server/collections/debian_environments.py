@@ -34,16 +34,31 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
     )
 
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        codename: str | None = None,
+        variant: str | None = None,
+        **kwargs: Any,
     ) -> CollectionItem:
-        """Add the artifact into the managed collection."""
+        """
+        Add the artifact into the managed collection.
+
+        :param artifact: artifact to add
+        :param user: user adding the artifact to the collection
+        :param codename: codename of the distribution version (defaults to
+          the codename used to build the artifact, but may be overridden to
+          reuse the same artifact for another distribution version)
+        :param variant: optional identifier indicating what kind of tarball
+          or image this is; for example, an image optimized for use with
+          autopkgtest might have its variant set to "autopkgtest"
+        """
         artifact_data = artifact.data
 
-        codename = artifact_data["codename"]
-        if "codename" in kwargs:
-            codename = kwargs["codename"]
+        if codename is None:
+            codename = artifact_data["codename"]
         architecture = artifact_data["architecture"]
-        variant = artifact_data["variant"]
 
         if artifact.category == "debian:system-tarball":
             format_ = "tarball"
@@ -57,13 +72,15 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             "variant": variant,
         }
 
-        name = ":".join([format_, codename, architecture, variant])
+        name_elements = [format_, codename, architecture]
+        if variant is not None:
+            name_elements.append(variant)
 
         try:
             return CollectionItem.objects.create_from_artifact(
                 artifact,
                 parent_collection=self.collection,
-                name=name,
+                name=":".join(name_elements),
                 data=data,
                 created_by_user=user,
             )
@@ -89,8 +106,8 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
 
         :param query: Examples "tarball:CODENAME:ARCH",
           "tarball:CODENAME:ARCH:VARIANT". If more than one possible
-          CollectionItem match the query (e.g. multiple variants): return
-          the most recently added one.
+          CollectionItem matches the query: return the most recently added
+          one.
         """
         if query.count(":") not in (2, 3):
             raise LookupError(f'Unexpected number of : in "{query}"')
@@ -110,11 +127,9 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             & Q(category=category)
             & Q(data__codename=codename)
             & Q(data__architecture=arch)
+            & Q(data__variant=variant)
             & Q(child_type=CollectionItem.Types.ARTIFACT)
         )
-
-        if variant is not None:
-            query_filter &= Q(data__variant=variant)
 
         try:
             return CollectionItem.active_objects.filter(query_filter).latest(
