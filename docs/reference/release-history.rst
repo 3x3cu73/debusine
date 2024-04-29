@@ -4,6 +4,112 @@
 Release history
 ===============
 
+0.3.0
+-----
+
+Highlights:
+
+* The focus of this milestone is on automatic orchestration of building
+  blocks, to allow tasks to be scheduled for all items of a collection.
+* Added collections and workflows.
+
+Server
+~~~~~~
+
+* Add infrastructure for collections.
+* Implement ``debian:environments`` collection.
+* Implement ``debian:suite-lintian`` collection.
+* Add ``debusine-admin create_collection`` command.
+* Store tokens only in a hashed form.
+* Implement ``debian:suite`` collection.
+* Move the scheduler to a dedicated Celery worker.
+* Generalize work request notifications into event reactions.
+* Implement basic building blocks of workflows.
+* Implement synchronization points.
+* Implement workflow orchestrators.
+* Implement workflow callbacks.
+* Add ``--default-file-store`` options to ``debusine-admin
+  create_workspace`` and ``debusine-admin manage_workspace``.
+* Restrict creation of non-worker tasks via the API.
+* Add ``debusine-admin create_file_store`` command.
+* Implement scheduling priorities.
+* Implement ``update-collection-with-artifacts`` event reaction.
+* Implement collection item lookup syntax and semantics.
+* Implement ``aptmirror`` server task.
+* Implement ``updatesuitelintiancollection`` task to update a
+  ``debian:suite-lintian`` collection from ``debian:suite``.
+* Implement ``debusine:workflow-internal`` collection.
+* Add ``debusine-admin create_work_request`` command.
+* Implement ``sbuild`` workflow.
+* Add a ``_system`` user for use by scripts.
+
+Web UI
+~~~~~~
+
+* Fix ordering of work requests by task name.
+* Improve rendering of multi-line strings in task data.
+* Show workflow information for work requests that are part of workflows.
+
+Client
+~~~~~~
+
+* Separate YAML input and output more clearly when running ``debusine
+  create-artifact`` or ``debusine create-work-request``.
+* Add ``debusine manage-work-request`` command to adjust work request
+  priorities.
+
+Worker
+~~~~~~
+
+* Add support for passing extra packages to the ``sbuild`` task.
+* Exit cleanly on failure to report a completed work request to the server.
+* Restrict ``mmdebstrap`` and ``simplesystemimagebuild`` tasks to workers
+  that support the requested architecture, as was done for other tasks in
+  0.2.1.
+* Only consider the ``autopkgtest`` task to have succeeded on exit codes 0,
+  2, and 8.
+* Remove network-related files that ``mmdebstrap`` copies from the host.
+* Allow ``sbuild`` to produce no ``.changes`` file, so that users can
+  examine the log files of failed builds.
+* Improve "Unexpected artifact type" error from the image cache.
+* Rename ``autopkgtest`` task's ``environment`` key to
+  ``extra_environment``.
+* Rename ``environment_id`` to ``environment`` in all tasks, and support the
+  new lookup syntax.
+* Drop insecure ``sbuild_options`` from ``sbuild`` task.
+* Rename task data fields in ``blhc`` and ``piuparts`` tasks to support the
+  new lookup syntax, removing ``_id`` from key names and accepting single or
+  multiple lookups as appropriate.
+
+Documentation
+~~~~~~~~~~~~~
+
+* Move unimplemented features to a new "Development blueprints" section.
+* Add design practices.
+* Rework "Where to start" section in "Contribute to debusine".
+* Clarify parameters to ``piuparts`` task.
+* Clarify the role of Incus when installing a debusine instance.
+* Add design for tasks that update collections.
+* Document work request scheduling and associated worker metadata.
+* Add design for workflows.
+* Document image caching and cleanup.
+* Add design for scheduling priorities.
+* Add design for collection item lookups.
+* Add design for ``sbuild`` workflow.
+* Add design for ``update_environments`` workflow.
+* Add how-to for setting up APT mirroring.
+
+Quality
+~~~~~~~
+
+* Validate the summary in ``debian:lintian`` artifacts.
+* Drop compatibility with Debian bullseye; debusine now requires Python >=
+  3.11.
+* Enforce pydantic models for ``WorkRequest.workflow_data`` and
+  ``WorkRequest.event_reactions``.
+* Use pydantic models for ``autopkgtest`` and ``lintian`` views.
+* Fix some tests on non-amd64 architectures.
+
 0.2.1 (2024-03-07)
 ------------------
 
