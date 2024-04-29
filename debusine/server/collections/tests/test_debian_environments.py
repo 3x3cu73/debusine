@@ -62,11 +62,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact(self):
         """Test do_add_artifact adds the artifact."""
-        data = {
-            "codename": "bookworm",
-            "architecture": "amd64",
-            "variant": "apt",
-        }
+        data = {"codename": "bookworm", "architecture": "amd64"}
         artifact, _ = self.create_artifact(
             category="debian:system-tarball",
             data={**data, "with_dev": True},
@@ -76,16 +72,12 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         collection_item.refresh_from_db()
 
-        self.assertEqual(collection_item.name, "tarball:bookworm:amd64:apt")
-        self.assertEqual(collection_item.data, data)
+        self.assertEqual(collection_item.name, "tarball:bookworm:amd64")
+        self.assertEqual(collection_item.data, {**data, "variant": None})
 
     def test_do_add_artifact_raise_item_addition_error(self):
         """Test do_add_artifact raise error: duplicated CollectionItem data."""
-        data = {
-            "codename": "bookworm",
-            "architecture": "amd64",
-            "variant": "apt",
-        }
+        data = {"codename": "bookworm", "architecture": "amd64"}
         artifact_1, _ = self.create_artifact(
             category="debian:system-tarball", data=data
         )
@@ -106,12 +98,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         """`do_add_artifact` can be told to override the codename."""
         artifact, _ = self.create_artifact(
             category="debian:system-tarball",
-            data={
-                "codename": "bookworm",
-                "architecture": "amd64",
-                "variant": "apt",
-                "with_dev": True,
-            },
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
 
         collection_item = self.manager.add_artifact(
@@ -120,19 +107,40 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         collection_item.refresh_from_db()
 
-        self.assertEqual(collection_item.name, "tarball:trixie:amd64:apt")
+        self.assertEqual(collection_item.name, "tarball:trixie:amd64")
         self.assertEqual(
             collection_item.data,
-            {"codename": "trixie", "architecture": "amd64", "variant": "apt"},
+            {"codename": "trixie", "architecture": "amd64", "variant": None},
+        )
+
+    def test_do_add_artifact_variant(self):
+        """`do_add_artifact` can be told to set a variant name."""
+        artifact, _ = self.create_artifact(
+            category="debian:system-image",
+            data={"codename": "bookworm", "architecture": "amd64"},
+        )
+
+        collection_item = self.manager.add_artifact(
+            artifact, user=self.user, variant="autopkgtest"
+        )
+
+        collection_item.refresh_from_db()
+
+        self.assertEqual(
+            collection_item.name, "image:bookworm:amd64:autopkgtest"
+        )
+        self.assertEqual(
+            collection_item.data,
+            {
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "autopkgtest",
+            },
         )
 
     def test_do_remove_artifact(self):
         """Test do_remove_artifact removes the artifact."""
-        data = {
-            "codename": "bookworm",
-            "architecture": "amd64",
-            "variant": "apt",
-        }
+        data = {"codename": "bookworm", "architecture": "amd64"}
 
         artifact, _ = self.create_artifact(
             category="debian:system-tarball",
@@ -215,46 +223,47 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         """Test lookup return artifacts."""
         artifact_1, _ = self.create_artifact(
             category="debian:system-tarball",
-            data={
-                "codename": "bookworm",
-                "architecture": "amd64",
-                "variant": "apt",
-            },
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_1 = self.manager.add_artifact(artifact_1, user=self.user)
 
         artifact_2, _ = self.create_artifact(
             category="debian:system-tarball",
-            data={
-                "codename": "bookworm",
-                "architecture": "amd64",
-                "variant": "buildd",
-            },
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
-        item_2 = self.manager.add_artifact(artifact_2, user=self.user)
+        item_2 = self.manager.add_artifact(
+            artifact_2, user=self.user, variant="buildd"
+        )
 
         artifact_3, _ = self.create_artifact(
             category="debian:system-image",
-            data={
-                "codename": "bullseye",
-                "architecture": "amd64",
-                "variant": "custom",
-            },
+            data={"codename": "bullseye", "architecture": "amd64"},
         )
         item_3 = self.manager.add_artifact(artifact_3, user=self.user)
 
-        # Next one is not returned by lookup because is removed.
+        # Next one is not returned by lookup because is removed.  (We
+        # created it manually because self.manager.add_artifact would fail
+        # with a constraint violation before we have a chance to mark the
+        # artifact as being removed.)
         artifact_4, _ = self.create_artifact(
             category="debian:system-image",
+            data={"codename": "bullseye", "architecture": "amd64"},
+        )
+        CollectionItem.objects.create(
+            parent_collection=self.collection,
+            name="image:bullseye:amd64",
+            artifact=artifact_4,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=artifact_4.category,
             data={
                 "codename": "bullseye",
                 "architecture": "amd64",
-                "variant": "apt",
+                "variant": None,
             },
+            created_by_user=self.user,
+            removed_at=timezone.now(),
+            removed_by_user=self.user,
         )
-        item_4 = self.manager.add_artifact(artifact_4, user=self.user)
-        item_4.removed_at = timezone.now()
-        item_4.save()
 
         # CollectionItem of type BARE should not exist in this collection
         # (the manager does not allow to add it). Add one to see that is
@@ -265,26 +274,21 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             parent_collection=self.collection,
             category="system:tarball",
             name="something",
-            data={"codename": "bookworm", "arch": "amd64", "variant": "apt"},
+            data={"codename": "bookworm", "arch": "amd64"},
         )
 
-        # item_2 because is created_at after item_1
-        self.assertEqual(self.manager.lookup("tarball:bookworm:amd64"), item_2)
-
-        # item_1 because the variant is specified
+        self.assertEqual(self.manager.lookup("tarball:bookworm:amd64"), item_1)
         self.assertEqual(
-            self.manager.lookup("tarball:bookworm:amd64:apt"), item_1
+            self.manager.lookup("tarball:bookworm:amd64:buildd"), item_2
         )
-
         self.assertEqual(self.manager.lookup("image:bullseye:amd64"), item_3)
 
         self.assertEqual(
-            self.manager.lookup("name:tarball:bookworm:amd64:apt"), item_1
+            self.manager.lookup("name:tarball:bookworm:amd64"), item_1
         )
         self.assertEqual(
             self.manager.lookup("name:tarball:bookworm:amd64:buildd"), item_2
         )
         self.assertEqual(
-            self.manager.lookup("name:image:bullseye:amd64:custom"), item_3
+            self.manager.lookup("name:image:bullseye:amd64"), item_3
         )
-        self.assertIsNone(self.manager.lookup("name:image:bullseye:amd64:apt"))
