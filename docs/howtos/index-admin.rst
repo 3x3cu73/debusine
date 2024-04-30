@@ -12,3 +12,4 @@ Tasks for administrators
    configure-manage-worker
    enable-logins-with-gitlab
    enable-notifications
+   set-up-apt-mirroring
