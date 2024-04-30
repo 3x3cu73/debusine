@@ -1678,6 +1678,11 @@ class ArtifactRelation(models.Model):
 SYSTEM_USER_NAME = "_system"
 
 
+def system_user() -> "User":
+    """Return the `_system` user."""
+    return User.objects.get(username=SYSTEM_USER_NAME)
+
+
 class User(AbstractUser):
     """Debusine user."""
 

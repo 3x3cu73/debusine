@@ -23,6 +23,7 @@ from django.db import transaction
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
+    SYSTEM_USER_NAME,
     User,
     WorkRequest,
     Workspace,
@@ -45,7 +46,9 @@ class Command(DebusineBaseCommand):
         )
         parser.add_argument("task_name", help="Task name")
         parser.add_argument(
-            "created_by", help="Name of the user creating the work request"
+            "--created-by",
+            help="Name of the user creating the work request",
+            default=SYSTEM_USER_NAME,
         )
         parser.add_argument(
             "--workspace", help="Workspace", default=DEFAULT_WORKSPACE_NAME

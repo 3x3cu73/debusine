@@ -16,7 +16,12 @@ from django.test import TestCase
 
 import yaml
 
-from debusine.db.models import WorkRequest, Workspace, default_workspace
+from debusine.db.models import (
+    WorkRequest,
+    Workspace,
+    default_workspace,
+    system_user,
+)
 from debusine.server.management.commands.tests import call_command
 from debusine.tasks.models import (
     ActionSendNotification,
@@ -30,10 +35,6 @@ from debusine.test import TestHelpersMixin
 class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
     """Tests for the create_work_request command."""
 
-    def setUp(self) -> None:
-        """Set up test data."""
-        self.user = self.get_test_user()
-
     def test_data_from_file(self):
         """`create_work_request` accepts data from a file."""
         data = {"result": True}
@@ -44,7 +45,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             "create_work_request",
             "worker",
             "noop",
-            self.user.username,
             "--data",
             str(data_file),
         )
@@ -57,7 +57,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.created_by, system_user())
         self.assertEqual(work_request.task_data, data)
         self.assertEqual(work_request.event_reactions, EventReactions())
 
@@ -68,7 +68,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             "create_work_request",
             "worker",
             "noop",
-            self.user.username,
             stdin=io.StringIO(yaml.safe_dump(data)),
         )
 
@@ -80,7 +79,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.created_by, system_user())
         self.assertEqual(work_request.task_data, data)
         self.assertEqual(work_request.event_reactions, EventReactions())
 
@@ -97,7 +96,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             "create_work_request",
             "worker",
             "noop",
-            self.user.username,
             "--event-reactions",
             str(event_reactions_file),
             stdin=io.StringIO(yaml.safe_dump(data)),
@@ -111,7 +109,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.created_by, system_user())
         self.assertEqual(work_request.task_data, data)
         self.assertEqual(
             work_request.event_reactions,
@@ -137,7 +135,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             "create_work_request",
             "server",
             "internalnoop",
-            self.user.username,
             "--event-reactions",
             str(event_reactions_file),
             stdin=io.StringIO(yaml.safe_dump(data)),
@@ -151,7 +148,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             task_type=TaskTypes.SERVER, task_name="internalnoop"
         )
         self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.created_by, system_user())
         self.assertEqual(work_request.task_data, data)
         self.assertEqual(
             work_request.event_reactions,
@@ -167,11 +164,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
     def test_empty_data(self):
         """`create_work_request` defaults data to {}."""
         stdout, stderr, exit_code = call_command(
-            "create_work_request",
-            "worker",
-            "noop",
-            self.user.username,
-            stdin=io.StringIO(),
+            "create_work_request", "worker", "noop", stdin=io.StringIO()
         )
 
         self.assertEqual(stdout, "")
@@ -183,6 +176,27 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(work_request.task_data, {})
 
+    def test_different_created_by(self):
+        """`create_work_request` can use a different created-by user."""
+        user = self.get_test_user()
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "worker",
+            "noop",
+            "--created-by",
+            user.username,
+            stdin=io.StringIO(yaml.safe_dump({"result": True})),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        self.assertEqual(work_request.created_by, user)
+
     def test_different_workspace(self):
         """`create_work_request` can use a non-default workspace."""
         workspace_name = "test-workspace"
@@ -191,7 +205,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             "create_work_request",
             "worker",
             "noop",
-            self.user.username,
             "--workspace",
             workspace_name,
             stdin=io.StringIO(),
@@ -212,11 +225,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             CommandError, r"^Error parsing YAML:"
         ) as exc:
             call_command(
-                "create_work_request",
-                "worker",
-                "noop",
-                self.user.username,
-                stdin=io.StringIO(":"),
+                "create_work_request", "worker", "noop", stdin=io.StringIO(":")
             )
 
         self.assertEqual(exc.exception.returncode, 3)
@@ -232,7 +241,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
                 "create_work_request",
                 "worker",
                 "noop",
-                self.user.username,
                 "--event-reactions",
                 str(event_reactions_file),
                 stdin=io.StringIO(),
@@ -249,7 +257,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
                 "create_work_request",
                 "nonexistent",
                 "noop",
-                self.user.username,
                 stdin=io.StringIO(),
             )
 
@@ -264,6 +271,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
                 "create_work_request",
                 "worker",
                 "noop",
+                "--created-by",
                 "nonexistent",
                 stdin=io.StringIO(),
             )
@@ -279,7 +287,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
                 "create_work_request",
                 "worker",
                 "noop",
-                self.user.username,
                 "--workspace",
                 "nonexistent",
                 stdin=io.StringIO(),
@@ -297,7 +304,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
                 "create_work_request",
                 "worker",
                 "nonexistent",
-                self.user.username,
                 stdin=io.StringIO(),
             )
 
@@ -312,7 +318,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
                 "create_work_request",
                 "worker",
                 "noop",
-                self.user.username,
                 stdin=io.StringIO("foo: bar\n"),
             )
 
