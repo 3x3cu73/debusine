@@ -38,26 +38,28 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User,
-        codename: str | None = None,
-        variant: str | None = None,
-        **kwargs: Any,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,  # noqa: U100
     ) -> CollectionItem:
         """
         Add the artifact into the managed collection.
 
         :param artifact: artifact to add
         :param user: user adding the artifact to the collection
-        :param codename: codename of the distribution version (defaults to
-          the codename used to build the artifact, but may be overridden to
-          reuse the same artifact for another distribution version)
-        :param variant: optional identifier indicating what kind of tarball
-          or image this is; for example, an image optimized for use with
-          autopkgtest might have its variant set to "autopkgtest"
+        :param variables: may include `codename` to set the codename of the
+          distribution version, or `variant` to indicate what kind of tarball
+          or image this is
         """
         artifact_data = artifact.data
 
-        if codename is None:
+        if variables is not None and "codename" in variables:
+            codename = variables["codename"]
+        else:
             codename = artifact_data["codename"]
+        if variables is not None and "variant" in variables:
+            variant = variables["variant"]
+        else:
+            variant = None
         architecture = artifact_data["architecture"]
 
         if artifact.category == "debian:system-tarball":

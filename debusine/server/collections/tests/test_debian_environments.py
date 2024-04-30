@@ -102,7 +102,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         )
 
         collection_item = self.manager.add_artifact(
-            artifact, user=self.user, codename="trixie"
+            artifact, user=self.user, variables={"codename": "trixie"}
         )
 
         collection_item.refresh_from_db()
@@ -121,7 +121,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         )
 
         collection_item = self.manager.add_artifact(
-            artifact, user=self.user, variant="autopkgtest"
+            artifact, user=self.user, variables={"variant": "autopkgtest"}
         )
 
         collection_item.refresh_from_db()
@@ -232,7 +232,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_2 = self.manager.add_artifact(
-            artifact_2, user=self.user, variant="buildd"
+            artifact_2, user=self.user, variables={"variant": "buildd"}
         )
 
         artifact_3, _ = self.create_artifact(

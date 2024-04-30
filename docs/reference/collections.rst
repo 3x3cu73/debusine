@@ -54,6 +54,8 @@ Category ``debian:archive``
 This collection represents a `Debian archive (a.k.a. repository)
 <https://wiki.debian.org/DebianRepository/Format>`_.
 
+* Variables when adding items: none
+
 * Data:
 
   * ``may_reuse_versions``: if true, versions of packages in this archive
@@ -99,6 +101,14 @@ Category ``debian:suite``
 This collection represents a single `suite
 <https://wiki.debian.org/DebianRepository/Format#Suite>`_ in a Debian
 archive. Its ``name`` is the name of the suite.
+
+* Variables when adding items:
+
+  * ``component``: the component (e.g. ``main`` or ``non-free``) in which
+    this package is published
+  * ``section``: the section (e.g. ``python``) for this package
+  * ``priority``: for binary packages, the priority (e.g. ``optional``) for
+    this package
 
 * Data:
 
@@ -182,6 +192,14 @@ distribution vendor with the collection name set to the name of the vendor
 (e.g. "debian"), so that it can be looked up by the vendor's name.  This is
 subject to change.
 
+* Variables when adding items:
+
+  * ``codename`` (optional): set the distribution version codename for this
+    environment (defaults to the codename that the artifact was built for)
+  * ``variant`` (optional): identifier indicating what kind of tarball or
+    image this is; for example, an image optimized for use with autopkgtest
+    might have its variant set to "autopkgtest"
+
 * Data: none
 
 * Valid items:
@@ -243,6 +261,8 @@ items at once.
 Item names are set to ``{package}_{version}_{architecture}``, substituting
 values from the per-item data described below.
 
+* Variables when adding items: none
+
 * Data: none
 
 * Valid items:
@@ -299,6 +319,8 @@ data, while artifact items can help to share artifacts between all the tasks
 
 Items are normally added to this collection using the
 :ref:`action-update-collection-with-artifacts` action.
+
+* Variables when adding items: none; pass an item name instead
 
 * Data: none
 

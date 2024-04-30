@@ -306,7 +306,9 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
             ItemAdditionError, "^Adding to debian:suite requires a section$"
         ):
             self.manager.do_add_artifact(
-                source_package_artifact, user=self.user, component="main"
+                source_package_artifact,
+                user=self.user,
+                variables={"component": "main"},
             )
 
     def test_do_add_artifact_binary_package_requires_component(self) -> None:
@@ -332,7 +334,9 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
             ItemAdditionError, "^Adding to debian:suite requires a section$"
         ):
             self.manager.do_add_artifact(
-                binary_package_artifact, user=self.user, component="main"
+                binary_package_artifact,
+                user=self.user,
+                variables={"component": "main"},
             )
 
     def test_do_add_artifact_binary_package_requires_priority(self) -> None:
@@ -348,8 +352,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
             self.manager.do_add_artifact(
                 binary_package_artifact,
                 user=self.user,
-                component="main",
-                section="devel",
+                variables={"component": "main", "section": "devel"},
             )
 
     def test_do_add_artifact_overlapping_files_same_contents(self) -> None:

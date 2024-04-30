@@ -35,7 +35,12 @@ class TestInstance(CollectionManagerInterface):
     COLLECTION_CATEGORY = "debusine:testing"
 
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
     ) -> CollectionItem:
         """Raise NotImplementedError."""
         raise NotImplementedError()
@@ -50,7 +55,12 @@ class TestInstance(CollectionManagerInterface):
         raise NotImplementedError()
 
     def do_add_collection(
-        self, collection: Collection, *, user: User, **kwargs: Any
+        self,
+        collection: Collection,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
     ) -> CollectionItem:
         """Raise NotImplementedError."""
         raise NotImplementedError
@@ -93,7 +103,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         with patch.object(self.manager, "do_add_artifact") as mocked:
             self.manager.add_artifact(artifact, user=self.user)
 
-        mocked.assert_called_with(artifact, user=self.user)
+        mocked.assert_called_with(
+            artifact, user=self.user, variables=None, name=None
+        )
 
     def test_add_artifact_invalid_category_raise_item_addition_error(self):
         """Test add_artifact() raise ItemAdditionError(): invalid category."""
@@ -121,7 +133,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         with patch.object(self.manager, "do_add_artifact") as mocked:
             self.manager.add_artifact(artifact, user=self.user)
 
-        mocked.assert_called_with(artifact, user=self.user)
+        mocked.assert_called_with(
+            artifact, user=self.user, variables=None, name=None
+        )
 
     def test_add_collection(self):
         """Test add_collection() call do_add_collection()."""
@@ -136,7 +150,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         with patch.object(self.manager, "do_add_collection") as mocked:
             self.manager.add_collection(collection, user=self.user)
 
-        mocked.assert_called_with(collection, user=self.user)
+        mocked.assert_called_with(
+            collection, user=self.user, variables=None, name=None
+        )
 
     def test_add_collection_invalid_category_raise_item_addition_error(self):
         """Test add_artifact() raise ItemAdditionError(): invalid category."""
@@ -168,7 +184,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         with patch.object(self.manager, "do_add_collection") as mocked:
             self.manager.add_collection(collection, user=self.user)
 
-        mocked.assert_called_with(collection, user=self.user)
+        mocked.assert_called_with(
+            collection, user=self.user, variables=None, name=None
+        )
 
     def test_remove_artifact(self):
         """Test remove_artifact() call do_remove_artifact()."""

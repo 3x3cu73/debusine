@@ -208,6 +208,10 @@ by the current work request.
    collection item. Some collection categories might not even allow you to
    override the name.
 
+   After JSON path expansion, the ``variables`` field is passed to the
+   collection manager's ``replace_or_add_artifact``, so it may use those
+   expanded variables to compute its own item names or per-item data.
+
 As an example, you could register all the binary packages having
 ``Section: python`` and a dependency on libpython3.12 out of a ``sbuild``
 task with names like ``$PACKAGE_$VERSION`` by using this action::
