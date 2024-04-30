@@ -36,7 +36,7 @@ systemd timer or similar.
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin create_work_request \
-      server aptmirror YOUR-USER-NAME <<END
+      server aptmirror <<END
   collection: bookworm
   url: https://deb.debian.org/debian
   suite: bookworm
