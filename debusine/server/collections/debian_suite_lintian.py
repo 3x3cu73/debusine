@@ -108,7 +108,12 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         return architectures.pop()
 
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
         try:
@@ -133,8 +138,8 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
             "version": source_version,
             "architecture": architecture,
         }
-        if "derived_from_ids" in kwargs:
-            derived_from_ids = kwargs["derived_from_ids"]
+        if variables is not None and "derived_from_ids" in variables:
+            derived_from_ids = variables["derived_from_ids"]
             assert isinstance(derived_from_ids, list)
             assert all(isinstance(item, int) for item in derived_from_ids)
             data["derived_from"] = derived_from_ids

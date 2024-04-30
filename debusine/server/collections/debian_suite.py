@@ -75,7 +75,9 @@ class DebianSuiteManager(CollectionManagerInterface):
             )
 
         return self.do_add_artifact(
-            artifact, user=user, component=component, section=section
+            artifact,
+            user=user,
+            variables={"component": component, "section": section},
         )
 
     def add_binary_package(
@@ -106,9 +108,11 @@ class DebianSuiteManager(CollectionManagerInterface):
         return self.do_add_artifact(
             artifact,
             user=user,
-            component=component,
-            section=section,
-            priority=priority,
+            variables={
+                "component": component,
+                "section": section,
+                "priority": priority,
+            },
         )
 
     def make_constraints(
@@ -133,28 +137,33 @@ class DebianSuiteManager(CollectionManagerInterface):
             )
 
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
-        if "component" not in kwargs:
+        if variables is None or "component" not in variables:
             raise ItemAdditionError(
                 "Adding to debian:suite requires a component"
             )
-        if "section" not in kwargs:
+        if "section" not in variables:
             raise ItemAdditionError("Adding to debian:suite requires a section")
         if artifact.category == "debian:source-package":
             source_package_data = SourcePackage.create_data(artifact.data)
             data = {
                 "package": source_package_data.name,
                 "version": source_package_data.version,
-                "component": kwargs["component"],
-                "section": kwargs["section"],
+                "component": variables["component"],
+                "section": variables["section"],
             }
             name = "{package}_{version}".format(**data)
             source_package_name = source_package_data.name
         else:
             assert artifact.category == "debian:binary-package"
-            if "priority" not in kwargs:
+            if "priority" not in variables:
                 raise ItemAdditionError(
                     "Adding a binary package to debian:suite requires a "
                     "priority"
@@ -166,9 +175,9 @@ class DebianSuiteManager(CollectionManagerInterface):
                 "package": binary_package_data.deb_fields["Package"],
                 "version": binary_package_data.deb_fields["Version"],
                 "architecture": binary_package_data.deb_fields["Architecture"],
-                "component": kwargs["component"],
-                "section": kwargs["section"],
-                "priority": kwargs["priority"],
+                "component": variables["component"],
+                "section": variables["section"],
+                "priority": variables["priority"],
             }
             name = "{package}_{version}_{architecture}".format(**data)
             source_package_name = binary_package_data.srcpkg_name

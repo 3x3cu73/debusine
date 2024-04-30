@@ -45,6 +45,16 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
         self.manager = WorkflowInternalManager(collection=self.collection)
 
+    def test_do_add_artifact_no_name(self):
+        """`do_add_artifact` requires an item name."""
+        artifact_1, _ = self.create_artifact(category="debusine:test", data={})
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            "Adding to debusine:workflow-internal requires an item name",
+        ):
+            self.manager.add_artifact(artifact_1, user=self.user)
+
     def test_do_add_artifact_raise_item_addition_error(self):
         """Test do_add_artifact raise error on Integrity issue."""
         artifact_1, _ = self.create_artifact(category="debusine:test", data={})

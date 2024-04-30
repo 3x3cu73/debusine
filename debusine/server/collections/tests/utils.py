@@ -133,7 +133,7 @@ class CollectionTestMixin(TestHelpersMixin):
         return manager.add_artifact(
             self.create_lintian_artifact(related_item.artifact),
             user=user,
-            derived_from_ids=[related_item.id],
+            variables={"derived_from_ids": [related_item.id]},
         )
 
     def create_debian_environments_collection(

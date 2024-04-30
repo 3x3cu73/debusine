@@ -3223,43 +3223,50 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         self.assertNotIn("Collection id:", str(collection_item))
         self.assertNotIn("Artifact id:", str(collection_item))
 
-    def test_expand_name(self):
-        """Item name is correctly expanded, with error handling."""
+    def test_expand_variables(self):
+        """Variables are correctly expanded, with error handling."""
         variables = {
             "package": "deb_fields.Package",
             "version": "deb_fields.Version",
         }
         artifact = Artifact()
 
-        item_template = "{package}_{version}"
         artifact.data = {
-            "deb_fields": {"Package": "hello", "Version": "2.10-3"}
+            "deb_fields": {
+                "Package": "hello",
+                "Version": "2.10-3",
+                "Architecture": "any",
+            }
         }
-        item_name = CollectionItem.expand_name(
-            item_template, variables, artifact
+        self.assertEqual(
+            CollectionItem.expand_variables(variables, artifact),
+            {"package": "hello", "version": "2.10-3"},
         )
-        self.assertEqual(item_name, "hello_2.10-3")
 
         variables = {
             "package": "deb_fields.*",
             "version": "deb_fields.Version",
         }
         with self.assertRaises(ValueError):
-            item_name = CollectionItem.expand_name(
-                item_template, variables, artifact
-            )
+            CollectionItem.expand_variables(variables, artifact)
 
         variables = {
             "package": "]",
         }
         with self.assertRaises(ValueError):
-            item_name = CollectionItem.expand_name(
-                item_template, variables, artifact
-            )
+            CollectionItem.expand_variables(variables, artifact)
 
         variables = {"version": "deb_fields.Version"}
         artifact.data = {}
         with self.assertRaises(KeyError):
-            item_name = CollectionItem.expand_name(
-                item_template, variables, artifact
-            )
+            CollectionItem.expand_variables(variables, artifact)
+
+    def test_expand_name(self):
+        """Item name is correctly expanded."""
+        item_template = "{package}_{version}"
+        expanded_variables = {"package": "hello", "version": "2.10-3"}
+
+        self.assertEqual(
+            CollectionItem.expand_name(item_template, expanded_variables),
+            "hello_2.10-3",
+        )

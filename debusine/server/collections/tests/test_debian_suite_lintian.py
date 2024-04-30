@@ -412,7 +412,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         collection_item = self.manager.add_artifact(
             lintian_artifact,
             user=self.user,
-            derived_from_ids=[source_package_item.id],
+            variables={"derived_from_ids": [source_package_item.id]},
         )
 
         self.assertEqual(

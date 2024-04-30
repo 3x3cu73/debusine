@@ -35,15 +35,24 @@ class WorkflowInternalManager(CollectionManagerInterface):
     VALID_ARTIFACT_CATEGORIES = None
 
     def do_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,  # noqa: U100
+        name: str | None = None
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
+        if name is None:
+            raise ItemAdditionError(
+                "Adding to debusine:workflow-internal requires an item name"
+            )
         try:
             return CollectionItem.objects.create_from_artifact(
                 artifact,
                 parent_collection=self.collection,
                 created_by_user=user,
-                name=kwargs["name"],
+                name=name,
                 data={},
             )
         except IntegrityError as exc:

@@ -91,18 +91,27 @@ class CollectionManagerInterface(ABC):
         return manager_cls(collection)
 
     def add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
     ) -> CollectionItem:
         """
         Add the artifact to the managed collection.
 
         Verify that the artifact can be added (e.g. artifact category is valid)
-        and call self.do_add_artifact(artifact, user=user).
+        and call
+        `self.do_add_artifact(artifact, user=user, variables=variables)`.
 
         :param artifact: artifact to add
         :param user: user adding the artifact to the collection
-        :param kwargs: additional keyword arguments passed down to the
-          specific collection's :py:meth:`do_add_artifact`
+        :param variables: additional variables passed down to the specific
+          collection's :py:meth:`do_add_artifact`, which may be used to
+          compute per-item data
+        :param name: set name of new collection item (implementations may
+          ignore this if they compute their own names)
         """
         if (
             self.VALID_ARTIFACT_CATEGORIES is not None
@@ -113,22 +122,32 @@ class CollectionManagerInterface(ABC):
                 f'not supported by the collection'
             )
 
-        return self.do_add_artifact(artifact, user=user, **kwargs)
+        return self.do_add_artifact(
+            artifact, user=user, variables=variables, name=name
+        )
 
     def add_collection(
-        self, collection: Collection, *, user: User, **kwargs: Any
+        self,
+        collection: Collection,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
     ) -> CollectionItem:
         """
         Add the collection to the managed collection.
 
         Verify that the collection can be added (e.g. collection category
         is valid) and call
-        self.do_add_artifact(artifact, user=user).
+        `self.do_add_collection(collection, user=user, variables=variables)`.
 
         :param collection: collection to add
         :param user: user adding the collection
-        :param kwargs: additional keyword arguments passed down to the
-          specific collection's :py:meth:`do_add_collection`
+        :param variables: additional variables passed down to the specific
+          collection's :py:meth:`do_add_collection`, which may be used to
+          compute per-item data
+        :param name: set name of new collection item (implementations may
+          ignore this if they compute their own names)
         """
         if (
             self.VALID_COLLECTION_CATEGORIES is not None
@@ -139,7 +158,9 @@ class CollectionManagerInterface(ABC):
                 f'not supported by the collection'
             )
 
-        return self.do_add_collection(collection, user=user, **kwargs)
+        return self.do_add_collection(
+            collection, user=user, variables=variables, name=name
+        )
 
     def remove_artifact(
         self,
@@ -177,16 +198,21 @@ class CollectionManagerInterface(ABC):
         self.do_remove_collection(collection, user=user)
 
     def replace_or_add_artifact(
-        self, artifact: Artifact, *, user: User, **kwargs: Any
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
     ) -> CollectionItem:
         """Replace the artifact into the managed collection."""
-        old_artifact = self.do_find_artifact_to_replace_by(artifact, **kwargs)
+        old_artifact = self.do_find_artifact_to_replace_by(
+            artifact, variables=variables, name=name
+        )
         if old_artifact is not None:
             self.remove_artifact(old_artifact)
         return self.add_artifact(
-            artifact,
-            user=user,
-            **kwargs,
+            artifact, user=user, variables=variables, name=name
         )
 
     def lookup(self, query: str) -> CollectionItem | None:
@@ -220,7 +246,8 @@ class CollectionManagerInterface(ABC):
         artifact: Artifact,  # noqa: U100
         *,
         user: User,  # noqa: U100
-        **kwargs: Any,
+        variables: dict[str, Any] | None = None,  # noqa: U100
+        name: str | None = None,  # noqa: U100
     ) -> CollectionItem:  # pragma: no cover
         """
         Add the artifact into the managed collection.
@@ -257,7 +284,8 @@ class CollectionManagerInterface(ABC):
         collection: Collection,  # noqa: U100
         *,
         user: User,  # noqa: U100
-        **kwargs: Any,
+        variables: dict[str, Any] | None = None,  # noqa: U100
+        name: str | None = None,  # noqa: U100
     ) -> CollectionItem:
         """
         Add the collection into the managed collection.
@@ -290,7 +318,11 @@ class CollectionManagerInterface(ABC):
         )
 
     def do_find_artifact_to_replace_by(
-        self, new_artifact: Artifact, **kwargs: Any  # noqa: U100,
+        self,
+        new_artifact: Artifact,  # noqa: U100
+        *,
+        variables: dict[str, Any] | None = None,  # noqa: U100
+        name: str | None = None,
     ) -> Artifact | None:
         """
         Find the artifact that would be replaced by :param new_artifact.
@@ -299,14 +331,14 @@ class CollectionManagerInterface(ABC):
         Subclasses implementations can implement different constraints.
         """
         old_artifact = None
-        if kwargs.get("name") is None:
+        if name is None:
             raise LookupError(
                 "Can't locate artifact to be replaced without its 'name'"
             )
         query_filter = Q(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.ARTIFACT,
-            name=kwargs["name"],
+            name=name,
         )
         try:
             old_item = CollectionItem.active_objects.filter(
