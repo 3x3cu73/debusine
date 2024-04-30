@@ -65,6 +65,7 @@ class IntegrationTaskSimpleSystemImageBuildTests(
                 "architecture": subprocess.check_output(
                     ["dpkg", "--print-architecture"], text=True
                 ).strip(),
+                "variant": "minbase",
             },
             "bootstrap_repositories": [
                 {
