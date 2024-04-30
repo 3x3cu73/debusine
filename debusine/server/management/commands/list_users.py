@@ -22,6 +22,6 @@ class Command(DebusineBaseCommand):
 
     def handle(self, *args, **options):
         """List users."""
-        users = get_user_model().objects.all()
+        users = get_user_model().objects.filter(is_system=False)
         print_users(self.stdout, users)
         raise SystemExit(0)

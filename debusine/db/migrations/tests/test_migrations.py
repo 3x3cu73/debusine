@@ -13,22 +13,62 @@ import hashlib
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import is_password_usable
 from django.db import connection
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.state import StateApps
 from django.test import TestCase
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     FileStore,
+    SYSTEM_USER_NAME,
     default_file_store,
     default_workspace,
 )
 from debusine.tasks.models import TaskTypes
+from debusine.test import TestHelpersMixin
 
 
-class MigrationTests(TestCase):
+def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:
+    """
+    Check constraints before and after (un)applying each migration.
+
+    When applying migrations in tests, each migration only ends with a
+    savepoint rather than a full commit, so deferred constraints aren't
+    immediately checked.  As a result, we need to explicitly check
+    constraints to avoid "cannot ALTER TABLE ... because it has pending
+    trigger events" errors in some cases.
+    """
+    if action in {
+        "apply_start",
+        "apply_success",
+        "unapply_start",
+        "unapply_success",
+    }:
+        connection.check_constraints()
+
+
+class MigrationTests(TestHelpersMixin, TestCase):
     """Test migrations."""
+
+    @staticmethod
+    def get_test_user_for_apps(apps: StateApps):
+        """
+        Return a test user.
+
+        We may be testing a migration, so use the provided application state.
+        """
+        user_model = apps.get_model("db", "User")
+        try:
+            return user_model.objects.get(username="usertest")
+        except user_model.DoesNotExist:
+            return user_model.objects.create_user(
+                username="usertest",
+                password="userpassword",
+                email="usertest@example.org",
+            )
 
     def test_default_store_created(self):
         """Assert Default FileStore has been created."""
@@ -138,7 +178,9 @@ class MigrationTests(TestCase):
             ),
         ]
 
-        executor = MigrationExecutor(connection)
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
@@ -184,9 +226,9 @@ class MigrationTests(TestCase):
         new_work_requests: list[tuple[str, dict[str, Any]]],
     ) -> None:
         """Assert that migrations rename task data in work requests."""
-        user = get_user_model().objects.create(username="testuser")
-
-        executor = MigrationExecutor(connection)
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
         executor.migrate([("db", migrate_from)])
         old_apps = executor.loader.project_state([("db", migrate_from)]).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
@@ -194,7 +236,7 @@ class MigrationTests(TestCase):
         )
         for task_name, task_data in old_work_requests:
             old_apps.get_model("db", "WorkRequest").objects.create(
-                created_by_id=user.id,
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
                 task_name=task_name,
                 workspace=workspace,
                 task_data=task_data,
@@ -252,14 +294,15 @@ class MigrationTests(TestCase):
         ]
         migrate_to = [('db', '0025_token_hash_final')]
 
-        executor = MigrationExecutor(connection)
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         Token = old_apps.get_model('db', 'Token')
         old_token = Token.objects.create(
             comment="Test token",
         )
-        connection.check_constraints()
         self.assertIsNotNone(old_token.key)
         with self.assertRaises(AttributeError):
             old_token.hash
@@ -285,14 +328,15 @@ class MigrationTests(TestCase):
         migrate_from = [('db', '0025_token_hash_final')]
         migrate_to = [('db', '0023_token_hash_initial')]
 
-        executor = MigrationExecutor(connection)
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         Token = old_apps.get_model('db', 'Token')
         Token.objects.create(
             comment="Test token",
         )
-        connection.check_constraints()
 
         with self.assertRaises(IrreversibleError):
             executor.loader.build_graph()
@@ -321,9 +365,9 @@ class MigrationTests(TestCase):
         migrate_from = [("db", "0035_autopkgtest_extra_environment")]
         migrate_to = [("db", "0036_workrequest_fix_task_type")]
 
-        user = get_user_model().objects.create(username="testuser")
-
-        executor = MigrationExecutor(connection)
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
         executor.migrate(migrate_from)
         old_apps = executor.loader.project_state(migrate_from).apps
         workspace = old_apps.get_model("db", "Workspace").objects.get(
@@ -332,7 +376,7 @@ class MigrationTests(TestCase):
         for task_type in ("worker", "server", "internal", "workflow"):
             old_apps.get_model("db", "WorkRequest").objects.create(
                 workspace=workspace,
-                created_by_id=user.id,
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
                 task_type=task_type,
                 task_name="noop",
             )
@@ -410,6 +454,7 @@ class MigrationTests(TestCase):
         )
 
     def test_piuparts_binary_artifacts_ids_rename(self):
+        """Work requests for piuparts rename binary_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0040_blhc_lookup",
             migrate_to="0041_piuparts_lookup",
@@ -428,6 +473,7 @@ class MigrationTests(TestCase):
         )
 
     def test_piuparts_base_tgz_id_rename(self):
+        """Work requests for piuparts rename base_tgz_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0040_blhc_lookup",
             migrate_to="0041_piuparts_lookup",
@@ -441,4 +487,39 @@ class MigrationTests(TestCase):
                 ("piuparts", {"backend": "incus-lxc"}),
                 ("piuparts", {"base_tgz": 1}),
             ],
+        )
+
+    def test_create_system_user(self):
+        """A system user is created."""
+        migrate_from = [("db", "0042_user_is_system")]
+        migrate_to = [("db", "0043_create_system_user")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        self.assertFalse(
+            old_apps.get_model("db", "User")
+            .objects.filter(username=SYSTEM_USER_NAME)
+            .exists()
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        system_user = new_apps.get_model("db", "User").objects.get(
+            username=SYSTEM_USER_NAME
+        )
+        self.assertFalse(is_password_usable(system_user.password))
+        self.assertEqual(system_user.first_name, "Debusine")
+        self.assertEqual(system_user.last_name, "System")
+        self.assertTrue(system_user.is_system)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+        self.assertFalse(
+            old_apps.get_model("db", "User")
+            .objects.filter(username=SYSTEM_USER_NAME)
+            .exists()
         )

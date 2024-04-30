@@ -55,10 +55,14 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
     @staticmethod
     def get_test_user():
         """Return a test user."""
-        user = get_user_model().objects.first()
-        if user is None:
+        user_model = get_user_model()
+        try:
+            return user_model.objects.get(username="usertest")
+        except user_model.DoesNotExist:
             user = get_user_model().objects.create_user(
-                username="usertest", password="userpassword"
+                username="usertest",
+                password="userpassword",
+                email="usertest@example.org",
             )
         return user
 

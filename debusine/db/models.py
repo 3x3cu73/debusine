@@ -1675,10 +1675,28 @@ class ArtifactRelation(models.Model):
         ]
 
 
+SYSTEM_USER_NAME = "_system"
+
+
 class User(AbstractUser):
     """Debusine user."""
 
-    email = models.EmailField(unique=True)
+    is_system = models.BooleanField(default=False)
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            # System users must not have an email address.
+            CheckConstraint(
+                check=Q(is_system=False) | Q(email=""),
+                name="%(app_label)s_%(class)s_non_system_email",
+            ),
+            # Email addresses of non-system users must be unique.
+            UniqueConstraint(
+                fields=["email"],
+                condition=Q(is_system=False),
+                name="%(app_label)s_%(class)s_unique_email",
+            ),
+        ]
 
 
 class Identity(models.Model):
