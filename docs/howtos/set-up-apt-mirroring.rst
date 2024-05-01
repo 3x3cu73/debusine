@@ -40,6 +40,11 @@ systemd timer or similar.
   collection: bookworm
   url: https://deb.debian.org/debian
   suite: bookworm
+  components:
+    - main
+    - contrib
+    - non-free
+    - non-free-firmware
   architectures:
     - amd64
     - arm64
