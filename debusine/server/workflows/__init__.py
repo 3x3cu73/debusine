@@ -15,6 +15,9 @@ from typing import cast
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.noop import NoopWorkflow
 from debusine.server.workflows.sbuild import SbuildWorkflow
+from debusine.server.workflows.update_environments import (
+    UpdateEnvironmentsWorkflow,
+)
 
 # Import the documentation from where the code lives
 __doc__ = cast(str, sys.modules[Workflow.__module__].__doc__)
@@ -24,4 +27,5 @@ __all__ = [
     "WorkflowValidationError",
     "NoopWorkflow",
     "SbuildWorkflow",
+    "UpdateEnvironmentsWorkflow",
 ]

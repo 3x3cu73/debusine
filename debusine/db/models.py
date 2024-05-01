@@ -529,6 +529,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         self,
         *,
         parent: "WorkRequest",
+        step: str,
+        display_name: str | None = None,
         status: _WorkRequestStatuses | None = None,
     ):
         """
@@ -537,6 +539,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         A parent is always required, as a synchronization point only makes
         sense as part of a workflow.
         """
+        # Import here to prevent circular imports
+        from debusine.server.workflows.models import WorkRequestWorkflowData
+
         return self.create(
             workspace=parent.workspace,
             parent=parent,
@@ -546,6 +551,9 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name="synchronization_point",
             task_data={},
             priority_base=parent.priority_effective,
+            workflow_data_json=WorkRequestWorkflowData(
+                step=step, display_name=display_name or step
+            ).dict(exclude_unset=True),
         )
 
     def pending(
@@ -814,7 +822,9 @@ class WorkRequest(models.Model):
             task_type=task_type,
             task_name=task_name,
             task_data=task_data or {},
-            workflow_data_json=workflow_data.dict() if workflow_data else {},
+            workflow_data_json=(
+                workflow_data.dict(exclude_unset=True) if workflow_data else {}
+            ),
         )
 
     def clean(self):

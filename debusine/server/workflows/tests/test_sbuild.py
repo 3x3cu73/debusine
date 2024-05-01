@@ -140,11 +140,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         self.assertEqual(
             children[0].workflow_data_json,
-            {
-                'allow_failure': False,
-                'display_name': "Build all",
-                'step': "build-all",
-            },
+            {'display_name': "Build all", 'step': "build-all"},
         )
 
         self.assertEqual(children[1].task_type, TaskTypes.WORKER)
@@ -165,11 +161,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         self.assertEqual(
             children[1].workflow_data_json,
-            {
-                'allow_failure': False,
-                'display_name': "Build amd64",
-                'step': "build-amd64",
-            },
+            {'display_name': "Build amd64", 'step': "build-amd64"},
         )
 
         # populate() idempotence

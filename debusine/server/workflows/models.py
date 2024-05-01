@@ -9,6 +9,8 @@
 
 """Pydantic models used by debusine workflows."""
 
+from typing import Any
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -58,4 +60,23 @@ class SbuildWorkflowData(BaseWorkflowData):
     architectures: list[str] = pydantic.Field(
         min_items=1,
         unique_items=True,
+    )
+
+
+class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
+    """A target for an update_environments workflow."""
+
+    codename: str
+    variant: str | None = None
+    architectures: list[str] = pydantic.Field(min_items=1, unique_items=True)
+    mmdebstrap_template: dict[str, Any] | None = None
+    simplesystemimagebuild_template: dict[str, Any] | None = None
+
+
+class UpdateEnvironmentsWorkflowData(BaseWorkflowData):
+    """update_environments workflow data."""
+
+    vendor: str
+    targets: list[UpdateEnvironmentsWorkflowTarget] = pydantic.Field(
+        min_items=1
     )
