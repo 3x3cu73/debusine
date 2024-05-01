@@ -357,11 +357,10 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
         """Download the required artifacts."""
         data_input = self.data.input
 
-        if (artifact_id := data_input.source_artifact_id) is not None:
-            self.fetch_artifact(artifact_id, destination)
+        if (artifact := data_input.source_artifact) is not None:
+            self.fetch_artifact(artifact, destination)
 
-        for artifact_id in data_input.binary_artifacts_ids:
-            self.fetch_artifact(artifact_id, destination)
+        self.fetch_multiple_artifacts(data_input.binary_artifacts, destination)
 
         return True
 

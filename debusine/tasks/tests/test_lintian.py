@@ -29,6 +29,7 @@ from debusine.client.models import (
     CollectionItemType,
     FileResponse,
     FilesResponseType,
+    LookupMultipleResponse,
     LookupSingleResponse,
     RemoteArtifact,
 )
@@ -38,7 +39,11 @@ from debusine.tasks.lintian import (
     Lintian,
     LintianVersionParseError,
 )
-from debusine.tasks.models import CollectionItemLookupSingle, LintianPackageType
+from debusine.tasks.models import (
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
+    LintianPackageType,
+)
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -50,7 +55,7 @@ class LintianTests(
 
     SAMPLE_TASK_DATA = {
         "input": {
-            "source_artifact_id": 5,
+            "source_artifact": 5,
         },
         "environment": "debian/tarball:bookworm:amd64",
     }
@@ -633,13 +638,11 @@ class LintianTests(
 
     def test_configure_valid_task_artifact_id(self):
         """Configuration valid: does not raise any exception."""
-        self.configure_task(override={"input": {"source_artifact_id": 5}})
+        self.configure_task(override={"input": {"source_artifact": 5}})
 
     def test_configure_valid_task_binary_ids(self):
         """Configure valid: does not raise any exception."""
-        self.configure_task(
-            override={"input": {"binary_artifacts_ids": [6, 7]}}
-        )
+        self.configure_task(override={"input": {"binary_artifacts": [6, 7]}})
 
     def test_cmdline_minimum_options(self):
         """Test Lintian._cmdline minimum options."""
@@ -856,8 +859,8 @@ class LintianTests(
             self.configure_task(
                 override={
                     "input": {
-                        "source_artifact_id": 5,
-                        "binary_artifacts_ids": [],
+                        "source_artifact": 5,
+                        "binary_artifacts": [],
                         "some_additional_property": 87,
                     },
                 }
@@ -1125,6 +1128,7 @@ class LintianTests(
         self,
         input_override: dict[str, Any],
         expected_lookup_single: dict[CollectionItemLookupSingle, int],
+        expected_lookup_multiple: dict[CollectionItemLookupMultiple, list[int]],
         expected_artifact_ids: list[int],
     ):
         """Verify that Lintian.fetch_input() downloads artifacts."""
@@ -1148,7 +1152,22 @@ class LintianTests(
                 artifact=expected_lookup_single[lookup],
             )
 
+        def lookup_multiple(
+            lookup: CollectionItemLookupMultiple, **kwargs: Any
+        ) -> LookupMultipleResponse[LookupSingleResponse]:
+            """Fake for debusine client lookup_multiple."""
+            return LookupMultipleResponse.parse_obj(
+                [
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        artifact=artifact_id,
+                    )
+                    for artifact_id in expected_lookup_multiple[lookup]
+                ]
+            )
+
         debusine_mock.lookup_single.side_effect = lookup_single
+        debusine_mock.lookup_multiple.side_effect = lookup_multiple
         for artifact_id in expected_artifact_ids:
             expected_calls.append(call(artifact_id, destination, tarball=False))
 
@@ -1199,6 +1218,21 @@ class LintianTests(
             ]
         )
         self.assertEqual(
+            debusine_mock.lookup_multiple.call_count,
+            len(expected_lookup_multiple),
+        )
+        debusine_mock.lookup_multiple.assert_has_calls(
+            [
+                call(
+                    lookup,
+                    work_request=147,
+                    expect_type=CollectionItemType.ARTIFACT,
+                    default_category=None,
+                )
+                for lookup in expected_lookup_multiple
+            ]
+        )
+        self.assertEqual(
             debusine_mock.download_artifact.call_args_list, expected_calls
         )
 
@@ -1206,9 +1240,10 @@ class LintianTests(
         """Lintian.fetch_input() download binary_artifacts_ids."""
         artifacts = [1, 2]
         self.run_fetch_input(
-            input_override={"binary_artifacts_ids": artifacts},
-            expected_lookup_single={
-                artifact_id: artifact_id for artifact_id in artifacts
+            input_override={"binary_artifacts": artifacts},
+            expected_lookup_single={},
+            expected_lookup_multiple={
+                CollectionItemLookupMultiple.parse_obj(artifacts): artifacts,
             },
             expected_artifact_ids=artifacts,
         )
@@ -1217,8 +1252,9 @@ class LintianTests(
         """Lintian.fetch_input() download source_artifact_id."""
         artifact_id = 5
         self.run_fetch_input(
-            input_override={"source_artifact_id": artifact_id},
+            input_override={"source_artifact": artifact_id},
             expected_lookup_single={artifact_id: artifact_id},
+            expected_lookup_multiple={},
             expected_artifact_ids=[artifact_id],
         )
 
@@ -1228,12 +1264,14 @@ class LintianTests(
         binary_artifacts_ids = [6, 7]
         self.run_fetch_input(
             input_override={
-                "source_artifact_id": source_artifact_id,
-                "binary_artifacts_ids": binary_artifacts_ids,
+                "source_artifact": source_artifact_id,
+                "binary_artifacts": binary_artifacts_ids,
             },
-            expected_lookup_single={
-                artifact_id: artifact_id
-                for artifact_id in (source_artifact_id, *binary_artifacts_ids)
+            expected_lookup_single={source_artifact_id: source_artifact_id},
+            expected_lookup_multiple={
+                CollectionItemLookupMultiple.parse_obj(
+                    binary_artifacts_ids
+                ): binary_artifacts_ids
             },
             expected_artifact_ids=[source_artifact_id] + binary_artifacts_ids,
         )

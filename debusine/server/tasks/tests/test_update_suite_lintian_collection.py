@@ -240,8 +240,8 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             child_work_request.task_data,
             {
                 "input": {
-                    "source_artifact_id": source_package_item.artifact_id,
-                    "binary_artifacts_ids": [],
+                    "source_artifact": source_package_item.artifact_id,
+                    "binary_artifacts": (),
                 }
             },
         )
@@ -291,10 +291,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             child_work_request.task_data,
             {
                 "input": {
-                    "source_artifact_id": source_package_item.artifact_id,
-                    "binary_artifacts_ids": [
-                        item.artifact_id for item in binary_package_items
-                    ],
+                    "source_artifact": source_package_item.artifact_id,
+                    "binary_artifacts": tuple(
+                        [item.artifact_id for item in binary_package_items]
+                    ),
                 }
             },
         )
@@ -339,9 +339,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             child_work_request.task_data,
             {
                 "input": {
-                    "binary_artifacts_ids": [
-                        item.artifact_id for item in binary_package_items
-                    ]
+                    "binary_artifacts": tuple(
+                        [item.artifact_id for item in binary_package_items]
+                    )
                 }
             },
         )
@@ -419,8 +419,8 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             child_work_request.task_data,
             {
                 "input": {
-                    "source_artifact_id": source_package_item.artifact_id,
-                    "binary_artifacts_ids": [],
+                    "source_artifact": source_package_item.artifact_id,
+                    "binary_artifacts": (),
                 },
                 "environment": "debian/tarball:bookworm:amd64",
             },
@@ -437,8 +437,8 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             task_name="lintian",
             task_data={
                 "input": {
-                    "source_artifact_id": source_package_item.artifact_id,
-                    "binary_artifacts_ids": [],
+                    "source_artifact": source_package_item.artifact_id,
+                    "binary_artifacts": (),
                 }
             },
             workspace=self.workspace,
@@ -506,7 +506,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         # added or replaced.
         child_work_requests = sorted(
             WorkRequest.objects.filter(parent=work_request),
-            key=lambda wr: wr.task_data["input"]["source_artifact_id"],
+            key=lambda wr: wr.task_data["input"]["source_artifact"],
         )
         self.assertEqual(len(child_work_requests), 2)
         for child_work_request, item in zip(
@@ -517,8 +517,8 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 child_work_request.task_data,
                 {
                     "input": {
-                        "source_artifact_id": item.artifact_id,
-                        "binary_artifacts_ids": [],
+                        "source_artifact": item.artifact_id,
+                        "binary_artifacts": [],
                     },
                     "environment": "debian/tarball:bookworm:amd64",
                 },

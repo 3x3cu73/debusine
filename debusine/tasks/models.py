@@ -395,8 +395,10 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
 class LintianInput(BaseTaskDataModel):
     """Input for a lintian task."""
 
-    source_artifact_id: int | None = None
-    binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+    source_artifact: CollectionItemLookupSingle | None = None
+    binary_artifacts: CollectionItemLookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
@@ -404,12 +406,14 @@ class LintianInput(BaseTaskDataModel):
     @pydantic.root_validator(allow_reuse=True)
     def check_one_of_source_or_binary(cls, values):  # noqa: U100
         """Ensure a source or binary artifact is present."""
-        if values.get("source_artifact_id") is None and (
-            values.get("binary_artifacts_ids") is None
-            or not bool(values.get("binary_artifacts_ids"))
+        if values.get("source_artifact") is None and (
+            not isinstance(
+                values.get("binary_artifacts"), CollectionItemLookupMultiple
+            )
+            or not values.get("binary_artifacts").__root__
         ):
             raise ValueError(
-                'One of source_artifact_id or binary_artifacts_ids must be set'
+                'One of source_artifact or binary_artifacts must be set'
             )
         return values
 

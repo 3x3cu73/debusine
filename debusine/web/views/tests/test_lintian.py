@@ -43,8 +43,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             result=WorkRequest.Results.SUCCESS,
             task_data={
                 "input": {
-                    "source_artifact_id": source_artifact.id,
-                    "binary_artifacts_ids": [
+                    "source_artifact": source_artifact.id,
+                    "binary_artifacts": [
                         binary_artifact_1.id,
                         binary_artifact_2.id,
                     ],
@@ -293,16 +293,16 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         expected = {
             "source_artifact": {
                 "files": ["hello.dsc"],
-                "id": task_data_input["source_artifact_id"],
+                "id": task_data_input["source_artifact"],
             },
             "binary_artifacts": [
                 {
                     "files": ["hello-1.deb"],
-                    "id": task_data_input["binary_artifacts_ids"][0],
+                    "id": task_data_input["binary_artifacts"][0],
                 },
                 {
                     "files": ["hello-2.deb"],
-                    "id": task_data_input["binary_artifacts_ids"][1],
+                    "id": task_data_input["binary_artifacts"][1],
                 },
             ],
         }
@@ -367,10 +367,10 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         task_data_input = self.work_request.task_data["input"]
 
         self.assert_contains_artifact_information(
-            response, "Source artifact", task_data_input["source_artifact_id"]
+            response, "Source artifact", task_data_input["source_artifact"]
         )
 
-        for binary_artifact_id in task_data_input["binary_artifacts_ids"]:
+        for binary_artifact_id in task_data_input["binary_artifacts"]:
             self.assert_contains_artifact_information(
                 response, "Binary artifact", binary_artifact_id
             )
@@ -434,7 +434,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
     def test_template_output_no_source_artifact(self):
         """The view renders OK if there was no source artifact in the input."""
-        del self.work_request.task_data["input"]["source_artifact_id"]
+        del self.work_request.task_data["input"]["source_artifact"]
         self.work_request.save()
 
         response = self.client.get(
@@ -445,7 +445,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
     def test_template_output_no_binary_artifacts(self):
         """The view renders OK if there was no binary artifact in the input."""
-        del self.work_request.task_data["input"]["binary_artifacts_ids"]
+        del self.work_request.task_data["input"]["binary_artifacts"]
         self.work_request.save()
 
         response = self.client.get(

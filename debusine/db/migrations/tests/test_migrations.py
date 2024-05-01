@@ -577,3 +577,39 @@ class MigrationTests(TestHelpersMixin, TestCase):
                 ("autopkgtest", {"input": {"context_artifacts": [1, 2]}}),
             ],
         )
+
+    def test_lintian_source_artifact_id_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0045_autopkgtest_lookup",
+            migrate_to="0046_lintian_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"source_artifact_id": 1}}),
+                ("lintian", {"input": {}}),
+                ("lintian", {"backend": "incus-lxc"}),
+                ("lintian", {"input": {"source_artifact_id": 1}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"source_artifact_id": 1}}),
+                ("lintian", {"input": {}}),
+                ("lintian", {"backend": "incus-lxc"}),
+                ("lintian", {"input": {"source_artifact": 1}}),
+            ],
+        )
+
+    def test_lintian_binary_artifacts_ids_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0045_autopkgtest_lookup",
+            migrate_to="0046_lintian_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                ("lintian", {"input": {}}),
+                ("lintian", {"backend": "incus-lxc"}),
+                ("lintian", {"input": {"binary_artifacts_ids": [1, 2]}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                ("lintian", {"input": {}}),
+                ("lintian", {"backend": "incus-lxc"}),
+                ("lintian", {"input": {"binary_artifacts": [1, 2]}}),
+            ],
+        )

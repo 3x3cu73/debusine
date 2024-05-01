@@ -116,8 +116,10 @@ class UpdateSuiteLintianCollection(
             )
         task_data.setdefault("input", {})
         if source_artifact_ids:
-            task_data["input"]["source_artifact_id"] = source_artifact_ids[0]
-        task_data["input"]["binary_artifacts_ids"] = binary_artifacts_ids
+            task_data["input"]["source_artifact"] = source_artifact_ids[0]
+        task_data["input"]["binary_artifacts"] = [
+            artifact_id for artifact_id in binary_artifacts_ids
+        ]
 
         params: dict[str, Any] = {
             "task_name": "lintian",

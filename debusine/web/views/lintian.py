@@ -16,7 +16,13 @@ from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import ArtifactData
-from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.db.models import (
+    Artifact,
+    CollectionItem,
+    FileInArtifact,
+    WorkRequest,
+)
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.tasks import Lintian
 from debusine.tasks.models import LintianData
 from debusine.web.views.work_request import WorkRequestPlugin
@@ -201,12 +207,18 @@ class LintianView(WorkRequestPlugin):
         ]
 
     @classmethod
-    def _get_request_data(cls, task_data: LintianData) -> dict[str, Any]:
+    def _get_request_data(
+        cls, work_request: WorkRequest, task_data: LintianData
+    ) -> dict[str, Any]:
         """Prepare the requested data to be displayed."""
         request_data: dict[str, Any] = {}
 
-        if task_data.input.source_artifact_id is not None:
-            source_artifact_id = task_data.input.source_artifact_id
+        if task_data.input.source_artifact is not None:
+            source_artifact_id = lookup_single(
+                task_data.input.source_artifact,
+                work_request.workspace,
+                expect_type=CollectionItem.Types.ARTIFACT,
+            ).artifact.id
 
             request_data["source_artifact"] = {
                 "id": source_artifact_id,
@@ -214,11 +226,15 @@ class LintianView(WorkRequestPlugin):
             }
 
         binary_artifacts = []
-        for binary_artifact_id in task_data.input.binary_artifacts_ids:
+        for result in lookup_multiple(
+            task_data.input.binary_artifacts,
+            work_request.workspace,
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ):
             binary_artifacts.append(
                 {
-                    "id": binary_artifact_id,
-                    "files": cls._list_files(binary_artifact_id),
+                    "id": result.artifact.id,
+                    "files": cls._list_files(result.artifact.id),
                 }
             )
 
@@ -236,7 +252,7 @@ class LintianView(WorkRequestPlugin):
         lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
 
         return {
-            "request_data": self._get_request_data(task_data),
+            "request_data": self._get_request_data(work_request, task_data),
             "result": work_request.result,
             "lintian_txt_path": lintian_txt_path,
             "fail_on_severity": task_data.fail_on_severity,

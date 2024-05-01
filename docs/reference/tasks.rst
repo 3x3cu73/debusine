@@ -377,14 +377,14 @@ The ``task_data`` associated to this task can contain the following keys:
   one of the sub-keys is required but both can be given at the same time
   too.
 
-  * ``source_artifact_id`` (optional): the ``debian:source-package`` or
-    ``debian:upload`` artifact ID representing the source package to be
-    tested with lintian
-  * ``binary_artifacts_ids`` (optional): a list of
+  * ``source_artifact`` (:ref:`lookup-single`, optional): the
+    ``debian:source-package`` or ``debian:upload`` artifact representing the
+    source package to be tested with lintian
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
     ``debian:binary-package``, ``debian:binary-packages``, or
-    ``debian:upload`` artifact IDs representing the binary packages to be
+    ``debian:upload`` artifacts representing the binary packages to be
     tested with lintian (they are expected to be part of the same source
-    package as the one identified with ``source_artifact_id``)
+    package as the one identified with ``source_artifact``)
 
 .. note::
 
@@ -646,10 +646,10 @@ this task's ``child_task_data``:
 
 * ``input``:
 
-  * ``source_artifact_id``: the relevant ``debian:source-package`` artifact
-    ID in the base collection
-  * ``binary_artifacts_ids``: a list of the relevant
-    ``debian:binary-package`` artifact IDs in the base collection
+  * ``source_artifact`` (:ref:`lookup-single`): the relevant
+    ``debian:source-package`` artifact in the base collection
+  * ``binary_artifacts`` (:ref:`lookup-multiple`): a list of the relevant
+    ``debian:binary-package`` artifacts in the base collection
 
 .. todo::
 

@@ -174,8 +174,8 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         )
         work_request.task_data = {
             "input": {
-                "source_artifact_id": source_artifact.id,
-                "binary_artifacts_ids": [],
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [],
             }
         }
         work_request.save()
