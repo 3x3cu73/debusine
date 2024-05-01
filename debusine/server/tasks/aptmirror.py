@@ -10,10 +10,13 @@
 """Server-side task to mirror an external APT suite into a debusine."""
 
 import functools
+import logging
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from textwrap import dedent
@@ -66,6 +69,24 @@ class Plan(Generic[T]):
 
 class InconsistentMirrorError(Exception):
     """The remote mirror is inconsistent."""
+
+
+logger = logging.getLogger(__name__)
+
+
+def _run_and_log_errors(
+    args: Sequence[str],
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run a subprocess, logging stderr on failure."""
+    try:
+        return subprocess.run(
+            args, cwd=cwd, env=env, text=True, check=True, capture_output=True
+        )
+    except subprocess.CalledProcessError as e:
+        logger.error("Error output from %s:\n%s", shlex.join(e.cmd), e.stderr)
+        raise
 
 
 class APTMirror(BaseInternalTask[APTMirrorData]):
@@ -131,11 +152,8 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
             str(Deb822(source))
         )
 
-        subprocess.run(
-            ["apt-get", "update"],
-            env=self.make_apt_environment(temp_path),
-            check=True,
-            capture_output=True,
+        _run_and_log_errors(
+            ["apt-get", "update"], env=self.make_apt_environment(temp_path)
         )
 
     def plan_sources(self, temp_path: Path) -> Plan[Sources]:
@@ -143,11 +161,9 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
         # Source packages from the remote collection
         indexes: dict[str, tuple[Sources, str]] = {}
         for paragraph in Deb822.iter_paragraphs(
-            subprocess.run(
+            _run_and_log_errors(
                 ["apt-get", "indextargets", "Identifier: Sources"],
                 env=self.make_apt_environment(temp_path),
-                check=True,
-                capture_output=True,
             ).stdout
         ):
             with open(paragraph["Filename"]) as f:
@@ -227,7 +243,7 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
         version = source["Version"]
         (temp_download := temp_path / "download" / name).mkdir(parents=True)
         try:
-            subprocess.run(
+            _run_and_log_errors(
                 [
                     "apt-get",
                     "--download-only",
@@ -236,8 +252,6 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
                 ],
                 cwd=temp_download,
                 env=self.make_apt_environment(temp_path),
-                check=True,
-                capture_output=True,
             )
             source_package = SourcePackage.create(
                 name=package,
@@ -305,12 +319,10 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
         architecture = binary["Architecture"]
         (temp_download := temp_path / "download" / name).mkdir(parents=True)
         try:
-            subprocess.run(
+            _run_and_log_errors(
                 ["apt-get", "download", f"{package}:{architecture}={version}"],
                 cwd=temp_download,
                 env=self.make_apt_environment(temp_path),
-                check=True,
-                capture_output=True,
             )
             # The download should have resulted in exactly one file.
             [file] = temp_download.iterdir()
@@ -360,11 +372,9 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
         # Binary packages from the remote collection
         indexes: dict[str, tuple[Packages, str]] = {}
         for paragraph in Deb822.iter_paragraphs(
-            subprocess.run(
+            _run_and_log_errors(
                 ["apt-get", "indextargets", "Identifier: Packages"],
                 env=self.make_apt_environment(temp_path),
-                check=True,
-                capture_output=True,
             ).stdout
         ):
             with open(paragraph["Filename"]) as f:

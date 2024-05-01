@@ -10,12 +10,13 @@
 """Unit tests for the APTMirror task."""
 
 import hashlib
+import logging
 import os
 import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from subprocess import CompletedProcess
+from subprocess import CalledProcessError, CompletedProcess
 from textwrap import dedent
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -225,7 +226,9 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         expected_env["APT_CONFIG"] = str(temp_path / "etc/apt/apt.conf")
         mock_run.assert_called_with(
             ["apt-get", "indextargets", f"Identifier: {identifier}"],
+            cwd=None,
             env=expected_env,
+            text=True,
             check=True,
             capture_output=True,
         )
@@ -256,6 +259,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
             ["apt-get", "--download-only", "source", f"{name}={version}"],
             cwd=temp_path / "download" / f"{name}_{version}",
             env=expected_env,
+            text=True,
             check=True,
             capture_output=True,
         )
@@ -275,6 +279,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
             ["apt-get", "download", f"{name}:{architecture}={version}"],
             cwd=temp_path / "download" / f"{name}_{version}_{architecture}",
             env=expected_env,
+            text=True,
             check=True,
             capture_output=True,
         )
@@ -371,7 +376,9 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         expected_env["APT_CONFIG"] = str(apt_config)
         mock_run.assert_called_once_with(
             ["apt-get", "update"],
+            cwd=None,
             env=expected_env,
+            text=True,
             check=True,
             capture_output=True,
         )
@@ -431,6 +438,28 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
                 """
             ),
         )
+
+    def test_fetch_indexes_logs_errors(self) -> None:
+        """`fetch_indexes` logs stderr on failure."""
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm")
+
+        with (
+            patch(
+                "subprocess.run",
+                side_effect=CalledProcessError(
+                    returncode=1, cmd=["apt-get", "update"], stderr="Boom\n"
+                ),
+            ),
+            self.assertLogsContains(
+                "Error output from apt-get update:\nBoom",
+                logger="debusine.server.tasks.aptmirror",
+                level=logging.ERROR,
+            ),
+            self.assertRaises(CalledProcessError),
+        ):
+            task.fetch_indexes(temp_path)
 
     def test_plan_sources_add(self) -> None:
         """`plan_sources` plans to add sources to the collection."""
