@@ -47,13 +47,13 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         else:
             environment_lookup = environment_artifact.id
         task_data_input = {
-            "source_artifact_id": source_artifact.id,
-            "binary_artifacts_ids": [
+            "source_artifact": source_artifact.id,
+            "binary_artifacts": [
                 binary_artifact.id for binary_artifact in binary_artifacts
             ],
         }
         if context_artifacts:
-            task_data_input["context_artifacts_ids"] = [
+            task_data_input["context_artifacts"] = [
                 context_artifact.id for context_artifact in context_artifacts
             ]
 

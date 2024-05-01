@@ -22,6 +22,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
     CollectionItemType,
+    LookupMultipleResponse,
     LookupSingleResponse,
 )
 from debusine.tasks import TaskConfigError
@@ -41,8 +42,8 @@ class AutopkgtestTests(
 
     SAMPLE_TASK_DATA = {
         "input": {
-            "source_artifact_id": 5,
-            "binary_artifacts_ids": [10, 11],
+            "source_artifact": 5,
+            "binary_artifacts": [10, 11],
         },
         "host_architecture": "amd64",
         "environment": "debian/image:bookworm:amd64",
@@ -206,26 +207,26 @@ class AutopkgtestTests(
         """Valid task data do not raise any exception."""
         self.configure_task()
 
-    def test_configure_missing_required_source_artifact_id(self):
-        """Missing required field "source_artifact_id": raise exception."""
+    def test_configure_missing_required_source_artifact(self):
+        """Missing required field "source_artifact": raise exception."""
         task_no_source_artifact = copy.deepcopy(self.SAMPLE_TASK_DATA)
-        del task_no_source_artifact["input"]["source_artifact_id"]
+        del task_no_source_artifact["input"]["source_artifact"]
 
         with self.assertRaises(TaskConfigError):
             self.configure_task(task_data=task_no_source_artifact)
 
-    def test_configure_missing_required_binary_artifacts_ids(self):
-        """Missing required field "binary_artifacts_ids": raise exception."""
+    def test_configure_missing_required_binary_artifacts(self):
+        """Missing required field "binary_artifacts": raise exception."""
         task_no_binary_artifacts = copy.deepcopy(self.SAMPLE_TASK_DATA)
-        del task_no_binary_artifacts["input"]["binary_artifacts_ids"]
+        del task_no_binary_artifacts["input"]["binary_artifacts"]
 
         with self.assertRaises(TaskConfigError):
             self.configure_task(task_data=task_no_binary_artifacts)
 
-    def test_configure_accept_context_artifacts_ids(self):
-        """Optional field "context_artifacts_ids": do not raise exception."""
+    def test_configure_accept_context_artifacts(self):
+        """Optional field "context_artifacts": do not raise exception."""
         task_context_artifacts_ids = copy.deepcopy(self.SAMPLE_TASK_DATA)
-        task_context_artifacts_ids["input"]["context_artifacts_ids"] = [20, 21]
+        task_context_artifacts_ids["input"]["context_artifacts"] = [20, 21]
 
         self.configure_task(task_data=task_context_artifacts_ids)
 
@@ -677,8 +678,8 @@ class AutopkgtestTests(
 
         self.assertEqual(self.task.executor.backend_name, "unshare")
 
-    def test_fetch_input_no_context_artifacts_ids(self):
-        """Download "source_artifact_id" and "binary_artifacts_ids"."""
+    def test_fetch_input_no_context_artifacts(self):
+        """Download "source_artifact" and "binary_artifacts"."""
         debusine_mock = self.mock_debusine()
         workspace = "Testing"
         debusine_mock.download_artifact.return_value = ArtifactResponse(
@@ -712,14 +713,21 @@ class AutopkgtestTests(
 
         data_input = self.task.data.input
 
-        debusine_mock.lookup_single.side_effect = [
-            LookupSingleResponse(
-                result_type=CollectionItemType.ARTIFACT, artifact=artifact_id
-            )
-            for artifact_id in (
-                data_input.source_artifact_id,
-                *data_input.binary_artifacts_ids,
-            )
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT,
+            artifact=data_input.source_artifact,
+        )
+        debusine_mock.lookup_multiple.side_effect = [
+            LookupMultipleResponse.parse_obj(
+                [
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        artifact=artifact_id,
+                    )
+                    for artifact_id in data_input.binary_artifacts
+                ]
+            ),
+            LookupMultipleResponse.parse_obj([]),
         ]
         debusine_mock.download_artifact.return_value = ArtifactResponse(
             id=10,
@@ -736,11 +744,9 @@ class AutopkgtestTests(
 
         self.task.fetch_input(destination)
 
-        calls = [
-            call(data_input.source_artifact_id, destination, tarball=False)
-        ]
+        calls = [call(data_input.source_artifact, destination, tarball=False)]
 
-        for binary_artifact_id in data_input.binary_artifacts_ids:
+        for binary_artifact_id in data_input.binary_artifacts:
             calls.append(call(binary_artifact_id, destination, tarball=False))
 
         debusine_mock.download_artifact.assert_has_calls(calls)
@@ -748,31 +754,45 @@ class AutopkgtestTests(
         self.assertEqual(self.task._source_package_url, source_package_url)
         self.assertEqual(self.task._source_package_path, "hello.dsc")
 
-    def test_fetch_input_context_artifacts_ids(self):
-        """Download the "context_artifacts_ids"."""
+    def test_fetch_input_context_artifacts(self):
+        """Download the "context_artifacts"."""
         debusine_mock = self.mock_debusine()
 
         destination = self.create_temporary_directory()
 
         data_input = self.task.data.input
 
-        data_input.context_artifacts_ids = [50, 51]
+        data_input.context_artifacts = [50, 51]
 
-        debusine_mock.lookup_single.side_effect = [
-            LookupSingleResponse(
-                result_type=CollectionItemType.ARTIFACT, artifact=artifact_id
-            )
-            for artifact_id in (
-                data_input.source_artifact_id,
-                *data_input.binary_artifacts_ids,
-                *data_input.context_artifacts_ids,
-            )
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT,
+            artifact=data_input.source_artifact,
+        )
+        debusine_mock.lookup_multiple.side_effect = [
+            LookupMultipleResponse.parse_obj(
+                [
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        artifact=artifact_id,
+                    )
+                    for artifact_id in data_input.binary_artifacts
+                ]
+            ),
+            LookupMultipleResponse.parse_obj(
+                [
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        artifact=artifact_id,
+                    )
+                    for artifact_id in data_input.context_artifacts
+                ]
+            ),
         ]
 
         self.task.fetch_input(destination)
 
         calls = []
-        for context_artifact_id in data_input.context_artifacts_ids:
+        for context_artifact_id in data_input.context_artifacts:
             calls.append(call(context_artifact_id, destination, tarball=False))
 
         debusine_mock.download_artifact.assert_has_calls(calls)

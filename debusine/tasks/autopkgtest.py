@@ -155,9 +155,7 @@ class Autopkgtest(
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         data_input = self.data.input
-        artifact = self.fetch_artifact(
-            data_input.source_artifact_id, destination
-        )
+        artifact = self.fetch_artifact(data_input.source_artifact, destination)
 
         for file_path, file_data in artifact.files.items():
             if file_path.endswith(".dsc"):
@@ -165,11 +163,9 @@ class Autopkgtest(
                 self._source_package_path = file_path
                 break
 
-        for artifact_id in data_input.binary_artifacts_ids:
-            self.fetch_artifact(artifact_id, destination)
+        self.fetch_multiple_artifacts(data_input.binary_artifacts, destination)
 
-        for artifact_id in data_input.context_artifacts_ids:
-            self.fetch_artifact(artifact_id, destination)
+        self.fetch_multiple_artifacts(data_input.context_artifacts, destination)
 
         return True
 

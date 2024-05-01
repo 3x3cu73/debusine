@@ -523,3 +523,57 @@ class MigrationTests(TestHelpersMixin, TestCase):
             .objects.filter(username=SYSTEM_USER_NAME)
             .exists()
         )
+
+    def test_autopkgtest_source_artifact_id_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0044_collection_add_retains_artifacts",
+            migrate_to="0045_autopkgtest_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"source_artifact_id": 1}}),
+                ("autopkgtest", {"input": {}}),
+                ("autopkgtest", {"host_architecture": "amd64"}),
+                ("autopkgtest", {"input": {"source_artifact_id": 1}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"source_artifact_id": 1}}),
+                ("autopkgtest", {"input": {}}),
+                ("autopkgtest", {"host_architecture": "amd64"}),
+                ("autopkgtest", {"input": {"source_artifact": 1}}),
+            ],
+        )
+
+    def test_autopkgtest_binary_artifacts_ids_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0044_collection_add_retains_artifacts",
+            migrate_to="0045_autopkgtest_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                ("autopkgtest", {"input": {}}),
+                ("autopkgtest", {"host_architecture": "amd64"}),
+                ("autopkgtest", {"input": {"binary_artifacts_ids": [1, 2]}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"binary_artifacts_ids": [1, 2]}}),
+                ("autopkgtest", {"input": {}}),
+                ("autopkgtest", {"host_architecture": "amd64"}),
+                ("autopkgtest", {"input": {"binary_artifacts": [1, 2]}}),
+            ],
+        )
+
+    def test_autopkgtest_context_artifacts_ids_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0044_collection_add_retains_artifacts",
+            migrate_to="0045_autopkgtest_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"context_artifacts_ids": [1, 2]}}),
+                ("autopkgtest", {"input": {}}),
+                ("autopkgtest", {"host_architecture": "amd64"}),
+                ("autopkgtest", {"input": {"context_artifacts_ids": [1, 2]}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"context_artifacts_ids": [1, 2]}}),
+                ("autopkgtest", {"input": {}}),
+                ("autopkgtest", {"host_architecture": "amd64"}),
+                ("autopkgtest", {"input": {"context_artifacts": [1, 2]}}),
+            ],
+        )

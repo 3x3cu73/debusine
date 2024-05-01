@@ -227,27 +227,27 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data:
 
-  * ``source_artifact_id`` (required): the ``debian:source-package`` or
-    ``debian:upload`` artifact ID representing the source package to be
-    tested with autopkgtest
-  * ``binary_artifacts_ids`` (required): a list of
-    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
-    representing the binary packages to be tested with autopkgtest (they are
-    expected to be part of the same source package as the one identified
-    with ``source_artifact_id``)
-  * ``context_artifacts_ids`` (optional): a list of
-    ``debian:binary-packages`` or ``debian:upload`` artifact IDs
-    representing a special context for the tests. This is used to trigger
-    autopkgtests of reverse dependencies, where ``context_artifacts_ids`` is
-    set to the artifacts of the updated package whose reverse dependencies
-    are tested, and source/binary artifact IDs are one of the reverse
-    dependency whose autopkgtests will be executed.
+  * ``source_artifact`` (:ref:`lookup-single`, required): the
+    ``debian:source-package`` or ``debian:upload`` artifact representing the
+    source package to be tested with autopkgtest
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
+    ``debian:binary-packages`` or ``debian:upload`` artifacts representing
+    the binary packages to be tested with autopkgtest (they are expected to
+    be part of the same source package as the one identified with
+    ``source_artifact``)
+  * ``context_artifacts`` (:ref:`lookup-multiple`, optional): a list of
+    ``debian:binary-packages`` or ``debian:upload`` artifacts representing a
+    special context for the tests. This is used to trigger autopkgtests of
+    reverse dependencies, where ``context_artifacts`` is set to the
+    artifacts of the updated package whose reverse dependencies are tested,
+    and source/binary artifacts are one of the reverse dependencies whose
+    autopkgtests will be executed.
 
 * ``host_architecture`` (required): the Debian architecture that will be
   used in the chroot or VM where tests are going to be run.  The
-  packages submitted in ``input:binary_artifacts_ids`` usually have a
-  matching architecture (but need not in the case of cross-architecture
-  package testing, eg. testing i386 packages in an amd64 system).
+  packages submitted in ``input:binary_artifacts`` usually have a matching
+  architecture (but need not in the case of cross-architecture package
+  testing, eg. testing i386 packages in an amd64 system).
 
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` or
@@ -310,10 +310,10 @@ The ``task_data`` associated to this task can contain the following keys:
    differences between the mirror used to schedule jobs and the mirror
    used by the jobs result in tests that are not testing the version that
    we want. At this point, we believe it's better to submit all modified
-   packages explicitly via ``input:context_artifacts_ids`` so that we are
-   sure of the .deb that we are submitting and testing with. That way we
-   can even test reverse dependencies before the modified package is
-   available in any repository.
+   packages explicitly via ``input:context_artifacts`` so that we are sure
+   of the .deb that we are submitting and testing with. That way we can even
+   test reverse dependencies before the modified package is available in any
+   repository.
 
    This assumes that we can submit arbitrary .deb on the command line and
    that they are effectively used as part of the package setup.

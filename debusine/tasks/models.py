@@ -252,6 +252,10 @@ class CollectionItemLookupMultiple(BaseTaskDataModel):
                 "a list"
             )
 
+    def __iter__(self):
+        """Iterate over individual lookups."""
+        return iter(self.__root__)
+
 
 class NotificationDataEmail(BaseTaskDataModel):
     """Channel data for email notifications."""
@@ -329,12 +333,19 @@ class NoopData(BaseTaskData):
     result: bool = True
 
 
+def empty_lookup_multiple() -> CollectionItemLookupMultiple:
+    """Return an empty :py:class:`CollectionItemLookupMultiple`."""
+    return CollectionItemLookupMultiple.parse_obj([])
+
+
 class AutopkgtestInput(BaseTaskDataModel):
     """Input for an autopkgtest task."""
 
-    source_artifact_id: int
-    binary_artifacts_ids: list[int]
-    context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+    source_artifact: CollectionItemLookupSingle
+    binary_artifacts: CollectionItemLookupMultiple
+    context_artifacts: CollectionItemLookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
 
 
 class AutopkgtestFailOn(BaseTaskDataModel):
