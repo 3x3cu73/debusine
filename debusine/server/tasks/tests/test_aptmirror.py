@@ -256,7 +256,13 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         expected_env = os.environ.copy()
         expected_env["APT_CONFIG"] = str(temp_path / "etc/apt/apt.conf")
         mock_run.assert_called_once_with(
-            ["apt-get", "--download-only", "source", f"{name}={version}"],
+            [
+                "apt-get",
+                "--download-only",
+                "--only-source",
+                "source",
+                f"{name}={version}",
+            ],
             cwd=temp_path / "download" / f"{name}_{version}",
             env=expected_env,
             text=True,

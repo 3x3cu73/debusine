@@ -247,6 +247,7 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
                 [
                     "apt-get",
                     "--download-only",
+                    "--only-source",
                     "source",
                     f"{package}={version}",
                 ],
