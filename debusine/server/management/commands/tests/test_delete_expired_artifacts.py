@@ -24,6 +24,8 @@ from django.utils import timezone
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
+    CollectionItem,
     DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     File,
@@ -32,11 +34,13 @@ from debusine.db.models import (
     FileStore,
     Workspace,
     default_file_store,
+    default_workspace,
 )
 from debusine.db.tests.utils import (
     RunInParallelTransaction,
     RunInThreadAndCloseDBConnections,
 )
+from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.management.commands.delete_expired_artifacts import (
     DeleteExpiredArtifacts,
 )
@@ -68,7 +72,23 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(Artifact.objects.count(), 2)
         self.assertEqual(ArtifactRelation.objects.count(), 1)
 
-        stdout, stderr, retval = call_command("delete_expired_artifacts")
+        now = timezone.now()
+
+        func_dfh = mock.Mock()
+        func_dm = mock.Mock()
+        func_tzn = mock.Mock()
+        func_tzn.return_value = now
+        with mock.patch(
+            "debusine.db.models.CollectionItemManager.drop_full_history",
+            func_dfh,
+        ), mock.patch(
+            "debusine.db.models.CollectionItemManager.drop_metadata", func_dm
+        ), mock.patch(
+            "django.utils.timezone.now", func_tzn
+        ):
+            stdout, stderr, retval = call_command("delete_expired_artifacts")
+        func_dfh.assert_called_once_with(now)
+        func_dm.assert_called_once_with(now)
 
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
@@ -180,7 +200,47 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         artifact_1.created_at = timezone.now() - timedelta(days=2)
         artifact_1.save()
 
+        collection_parent_1 = Collection.objects.create(
+            name="collection-1",
+            category="collection-1",
+            workspace=default_workspace(),
+            retains_artifacts=False,
+        )
+        CollectionItem.objects.create(
+            name="test-2",
+            category="test-2",
+            parent_collection=collection_parent_1,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact_1,
+            created_by_user=self.get_test_user(),
+        )
+
         self.assertEqual(self.delete_expired_artifacts._mark_to_keep(), set())
+
+    def test_mark_to_keep_only_artifact_is_retained(self):
+        """One artifact, expired yesterday. retains_artifacts is set."""
+        artifact_1, _ = self.create_artifact(expiration_delay=1)
+        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.save()
+
+        collection_parent_1 = Collection.objects.create(
+            name="collection-1",
+            category="collection-1",
+            workspace=default_workspace(),
+            retains_artifacts=True,
+        )
+        CollectionItem.objects.create(
+            name="test-2",
+            category="test-2",
+            parent_collection=collection_parent_1,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact_1,
+            created_by_user=self.get_test_user(),
+        )
+
+        self.assertEqual(
+            self.delete_expired_artifacts._mark_to_keep(), {artifact_1.id}
+        )
 
     def test_mark_to_keep_all_artifacts_non_expired_or_targeted(self):
         """Keep both artifacts: the expired is targeted by the not-expired."""
@@ -304,6 +364,47 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             self.out.getvalue(),
             _format_deleted_artifacts({artifact_1, artifact_2}),
+        )
+
+    def test_sweep_delete_artifacts_no_retains(self):
+        """Sweep() delete the artifacts from the collections."""
+        artifact, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "apt",
+                "with_dev": True,
+            },
+            expiration_delay=1,
+        )
+        artifact.created_at = timezone.now() - timedelta(days=2)
+        artifact.save()
+
+        collection = Collection.objects.create(
+            name="Debian",
+            category="debian:environments",
+            workspace=default_workspace(),
+        )
+
+        manager = DebianEnvironmentsManager(collection=collection)
+        manager.add_artifact(
+            artifact,
+            user=self.get_test_user(),
+            variables={"codename": "trixie"},
+        )
+
+        artifacts_to_keep = self.delete_expired_artifacts._mark_to_keep()
+
+        self.delete_expired_artifacts._verbosity = 2
+
+        self.delete_expired_artifacts._dry_run = False
+        self.delete_expired_artifacts._sweep(artifacts_to_keep)
+
+        self.assertEqual(Artifact.objects.all().count(), 0)
+        self.assertEqual(
+            self.out.getvalue(),
+            _format_deleted_artifacts({artifact}),
         )
 
     def test_delete_artifact_all_related_files(self):

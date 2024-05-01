@@ -21,6 +21,7 @@ from django.utils import timezone
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    CollectionItem,
     File,
     FileInArtifact,
     FileInStore,
@@ -141,6 +142,8 @@ class DeleteExpiredArtifacts:
 
         try:
             with self.lock_tables(self._tables_to_lock()):
+                CollectionItem.objects.drop_full_history(self._initial_time)
+                CollectionItem.objects.drop_metadata(self._initial_time)
                 artifact_ids = self._mark_to_keep()
 
                 delete_files_from_stores = self._sweep(artifact_ids)
@@ -172,7 +175,12 @@ class DeleteExpiredArtifacts:
         visited: set[int] = set()
 
         assert self._initial_time is not None
-        for artifact in Artifact.objects.not_expired(self._initial_time):
+        not_expired = Artifact.objects.not_expired(self._initial_time)
+        part_of_collection = (
+            Artifact.objects.part_of_collection_with_retains_artifacts()
+        )
+
+        for artifact in not_expired | part_of_collection:
             self._traverse_and_mark_from_artifact(
                 artifact.id, marked_to_keep, visited
             )
@@ -195,6 +203,10 @@ class DeleteExpiredArtifacts:
         """
         if self._dry_run:
             return set()
+
+        for collection_item in artifact.collection_items.all():
+            collection_item.parent_collection.manager.remove_artifact(artifact)
+            artifact.collection_items.update(artifact=None)
 
         delete_filesobjs = set()
 

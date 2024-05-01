@@ -498,6 +498,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 name=f"workflow-{work_request.id}",
                 category="debusine:workflow-internal",
                 workspace=work_request.workspace,
+                retains_artifacts=True,
             )
             work_request.save()
 
@@ -1464,6 +1465,16 @@ class ArtifactManager(models.Manager["Artifact"]):
             )
         )
 
+    def part_of_collection_with_retains_artifacts(self) -> QuerySet["Artifact"]:
+        """
+        Return Artifacts where the parent_collections has retains_artifacts set.
+
+        :return: Artifacts that are part of a retains_artifacts collection.
+        """
+        return self.get_queryset().filter(
+            parent_collections__retains_artifacts=True
+        )
+
 
 class Artifact(models.Model):
     """Artifact model."""
@@ -1795,6 +1806,7 @@ class Collection(models.Model):
     full_history_retention_period = models.DurationField(null=True, blank=True)
     metadata_only_retention_period = models.DurationField(null=True, blank=True)
     workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    retains_artifacts = models.BooleanField(default=False)
 
     child_artifacts = models.ManyToManyField(
         Artifact,
@@ -1882,6 +1894,34 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             data=data,
             created_by_user=created_by_user,
         )
+
+    def drop_full_history(self, at: datetime):
+        """
+        Drop artifacts from collections after full_history_retention_period.
+
+        :param at: datetime to check if the artifacts are old enough.
+        """
+        self.get_queryset().exclude(removed_at__isnull=True).filter(
+            # https://github.com/typeddjango/django-stubs/issues/1548
+            removed_at__lt=(
+                at - F("parent_collection__full_history_retention_period")  # type: ignore[operator] # noqa: E501
+            )
+        ).update(artifact=None)
+
+    def drop_metadata(self, at: datetime) -> None:
+        """
+        Delete old collection items.
+
+        After full_history_retention_period + metadata_only_retention_period.
+
+        :param at: datetime to check if the collection item is old enough.
+        """
+        self.get_queryset().exclude(removed_at__isnull=True).filter(
+            # https://github.com/typeddjango/django-stubs/issues/1548
+            removed_at__lt=(
+                at - F("parent_collection__full_history_retention_period") - F("parent_collection__metadata_only_retention_period")  # type: ignore[operator] # noqa: E501
+            )
+        ).delete()
 
 
 class CollectionItemActiveManager(CollectionItemManager):
