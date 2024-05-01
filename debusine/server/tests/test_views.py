@@ -74,7 +74,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
     WorkRequestPagination,
 )
-from debusine.tasks.models import CollectionItemLookupMultiple
+from debusine.tasks.models import CollectionItemLookupMultiple, TaskTypes
 from debusine.test import JSONResponseProtocol, TestHelpersMixin
 from debusine.test.utils import (
     data_generator,
@@ -176,6 +176,7 @@ class WorkRequestMixin:
                 'completed_at': _timestamp(work_request.completed_at),
                 'duration': work_request.duration,
                 'worker': work_request.worker_id,
+                'task_type': TaskTypes.WORKER,
                 'task_data': work_request.task_data,
                 'priority_base': work_request.priority_base,
                 'priority_adjustment': work_request.priority_adjustment,
@@ -256,6 +257,7 @@ class WorkRequestMixin:
                         'completed_at': _timestamp(work_request.completed_at),
                         'duration': work_request.duration,
                         'worker': work_request.worker_id,
+                        'task_type': TaskTypes.WORKER,
                         'task_data': work_request.task_data,
                         'priority_base': work_request.priority_base,
                         'priority_adjustment': work_request.priority_adjustment,
@@ -3631,3 +3633,109 @@ class WorkflowTemplateViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         with self.assertRaises(WorkflowTemplate.DoesNotExist):
             template.refresh_from_db()
+
+
+class WorkflowViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkflowView."""
+
+    def setUp(self):
+        """Set up common objects."""
+        self.client = APIClient()
+        self.token = self.create_token_enabled(with_user=True)
+
+    def post_workflow(self, data: dict[str, Any]) -> HttpResponseBase:
+        """Post a workflow creation request to api:workflows."""
+        return self.client.post(
+            reverse("api:workflows"),
+            data=data,
+            HTTP_TOKEN=self.token.key,
+            format="json",
+        )
+
+    def test_authentication_credentials_not_provided(self):
+        """A Token is required to use the endpoint."""
+        response = self.client.post(reverse("api:workflows"))
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Authentication credentials were not provided.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_create_workflow_success(self):
+        """Create a workflow."""
+        artifact, _ = self.create_artifact()
+        WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="sbuild",
+            task_data={"architectures": ["amd64", "arm64"]},
+        )
+
+        response = self.post_workflow(
+            {
+                "template_name": "test",
+                "task_data": {
+                    "input": {"source_artifact_id": artifact.id},
+                    "target_distribution": "debian:bookworm",
+                },
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        workflow = WorkRequest.objects.latest("created_at")
+        self.assertEqual(response.json(), WorkRequestSerializer(workflow).data)
+        self.assertDictContainsAll(
+            response.json(),
+            {
+                "workspace": DEFAULT_WORKSPACE_NAME,
+                "created_by": self.token.user.id,
+                "task_type": TaskTypes.WORKFLOW,
+                "task_name": "sbuild",
+                "task_data": {
+                    "input": {"source_artifact_id": artifact.id},
+                    "target_distribution": "debian:bookworm",
+                    "architectures": ["amd64", "arm64"],
+                },
+                "priority_base": 0,
+            },
+        )
+
+    def test_create_workflow_different_workspace(self):
+        """Create a workflow in a non-default workspace."""
+        workspace = self.create_workspace(name="test-workspace")
+        artifact, _ = self.create_artifact()
+        WorkflowTemplate.objects.create(
+            name="test",
+            workspace=workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64", "arm64"]},
+        )
+
+        response = self.post_workflow(
+            {
+                "template_name": "test",
+                "workspace": workspace.name,
+                "task_data": {
+                    "input": {"source_artifact_id": artifact.id},
+                    "target_distribution": "debian:bookworm",
+                },
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        workflow = WorkRequest.objects.latest("created_at")
+        self.assertEqual(response.json(), WorkRequestSerializer(workflow).data)
+        self.assertEqual(workflow.workspace, workspace)
+
+    def test_create_workflow_nonexistent_template(self):
+        """The view returns HTTP 404 if the workflow template does not exist."""
+        response = self.post_workflow(
+            {"template_name": "test", "task_data": {}}
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Workflow template not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )

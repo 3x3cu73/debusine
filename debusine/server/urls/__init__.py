@@ -23,6 +23,7 @@ from debusine.server.views import (
     UploadFileView,
     WorkRequestView,
     WorkflowTemplateView,
+    WorkflowView,
 )
 
 app_name = 'server'
@@ -98,4 +99,5 @@ urlpatterns = [
         WorkflowTemplateView.as_view(),
         name="workflow-template-detail",
     ),
+    path("1.0/workflow/", WorkflowView.as_view(), name="workflows"),
 ]
