@@ -3173,15 +3173,15 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
         ).dict()["__root__"]
         self.assertEqual(
             lookup,
-            [
+            (
                 {
                     "category": None,
                     "child_type": "artifact",
                     "collection": "collection@test",
                     "data_matchers": {},
                     "name_matcher": None,
-                }
-            ],
+                },
+            ),
         )
 
         response = self.post_lookup(lookup, CollectionItem.Types.ARTIFACT)

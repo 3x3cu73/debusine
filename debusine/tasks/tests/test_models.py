@@ -41,15 +41,15 @@ class CollectionItemLookupTests(TestCase):
         self.assertEqual(
             lookup.dict(),
             {
-                "__root__": [
+                "__root__": (
                     {
                         "collection": "debian@debian:archive",
                         "child_type": "artifact",
                         "category": None,
                         "name_matcher": None,
                         "data_matchers": {},
-                    }
-                ]
+                    },
+                )
             },
         )
 
@@ -209,7 +209,7 @@ class CollectionItemLookupTests(TestCase):
         self.assertEqual(
             lookup.dict(),
             {
-                "__root__": [
+                "__root__": (
                     {
                         "collection": "debian@debian:archive",
                         "child_type": "artifact",
@@ -226,7 +226,7 @@ class CollectionItemLookupTests(TestCase):
                     },
                     "123@artifacts",
                     124,
-                ]
+                )
             },
         )
 
@@ -267,17 +267,15 @@ class LintianDataTests(TestCase):
 
     def test_input_validation(self):
         """Test LintianInput validation."""
-        task_models.LintianInput(source_artifact_id=1)
-        task_models.LintianInput(binary_artifacts_ids=[1])
-        task_models.LintianInput(binary_artifacts_ids=[1, 2])
+        task_models.LintianInput(source_artifact=1)
+        task_models.LintianInput(binary_artifacts=[1])
+        task_models.LintianInput(binary_artifacts=[1, 2])
 
-        error_msg = (
-            "One of source_artifact_id or binary_artifacts_ids must be set"
-        )
+        error_msg = "One of source_artifact or binary_artifacts must be set"
         with self.assertRaisesRegex(ValueError, error_msg):
             task_models.LintianInput()
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.LintianInput(binary_artifacts_ids=[])
+            task_models.LintianInput(binary_artifacts=[])
 
 
 class SystemBootstrapDataTests(TestCase):

@@ -64,8 +64,8 @@ class IntegrationTaskLintianTests(
         task_data = textwrap.dedent(
             f'''\
             input:
-              source_artifact_id: {source_artifact_id}
-              binary_artifacts_ids: [{upload_artifact_id}]
+              source_artifact: {source_artifact_id}
+              binary_artifacts: [{upload_artifact_id}]
             environment: {self._environment_id}
             '''
         )
