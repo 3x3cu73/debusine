@@ -523,13 +523,14 @@ class MmDebstrapTests(
         )
         self.assertEqual(self.task._customization_script.read_text(), script)
 
-    def write_os_release(self, directory: Path, codename: str="bookworm", version: int=12) -> dict[str, str]:
+    def write_os_release(
+        self, directory: Path, codename: str = "bookworm", version: int = 12
+    ) -> dict[str, str]:
         """
         Write in directory / self.task._OS_RELEASE_FILE a release file.
 
         :return: dictionary with keys to values.
         """
-
         data = {
             "ID": "debian",
             "NAME": "Debian GNU/Linux",
@@ -580,6 +581,106 @@ class MmDebstrapTests(
                 ],
                 "vendor": os_release_data["ID"],
                 "codename": os_release_data["VERSION_CODENAME"],
+                "pkglist": packages,
+                "with_dev": True,
+                "with_init": True,
+                "mirror": mirror,
+            },
+        )
+
+        calls.append(
+            call(
+                expected_system_artifact,
+                workspace=self.task.workspace_name,
+                work_request=self.task.work_request_id,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
+    def test_upload_artifacts_jessie(self):
+        """Test upload_artifacts() for a jessie tarball."""
+        directory = self.create_temporary_directory()
+
+        system_tarball = directory / MmDebstrap._OUTPUT_SYSTEM_FILE
+        system_tarball.write_bytes(b"Generated tarball")
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        os_release_data = self.write_os_release(
+            directory, codename="jessie", version=8
+        )
+        (directory / self.task._TEST_SBIN_INIT_RETURN_CODE_FILE).write_text("0")
+
+        packages = self.patch_subprocess_run_pkglist()
+
+        mirror = self.SAMPLE_TASK_DATA["bootstrap_repositories"][0]["mirror"]
+        self.task.data.bootstrap_repositories[0].suite = "jessie"
+
+        self.task.upload_artifacts(directory, execution_success=True)
+
+        calls = []
+
+        expected_system_artifact = DebianSystemTarballArtifact.create(
+            system_tarball,
+            data={
+                "variant": None,
+                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
+                    "architecture"
+                ],
+                "vendor": os_release_data["ID"],
+                "codename": "jessie",
+                "pkglist": packages,
+                "with_dev": True,
+                "with_init": True,
+                "mirror": mirror,
+            },
+        )
+
+        calls.append(
+            call(
+                expected_system_artifact,
+                workspace=self.task.workspace_name,
+                work_request=self.task.work_request_id,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
+    def test_upload_artifacts_sid(self):
+        """Test upload_artifacts() for a sid tarball."""
+        directory = self.create_temporary_directory()
+
+        system_tarball = directory / MmDebstrap._OUTPUT_SYSTEM_FILE
+        system_tarball.write_bytes(b"Generated tarball")
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        os_release_data = self.write_os_release(
+            directory, codename="trixie", version=13
+        )
+        (directory / self.task._TEST_SBIN_INIT_RETURN_CODE_FILE).write_text("0")
+
+        packages = self.patch_subprocess_run_pkglist()
+
+        mirror = self.SAMPLE_TASK_DATA["bootstrap_repositories"][0]["mirror"]
+        self.task.data.bootstrap_repositories[0].suite = "unstable"
+
+        self.task.upload_artifacts(directory, execution_success=True)
+
+        calls = []
+
+        expected_system_artifact = DebianSystemTarballArtifact.create(
+            system_tarball,
+            data={
+                "variant": None,
+                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
+                    "architecture"
+                ],
+                "vendor": os_release_data["ID"],
+                "codename": "sid",
                 "pkglist": packages,
                 "with_dev": True,
                 "with_init": True,
