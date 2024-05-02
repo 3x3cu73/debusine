@@ -214,9 +214,9 @@ class DebusineHttpClient:
         :raises exceptions.ClientConnectionError: the client could not connect
           to the server.
         :raises ValueError: invalid options passed.
+        :raises DebusineError: the server returned an error with
+          application/problem+json. Contains the detail message.
         :raises exceptions.ClientForbiddenError: the server returned HTTP 403.
-        :raises DebusineError: the server returned HTTP 400. Contains the
-          detail message.
         :return: an object of the expected_class or None if expected_class
           was None.
         """
@@ -249,12 +249,12 @@ class DebusineHttpClient:
             return self._handle_response_content(response, expected_class, url)
         elif response.status_code == requests.codes.not_found:
             raise exceptions.NotFoundError(f'Not found ({url})')
+        elif error := self._debusine_problem(response):
+            raise exceptions.DebusineError(error)
         elif response.status_code == requests.codes.forbidden:
             raise exceptions.ClientForbiddenError(
                 f"HTTP 403. Token ({self._token}) is invalid or disabled"
             )
-        elif error := self._debusine_problem(response):
-            raise exceptions.DebusineError(error)
         else:
             raise exceptions.UnexpectedResponseError(
                 f'Server returned unexpected status '

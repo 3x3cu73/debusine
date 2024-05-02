@@ -208,6 +208,31 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             debusine_client._api_request("GET", self.api_url, TestResponse)
 
     @responses.activate
+    def test_api_request_raise_403_error_with_detail(self):
+        """Raise TokenDisabledError: server returned HTTP 403 with detail."""
+        title = "Error"
+        detail = "You do not have permission to perform this action."
+
+        self.responses_add_problem(
+            responses.GET,
+            self.api_url,
+            title,
+            detail=detail,
+            status=requests.codes.forbidden,
+        )
+
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+        with self.assertRaises(exceptions.DebusineError) as debusine_error:
+            debusine_client._api_request("GET", self.api_url, TestResponse)
+
+        exception = debusine_error.exception
+
+        self.assertEqual(
+            exception.problem,
+            {"title": title, "detail": detail, "validation_errors": None},
+        )
+
+    @responses.activate
     def test_api_request_raise_unexpected_error(self):
         """Raise UnexpectedResponseError for unexpected status code."""
         self.responses_add_test_endpoint(status=requests.codes.teapot)
