@@ -10,7 +10,6 @@
 """Unit tests for MmDebstrap class."""
 import copy
 import shlex
-import textwrap
 from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import call
@@ -524,34 +523,32 @@ class MmDebstrapTests(
         )
         self.assertEqual(self.task._customization_script.read_text(), script)
 
-    def write_os_release(self, directory: Path) -> dict[str, str]:
+    def write_os_release(self, directory: Path, codename: str="bookworm", version: int=12) -> dict[str, str]:
         """
         Write in directory / self.task._OS_RELEASE_FILE a release file.
 
         :return: dictionary with keys to values.
         """
-        vendor = "debian"
-        codename = "bookworm"
-        pretty_name = "Debian GNU/Linux 12 (bookworm)"
-        name = "Debian GNU/Linux"
+
+        data = {
+            "ID": "debian",
+            "NAME": "Debian GNU/Linux",
+            "PRETTY_NAME": f"Debian GNU/Linux {version} ({codename})",
+            "VERSION": f"{version} ({codename})",
+            "VERSION_CODENAME": codename,
+            "VERSION_ID": str(version),
+        }
+
+        if codename == "jessie":
+            del data["VERSION_CODENAME"]
+        if version >= 13:
+            del data["VERSION"]
+            del data["VERSION_ID"]
 
         (directory / self.task._OS_RELEASE_FILE).write_text(
-            textwrap.dedent(
-                f"""\
-                ID={vendor}
-                VERSION_CODENAME={codename}
-                PRETTY_NAME="{pretty_name}"
-                NAME="{name}"
-            """
-            )
+            "\n".join(f"{k}={shlex.quote(v)}" for k, v in data.items()) + "\n"
         )
-
-        return {
-            "ID": vendor,
-            "VERSION_CODENAME": codename,
-            "PRETTY_NAME": pretty_name,
-            "NAME": name,
-        }
+        return data
 
     def test_upload_artifacts(self):
         """Test upload_artifacts()."""
