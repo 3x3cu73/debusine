@@ -34,7 +34,14 @@ Incus needs some basic configuration. See `upstream docs
 <https://linuxcontainers.org/incus/docs/main/howto/initialize/>`_ for
 more details.
 
-First give yourself administrative powers in Incus:
+The debusine repository includes a script
+``bin/configure-worker-incus.sh`` that will automatically configure
+Incus for a worker.
+If you use this script, you can skip down to the :ref:`steps to enable
+virtualisation <enable_virtualization>`.
+
+If you'd like to configure Incus manually, first give yourself
+administrative powers in Incus:
 
 .. code-block:: console
 

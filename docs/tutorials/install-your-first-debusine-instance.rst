@@ -17,10 +17,6 @@ running Debian 12 (bookworm).
    other virtualization tools (libvirt and virt-manager, virtualbox,
    etc.), feel free to use those and to adapt the instructions.
 
-   Incus can also be used to :ref:`execute job from debusine
-   <set-up-incus>`, but in this section we only (optionally) use it to
-   host debusine itself.
-
 Configure the hypervisor to host the debusine instance (with Incus)
 -------------------------------------------------------------------
 
@@ -261,6 +257,15 @@ Finally, you approve the worker on the server side:
 
    Number of workers: 1
    root@debusine:~# sudo -u debusine-server debusine-admin manage_worker enable debusine-internal
+
+The recommended worker backend for debusine is Incus. To use this,
+install Incus on your debusine worker. For more details, see
+:ref:`set-up-incus`:
+
+.. code-block:: console
+
+   root@debusine:~# apt install incus
+   root@debusine:~# /usr/share/doc/debusine-worker/examples/configure-worker-incus.sh
 
 The worker is now ready to process work requests. You can start to
 experiment with debusine's features. For this, you can follow the
