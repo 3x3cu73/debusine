@@ -166,13 +166,15 @@ class Sbuild(
         """Download the source artifact."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")
-        source_artifact_id = self.data.input.source_artifact_id
+
+        source_artifact_lookup = self.data.input.source_artifact
+        source_artifact_id = self.lookup_single_artifact(source_artifact_lookup)
         artifact = self.debusine.artifact_get(source_artifact_id)
         if artifact.category != "debian:source-package":
             self.append_to_log_file(
                 "fetch_input.log",
                 [
-                    f"input.source_artifact_id points to a "
+                    f"input.source_artifact points to a "
                     f"{artifact.category}, not the expected "
                     f"debian:source-package."
                 ],
@@ -184,10 +186,12 @@ class Sbuild(
                 break
         else:
             raise AssertionError("No .dsc file found in source package.")
-
         self.fetch_artifact(source_artifact_id, destination)
 
-        for artifact_id in self.data.input.extra_binary_artifact_ids:
+        extra_binary_artifacts_lookup = self.data.input.extra_binary_artifacts
+        for artifact_id in self.lookup_multiple_artifacts(
+            extra_binary_artifacts_lookup
+        ):
             artifact = self.debusine.artifact_get(artifact_id)
             if artifact.category in (
                 "debian:binary-package",
@@ -199,7 +203,7 @@ class Sbuild(
                 self.append_to_log_file(
                     "fetch_input.log",
                     [
-                        f"input.extra_binary_artifact_ids includes artifact "
+                        f"input.extra_binary_artifacts includes artifact "
                         f"{artifact_id}, a {artifact.category}, not the "
                         f"expected debian:binary-package or "
                         f"debian:binary-packages."

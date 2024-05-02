@@ -165,7 +165,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         def _create_valid_work_request():
             task_data = {
                 "input": {
-                    "source_artifact_id": 5,
+                    "source_artifact": 5,
                 },
                 "distribution": "bullseye",
                 "backend": "schroot",

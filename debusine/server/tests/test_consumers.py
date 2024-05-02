@@ -739,7 +739,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
             result=WorkRequest.Results.SUCCESS,
             task_data={
                 "input": {
-                    "source_artifact_id": 5,
+                    "source_artifact": 5,
                 },
                 "distribution": "stable",
                 "backend": "schroot",

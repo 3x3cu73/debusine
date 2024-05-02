@@ -656,8 +656,10 @@ class PiupartsData(BaseTaskDataWithExecutor):
 class SbuildInput(BaseTaskDataModel):
     """Input for a sbuild task."""
 
-    source_artifact_id: int
-    extra_binary_artifact_ids: list[int] = pydantic.Field(default_factory=list)
+    source_artifact: CollectionItemLookupSingle
+    extra_binary_artifacts: CollectionItemLookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
 
 
 class SbuildBuildComponent(StrEnum):

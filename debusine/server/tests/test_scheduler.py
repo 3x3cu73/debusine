@@ -38,7 +38,7 @@ class HelperMixin:
 
     SAMPLE_TASK_DATA = {
         "input": {
-            "source_artifact_id": 10,
+            "source_artifact": 10,
         },
         "distribution": "unstable",
         "backend": "schroot",

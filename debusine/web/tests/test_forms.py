@@ -233,7 +233,7 @@ class WorkRequestFormTests(TestCase):
         host_architecture: amd64
         backend: schroot
         input:
-            source_artifact_id: 5
+            source_artifact: 5
         """  # noqa: E501
         )
 
@@ -318,7 +318,7 @@ class WorkRequestFormTests(TestCase):
         - all
         host_architecture: amd64
         input:
-          source_artifact_id: 5
+          source_artifact: 5
         """  # noqa: E501
         )
 
@@ -340,7 +340,7 @@ class WorkRequestFormTests(TestCase):
         """clean_data_yaml return parsed YAML in a dictionary."""
         task_data = {
             "input": {
-                "source_artifact_id": 1,
+                "source_artifact": 1,
             },
             "host_architecture": "amd64",
             "environment": "debian/tarball:bookworm:amd64",

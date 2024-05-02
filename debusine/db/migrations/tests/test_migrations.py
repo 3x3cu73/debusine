@@ -613,3 +613,39 @@ class MigrationTests(TestHelpersMixin, TestCase):
                 ("lintian", {"input": {"binary_artifacts": [1, 2]}}),
             ],
         )
+
+    def test_sbuild_source_artifact_id_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0046_lintian_lookup",
+            migrate_to="0047_sbuild_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"source_artifact_id": 1}}),
+                ("sbuild", {"input": {}}),
+                ("sbuild", {"host_architecture": "amd64"}),
+                ("sbuild", {"input": {"source_artifact_id": 1}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"source_artifact_id": 1}}),
+                ("sbuild", {"input": {}}),
+                ("sbuild", {"host_architecture": "amd64"}),
+                ("sbuild", {"input": {"source_artifact": 1}}),
+            ],
+        )
+
+    def test_sbuild_extra_binary_artifacts_ids_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0046_lintian_lookup",
+            migrate_to="0047_sbuild_lookup",
+            old_work_requests=[
+                ("foo", {"input": {"extra_binary_artifact_ids": [1, 2]}}),
+                ("sbuild", {"input": {}}),
+                ("sbuild", {"host_architecture": "amd64"}),
+                ("sbuild", {"input": {"extra_binary_artifact_ids": [1, 2]}}),
+            ],
+            new_work_requests=[
+                ("foo", {"input": {"extra_binary_artifact_ids": [1, 2]}}),
+                ("sbuild", {"input": {}}),
+                ("sbuild", {"host_architecture": "amd64"}),
+                ("sbuild", {"input": {"extra_binary_artifacts": [1, 2]}}),
+            ],
+        )

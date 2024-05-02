@@ -38,7 +38,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
     @cached_property
     def source_package(self) -> Artifact:
         """Source package artifact."""
-        artifact = Artifact.objects.get(pk=self.data.input.source_artifact_id)
+        assert self.workspace is not None
+        artifact = lookup_single(
+            self.data.input.source_artifact,
+            self.workspace,
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ).artifact
         if artifact.category != "debian:source-package":
             raise ValueError(
                 f"source artifact is type {artifact.category!r}"

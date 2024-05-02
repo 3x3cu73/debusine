@@ -62,14 +62,14 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data
 
-  * ``source_artifact_id`` (required): source_artifact_id pointing to a source
-    package, it is used to retrieve the source package to build.
+  * ``source_artifact`` (:ref:`lookup-string`, required): source artifact
+    pointing to a source package, used to retrieve the source package to
+    build.
 
-  * ``extra_binary_artifact_ids``: (optional). List of artifact IDs.
-    If provided these binary package artifacts
-    (``debian:binary-package`` or ``debian:binary-packages``) are
-    downloaded and made available to apt when installing
-    build-dependencies.
+  * ``extra_binary_artifacts``: (:ref:`lookup-dict` or :ref:`lookup-list`,
+    optional). List of artifacts.  If provided these binary package
+    artifacts (``debian:binary-package`` or ``debian:binary-packages``) are
+    downloaded and made available to apt when installing build-dependencies.
 
 * ``distribution`` (required if ``backend`` is ``schroot``): name of the target
    distribution.
@@ -480,13 +480,13 @@ Output artifacts and relationships:
 
 a. ``debian:package-build-log``: sbuild output
 
-   * relates-to: ``source_artifact_id``
+   * relates-to: ``source_artifact``
    * relates-to: `b`
 
 b. ``debian:binary-packages``: the binary packages (``*.deb``) built
    from the source package
 
-   * relates-to: ``source_artifact_id``
+   * relates-to: ``source_artifact``
 
 c. ``debian:upload``: `b` plus the right administrative files
    (``.changes``, ``.buildinfo``) necessary for its binary upload
@@ -496,7 +496,7 @@ c. ``debian:upload``: `b` plus the right administrative files
 
 d. ``debusine:work-request-debug-logs``: debusine-specific worker logs
 
-   * relates-to: ``source_artifact_id``
+   * relates-to: ``source_artifact``
 
 
 Piuparts task

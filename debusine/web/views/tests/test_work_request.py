@@ -698,7 +698,7 @@ class WorkRequestCreateViewTests(TestCase):
         distribution: stable
         host_architecture: amd64
         input:
-          source_artifact_id: 5
+          source_artifact: 5
         """  # noqa: E501
         )
 
