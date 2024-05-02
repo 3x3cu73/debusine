@@ -181,6 +181,15 @@ enable `Nested Virtualisation on the host
 <https://www.linux-kvm.org/page/Nested_Guests>`_, to be able to use KVM
 within the VM.
 
+Packages to install for Virtualization
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To use VMs in Incus, you'll need to install some dependencies:
+
+.. code-block:: console
+
+   $ sudo apt install ovmf qemu-kvm udev
+
 Nested Container Virtualisation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
