@@ -457,6 +457,26 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             self.task.is_valid_task_name(TaskTypes.WORKER, "not_a_real_task")
         )
 
+    def test_task_names_worker(self):
+        """BaseTask.task_names() returns all available worker tasks."""
+        task_names = self.task.task_names(TaskTypes.WORKER)
+        self.assertTrue(len(task_names) > 0)
+        self.assertIn("noop", task_names)
+
+    def test_worker_task_names(self):
+        """BaseTask.worker_task_names() returns all available worker tasks."""
+        task_names = self.task.worker_task_names()
+        self.assertTrue(len(task_names) > 0)
+        self.assertIn("noop", task_names)
+
+    def test_is_worker_task(self):
+        """BaseTask.is_worker_task() knows that noop is a WORKER task."""
+        self.assertTrue(self.task.is_worker_task("noop"))
+
+    def test_is_worker_task_false(self):
+        """BaseTask.is_worker_task(): nonexistent isn't a WORKER task."""
+        self.assertFalse(self.task.is_worker_task("nonexistent"))
+
 
 class TestBaseExternalTask(BaseExternalTask[BaseTaskData]):
     """Sample class to test BaseExternalTask class."""
