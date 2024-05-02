@@ -77,9 +77,10 @@ Worker
 * Rename ``environment_id`` to ``environment`` in all tasks, and support the
   new lookup syntax.
 * Drop insecure ``sbuild_options`` from ``sbuild`` task.
-* Rename task data fields in ``blhc`` and ``piuparts`` tasks to support the
-  new lookup syntax, removing ``_id`` from key names and accepting single or
-  multiple lookups as appropriate.
+* Rename task data fields in ``autopkgtest``, ``blhc``, ``lintian``,
+  ``piuparts``, ``sbuild``, and ``updatesuitelintiancollection`` tasks to
+  support the new lookup syntax, removing ``_id`` from key names and
+  accepting single or multiple lookups as appropriate.
 
 Documentation
 ~~~~~~~~~~~~~
