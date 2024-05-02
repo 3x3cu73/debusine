@@ -23,6 +23,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.db.models import Collection, CollectionItem, WorkRequest
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks import BaseInternalTask
 from debusine.server.tasks.models import UpdateDerivedCollectionData
 
@@ -153,17 +154,22 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
 
     def _execute(self) -> bool:
         """Update the derived collection."""
-        base_collection = Collection.objects.get(
-            id=self.data.base_collection_id
-        )
+        assert self.workspace is not None
+        base_collection = lookup_single(
+            self.data.base_collection,
+            self.workspace,
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection
         if base_collection.category not in self.BASE_COLLECTION_CATEGORIES:
             raise ValueError(
                 f"Base collection has category '{base_collection.category}'; "
                 f"expected one of {list(self.BASE_COLLECTION_CATEGORIES)}"
             )
-        derived_collection = Collection.objects.get(
-            id=self.data.derived_collection_id
-        )
+        derived_collection = lookup_single(
+            self.data.derived_collection,
+            self.workspace,
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection
         if (
             derived_collection.category
             not in self.DERIVED_COLLECTION_CATEGORIES

@@ -16,7 +16,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.tasks.models import BaseTaskData
+from debusine.tasks.models import BaseTaskData, CollectionItemLookupSingle
 
 
 class InternalNoopData(BaseTaskData):
@@ -59,8 +59,8 @@ class APTMirrorData(BaseTaskData):
 class UpdateDerivedCollectionData(BaseTaskData):
     """In-memory task data for the UpdateDerivedCollection task."""
 
-    base_collection_id: int
-    derived_collection_id: int
+    base_collection: CollectionItemLookupSingle
+    derived_collection: CollectionItemLookupSingle
     child_task_data: dict[str, Any] | None = None
     force: bool = False
 

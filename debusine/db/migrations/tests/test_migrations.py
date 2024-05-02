@@ -649,3 +649,35 @@ class MigrationTests(TestHelpersMixin, TestCase):
                 ("sbuild", {"input": {"extra_binary_artifacts": [1, 2]}}),
             ],
         )
+
+    def test_updatesuitelintiancollection_base_collection_id_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0048_alter_collection_retains_artifacts",
+            migrate_to="0049_update_suite_lintian_collection_lookup",
+            old_work_requests=[
+                ("foo", {"base_collection_id": 1}),
+                ("updatesuitelintiancollection", {"force": True}),
+                ("updatesuitelintiancollection", {"base_collection_id": 1}),
+            ],
+            new_work_requests=[
+                ("foo", {"base_collection_id": 1}),
+                ("updatesuitelintiancollection", {"force": True}),
+                ("updatesuitelintiancollection", {"base_collection": 1}),
+            ],
+        )
+
+    def test_updatesuitelintiancollection_derived_collection_id_rename(self):
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0048_alter_collection_retains_artifacts",
+            migrate_to="0049_update_suite_lintian_collection_lookup",
+            old_work_requests=[
+                ("foo", {"derived_collection_id": 1}),
+                ("updatesuitelintiancollection", {"force": True}),
+                ("updatesuitelintiancollection", {"derived_collection_id": 1}),
+            ],
+            new_work_requests=[
+                ("foo", {"derived_collection_id": 1}),
+                ("updatesuitelintiancollection", {"force": True}),
+                ("updatesuitelintiancollection", {"derived_collection": 1}),
+            ],
+        )
