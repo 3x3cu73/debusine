@@ -42,8 +42,8 @@ If you have never used Incus, you have to install it and configure it:
 
    Incus is very recent and is not present in any stable Debian releases.
    You can find the package in Debian Testing and Debian Unstable, and
-   soon in bookworm-backports (backports for Debian 12). For the time
-   being, you can also use the upstream packages from
+   in bookworm-backports (backports for Debian 12).
+   You can also use the upstream packages from
    https://github.com/zabbly/incus.
 
 .. note::

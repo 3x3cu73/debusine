@@ -18,12 +18,10 @@ Install Incus
 Incus is a recent fork from LXD and is not yet present in any stable
 Debian releases.
 You can find the package in Debian Testing (Trixie) and Debian Unstable,
-and soon in bookworm-backports (backports for Debian 12). For the time
-being, you can also `use the upstream packages
-<https://github.com/zabbly/incus>`_.
+and in bookworm-backports (backports for Debian 12).
+You can also `use the upstream packages <https://github.com/zabbly/incus>`_.
 
-Once you've enabled the zabbly Incus APT repository, you can install a
-minimal headless incus with:
+You can install a minimal headless incus with:
 
 .. code-block:: console
 
