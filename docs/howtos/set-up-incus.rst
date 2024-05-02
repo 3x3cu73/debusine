@@ -21,11 +21,11 @@ You can find the package in Debian Testing (Trixie) and Debian Unstable,
 and in bookworm-backports (backports for Debian 12).
 You can also `use the upstream packages <https://github.com/zabbly/incus>`_.
 
-You can install a minimal headless incus with:
+You can install incus with:
 
 .. code-block:: console
 
-    $ sudo apt install --no-install-recommends incus
+    $ sudo apt install incus
 
 Initialize Incus
 ================

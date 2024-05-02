@@ -46,15 +46,6 @@ If you have never used Incus, you have to install it and configure it:
    You can also use the upstream packages from
    https://github.com/zabbly/incus.
 
-.. note::
-
-   On a headless server, especially if you use the upstream Incus
-   repository, you can do a more minimal incus install with:
-
-   .. code-block:: console
-
-        $ sudo apt install --no-install-recommends incus
-
 To make the system-wide incus daemon fully controllable by your user, run
 this command:
 
