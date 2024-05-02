@@ -255,7 +255,7 @@ class IntegrationTaskSbuildTests(
         data: dict[str, Any] = {
             "build_components": ["any", "all"],
             "host_architecture": architecture,
-            "input": {"source_artifact_id": source_artifact_id},
+            "input": {"source_artifact": source_artifact_id},
             "backend": backend,
         }
 

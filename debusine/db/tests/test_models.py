@@ -1107,7 +1107,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
                 "host_architecture": "amd64",
                 "environment": "debian/tarball:bookworm:amd64",
                 "input": {
-                    "source_artifact_id": 5,
+                    "source_artifact": 5,
                 },
             }
 

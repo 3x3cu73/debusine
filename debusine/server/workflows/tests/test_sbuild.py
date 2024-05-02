@@ -38,7 +38,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         wr = WorkRequest(
             task_data={
                 "input": {
-                    "source_artifact_id": 42,
+                    "source_artifact": 42,
                 },
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64"],
@@ -46,7 +46,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
-        self.assertEqual(w.data.input.source_artifact_id, 42)
+        self.assertEqual(w.data.input.source_artifact, 42)
         self.assertEqual(w.data.target_distribution, "debian:bookworm")
         self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
@@ -81,7 +81,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             template=template,
             data={
                 "input": {
-                    "source_artifact_id": source.pk,
+                    "source_artifact": source.pk,
                 },
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64"],
@@ -109,7 +109,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             template=template,
             data={
                 "input": {
-                    "source_artifact_id": source.pk,
+                    "source_artifact": source.pk,
                 },
                 "backend": "schroot",
                 "target_distribution": "debian:bookworm",
@@ -133,8 +133,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 'environment': None,
                 'host_architecture': 'all',
                 'input': {
-                    'extra_binary_artifact_ids': [],
-                    'source_artifact_id': source.pk,
+                    'extra_binary_artifacts': [],
+                    'source_artifact': source.pk,
                 },
             },
         )
@@ -154,8 +154,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 'environment': None,
                 'host_architecture': 'amd64',
                 'input': {
-                    'extra_binary_artifact_ids': [],
-                    'source_artifact_id': source.pk,
+                    'extra_binary_artifacts': [],
+                    'source_artifact': source.pk,
                 },
             },
         )
@@ -185,7 +185,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 template=template,
                 data={
                     "input": {
-                        "source_artifact_id": source.pk,
+                        "source_artifact": source.pk,
                     },
                     "target_distribution": target_distribution,
                     "architectures": architectures,

@@ -26,6 +26,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
     CollectionItemType,
+    LookupMultipleResponse,
     LookupSingleResponse,
     RemoteArtifact,
 )
@@ -45,7 +46,7 @@ class SbuildTaskTests(
 
     SAMPLE_TASK_DATA = {
         "input": {
-            "source_artifact_id": 5,
+            "source_artifact": 5,
         },
         "distribution": "bullseye",
         "host_architecture": "amd64",
@@ -124,7 +125,7 @@ class SbuildTaskTests(
                     self.configure_task(remove=[key])
 
     def test_configure_fails_required_input(self):
-        """Configure fails: missing source_artifact_id in task_data["input"]."""
+        """Configure fails: missing source_artifact in task_data["input"]."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {}})
 
@@ -134,7 +135,7 @@ class SbuildTaskTests(
             self.configure_task(
                 override={
                     "input": {
-                        "source_artifact_id": 5,
+                        "source_artifact": 5,
                         "source_environment": 4,
                         "source_artifact_url": "https://deb.debian.org/f.dsc",
                     }
@@ -232,7 +233,7 @@ class SbuildTaskTests(
         self.configure_task(
             override={
                 "input": {
-                    "source_artifact_id": source_artifact.id,
+                    "source_artifact": source_artifact.id,
                 },
             }
         )
@@ -260,7 +261,7 @@ class SbuildTaskTests(
         self.configure_task(
             override={
                 "input": {
-                    "source_artifact_id": source_artifact.id,
+                    "source_artifact": source_artifact.id,
                 },
             }
         )
@@ -284,7 +285,7 @@ class SbuildTaskTests(
         self.assertEqual(
             log_file_contents,
             (
-                "input.source_artifact_id points to a Testing, not the "
+                "input.source_artifact points to a Testing, not the "
                 "expected debian:source-package.\n"
             ),
         )
@@ -307,7 +308,7 @@ class SbuildTaskTests(
         self.configure_task(
             override={
                 "input": {
-                    "source_artifact_id": source_artifact.id,
+                    "source_artifact": source_artifact.id,
                 },
             }
         )
@@ -328,15 +329,15 @@ class SbuildTaskTests(
         fetch_artifact_mocked.assert_not_called()
 
     def test_fetch_input_extra_packages(self):
-        """Test fetch_input: downloads extra_binary_artifact_ids."""
+        """Test fetch_input: downloads extra_binary_artifacts."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
         binary_artifact = self.fake_debian_binary_package_artifact()
         self.configure_task(
             override={
                 "input": {
-                    "source_artifact_id": source_artifact.id,
-                    "extra_binary_artifact_ids": [binary_artifact.id],
+                    "source_artifact": source_artifact.id,
+                    "extra_binary_artifacts": [binary_artifact.id],
                 },
             }
         )
@@ -351,6 +352,19 @@ class SbuildTaskTests(
                 return binary_artifact
             raise AssertionError("Unknown artifact requested.")
 
+        debusine_mock.lookup_single.return_value = LookupSingleResponse(
+            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        )
+        debusine_mock.lookup_multiple.return_value = (
+            LookupMultipleResponse.parse_obj(
+                [
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        artifact=binary_artifact.id,
+                    )
+                ]
+            )
+        )
         debusine_mock.artifact_get.side_effect = artifact_get
 
         with mock.patch.object(
@@ -373,8 +387,8 @@ class SbuildTaskTests(
         self.configure_task(
             override={
                 "input": {
-                    "source_artifact_id": source_artifact.id,
-                    "extra_binary_artifact_ids": [source_artifact.id],
+                    "source_artifact": source_artifact.id,
+                    "extra_binary_artifacts": [source_artifact.id],
                 },
             }
         )
@@ -382,6 +396,16 @@ class SbuildTaskTests(
         debusine_mock = self.mock_debusine()
         debusine_mock.lookup_single.return_value = LookupSingleResponse(
             result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        )
+        debusine_mock.lookup_multiple.return_value = (
+            LookupMultipleResponse.parse_obj(
+                [
+                    LookupSingleResponse(
+                        result_type=CollectionItemType.ARTIFACT,
+                        artifact=source_artifact.id,
+                    )
+                ]
+            )
         )
         debusine_mock.artifact_get.return_value = source_artifact
 
@@ -397,7 +421,7 @@ class SbuildTaskTests(
         self.assertEqual(
             log_file_contents,
             (
-                "input.extra_binary_artifact_ids includes artifact 6, a "
+                "input.extra_binary_artifacts includes artifact 6, a "
                 "debian:source-package, not the expected "
                 "debian:binary-package or debian:binary-packages.\n"
             ),
@@ -1555,7 +1579,7 @@ class SbuildTaskTests(
         """Return configuration with host_architecture and build_components."""
         return {
             "input": {
-                "source_artifact_id": 5,
+                "source_artifact": 5,
             },
             "distribution": "bullseye",
             "host_architecture": host_architecture,
