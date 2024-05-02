@@ -17,10 +17,6 @@ running Debian 12 (bookworm).
    other virtualization tools (libvirt and virt-manager, virtualbox,
    etc.), feel free to use those and to adapt the instructions.
 
-   Incus can also be used to :ref:`execute job from debusine
-   <set-up-incus>`, but in this section we only (optionally) use it to
-   host debusine itself.
-
 Configure the hypervisor to host the debusine instance (with Incus)
 -------------------------------------------------------------------
 
@@ -42,18 +38,9 @@ If you have never used Incus, you have to install it and configure it:
 
    Incus is very recent and is not present in any stable Debian releases.
    You can find the package in Debian Testing and Debian Unstable, and
-   soon in bookworm-backports (backports for Debian 12). For the time
-   being, you can also use the upstream packages from
+   in bookworm-backports (backports for Debian 12).
+   You can also use the upstream packages from
    https://github.com/zabbly/incus.
-
-.. note::
-
-   On a headless server, especially if you use the upstream Incus
-   repository, you can do a more minimal incus install with:
-
-   .. code-block:: console
-
-        $ sudo apt install --no-install-recommends incus
 
 To make the system-wide incus daemon fully controllable by your user, run
 this command:
@@ -270,6 +257,15 @@ Finally, you approve the worker on the server side:
 
    Number of workers: 1
    root@debusine:~# sudo -u debusine-server debusine-admin manage_worker enable debusine-internal
+
+The recommended worker backend for debusine is Incus. To use this,
+install Incus on your debusine worker. For more details, see
+:ref:`set-up-incus`:
+
+.. code-block:: console
+
+   root@debusine:~# apt install incus
+   root@debusine:~# /usr/share/doc/debusine-worker/examples/configure-worker-incus.sh
 
 The worker is now ready to process work requests. You can start to
 experiment with debusine's features. For this, you can follow the
