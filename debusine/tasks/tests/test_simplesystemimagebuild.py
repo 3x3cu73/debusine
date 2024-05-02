@@ -1290,6 +1290,89 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
+    def test_upload_artifacts_unstable(self):
+        """Test upload_artifacts on unstable()."""
+        directory = self.create_temporary_directory()
+
+        debos_log = directory / SimpleSystemImageBuild.CAPTURE_OUTPUT_FILENAME
+        debos_log.write_text(
+            """\
+Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
+2024/01/18 10:15:44 ==== Bootstrap stable minbase ====
+2024/01/18 10:15:44 Debootstrap | I: Target architecture can be executed
+2024/01/18 10:15:44 Debootstrap | I: Retrieving InRelease
+2024/01/18 10:16:56 apt | Building dependency tree...
+2024/01/18 10:16:56 apt | Reading state information...
+2024/01/18 10:16:56 ==== Get os-release ====
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ PRETTY_NAME="Debian GNU/Linux trixie/sid"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | NAME="Debian GNU/Linux"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | VERSION_CODENAME="trixie"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release | ID=debian
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ HOME_URL="http://www.debian.org/"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ SUPPORT_URL="http://www.debian.org/support"
+2024/02/21 17:13:38 cat ${ROOTDIR}/etc/os-release |\
+ BUG_REPORT_URL="https://bugs.debian.org/"
+2024/01/18 10:16:56 ==== Get package list ====
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | adduser	3.134
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | apt	2.6.1
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-files	12.4+deb12u4
+2024/01/18 10:16:56 dpkg-query --root ${ROOTDIR} -W | base-passwd	3.6.1
+2024/01/18 10:16:56 ==== tar image ====
+2024/01/18 10:16:56 Compressing to /some/folder/image.tar.xz
+"""
+        )
+
+        system_image = directory / self.task.filename
+        system_image.write_bytes(b"Generated image")
+
+        # Debusine.upload_artifact is mocked to verify the call only
+        debusine_mock = self.mock_debusine()
+
+        self.task.data.bootstrap_repositories[0].suite = "unstable"
+        self.task.upload_artifacts(directory, execution_success=True)
+
+        calls = []
+
+        expected_system_artifact = DebianSystemImageArtifact.create(
+            system_image,
+            data={
+                "variant": None,
+                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
+                    "architecture"
+                ],
+                "vendor": "debian",
+                "codename": "sid",
+                "pkglist": {
+                    "adduser": "3.134",
+                    "apt": "2.6.1",
+                    "base-files": "12.4+deb12u4",
+                    "base-passwd": "3.6.1",
+                },
+                "with_dev": True,
+                "with_init": True,
+                "mirror": self.SAMPLE_TASK_DATA["bootstrap_repositories"][0][
+                    "mirror"
+                ],
+                "image_format": "raw",
+                "filesystem": "ext4",
+                "size": 2e9,
+                "boot_mechanism": "efi",
+            },
+        )
+
+        calls.append(
+            call(
+                expected_system_artifact,
+                workspace=self.task.workspace_name,
+                work_request=self.task.work_request_id,
+            )
+        )
+
+        debusine_mock.upload_artifact.assert_has_calls(calls)
+
     def test_upload_artifacts_do_nothing(self):
         """Test upload_artifacts() doing nothing: execution_success=False."""
         self.mock_debusine()
