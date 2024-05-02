@@ -154,12 +154,16 @@ class SchedulerTests(HelperMixin, TestCase):
 
         pending = [
             WorkRequest.objects.create_synchronization_point(
-                parent=parent, status=WorkRequest.Statuses.PENDING
+                parent=parent,
+                step=f"pending{i}",
+                status=WorkRequest.Statuses.PENDING,
             )
-            for _ in range(2)
+            for i in range(2)
         ]
         WorkRequest.objects.create_synchronization_point(
-            parent=parent, status=WorkRequest.Statuses.COMPLETED
+            parent=parent,
+            step="completed",
+            status=WorkRequest.Statuses.COMPLETED,
         )
 
         self.assertCountEqual(schedule(), pending)

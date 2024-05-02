@@ -604,7 +604,9 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
             template=template, data={}, created_by=self.get_test_user()
         )
         synchronization_point = (
-            WorkRequest.objects.create_synchronization_point(parent=root)
+            WorkRequest.objects.create_synchronization_point(
+                parent=root, step="test"
+            )
         )
 
         response = self.client.get(reverse("work-requests:list"))

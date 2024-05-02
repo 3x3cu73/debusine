@@ -76,12 +76,12 @@ adds them to a :ref:`debian:environments collection
       construct data for the :ref:`task-simplesystemimagebuild`
 
 For each target, the workflow creates a :ref:`group <workflow-group>`.  Then,
-for each codename/architecture combination in that target, it fills in
-whichever of ``mmdebstrap_template`` and ``simplesystemimagebuild_template``
-that are present and uses them to construct child work requests.  In each one,
+for each architecture in that target, it fills in whichever of
+``mmdebstrap_template`` and ``simplesystemimagebuild_template`` that are
+present and uses them to construct child work requests.  In each one,
 ``bootstrap_options.architecture`` is set to the target architecture, and
-``bootstrap_repositories[].suite`` is set to the target codename if it is not
-already set.
+``bootstrap_repositories[].suite`` is set to the target codename if it is
+not already set.
 
 The workflow adds an event reaction to each child work request as follows,
 where ``{vendor}`` is the ``vendor`` from the workflow's task data,

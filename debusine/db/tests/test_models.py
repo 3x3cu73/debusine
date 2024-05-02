@@ -670,7 +670,9 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             priority_adjustment=1,
         )
 
-        wr = WorkRequest.objects.create_synchronization_point(parent=parent)
+        wr = WorkRequest.objects.create_synchronization_point(
+            parent=parent, step="test"
+        )
         self.assertEqual(wr.workspace, parent.workspace)
         self.assertEqual(wr.parent, parent)
         self.assertIsNotNone(wr.created_at)
@@ -684,7 +686,10 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 6)
-        self.assertIsNone(wr.workflow_data)
+        self.assertEqual(
+            wr.workflow_data,
+            WorkRequestWorkflowData(step="test", display_name="test"),
+        )
         wr.full_clean()
 
         workspace = Workspace.objects.create_with_name(name="test")
@@ -698,6 +703,8 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         )
         wr = WorkRequest.objects.create_synchronization_point(
             parent=parent,
+            step="test",
+            display_name="Test",
             status=WorkRequest.Statuses.PENDING,
         )
         self.assertEqual(wr.workspace, workspace)
@@ -712,7 +719,10 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
-        self.assertIsNone(wr.workflow_data)
+        self.assertEqual(
+            wr.workflow_data,
+            WorkRequestWorkflowData(step="test", display_name="Test"),
+        )
         wr.full_clean()
 
     def test_create_workflow_callback(self) -> None:

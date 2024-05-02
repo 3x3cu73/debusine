@@ -196,7 +196,9 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
             template=template, data={}, created_by=user
         )
         synchronization_point = (
-            WorkRequest.objects.create_synchronization_point(parent=root)
+            WorkRequest.objects.create_synchronization_point(
+                parent=root, step="test"
+            )
         )
 
         response = self.client.get(reverse("homepage:homepage"))
