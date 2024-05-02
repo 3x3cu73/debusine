@@ -57,6 +57,8 @@ from debusine.client.models import (
     RemoteArtifact,
     WorkRequestRequest,
     WorkRequestResponse,
+    WorkflowTemplateRequest,
+    WorkflowTemplateResponse,
 )
 
 if TYPE_CHECKING:
@@ -165,6 +167,30 @@ class Debusine:
             "/work-request/",
             WorkRequestResponse,
             data=data,
+        )
+
+    def workflow_template_create(
+        self, workflow_template: WorkflowTemplateRequest
+    ) -> WorkflowTemplateResponse:
+        """
+        Create a workflow template (via POST /workflow-template/).
+
+        :return: WorkflowTemplate returned by the server.
+        :raises: see _api_request method documentation.
+        """
+        data = workflow_template.dict()
+
+        # If workspace is None: the client does not want to specify a
+        # workspace. Do not send it to the server: the server will assign
+        # the default one.
+        if data["workspace"] is None:
+            del data["workspace"]
+
+        return self._debusine_http_client.post(
+            "/workflow-template/",
+            WorkflowTemplateResponse,
+            data=data,
+            expected_statuses=[requests.codes.created],
         )
 
     def artifact_get(self, artifact_id: int) -> ArtifactResponse:

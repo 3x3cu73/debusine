@@ -21,7 +21,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeVar
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from django.http import (
     Http404,
     HttpResponse,
@@ -35,17 +35,23 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from rest_framework import status, views
+from rest_framework.exceptions import (
+    NotFound,
+    PermissionDenied as DRFPermissionDenied,
+)
 from rest_framework.generics import (
     CreateAPIView,
     DestroyAPIView,
     ListAPIView,
+    RetrieveAPIView,
     UpdateAPIView,
 )
 from rest_framework.pagination import CursorPagination
 from rest_framework.parsers import BaseParser, JSONParser
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import BasePermission, DjangoModelPermissions
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 
 from debusine.db.models import (
     Artifact,
@@ -61,6 +67,7 @@ from debusine.db.models import (
     User,
     WorkRequest,
     Worker,
+    WorkflowTemplate,
     Workspace,
 )
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
@@ -75,6 +82,7 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkRequestUpdateSerializer,
     WorkerRegisterSerializer,
+    WorkflowTemplateSerializer,
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import (
@@ -90,6 +98,7 @@ if TYPE_CHECKING:
     CreateAPIViewBase = CreateAPIView
     DestroyAPIViewBase = DestroyAPIView
     ListAPIViewBase = ListAPIView
+    RetrieveAPIViewBase = RetrieveAPIView
     UpdateAPIViewBase = UpdateAPIView
 else:
     # REST framework's generic views don't support generic types at run-time
@@ -106,6 +115,10 @@ else:
         def __class_getitem__(*args):
             return ListAPIView
 
+    class _RetrieveAPIViewBase:
+        def __class_getitem__(*args):
+            return RetrieveAPIView
+
     class _UpdateAPIViewBase:
         def __class_getitem__(*args):
             return UpdateAPIView
@@ -113,6 +126,7 @@ else:
     CreateAPIViewBase = _CreateAPIViewBase
     DestroyAPIViewBase = _DestroyAPIViewBase
     ListAPIViewBase = _ListAPIViewBase
+    RetrieveAPIViewBase = _RetrieveAPIViewBase
     UpdateAPIViewBase = _UpdateAPIViewBase
 
 
@@ -185,6 +199,32 @@ class IsTokenUserAuthenticated(IsTokenAuthenticated):
         token = self.token(request)
 
         return self._enabled_token(token) and token.user is not None
+
+
+class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
+    """
+    Allow access if a Token-authenticated user has model permissions.
+
+    This is similar to :py:class:`DjangoModelPermissions`, except that it
+    checks Token authentication.
+    """
+
+    def has_permission(self, request, view):
+        """Return True if the user has the right permissions."""
+        token = IsTokenUserAuthenticated().token(request)
+        if not token or not token.user:
+            return False
+
+        queryset = self._queryset(view)
+        perms = self.get_required_permissions(request.method, queryset.model)
+
+        if not token.user.has_perms(perms):
+            # Raise this rather than the default NotAuthenticated exception
+            # when an authenticator fails; in this case the user is
+            # authenticated, but doesn't have the right permissions.
+            raise DRFPermissionDenied()
+
+        return True
 
 
 class IsUserAuthenticated(BasePermission):
@@ -1158,3 +1198,65 @@ class LookupMultipleView(views.APIView):
             LookupResponseSerializer(result, many=True).data,
             status=status.HTTP_200_OK,
         )
+
+
+class WorkflowTemplateView(
+    CreateAPIViewBase[WorkflowTemplate],
+    RetrieveAPIViewBase[WorkflowTemplate],
+    UpdateAPIViewBase[WorkflowTemplate],
+    DestroyAPIViewBase[WorkflowTemplate],
+):
+    """Return, create and delete workflow templates."""
+
+    permission_classes = [IsTokenUserAuthenticatedDjangoModelPermissions]
+    serializer_class = WorkflowTemplateSerializer
+    parser_classes = [JSONParser]
+    pagination_class = None
+
+    def get_queryset(self) -> QuerySet[WorkflowTemplate]:
+        """Get the query set for this view."""
+        # TODO: We should check permissions on the workspace somewhere, but
+        # there's no infrastructure for that yet:
+        # https://salsa.debian.org/freexian-team/debusine/-/issues/80
+        if self.request.method == "GET":
+            workspace_name = self.request.GET.get(
+                "workspace", DEFAULT_WORKSPACE_NAME
+            )
+        else:
+            workspace_name = self.request.data.get(
+                "workspace", DEFAULT_WORKSPACE_NAME
+            )
+
+        return WorkflowTemplate.objects.filter(workspace__name=workspace_name)
+
+    def get_object(self) -> WorkflowTemplate:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise NotFound(str(exc))
+
+    def _check_permissions(self, serializer: BaseSerializer[WorkflowTemplate]):
+        """Only users with appropriate permissions may set priorities."""
+        priority = serializer.validated_data.get("priority")
+        if priority is not None and priority > 0:
+            token = IsTokenUserAuthenticated().token(self.request)
+            # permission_classes is declared such that we won't get this far
+            # unless the request has an enabled token with an associated
+            # user.
+            assert token is not None
+            assert token.user is not None
+            if not token.user.has_perm("db.manage_workrequest_priorities"):
+                raise DRFPermissionDenied(
+                    "You are not permitted to set positive priorities"
+                )
+
+    def perform_create(self, serializer: BaseSerializer[WorkflowTemplate]):
+        """Create a workflow template."""
+        self._check_permissions(serializer)
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer: BaseSerializer[WorkflowTemplate]):
+        """Update a workflow template."""
+        self._check_permissions(serializer)
+        super().perform_update(serializer)

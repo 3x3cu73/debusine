@@ -15,7 +15,13 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from rest_framework.exceptions import ErrorDetail
 
-from debusine.db.models import File, WorkRequest, Worker
+from debusine.db.models import (
+    DEFAULT_WORKSPACE_NAME,
+    File,
+    WorkRequest,
+    Worker,
+    default_workspace,
+)
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.serializers import (
     ArtifactSerializer,
@@ -24,6 +30,7 @@ from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
+    WorkflowTemplateSerializer,
 )
 from debusine.test import TestHelpersMixin, utils
 
@@ -375,3 +382,35 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         expected = f"{request.scheme}://{host}/artifact/" f"{artifact_id}/"
 
         self.assertEqual(actual, expected)
+
+
+class WorkflowTemplateSerializerTests(TestCase):
+    """Tests for WorkflowTemplateSerializer."""
+
+    def test_valid_data(self):
+        """Test valid data."""
+        data = {
+            "name": "wt",
+            "workspace": DEFAULT_WORKSPACE_NAME,
+            "task_name": "noop",
+        }
+
+        serializer = WorkflowTemplateSerializer(data=data)
+
+        self.assertTrue(serializer.is_valid())
+        self.assertEqual(
+            serializer.validated_data,
+            {**data, "workspace": default_workspace()},
+        )
+
+    def test_invalid_task_name(self):
+        """The serializer rejects an invalid task name."""
+        data = {
+            "name": "wt",
+            "workspace": DEFAULT_WORKSPACE_NAME,
+            "task_name": "nonexistent",
+        }
+
+        serializer = WorkflowTemplateSerializer(data=data)
+
+        self.assertFalse(serializer.is_valid())

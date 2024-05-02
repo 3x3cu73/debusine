@@ -26,6 +26,7 @@ from debusine.client.models import (
     PaginatedResponse,
     StrictBaseModel,
     WorkRequestResponse,
+    WorkflowTemplateResponse,
 )
 from debusine.tasks import BaseTask
 
@@ -107,6 +108,20 @@ def create_work_request_response(**kwargs) -> WorkRequestResponse:
     defaults.update(kwargs)
 
     return WorkRequestResponse(**defaults)
+
+
+def create_workflow_template_response(**kwargs) -> WorkflowTemplateResponse:
+    """Return a WorkflowTemplateResponse. Use defaults for certain fields."""
+    defaults: dict[str, Any] = {
+        "id": 11,
+        "task_name": "noop",
+        "task_data": {},
+        "priority": 0,
+        "workspace": "Testing",
+    }
+    defaults.update(kwargs)
+
+    return WorkflowTemplateResponse(**defaults)
 
 
 def create_listing_response(

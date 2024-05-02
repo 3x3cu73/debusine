@@ -22,6 +22,7 @@ from debusine.server.views import (
     UpdateWorkerDynamicMetadataView,
     UploadFileView,
     WorkRequestView,
+    WorkflowTemplateView,
 )
 
 app_name = 'server'
@@ -86,5 +87,15 @@ urlpatterns = [
         "1.0/artifact-relation/<int:pk>/",
         ArtifactRelationsView.as_view(),
         name="artifact-relation-detail",
+    ),
+    path(
+        "1.0/workflow-template/",
+        WorkflowTemplateView.as_view(),
+        name="workflow-templates",
+    ),
+    path(
+        "1.0/workflow-template/<int:pk>/",
+        WorkflowTemplateView.as_view(),
+        name="workflow-template-detail",
     ),
 ]
