@@ -40,6 +40,7 @@
                 {% endfor %}
             </ul>
         </li>
+        <li>Created by: {{ work_request.created_by }}</li>
         <li>Created at: {{ work_request.created_at }}</li>
         <li>Started at: {{ work_request.started_at|default_if_none:"N/A" }}</li>
         <li>Duration: {% if work_request.duration != None %}

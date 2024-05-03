@@ -139,6 +139,12 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             response.context["artifacts"].query.order_by, ("category",)
         )
 
+        self.assertContains(
+            response,
+            f"Created by: {self.work_request.created_by.username}",
+            html=True,
+        )
+
         # Contains started_at, completed_at and duration
         created_at_fmt = _date_format(self.work_request.created_at)
         started_at_fmt = _date_format(self.work_request.started_at)
