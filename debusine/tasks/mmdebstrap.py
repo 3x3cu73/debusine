@@ -266,9 +266,19 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             vendor = self._get_value_os_release(
                 execute_dir / self._OS_RELEASE_FILE, "ID"
             )
-            codename = self._get_value_os_release(
-                execute_dir / self._OS_RELEASE_FILE, "VERSION_CODENAME"
-            )
+
+            main_bootstrap_repository = self.data.bootstrap_repositories[0]
+            try:
+                codename = self._get_value_os_release(
+                    execute_dir / self._OS_RELEASE_FILE, "VERSION_CODENAME"
+                )
+            except KeyError:
+                # jessie doesn't provide VERSION_CODENAME
+                codename = main_bootstrap_repository.suite
+
+            # /etc/os-release reports the testing release for unstable (#341)
+            if main_bootstrap_repository.suite in ("unstable", "sid"):
+                codename = "sid"
 
             pkglist = self._get_pkglist(execute_dir / self._VAR_LIB_DPKG)
             with_init = self._get_with_init(
@@ -290,7 +300,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
                     # TODO / XXX: is "mirror" meant to be the first repository?
                     # or "mirrors" and list all of them?
                     # Or we could duplicate all the bootstrap_repositories...
-                    "mirror": self.data.bootstrap_repositories[0].mirror,
+                    "mirror": main_bootstrap_repository.mirror,
                 },
             )
 

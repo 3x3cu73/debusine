@@ -655,6 +655,9 @@ class SimpleSystemImageBuild(SystemImageBuild):
         if codename is None:
             # jessie doesn't provide VERSION_CODENAME
             codename = self.data.bootstrap_repositories[0].suite
+        # /etc/os-release reports the testing release for unstable (#341)
+        if self.data.bootstrap_repositories[0].suite in ("unstable", "sid"):
+            codename = "sid"
 
         system_file = execute_dir / self.filename
         artifact = DebianSystemImageArtifact.create(
