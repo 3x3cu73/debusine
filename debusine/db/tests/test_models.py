@@ -575,6 +575,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             wr.internal_collection.category, "debusine:workflow-internal"
         )
         self.assertEqual(wr.internal_collection.workspace, template.workspace)
+        self.assertFalse(wr.internal_collection.retains_artifacts)
 
     def test_create_workflow_with_parent(self) -> None:
         """A sub-workflow does not have its own internal collection."""
@@ -2673,6 +2674,15 @@ class CollectionTests(TestHelpersMixin, TestCase):
             Collection.objects.create(
                 name="name", category="", workspace=self.workspace
             )
+
+    def test_retains_artifacts(self):
+        """By default, a new Collection stops its artifacts expiring."""
+        collection = Collection.objects.create(
+            name="Environments",
+            category="debian:environments",
+            workspace=self.workspace,
+        )
+        self.assertTrue(collection.retains_artifacts)
 
     def test_manager(self):
         """Test getting specialized manager."""

@@ -227,7 +227,6 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             name="collection-1",
             category="collection-1",
             workspace=default_workspace(),
-            retains_artifacts=True,
         )
         CollectionItem.objects.create(
             name="test-2",
@@ -385,6 +384,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             name="Debian",
             category="debian:environments",
             workspace=default_workspace(),
+            retains_artifacts=False,
         )
 
         manager = DebianEnvironmentsManager(collection=collection)
