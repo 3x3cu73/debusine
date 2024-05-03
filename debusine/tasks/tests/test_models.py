@@ -35,9 +35,8 @@ class CollectionItemLookupTests(TestCase):
 
     def test_dict(self) -> None:
         """Multiple-item lookups accept dicts."""
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
-            {"collection": "debian@debian:archive"}
-        )
+        raw_lookup = {"collection": "debian@debian:archive"}
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             {
@@ -52,18 +51,65 @@ class CollectionItemLookupTests(TestCase):
                 )
             },
         )
+        self.assertEqual(lookup.export(), raw_lookup)
+
+    def test_child_type(self) -> None:
+        """`child_type` is accepted."""
+        raw_lookup = {
+            "collection": "debian@debian:archive",
+            "child_type": "collection",
+        }
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        self.assertEqual(
+            lookup.dict(),
+            {
+                "__root__": (
+                    {
+                        "collection": "debian@debian:archive",
+                        "child_type": "collection",
+                        "category": None,
+                        "name_matcher": None,
+                        "data_matchers": {},
+                    },
+                )
+            },
+        )
+        self.assertEqual(lookup.export(), raw_lookup)
+
+    def test_category(self) -> None:
+        """`child_type` is accepted."""
+        raw_lookup = {
+            "collection": "bookworm@debian:suite",
+            "category": "debian:source-package",
+        }
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        self.assertEqual(
+            lookup.dict(),
+            {
+                "__root__": (
+                    {
+                        "collection": "bookworm@debian:suite",
+                        "child_type": "artifact",
+                        "category": "debian:source-package",
+                        "name_matcher": None,
+                        "data_matchers": {},
+                    },
+                )
+            },
+        )
+        self.assertEqual(lookup.export(), raw_lookup)
 
     def test_name_matcher(self) -> None:
         """A `name` lookup is accepted."""
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
-            {"collection": "debian@debian:archive", "name": "foo"}
-        )
+        raw_lookup = {"collection": "debian@debian:archive", "name": "foo"}
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["name_matcher"],
             task_models.CollectionItemMatcher(
                 kind=task_models.CollectionItemMatcherKind.EXACT, value="foo"
             ),
         )
+        self.assertEqual(lookup.export(), raw_lookup)
 
     def test_name_matcher_rejects_exact(self) -> None:
         """`name__exact` is rejected."""
@@ -76,15 +122,18 @@ class CollectionItemLookupTests(TestCase):
 
     def test_name_matcher_lookup(self) -> None:
         """Lookups such as `name__contains` are accepted."""
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
-            {"collection": "debian@debian:archive", "name__contains": "foo"}
-        )
+        raw_lookup = {
+            "collection": "debian@debian:archive",
+            "name__contains": "foo",
+        }
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["name_matcher"],
             task_models.CollectionItemMatcher(
                 kind=task_models.CollectionItemMatcherKind.CONTAINS, value="foo"
             ),
         )
+        self.assertEqual(lookup.export(), raw_lookup)
 
     def test_name_matcher_rejects_extra_segments(self) -> None:
         """A `name` lookup followed by two segments is rejected."""
@@ -116,9 +165,11 @@ class CollectionItemLookupTests(TestCase):
 
     def test_data_matcher(self) -> None:
         """A `data__KEY` lookup is accepted."""
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
-            {"collection": "debian@debian:archive", "data__package": "foo"}
-        )
+        raw_lookup = {
+            "collection": "debian@debian:archive",
+            "data__package": "foo",
+        }
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["data_matchers"],
             {
@@ -128,6 +179,7 @@ class CollectionItemLookupTests(TestCase):
                 )
             },
         )
+        self.assertEqual(lookup.export(), raw_lookup)
 
     def test_data_matcher_rejects_exact(self) -> None:
         """`data__KEY__exact` is rejected."""
@@ -143,13 +195,12 @@ class CollectionItemLookupTests(TestCase):
 
     def test_data_matcher_lookup(self) -> None:
         """Lookups such as `data__KEY__contains` are accepted."""
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
-            {
-                "collection": "debian@debian:archive",
-                "data__package__contains": "foo",
-                "data__version__startswith": "1.",
-            }
-        )
+        raw_lookup = {
+            "collection": "debian@debian:archive",
+            "data__package__contains": "foo",
+            "data__version__startswith": "1.",
+        }
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["data_matchers"],
             {
@@ -163,6 +214,7 @@ class CollectionItemLookupTests(TestCase):
                 ),
             },
         )
+        self.assertEqual(lookup.export(), raw_lookup)
 
     def test_data_matcher_rejects_extra_segments(self) -> None:
         """A `data` lookup followed by three segments is rejected."""
@@ -198,14 +250,13 @@ class CollectionItemLookupTests(TestCase):
 
     def test_list(self) -> None:
         """Multiple-item lookups accept lists."""
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(
-            [
-                {"collection": "debian@debian:archive"},
-                {"collection": "kali@debian:archive"},
-                "123@artifacts",
-                124,
-            ]
-        )
+        raw_lookup = [
+            {"collection": "debian@debian:archive"},
+            {"collection": "kali@debian:archive"},
+            "123@artifacts",
+            124,
+        ]
+        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             {
@@ -229,6 +280,7 @@ class CollectionItemLookupTests(TestCase):
                 )
             },
         )
+        self.assertEqual(lookup.export(), raw_lookup)
 
     def test_wrong_type(self) -> None:
         """Multiple-item lookups only accept dicts or lists."""
