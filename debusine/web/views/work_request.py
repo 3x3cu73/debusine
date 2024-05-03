@@ -112,7 +112,7 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
 
         context["artifacts"] = Artifact.objects.filter(
             created_by_work_request=self.object
-        ).order_by("category")
+        ).order_by("category", "id")
         context["task_data"] = yaml.dump(
             self.object.task_data, Dumper=WorkRequestDumper
         )
