@@ -16,12 +16,12 @@
 
     <h2>Request</h2>
     <ul>
-        {% if request_data.source_artifact %}
+        {% if request_data.source_artifact.lookup %}
             {% include "web/_summary_artifact.html" with description="Source artifact" artifact=request_data.source_artifact only %}
         {% endif %}
-        {% for binary_artifact in request_data.binary_artifacts %}
-            {% include "web/_summary_artifact.html" with description="Binary artifact" artifact=binary_artifact %}
-        {% endfor %}
+        {% if request_data.binary_artifacts.lookup %}
+            {% include "web/_summary_artifacts.html" with description="Binary artifacts" artifacts=request_data.binary_artifacts %}
+        {% endif %}
     </ul>
 
     <h2>Summary of tags</h2>

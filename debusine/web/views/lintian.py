@@ -214,24 +214,35 @@ class LintianView(WorkRequestPlugin):
         request_data: dict[str, Any] = {}
 
         if task_data.input.source_artifact is not None:
-            source_artifact_id = lookup_single(
-                task_data.input.source_artifact,
-                work_request.workspace,
-                expect_type=CollectionItem.Types.ARTIFACT,
-            ).artifact.id
-
             request_data["source_artifact"] = {
-                "id": source_artifact_id,
-                "files": cls._list_files(source_artifact_id),
+                "lookup": task_data.input.source_artifact,
+                "id": None,
+                "files": [],
             }
+            try:
+                source_artifact_id = lookup_single(
+                    task_data.input.source_artifact,
+                    work_request.workspace,
+                    expect_type=CollectionItem.Types.ARTIFACT,
+                ).artifact.id
+            except LookupError:
+                pass
+            else:
+                request_data["source_artifact"]["id"] = source_artifact_id
+                request_data["source_artifact"]["files"] = cls._list_files(
+                    source_artifact_id
+                )
 
-        binary_artifacts = []
+        binary_artifacts: dict[str, Any] = {
+            "lookup": task_data.input.binary_artifacts.export(),
+            "artifacts": [],
+        }
         for result in lookup_multiple(
             task_data.input.binary_artifacts,
             work_request.workspace,
             expect_type=CollectionItem.Types.ARTIFACT,
         ):
-            binary_artifacts.append(
+            binary_artifacts["artifacts"].append(
                 {
                     "id": result.artifact.id,
                     "files": cls._list_files(result.artifact.id),
