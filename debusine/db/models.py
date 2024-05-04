@@ -498,7 +498,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 name=f"workflow-{work_request.id}",
                 category="debusine:workflow-internal",
                 workspace=work_request.workspace,
-                retains_artifacts=True,
+                retains_artifacts=False,
             )
             work_request.save()
 
@@ -1816,7 +1816,7 @@ class Collection(models.Model):
     full_history_retention_period = models.DurationField(null=True, blank=True)
     metadata_only_retention_period = models.DurationField(null=True, blank=True)
     workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
-    retains_artifacts = models.BooleanField(default=False)
+    retains_artifacts = models.BooleanField(default=True)
 
     child_artifacts = models.ManyToManyField(
         Artifact,
