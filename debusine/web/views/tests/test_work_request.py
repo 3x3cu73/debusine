@@ -136,7 +136,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             )
 
         self.assertEqual(
-            response.context["artifacts"].query.order_by, ("category",)
+            response.context["artifacts"].query.order_by, ("category", "id")
         )
 
         # Contains started_at, completed_at and duration
