@@ -755,8 +755,8 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             response,
-            LookupMultipleResponse(
-                __root__=[
+            LookupMultipleResponse.parse_obj(
+                [
                     LookupSingleResponse(
                         result_type=CollectionItemType.ARTIFACT,
                         collection_item=artifact_id,
