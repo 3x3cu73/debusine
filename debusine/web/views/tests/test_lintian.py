@@ -18,6 +18,10 @@ from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.tasks.models import (
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
+)
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
 
@@ -294,22 +298,43 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             "source_artifact": {
                 "files": ["hello.dsc"],
                 "id": task_data_input["source_artifact"],
+                "lookup": task_data_input["source_artifact"],
             },
-            "binary_artifacts": [
-                {
-                    "files": ["hello-1.deb"],
-                    "id": task_data_input["binary_artifacts"][0],
-                },
-                {
-                    "files": ["hello-2.deb"],
-                    "id": task_data_input["binary_artifacts"][1],
-                },
-            ],
+            "binary_artifacts": {
+                "lookup": task_data_input["binary_artifacts"],
+                "artifacts": [
+                    {
+                        "files": ["hello-1.deb"],
+                        "id": task_data_input["binary_artifacts"][0],
+                    },
+                    {
+                        "files": ["hello-2.deb"],
+                        "id": task_data_input["binary_artifacts"][1],
+                    },
+                ],
+            },
         }
 
         self.assertEqual(context_data["request_data"], expected)
 
-    def test_template_output(self):
+    def test_get_context_data_missing_source_artifact(self):
+        """If the source artifact is missing, context data omits its files."""
+        source_artifact_id = self.work_request.task_data["input"][
+            "source_artifact"
+        ]
+        source_artifact = Artifact.objects.get(id=source_artifact_id)
+        source_artifact.files.clear()
+        source_artifact.delete()
+        lintian_view = LintianView()
+
+        context_data = lintian_view.get_context_data(self.work_request)
+
+        self.assertEqual(
+            context_data["request_data"]["source_artifact"],
+            {"lookup": source_artifact_id, "id": None, "files": []},
+        )
+
+    def test_template_output(self) -> None:
         """Generic output of the template."""
         self.add_file_in_artifact(
             self.binary_artifact,
@@ -367,16 +392,34 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         task_data_input = self.work_request.task_data["input"]
 
         self.assert_contains_artifact_information(
-            response, "Source artifact", task_data_input["source_artifact"]
+            response,
+            "Source artifact",
+            task_data_input["source_artifact"],
+            task_data_input["source_artifact"],
         )
 
-        for binary_artifact_id in task_data_input["binary_artifacts"]:
-            self.assert_contains_artifact_information(
-                response, "Binary artifact", binary_artifact_id
-            )
+        self.assert_contains_artifacts_information(
+            response,
+            "Binary artifacts",
+            CollectionItemLookupMultiple.parse_obj(
+                task_data_input["binary_artifacts"]
+            ),
+            task_data_input["binary_artifacts"],
+        )
+
+        tag = response.context["tags"]["hello_2.10-3.dsc"][
+            "license-problem-gfdl-non-official-text"
+        ].occurrences[0]
+
+        tag_output = get_template("web/_lintian_tag.html").render({"tag": tag})
+        self.assertContains(response, f"<li>{tag_output}</li>", html=True)
 
     def assert_contains_artifact_information(
-        self, response, description: str, artifact_id: int
+        self,
+        response,
+        description: str,
+        artifact_lookup: CollectionItemLookupSingle,
+        artifact_id: int,
     ):
         """Assert contains information of an artifact: link and files."""
         files = (
@@ -391,18 +434,37 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         files_li = "".join([f"<li>{file}</li>" for file in files])
         self.assertContains(
             response,
-            f"<li>{description} ({artifact_link})"
+            f"<li>{description} ({artifact_lookup}: {artifact_link})"
             f"<ul>{files_li}</ul>"
             f"</li>",
             html=True,
         )
 
-        tag = response.context["tags"]["hello_2.10-3.dsc"][
-            "license-problem-gfdl-non-official-text"
-        ].occurrences[0]
-
-        tag_output = get_template("web/_lintian_tag.html").render({"tag": tag})
-        self.assertContains(response, f"<li>{tag_output}</li>", html=True)
+    def assert_contains_artifacts_information(
+        self,
+        response,
+        description: str,
+        artifact_lookup: CollectionItemLookupMultiple,
+        artifact_ids: list[int],
+    ):
+        """Assert contains information of a set of artifacts."""
+        expected_response = (
+            f"<li>{description} ({artifact_lookup.export()})<ul>"
+        )
+        for artifact_id in artifact_ids:
+            files = (
+                Artifact.objects.get(id=artifact_id)
+                .fileinartifact_set.order_by("path")
+                .values_list("path", flat=True)
+            )
+            artifact_path = reverse(
+                "artifacts:detail", kwargs={"artifact_id": artifact_id}
+            )
+            artifact_link = f'<a href="{artifact_path}">#{artifact_id}</a>'
+            files_li = "".join([f"<li>{file}</li>" for file in files])
+            expected_response += f"<li>{artifact_link}<ul>{files_li}</ul></li>"
+        expected_response += "</ul></li>"
+        self.assertContains(response, expected_response, html=True)
 
     def test_template_output_include_note_pointer_comment(self):
         """Template output of _lintian_tag.html include all the information."""

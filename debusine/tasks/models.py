@@ -229,6 +229,32 @@ class CollectionItemLookupDict(BaseTaskDataModel):
 
         return values
 
+    def export(self) -> dict[str, Any]:
+        """
+        Export the usual input representation of this lookup.
+
+        This reverses the transformations applied by
+        :py:meth:`normalize_matchers`.
+        """
+        value = {"collection": self.collection}
+        if self.child_type != CollectionItemLookupChildType.ARTIFACT:
+            value["child_type"] = str(self.child_type)
+        if self.category is not None:
+            value["category"] = self.category
+        if self.name_matcher is not None:
+            if self.name_matcher.kind == CollectionItemMatcherKind.EXACT:
+                value["name"] = self.name_matcher.value
+            else:
+                value[f"name__{self.name_matcher.kind}"] = (
+                    self.name_matcher.value
+                )
+        for key, matcher in self.data_matchers.items():
+            if matcher.kind == CollectionItemMatcherKind.EXACT:
+                value[f"data__{key}"] = matcher.value
+            else:
+                value[f"data__{key}__{matcher.kind}"] = matcher.value
+        return value
+
 
 class CollectionItemLookupMultiple(BaseTaskDataModel):
     """Lookups resulting in multiple collection items."""
@@ -259,6 +285,26 @@ class CollectionItemLookupMultiple(BaseTaskDataModel):
     def __iter__(self):
         """Iterate over individual lookups."""
         return iter(self.__root__)
+
+    def export(self) -> dict[str, Any] | list[int | str | dict[str, Any]]:
+        """
+        Export the usual input representation of this lookup.
+
+        This reverses the transformations applied by :py:meth:`normalize`.
+        """
+        if len(self.__root__) == 1 and isinstance(
+            self.__root__[0], CollectionItemLookupDict
+        ):
+            return self.__root__[0].export()
+        else:
+            return [
+                (
+                    lookup.export()
+                    if isinstance(lookup, CollectionItemLookupDict)
+                    else lookup
+                )
+                for lookup in self.__root__
+            ]
 
 
 class NotificationDataEmail(BaseTaskDataModel):

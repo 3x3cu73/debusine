@@ -13,12 +13,12 @@
     <h2>Request</h2>
     <ul>
         {% include "web/_summary_artifact.html" with description="Source artifact" artifact=request_data.source_artifact only %}
-        {% for binary_artifact in request_data.binary_artifacts %}
-            {% include "web/_summary_artifact.html" with description="Binary artifact" artifact=binary_artifact only %}
-        {% endfor %}
-        {% for context_artifact in request_data.context_artifacts %}
-            {% include "web/_summary_artifact.html" with description="Context artifact" artifact=context_artifact only %}
-        {% endfor %}
+	{% if request_data.binary_artifacts.lookup %}
+            {% include "web/_summary_artifacts.html" with description="Binary artifacts" artifacts=request_data.binary_artifacts only %}
+        {% endif %}
+        {% if request_data.context_artifacts.lookup %}
+            {% include "web/_summary_artifacts.html" with description="Context artifacts" artifacts=request_data.context_artifacts only %}
+        {% endif %}
         <li>Host architecture: {{ request_data.host_architecture }}</li>
         {% if request_data.vendor and request_data.codename %}
             <li>Distribution: {{ request_data.distribution }}</li>

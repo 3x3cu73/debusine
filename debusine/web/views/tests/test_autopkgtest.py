@@ -16,6 +16,10 @@ from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.db.models import Artifact, WorkRequest
+from debusine.tasks.models import (
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
+)
 from debusine.test import TestHelpersMixin
 from debusine.web.views.autopkgtest import AutopkgtestView
 
@@ -126,12 +130,21 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             {
                 "request_data": {
                     "backend": "auto",
-                    "binary_artifacts": [
-                        {"files": ["hello-1.deb"], "id": binary_artifact_1.id},
-                        {"files": ["hello-2.deb"], "id": binary_artifact_2.id},
-                    ],
+                    "binary_artifacts": {
+                        "lookup": [binary_artifact_1.id, binary_artifact_2.id],
+                        "artifacts": [
+                            {
+                                "files": ["hello-1.deb"],
+                                "id": binary_artifact_1.id,
+                            },
+                            {
+                                "files": ["hello-2.deb"],
+                                "id": binary_artifact_2.id,
+                            },
+                        ],
+                    },
                     "codename": "bookworm",
-                    "context_artifacts": [],
+                    "context_artifacts": {"lookup": [], "artifacts": []},
                     "debug_level": 0,
                     "exclude_tests": [],
                     "extra_apt_sources": [],
@@ -143,6 +156,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                     "source_artifact": {
                         "files": ["hello.dsc"],
                         "id": source_artifact.id,
+                        "lookup": source_artifact.id,
                     },
                     "source_name": "hello",
                     "source_version": "1.0",
@@ -197,10 +211,19 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             context_data["request_data"]["context_artifacts"],
-            [
-                {"files": ["hello-rdep-1.deb"], "id": context_artifact_1.id},
-                {"files": ["hello-rdep-2.deb"], "id": context_artifact_2.id},
-            ],
+            {
+                "lookup": [context_artifact_1.id, context_artifact_2.id],
+                "artifacts": [
+                    {
+                        "files": ["hello-rdep-1.deb"],
+                        "id": context_artifact_1.id,
+                    },
+                    {
+                        "files": ["hello-rdep-2.deb"],
+                        "id": context_artifact_2.id,
+                    },
+                ],
+            },
         )
 
     def test_context_data_no_artifacts(self) -> None:
@@ -279,6 +302,31 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             context_data["request_data"]["task_description"], "hello_1.0_amd64"
         )
 
+    def test_context_data_missing_source_artifact(self) -> None:
+        """If the source artifact is missing, context data omits its files."""
+        environment_artifact, _ = self.create_artifact(
+            category="debian:system-tarball"
+        )
+        source_artifact, _ = self.create_artifact(
+            paths=["hello.dsc"],
+            category="debian:source-package",
+            data={"name": "hello", "version": "1.0", "type": "dpkg"},
+            create_files=True,
+        )
+        work_request: WorkRequest = self.create_work_request_for_artifacts(
+            environment_artifact, source_artifact, []
+        )
+        source_artifact_id = source_artifact.id
+        source_artifact.files.clear()
+        source_artifact.delete()
+        autopkgtest_view = AutopkgtestView()
+
+        context_data = autopkgtest_view.get_context_data(work_request)
+        self.assertEqual(
+            context_data["request_data"]["source_artifact"],
+            {"lookup": source_artifact_id, "id": None, "files": []},
+        )
+
     def test_context_data_source_artifact_wrong_category(self) -> None:
         """We cope with the source artifact having an odd category."""
         environment_artifact, _ = self.create_artifact(
@@ -311,7 +359,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         )
 
     def assert_contains_artifact_information(
-        self, response, description: str, artifact_id: int
+        self,
+        response,
+        description: str,
+        artifact_lookup: CollectionItemLookupSingle,
+        artifact_id: int,
     ):
         """Assert contains information of an artifact: link and files."""
         files = (
@@ -326,11 +378,37 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         files_li = "".join([f"<li>{file}</li>" for file in files])
         self.assertContains(
             response,
-            f"<li>{description} ({artifact_link})"
+            f"<li>{description} ({artifact_lookup}: {artifact_link})"
             f"<ul>{files_li}</ul>"
             f"</li>",
             html=True,
         )
+
+    def assert_contains_artifacts_information(
+        self,
+        response,
+        description: str,
+        artifact_lookup: CollectionItemLookupMultiple,
+        artifact_ids: list[int],
+    ):
+        """Assert contains information of a set of artifacts."""
+        expected_response = (
+            f"<li>{description} ({artifact_lookup.export()})<ul>"
+        )
+        for artifact_id in artifact_ids:
+            files = (
+                Artifact.objects.get(id=artifact_id)
+                .fileinartifact_set.order_by("path")
+                .values_list("path", flat=True)
+            )
+            artifact_path = reverse(
+                "artifacts:detail", kwargs={"artifact_id": artifact_id}
+            )
+            artifact_link = f'<a href="{artifact_path}">#{artifact_id}</a>'
+            files_li = "".join([f"<li>{file}</li>" for file in files])
+            expected_response += f"<li>{artifact_link}<ul>{files_li}</ul></li>"
+        expected_response += "</ul></li>"
+        self.assertContains(response, expected_response, html=True)
 
     def test_template_output(self) -> None:
         """Generic output of the template."""
@@ -394,13 +472,17 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         self.assertContains(response, f"Result: {result_output}", html=True)
 
         self.assert_contains_artifact_information(
-            response, "Source artifact", source_artifact.id
+            response, "Source artifact", source_artifact.id, source_artifact.id
         )
 
-        for binary_artifact in (binary_artifact_1, binary_artifact_2):
-            self.assert_contains_artifact_information(
-                response, "Binary artifact", binary_artifact.id
-            )
+        self.assert_contains_artifacts_information(
+            response,
+            "Binary artifacts",
+            CollectionItemLookupMultiple.parse_obj(
+                [binary_artifact_1.id, binary_artifact_2.id]
+            ),
+            [binary_artifact_1.id, binary_artifact_2.id],
+        )
 
     def test_get_fail_on_scenarios(self):
         """_get_fail_on_scenarios processes the task's fail_on correctly."""

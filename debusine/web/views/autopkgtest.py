@@ -94,20 +94,30 @@ class AutopkgtestView(WorkRequestPlugin):
         except LookupError:
             pass
 
-        source_artifact_id = lookup_single(
-            task_data.input.source_artifact,
-            work_request.workspace,
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ).artifact.id
         request_data["source_artifact"] = {
-            "id": source_artifact_id,
-            "files": cls._list_files(source_artifact_id),
+            "lookup": task_data.input.source_artifact,
+            "id": None,
+            "files": [],
         }
+        try:
+            source_artifact = lookup_single(
+                task_data.input.source_artifact,
+                work_request.workspace,
+                expect_type=CollectionItem.Types.ARTIFACT,
+            ).artifact
+        except LookupError:
+            pass
+        else:
+            request_data["source_artifact"]["id"] = source_artifact.id
+            request_data["source_artifact"]["files"] = cls._list_files(
+                source_artifact.id
+            )
+            if source_artifact.category == "debian:source-package":
+                request_data["source_name"] = source_artifact.data.get("name")
+                request_data["source_version"] = source_artifact.data.get(
+                    "version"
+                )
 
-        source_artifact = Artifact.objects.get(id=source_artifact_id)
-        if source_artifact.category == "debian:source-package":
-            request_data["source_name"] = source_artifact.data.get("name")
-            request_data["source_version"] = source_artifact.data.get("version")
         request_data["task_description"] = (
             f"{request_data['source_name'] or 'UNKNOWN'}_"
             f"{request_data['source_version'] or 'UNKNOWN'}_"
@@ -118,13 +128,16 @@ class AutopkgtestView(WorkRequestPlugin):
                 "task_description"
             ] += f" in {request_data['vendor']}:{request_data['codename']}"
 
-        binary_artifacts = []
+        binary_artifacts: dict[str, Any] = {
+            "lookup": task_data.input.binary_artifacts.export(),
+            "artifacts": [],
+        }
         for result in lookup_multiple(
             task_data.input.binary_artifacts,
             work_request.workspace,
             expect_type=CollectionItem.Types.ARTIFACT,
         ):
-            binary_artifacts.append(
+            binary_artifacts["artifacts"].append(
                 {
                     "id": result.artifact.id,
                     "files": cls._list_files(result.artifact.id),
@@ -132,13 +145,16 @@ class AutopkgtestView(WorkRequestPlugin):
             )
         request_data["binary_artifacts"] = binary_artifacts
 
-        context_artifacts = []
+        context_artifacts: dict[str, Any] = {
+            "lookup": task_data.input.context_artifacts.export(),
+            "artifacts": [],
+        }
         for result in lookup_multiple(
             task_data.input.context_artifacts,
             work_request.workspace,
             expect_type=CollectionItem.Types.ARTIFACT,
         ):
-            context_artifacts.append(
+            context_artifacts["artifacts"].append(
                 {
                     "id": result.artifact.id,
                     "files": cls._list_files(result.artifact.id),
