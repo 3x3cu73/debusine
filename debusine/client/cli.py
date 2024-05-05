@@ -47,6 +47,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
     WorkRequestRequest,
+    WorkflowTemplateRequest,
     model_to_json_serializable_dict,
 )
 from debusine.client.utils import get_debian_package
@@ -157,6 +158,36 @@ class Cli:
             type=int,
             metavar="ADJUSTMENT",
             help="Set priority adjustment (positive or negative number)",
+        )
+
+        create_workflow_template = subparsers.add_parser(
+            "create-workflow-template", help="Create a workflow template"
+        )
+        create_workflow_template.add_argument(
+            "template_name", type=str, help="Name of the new workflow template"
+        )
+        create_workflow_template.add_argument(
+            "task_name",
+            type=str,
+            help="Name of the workflow task that the template will use",
+        )
+        create_workflow_template.add_argument(
+            "--workspace", type=str, help="Workspace name"
+        )
+        create_workflow_template.add_argument(
+            "--data",
+            type=argparse.FileType("r"),
+            default="-",
+            help=(
+                "File path (or - for stdin) to read the data or the workflow "
+                "template. YAML format. Defaults to stdin."
+            ),
+        )
+        create_workflow_template.add_argument(
+            "--priority",
+            type=int,
+            default=0,
+            help="Base priority for work requests created from this template",
         )
 
         create_artifact = subparsers.add_parser(
@@ -329,63 +360,66 @@ class Cli:
         debusine = self._build_debusine_object()
         self._setup_http_logging()
 
-        sub_command = getattr(self.args, 'sub-command')
+        match getattr(self.args, 'sub-command'):
+            case "list-work-requests":
+                self._list_work_requests(debusine, self.args.limit)
+            case "show-work-request":
+                self._show_work_request(debusine, self.args.work_request_id)
+            case "create-work-request":
+                self.execute_create_work_request(debusine)
+            case "manage-work-request":
+                self._manage_work_request(
+                    debusine,
+                    self.args.work_request_id,
+                    priority_adjustment=self.args.set_priority_adjustment,
+                )
+            case "create-artifact":
+                if self.args.data is not None:
+                    data = self.args.data.read()
+                    self.args.data.close()
+                    if self.args.data == sys.stdin:
+                        print("---")  # avoid confusion between input and output
+                else:
+                    data = None
 
-        if sub_command == 'list-work-requests':
-            self._list_work_requests(debusine, self.args.limit)
-        elif sub_command == 'show-work-request':
-            self._show_work_request(debusine, self.args.work_request_id)
-        elif sub_command == 'create-work-request':
-            self.execute_create_work_request(debusine)
-        elif sub_command == "manage-work-request":
-            self._manage_work_request(
-                debusine,
-                self.args.work_request_id,
-                priority_adjustment=self.args.set_priority_adjustment,
-            )
-        elif sub_command == "create-artifact":
-            if self.args.data is not None:
-                data = self.args.data.read()
-                self.args.data.close()
-                if self.args.data == sys.stdin:
-                    print("---")  # avoid confusion between input and output
-            else:
-                data = None
-
-            self._create_artifact(
-                debusine,
-                self.args.category,
-                self.args.workspace,
-                self.args.upload,
-                self.args.upload_base_directory,
-                self.args.expire_at,
-                data,
-            )
-        elif sub_command == "import-debian-artifact":
-            self._import_debian_artifact(
-                debusine,
-                self.args.workspace,
-                self.args.upload,
-                self.args.expire_at,
-            )
-        elif sub_command == "download-artifact":
-            self._download_artifact(
-                debusine,
-                self.args.id,
-                tarball=self.args.tarball,
-                target_directory=self.args.target_directory,
-            )
-        elif sub_command == "show-artifact":
-            self._show_artifact(debusine, self.args.id)
-        elif sub_command == "on-work-request-completed":
-            self._on_work_request_completed(
-                debusine,
-                workspaces=self.args.workspace,
-                last_completed_at=self.args.last_completed_at,
-                command=self.args.command,
-            )
-        else:  # pragma: no cover
-            pass  # Can never be reached
+                self._create_artifact(
+                    debusine,
+                    self.args.category,
+                    self.args.workspace,
+                    self.args.upload,
+                    self.args.upload_base_directory,
+                    self.args.expire_at,
+                    data,
+                )
+            case "import-debian-artifact":
+                self._import_debian_artifact(
+                    debusine,
+                    self.args.workspace,
+                    self.args.upload,
+                    self.args.expire_at,
+                )
+            case "download-artifact":
+                self._download_artifact(
+                    debusine,
+                    self.args.id,
+                    tarball=self.args.tarball,
+                    target_directory=self.args.target_directory,
+                )
+            case "show-artifact":
+                self._show_artifact(debusine, self.args.id)
+            case "on-work-request-completed":
+                self._on_work_request_completed(
+                    debusine,
+                    workspaces=self.args.workspace,
+                    last_completed_at=self.args.last_completed_at,
+                    command=self.args.command,
+                )
+            case "create-workflow-template":
+                self.execute_create_workflow_template(debusine)
+            case _ as unreachable:
+                raise AssertionError(
+                    f"Unexpected sub-command name: {unreachable}"
+                )
 
     def execute_create_work_request(self, debusine):
         """Execute the work request action requested by the user."""
@@ -499,6 +533,59 @@ class Cli:
             debusine.work_request_update,
             work_request_id,
             priority_adjustment=priority_adjustment,
+        )
+
+    def _create_workflow_template(
+        self,
+        debusine: Debusine,
+        *,
+        template_name: str,
+        task_name: str,
+        workspace: str | None,
+        task_data: str,
+        priority: int,
+    ) -> None:
+        parsed_task_data = self._parse_yaml_data(task_data)
+
+        workflow_template = WorkflowTemplateRequest(
+            name=template_name,
+            task_name=task_name,
+            workspace=workspace,
+            task_data=parsed_task_data,
+            priority=priority,
+        )
+
+        try:
+            workflow_template_created = self._api_call_or_fail(
+                debusine.workflow_template_create, workflow_template
+            )
+        except DebusineError as err:
+            output = {"result": "failure", "error": err.asdict()}
+        else:
+            output = {
+                "result": "success",
+                "message": (
+                    f"Workflow template registered on {debusine.base_api_url} "
+                    f"with id {workflow_template_created.id}."
+                ),
+                "workflow_template_id": workflow_template_created.id,
+            }
+        self._print_yaml(output)
+
+    def execute_create_workflow_template(self, debusine: Debusine) -> None:
+        """Execute the workflow template action requested by the user."""
+        data = self.args.data.read()
+        self.args.data.close()
+        if self.args.data == sys.stdin:
+            print("---")  # avoid confusion between input and output
+
+        self._create_workflow_template(
+            debusine,
+            template_name=self.args.template_name,
+            task_name=self.args.task_name,
+            workspace=self.args.workspace,
+            task_data=data,
+            priority=self.args.priority,
         )
 
     def _api_call_or_fail(self, method, *args, **kwargs):

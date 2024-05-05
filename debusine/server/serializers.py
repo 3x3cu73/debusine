@@ -24,9 +24,12 @@ from debusine.db.models import (
     CollectionItem,
     File,
     WorkRequest,
+    WorkflowTemplate,
     Workspace,
+    default_workspace,
 )
 from debusine.server.collections.lookup import LookupResult
+from debusine.server.workflows import Workflow
 
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
@@ -339,3 +342,40 @@ class LookupResponseSerializer(serializers.Serializer[LookupResult]):
     collection: "serializers.PrimaryKeyRelatedField[Collection]" = (
         serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     )
+
+
+class WorkflowTemplateSerializer(serializers.ModelSerializer[WorkflowTemplate]):
+    """Serializer for workflow templates."""
+
+    media_type = "application/json"
+
+    workspace = serializers.SlugRelatedField(
+        queryset=Workspace.objects.all(),
+        slug_field="name",
+        default=default_workspace,
+    )
+
+    class Meta:
+        model = WorkflowTemplate
+        fields = [
+            "id",
+            "name",
+            "workspace",
+            "task_name",
+            "task_data",
+            "priority",
+        ]
+
+    def validate_task_name(self, value):
+        """
+        Ensure that task_name is valid.
+
+        We don't currently validate task_data, since a template's task data
+        is allowed to be incomplete.
+        """
+        try:
+            Workflow.from_name(value)
+        except ValueError as exc:
+            raise serializers.ValidationError({"task_name": str(exc)})
+
+        return value

@@ -18,6 +18,9 @@ from unittest.util import safe_repr
 from channels.layers import get_channel_layer
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import Model
 
 from debusine.db.models import (
     Artifact,
@@ -82,6 +85,17 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         token = Token.objects.create(**kwargs)
         token.enable()
         return token
+
+    def add_user_permission(
+        self, user: User, model: type[Model], codename: str
+    ) -> None:
+        """Add a permission to a user."""
+        user.user_permissions.add(
+            Permission.objects.get(
+                codename=codename,
+                content_type=ContentType.objects.get_for_model(model),
+            )
+        )
 
     def create_file_in_backend(
         self,

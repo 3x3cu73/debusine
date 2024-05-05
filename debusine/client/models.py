@@ -86,6 +86,26 @@ class OnWorkRequestCompleted(StrictBaseModel):
     result: str
 
 
+class WorkflowTemplateRequest(StrictBaseModel):
+    """Client sends a WorkflowTemplate to the server."""
+
+    name: str
+    task_name: str
+    workspace: str | None = None
+    task_data: dict[str, Any]
+    priority: int
+
+
+class WorkflowTemplateResponse(StrictBaseModel):
+    """Server returns a WorkflowTemplate to the server."""
+
+    id: int
+    task_name: str
+    workspace: str
+    task_data: dict[str, Any]
+    priority: int
+
+
 class FileRequest(StrictBaseModel):
     """Declare a FileRequest: client sends it to the server."""
 

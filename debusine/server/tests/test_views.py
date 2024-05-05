@@ -23,10 +23,9 @@ from unittest.mock import MagicMock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AnonymousUser, Permission, User
-from django.contrib.contenttypes.models import ContentType
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
-from django.db.models import Max, Model
+from django.db.models import Max
 from django.http import Http404, HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 from django.test import RequestFactory, TestCase, override_settings
@@ -51,6 +50,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Worker,
+    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
@@ -472,17 +472,6 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
 
         return response
-
-    def add_user_permission(
-        self, user: User, model: type[Model], codename: str
-    ) -> None:
-        """Add a permission to a user."""
-        user.user_permissions.add(
-            Permission.objects.get(
-                codename=codename,
-                content_type=ContentType.objects.get_for_model(model),
-            )
-        )
 
     def test_check_permissions_get_token_must_be_enabled(self):
         """An enabled token is needed to request a WorkRequest."""
@@ -3309,3 +3298,336 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
                 }
             ],
         )
+
+
+class WorkflowTemplateViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkflowTemplate."""
+
+    def setUp(self):
+        """Set up common objects."""
+        self.client = APIClient()
+        self.token = self.create_token_enabled(with_user=True)
+
+    def get_workflow_template(
+        self, workflow_template_id: int
+    ) -> HttpResponseBase:
+        """Get a workflow template from api:workflow-template-detail."""
+        return self.client.get(
+            reverse(
+                "api:workflow-template-detail",
+                kwargs={"pk": workflow_template_id},
+            ),
+            HTTP_TOKEN=self.token.key,
+        )
+
+    def post_workflow_template(self, data: dict[str, Any]) -> HttpResponseBase:
+        """Post a workflow template to api:workflow-templates."""
+        return self.client.post(
+            reverse("api:workflow-templates"),
+            data=data,
+            HTTP_TOKEN=self.token.key,
+            format="json",
+        )
+
+    def patch_workflow_template(
+        self, workflow_template_id: int, data: dict[str, Any]
+    ) -> HttpResponseBase:
+        """Patch a workflow template via api:workflow-template-detail."""
+        return self.client.patch(
+            reverse(
+                "api:workflow-template-detail",
+                kwargs={"pk": workflow_template_id},
+            ),
+            data=data,
+            HTTP_TOKEN=self.token.key,
+            format="json",
+        )
+
+    def delete_workflow_template(
+        self, workflow_template_id: int
+    ) -> HttpResponseBase:
+        """Delete a workflow template via api:workflow-template-detail."""
+        return self.client.delete(
+            reverse(
+                "api:workflow-template-detail",
+                kwargs={"pk": workflow_template_id},
+            ),
+            HTTP_TOKEN=self.token.key,
+        )
+
+    def test_authentication_credentials_not_provided(self):
+        """A Token is required to use the endpoints."""
+        response = self.client.get(reverse("api:workflow-templates"))
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Authentication credentials were not provided.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+        response = self.client.get(
+            reverse("api:workflow-template-detail", kwargs={"pk": 0})
+        )
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Authentication credentials were not provided.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_get_return_404_workflow_template_not_found(self):
+        """Get a nonexistent workflow template: return 404."""
+        response = self.get_workflow_template(0)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="No WorkflowTemplate matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_success(self):
+        """Get a workflow template."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="sbuild",
+            task_data={"architectures": ["amd64", "arm64"]},
+        )
+
+        response = self.get_workflow_template(template.id)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {
+                "id": template.id,
+                "name": template.name,
+                "workspace": template.workspace.name,
+                "task_name": template.task_name,
+                "task_data": template.task_data,
+                "priority": template.priority,
+            },
+        )
+
+    def test_post_without_model_permissions(self):
+        """Only privileged users may create workflow templates."""
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": DEFAULT_WORKSPACE_NAME,
+                "task_name": "noop",
+            }
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You do not have permission to perform this action.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_post_success(self):
+        """Create a new workflow template."""
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+        task_data = {
+            "target_distribution": "debian:bookworm",
+            "architectures": ["amd64", "arm64"],
+        }
+
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": DEFAULT_WORKSPACE_NAME,
+                "task_name": "sbuild",
+                "task_data": task_data,
+                "priority": 0,
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        template = WorkflowTemplate.objects.get(
+            name="test", workspace=default_workspace()
+        )
+        self.assertEqual(template.task_name, "sbuild")
+        self.assertEqual(template.task_data, task_data)
+
+    def test_post_different_workspace(self):
+        """Create a new workflow template in a non-default workspace."""
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+        workspace = self.create_workspace(name="test-workspace")
+        task_data = {"target_distribution": "debian:bookworm"}
+
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": "test-workspace",
+                "task_name": "sbuild",
+                "task_data": task_data,
+                "priority": 0,
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        template = WorkflowTemplate.objects.get(
+            name="test", workspace=workspace
+        )
+        self.assertEqual(template.task_name, "sbuild")
+        self.assertEqual(template.task_data, task_data)
+
+    def test_post_positive_priority_without_permissions(self):
+        """Unprivileged users may not create with positive priorities."""
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": DEFAULT_WORKSPACE_NAME,
+                "task_name": "noop",
+                "priority": 1,
+            }
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You are not permitted to set positive priorities",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_post_positive_priority_with_permissions(self):
+        """Privileged users may create with positive priorities."""
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+        self.add_user_permission(
+            self.token.user, WorkRequest, "manage_workrequest_priorities"
+        )
+
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": DEFAULT_WORKSPACE_NAME,
+                "task_name": "noop",
+                "priority": 1,
+            }
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        template = WorkflowTemplate.objects.get(
+            name="test", workspace=default_workspace()
+        )
+        self.assertEqual(template.priority, 1)
+
+    def test_patch_without_model_permissions(self):
+        """Only privileged users may update workflow templates."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="sbuild",
+            task_data={"architectures": ["amd64"]},
+        )
+
+        response = self.patch_workflow_template(
+            template.id, {"task_data": {"architectures": ["amd64", "arm64"]}}
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You do not have permission to perform this action.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_patch_success(self):
+        """Update a workflow template."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="sbuild",
+            task_data={"architectures": ["amd64"]},
+        )
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "change_workflowtemplate"
+        )
+        task_data = {"architectures": ["amd64", "arm64"]}
+
+        response = self.patch_workflow_template(
+            template.id, {"task_data": task_data}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        template.refresh_from_db()
+        self.assertEqual(template.task_data, task_data)
+
+    def test_patch_positive_priority_without_permissions(self):
+        """Unprivileged users may not update with positive priorities."""
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "change_workflowtemplate"
+        )
+
+        response = self.patch_workflow_template(template.id, {"priority": 1})
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You are not permitted to set positive priorities",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_patch_positive_priority_with_permissions(self):
+        """Privileged users may update with positive priorities."""
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "change_workflowtemplate"
+        )
+        self.add_user_permission(
+            self.token.user, WorkRequest, "manage_workrequest_priorities"
+        )
+
+        response = self.patch_workflow_template(template.id, {"priority": 1})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        template.refresh_from_db()
+        self.assertEqual(template.priority, 1)
+
+    def test_delete_without_model_permissions(self):
+        """Only privileged users may delete workflow templates."""
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+
+        response = self.delete_workflow_template(template.id)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You do not have permission to perform this action.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_delete_success(self):
+        """Delete a workflow template."""
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        self.add_user_permission(
+            self.token.user, WorkflowTemplate, "delete_workflowtemplate"
+        )
+
+        response = self.delete_workflow_template(template.id)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        with self.assertRaises(WorkflowTemplate.DoesNotExist):
+            template.refresh_from_db()

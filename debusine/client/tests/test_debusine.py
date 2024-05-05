@@ -51,6 +51,7 @@ from debusine.client.models import (
     RelationResponse,
     RemoteArtifact,
     WorkRequestRequest,
+    WorkflowTemplateRequest,
     model_to_json_serializable_dict,
 )
 from debusine.client.tests import server
@@ -61,6 +62,7 @@ from debusine.test.utils import (
     create_artifact_response,
     create_listing_response,
     create_work_request_response,
+    create_workflow_template_response,
 )
 
 
@@ -234,6 +236,82 @@ class DebusineTests(TestHelpersMixin, TestCase):
         default).
         """
         self.verify_work_request_create_success(workspace=None)
+
+    def verify_workflow_template_create_success(
+        self, workspace: str | None = None
+    ):
+        """
+        Verify Debusine.workflow_template_create().
+
+        :param workspace: if it's None: assert that the client's request
+          does not contain "workspace" (it's assigned by the server). The
+          server response contains workspace="System".
+
+          If it's not None: the request contains "workspace" with the
+          correct value.
+        """
+        # Response always contains "workspace".  It's "system" if it was not
+        # in the request.
+        expected_workflow_template_response = create_workflow_template_response(
+            workspace=(workspace if workspace is not None else "System")
+        )
+
+        responses.add(
+            responses.POST,
+            f'{self.debusine.api_url}/workflow-template/',
+            json=model_to_json_serializable_dict(
+                expected_workflow_template_response
+            ),
+            status=requests.codes.created,
+        )
+
+        workflow_template_fields: dict[str, Any] = {
+            "name": "test",
+            "task_name": "noop",
+            "task_data": {},
+            "workspace": workspace,
+            "priority": 0,
+        }
+        # these fields are always posted
+        fields_to_post = {"name", "task_name", "task_data", "priority"}
+
+        # "workspace" is posted only if it's not None
+        if workspace is not None:
+            fields_to_post.add("workspace")
+
+        # workflow_template_to_post can contain "workspace=None". The method
+        # Debusine.workflow_template_create will remove this key if it's
+        # None.
+        workflow_template_to_post = WorkflowTemplateRequest(
+            **workflow_template_fields
+        )
+
+        actual_workflow_template_response = (
+            self.debusine.workflow_template_create(workflow_template_to_post)
+        )
+        self.assertEqual(
+            actual_workflow_template_response,
+            expected_workflow_template_response,
+        )
+
+        self.assert_token_key_included_in_all_requests(self.token)
+
+        # The posted (over the wire) WorkflowTemplateRequest does not
+        # contain "workspace" if it was None.
+        self.assertEqual(
+            json.loads(responses.calls[0].request.body or "null"),
+            workflow_template_to_post.dict(include=fields_to_post),
+        )
+
+    @responses.activate
+    def test_workflow_template_create_success(self):
+        """Post a new workflow template."""
+        self.verify_workflow_template_create_success(workspace="Testing")
+
+    @responses.activate
+    def test_workflow_template_create_no_workspace_success(self):
+        """Post a new workflow template."""
+        self.verify_workflow_template_create_success(workspace=None)
 
     def files_for_artifact(self) -> dict[str, Path]:
         """Return dictionary with files to upload in an artifact."""
