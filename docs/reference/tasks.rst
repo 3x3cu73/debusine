@@ -565,10 +565,10 @@ collection.
 
 The ``task_data`` for this task may contain the following keys:
 
-* ``base_collection_id`` (required): the ID of the "base" collection which
-  we are using as a source of data
-* ``derived_collection_id`` (required): the ID of the "derived" collection
-  that we are updating
+* ``base_collection`` (:ref:`lookup-string`, required): the "base"
+  collection which we are using as a source of data
+* ``derived_collection`` (:ref:`lookup-string`, required): the "derived"
+  collection that we are updating
 * ``child_task_data`` (optional): a dictionary to use as the ``task_data``
   of child work requests, with additional items merged into it as indicated
   by the specific implementation; for example, it may be useful to specify
