@@ -500,7 +500,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 name=f"workflow-{work_request.id}",
                 category="debusine:workflow-internal",
                 workspace=work_request.workspace,
-                retains_artifacts=False,
+                retains_artifacts=Collection.RetainsArtifacts.WORKFLOW,
+                workflow=work_request,
             )
             work_request.save()
         else:
@@ -1513,8 +1514,17 @@ class ArtifactManager(models.Manager["Artifact"]):
 
         :return: Artifacts that are part of a retains_artifacts collection.
         """
+        RetainsArtifacts = Collection.RetainsArtifacts
         return self.get_queryset().filter(
-            parent_collections__retains_artifacts=True
+            Q(parent_collections__retains_artifacts=RetainsArtifacts.ALWAYS)
+            | Q(
+                parent_collections__retains_artifacts=RetainsArtifacts.WORKFLOW,
+                parent_collections__workflow__status__in={
+                    WorkRequest.Statuses.PENDING,
+                    WorkRequest.Statuses.RUNNING,
+                    WorkRequest.Statuses.BLOCKED,
+                },
+            )
         )
 
 
@@ -1840,15 +1850,32 @@ class NotificationChannel(models.Model):
         return self.name
 
 
+class _CollectionRetainsArtifacts(models.TextChoices):
+    """Choices for Collection.retains_artifacts."""
+
+    NEVER = "never", "Never"
+    WORKFLOW = "workflow", "While workflow is running"
+    ALWAYS = "always", "Always"
+
+
 class Collection(models.Model):
     """Model representing a collection."""
+
+    RetainsArtifacts: TypeAlias = _CollectionRetainsArtifacts
 
     name = models.CharField(max_length=255)
     category = models.CharField(max_length=255)
     full_history_retention_period = models.DurationField(null=True, blank=True)
     metadata_only_retention_period = models.DurationField(null=True, blank=True)
     workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
-    retains_artifacts = models.BooleanField(default=True)
+    retains_artifacts = models.CharField(
+        max_length=8,
+        choices=RetainsArtifacts.choices,
+        default=RetainsArtifacts.ALWAYS,
+    )
+    workflow = models.ForeignKey(
+        WorkRequest, null=True, blank=True, on_delete=models.PROTECT
+    )
 
     child_artifacts = models.ManyToManyField(
         Artifact,
