@@ -119,7 +119,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
 
-        children = list(WorkRequest.objects.filter(parent=wr))
+        children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
         self.assertEqual(len(children), 2)
 
         self.assertEqual(children[0].status, WorkRequest.Statuses.BLOCKED)
