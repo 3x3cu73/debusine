@@ -368,6 +368,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                     "step": f"lintian{i + 1}",
                 },
             )
+            wr.add_dependency(child)
             self.make_work_request_lintian(wr)
             grandchildren.append(wr)
 
@@ -394,7 +395,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                 <ul>
                     <li>
                         <details>
-                            <summary>{root_link} ({blocked})</summary>
+                            <summary>{root_link} ({pending})</summary>
                             <ul>
                                 <li>
                                     <details>
@@ -404,11 +405,11 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                                         <ul>
                                             <li>
                                                 {grandchild_links[0]}
-                                                ({pending})
+                                                ({blocked})
                                             </li>
                                             <li>
                                                 {grandchild_links[1]}
-                                                ({pending})
+                                                ({blocked})
                                             </li>
                                         </ul>
                                     </details>
@@ -454,6 +455,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                     "step": f"lintian{i + 1}",
                 },
             )
+            wr.add_dependency(child)
             self.make_work_request_lintian(wr)
             grandchildren.append(wr)
 
@@ -471,7 +473,6 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             for grandchild in grandchildren
         ]
         blocked = '<span class="badge text-bg-secondary">Blocked</span>'
-        pending = '<span class="badge text-bg-secondary">Pending</span>'
         self.assertContains(
             response,
             textwrap.dedent(
@@ -484,8 +485,8 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                         <details>
                             <summary>{child_link} ({blocked})</summary>
                             <ul>
-                                <li>{grandchild_links[0]} ({pending})</li>
-                                <li>{grandchild_links[1]} ({pending})</li>
+                                <li>{grandchild_links[0]} ({blocked})</li>
+                                <li>{grandchild_links[1]} ({blocked})</li>
                             </ul>
                         </details>
                     </li>

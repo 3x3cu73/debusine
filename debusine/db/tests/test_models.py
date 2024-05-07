@@ -564,11 +564,12 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.workspace, template.workspace)
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.created_by, user)
-        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(wr.task_type, TaskTypes.WORKFLOW)
         self.assertEqual(wr.task_name, workflow_name)
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 10)
+        self.assertQuerysetEqual(wr.dependencies.all(), [])
         assert wr.internal_collection is not None
         self.assertEqual(wr.internal_collection.name, f"workflow-{wr.id}")
         self.assertEqual(
@@ -595,7 +596,9 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
             template=sub_template, created_by=user, data={}, parent=root
         )
 
+        self.assertEqual(sub.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(sub.parent, root)
+        self.assertQuerysetEqual(sub.dependencies.all(), [root])
         self.assertIsNone(sub.internal_collection)
 
     def test_create_workflow_with_parms(self) -> None:
@@ -687,6 +690,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 6)
+        self.assertQuerysetEqual(wr.dependencies.all(), [parent])
         self.assertEqual(
             wr.workflow_data,
             WorkRequestWorkflowData(step="test", display_name="test"),
@@ -714,7 +718,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
@@ -754,6 +758,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 0)
+        self.assertQuerysetEqual(wr.dependencies.all(), [parent])
         self.assertEqual(
             wr.workflow_data,
             WorkRequestWorkflowData(step="test", display_name="test"),
@@ -783,7 +788,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
@@ -1512,14 +1517,68 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertFalse(self.work_request.mark_pending())
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
 
-    def create_rdep(self):
+    def test_add_dependency_within_workflow(self):
+        """Dependencies within a workflow are allowed."""
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, created_by=self.get_test_user(), data={}
+        )
+        children = [workflow.create_child("noop") for _ in range(2)]
+
+        children[0].add_dependency(children[1])
+
+        self.assertQuerysetEqual(
+            children[0].dependencies.order_by("id"), [workflow, children[1]]
+        )
+
+    def test_add_dependency_outside_workflow(self):
+        """Dependencies from within a workflow to outside are forbidden."""
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, created_by=self.get_test_user(), data={}
+        )
+        child = workflow.create_child("noop")
+        outside = self.create_work_request()
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Work requests in a workflow may not depend on other work "
+            "requests outside that workflow",
+        ):
+            child.add_dependency(outside)
+
+    def test_add_dependency_auto_block(self):
+        """`add_dependency` automatically blocks PENDING/DEPS work requests."""
+        rdep = self.create_work_request()
+        rdep.add_dependency(self.work_request)
+        self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_add_dependency_no_auto_block_not_pending(self):
+        """`add_dependency` doesn't automatically block non-PENDING requests."""
+        rdep = self.create_work_request()
+        rdep.status = WorkRequest.Statuses.ABORTED
+        rdep.save()
+        rdep.add_dependency(self.work_request)
+        self.assertEqual(rdep.status, WorkRequest.Statuses.ABORTED)
+
+    def test_add_dependency_no_auto_block_not_deps(self):
+        """`add_dependency` doesn't automatically block non-DEPS requests."""
+        rdep = self.create_work_request()
+        rdep.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        rdep.save()
+        rdep.add_dependency(self.work_request)
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
+    def create_rdep(self) -> WorkRequest:
         """Create a reverse-dependency for the default work request."""
         rdep = self.create_work_request(
-            task_name='rdep',
-            worker=self.work_request.worker,
-            status=WorkRequest.Statuses.BLOCKED,
+            task_name='rdep', worker=self.work_request.worker
         )
-        rdep.dependencies.add(self.work_request)
+        rdep.add_dependency(self.work_request)
         return rdep
 
     def test_dependencies_failure(self):
@@ -1563,7 +1622,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             worker=self.work_request.worker,
             status=WorkRequest.Statuses.RUNNING,
         )
-        rdep.dependencies.add(work_request2)
+        rdep.add_dependency(work_request2)
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)

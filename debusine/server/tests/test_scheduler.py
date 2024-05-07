@@ -154,12 +154,13 @@ class SchedulerTests(HelperMixin, TestCase):
 
         pending = [
             WorkRequest.objects.create_synchronization_point(
-                parent=parent,
-                step=f"pending{i}",
-                status=WorkRequest.Statuses.PENDING,
+                parent=parent, step=f"pending{i}"
             )
             for i in range(2)
         ]
+        for wr in pending:
+            wr.status = WorkRequest.Statuses.PENDING
+            wr.save()
         WorkRequest.objects.create_synchronization_point(
             parent=parent,
             step="completed",
@@ -185,8 +186,10 @@ class SchedulerTests(HelperMixin, TestCase):
             task_data={},
         )
         wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+            parent=parent, step="test"
         )
+        wr.status = WorkRequest.Statuses.PENDING
+        wr.save()
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback"
@@ -237,8 +240,10 @@ class SchedulerTests(HelperMixin, TestCase):
             task_data={"nonsense": ""},
         )
         wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+            parent=parent, step="test"
         )
+        wr.status = WorkRequest.Statuses.PENDING
+        wr.save()
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback"
@@ -270,8 +275,10 @@ class SchedulerTests(HelperMixin, TestCase):
             task_data={},
         )
         wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, status=WorkRequest.Statuses.PENDING, step="test"
+            parent=parent, step="test"
         )
+        wr.status = WorkRequest.Statuses.PENDING
+        wr.save()
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback",
