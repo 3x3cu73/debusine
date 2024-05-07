@@ -46,6 +46,7 @@ from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
+    CreateWorkflowRequest,
     WorkRequestRequest,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
@@ -188,6 +189,25 @@ class Cli:
             type=int,
             default=0,
             help="Base priority for work requests created from this template",
+        )
+
+        create_workflow = subparsers.add_parser(
+            "create-workflow", help="Create a workflow from a template"
+        )
+        create_workflow.add_argument(
+            "template_name", type=str, help="Workflow template name"
+        )
+        create_workflow.add_argument(
+            "--workspace", type=str, help="Workspace name"
+        )
+        create_workflow.add_argument(
+            "--data",
+            type=argparse.FileType("r"),
+            default="-",
+            help=(
+                "File path (or - for stdin) to read the data for the workflow. "
+                "YAML format. Defaults to stdin."
+            ),
         )
 
         create_artifact = subparsers.add_parser(
@@ -416,6 +436,8 @@ class Cli:
                 )
             case "create-workflow-template":
                 self.execute_create_workflow_template(debusine)
+            case "create-workflow":
+                self.execute_create_workflow(debusine)
             case _ as unreachable:
                 raise AssertionError(
                     f"Unexpected sub-command name: {unreachable}"
@@ -586,6 +608,53 @@ class Cli:
             workspace=self.args.workspace,
             task_data=data,
             priority=self.args.priority,
+        )
+
+    def _create_workflow(
+        self,
+        debusine: Debusine,
+        *,
+        template_name: str,
+        workspace: str | None,
+        task_data: str,
+    ) -> None:
+        parsed_task_data = self._parse_yaml_data(task_data)
+
+        workflow = CreateWorkflowRequest(
+            template_name=template_name,
+            workspace=workspace,
+            task_data=parsed_task_data,
+        )
+
+        try:
+            workflow_created = self._api_call_or_fail(
+                debusine.workflow_create, workflow
+            )
+        except DebusineError as err:
+            output = {"result": "failure", "error": err.asdict()}
+        else:
+            output = {
+                "result": "success",
+                "message": (
+                    f"Workflow created on {debusine.base_api_url} with id "
+                    f"{workflow_created.id}."
+                ),
+                "workflow_id": workflow_created.id,
+            }
+        self._print_yaml(output)
+
+    def execute_create_workflow(self, debusine: Debusine) -> None:
+        """Execute the workflow action requested by the user."""
+        data = self.args.data.read()
+        self.args.data.close()
+        if self.args.data == sys.stdin:
+            print("---")  # avoid confusion between input and output
+
+        self._create_workflow(
+            debusine,
+            template_name=self.args.template_name,
+            workspace=self.args.workspace,
+            task_data=data,
         )
 
     def _api_call_or_fail(self, method, *args, **kwargs):

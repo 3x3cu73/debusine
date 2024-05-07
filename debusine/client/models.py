@@ -106,6 +106,14 @@ class WorkflowTemplateResponse(StrictBaseModel):
     priority: int
 
 
+class CreateWorkflowRequest(StrictBaseModel):
+    """Client sends a workflow creation request to the server."""
+
+    template_name: str
+    workspace: str | None = None
+    task_data: dict[str, Any]
+
+
 class FileRequest(StrictBaseModel):
     """Declare a FileRequest: client sends it to the server."""
 

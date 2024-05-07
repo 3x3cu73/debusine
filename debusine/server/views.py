@@ -75,6 +75,7 @@ from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
     ArtifactSerializer,
     ArtifactSerializerResponse,
+    CreateWorkflowRequestSerializer,
     LookupMultipleSerializer,
     LookupResponseSerializer,
     LookupSingleSerializer,
@@ -1260,3 +1261,40 @@ class WorkflowTemplateView(
         """Update a workflow template."""
         self._check_permissions(serializer)
         super().perform_update(serializer)
+
+
+class WorkflowView(views.APIView):
+    """Create workflows from a template."""
+
+    permission_classes = [IsTokenUserAuthenticated]
+
+    def post(self, request: Request):
+        """Create a new workflow from a template."""
+        serializer = CreateWorkflowRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            template = WorkflowTemplate.objects.get(
+                name=serializer.validated_data["template_name"],
+                workspace=serializer.validated_data["workspace"],
+            )
+        except WorkflowTemplate.DoesNotExist:
+            return ProblemResponse(
+                "Workflow template not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        token = IsTokenUserAuthenticated().token(request)
+        # permission_classes is declared such that we won't get this far
+        # unless the request has an enabled token with an associated user.
+        assert token is not None
+        assert token.user is not None
+
+        workflow = WorkRequest.objects.create_workflow(
+            template=template,
+            data=serializer.validated_data["task_data"],
+            created_by=token.user,
+        )
+        return Response(
+            WorkRequestSerializer(workflow).data, status=status.HTTP_201_CREATED
+        )

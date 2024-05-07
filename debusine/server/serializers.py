@@ -93,7 +93,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             'completed_at',
             'duration',
             'worker',
-            'task_name',
+            'task_type',
             'task_data',
             'priority_base',
             'priority_adjustment',
@@ -379,3 +379,24 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer[WorkflowTemplate]):
             raise serializers.ValidationError({"task_name": str(exc)})
 
         return value
+
+
+class CreateWorkflowRequestSerializer(serializers.ModelSerializer[WorkRequest]):
+    """Serializer for requests to create workflows."""
+
+    media_type = "application/json"
+
+    template_name = serializers.CharField(max_length=255)
+    workspace = serializers.SlugRelatedField(
+        queryset=Workspace.objects.all(),
+        slug_field="name",
+        default=default_workspace,
+    )
+
+    class Meta:
+        model = WorkRequest
+        fields = [
+            "template_name",
+            "workspace",
+            "task_data",
+        ]
