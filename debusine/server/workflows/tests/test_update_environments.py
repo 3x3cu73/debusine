@@ -102,6 +102,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
 
         self.assertEqual(children[0].task_type, TaskTypes.INTERNAL)
         self.assertEqual(children[0].task_name, "synchronization_point")
+        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
         self.assertEqual(
             children[0].workflow_data_json,
             {"display_name": "bookworm", "step": "bookworm"},
@@ -132,6 +133,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_bookworm_task_data,
             },
         )
+        self.assertQuerysetEqual(
+            bookworm_children[0].dependencies.all(), [children[0]]
+        )
         self.assertEqual(
             bookworm_children[0].workflow_data_json,
             {
@@ -146,6 +150,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
 
         self.assertEqual(children[1].task_type, TaskTypes.INTERNAL)
         self.assertEqual(children[1].task_name, "synchronization_point")
+        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
         self.assertEqual(
             children[1].workflow_data_json,
             {
@@ -189,6 +194,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
+        self.assertQuerysetEqual(
+            trixie_children[0].dependencies.all(), [children[1]]
+        )
         self.assertEqual(
             trixie_children[0].workflow_data_json,
             {
@@ -212,6 +220,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 },
                 **expected_trixie_task_data,
             },
+        )
+        self.assertQuerysetEqual(
+            trixie_children[1].dependencies.all(), [children[1]]
         )
         self.assertEqual(
             trixie_children[1].workflow_data_json,

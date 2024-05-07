@@ -446,7 +446,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # Import here to prevent circular imports
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        return self.create(
+        work_request = self.create(
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
@@ -459,6 +459,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 step=step, display_name=display_name or step
             ).dict(exclude_unset=True),
         )
+        work_request.add_dependency(parent)
+        return work_request
 
     def create_workflow(
         self,
@@ -501,6 +503,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 retains_artifacts=False,
             )
             work_request.save()
+        else:
+            work_request.add_dependency(parent)
 
         try:
             # Instantiate the orchestrator
@@ -542,7 +546,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # Import here to prevent circular imports
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        return self.create(
+        work_request = self.create(
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
@@ -555,6 +559,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 step=step, display_name=display_name or step
             ).dict(exclude_unset=True),
         )
+        work_request.add_dependency(parent)
+        return work_request
 
     def pending(
         self, exclude_assigned: bool = False, worker: Worker | None = None
@@ -814,7 +820,7 @@ class WorkRequest(models.Model):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
-        return WorkRequest.objects.create(
+        work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
@@ -826,6 +832,8 @@ class WorkRequest(models.Model):
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),
         )
+        work_request.add_dependency(self)
+        return work_request
 
     def clean(self):
         """
@@ -1080,6 +1088,20 @@ class WorkRequest(models.Model):
         self.save()
         logger.debug("Marked WorkRequest %s as pending", self.pk)
         return True
+
+    def add_dependency(self, dependency: "WorkRequest") -> None:
+        """Make this work request depend on another one."""
+        if self.parent is not None:
+            # Work requests in a workflow may only depend on other work
+            # requests in the same workflow.
+            my_root = self.get_workflow_root()
+            assert my_root is not None
+            if dependency.get_workflow_root() != my_root:
+                raise ValueError(
+                    "Work requests in a workflow may not depend on other work "
+                    "requests outside that workflow"
+                )
+        self.dependencies.add(dependency)
 
     def unblock_reverse_dependencies(self):
         """Unblock reverse dependencies."""

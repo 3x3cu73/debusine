@@ -138,6 +138,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
             },
         )
+        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
         self.assertEqual(
             children[0].workflow_data_json,
             {'display_name': "Build all", 'step': "build-all"},
@@ -159,6 +160,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
             },
         )
+        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
         self.assertEqual(
             children[1].workflow_data_json,
             {'display_name': "Build amd64", 'step': "build-amd64"},
