@@ -450,7 +450,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
-            status=status or WorkRequest.Statuses.BLOCKED,
+            status=status or WorkRequest.Statuses.PENDING,
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
             task_data={},
@@ -486,7 +486,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workspace=template.workspace,
             parent=parent,
             created_by=created_by,
-            status=status or WorkRequest.Statuses.BLOCKED,
+            status=status or WorkRequest.Statuses.PENDING,
             task_type=TaskTypes.WORKFLOW,
             task_name=template.task_name,
             task_data=task_data,
@@ -550,7 +550,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
-            status=status or WorkRequest.Statuses.BLOCKED,
+            status=status or WorkRequest.Statuses.PENDING,
             task_type=TaskTypes.INTERNAL,
             task_name="synchronization_point",
             task_data={},
@@ -814,7 +814,7 @@ class WorkRequest(models.Model):
     def create_child(
         self,
         task_name: str,
-        status: Statuses = Statuses.BLOCKED,
+        status: Statuses = Statuses.PENDING,
         task_type: TaskTypes = TaskTypes.WORKER,
         task_data: dict[str, Any] | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
@@ -1102,6 +1102,12 @@ class WorkRequest(models.Model):
                     "requests outside that workflow"
                 )
         self.dependencies.add(dependency)
+        if (
+            self.status == WorkRequest.Statuses.PENDING
+            and self.unblock_strategy == WorkRequest.UnblockStrategy.DEPS
+        ):
+            self.status = WorkRequest.Statuses.BLOCKED
+        self.save()
 
     def unblock_reverse_dependencies(self):
         """Unblock reverse dependencies."""
