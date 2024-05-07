@@ -67,6 +67,37 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
                     artifact_1, user=self.user, name="actiontest"
                 )
 
+    def test_do_add_artifact_replace(self):
+        """`do_add_artifact` can replace an existing artifact."""
+        artifact_1, _ = self.create_artifact(category="debusine:test", data={})
+        collection_item = self.manager.add_artifact(
+            artifact_1, user=self.user, name="test"
+        )
+        artifact_2, _ = self.create_artifact(category="debusine:test", data={})
+
+        collection_item2 = self.manager.add_artifact(
+            artifact_2, user=self.user, name="test", replace=True
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, artifact_1)
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(collection_item2.name, "test")
+        self.assertEqual(collection_item2.artifact, artifact_2)
+        self.assertIsNone(collection_item2.removed_at)
+
+    def test_do_add_artifact_replace_nonexistent(self):
+        """Replacing a nonexistent artifact is allowed."""
+        artifact, _ = self.create_artifact(category="debusine:test", data={})
+
+        collection_item = self.manager.add_artifact(
+            artifact, user=self.user, name="test", replace=True
+        )
+
+        self.assertEqual(collection_item.name, "test")
+        self.assertEqual(collection_item.artifact, artifact)
+
     def test_lookup_unexpected_format_raise_lookup_error(self):
         """Test lookup raise LookupError: invalid format."""
         msg = '^Unexpected lookup format: "foo:bar"$'

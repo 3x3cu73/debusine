@@ -1052,13 +1052,14 @@ class WorkRequest(models.Model):
                     )
 
                 try:
-                    manager.replace_or_add_artifact(
+                    manager.add_artifact(
                         artifact,
                         user=self.created_by,
                         variables=expanded_variables,
                         name=item_name,
+                        replace=True,
                     )
-                except (ItemAdditionError, ItemRemovalError, LookupError):
+                except (ItemAdditionError, ItemRemovalError):
                     logger.exception(
                         "Cannot replace or add artifact %s to collection %s"
                         " from WorkRequest %s",

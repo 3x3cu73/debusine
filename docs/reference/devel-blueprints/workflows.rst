@@ -208,8 +208,8 @@ by the current work request.
    override the name.
 
    After JSON path expansion, the ``variables`` field is passed to the
-   collection manager's ``replace_or_add_artifact``, so it may use those
-   expanded variables to compute its own item names or per-item data.
+   collection manager's ``add_artifact``, so it may use those expanded
+   variables to compute its own item names or per-item data.
 
 As an example, you could register all the binary packages having
 ``Section: python`` and a dependency on libpython3.12 out of a ``sbuild``
