@@ -1575,73 +1575,64 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             created_by=self.get_test_user(),
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
-            task_data={},
         )
-        c = Collection.objects.create(
-            name=f"workflow-{wr.id}",
-            category="debusine:workflow-internal",
-            workspace=default_workspace(),
+        c = self.create_collection(
+            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
         )
         cm = CollectionManagerInterface.get_manager_for(c)
-        a_replaced = Artifact(
-            workspace=default_workspace(), category="debusine:test"
-        )
-        a_replaced.data = {
-            'deb_fields': {
-                "Package": "actiontest",
-                "Version": "1.0-1",
+        a_replaced, _ = self.create_artifact(
+            category="debusine:test",
+            data={
+                "deb_fields": {
+                    "Package": "actiontest",
+                    "Version": "1.0-1",
+                },
+                "type": "rebuild",
             },
-            "type": "rebuild",
-        }
-        a_replaced.save()
+        )
         cm.add_artifact(
             a_replaced, user=wr.created_by, name="actiontest_rebuild"
         )
         item = cm.lookup("name:actiontest_rebuild")
         self.assertEqual(item.artifact, a_replaced)
 
-        a_ignored = Artifact(
-            workspace=default_workspace(), category="debusine:test"
-        )
-        a_ignored.data = {
-            'deb_fields': {
-                "Package": "ignored",
-                "Version": "1.0-1",
+        a_ignored, _ = self.create_artifact(
+            category="debusine:test",
+            data={
+                "deb_fields": {
+                    "Package": "ignored",
+                    "Version": "1.0-1",
+                },
+                "type": "rebuild",
             },
-            "type": "rebuild",
-        }
-        a_ignored.save()
+        )
         cm.add_artifact(a_ignored, user=wr.created_by, name="ignored_rebuild")
         item = cm.lookup("name:ignored_rebuild")
         self.assertEqual(item.artifact, a_ignored)
 
-        a_replacement = Artifact(
-            workspace=default_workspace(),
+        a_replacement, _ = self.create_artifact(
             category="debusine:test",
-            created_by_work_request=wr,
-        )
-        a_replacement.data = {
-            'deb_fields': {
-                "Package": "actiontest",
-                "Version": "1.0-1+b1",
+            data={
+                'deb_fields': {
+                    "Package": "actiontest",
+                    "Version": "1.0-1+b1",
+                },
+                "type": "rebuild",
             },
-            "type": "rebuild",
-        }
-        a_replacement.save()
+            work_request=wr,
+        )
 
-        a_added = Artifact(
-            workspace=default_workspace(),
+        a_added, _ = self.create_artifact(
             category="debusine:test",
-            created_by_work_request=wr,
-        )
-        a_added.data = {
-            'deb_fields': {
-                "Package": "actiontest2",
-                "Version": "2.0-1+b1",
+            data={
+                "deb_fields": {
+                    "Package": "actiontest2",
+                    "Version": "2.0-1+b1",
+                },
+                "type": "rebuild",
             },
-            "type": "rebuild",
-        }
-        a_added.save()
+            work_request=wr,
+        )
 
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
@@ -1652,8 +1643,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
                 "collection": "internal@collections",
                 "name_template": "{name}_{type}",
                 "variables": {
-                    "name": "deb_fields.Package",
-                    "type": "type",
+                    "$name": "deb_fields.Package",
+                    "$type": "type",
                 },
             }
         )
@@ -1680,37 +1671,83 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         for action_type, actions in actions.items():
             self.assertEqual(len(actions), 0)
 
-        # Error handling
-        action_noname_collectionconstraint = (
-            ActionUpdateCollectionWithArtifacts(
-                artifact_filters={"category": "debusine:test"},
-                collection="internal@collections",
-            )
+    def test_event_reactions_update_collection_no_name_template(self):
+        """Without name_template, variables are passed through."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
         )
-        wr.event_reactions = EventReactions(
-            on_success=[action_noname_collectionconstraint]
+        c = Collection.objects.create(
+            name="debian",
+            category="debian:environments",
+            workspace=default_workspace(),
         )
+        tarball, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={"architecture": "amd64"},
+            work_request=wr,
+        )
+        action = ActionUpdateCollectionWithArtifacts.parse_obj(
+            {
+                "artifact_filters": {"category": "debian:system-tarball"},
+                "collection": "debian@debian:environments",
+                "variables": {"codename": "bookworm", "variant": "buildd"},
+            }
+        )
+        wr.event_reactions = EventReactions(on_success=[action])
+
+        wr.mark_completed(WorkRequest.Results.SUCCESS)
+
+        self.assertIsNotNone(
+            c.manager.lookup("tarball:bookworm:amd64:buildd").artifact, tarball
+        )
+
+    def test_event_reactions_update_collection_constraint_violation(self):
+        """Violating collection constraints is an error."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        self.create_collection(
+            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
+        )
+        self.create_artifact(category="debusine:test", work_request=wr)
+        # This action does not specify an item name.
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"category": "debusine:test"},
+            collection="internal@collections",
+        )
+        wr.event_reactions = EventReactions(on_success=[action])
         wr.status = WorkRequest.Statuses.RUNNING
         with self.assertLogsContains(
             "Cannot replace or add artifact",
             logger="debusine.db.models",
             level=logging.ERROR,
-            expected_count=2,
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
-        action_invalid_artifact_filters = (
-            ActionUpdateCollectionWithArtifacts.parse_obj(
-                {
-                    "artifact_filters": {"xxx": "yyy"},
-                    "collection": "internal@collections",
-                }
-            )
+    def test_event_reactions_update_collection_invalid_artifact_filters(self):
+        """A failure to filter artifacts is an error."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
         )
-        wr.event_reactions = EventReactions(
-            on_success=[action_invalid_artifact_filters]
+        self.create_collection(
+            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
         )
-        wr.status = WorkRequest.Statuses.RUNNING
+        action = ActionUpdateCollectionWithArtifacts.parse_obj(
+            {
+                "artifact_filters": {"xxx": "yyy"},
+                "collection": "internal@collections",
+            }
+        )
+        wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
             "Invalid update-collection-with-artifacts artifact_filters",
             logger="debusine.db.models",
@@ -1718,31 +1755,49 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
-        action_invalid_vars = ActionUpdateCollectionWithArtifacts.parse_obj(
+    def test_event_reactions_update_collection_invalid_variables(self):
+        """A failure to expand variables is an error."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        self.create_collection(
+            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
+        )
+        self.create_artifact(category="debusine:test", work_request=wr)
+        action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {"category": "debusine:test"},
                 "collection": "internal@collections",
                 "name_template": "{name}",
-                "variables": {"name": "zzz"},
+                "variables": {"$name": "zzz"},
             }
         )
-        wr.event_reactions = EventReactions(on_success=[action_invalid_vars])
-        wr.status = WorkRequest.Statuses.RUNNING
+        wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
             "Invalid update-collection-with-artifacts variables",
             logger="debusine.db.models",
             level=logging.ERROR,
-            expected_count=2,
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
+    def test_event_reactions_update_collection_different_workspace(self):
+        """The updated collection must be in the same workspace."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
         different_workspace = Workspace.objects.create_with_name(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category="debusine:workflow-internal",
             workspace=different_workspace,
         )
-        action_diff_workspace = ActionUpdateCollectionWithArtifacts.parse_obj(
+        action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "collection": (
                     "test_differentworkspace@debusine:workflow-internal"
@@ -1750,8 +1805,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
                 "artifact_filters": {"category": "debusine:test"},
             }
         )
-        wr.event_reactions = EventReactions(on_success=[action_diff_workspace])
-        wr.status = WorkRequest.Statuses.RUNNING
+        wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
             "'test_differentworkspace@debusine:workflow-internal' does not "
             "exist or is hidden",
@@ -3445,8 +3499,9 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
     def test_expand_variables(self):
         """Variables are correctly expanded, with error handling."""
         variables = {
-            "package": "deb_fields.Package",
-            "version": "deb_fields.Version",
+            "$package": "deb_fields.Package",
+            "$version": "deb_fields.Version",
+            "constant": "value",
         }
         artifact = Artifact()
 
@@ -3459,23 +3514,29 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         }
         self.assertEqual(
             CollectionItem.expand_variables(variables, artifact),
-            {"package": "hello", "version": "2.10-3"},
+            {"package": "hello", "version": "2.10-3", "constant": "value"},
         )
 
         variables = {
-            "package": "deb_fields.*",
-            "version": "deb_fields.Version",
+            "$package": "deb_fields.*",
+            "$version": "deb_fields.Version",
         }
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "Too many values expanding"):
             CollectionItem.expand_variables(variables, artifact)
 
         variables = {
-            "package": "]",
+            "$package": "]",
         }
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "Parse error"):
             CollectionItem.expand_variables(variables, artifact)
 
-        variables = {"version": "deb_fields.Version"}
+        variables = {"$package": "deb_fields.Package", "package": "constant"}
+        with self.assertRaisesRegex(
+            ValueError, r"Cannot set both '\$package' and 'package' variables"
+        ):
+            CollectionItem.expand_variables(variables, artifact)
+
+        variables = {"$version": "deb_fields.Version"}
         artifact.data = {}
         with self.assertRaises(KeyError):
             CollectionItem.expand_variables(variables, artifact)
