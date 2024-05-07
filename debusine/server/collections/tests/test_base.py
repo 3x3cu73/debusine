@@ -41,6 +41,7 @@ class TestInstance(CollectionManagerInterface):
         user: User,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
+        replace: bool = False,
     ) -> CollectionItem:
         """Raise NotImplementedError."""
         raise NotImplementedError()
@@ -104,7 +105,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_artifact(artifact, user=self.user)
 
         mocked.assert_called_with(
-            artifact, user=self.user, variables=None, name=None
+            artifact, user=self.user, variables=None, name=None, replace=False
         )
 
     def test_add_artifact_invalid_category_raise_item_addition_error(self):
@@ -134,7 +135,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_artifact(artifact, user=self.user)
 
         mocked.assert_called_with(
-            artifact, user=self.user, variables=None, name=None
+            artifact, user=self.user, variables=None, name=None, replace=False
         )
 
     def test_add_collection(self):
@@ -226,10 +227,3 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         )
         manager = CollectionManagerInterface.get_manager_for(collection)
         self.assertEqual(type(manager), DebianSuiteManager)
-
-    def test_do_replace_or_add_artifact_no_name(self):
-        """Handle missing name parameter."""
-        artifact, _ = self.create_artifact()
-
-        with self.assertRaises(LookupError):
-            self.manager.replace_or_add_artifact(artifact, user=self.user)

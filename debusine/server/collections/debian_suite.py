@@ -57,7 +57,13 @@ class DebianSuiteManager(CollectionManagerInterface):
     )
 
     def add_source_package(
-        self, artifact: Artifact, *, user: User, component: str, section: str
+        self,
+        artifact: Artifact,
+        *,
+        user: User,
+        component: str,
+        section: str,
+        replace: bool = False,
     ) -> CollectionItem:
         """
         Add a source package artifact to the managed collection.
@@ -67,6 +73,8 @@ class DebianSuiteManager(CollectionManagerInterface):
         :param component: the component (e.g. `main` or `non-free`) for this
           package
         :param section: the section (e.g. `python`) for this package
+        :param replace: if True, replace an existing source package of the
+          same name and version
         """
         if artifact.category != "debian:source-package":
             raise ItemAdditionError(
@@ -78,6 +86,7 @@ class DebianSuiteManager(CollectionManagerInterface):
             artifact,
             user=user,
             variables={"component": component, "section": section},
+            replace=replace,
         )
 
     def add_binary_package(
@@ -88,6 +97,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         component: str,
         section: str,
         priority: str,
+        replace: bool = False,
     ) -> CollectionItem:
         """
         Add a binary package artifact to the managed collection.
@@ -98,6 +108,8 @@ class DebianSuiteManager(CollectionManagerInterface):
           package
         :param section: the section (e.g. `python`) for this package
         :param priority: the priority (e.g. `optional`) for this package
+        :param replace: if True, replace an existing binary package of the
+          same name, version, and architecture
         """
         if artifact.category != "debian:binary-package":
             raise ItemAdditionError(
@@ -113,6 +125,7 @@ class DebianSuiteManager(CollectionManagerInterface):
                 "section": section,
                 "priority": priority,
             },
+            replace=replace,
         )
 
     def make_constraints(
@@ -143,6 +156,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         user: User,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
+        replace: bool = False,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
         if variables is None or "component" not in variables:
@@ -181,6 +195,23 @@ class DebianSuiteManager(CollectionManagerInterface):
             }
             name = "{package}_{version}_{architecture}".format(**data)
             source_package_name = binary_package_data.srcpkg_name
+
+        if replace:
+            try:
+                old_artifact = (
+                    CollectionItem.active_objects.filter(
+                        parent_collection=self.collection,
+                        child_type=CollectionItem.Types.ARTIFACT,
+                        name=name,
+                    )
+                    .latest("created_at")
+                    .artifact
+                )
+            except CollectionItem.DoesNotExist:
+                pass
+            else:
+                assert old_artifact is not None
+                self.remove_artifact(old_artifact, user=user)
 
         try:
             item = CollectionItem.objects.create_from_artifact(

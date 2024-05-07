@@ -40,6 +40,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         user: User,
         variables: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
+        replace: bool = False,
     ) -> CollectionItem:
         """
         Add the artifact into the managed collection.
@@ -49,6 +50,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         :param variables: may include `codename` to set the codename of the
           distribution version, or `variant` to indicate what kind of tarball
           or image this is
+        :param replace: if True, replace an existing item with the same name
         """
         artifact_data = artifact.data
 
@@ -77,12 +79,30 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         name_elements = [format_, codename, architecture]
         if variant is not None:
             name_elements.append(variant)
+        name = ":".join(name_elements)
+
+        if replace:
+            try:
+                old_artifact = (
+                    CollectionItem.active_objects.filter(
+                        parent_collection=self.collection,
+                        child_type=CollectionItem.Types.ARTIFACT,
+                        name=name,
+                    )
+                    .latest("created_at")
+                    .artifact
+                )
+            except CollectionItem.DoesNotExist:
+                pass
+            else:
+                assert old_artifact is not None
+                self.remove_artifact(old_artifact, user=user)
 
         try:
             return CollectionItem.objects.create_from_artifact(
                 artifact,
                 parent_collection=self.collection,
-                name=":".join(name_elements),
+                name=name,
                 data=data,
                 created_by_user=user,
             )

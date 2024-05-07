@@ -1045,20 +1045,24 @@ class WorkRequest(models.Model):
                     )
                     continue
 
-                item_name = None
                 if update.name_template is not None:
                     item_name = CollectionItem.expand_name(
                         update.name_template, expanded_variables
                     )
+                    item_variables = None
+                else:
+                    item_name = None
+                    item_variables = expanded_variables
 
                 try:
-                    manager.replace_or_add_artifact(
+                    manager.add_artifact(
                         artifact,
                         user=self.created_by,
-                        variables=expanded_variables,
+                        variables=item_variables,
                         name=item_name,
+                        replace=True,
                     )
-                except (ItemAdditionError, ItemRemovalError, LookupError):
+                except (ItemAdditionError, ItemRemovalError):
                     logger.exception(
                         "Cannot replace or add artifact %s to collection %s"
                         " from WorkRequest %s",
@@ -2014,10 +2018,11 @@ class CollectionItem(models.Model):
         """Expand JSONPath variables against an Artifact's data."""
         jsonpaths = {}
         for name, path in variables.items():
-            try:
-                jsonpaths[name] = jsonpath_rw.parse(path)
-            except Exception as e:
-                raise ValueError(e)
+            if name.startswith("$"):
+                try:
+                    jsonpaths[name[1:]] = jsonpath_rw.parse(path)
+                except Exception as e:
+                    raise ValueError(e)
 
         expanded_variables = {}
         for name, jsonpath in jsonpaths.items():
@@ -2026,10 +2031,20 @@ class CollectionItem(models.Model):
                 expanded_variables[name] = matches[0].value
             elif len(matches) > 1:
                 raise ValueError(
-                    "Too many values expanding", variables[name], artifact.data
+                    "Too many values expanding",
+                    variables[f"${name}"],
+                    artifact.data,
                 )
             else:
-                raise KeyError(variables[name], artifact.data)
+                raise KeyError(variables[f"${name}"], artifact.data)
+
+        for name, value in variables.items():
+            if not name.startswith("$"):
+                if name in expanded_variables:
+                    raise ValueError(
+                        f"Cannot set both '${name}' and '{name}' variables"
+                    )
+                expanded_variables[name] = value
 
         return expanded_variables
 

@@ -189,10 +189,21 @@ by the current work request.
   item associated to a given artifact. Uses the ``str.format`` templating
   syntax (with variables inside curly braces).
 * ``variables`` (dict, optional): definition of variables to prepare to be able to
-  compute the name for the collection item. Each key is the name of the
-  variable and each value is a *JSON path query* to execute against the
-  ``data`` dictionary of the target artifact in order to compute the value
-  of the variable.
+  compute the name for the collection item.  Keys and values in this
+  dictionary are interpreted as follows:
+
+  * Keys beginning with ``$`` are handled using `JSON paths
+    <https://pypi.org/project/jsonpath-rw/>`_.  The part of the key after
+    the ``$`` is the name of the variable, and the value is a JSON path
+    query to execute against the ``data`` dictionary of the target artifact
+    in order to compute the value of the variable.
+
+  * Keys that do not begin with ``$`` simply set the variable named by the
+    key to the value, which is a constant string.
+
+  * It is an error to specify keys for the same variable name both with and
+    without an initial ``$``.
+
 * ``artifact_filters`` (dict, required): this parameter makes it possible
   to identify a subset of generated artifacts to add to the collection.
   Each key-value represents a specific Django's ORM filter query against
@@ -204,12 +215,11 @@ by the current work request.
 
    When the ``name_template`` key is not provided, it is expected that
    the collection will compute the name for the new artifact-based
-   collection item. Some collection categories might not even allow you to
-   override the name.
-
-   After JSON path expansion, the ``variables`` field is passed to the
-   collection manager's ``replace_or_add_artifact``, so it may use those
-   expanded variables to compute its own item names or per-item data.
+   collection item.  Some collection categories might not even allow you to
+   override the name.  In this case, after any JSON path expansion, the
+   ``variables`` field is passed to the collection manager's
+   ``add_artifact``, so it may use those expanded variables to compute its
+   own item names or per-item data.
 
 As an example, you could register all the binary packages having
 ``Section: python`` and a dependency on libpython3.12 out of a ``sbuild``

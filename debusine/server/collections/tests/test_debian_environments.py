@@ -138,6 +138,46 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             },
         )
 
+    def test_do_add_artifact_replace(self):
+        """do_add_artifact can replace an existing artifact."""
+        data = {"codename": "bookworm", "architecture": "amd64"}
+        artifact, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={**data, "with_dev": True},
+        )
+        collection_item = self.manager.add_artifact(artifact, user=self.user)
+        artifact2, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={**data, "with_dev": True},
+        )
+
+        collection_item2 = self.manager.add_artifact(
+            artifact2, user=self.user, replace=True
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, artifact)
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(collection_item2.name, "tarball:bookworm:amd64")
+        self.assertEqual(collection_item2.artifact, artifact2)
+        self.assertIsNone(collection_item2.removed_at)
+
+    def test_do_add_artifact_replace_nonexistent(self):
+        """Replacing a nonexistent artifact is allowed."""
+        data = {"codename": "bookworm", "architecture": "amd64"}
+        artifact, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={**data, "with_dev": True},
+        )
+
+        collection_item = self.manager.add_artifact(
+            artifact, user=self.user, replace=True
+        )
+
+        self.assertEqual(collection_item.name, "tarball:bookworm:amd64")
+        self.assertEqual(collection_item.artifact, artifact)
+
     def test_do_remove_artifact(self):
         """Test do_remove_artifact removes the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}

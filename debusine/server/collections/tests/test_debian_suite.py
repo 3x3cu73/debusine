@@ -212,6 +212,54 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 artifact, user=self.user, component="main", section="devel"
             )
 
+    def test_add_source_package_replace(self):
+        """`add_source_package` can replace an existing artifact."""
+        self.collection.data["may_reuse_versions"] = True
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        collection_item = self.manager.add_source_package(
+            source_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+        )
+        source_package_artifact2 = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+        collection_item2 = self.manager.add_source_package(
+            source_package_artifact2,
+            user=self.user,
+            component="main",
+            section="devel",
+            replace=True,
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, source_package_artifact)
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(collection_item2.name, "hello_1.0")
+        self.assertEqual(collection_item2.artifact, source_package_artifact2)
+        self.assertIsNone(collection_item2.removed_at)
+
+    def test_add_source_package_replace_nonexistent(self):
+        """Replacing a nonexistent source package is allowed."""
+        source_package_artifact = self.create_source_package(
+            "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
+        )
+
+        collection_item = self.manager.add_source_package(
+            source_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+            replace=True,
+        )
+
+        self.assertEqual(collection_item.name, "hello_1.0")
+        self.assertEqual(collection_item.artifact, source_package_artifact)
+
     def test_add_binary_package(self) -> None:
         """`add_binary_package` adds a binary package to the suite."""
         binary_package_artifact = self.create_binary_package(
@@ -286,6 +334,72 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 section="devel",
                 priority="optional",
             )
+
+    def test_add_binary_package_replace(self):
+        """`add_binary_package` can replace an existing artifact."""
+        self.collection.data["may_reuse_versions"] = True
+        binary_package_artifact = self.create_binary_package(
+            "hello",
+            "1.0",
+            "libhello1",
+            "1:1.0",
+            "amd64",
+            ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
+        )
+        collection_item = self.manager.add_binary_package(
+            binary_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+            priority="optional",
+        )
+        binary_package_artifact2 = self.create_binary_package(
+            "hello",
+            "1.0",
+            "libhello1",
+            "1:1.0",
+            "amd64",
+            ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
+        )
+        collection_item2 = self.manager.add_binary_package(
+            binary_package_artifact2,
+            user=self.user,
+            component="main",
+            section="devel",
+            priority="optional",
+            replace=True,
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, binary_package_artifact)
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(collection_item2.name, "libhello1_1:1.0_amd64")
+        self.assertEqual(collection_item2.artifact, binary_package_artifact2)
+        self.assertIsNone(collection_item2.removed_at)
+
+    def test_add_binary_package_replace_nonexistent(self):
+        """Replacing a nonexistent binary package is allowed."""
+        binary_package_artifact = self.create_binary_package(
+            "hello",
+            "1.0",
+            "libhello1",
+            "1:1.0",
+            "amd64",
+            ["libhello1_1.0_amd64.deb", "libhello1-dbgsym_1.0_amd64.deb"],
+        )
+
+        collection_item = self.manager.add_binary_package(
+            binary_package_artifact,
+            user=self.user,
+            component="main",
+            section="devel",
+            priority="optional",
+            replace=True,
+        )
+
+        self.assertEqual(collection_item.name, "libhello1_1:1.0_amd64")
+        self.assertEqual(collection_item.artifact, binary_package_artifact)
 
     def test_do_add_artifact_source_package_requires_component(self) -> None:
         """`do_add_artifact` requires `component` for source packages."""

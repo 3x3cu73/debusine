@@ -236,3 +236,42 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(
             WorkRequest.objects.filter(parent=children[1]).count(), 2
         )
+
+    def test_event_reaction(self):
+        """The event reaction created by the workflow can be handled."""
+        template = self.create_update_environments_template(
+            task_data={
+                "vendor": "debian",
+                "targets": [
+                    {
+                        "codename": "bookworm",
+                        "architectures": ["amd64"],
+                        "mmdebstrap_template": {
+                            "bootstrap_repositories": [
+                                {"mirror": "https://deb.debian.org/debian"}
+                            ]
+                        },
+                    }
+                ],
+            }
+        )
+        wr = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        child = WorkRequest.objects.get(parent__parent=wr)
+        child.status = WorkRequest.Statuses.PENDING
+        collection = self.create_collection(
+            name="debian", category="debian:environments"
+        )
+        tarball, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={"architecture": "amd64"},
+            work_request=child,
+        )
+
+        child.mark_completed(WorkRequest.Results.SUCCESS)
+
+        self.assertEqual(
+            collection.manager.lookup("tarball:bookworm:amd64").artifact,
+            tarball,
+        )

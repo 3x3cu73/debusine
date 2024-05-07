@@ -419,6 +419,58 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             collection_item.data["derived_from"], [source_package_item.id]
         )
 
+    def test_do_add_artifact_replace(self):
+        """`do_add_artifact` can replace an existing artifact."""
+        source_package_artifact = self.create_source_package("hello", "1.0")
+        summary = {
+            **self.basic_summary,
+            "package_filename": {"hello": "hello_1.0.dsc"},
+        }
+        lintian_artifact, _ = self.create_artifact(
+            category="debian:lintian", data={"summary": summary}
+        )
+        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        collection_item = self.manager.add_artifact(
+            lintian_artifact, user=self.user
+        )
+        lintian_artifact2, _ = self.create_artifact(
+            category="debian:lintian", data={"summary": summary}
+        )
+        self.create_artifact_relation(
+            lintian_artifact2, source_package_artifact
+        )
+
+        collection_item2 = self.manager.add_artifact(
+            lintian_artifact2, user=self.user, replace=True
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.artifact, lintian_artifact)
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(collection_item2.name, "hello_1.0_source")
+        self.assertEqual(collection_item2.artifact, lintian_artifact2)
+        self.assertIsNone(collection_item2.removed_at)
+
+    def test_do_add_artifact_replace_nonexistent(self):
+        """Replacing a nonexistent artifact is allowed."""
+        source_package_artifact = self.create_source_package("hello", "1.0")
+        summary = {
+            **self.basic_summary,
+            "package_filename": {"hello": "hello_1.0.dsc"},
+        }
+        lintian_artifact, _ = self.create_artifact(
+            category="debian:lintian", data={"summary": summary}
+        )
+        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+
+        collection_item = self.manager.add_artifact(
+            lintian_artifact, user=self.user, replace=True
+        )
+
+        self.assertEqual(collection_item.name, "hello_1.0_source")
+        self.assertEqual(collection_item.artifact, lintian_artifact)
+
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the artifact."""
         source_package_artifact = self.create_source_package("hello", "1.0")

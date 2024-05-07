@@ -114,6 +114,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         user: User,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
+        replace: bool = False,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
         try:
@@ -144,6 +145,23 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
             assert all(isinstance(item, int) for item in derived_from_ids)
             data["derived_from"] = derived_from_ids
         name = f"{source_name}_{source_version}_{architecture}"
+
+        if replace:
+            try:
+                old_artifact = (
+                    CollectionItem.active_objects.filter(
+                        parent_collection=self.collection,
+                        child_type=CollectionItem.Types.ARTIFACT,
+                        name=name,
+                    )
+                    .latest("created_at")
+                    .artifact
+                )
+            except CollectionItem.DoesNotExist:
+                pass
+            else:
+                assert old_artifact is not None
+                self.remove_artifact(old_artifact, user=user)
 
         try:
             return CollectionItem.objects.create_from_artifact(
