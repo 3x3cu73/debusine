@@ -7,11 +7,11 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command delete_expired_artifacts."""
+"""Tests for the management command delete_expired."""
 
 import io
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import timedelta
 from typing import Any
 from unittest import mock
@@ -43,7 +43,7 @@ from debusine.db.tests.utils import (
     RunInThreadAndCloseDBConnections,
 )
 from debusine.server.collections import DebianEnvironmentsManager
-from debusine.server.management.commands.delete_expired_artifacts import (
+from debusine.server.management.commands.delete_expired import (
     DeleteExpiredArtifacts,
 )
 from debusine.server.management.commands.tests import call_command
@@ -51,8 +51,8 @@ from debusine.test import TestHelpersMixin
 from debusine.test.utils import tomorrow
 
 
-class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
-    """Tests for delete_expired_artifacts command."""
+class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
+    """Tests for delete_expired command."""
 
     def setUp(self):
         """Set up common objects for the tests."""
@@ -69,8 +69,8 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
             type=ArtifactRelation.Relations.BUILT_USING,
         )
 
-    def test_delete_expired_artifacts(self):
-        """Test delete_expired_artifacts command delete artifacts."""
+    def test_delete_expired(self):
+        """Test delete_expired command delete artifacts."""
         self.assertEqual(Artifact.objects.count(), 2)
         self.assertEqual(ArtifactRelation.objects.count(), 1)
 
@@ -80,15 +80,18 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
         func_dm = mock.Mock()
         func_tzn = mock.Mock()
         func_tzn.return_value = now
-        with mock.patch(
-            "debusine.db.models.CollectionItemManager.drop_full_history",
-            func_dfh,
-        ), mock.patch(
-            "debusine.db.models.CollectionItemManager.drop_metadata", func_dm
-        ), mock.patch(
-            "django.utils.timezone.now", func_tzn
+        with (
+            mock.patch(
+                "debusine.db.models.CollectionItemManager.drop_full_history",
+                func_dfh,
+            ),
+            mock.patch(
+                "debusine.db.models.CollectionItemManager.drop_metadata",
+                func_dm,
+            ),
+            mock.patch("django.utils.timezone.now", func_tzn),
         ):
-            stdout, stderr, retval = call_command("delete_expired_artifacts")
+            stdout, stderr, retval = call_command("delete_expired")
         func_dfh.assert_called_once_with(now)
         func_dm.assert_called_once_with(now)
 
@@ -99,8 +102,8 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(retval, 0)
 
-    def test_delete_expired_artifacts_dry_run_verbose(self):
-        """Test delete_expired_artifacts artifacts dry-run: no deletion."""
+    def test_delete_expired_dry_run_verbose(self):
+        """Test delete_expired artifacts dry-run: no deletion."""
         artifact_id_1, artifact_id_2 = Artifact.objects.all()
 
         # Add an artifact with a file
@@ -115,7 +118,7 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(FileInStore.objects.all().count(), 1)
 
         stdout, stderr, retval = call_command(
-            "delete_expired_artifacts", "--dry-run", verbosity=2
+            "delete_expired", "--dry-run", verbosity=2
         )
 
         self.assertEqual(
@@ -134,23 +137,19 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
         # Files didn't get deleted
         self.assertEqual(FileInStore.objects.all().count(), 1)
 
-    def test_delete_expired_artifacts_dry_run(self):
+    def test_delete_expired_dry_run(self):
         """Test --dry-run without verbose does not write to stdout."""
-        stdout, stderr, retval = call_command(
-            "delete_expired_artifacts", "--dry-run"
-        )
+        stdout, stderr, retval = call_command("delete_expired", "--dry-run")
 
         # dry-run without verbose: no messages are written to stdout.
         self.assertEqual(stdout, "")
 
-    def test_delete_expired_artifacts_verbose(self):
-        """Test delete_expired_artifacts verbose: print information."""
+    def test_delete_expired_verbose(self):
+        """Test delete_expired verbose: print information."""
         artifact_id_1 = Artifact.objects.all()[0]
         artifact_id_2 = Artifact.objects.all()[1]
 
-        stdout, stderr, retval = call_command(
-            "delete_expired_artifacts", verbosity=2
-        )
+        stdout, stderr, retval = call_command("delete_expired", verbosity=2)
 
         self.assertEqual(
             stdout, _format_deleted_artifacts({artifact_id_1, artifact_id_2})
@@ -158,43 +157,35 @@ class DeleteExpiredArtifactsCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
 
-    def test_delete_expired_artifacts_verbose_nothing_deleted(self):
-        """Test delete_expired_artifacts verbose: print no artifact expired."""
+    def test_delete_expired_verbose_nothing_deleted(self):
+        """Test delete_expired verbose: print no artifact expired."""
         Artifact.objects.update(created_at=tomorrow())
-        stdout, stderr, retval = call_command(
-            "delete_expired_artifacts", verbosity=2
-        )
+        stdout, stderr, retval = call_command("delete_expired", verbosity=2)
 
         self.assertEqual(stdout, "There were no expired artifacts\n")
 
 
 class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
-    """Tests for the DeleteExpiredArtifactsTests class."""
+    """Tests for the DeleteExpiredArtifacts class."""
 
     def setUp(self):
         """Initialize test."""
         self.out = io.StringIO()
         self.err = io.StringIO()
-        self.delete_expired_artifacts = DeleteExpiredArtifacts(
-            out=self.out, err=self.err
-        )
-        self.delete_expired_artifacts._initial_time = timezone.now()
+        self.delete_expired = DeleteExpiredArtifacts(out=self.out, err=self.err)
+        self.delete_expired._initial_time = timezone.now()
 
     def test_mark_to_keep_artifact_no_expiration_date(self):
         """One artifact, not expired: keep it."""
         artifact, _ = self.create_artifact(expiration_delay=0)
 
-        self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(), {artifact.id}
-        )
+        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
 
     def test_mark_to_keep_artifact_expires_tomorrow(self):
         """One artifact, not expired (expires tomorrow): keep it."""
         artifact, _ = self.create_artifact(expiration_delay=1)
 
-        self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(), {artifact.id}
-        )
+        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
 
     def test_mark_to_keep_only_artifact_is_expired(self):
         """One artifact, expired yesterday. No artifacts are kept."""
@@ -217,7 +208,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             created_by_user=self.get_test_user(),
         )
 
-        self.assertEqual(self.delete_expired_artifacts._mark_to_keep(), set())
+        self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
     def test_mark_to_keep_only_artifact_is_retained(self):
         """One artifact, expired yesterday. retains_artifacts is set."""
@@ -239,9 +230,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             created_by_user=self.get_test_user(),
         )
 
-        self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(), {artifact_1.id}
-        )
+        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_1.id})
 
     def test_mark_to_keep_artifacts_retained_by_workflow(self) -> None:
         """RetainsArtifacts.WORKFLOWS retains while the workflow is active."""
@@ -270,7 +259,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             )
 
         self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(),
+            self.delete_expired._mark_to_keep(),
             {
                 artifacts[WorkRequest.Statuses.PENDING].id,
                 artifacts[WorkRequest.Statuses.RUNNING].id,
@@ -288,7 +277,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.create_artifact_relation(artifact_not_expired, artifact_expired)
 
         self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(),
+            self.delete_expired._mark_to_keep(),
             {artifact_expired.id, artifact_not_expired.id},
         )
 
@@ -303,7 +292,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
         self.create_artifact_relation(artifact_expired_1, artifact_expired_2)
 
-        self.assertEqual(self.delete_expired_artifacts._mark_to_keep(), set())
+        self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
     def test_mark_to_keep_no_artifact_all_expired_three(self):
         """All artifacts are expired."""
@@ -320,7 +309,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.create_artifact_relation(artifact_2, artifact_1)
         self.create_artifact_relation(artifact_3, artifact_2)
 
-        self.assertEqual(self.delete_expired_artifacts._mark_to_keep(), set())
+        self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
     def test_mark_to_keep_two_artifacts_non_expired_and_targeted(self):
         """Three artifacts, keep two (non-expired and target of non-expired)."""
@@ -336,7 +325,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.create_artifact_relation(artifact_3, artifact_2)
 
         self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(),
+            self.delete_expired._mark_to_keep(),
             {artifact_1.id, artifact_2.id},
         )
 
@@ -353,9 +342,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.create_artifact_relation(artifact_2, artifact_1)
         self.create_artifact_relation(artifact_1, artifact_2)
 
-        self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(), {artifact_3.id}
-        )
+        self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_3.id})
 
     def test_mark_to_keep_artifacts_circular_dependency(self):
         """Artifacts are not expired (keep), have a circular dependency."""
@@ -366,7 +353,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.create_artifact_relation(artifact_1, artifact_2)
 
         self.assertEqual(
-            self.delete_expired_artifacts._mark_to_keep(),
+            self.delete_expired._mark_to_keep(),
             {artifact_1.id, artifact_2.id},
         )
 
@@ -389,12 +376,12 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
         self.create_artifact_relation(artifact_4, artifact_3)
 
-        artifacts_to_keep = self.delete_expired_artifacts._mark_to_keep()
+        artifacts_to_keep = self.delete_expired._mark_to_keep()
 
-        self.delete_expired_artifacts._verbosity = 2
+        self.delete_expired._verbosity = 2
 
-        self.delete_expired_artifacts._dry_run = False
-        self.delete_expired_artifacts._sweep(artifacts_to_keep)
+        self.delete_expired._dry_run = False
+        self.delete_expired._sweep(artifacts_to_keep)
 
         self.assertEqual(Artifact.objects.all().count(), 2)
         self.assertEqual(
@@ -431,12 +418,12 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             variables={"codename": "trixie"},
         )
 
-        artifacts_to_keep = self.delete_expired_artifacts._mark_to_keep()
+        artifacts_to_keep = self.delete_expired._mark_to_keep()
 
-        self.delete_expired_artifacts._verbosity = 2
+        self.delete_expired._verbosity = 2
 
-        self.delete_expired_artifacts._dry_run = False
-        self.delete_expired_artifacts._sweep(artifacts_to_keep)
+        self.delete_expired._dry_run = False
+        self.delete_expired._sweep(artifacts_to_keep)
 
         self.assertEqual(Artifact.objects.all().count(), 0)
         self.assertEqual(
@@ -466,8 +453,8 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.assertTrue(filepath.exists())
 
         # The Artifact is going to be deleted and the only file with it
-        self.delete_expired_artifacts._dry_run = False
-        self.delete_expired_artifacts._delete_artifact(artifact)
+        self.delete_expired._dry_run = False
+        self.delete_expired._delete_artifact(artifact)
 
         self.assertFalse(Artifact.objects.filter(id=artifact.id).exists())
         self.assertEqual(FileInArtifact.objects.all().count(), 0)
@@ -522,9 +509,9 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.assertTrue(file_to_keep_path.exists())
         self.assertTrue(file_to_delete_path.exists())
 
-        self.delete_expired_artifacts._dry_run = False
+        self.delete_expired._dry_run = False
 
-        files_to_delete = self.delete_expired_artifacts._delete_artifact(
+        files_to_delete = self.delete_expired._delete_artifact(
             artifact_to_delete
         )
 
@@ -542,9 +529,9 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         artifact.save()
 
         # By default DeleteExpiredArtifacts runs in dry-run
-        self.assertTrue(self.delete_expired_artifacts._dry_run)
+        self.assertTrue(self.delete_expired._dry_run)
 
-        callables = self.delete_expired_artifacts._delete_artifact(artifact)
+        callables = self.delete_expired._delete_artifact(artifact)
 
         # Artifact was not deleted
         self.assertTrue(Artifact.objects.filter(id=artifact.id).exists())
@@ -560,7 +547,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
         FileInStore.objects.create(store=default_file_store(), file=fileobj)
 
-        self.delete_expired_artifacts._delete_files_from_stores({fileobj})
+        self.delete_expired._delete_files_from_stores({fileobj})
 
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
 
@@ -582,7 +569,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         FileInStore.objects.create(store=secondary_store, file=fileobj)
 
         # _delete_files_from_stores should delete the file from multiple stores
-        self.delete_expired_artifacts._delete_files_from_stores({fileobj})
+        self.delete_expired._delete_files_from_stores({fileobj})
 
         # And the file is gone...
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
@@ -601,7 +588,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         artifact, _ = self.create_artifact()
         FileInArtifact.objects.create(artifact=artifact, file=fileobj)
 
-        self.delete_expired_artifacts._delete_files_from_stores(files_to_delete)
+        self.delete_expired._delete_files_from_stores(files_to_delete)
 
         self.assertTrue(File.objects.filter(id=fileobj.id).exists())
 
@@ -637,11 +624,9 @@ class DeleteExpiredArtifactsTransactionTests(
         self.out = io.StringIO()
         self.err = io.StringIO()
 
-        self.delete_expired_artifacts = DeleteExpiredArtifacts(
-            out=self.out, err=self.err
-        )
+        self.delete_expired = DeleteExpiredArtifacts(out=self.out, err=self.err)
 
-    def assert_delete_expired_artifacts_run_failed(
+    def assert_delete_expired_run_failed(
         self,
         *,
         expected_artifacts: int,
@@ -673,8 +658,8 @@ class DeleteExpiredArtifactsTransactionTests(
             out = io.StringIO()
             err = io.StringIO()
 
-            delete_expired_artifacts = DeleteExpiredArtifacts(out=out, err=err)
-            delete_expired_artifacts._lock_timeout_secs = 0.1
+            delete_expired = DeleteExpiredArtifacts(out=out, err=err)
+            delete_expired._lock_timeout_secs = 0.1
 
             with self.subTest(instance._meta.object_name):
                 expected_artifacts = Artifact.objects.all().count()
@@ -688,14 +673,14 @@ class DeleteExpiredArtifactsTransactionTests(
 
                 thread.start_transaction()
 
-                delete_expired_artifacts.run(verbosity=True, dry_run=False)
+                delete_expired.run(verbosity=True, dry_run=False)
 
                 thread.stop_transaction()
 
-                self.assert_delete_expired_artifacts_run_failed(
+                self.assert_delete_expired_run_failed(
                     expected_artifacts=expected_artifacts,
                     expected_artifact_relations=expected_relations,
-                    timeout=delete_expired_artifacts._lock_timeout_secs,
+                    timeout=delete_expired._lock_timeout_secs,
                     err=err,
                 )
 
@@ -732,16 +717,16 @@ class DeleteExpiredArtifactsTransactionTests(
         wait_for_check_tables_locked = threading.Event()
 
         patcher = mock.patch.object(
-            self.delete_expired_artifacts, "_sweep", autospec=True
+            self.delete_expired, "_sweep", autospec=True
         )
         mocked_sweep = patcher.start()
         mocked_sweep.side_effect = wait_for_check
         self.addCleanup(patcher.stop)
 
-        delete_expired_artifacts_run = RunInThreadAndCloseDBConnections(
-            self.delete_expired_artifacts.run, verbosity=2, dry_run=False
+        delete_expired_run = RunInThreadAndCloseDBConnections(
+            self.delete_expired.run, verbosity=2, dry_run=False
         )
-        delete_expired_artifacts_run.start_in_thread()
+        delete_expired_run.start_in_thread()
 
         sweep_is_called.wait()
 
@@ -753,7 +738,7 @@ class DeleteExpiredArtifactsTransactionTests(
 
         wait_for_check_tables_locked.set()
 
-        delete_expired_artifacts_run.join()
+        delete_expired_run.join()
 
     def test_on_commit_cleanup_delete_files(self):
         """File is deleted from the store if the transaction is committed."""
@@ -775,7 +760,7 @@ class DeleteExpiredArtifactsTransactionTests(
         file_path = store_backend.get_local_path(fileobj)
         self.assertTrue(file_path.exists())
 
-        self.delete_expired_artifacts.run(verbosity=2, dry_run=False)
+        self.delete_expired.run(verbosity=2, dry_run=False)
 
         self.assertFalse(Artifact.objects.filter(id=artifact.id).exists())
 
@@ -796,7 +781,7 @@ class DeleteExpiredArtifactsTransactionTests(
         self.create_artifact(expiration_delay=1)
 
         patcher = mock.patch.object(
-            self.delete_expired_artifacts,
+            self.delete_expired,
             "_delete_files_from_stores",
             autospec=True,
         )
@@ -809,7 +794,7 @@ class DeleteExpiredArtifactsTransactionTests(
         )
         self.addCleanup(patcher.stop)
 
-        self.delete_expired_artifacts.run(verbosity=True, dry_run=False)
+        self.delete_expired.run(verbosity=True, dry_run=False)
 
         delete_files_mocked.assert_called()
 
@@ -817,7 +802,7 @@ class DeleteExpiredArtifactsTransactionTests(
         """Artifact is deleted even if the file store deletion fail."""
         exception = RuntimeError
         patcher = mock.patch.object(
-            self.delete_expired_artifacts,
+            self.delete_expired,
             "_delete_files_from_stores",
             autospec=True,
         )
@@ -826,7 +811,7 @@ class DeleteExpiredArtifactsTransactionTests(
         self.addCleanup(patcher.stop)
 
         try:
-            self.delete_expired_artifacts.run(verbosity=False, dry_run=False)
+            self.delete_expired.run(verbosity=False, dry_run=False)
         except exception:
             pass
 

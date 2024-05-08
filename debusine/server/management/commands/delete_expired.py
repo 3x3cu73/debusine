@@ -35,7 +35,7 @@ class Command(DebusineBaseCommand):
     help = "Delete expired artifacts if no other artifact depends on them"
 
     def add_arguments(self, parser):
-        """Add CLI arguments for the delete_expired_artifacts command."""
+        """Add CLI arguments for the delete_expired command."""
         parser.add_argument(
             "--dry-run",
             help="Trial run: do not delete anything",
@@ -44,11 +44,9 @@ class Command(DebusineBaseCommand):
 
     def handle(self, *args, **options):
         """Delete expired artifacts."""
-        delete_expired_artifacts = DeleteExpiredArtifacts(
-            self.stdout, self.stderr
-        )
+        delete_expired = DeleteExpiredArtifacts(self.stdout, self.stderr)
 
-        delete_expired_artifacts.run(
+        delete_expired.run(
             dry_run=options["dry_run"], verbosity=options["verbosity"]
         )
 
