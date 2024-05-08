@@ -40,8 +40,10 @@ Server
   ``debian:suite-lintian`` collection from ``debian:suite``.
 * Implement ``debusine:workflow-internal`` collection.
 * Add ``debusine-admin create_work_request`` command.
-* Implement ``sbuild`` workflow.
+* Implement ``sbuild`` and ``update_environments`` workflows.
 * Add a ``_system`` user for use by scripts.
+* Implement expiry of collection items.
+* Add APIs to create workflow templates and workflows.
 
 Web UI
 ~~~~~~
@@ -49,6 +51,11 @@ Web UI
 * Fix ordering of work requests by task name.
 * Improve rendering of multi-line strings in task data.
 * Show workflow information for work requests that are part of workflows.
+* Show task type in work request lists.
+* Improve handling of expired artifacts in ``autopkgtest``/``lintian``
+  views.
+* Order a work request's artifacts by ID within each category.
+* Show the user who created a work request in the work request detail view.
 
 Client
 ~~~~~~
@@ -57,6 +64,8 @@ Client
   create-artifact`` or ``debusine create-work-request``.
 * Add ``debusine manage-work-request`` command to adjust work request
   priorities.
+* Add ``debusine create-workflow-template`` and ``debusine create-workflow``
+  commands.
 
 Worker
 ~~~~~~
@@ -81,6 +90,7 @@ Worker
   ``piuparts``, ``sbuild``, and ``updatesuitelintiancollection`` tasks to
   support the new lookup syntax, removing ``_id`` from key names and
   accepting single or multiple lookups as appropriate.
+* Correctly tag ``sid`` tarballs and images as ``codename=sid``.
 
 Documentation
 ~~~~~~~~~~~~~
@@ -99,6 +109,8 @@ Documentation
 * Add design for ``sbuild`` workflow.
 * Add design for ``update_environments`` workflow.
 * Add how-to for setting up APT mirroring.
+* Add example script to automate Incus configuration for workers.
+* Document packages required for Incus VMs.
 
 Quality
 ~~~~~~~
