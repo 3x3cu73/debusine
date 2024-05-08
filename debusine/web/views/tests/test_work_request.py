@@ -172,6 +172,27 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             response, "<h1>Workflow information</h1>", html=True
         )
 
+    def test_get_work_request_artifacts_expired(self):
+        """A completed request with no artifacts means they expired."""
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "<li>Artifacts: expired</li>", html=True)
+
+    def test_get_work_request_artifacts_aborted(self):
+        """An aborted request with no artifacts does not mean they expired."""
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "<li>Artifacts:</li>", html=True)
+
     def make_work_request_lintian(self, work_request: WorkRequest):
         """Change work_request to "lintian", create source artifact."""
         work_request.task_name = "lintian"

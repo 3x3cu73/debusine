@@ -32,13 +32,17 @@
         <li>Task type: {{ work_request.task_type }}</li>
         <li>Task name: {{ work_request.task_name }}</li>
         <li>Artifacts:
-            <ul>
-                {% for artifact in artifacts %}
-                    <li>Id: <a href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.id }}</a>
-                        (<a href="{% url "artifacts:detail" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
-                        Category: {{ artifact.category }}</li>
-                {% endfor %}
-            </ul>
+            {% if artifacts %}
+                <ul>
+                    {% for artifact in artifacts %}
+                        <li>Id: <a href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.id }}</a>
+                            (<a href="{% url "artifacts:detail" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
+                            Category: {{ artifact.category }}</li>
+                    {% endfor %}
+                </ul>
+            {% elif work_request.status == "completed" %}
+                expired
+            {% endif %}
         </li>
         <li>Created by: {{ work_request.created_by }}</li>
         <li>Created at: {{ work_request.created_at }}</li>
