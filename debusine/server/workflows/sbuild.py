@@ -117,7 +117,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 default_category="debian:environments",
                 expect_type=CollectionItem.Types.ARTIFACT,
             ).artifact
-        except LookupError:
+        except KeyError:
             raise WorkflowValidationError(
                 "environment not found for"
                 f" {self.data.target_distribution!r} {architecture!r}"

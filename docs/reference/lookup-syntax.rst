@@ -67,8 +67,9 @@ A dictionary lookup specifies a collection and a list of filters that are
 applied to it, returning all the artifacts or collections that match.
 
 The ``collection`` key provides a string lookup (as above) which is resolved
-to a collection.  It is an error if this lookup does not return a
-collection.
+to a collection.  It is an error if this lookup returns a kind of item other
+than a collection.  If this lookup is well-formed but returns nothing, then
+the dictionary lookup returns no items.
 
 All other keys are filters on properties of the active items in this
 collection.  Only certain keys are allowed:

@@ -91,7 +91,7 @@ class AutopkgtestView(WorkRequestPlugin):
                 request_data["codename"] = environment_artifact.data.get(
                     "codename"
                 )
-        except LookupError:
+        except KeyError:
             pass
 
         request_data["source_artifact"] = {
@@ -105,7 +105,7 @@ class AutopkgtestView(WorkRequestPlugin):
                 work_request.workspace,
                 expect_type=CollectionItem.Types.ARTIFACT,
             ).artifact
-        except LookupError:
+        except KeyError:
             pass
         else:
             request_data["source_artifact"]["id"] = source_artifact.id

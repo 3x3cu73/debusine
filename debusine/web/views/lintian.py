@@ -225,7 +225,7 @@ class LintianView(WorkRequestPlugin):
                     work_request.workspace,
                     expect_type=CollectionItem.Types.ARTIFACT,
                 ).artifact.id
-            except LookupError:
+            except KeyError:
                 pass
             else:
                 request_data["source_artifact"]["id"] = source_artifact_id

@@ -132,7 +132,7 @@ def _lookup_single_first(
                 ),
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
-        raise LookupError(f"{lookup!r} does not exist or is hidden")
+        raise KeyError(f"{lookup!r} does not exist or is hidden")
 
 
 @overload
@@ -180,6 +180,9 @@ def lookup_single(
     Look up a collection item using a single lookup syntax.
 
     See :ref:`lookup-single`.
+
+    :raises KeyError: if the lookup does not resolve to an item.
+    :raises LookupError: if the lookup is invalid in some way.
     """
     if isinstance(lookup, int):
         if expect_type == CollectionItem.Types.ARTIFACT:
@@ -217,7 +220,7 @@ def lookup_single(
             segment = f"name:{segment}"
         item = container.manager.lookup(segment)
         if item is None:
-            raise LookupError(f"{container_name!r} has no item {segment!r}")
+            raise KeyError(f"{container_name!r} has no item {segment!r}")
         result = LookupResult(
             result_type=CollectionItem.Types(item.child_type),
             collection_item=item,
@@ -247,13 +250,16 @@ def _lookup_dict(
     See :ref:`lookup-dict`.
     """
     # Find the containing collection.
-    collection = lookup_single(
-        lookup.collection,
-        workspace,
-        default_category=default_category,
-        workflow_root=workflow_root,
-        expect_type=CollectionItem.Types.COLLECTION,
-    ).collection
+    try:
+        collection = lookup_single(
+            lookup.collection,
+            workspace,
+            default_category=default_category,
+            workflow_root=workflow_root,
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection
+    except KeyError:
+        return []
     objects = CollectionItem.active_objects.filter(parent_collection=collection)
 
     # Prepare query conditions.  We don't need to check the workspace here;
@@ -342,20 +348,25 @@ def lookup_multiple(
     Look up collection items using a multiple lookup syntax.
 
     See :ref:`lookup-multiple`.
+
+    :raises LookupError: if the lookup is invalid in some way.
     """
     results: list[LookupResult] = []
     for alternative in lookup.__root__:
         match alternative:
             case int() | str():
-                results.append(
-                    lookup_single(
-                        alternative,
-                        workspace,
-                        default_category=default_category,
-                        workflow_root=workflow_root,
-                        expect_type=expect_type,
+                try:
+                    results.append(
+                        lookup_single(
+                            alternative,
+                            workspace,
+                            default_category=default_category,
+                            workflow_root=workflow_root,
+                            expect_type=expect_type,
+                        )
                     )
-                )
+                except KeyError:
+                    pass
             case CollectionItemLookupDict():
                 results.extend(
                     _lookup_dict(
