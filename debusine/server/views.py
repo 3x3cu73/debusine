@@ -1130,11 +1130,17 @@ class LookupSingleView(views.APIView):
                 workflow_root=work_request.get_workflow_root(),
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
+        except KeyError as e:
+            return ProblemResponse(
+                "No matches",
+                detail=str(e),
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
         except LookupError as e:
             return ProblemResponse(
                 "Lookup error",
                 detail=str(e),
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         return Response(
@@ -1192,7 +1198,7 @@ class LookupMultipleView(views.APIView):
             return ProblemResponse(
                 "Lookup error",
                 detail=str(e),
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         return Response(

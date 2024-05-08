@@ -2926,17 +2926,33 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_lookup_error(self):
-        """The view returns an error if the lookup fails."""
+    def test_key_error(self):
+        """The view returns an error if the lookup returns no items."""
         response = self.post_lookup(
             "nonsense@artifacts", CollectionItem.Types.ARTIFACT
         )
 
         self.assertResponseProblem(
             response,
-            "Lookup error",
+            "No matches",
             detail_pattern="'nonsense@artifacts' does not exist or is hidden",
             status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_lookup_error(self):
+        """The view returns an error if the lookup is invalid."""
+        response = self.post_lookup(
+            "internal@collections", CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Lookup error",
+            detail_pattern=(
+                "internal@collections is only valid in the context of a "
+                "workflow"
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     def test_wrong_workspace(self):
@@ -2949,7 +2965,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
 
         self.assertResponseProblem(
             response,
-            "Lookup error",
+            "No matches",
             detail_pattern=f"{lookup!r} does not exist or is hidden",
             status_code=status.HTTP_404_NOT_FOUND,
         )
@@ -2965,7 +2981,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
             response,
             "Lookup error",
             detail_pattern=f"{lookup!r} is not of type 'collection'",
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     def test_default_category(self):
@@ -2983,7 +2999,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
                 "'collection' does not specify a category and the context "
                 "does not supply a default"
             ),
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
         response = self.post_lookup(
@@ -3207,17 +3223,30 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
             r"^1 validation error for CollectionItemLookupMultiple",
         )
 
-    def test_lookup_error(self):
-        """The view returns an error if the lookup fails."""
+    def test_no_items(self):
+        """The view returns an empty list if the lookup returns no items."""
         response = self.post_lookup(
             {"collection": "nonexistent@test"}, CollectionItem.Types.ARTIFACT
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json(), [])
+
+    def test_lookup_error(self):
+        """The view returns an error if the lookup is invalid."""
+        response = self.post_lookup(
+            {"collection": "internal@collections"},
+            CollectionItem.Types.ARTIFACT,
         )
 
         self.assertResponseProblem(
             response,
             "Lookup error",
-            detail_pattern="'nonexistent@test' does not exist or is hidden",
-            status_code=status.HTTP_404_NOT_FOUND,
+            detail_pattern=(
+                "internal@collections is only valid in the context of a "
+                "workflow"
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     def test_wrong_workspace(self):
@@ -3229,12 +3258,8 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
             [{"collection": "collection@test"}], CollectionItem.Types.ARTIFACT
         )
 
-        self.assertResponseProblem(
-            response,
-            "Lookup error",
-            detail_pattern="'collection@test' does not exist or is hidden",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json(), [])
 
     def test_wrong_type(self):
         """The lookup must be of the correct type."""
@@ -3251,7 +3276,7 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
             detail_pattern=(
                 "Only lookups for type 'collection' are allowed here"
             ),
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     def test_default_category(self):
@@ -3279,7 +3304,7 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
                 "'collection' does not specify a category and the context "
                 "does not supply a default"
             ),
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
         response = self.post_lookup(

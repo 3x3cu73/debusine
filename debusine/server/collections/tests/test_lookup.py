@@ -9,7 +9,7 @@
 
 """Unit tests for lookups of items in collections."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any, assert_never
 
 from django.contrib.auth import get_user_model
@@ -240,7 +240,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     )
                 else:
                     self.assertRaisesRegex(
-                        LookupError,
+                        KeyError,
                         f"'{lookup}' does not exist or is hidden",
                         lookup_single,
                         lookup,
@@ -308,7 +308,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     )
                 else:
                     self.assertRaisesRegex(
-                        LookupError,
+                        KeyError,
                         f"'{lookup}' does not exist or is hidden",
                         lookup_single,
                         lookup,
@@ -380,7 +380,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     )
                 else:
                     self.assertRaisesRegex(
-                        LookupError,
+                        KeyError,
                         f"'{lookup}' does not exist or is hidden",
                         lookup_single,
                         lookup,
@@ -433,7 +433,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         self.assert_lookup_equal("bookworm@debian:suite/source:src1", items[0])
         self.assert_lookup_equal("bookworm@debian:suite/src2_2.0", items[1])
         self.assertRaisesRegex(
-            LookupError,
+            KeyError,
             "'bullseye@debian:suite' has no item 'source:src1'",
             lookup_single,
             "bullseye@debian:suite/source:src1",
@@ -507,14 +507,14 @@ class LookupMultipleTests(LookupMixin, TestCase):
     """Tests for lookup_multiple."""
 
     def parse_lookup(
-        self, data: dict[str, Any] | list[int | str | dict[str, Any]]
+        self, data: dict[str, Any] | Sequence[int | str | dict[str, Any]]
     ) -> CollectionItemLookupMultiple:
         """Parse the lookup syntax."""
         return CollectionItemLookupMultiple.parse_obj(data)
 
     def assert_lookup_equal(
         self,
-        lookup: dict[str, Any] | list[int | str | dict[str, Any]],
+        lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
         workspace: Workspace | None = None,
@@ -796,4 +796,36 @@ class LookupMultipleTests(LookupMixin, TestCase):
             ],
             default_category="debian:suite",
             expect_type=CollectionItem.Types.ARTIFACT,
+        )
+
+    def test_artifact_expired(self) -> None:
+        """If one artifact has expired, `lookup_multiple` returns others."""
+        artifacts = [self.create_artifact()[0] for _ in range(3)]
+        artifact_ids = [artifact.id for artifact in artifacts]
+        artifacts[0].delete()
+
+        self.assert_lookup_equal(
+            artifact_ids,
+            artifacts[1:],
+            expect_type=CollectionItem.Types.ARTIFACT,
+        )
+
+    def test_collection_removed(self) -> None:
+        """If one collection is gone, `lookup_multiple` handles others."""
+        collections = [
+            self.create_collection(f"collection{i}", "test") for i in range(3)
+        ]
+        items = [
+            self.create_artifact_item(collection, "artifact")
+            for collection in collections
+        ]
+        items[0].delete()
+        collections[0].delete()
+
+        self.assert_lookup_equal(
+            [
+                {"collection": f"collection{i}@test", "name": "artifact"}
+                for i in range(3)
+            ],
+            items[1:],
         )
