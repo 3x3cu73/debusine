@@ -1577,6 +1577,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         rdep.add_dependency(self.work_request)
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
+    def test_add_dependency_no_auto_block_already_completed(self):
+        """`add_dependency` doesn't auto-block on completed dependencies."""
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        rdep = self.create_work_request()
+        rdep.add_dependency(self.work_request)
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
     def create_rdep(self) -> WorkRequest:
         """Create a reverse-dependency for the default work request."""
         rdep = self.create_work_request(
