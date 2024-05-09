@@ -223,6 +223,7 @@ class Sbuild(
         cmd = [
             self.builder,
             "--no-clean",
+            "--purge-deps=never",
         ]
         if "any" in self.data.build_components:
             cmd.append("--arch-any")
