@@ -776,6 +776,7 @@ class WorkRequest(models.Model):
                 "Can set positive priority adjustments on work requests",
             )
         ]
+        ordering = ["id"]
 
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
