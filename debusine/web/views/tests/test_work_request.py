@@ -12,6 +12,7 @@
 import textwrap
 from datetime import timedelta
 from types import GeneratorType
+from typing import ClassVar
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -27,6 +28,7 @@ import yaml
 from debusine.artifacts import LintianArtifact
 from debusine.db.models import (
     Artifact,
+    User,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -688,6 +690,9 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
 
 class WorkRequestCreateViewTests(TestCase):
     """Tests for WorkRequestCreateView."""
+
+    user: ClassVar[User]
+    superuser: ClassVar[User]
 
     @classmethod
     def setUpTestData(cls):

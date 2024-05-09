@@ -14,7 +14,7 @@ import hashlib
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 from asgiref.sync import sync_to_async
 
@@ -45,6 +45,7 @@ from debusine.db.models import (
     Identity,
     NotificationChannel,
     Token,
+    User,
     WorkRequest,
     Worker,
     WorkerManager,
@@ -74,6 +75,8 @@ from debusine.test.utils import data_generator, preserve_task_registry
 
 class TokenTests(ChannelsHelpersMixin, TestCase):
     """Unit tests of the ``Token`` model."""
+
+    user: ClassVar[User]
 
     @classmethod
     def setUpTestData(cls):
@@ -145,6 +148,11 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
 class TokenManagerTests(TestCase):
     """Unit tests for the ``TokenManager`` class."""
+
+    user_john: ClassVar[User]
+    user_bev: ClassVar[User]
+    token_john: ClassVar[Token]
+    token_bev: ClassVar[Token]
 
     @classmethod
     def setUpTestData(cls):
@@ -396,6 +404,8 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
 class WorkerTests(TestHelpersMixin, TestCase):
     """Tests for the Worker model."""
+
+    worker: ClassVar[Worker]
 
     @classmethod
     def setUpTestData(cls):

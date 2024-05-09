@@ -11,6 +11,7 @@
 import textwrap
 from datetime import timedelta
 from pathlib import Path
+from typing import Any, ClassVar
 
 from django import forms
 from django.contrib.auth import get_user_model
@@ -26,7 +27,7 @@ except ImportError:
 import yaml
 
 from debusine.artifacts import PackageBuildLog
-from debusine.db.models import Artifact, Token, Workspace
+from debusine.db.models import Artifact, Token, User, Workspace
 from debusine.db.tests.test_models import FileHelpersMixin
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
@@ -68,6 +69,8 @@ class BootstrapMixinForm(BootstrapMixin, forms.Form):
 
 class BootstrapMixinTests(TestCase):
     """Tests for BootstrapMixin."""
+
+    form: ClassVar[BootstrapMixinForm]
 
     @classmethod
     def setUpTestData(cls):
@@ -154,6 +157,8 @@ class BootstrapMixinTests(TestCase):
 class TokenFormTests(TestCase):
     """Tests for TokenForm."""
 
+    user: ClassVar[User]
+
     @classmethod
     def setUpTestData(cls):
         """Initialize test objects."""
@@ -207,6 +212,9 @@ class TokenFormTests(TestCase):
 
 class WorkRequestFormTests(TestCase):
     """Tests for WorkRequestForm."""
+
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
 
     @classmethod
     def setUpTestData(cls):
@@ -417,6 +425,10 @@ class WorkRequestFormTests(TestCase):
 
 class ArtifactFormTests(FileHelpersMixin, TestCase):
     """Tests for ArtifactForm."""
+
+    user: ClassVar[User]
+    artifact_category: ClassVar[str]
+    form_data: ClassVar[dict[str, Any]]
 
     @classmethod
     def setUpTestData(cls):
@@ -687,6 +699,8 @@ class ArtifactFormTests(FileHelpersMixin, TestCase):
 
 class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
     """Tests for WorkspaceChoiceField."""
+
+    user: ClassVar[User]
 
     @classmethod
     def setUpTestData(cls):

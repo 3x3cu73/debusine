@@ -14,7 +14,7 @@ import tarfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import GeneratorType
-from typing import Any
+from typing import Any, ClassVar
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -999,6 +999,8 @@ class WorkspaceListViewTests(TestHelpersMixin, TestCase):
 class UserTokenListViewTests(TestHelpersMixin, TestCase):
     """Tests for UserTokenListView class."""
 
+    user: ClassVar[User]
+
     @classmethod
     def setUpTestData(cls):
         """Set up common data."""
@@ -1112,6 +1114,8 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
 class UserTokenCreateViewTests(TestCase):
     """Tests for UserTokenCreateView."""
 
+    user: ClassVar[User]
+
     @classmethod
     def setUpTestData(cls):
         """Initialize class data."""
@@ -1179,6 +1183,9 @@ class UserTokenCreateViewTests(TestCase):
 
 class UserTokenUpdateViewTests(TestCase):
     """Tests for UserTokenCreateView when editing a token."""
+
+    user: ClassVar[User]
+    token: ClassVar[Token]
 
     @classmethod
     def setUpTestData(cls):
@@ -1268,6 +1275,9 @@ class UserTokenUpdateViewTests(TestCase):
 
 class UserTokenDeleteViewTests(TestCase):
     """Tests for UserTokenDeleteView."""
+
+    user: ClassVar[User]
+    token: ClassVar[Token]
 
     @classmethod
     def setUpTestData(cls):
@@ -1379,7 +1389,7 @@ class UserTokenDeleteViewTests(TestCase):
 class CreateArtifactViewTests(TestCase):
     """Tests for CreateArtifactView."""
 
-    user: User
+    user: ClassVar[User]
 
     @classmethod
     def setUpTestData(cls):
