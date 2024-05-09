@@ -249,7 +249,15 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
 
         defaults.update(kwargs)
 
+        created_at = kwargs.pop("created_at", None)
+
         work_request = WorkRequest.objects.create(**defaults)
+
+        # created_at is set to now automatically by create via auto_now_add, so
+        # if a specific value was requested we need to set it after creation
+        if created_at is not None:
+            work_request.created_at = created_at
+            work_request.save()
 
         if assign_new_worker:
             work_request.assign_worker(cls.create_worker())

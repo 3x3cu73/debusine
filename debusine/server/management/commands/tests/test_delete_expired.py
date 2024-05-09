@@ -9,11 +9,12 @@
 
 """Tests for the management command delete_expired."""
 
+import contextlib
 import io
 import threading
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
-from typing import Any
+from typing import Any, Optional
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
@@ -45,6 +46,8 @@ from debusine.db.tests.utils import (
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredArtifacts,
+    DeleteExpiredWorkRequests,
+    DeleteOperation,
 )
 from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
@@ -113,9 +116,20 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         artifact_id_3.created_at = timezone.now() - timedelta(days=2)
         artifact_id_3.save()
 
+        collection_1 = self.create_collection(
+            "internal", "debusine:workflow-internal"
+        )
+        work_request_1 = self.create_work_request(
+            created_at=timezone.now() - timedelta(days=365),
+            expiration_delay=timedelta(days=1),
+            internal_collection=collection_1,
+        )
+
         self.assertEqual(Artifact.objects.count(), 3)
         self.assertEqual(ArtifactRelation.objects.count(), 1)
         self.assertEqual(FileInStore.objects.all().count(), 1)
+        self.assertEqual(WorkRequest.objects.all().count(), 1)
+        self.assertEqual(Collection.objects.all().count(), 1)
 
         stdout, stderr, retval = call_command(
             "delete_expired", "--dry-run", verbosity=2
@@ -124,6 +138,7 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             stdout,
             "dry-run mode: no changes will be made\n"
+            + _format_deleted_work_requests([work_request_1], [collection_1])
             + _format_deleted_artifacts(
                 {artifact_id_1, artifact_id_2, artifact_id_3}
             )
@@ -137,6 +152,10 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         # Files didn't get deleted
         self.assertEqual(FileInStore.objects.all().count(), 1)
 
+        # Work requests and their internal collections didn't get deleted
+        self.assertEqual(WorkRequest.objects.all().count(), 1)
+        self.assertEqual(Collection.objects.all().count(), 1)
+
     def test_delete_expired_dry_run(self):
         """Test --dry-run without verbose does not write to stdout."""
         stdout, stderr, retval = call_command("delete_expired", "--dry-run")
@@ -148,21 +167,45 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         """Test delete_expired verbose: print information."""
         artifact_id_1 = Artifact.objects.all()[0]
         artifact_id_2 = Artifact.objects.all()[1]
+        collection_1 = self.create_collection(
+            "internal", "debusine:workflow-internal"
+        )
+        collection_1.manager.add_artifact(
+            artifact_id_1, user=self.get_test_user(), name="artifact1"
+        )
+        collection_1.manager.add_artifact(
+            artifact_id_2, user=self.get_test_user(), name="artifact2"
+        )
+        work_request_1 = self.create_work_request(
+            created_at=timezone.now() - timedelta(days=365),
+            expiration_delay=timedelta(days=1),
+            internal_collection=collection_1,
+        )
+        self.assertEqual(WorkRequest.objects.count(), 1)
+        self.assertEqual(Collection.objects.count(), 1)
 
         stdout, stderr, retval = call_command("delete_expired", verbosity=2)
 
         self.assertEqual(
-            stdout, _format_deleted_artifacts({artifact_id_1, artifact_id_2})
+            stdout,
+            _format_deleted_work_requests([work_request_1], [collection_1])
+            + _format_deleted_artifacts({artifact_id_1, artifact_id_2}),
         )
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
+        self.assertEqual(WorkRequest.objects.count(), 0)
+        self.assertEqual(Collection.objects.count(), 0)
 
     def test_delete_expired_verbose_nothing_deleted(self):
         """Test delete_expired verbose: print no artifact expired."""
         Artifact.objects.update(created_at=tomorrow())
         stdout, stderr, retval = call_command("delete_expired", verbosity=2)
 
-        self.assertEqual(stdout, "There were no expired artifacts\n")
+        self.assertEqual(
+            stdout,
+            _format_deleted_work_requests([], [])
+            + "There were no expired artifacts\n",
+        )
 
 
 class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
@@ -172,8 +215,9 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         """Initialize test."""
         self.out = io.StringIO()
         self.err = io.StringIO()
-        self.delete_expired = DeleteExpiredArtifacts(out=self.out, err=self.err)
-        self.delete_expired._initial_time = timezone.now()
+        self.operation = DeleteOperation(out=self.out, err=self.err)
+        self.operation.initial_time = timezone.now()
+        self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
     def test_mark_to_keep_artifact_no_expiration_date(self):
         """One artifact, not expired: keep it."""
@@ -378,9 +422,8 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
         artifacts_to_keep = self.delete_expired._mark_to_keep()
 
-        self.delete_expired._verbosity = 2
-
-        self.delete_expired._dry_run = False
+        self.operation._verbosity = 2
+        self.operation.dry_run = False
         self.delete_expired._sweep(artifacts_to_keep)
 
         self.assertEqual(Artifact.objects.all().count(), 2)
@@ -420,9 +463,8 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
         artifacts_to_keep = self.delete_expired._mark_to_keep()
 
-        self.delete_expired._verbosity = 2
-
-        self.delete_expired._dry_run = False
+        self.operation._verbosity = 2
+        self.operation.dry_run = False
         self.delete_expired._sweep(artifacts_to_keep)
 
         self.assertEqual(Artifact.objects.all().count(), 0)
@@ -453,7 +495,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.assertTrue(filepath.exists())
 
         # The Artifact is going to be deleted and the only file with it
-        self.delete_expired._dry_run = False
+        self.operation.dry_run = False
         self.delete_expired._delete_artifact(artifact)
 
         self.assertFalse(Artifact.objects.filter(id=artifact.id).exists())
@@ -509,7 +551,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.assertTrue(file_to_keep_path.exists())
         self.assertTrue(file_to_delete_path.exists())
 
-        self.delete_expired._dry_run = False
+        self.operation.dry_run = False
 
         files_to_delete = self.delete_expired._delete_artifact(
             artifact_to_delete
@@ -529,7 +571,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         artifact.save()
 
         # By default DeleteExpiredArtifacts runs in dry-run
-        self.assertTrue(self.delete_expired._dry_run)
+        self.assertTrue(self.operation.dry_run)
 
         callables = self.delete_expired._delete_artifact(artifact)
 
@@ -624,7 +666,8 @@ class DeleteExpiredArtifactsTransactionTests(
         self.out = io.StringIO()
         self.err = io.StringIO()
 
-        self.delete_expired = DeleteExpiredArtifacts(out=self.out, err=self.err)
+        self.operation = DeleteOperation(out=self.out, err=self.err)
+        self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
     def assert_delete_expired_run_failed(
         self,
@@ -655,10 +698,10 @@ class DeleteExpiredArtifactsTransactionTests(
         instances = [self.artifact_1, self.artifact_relation]
 
         for instance in instances:
-            out = io.StringIO()
             err = io.StringIO()
+            self.operation._err = err
 
-            delete_expired = DeleteExpiredArtifacts(out=out, err=err)
+            delete_expired = DeleteExpiredArtifacts(self.operation)
             delete_expired._lock_timeout_secs = 0.1
 
             with self.subTest(instance._meta.object_name):
@@ -673,7 +716,10 @@ class DeleteExpiredArtifactsTransactionTests(
 
                 thread.start_transaction()
 
-                delete_expired.run(verbosity=True, dry_run=False)
+                with self.operation:
+                    self.operation._verbosity = 1
+                    self.operation.dry_run = False
+                    delete_expired.run()
 
                 thread.stop_transaction()
 
@@ -723,22 +769,27 @@ class DeleteExpiredArtifactsTransactionTests(
         mocked_sweep.side_effect = wait_for_check
         self.addCleanup(patcher.stop)
 
-        delete_expired_run = RunInThreadAndCloseDBConnections(
-            self.delete_expired.run, verbosity=2, dry_run=False
-        )
-        delete_expired_run.start_in_thread()
+        with self.operation:
+            self.operation._verbosity = 2
+            self.operation.dry_run = False
+            delete_expired_run = RunInThreadAndCloseDBConnections(
+                self.delete_expired.run
+            )
+            delete_expired_run.start_in_thread()
 
-        sweep_is_called.wait()
+            sweep_is_called.wait()
 
-        self.assertTrue(self.check_table_locked_for(Artifact.objects))
-        self.assertTrue(self.check_table_locked_for(ArtifactRelation.objects))
-        self.assertTrue(self.check_table_locked_for(FileInArtifact.objects))
-        self.assertTrue(self.check_table_locked_for(FileInStore.objects))
-        self.assertTrue(self.check_table_locked_for(File.objects))
+            self.assertTrue(self.check_table_locked_for(Artifact.objects))
+            self.assertTrue(
+                self.check_table_locked_for(ArtifactRelation.objects)
+            )
+            self.assertTrue(self.check_table_locked_for(FileInArtifact.objects))
+            self.assertTrue(self.check_table_locked_for(FileInStore.objects))
+            self.assertTrue(self.check_table_locked_for(File.objects))
 
-        wait_for_check_tables_locked.set()
+            wait_for_check_tables_locked.set()
 
-        delete_expired_run.join()
+            delete_expired_run.join()
 
     def test_on_commit_cleanup_delete_files(self):
         """File is deleted from the store if the transaction is committed."""
@@ -760,7 +811,10 @@ class DeleteExpiredArtifactsTransactionTests(
         file_path = store_backend.get_local_path(fileobj)
         self.assertTrue(file_path.exists())
 
-        self.delete_expired.run(verbosity=2, dry_run=False)
+        with self.operation:
+            self.operation._verbosity = 2
+            self.operation.dry_run = False
+            self.delete_expired.run()
 
         self.assertFalse(Artifact.objects.filter(id=artifact.id).exists())
 
@@ -794,7 +848,10 @@ class DeleteExpiredArtifactsTransactionTests(
         )
         self.addCleanup(patcher.stop)
 
-        self.delete_expired.run(verbosity=True, dry_run=False)
+        with self.operation:
+            self.operation._verbosity = 1
+            self.operation.dry_run = False
+            self.delete_expired.run()
 
         delete_files_mocked.assert_called()
 
@@ -810,16 +867,198 @@ class DeleteExpiredArtifactsTransactionTests(
         delete_files_mocked.side_effect = exception
         self.addCleanup(patcher.stop)
 
-        try:
-            self.delete_expired.run(verbosity=False, dry_run=False)
-        except exception:
-            pass
+        with self.operation:
+            self.operation._verbosity = 0
+            self.operation.dry_run = False
+            try:
+                self.delete_expired.run()
+            except exception:
+                pass
 
         # _delete_files_from_stores raised an exception. Assert that the
         # artifact_2 deletion transaction is committed
         self.assertFalse(
             Artifact.objects.filter(id=self.artifact_2.id).exists()
         )
+
+
+class MockCollection:
+    """Minimal subset of Collection needed to test expiration."""
+
+    pass
+
+
+class MockWorkRequest:
+    """Minimal subset of WorkRequest needed to test expiration."""
+
+    def __init__(
+        self,
+        parent: Optional["MockWorkRequest"] = None,
+        internal_collection: MockCollection | None = None,
+    ) -> None:
+        """Set the mock fields."""
+        self.parent = parent
+        self.internal_collection = internal_collection
+
+
+class DeleteExpiredWorkRequestsTests(TestHelpersMixin, TestCase):
+    """Tests for the DeleteExpiredWorkRequests class."""
+
+    def setUp(self):
+        """Initialize test."""
+        self.out = io.StringIO()
+        self.err = io.StringIO()
+        self.operation = DeleteOperation(
+            out=self.out, err=self.err, dry_run=False
+        )
+        self.operation.initial_time = timezone.now()
+        self.delete_expired = DeleteExpiredWorkRequests(self.operation)
+
+    @contextlib.contextmanager
+    def expired(self, *work_requests: MockWorkRequest) -> Iterator[None]:
+        """Simulate a given set of expired work requests."""
+        with mock.patch(
+            "debusine.db.models.WorkRequestManager.expired",
+            return_value=(wr for wr in work_requests),
+        ):
+            yield
+
+    @contextlib.contextmanager
+    def mock_perform_deletions(self) -> Iterator[mock.MagicMock]:
+        """Shortcut to mock perform_deletions."""
+        with mock.patch(
+            "debusine.server.management.commands.delete_expired"
+            ".DeleteExpiredWorkRequests.perform_deletions"
+        ) as perform_deletions:
+            yield perform_deletions
+
+    @contextlib.contextmanager
+    def mock_verbose(self) -> Iterator[mock.MagicMock]:
+        """Shortcut to mock operation.verbose."""
+        with mock.patch(
+            "debusine.server.management.commands.delete_expired"
+            ".DeleteOperation.verbose"
+        ) as verbose:
+            yield verbose
+
+    def assert_dry_run_does_not_delete(self) -> None:
+        """Make sure that, with dry_run, perform_deletions is not called."""
+        old_dry_run = self.operation.dry_run
+        self.operation.dry_run = True
+        try:
+            with self.expired(*self.delete_expired.work_requests):
+                with self.mock_perform_deletions() as perform_deletions:
+                    self.delete_expired.run()
+            perform_deletions.assert_not_called()
+        finally:
+            self.operation.dry_run = old_dry_run
+
+    def test_no_expired(self) -> None:
+        """No expired work requests."""
+        with (
+            self.expired(),
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertEqual(self.delete_expired.work_requests, set())
+        self.assertEqual(self.delete_expired.collections, set())
+        perform_deletions.assert_not_called()
+        verbose.assert_called_once_with("There were no expired work requests\n")
+
+    def test_one_expired(self) -> None:
+        """One expired work request."""
+        wr1 = MockWorkRequest()
+        with (
+            self.expired(wr1),
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertEqual(self.delete_expired.work_requests, {wr1})
+        self.assertEqual(self.delete_expired.collections, set())
+        perform_deletions.assert_called()
+        verbose.assert_called_once_with(
+            "Deleting 1 expired work requests and 0 expired collections\n"
+        )
+        self.assert_dry_run_does_not_delete()
+
+    def test_multiple_expired(self) -> None:
+        """Multiple expired work requests."""
+        wr1 = MockWorkRequest()
+        wr2 = MockWorkRequest()
+        wr3 = MockWorkRequest(parent=wr2)
+        with (
+            self.expired(wr1, wr2, wr3),
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertEqual(self.delete_expired.work_requests, {wr1, wr2, wr3})
+        self.assertEqual(self.delete_expired.collections, set())
+        perform_deletions.assert_called()
+        verbose.assert_called_once_with(
+            "Deleting 3 expired work requests and 0 expired collections\n"
+        )
+        self.assert_dry_run_does_not_delete()
+
+    def test_expired_but_valid_parent(self) -> None:
+        """Keep work requests with non-expired parent."""
+        wr1 = MockWorkRequest()
+        wr2 = MockWorkRequest(parent=wr1)
+        wr3 = MockWorkRequest()
+        with (
+            self.expired(wr2, wr3),
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertEqual(self.delete_expired.work_requests, {wr3})
+        self.assertEqual(self.delete_expired.collections, set())
+        perform_deletions.assert_called()
+        verbose.assert_called_once_with(
+            "Deleting 1 expired work requests and 0 expired collections\n"
+        )
+        self.assert_dry_run_does_not_delete()
+
+    def test_expired_with_collection(self) -> None:
+        """Also delete internal collections."""
+        c1 = MockCollection()
+        wr1 = MockWorkRequest(internal_collection=c1)
+        with (
+            self.expired(wr1),
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertEqual(self.delete_expired.work_requests, {wr1})
+        self.assertEqual(self.delete_expired.collections, {c1})
+        perform_deletions.assert_called()
+        verbose.assert_called_once_with(
+            "Deleting 1 expired work requests and 1 expired collections\n"
+        )
+        self.assert_dry_run_does_not_delete()
+
+
+def _format_deleted_work_requests(
+    work_requests: list[WorkRequest], collections: list[Collection]
+) -> str:
+    message = ""
+
+    if work_requests or collections:
+        message += (
+            f"Deleting {len(work_requests)} expired work requests"
+            f" and {len(collections)} expired collections\n"
+        )
+    else:
+        message += "There were no expired work requests\n"
+
+    return message
 
 
 def _format_deleted_artifacts(artifacts: Iterable[Artifact]) -> str:
