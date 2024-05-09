@@ -32,6 +32,8 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     FileStore,
+    WorkRequest,
+    WorkflowTemplate,
     Workspace,
     default_file_store,
     default_workspace,
@@ -204,7 +206,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             name="collection-1",
             category="collection-1",
             workspace=default_workspace(),
-            retains_artifacts=False,
+            retains_artifacts=Collection.RetainsArtifacts.NEVER,
         )
         CollectionItem.objects.create(
             name="test-2",
@@ -239,6 +241,41 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             self.delete_expired_artifacts._mark_to_keep(), {artifact_1.id}
+        )
+
+    def test_mark_to_keep_artifacts_retained_by_workflow(self) -> None:
+        """RetainsArtifacts.WORKFLOWS retains while the workflow is active."""
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        collections: dict[WorkRequest.Statuses, Collection] = {}
+        artifacts: dict[WorkRequest.Statuses, Artifact] = {}
+        for status in WorkRequest.Statuses:
+            workflow = WorkRequest.objects.create_workflow(
+                template=template, data={}, created_by=self.get_test_user()
+            )
+            workflow.status = status
+            workflow.save()
+            assert workflow.internal_collection is not None
+            collections[status] = workflow.internal_collection
+            collections[status].retains_artifacts = (
+                Collection.RetainsArtifacts.WORKFLOW
+            )
+            collections[status].save()
+            artifacts[status], _ = self.create_artifact(expiration_delay=1)
+            artifacts[status].created_at = timezone.now() - timedelta(days=2)
+            artifacts[status].save()
+            collections[status].manager.add_artifact(
+                artifacts[status], user=self.get_test_user(), name=str(status)
+            )
+
+        self.assertEqual(
+            self.delete_expired_artifacts._mark_to_keep(),
+            {
+                artifacts[WorkRequest.Statuses.PENDING].id,
+                artifacts[WorkRequest.Statuses.RUNNING].id,
+                artifacts[WorkRequest.Statuses.BLOCKED].id,
+            },
         )
 
     def test_mark_to_keep_all_artifacts_non_expired_or_targeted(self):
@@ -384,7 +421,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
             name="Debian",
             category="debian:environments",
             workspace=default_workspace(),
-            retains_artifacts=False,
+            retains_artifacts=Collection.RetainsArtifacts.NEVER,
         )
 
         manager = DebianEnvironmentsManager(collection=collection)

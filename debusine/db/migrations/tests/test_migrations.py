@@ -26,6 +26,7 @@ from debusine.db.models import (
     SYSTEM_USER_NAME,
     default_file_store,
     default_workspace,
+    _CollectionRetainsArtifacts,
 )
 from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
@@ -680,4 +681,87 @@ class MigrationTests(TestHelpersMixin, TestCase):
                 ("updatesuitelintiancollection", {"force": True}),
                 ("updatesuitelintiancollection", {"derived_collection": 1}),
             ],
+        )
+
+    def test_collection_retains_artifacts_workflow(self):
+        """The Collection.{retains_artifacts,workflow} migration works."""
+        migrate_from = [("db", "0049_update_suite_lintian_collection_lookup")]
+        migrate_to = [("db", "0052_collection_workflow_final")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        Collection = old_apps.get_model("db", "Collection")
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        Collection.objects.create(
+            name="test",
+            category="debian:environments",
+            workspace=workspace,
+            retains_artifacts=True,
+        )
+        workflow = old_apps.get_model("db", "WorkRequest").objects.create(
+            workspace=workspace,
+            created_by_id=self.get_test_user_for_apps(old_apps).id,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="noop",
+        )
+        Collection.objects.create(
+            name=f"workflow-{workflow.id}",
+            category="debusine:workflow-internal",
+            workspace=workspace,
+            retains_artifacts=False,
+        )
+        Collection.objects.create(
+            name="test",
+            category="debusine:workflow-internal",
+            workspace=workspace,
+            retains_artifacts=False,
+        )
+        Collection.objects.create(
+            name="test",
+            category="debusine:test",
+            workspace=workspace,
+            retains_artifacts=False,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertEqual(
+            [
+                (collection.retains_artifacts, collection.workflow)
+                for collection in new_apps.get_model(
+                    "db", "Collection"
+                ).objects.order_by("id")
+            ],
+            [
+                (_CollectionRetainsArtifacts.ALWAYS, None),
+                (
+                    _CollectionRetainsArtifacts.WORKFLOW,
+                    new_apps.get_model("db", "WorkRequest").objects.get(
+                        id=workflow.id
+                    ),
+                ),
+                (_CollectionRetainsArtifacts.NEVER, None),
+                (_CollectionRetainsArtifacts.NEVER, None),
+            ],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertEqual(
+            [
+                collection.retains_artifacts
+                for collection in old_apps.get_model(
+                    "db", "Collection"
+                ).objects.order_by("id")
+            ],
+            [True, False, False, False],
         )
