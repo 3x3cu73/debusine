@@ -565,9 +565,9 @@ collection.
 
 The ``task_data`` for this task may contain the following keys:
 
-* ``base_collection`` (:ref:`lookup-string`, required): the "base"
+* ``base_collection`` (:ref:`lookup-single`, required): the "base"
   collection which we are using as a source of data
-* ``derived_collection`` (:ref:`lookup-string`, required): the "derived"
+* ``derived_collection`` (:ref:`lookup-single`, required): the "derived"
   collection that we are updating
 * ``child_task_data`` (optional): a dictionary to use as the ``task_data``
   of child work requests, with additional items merged into it as indicated
@@ -651,11 +651,17 @@ this task's ``child_task_data``:
   * ``binary_artifacts`` (:ref:`lookup-multiple`): a list of the relevant
     ``debian:binary-package`` artifacts in the base collection
 
-.. todo::
+Each child work request has an event reaction as follows, where
+``{derived_collection}`` is the ``derived_collection`` from this task's
+data:
 
-   We also need to specify how the child task is told to update the derived
-   collection.  This will probably depend on actions, as specified in `!630
-   <https://salsa.debian.org/freexian-team/debusine/-/merge_requests/630>`_.
+.. code-block:: yaml
+
+  on_success:
+    - action: "update-collection-with-artifacts"
+      artifact_filters:
+        category: "debian:lintian"
+      collection: {derived_collection}
 
 APTMirror task
 --------------
