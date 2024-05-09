@@ -1109,6 +1109,7 @@ class WorkRequest(models.Model):
         if (
             self.status == WorkRequest.Statuses.PENDING
             and self.unblock_strategy == WorkRequest.UnblockStrategy.DEPS
+            and dependency.status != WorkRequest.Statuses.COMPLETED
         ):
             self.status = WorkRequest.Statuses.BLOCKED
         self.save()
