@@ -9,6 +9,7 @@
 
 """Server-side task to update a debian:suite-lintian collection."""
 
+import copy
 from collections import defaultdict
 from typing import Any
 
@@ -91,7 +92,7 @@ class UpdateSuiteLintianCollection(
         assert self.work_request is not None
         assert self.workspace is not None
 
-        task_data: dict[str, Any] = child_task_data or {}
+        task_data: dict[str, Any] = copy.deepcopy(child_task_data or {})
 
         base_artifacts_by_category = defaultdict(set)
         for artifact in Artifact.objects.filter(
