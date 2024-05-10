@@ -61,6 +61,7 @@ class SbuildWorkflowData(BaseWorkflowData):
         min_items=1,
         unique_items=True,
     )
+    environment_variant: str | None = None
 
 
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):

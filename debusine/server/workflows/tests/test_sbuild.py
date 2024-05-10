@@ -90,12 +90,43 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
 
-        w = SbuildWorkflow(wr)
-        self.assertEqual(w.source_package, source)
-        self.assertEqual(w.architectures, {"all"})
-        self.assertEqual(w.environment_type, "tarball")
-        self.assertEqual(w._get_environment("amd64"), tarball_item.artifact)
-        w.validate_input()
+        o = SbuildWorkflow(wr)
+        self.assertEqual(o.source_package, source)
+        self.assertEqual(o.architectures, {"all"})
+        self.assertEqual(o.environment_type, "tarball")
+        self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
+        o.validate_input()
+
+        # environment_variant
+        data = {
+            "codename": "bookworm",
+            "architecture": "amd64",
+            "variant": "buildd",
+        }
+        tarball, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={**data, "with_dev": True},
+        )
+        # add with explicit :variant
+        tarball_item = environments_manager.add_artifact(
+            tarball, user=user, variables={"variant": "buildd"}
+        )
+
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            data={
+                "input": {
+                    "source_artifact": source.pk,
+                },
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64"],
+                "environment_variant": "buildd",
+            },
+            created_by=user,
+        )
+        o = SbuildWorkflow(wr)
+        self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
+        o.validate_input()
 
     def test_create_work_request(self):
         """Test creating a Sbuild workflow workrequest."""

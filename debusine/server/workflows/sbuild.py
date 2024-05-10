@@ -107,6 +107,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         expanded_arch = "amd64" if architecture == "all" else architecture
 
         lookup = f"{vendor}/{envtype}:{codename}:{expanded_arch}"
+        if self.data.environment_variant:
+            lookup += f":{self.data.environment_variant}"
 
         # set in BaseInternalTask.__init__() along with work_request
         assert self.workspace is not None
