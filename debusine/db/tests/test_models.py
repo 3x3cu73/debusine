@@ -2933,7 +2933,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.workspace = self.create_workspace(name="System")
         self.collection = Collection.objects.create(
             name="Name",
-            category="debian:environment",
+            category="debian:environments",
             workspace=self.workspace,
         )
         self.user = get_user_model().objects.create_user(
@@ -3202,7 +3202,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         self.workspace = self.create_workspace(name="System")
         self.collection = Collection.objects.create(
             name="Name",
-            category="debian:environment",
+            category="debian:environments",
             workspace=self.workspace,
         )
         self.user = get_user_model().objects.create_user(
@@ -3457,8 +3457,8 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             )
 
     def test_debian_environments_no_more_than_one_codename_architecture(self):
-        """Cannot create more than one duplicated, active debian:environment."""
-        category = "debian:environment"
+        """Cannot create more than one duplicated active debian:environments."""
+        category = "debian:environments"
         data = {"codename": "bookworm", "architecture": "amd64"}
 
         artifact_1, _ = self.create_artifact(category=category)

@@ -2140,10 +2140,10 @@ class CollectionItem(models.Model):
                     "parent_collection",
                 ],
                 condition=Q(
-                    category="debian:environment", removed_at__isnull=True
+                    category="debian:environments", removed_at__isnull=True
                 ),
                 nulls_distinct=False,
-                name="%(app_label)s_%(class)s_unique_debian_environment",
+                name="%(app_label)s_%(class)s_unique_debian_environments",
             ),
             UniqueConstraint(
                 fields=["name", "parent_collection"],
