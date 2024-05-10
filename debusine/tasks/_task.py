@@ -563,19 +563,52 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
 
     DEFAULT_BACKEND = BackendType.UNSHARE
 
+    def get_environment_lookup(self) -> CollectionItemLookupSingle | None:
+        """
+        Get the environment lookup for an executor-capable task.
+
+        This automatically fills in some additional constraints from the task
+        data if needed.
+        """
+        environment = self.data.environment
+        if (
+            isinstance(environment, str)
+            and environment.count("/") == 1
+            and ":" in environment.split("/")[1]
+        ):
+            # Supplement the environment lookup with the task architecture,
+            # if required.
+            segments = environment.split("/")
+            assert len(segments) == 2
+            format_, filters_string = segments[1].split(":", 1)
+            filters = dict(
+                item.split("=", 1) for item in filters_string.split(":")
+            )
+
+            task_architecture = getattr(self.data, "host_architecture", None)
+            if task_architecture is not None:
+                filters.setdefault("architecture", task_architecture)
+
+            filters_string = ":".join(
+                f"{key}={value}" for key, value in filters.items()
+            )
+            environment = f"{segments[0]}/{format_}:{filters_string}"
+
+        return environment
+
     def _prepare_executor(self):
         """
         Prepare the executor.
 
-        * Set self.executor to the new executor with self.backend and
-          self.data.environment
+        * Set self.executor to the new executor with self.backend and the
+          appropriate environment lookup
         * Download the image
         """
         self.executor = executor(
             self.debusine,
             self.backend,
             self.work_request_id,
-            self.data.environment,
+            self.get_environment_lookup(),
         )
         self.executor.download_image()
 

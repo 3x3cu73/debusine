@@ -19,6 +19,7 @@ import textwrap
 import time
 import traceback
 from pathlib import Path
+from typing import Any
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -45,6 +46,7 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
     TaskTypes,
     WorkerType,
 )
@@ -78,6 +80,24 @@ class TestBaseTask2Data(BaseTaskData):
 
 class TestBaseTask2(BaseExternalTask[TestBaseTask2Data]):
     """Test BaseExternalTask class with data validation."""
+
+    __test__ = False
+
+    TASK_VERSION = 1
+
+
+class TestBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
+    """BaseTaskDataWithExecutor with a host architecture."""
+
+    __test__ = False
+
+    host_architecture: str | None = None
+
+
+class TestBaseTaskWithExecutorAndArchitecture(
+    BaseTaskWithExecutor[TestBaseTaskDataWithExecutorAndArchitecture]
+):
+    """Test BaseTaskWithExecutor with a host architecture."""
 
     __test__ = False
 
@@ -1552,19 +1572,22 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def setup_task_with_mocked_executor(self) -> MagicMock:
+    def setup_task_with_mocked_executor(
+        self,
+        task: BaseExternalTask[Any],
+        environment: CollectionItemLookupSingle = 89,
+    ) -> MagicMock:
         """
         Set up common task environment for preparing executor tests.
 
         Return mock of executor().
         """
         backend = BackendType.UNSHARE
-        environment = 89
 
-        self.task.data.backend = backend
-        self.task.data.environment = environment
-        self.task.debusine = MagicMock(spec=Debusine)
-        self.task.work_request_id = 5
+        task.data.backend = backend
+        task.data.environment = environment
+        task.debusine = MagicMock(spec=Debusine)
+        task.work_request_id = 5
         return self.patch_executor()
 
     def test_backend_auto_default_backend(self):
@@ -1582,7 +1605,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
     def test_prepare_executor(self):
         """BaseTask._prepare_executor() create an executor, download image."""
-        executor_mocked = self.setup_task_with_mocked_executor()
+        executor_mocked = self.setup_task_with_mocked_executor(self.task)
         executor_instance_mock = executor_mocked.return_value
 
         self.task._prepare_executor()
@@ -1601,6 +1624,56 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         # self.task.executor is the executor
         self.assertIs(self.task.executor, executor_instance_mock)
 
+    def test_prepare_executor_with_architecture(self):
+        """BaseTask._prepare_executor() fills in the architecture."""
+        task = TestBaseTaskWithExecutorAndArchitecture(
+            {"host_architecture": "amd64"}
+        )
+        executor_mocked = self.setup_task_with_mocked_executor(
+            task, environment="debian/tarball:codename=bookworm"
+        )
+        executor_instance_mock = executor_mocked.return_value
+
+        task._prepare_executor()
+
+        # Function executor() is called with the right parameters
+        executor_mocked.assert_called_with(
+            task.debusine,
+            task.data.backend,
+            task.work_request_id,
+            "debian/tarball:codename=bookworm:architecture=amd64",
+        )
+
+        # Executor's download_image() is called
+        executor_instance_mock.download_image.assert_called_with()
+
+        # self.task.executor is the executor
+        self.assertIs(task.executor, executor_instance_mock)
+
+    def test_prepare_executor_with_architecture_missing(self):
+        """BaseTask._prepare_executor() skips architecture if it's missing."""
+        task = TestBaseTaskWithExecutorAndArchitecture({})
+        executor_mocked = self.setup_task_with_mocked_executor(
+            task, environment="debian/tarball:codename=bookworm"
+        )
+        executor_instance_mock = executor_mocked.return_value
+
+        task._prepare_executor()
+
+        # Function executor() is called with the right parameters
+        executor_mocked.assert_called_with(
+            task.debusine,
+            task.data.backend,
+            task.work_request_id,
+            "debian/tarball:codename=bookworm",
+        )
+
+        # Executor's download_image() is called
+        executor_instance_mock.download_image.assert_called_with()
+
+        # self.task.executor is the executor
+        self.assertIs(task.executor, executor_instance_mock)
+
     def test_prepare_executor_instance_executor_is_none(self):
         """
         BaseTask._prepare_executor_instance() create an instance, set it.
@@ -1608,7 +1681,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         Task.executor was None: create the executor as well.
         """
         self.task.executor = None
-        executor_mocked = self.setup_task_with_mocked_executor()
+        executor_mocked = self.setup_task_with_mocked_executor(self.task)
 
         # executor_mocked.create() will be called, set up mock to verify
         executor_instance_mock = MagicMock(spec=InstanceInterface)

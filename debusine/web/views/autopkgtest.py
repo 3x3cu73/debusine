@@ -14,7 +14,7 @@ from typing import Any
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
-from debusine.tasks.models import AutopkgtestData
+from debusine.tasks import Autopkgtest
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
@@ -45,7 +45,8 @@ class AutopkgtestView(WorkRequestPlugin):
     @classmethod
     def _get_request_data(cls, work_request: WorkRequest) -> dict[str, Any]:
         """Return data about the request."""
-        task_data = AutopkgtestData(**work_request.task_data)
+        task = Autopkgtest(work_request.task_data)
+        task_data = task.data
 
         # TODO: It would be useful to show the request data after default
         # values have been set, but unfortunately these are only set by the
@@ -77,8 +78,10 @@ class AutopkgtestView(WorkRequestPlugin):
         # but it won't necessarily exist - for example, a testbed failure
         # will leave us without a result artifact.
         try:
+            environment = task.get_environment_lookup()
+            assert environment is not None
             environment_artifact = lookup_single(
-                task_data.environment,
+                environment,
                 work_request.workspace,
                 expect_type=CollectionItem.Types.ARTIFACT,
                 default_category="debian:environments",
