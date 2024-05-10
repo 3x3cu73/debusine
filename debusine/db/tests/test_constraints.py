@@ -168,13 +168,13 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         """
         Test cannot create two objects with duplicated data.
 
-        Use CollectionItem debian:environment constraint to exercise relevant
+        Use CollectionItem debian:environments constraint to exercise relevant
         code:
         -The constraint works
         -Applies only on the relevant condition
 
         Complementary tests assert the SQL created and other code paths
-        not used by CollectionItem debian:environment constraint.
+        not used by CollectionItem debian:environments constraint.
         """
         self.workspace = self.create_workspace()
         self.artifact, _ = self.create_artifact()
@@ -184,8 +184,8 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         )
 
         collection = Collection.objects.create(
-            name="debian:environments",
-            category="debian:environment",
+            name="debian",
+            category="debian:environments",
             workspace=self.workspace,
         )
 
@@ -208,13 +208,13 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         # Not allowed: the category debian:environments does not allow
         # duplicated codename and architecture in the same collection
         CollectionItem.objects.create(
-            **item_kwargs, name="name3", category="debian:environment"
+            **item_kwargs, name="name3", category="debian:environments"
         )
 
-        msg_contents = "db_collectionitem_unique_debian_environment"
+        msg_contents = "db_collectionitem_unique_debian_environments"
         with self.assertRaisesRegex(IntegrityError, msg_contents):
             CollectionItem.objects.create(
-                **item_kwargs, name="name4", category="debian:environment"
+                **item_kwargs, name="name4", category="debian:environments"
             )
 
     @staticmethod
