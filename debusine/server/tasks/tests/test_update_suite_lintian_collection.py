@@ -66,6 +66,21 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 "derived_collection": "bookworm@debian:suite-lintian",
             }
         )
+        self.task.workspace = self.workspace
+
+    def test_base_collection_uses_default_category(self) -> None:
+        """`base_collection` uses a reasonable default category."""
+        self.assertEqual(self.task.base_collection, self.base_collection)
+        self.task.data.base_collection = "bookworm"
+        del self.task.base_collection
+        self.assertEqual(self.task.base_collection, self.base_collection)
+
+    def test_derived_collection_uses_default_category(self) -> None:
+        """`derived_collection` uses a reasonable default category."""
+        self.assertEqual(self.task.derived_collection, self.derived_collection)
+        self.task.data.derived_collection = "bookworm"
+        del self.task.derived_collection
+        self.assertEqual(self.task.derived_collection, self.derived_collection)
 
     def test_find_relevant_base_items(self) -> None:
         """Only active items in the correct base collection are relevant."""
@@ -83,7 +98,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         )
 
         self.assertQuerysetEqual(
-            self.task.find_relevant_base_items(self.base_collection),
+            self.task.find_relevant_base_items(),
             collection_items[:2],
             ordered=False,
         )
@@ -113,7 +128,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         )
 
         self.assertQuerysetEqual(
-            self.task.find_relevant_derived_items(self.derived_collection),
+            self.task.find_relevant_derived_items(),
             lintian_items[:2],
             ordered=False,
         )
@@ -149,7 +164,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
 
         self.assertEqual(
             self.task.find_expected_derived_items(
-                self.task.find_relevant_base_items(self.base_collection)
+                self.task.find_relevant_base_items()
             ),
             {
                 "a_1.0_all": {
@@ -188,10 +203,8 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             for package in ("c", "d")
         ]
 
-        base_items = self.task.find_relevant_base_items(self.base_collection)
-        derived_items = self.task.find_relevant_derived_items(
-            self.derived_collection
-        )
+        base_items = self.task.find_relevant_base_items()
+        derived_items = self.task.find_relevant_derived_items()
         self.assertCountEqual(
             list(
                 self.task.categorize_derived_items(

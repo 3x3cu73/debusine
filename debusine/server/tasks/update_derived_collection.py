@@ -13,6 +13,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Generator
 from dataclasses import dataclass
 from enum import Enum, auto
+from functools import cached_property
 from typing import Any, Generic, TypeVar, assert_never
 
 from django.db.models import QuerySet
@@ -56,28 +57,72 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
     BASE_COLLECTION_CATEGORIES: tuple[str]
     DERIVED_COLLECTION_CATEGORIES: tuple[str]
 
-    def find_relevant_base_items(
-        self, base_collection: Collection
-    ) -> QuerySet[CollectionItem]:
+    @cached_property
+    def base_collection(self) -> Collection:
+        """Return the base collection."""
+        assert self.workspace is not None
+
+        base_collection = lookup_single(
+            self.data.base_collection,
+            self.workspace,
+            default_category=(
+                self.BASE_COLLECTION_CATEGORIES[0]
+                if len(self.BASE_COLLECTION_CATEGORIES) == 1
+                else None
+            ),
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection
+        if base_collection.category not in self.BASE_COLLECTION_CATEGORIES:
+            raise ValueError(
+                f"Base collection has category '{base_collection.category}'; "
+                f"expected one of {list(self.BASE_COLLECTION_CATEGORIES)}"
+            )
+        return base_collection
+
+    @cached_property
+    def derived_collection(self) -> Collection:
+        """Return the derived collection."""
+        assert self.workspace is not None
+
+        derived_collection = lookup_single(
+            self.data.derived_collection,
+            self.workspace,
+            default_category=(
+                self.DERIVED_COLLECTION_CATEGORIES[0]
+                if len(self.DERIVED_COLLECTION_CATEGORIES) == 1
+                else None
+            ),
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection
+        if (
+            derived_collection.category
+            not in self.DERIVED_COLLECTION_CATEGORIES
+        ):
+            raise ValueError(
+                f"Derived collection has category "
+                f"'{derived_collection.category}'; expected one of "
+                f"{list(self.DERIVED_COLLECTION_CATEGORIES)}"
+            )
+        return derived_collection
+
+    def find_relevant_base_items(self) -> QuerySet[CollectionItem]:
         """
         Find the relevant active items in the base collection.
 
         Concrete subclasses may filter the returned query set further.
         """
         return CollectionItem.active_objects.filter(
-            parent_collection=base_collection
+            parent_collection=self.base_collection
         )
 
-    def find_relevant_derived_items(
-        self, derived_collection: Collection
-    ) -> QuerySet[CollectionItem]:
+    def find_relevant_derived_items(self) -> QuerySet[CollectionItem]:
         """
         Find the relevant active items in the derived collection.
 
         Concrete subclasses may filter the returned query set further.
         """
         return CollectionItem.active_objects.filter(
-            parent_collection=derived_collection
+            parent_collection=self.derived_collection
         )
 
     @abstractmethod
@@ -154,36 +199,8 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
 
     def _execute(self) -> bool:
         """Update the derived collection."""
-        assert self.workspace is not None
-        base_collection = lookup_single(
-            self.data.base_collection,
-            self.workspace,
-            expect_type=CollectionItem.Types.COLLECTION,
-        ).collection
-        if base_collection.category not in self.BASE_COLLECTION_CATEGORIES:
-            raise ValueError(
-                f"Base collection has category '{base_collection.category}'; "
-                f"expected one of {list(self.BASE_COLLECTION_CATEGORIES)}"
-            )
-        derived_collection = lookup_single(
-            self.data.derived_collection,
-            self.workspace,
-            expect_type=CollectionItem.Types.COLLECTION,
-        ).collection
-        if (
-            derived_collection.category
-            not in self.DERIVED_COLLECTION_CATEGORIES
-        ):
-            raise ValueError(
-                f"Derived collection has category "
-                f"'{derived_collection.category}'; expected one of "
-                f"{list(self.DERIVED_COLLECTION_CATEGORIES)}"
-            )
-
-        relevant_base_items = self.find_relevant_base_items(base_collection)
-        relevant_derived_items = self.find_relevant_derived_items(
-            derived_collection
-        )
+        relevant_base_items = self.find_relevant_base_items()
+        relevant_derived_items = self.find_relevant_derived_items()
         for change in self.categorize_derived_items(
             relevant_base_items=relevant_base_items,
             relevant_derived_items=relevant_derived_items,
