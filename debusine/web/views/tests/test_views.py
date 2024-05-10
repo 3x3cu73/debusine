@@ -1576,7 +1576,7 @@ def _workspace_html_row(workspace: Workspace) -> str:
 
     return (
         f'<tr>'
-        f'<td>{workspace.name}</td>'
+        f'<td><a href="/workspace/{workspace.name}/">{workspace.name}</a></td>'
         f'<td>{_html_check_icon(workspace.public)}</td>'
         f'<td>{workspace.default_expiration_delay.days or "Never"}</td>'
         f'<td><a href="{workrequest_list_url}">Work requests</a></td>'

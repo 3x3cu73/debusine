@@ -99,22 +99,6 @@ class LogoutView(SignonLogoutMixin, auth_views.LogoutView):
     """Class for the logout view."""
 
 
-class WorkspaceListView(ListViewBase[Workspace]):
-    """List workspaces."""
-
-    model = Workspace
-    template_name = "web/workspace-list.html"
-    context_object_name = "workspace_list"
-    ordering = "name"
-
-    def get_queryset(self):
-        """All workspaces for authenticated users or only public ones."""
-        if self.request.user.is_authenticated:
-            return Workspace.objects.all()
-        else:
-            return Workspace.objects.filter(public=True)
-
-
 class DownloadPathView(
     ValidatePermissionsMixin, PaginationMixin, ListViewBase[FileInArtifact]
 ):

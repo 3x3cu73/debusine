@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, cast
 
 from django.test import TestCase
 
+import lxml.etree
 import lxml.objectify
 
 if TYPE_CHECKING:

@@ -307,8 +307,8 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
 
         return workspace
 
+    @staticmethod
     def create_collection(
-        self,
         name: str,
         category: str,
         *,

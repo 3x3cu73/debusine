@@ -11,7 +11,9 @@
         <tbody>
             {% for workspace in workspace_list %}
                 <tr>
-                    <td>{{ workspace.name }}</td>
+                    <td>
+                        <a href="{% url 'workspaces:detail' wname=workspace.name %}">{{ workspace.name }}</a>
+                    </td>
                     <td>{% include "web/_check_icon.html" with value=workspace.public only %}</td>
                     <td>{{ workspace.default_expiration_delay.days|default:"Never" }}</td>
                     <td>

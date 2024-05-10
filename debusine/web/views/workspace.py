@@ -1,0 +1,63 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debusine workspace views."""
+
+from debusine.db.models import Collection, Workspace
+from debusine.web.utils import ui_prototype
+from debusine.web.views.base import (
+    DetailViewBase,
+    ListViewBase,
+)
+
+
+class WorkspaceListView(ListViewBase[Workspace]):
+    """List workspaces."""
+
+    model = Workspace
+    template_name = "web/workspace-list.html"
+    context_object_name = "workspace_list"
+    ordering = "name"
+
+    def get_queryset(self):
+        """All workspaces for authenticated users or only public ones."""
+        if self.request.user.is_authenticated:
+            return Workspace.objects.all()
+        else:
+            return Workspace.objects.filter(public=True)
+
+
+@ui_prototype
+class WorkspaceDetailView(DetailViewBase[Workspace]):
+    """Show a workspace detail."""
+
+    model = Workspace
+    template_name = "web/workspace-detail.html"
+    context_object_name = "workspace"
+
+    def get_object(self, queryset=None) -> Workspace:
+        """Return the workspace object to show."""
+        if queryset is None:
+            queryset = self.get_queryset()
+        return queryset.get(name=self.kwargs["wname"])
+
+    def get_queryset(self):
+        """All workspaces for authenticated users or only public ones."""
+        if self.request.user.is_authenticated:
+            return Workspace.objects.all()
+        else:
+            return Workspace.objects.filter(public=True)
+
+    def get_context_data(self, *args, **kwargs):
+        """Return context for this view."""
+        context = super().get_context_data(*args, **kwargs)
+        context["collections"] = Collection.objects.filter(
+            workspace=self.object
+        )
+        return context

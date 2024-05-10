@@ -18,6 +18,7 @@ from django.views.generic import (
     ListView,
     UpdateView,
 )
+from django.views.generic.edit import FormMixin
 
 if TYPE_CHECKING:
     CreateViewBase = CreateView
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     DetailViewBase = DetailView
     ListViewBase = ListView
     UpdateViewBase = UpdateView
+    FormMixinBase = FormMixin
 else:
     # Django's generic views don't support generic types at run-time yet.
     class _CreateViewBase:
@@ -47,8 +49,13 @@ else:
         def __class_getitem__(*args):
             return UpdateView
 
+    class _FormMixinBase:
+        def __class_getitem__(*args):
+            return FormMixin
+
     CreateViewBase = _CreateViewBase
     DeleteViewBase = _DeleteViewBase
     DetailViewBase = _DetailViewBase
     ListViewBase = _ListViewBase
     UpdateViewBase = _UpdateViewBase
+    FormMixinBase = _FormMixinBase
