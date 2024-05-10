@@ -57,7 +57,7 @@ class LintianTests(
         "input": {
             "source_artifact": 5,
         },
-        "environment": "debian/tarball:bookworm:amd64",
+        "environment": "debian/tarball:codename=bookworm:architecture=amd64",
     }
 
     def setUp(self):

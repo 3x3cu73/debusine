@@ -76,12 +76,14 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
     def test_image_artifact(self):
         """Test that image_metadata fetches the Artifact."""
         self.assertEqual(
-            self.image_cache.image_artifact("tarball:bookworm:amd64"),
+            self.image_cache.image_artifact(
+                "tarball:codename=bookworm:architecture=amd64"
+            ),
             self.artifact,
         )
 
         self.debusine_api.lookup_single.assert_called_once_with(
-            "tarball:bookworm:amd64",
+            "tarball:codename=bookworm:architecture=amd64",
             self.work_request_id,
             expect_type=CollectionItemType.ARTIFACT,
             default_category="debian:environments",

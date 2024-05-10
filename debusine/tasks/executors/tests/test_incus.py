@@ -536,9 +536,9 @@ class IncusExecutorCommon(TestHelpersMixin, ExternalTaskHelperMixin[Noop]):
             self.debusine_api,
             7,
             (
-                "image:bookworm:amd64"
+                "image:codename=bookworm:architecture=amd64"
                 if self.uses_images
-                else "tarball:bookworm:amd64"
+                else "tarball:codename=bookworm:architecture=amd64"
             ),
         )
 
@@ -657,7 +657,10 @@ class IncusLXCExecutorTests(IncusExecutorCommon, TestCase):
     def test_executor_instantiates_incus_lxc(self):
         """Test that executor() supports incus-lxc."""
         instance = executor(
-            self.debusine_api, "incus-lxc", 7, "tarball:bookworm:amd64"
+            self.debusine_api,
+            "incus-lxc",
+            7,
+            "tarball:codename=bookworm:architecture=amd64",
         )
         self.assertIsInstance(instance, self.executor_cls)
 
@@ -704,7 +707,10 @@ class IncusVMExecutorTests(IncusExecutorCommon, TestCase):
     def test_executor_instantiates_incus_vm(self):
         """Test that executor() supports incus-vm."""
         instance = executor(
-            self.debusine_api, "incus-vm", 7, "image:bookworm:amd64"
+            self.debusine_api,
+            "incus-vm",
+            7,
+            "image:codename=bookworm:architecture=amd64",
         )
         self.assertIsInstance(instance, self.executor_cls)
 

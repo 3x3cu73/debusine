@@ -201,9 +201,12 @@ class CollectionManagerInterface(ABC):
         """
         Return one CollectionItem.
 
-        For example, a caller could do:
-          collection_manager.lookup("tarball:bookworm:amd64:apt")
-          collection_manager.lookup("image:trixie:amd64")
+        For example, a caller could do::
+
+          collection_manager.lookup(
+              "tarball:codename=bookworm:architecture=amd64:variant=apt"
+          )
+          collection_manager.lookup("image:codename=trixie:architecture=amd64")
 
         :param query: `name:NAME` to find an active item with the given
           name.  Specific collection implementations may define other valid

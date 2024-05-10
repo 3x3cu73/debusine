@@ -1125,7 +1125,9 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             return {
                 "build_components": ["any", "all"],
                 "host_architecture": "amd64",
-                "environment": "debian/tarball:bookworm:amd64",
+                "environment": (
+                    "debian/tarball:codename=bookworm:architecture=amd64"
+                ),
                 "input": {
                     "source_artifact": 5,
                 },
@@ -1781,7 +1783,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         wr.mark_completed(WorkRequest.Results.SUCCESS)
 
         self.assertIsNotNone(
-            c.manager.lookup("tarball:bookworm:amd64:buildd").artifact, tarball
+            c.manager.lookup(
+                "tarball:codename=bookworm:architecture=amd64:variant=buildd"
+            ).artifact,
+            tarball,
         )
 
     def test_event_reactions_update_collection_constraint_violation(self):

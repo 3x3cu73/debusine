@@ -9,6 +9,7 @@
 
 """The collection manager for debian:environments collections."""
 
+import re
 from typing import Any
 
 from django.db import IntegrityError
@@ -126,32 +127,32 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         """
         Return one CollectionItem based on the query.
 
-        :param query: Examples "tarball:CODENAME:ARCH",
-          "tarball:CODENAME:ARCH:VARIANT". If more than one possible
-          CollectionItem matches the query: return the most recently added
-          one.
+        :param query: Examples "tarball:codename=CODENAME:architecture=ARCH",
+          "tarball:codename=CODENAME:architecture=ARCH:variant=VARIANT". If
+          more than one possible CollectionItem matches the query: return
+          the most recently added one.
         """
-        if query.count(":") not in (2, 3):
-            raise LookupError(f'Unexpected number of : in "{query}"')
-
-        format_, codename, arch, *variant_or_empty_list = query.split(":")
-        variant = variant_or_empty_list[0] if variant_or_empty_list else None
-
-        if format_ == "tarball":
+        if m := re.match(r"^tarball:(.+)$", query):
             category = "debian:system-tarball"
-        elif format_ == "image":
+            filters_string = m.group(1)
+        elif m := re.match(r"^image:(.+)$", query):
             category = "debian:system-image"
+            filters_string = m.group(1)
         else:
-            raise LookupError(f'Unexpected format: "{format_}" in "{query}"')
+            raise LookupError(f'Unexpected lookup format: "{query}"')
 
+        filters = dict(item.split("=", 1) for item in filters_string.split(":"))
         query_filter = (
             Q(parent_collection=self.collection)
             & Q(category=category)
-            & Q(data__codename=codename)
-            & Q(data__architecture=arch)
-            & Q(data__variant=variant)
             & Q(child_type=CollectionItem.Types.ARTIFACT)
         )
+        if "codename" in filters:
+            query_filter &= Q(data__codename=filters["codename"])
+        if "architecture" in filters:
+            query_filter &= Q(data__architecture=filters["architecture"])
+        if "variant" in filters:
+            query_filter &= Q(data__variant=filters["variant"] or None)
 
         try:
             return CollectionItem.active_objects.filter(query_filter).latest(

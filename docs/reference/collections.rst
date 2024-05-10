@@ -221,16 +221,16 @@ subject to change.
 
 * Lookup names:
 
-  * ``tarball:CODENAME:ARCHITECTURE``: the current system tarball for codename
-    ``CODENAME`` and architecture ``ARCHITECTURE``
-  * ``tarball:CODENAME:ARCHITECTURE:VARIANT``: the current system tarball for
-    codename ``CODENAME``, architecture ``ARCHITECTURE``, and variant
-    ``VARIANT``
-  * ``image:CODENAME:ARCHITECTURE``: the current system image for codename
-    ``CODENAME`` and architecture ``ARCHITECTURE``
-  * ``image:CODENAME:ARCHITECTURE:VARIANT``: the current system image for
-    codename ``CODENAME``, architecture ``ARCHITECTURE``, and variant
-    ``VARIANT``
+  * Names beginning with ``tarball:`` and ``image:`` look up current system
+    tarballs or system images respectively; if more than one matching item
+    is found then the most recently-added one is returned.  The remainder of
+    the name is a colon-separated list of filters on per-item data, as
+    follows:
+
+    * ``codename=CODENAME``
+    * ``architecture=ARCHITECTURE``
+    * ``variant=VARIANT`` (``variant=`` without an argument matches items
+      with no variant)
 
 * Constraints:
 

@@ -44,7 +44,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                 environment_artifact, user=self.get_test_user()
             )
             environment_lookup = (
-                "{vendor}/tarball:{codename}:{architecture}".format(
+                "{vendor}/tarball:"
+                "codename={codename}:architecture={architecture}".format(
                     **environment_artifact.data
                 )
             )

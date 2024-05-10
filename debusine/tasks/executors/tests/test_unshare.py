@@ -43,7 +43,9 @@ class UnshareExecutorTests(
         self.image_artifact = self.mock_image_download(self.debusine_api)
 
         self.executor = UnshareExecutor(
-            self.debusine_api, 7, "debian/tarball:bookworm:amd64"
+            self.debusine_api,
+            7,
+            "debian/tarball:codename=bookworm:architecture=amd64",
         )
 
     def test_backend_name(self):
@@ -110,7 +112,10 @@ class UnshareExecutorTests(
     def test_executor_instantiates_unshare(self):
         """Test that executor() supports unshare."""
         instance = executor(
-            self.debusine_api, "unshare", 7, "debian/tarball:bookworm:amd64"
+            self.debusine_api,
+            "unshare",
+            7,
+            "debian/tarball:codename=bookworm:architecture=amd64",
         )
         self.assertIsInstance(instance, UnshareExecutor)
 

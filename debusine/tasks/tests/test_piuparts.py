@@ -41,7 +41,7 @@ class PiupartsTaskTests(
     SAMPLE_TASK_DATA = {
         "input": {"binary_artifacts": [421]},
         "host_architecture": "amd64",
-        "environment": "debian/tarball:bookworm:amd64",
+        "environment": "debian/tarball:codename=bookworm:architecture=amd64",
         "base_tgz": 44,
     }
 
