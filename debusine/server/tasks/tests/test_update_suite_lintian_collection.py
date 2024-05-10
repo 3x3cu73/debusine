@@ -397,10 +397,11 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         )
         work_request = self.create_work_request()
         self.task.set_work_request(work_request)
+        child_task_data = {"environment": "debian/tarball:bookworm:amd64"}
 
         child_work_request = self.task.make_child_work_request(
             base_item_ids={source_package_item.id},
-            child_task_data={"environment": "debian/tarball:bookworm:amd64"},
+            child_task_data=child_task_data,
             force=False,
         )
 
@@ -414,6 +415,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 },
                 "environment": "debian/tarball:bookworm:amd64",
             },
+        )
+        # The passed-in `child_task_data` has not been mutated.
+        self.assertEqual(
+            child_task_data, {"environment": "debian/tarball:bookworm:amd64"}
         )
 
     def test_make_child_work_request_force(self) -> None:
