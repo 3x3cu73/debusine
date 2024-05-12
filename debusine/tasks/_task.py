@@ -589,6 +589,8 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
             if task_architecture is not None:
                 filters.setdefault("architecture", task_architecture)
 
+            filters.setdefault("backend", self.backend)
+
             filters_string = ":".join(
                 f"{key}={value}" for key, value in filters.items()
             )

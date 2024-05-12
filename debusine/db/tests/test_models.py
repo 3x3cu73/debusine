@@ -3502,8 +3502,20 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             data={**data, "variant": "buildd"},
         )
 
-        # Can be created: duplicated but in a different collection
+        # Can be created because it's different backend
         artifact_4, _ = self.create_artifact(category=category)
+        CollectionItem.objects.create(
+            name="bookworm-amd64-4",
+            category=category,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            artifact=artifact_4,
+            created_by_user=self.user,
+            data={**data, "backend": "unshare"},
+        )
+
+        # Can be created: duplicated but in a different collection
+        artifact_5, _ = self.create_artifact(category=category)
         CollectionItem.objects.create(
             name="bookworm-amd64-5",
             category=category,
@@ -3513,22 +3525,22 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 workspace=self.workspace,
             ),
             child_type=CollectionItem.Types.ARTIFACT,
-            artifact=artifact_4,
+            artifact=artifact_5,
             created_by_user=self.user,
             data={**data, "variant": "buildd"},
         )
 
         # Cannot be created because already one active artifact
         # with the same data in the same collection (from artifact_3).
-        artifact_5, _ = self.create_artifact(category=category)
+        artifact_6, _ = self.create_artifact(category=category)
         msg = "db_collectionitem_unique_debian_environment"
         with self.assertRaisesRegex(IntegrityError, msg):
             CollectionItem.objects.create(
-                name="bookworm-amd64-5",
+                name="bookworm-amd64-6",
                 category=category,
                 parent_collection=self.collection,
                 child_type=CollectionItem.Types.ARTIFACT,
-                artifact=artifact_5,
+                artifact=artifact_6,
                 created_by_user=self.user,
                 data={**data, "variant": "buildd"},
             )

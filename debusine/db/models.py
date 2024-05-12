@@ -2138,6 +2138,7 @@ class CollectionItem(models.Model):
                     "data->>'codename'",
                     "data->>'architecture'",
                     "data->>'variant'",
+                    "data->>'backend'",
                     "parent_collection",
                 ],
                 condition=Q(

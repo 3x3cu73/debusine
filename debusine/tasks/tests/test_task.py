@@ -1624,8 +1624,8 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         # self.task.executor is the executor
         self.assertIs(self.task.executor, executor_instance_mock)
 
-    def test_prepare_executor_with_architecture(self):
-        """BaseTask._prepare_executor() fills in the architecture."""
+    def test_prepare_executor_with_architecture_and_backend(self):
+        """BaseTask._prepare_executor() fills in architecture/backend."""
         task = TestBaseTaskWithExecutorAndArchitecture(
             {"host_architecture": "amd64"}
         )
@@ -1641,7 +1641,8 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             task.debusine,
             task.data.backend,
             task.work_request_id,
-            "debian/tarball:codename=bookworm:architecture=amd64",
+            "debian/tarball:"
+            "codename=bookworm:architecture=amd64:backend=unshare",
         )
 
         # Executor's download_image() is called
@@ -1665,7 +1666,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             task.debusine,
             task.data.backend,
             task.work_request_id,
-            "debian/tarball:codename=bookworm",
+            "debian/tarball:codename=bookworm:backend=unshare",
         )
 
         # Executor's download_image() is called

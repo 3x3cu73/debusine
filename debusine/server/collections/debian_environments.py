@@ -49,8 +49,9 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         :param artifact: artifact to add
         :param user: user adding the artifact to the collection
         :param variables: may include `codename` to set the codename of the
-          distribution version, or `variant` to indicate what kind of tarball
-          or image this is
+          distribution version, `variant` to indicate what kind of tarball
+          or image this is, or `backend` to indicate which backend this is
+          intended for
         :param replace: if True, replace an existing item with the same name
         """
         artifact_data = artifact.data
@@ -63,6 +64,10 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             variant = variables["variant"]
         else:
             variant = None
+        if variables is not None and "backend" in variables:
+            backend = variables["backend"]
+        else:
+            backend = None
         architecture = artifact_data["architecture"]
 
         if artifact.category == "debian:system-tarball":
@@ -75,11 +80,13 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             "codename": codename,
             "architecture": architecture,
             "variant": variant,
+            "backend": backend,
         }
 
         name_elements = [format_, codename, architecture]
-        if variant is not None:
-            name_elements.append(variant)
+        if variant is not None or backend is not None:
+            name_elements.append(variant or "")
+            name_elements.append(backend or "")
         name = ":".join(name_elements)
 
         if replace:
@@ -153,6 +160,8 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             query_filter &= Q(data__architecture=filters["architecture"])
         if "variant" in filters:
             query_filter &= Q(data__variant=filters["variant"] or None)
+        if "backend" in filters:
+            query_filter &= Q(data__backend=filters["backend"])
 
         try:
             return CollectionItem.active_objects.filter(query_filter).latest(
