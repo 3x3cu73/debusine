@@ -50,6 +50,13 @@ Task data key names are used in ``pydantic`` models, and must therefore be
 (although they may collide with keywords, in which case ``pydantic`` aliases
 should be used).
 
+Many tasks look up their execution environment from a
+:ref:`debian:environments collection <collection-environments>`.  These
+lookups have ``architecture`` and ``backend`` filters automatically added to
+them based on the task data's ``host_architecture`` and ``backend`` fields,
+so it is normally only necessary to specify ``codename`` and perhaps
+``variant`` (e.g. ``debian/image:codename=bookworm:variant=autopkgtest``).
+
 .. _package-build-task:
 
 Task ``PackageBuild``
@@ -62,21 +69,22 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``input`` (required): a dictionary describing the input data
 
-  * ``source_artifact`` (:ref:`lookup-string`, required): source artifact
+  * ``source_artifact`` (:ref:`lookup-single`, required): source artifact
     pointing to a source package, used to retrieve the source package to
     build.
 
-  * ``extra_binary_artifacts``: (:ref:`lookup-dict` or :ref:`lookup-list`,
-    optional). List of artifacts.  If provided these binary package
-    artifacts (``debian:binary-package`` or ``debian:binary-packages``) are
-    downloaded and made available to apt when installing build-dependencies.
+  * ``extra_binary_artifacts``: (:ref:`lookup-multiple`, optional). List of
+    artifacts.  If provided these binary package artifacts
+    (``debian:binary-package`` or ``debian:binary-packages``) are downloaded
+    and made available to apt when installing build-dependencies.
 
 * ``distribution`` (required if ``backend`` is ``schroot``): name of the target
    distribution.
-* ``environment`` (required if ``backend`` is not ``schroot``): ID of an
-  artifact of category ``debian:system-tarball`` or ``debian:system-image``,
-  depending on the backend type. ``QEMU`` and ``INCUS_VM`` require a
-  ``debian:system-image`` artifact, while the other backends require a
+* ``environment`` (:ref:`lookup-single` with default category
+  ``debian:environments``), required if ``backend`` is not ``schroot``):
+  artifact of category ``debian:system-tarball`` or ``debian:system-image``
+  artifact, depending on the backend type. ``QEMU`` and ``INCUS_VM`` require
+  a ``debian:system-image`` artifact, while the other backends require a
   ``debian:system-tarball``.
 * ``backend`` (optional, defaults to ``unshare``):
   If ``auto``, the task uses the default.
