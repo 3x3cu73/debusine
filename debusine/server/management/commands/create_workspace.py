@@ -19,7 +19,7 @@ from debusine.server.management.debusine_base_command import DebusineBaseCommand
 class Command(DebusineBaseCommand):
     """Command to create a workspace."""
 
-    help = "Create a new workspace. Output generated password on the stdout"
+    help = "Create a new workspace"
 
     def add_arguments(self, parser):
         """Add CLI arguments for the create_workspace command."""
