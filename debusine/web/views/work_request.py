@@ -10,11 +10,10 @@
 """debusine WorkRequest view."""
 
 import functools
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Optional
 
 from django.core.exceptions import ValidationError
 from django.urls import reverse
-from django.views.generic import CreateView, DetailView, ListView
 
 import yaml
 
@@ -22,29 +21,12 @@ from debusine.db.models import Artifact, WorkRequest
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
+from debusine.web.views.base import (
+    CreateViewBase,
+    DetailViewBase,
+    ListViewBase,
+)
 from debusine.web.views.mixins import PaginationMixin
-
-if TYPE_CHECKING:
-    CreateViewBase = CreateView
-    DetailViewBase = DetailView
-    ListViewBase = ListView
-else:
-    # Django's generic views don't support generic types at run-time yet.
-    class _CreateViewBase:
-        def __class_getitem__(*args):
-            return CreateView
-
-    class _DetailViewBase:
-        def __class_getitem__(*args):
-            return DetailView
-
-    class _ListViewBase:
-        def __class_getitem__(*args):
-            return ListView
-
-    CreateViewBase = _CreateViewBase
-    DetailViewBase = _DetailViewBase
-    ListViewBase = _ListViewBase
 
 
 class WorkRequestDumper(yaml.SafeDumper):

@@ -14,7 +14,7 @@ import io
 import mmap
 from collections.abc import Iterable
 from pathlib import Path, PurePath
-from typing import Any, TYPE_CHECKING
+from typing import Any
 
 from django.contrib.auth import views as auth_views
 from django.db.models.functions import Lower
@@ -24,13 +24,7 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse, reverse_lazy
 from django.utils.http import http_date
-from django.views.generic import (
-    CreateView,
-    DeleteView,
-    ListView,
-    TemplateView,
-    UpdateView,
-)
+from django.views.generic import TemplateView
 
 from rest_framework import status
 
@@ -56,35 +50,13 @@ from debusine.server.views import (
 from debusine.tasks.models import TaskTypes
 from debusine.utils import parse_range_header
 from debusine.web.forms import ArtifactForm, TokenForm
+from debusine.web.views.base import (
+    CreateViewBase,
+    DeleteViewBase,
+    ListViewBase,
+    UpdateViewBase,
+)
 from debusine.web.views.mixins import PaginationMixin
-
-if TYPE_CHECKING:
-    CreateViewBase = CreateView
-    DeleteViewBase = DeleteView
-    ListViewBase = ListView
-    UpdateViewBase = UpdateView
-else:
-    # Django's generic views don't support generic types at run-time yet.
-    class _CreateViewBase:
-        def __class_getitem__(*args):
-            return CreateView
-
-    class _DeleteViewBase:
-        def __class_getitem__(*args):
-            return DeleteView
-
-    class _ListViewBase:
-        def __class_getitem__(*args):
-            return ListView
-
-    class _UpdateViewBase:
-        def __class_getitem__(*args):
-            return UpdateView
-
-    CreateViewBase = _CreateViewBase
-    DeleteViewBase = _DeleteViewBase
-    ListViewBase = _ListViewBase
-    UpdateViewBase = _UpdateViewBase
 
 
 class HomepageView(TemplateView):
