@@ -11,9 +11,16 @@
 
 from django.core.management import CommandError
 from django.db import transaction
+from django.db.models import Q
 
-
-from debusine.db.models import Collection, Workspace
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    Collection,
+    CollectionItem,
+    FileInArtifact,
+    Workspace,
+)
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -65,7 +72,18 @@ class Command(DebusineBaseCommand):
             return
 
         with transaction.atomic():
+            CollectionItem.objects.filter(
+                parent_collection__workspace=workspace
+            ).delete()
             Collection.objects.filter(workspace=workspace).delete()
+            FileInArtifact.objects.filter(
+                artifact__workspace=workspace
+            ).delete()
+            ArtifactRelation.objects.filter(
+                Q(artifact__workspace=workspace)
+                | Q(target__workspace=workspace)
+            ).delete()
+            Artifact.objects.filter(workspace=workspace).delete()
             workspace.delete()
 
         raise SystemExit(0)

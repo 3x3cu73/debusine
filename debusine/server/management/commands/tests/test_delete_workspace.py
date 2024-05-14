@@ -14,7 +14,7 @@ import io
 from django.core.management import CommandError
 from django.test import TestCase
 
-from debusine.db.models import Workspace
+from debusine.db.models import ArtifactRelation, Workspace
 from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
 
@@ -25,7 +25,57 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
     def create_test_workspace(self):
         """Create a test workspace."""
         workspace = Workspace.objects.create_with_name(name="Test")
-        # TODO: add all possible kind of elements to the workspace, to make
+        collection = self.create_collection(
+            "test", "debusine:workflow-internal", workspace=workspace
+        )
+        artifact_hello, _ = self.create_artifact(
+            category="debian:source-package",
+            data={
+                "name": "hello",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+            paths=[
+                "hello_1.0-1.dsc",
+                "hello_1.0-1.debian.tar.xz",
+                "hello_1.0.orig.tar.xz",
+            ],
+            workspace=workspace,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        artifact_hello_traditional, _ = self.create_artifact(
+            category="debian:source-package",
+            data={
+                "name": "hello-traditional",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+            paths=[
+                "hello-traditional.0-1.dsc",
+                "hello-traditional.0-1.debian.tar.xz",
+                "hello-traditional.0.orig.tar.xz",
+            ],
+            workspace=workspace,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        self.create_artifact_relation(
+            artifact_hello_traditional,
+            artifact_hello,
+            ArtifactRelation.Relations.RELATES_TO,
+        )
+        collection.manager.add_artifact(
+            artifact_hello, user=self.get_test_user(), name="hello"
+        )
+        collection.manager.add_artifact(
+            artifact_hello_traditional,
+            user=self.get_test_user(),
+            name="hello-traditional",
+        )
+        # TODO: add more kinds of elements to the workspace, to make
         # sure deletion catches them
         return workspace
 
