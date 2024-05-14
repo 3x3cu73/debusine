@@ -134,26 +134,26 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         """
         Return one CollectionItem based on the query.
 
-        :param query: Examples "tarball:codename=CODENAME:architecture=ARCH",
-          "tarball:codename=CODENAME:architecture=ARCH:variant=VARIANT". If
-          more than one possible CollectionItem matches the query: return
-          the most recently added one.
+        :param query: Examples "match:codename=CODENAME:architecture=ARCH",
+          "match:format=tarball:architecture=ARCH:variant=VARIANT". If more
+          than one possible CollectionItem matches the query: return the
+          most recently added one.
         """
-        if m := re.match(r"^tarball:(.+)$", query):
-            category = "debian:system-tarball"
-            filters_string = m.group(1)
-        elif m := re.match(r"^image:(.+)$", query):
-            category = "debian:system-image"
+        if m := re.match(r"^match:(.+)$", query):
             filters_string = m.group(1)
         else:
             raise LookupError(f'Unexpected lookup format: "{query}"')
 
         filters = dict(item.split("=", 1) for item in filters_string.split(":"))
-        query_filter = (
-            Q(parent_collection=self.collection)
-            & Q(category=category)
-            & Q(child_type=CollectionItem.Types.ARTIFACT)
+        query_filter = Q(parent_collection=self.collection) & Q(
+            child_type=CollectionItem.Types.ARTIFACT
         )
+
+        if filters.get("format") == "tarball":
+            query_filter &= Q(category="debian:system-tarball")
+        elif filters.get("format") == "image":
+            query_filter &= Q(category="debian:system-image")
+
         if "codename" in filters:
             query_filter &= Q(data__codename=filters["codename"])
         if "architecture" in filters:

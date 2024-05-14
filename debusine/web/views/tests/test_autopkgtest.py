@@ -45,7 +45,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                 user=self.get_test_user(),
                 variables={"backend": "unshare"},
             )
-            environment_lookup = "{vendor}/tarball:codename={codename}".format(
+            environment_lookup = "{vendor}/match:codename={codename}".format(
                 **environment_artifact.data
             )
         else:

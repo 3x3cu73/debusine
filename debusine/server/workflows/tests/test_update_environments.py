@@ -295,7 +295,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
 
         self.assertEqual(
             collection.manager.lookup(
-                "tarball:codename=bookworm:architecture=amd64"
+                "match:format=tarball:codename=bookworm:architecture=amd64"
             ).artifact,
             tarball,
         )

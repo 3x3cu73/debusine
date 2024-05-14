@@ -289,7 +289,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
     def test_lookup_return_none(self):
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(
-            self.manager.lookup("tarball:codename=bookworm:architecture=amd64")
+            self.manager.lookup("match:codename=bookworm:architecture=amd64")
         )
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
@@ -325,7 +325,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         artifact_5, _ = self.create_artifact(
             category="debian:system-image",
-            data={"codename": "bullseye", "architecture": "amd64"},
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_5 = self.manager.add_artifact(artifact_5, user=self.user)
 
@@ -335,16 +335,16 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         # artifact as being removed.)
         artifact_6, _ = self.create_artifact(
             category="debian:system-image",
-            data={"codename": "bullseye", "architecture": "amd64"},
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
         CollectionItem.objects.create(
             parent_collection=self.collection,
-            name="image:bullseye:amd64",
+            name="image:bookworm:amd64",
             artifact=artifact_6,
             child_type=CollectionItem.Types.ARTIFACT,
             category=artifact_6.category,
             data={
-                "codename": "bullseye",
+                "codename": "bookworm",
                 "architecture": "amd64",
                 "variant": None,
                 "backend": None,
@@ -366,42 +366,54 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             data={"codename": "bookworm", "arch": "amd64"},
         )
 
+        # item_[1235] all match, but item_5 was created last.
+        self.assertEqual(self.manager.lookup("match:codename=bookworm"), item_5)
+
         # item_[123] all match, but item_3 was created last.
         self.assertEqual(
-            self.manager.lookup("tarball:codename=bookworm"), item_3
+            self.manager.lookup("match:format=tarball:codename=bookworm"),
+            item_3,
         )
 
         # item_[124] all match, but item_4 was created last.
         self.assertEqual(
-            self.manager.lookup("tarball:architecture=amd64"), item_4
+            self.manager.lookup("match:format=tarball:architecture=amd64"),
+            item_4,
         )
 
         # item_1 and item_2 both match, but item_2 was created later.
         self.assertEqual(
-            self.manager.lookup("tarball:codename=bookworm:architecture=amd64"),
+            self.manager.lookup(
+                "match:format=tarball:codename=bookworm:architecture=amd64"
+            ),
             item_2,
         )
 
         self.assertEqual(
             self.manager.lookup(
-                "tarball:codename=bookworm:architecture=amd64:variant="
+                "match:format=tarball:codename=bookworm:architecture=amd64:"
+                "variant="
             ),
             item_1,
         )
         self.assertEqual(
             self.manager.lookup(
-                "tarball:codename=bookworm:architecture=amd64:variant=buildd"
+                "match:format=tarball:codename=bookworm:architecture=amd64:"
+                "variant=buildd"
             ),
             item_2,
         )
         self.assertEqual(
             self.manager.lookup(
-                "tarball:codename=bookworm:architecture=amd64:backend=unshare"
+                "match:format=tarball:codename=bookworm:architecture=amd64:"
+                "backend=unshare"
             ),
             item_2,
         )
         self.assertEqual(
-            self.manager.lookup("image:codename=bullseye:architecture=amd64"),
+            self.manager.lookup(
+                "match:format=image:codename=bookworm:architecture=amd64"
+            ),
             item_5,
         )
 
@@ -413,5 +425,5 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             item_2,
         )
         self.assertEqual(
-            self.manager.lookup("name:image:bullseye:amd64"), item_5
+            self.manager.lookup("name:image:bookworm:amd64"), item_5
         )

@@ -10,10 +10,11 @@
 """Interface for executor backends."""
 import os
 from abc import ABC, abstractmethod
+from enum import StrEnum
 from pathlib import Path, PurePath
 from stat import S_IMODE
 from subprocess import CalledProcessError, CompletedProcess, PIPE
-from typing import Any, AnyStr, Literal, overload
+from typing import Any, AnyStr, ClassVar, Literal, overload
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
@@ -38,6 +39,13 @@ class ImageImportError(Exception):
     """Raised if an Executor fails to import an environment image."""
 
 
+class ExecutorImageCategory(StrEnum):
+    """Artifact categories that executors may expect for images."""
+
+    TARBALL = "debian:system-tarball"
+    IMAGE = "debian:system-image"
+
+
 class ExecutorInterface(ABC):
     """
     Interface for managing an executor.
@@ -47,6 +55,7 @@ class ExecutorInterface(ABC):
 
     system_image: ArtifactResponse
     backend_name: str
+    image_category: ClassVar[ExecutorImageCategory]
 
     def __init_subclass__(cls, /, backend_name, **kwargs):
         """Register the backend in _backends."""
@@ -480,29 +489,21 @@ class InstanceInterface(ABC):
             return self._get_uid(username)
 
 
-def executor(
-    debusine_api: Debusine,
+def executor_class(
     backend: str,
-    work_request_id: int,
-    environment: CollectionItemLookupSingle,
-) -> ExecutorInterface:
+) -> type[ExecutorInterface]:
     """
-    Instantiate the Executor instance.
+    Get the Executor class for a backend name.
 
-    :param debusine_api: Debusine API used by ExecutorInterface
-      (e.g. to download the environment)
     :param backend: The name of the executor backend.
-    :param work_request_id: The ID of the current work request.
-    :param environment: A :ref:`lookup-single` identifying the execution
-      environment.
-    :return: An instantiated ExecutorInterface.
+    :return: An ExecutorInterface class.
     """
     if backend not in _backends:
         raise NotImplementedError(
             f"Support for backend {backend} is not yet implemented."
         )
 
-    return _backends[backend](debusine_api, work_request_id, environment)
+    return _backends[backend]
 
 
 def analyze_worker_all_executors() -> dict[str, Any]:

@@ -507,7 +507,7 @@ class SbuildTaskTests(
         self.configure_task(
             override={
                 "backend": "unshare",
-                "environment": "debian/tarball:codename=bookworm",
+                "environment": "debian/match:codename=bookworm",
             },
             remove=["distribution"],
         )

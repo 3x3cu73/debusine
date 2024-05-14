@@ -107,7 +107,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         expanded_arch = "amd64" if architecture == "all" else architecture
 
         lookup = (
-            f"{vendor}/{envtype}:"
+            f"{vendor}/match:format={envtype}:"
             f"codename={codename}:architecture={expanded_arch}"
         )
         if self.data.environment_variant:

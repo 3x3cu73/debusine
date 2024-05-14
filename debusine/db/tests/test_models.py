@@ -1126,7 +1126,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
                 "build_components": ["any", "all"],
                 "host_architecture": "amd64",
                 "environment": (
-                    "debian/tarball:codename=bookworm:architecture=amd64"
+                    "debian/match:codename=bookworm:architecture=amd64"
                 ),
                 "input": {
                     "source_artifact": 5,
@@ -1784,7 +1784,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
 
         self.assertIsNotNone(
             c.manager.lookup(
-                "tarball:codename=bookworm:architecture=amd64:variant=buildd"
+                "match:format=tarball:codename=bookworm:architecture=amd64:"
+                "variant=buildd"
             ).artifact,
             tarball,
         )

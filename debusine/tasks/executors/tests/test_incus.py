@@ -27,7 +27,7 @@ from debusine.tasks.executors.base import (
     ExecutorInterface,
     ImageImportError,
     InstanceNotRunning,
-    executor,
+    executor_class,
 )
 from debusine.tasks.executors.incus import (
     IncusImageCache,
@@ -535,11 +535,8 @@ class IncusExecutorCommon(TestHelpersMixin, ExternalTaskHelperMixin[Noop]):
         self.executor = self.executor_cls(
             self.debusine_api,
             7,
-            (
-                "image:codename=bookworm:architecture=amd64"
-                if self.uses_images
-                else "tarball:codename=bookworm:architecture=amd64"
-            ),
+            f"match:format={'image' if self.uses_images else 'tarball'}:"
+            f"codename=bookworm:architecture=amd64",
         )
 
     def test_available(self):
@@ -654,15 +651,10 @@ class IncusLXCExecutorTests(IncusExecutorCommon, TestCase):
         """Test that the backend_name attribute was set."""
         self.assertEqual(self.executor_cls.backend_name, "incus-lxc")
 
-    def test_executor_instantiates_incus_lxc(self):
-        """Test that executor() supports incus-lxc."""
-        instance = executor(
-            self.debusine_api,
-            "incus-lxc",
-            7,
-            "tarball:codename=bookworm:architecture=amd64",
-        )
-        self.assertIsInstance(instance, self.executor_cls)
+    def test_executor_class_finds_incus_lxc(self):
+        """Test that executor_class() supports incus-lxc."""
+        instance = executor_class("incus-lxc")
+        self.assertEqual(instance, self.executor_cls)
 
     def test_available_no_driver(self):
         """Test available() returns False if the lxc driver isn't there."""
@@ -704,15 +696,10 @@ class IncusVMExecutorTests(IncusExecutorCommon, TestCase):
         """Test that the backend_name attribute was set."""
         self.assertEqual(self.executor_cls.backend_name, "incus-vm")
 
-    def test_executor_instantiates_incus_vm(self):
-        """Test that executor() supports incus-vm."""
-        instance = executor(
-            self.debusine_api,
-            "incus-vm",
-            7,
-            "image:codename=bookworm:architecture=amd64",
-        )
-        self.assertIsInstance(instance, self.executor_cls)
+    def test_executor_class_finds_incus_vm(self):
+        """Test that executor_class() supports incus-vm."""
+        instance = executor_class("incus-vm")
+        self.assertEqual(instance, self.executor_cls)
 
     def test_available_no_driver(self):
         """Test available() returns False if the qemu driver isn't there."""

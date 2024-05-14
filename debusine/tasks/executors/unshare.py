@@ -20,6 +20,7 @@ from debusine import utils
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
+    ExecutorImageCategory,
     ExecutorInterface,
     ImageNotDownloadedError,
     InstanceInterface,
@@ -36,6 +37,8 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
     _image_cache: ImageCache
     _local_path: Path | None = None
 
+    image_category = ExecutorImageCategory.TARBALL
+
     def __init__(
         self,
         debusine_api: Debusine,
@@ -50,7 +53,7 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
         :param system_image_id: An artifact id pointing to the system tarball.
         """
         self._image_cache = ImageCache(
-            debusine_api, work_request_id, "debian:system-tarball"
+            debusine_api, work_request_id, self.image_category
         )
         self._extracted: Path | None = None
         self.system_image = self._image_cache.image_artifact(system_image)

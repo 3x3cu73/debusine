@@ -53,9 +53,10 @@ from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, CollectionItemType
 from debusine.tasks.executors import (
+    ExecutorImageCategory,
     ExecutorInterface,
     InstanceInterface,
-    executor,
+    executor_class,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -580,21 +581,30 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
             # if required.
             segments = environment.split("/")
             assert len(segments) == 2
-            format_, filters_string = segments[1].split(":", 1)
             filters = dict(
-                item.split("=", 1) for item in filters_string.split(":")
+                item.split("=", 1) for item in segments[1].split(":")[1:]
             )
 
             task_architecture = getattr(self.data, "host_architecture", None)
             if task_architecture is not None:
                 filters.setdefault("architecture", task_architecture)
 
+            image_category = executor_class(self.backend).image_category
+            match image_category:
+                case ExecutorImageCategory.TARBALL:
+                    filters.setdefault("format", "tarball")
+                case ExecutorImageCategory.IMAGE:
+                    filters.setdefault("format", "image")
+                case _ as unreachable:
+                    raise AssertionError(
+                        f"Unexpected image category: {unreachable}"
+                    )
             filters.setdefault("backend", self.backend)
 
             filters_string = ":".join(
                 f"{key}={value}" for key, value in filters.items()
             )
-            environment = f"{segments[0]}/{format_}:{filters_string}"
+            environment = f"{segments[0]}/match:{filters_string}"
 
         return environment
 
@@ -606,9 +616,8 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
           appropriate environment lookup
         * Download the image
         """
-        self.executor = executor(
+        self.executor = executor_class(self.backend)(
             self.debusine,
-            self.backend,
             self.work_request_id,
             self.get_environment_lookup(),
         )

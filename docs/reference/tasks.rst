@@ -52,10 +52,11 @@ should be used).
 
 Many tasks look up their execution environment from a
 :ref:`debian:environments collection <collection-environments>`.  These
-lookups have ``architecture`` and ``backend`` filters automatically added to
-them based on the task data's ``host_architecture`` and ``backend`` fields,
-so it is normally only necessary to specify ``codename`` and perhaps
-``variant`` (e.g. ``debian/image:codename=bookworm:variant=autopkgtest``).
+lookups have ``architecture``, ``format``, and ``backend`` filters
+automatically added to them based on the task data's ``host_architecture``
+and ``backend`` fields, so it is normally only necessary to specify
+``codename`` and perhaps ``variant`` (e.g.
+``debian/match:codename=bookworm:variant=autopkgtest``).
 
 .. _package-build-task:
 

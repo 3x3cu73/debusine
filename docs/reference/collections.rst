@@ -225,12 +225,13 @@ subject to change.
 
 * Lookup names:
 
-  * Names beginning with ``tarball:`` and ``image:`` look up current system
-    tarballs or system images respectively; if more than one matching item
-    is found then the most recently-added one is returned.  The remainder of
-    the name is a colon-separated list of filters on per-item data, as
-    follows:
+  * Names beginning with ``match:`` look up current artifacts based on
+    various properties; if more than one matching item is found then the
+    most recently-added one is returned.  The remainder of the name is a
+    colon-separated list of filters on per-item data, as follows:
 
+    * ``format=tarball``: return only ``debian:system-tarball`` artifacts
+    * ``format=image``: return only ``debian:system-image`` artifacts
     * ``codename=CODENAME``
     * ``architecture=ARCHITECTURE``
     * ``variant=VARIANT`` (``variant=`` without an argument matches items

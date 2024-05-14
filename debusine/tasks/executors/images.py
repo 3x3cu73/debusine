@@ -18,7 +18,7 @@ from fasteners import InterProcessLock  # type: ignore
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, CollectionItemType
-from debusine.tasks.executors.base import _backends
+from debusine.tasks.executors.base import ExecutorImageCategory, _backends
 from debusine.tasks.models import (
     CollectionItemLookupSingle,
     ImageCacheUsageLog,
@@ -39,11 +39,14 @@ class ImageCache:
     """
 
     image_cache_path: Path = Path.home() / "system-images"
-    image_category: str
+    image_category: ExecutorImageCategory
     backend: str | None = None
 
     def __init__(
-        self, debusine_api: Debusine, work_request_id: int, image_category: str
+        self,
+        debusine_api: Debusine,
+        work_request_id: int,
+        image_category: ExecutorImageCategory,
     ):
         """
         Instantiate an ImageCache.
@@ -80,7 +83,7 @@ class ImageCache:
             default_category="debian:environments",
         ).artifact
         r = self.debusine_api.artifact_get(artifact_id)
-        if r.category != self.image_category:
+        if r.category != self.image_category.value:
             raise ValueError(
                 f"Unexpected artifact type {r.category}; expected "
                 f"{self.image_category}"

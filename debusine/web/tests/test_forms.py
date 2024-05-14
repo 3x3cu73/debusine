@@ -351,7 +351,7 @@ class WorkRequestFormTests(TestCase):
                 "source_artifact": 1,
             },
             "host_architecture": "amd64",
-            "environment": "debian/tarball:codename=bookworm",
+            "environment": "debian/match:codename=bookworm",
             "build_components": ["all"],
         }
         form = WorkRequestForm(
