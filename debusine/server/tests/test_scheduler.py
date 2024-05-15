@@ -19,7 +19,13 @@ from channels.db import database_sync_to_async
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from debusine.db.models import Token, WorkRequest, Worker, default_workspace
+from debusine.db.models import (
+    Token,
+    WorkRequest,
+    Worker,
+    WorkflowTemplate,
+    default_workspace,
+)
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.scheduler import (
     _work_request_changed,
@@ -117,15 +123,6 @@ class SchedulerTests(HelperMixin, TestCase):
         self.create_worker(enabled=True)
         user = TestHelpersMixin.get_test_user()
         WorkRequest.objects.all().delete()
-
-        WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            status=WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="noop",
-            task_data={},
-        )
 
         WorkRequest.objects.create(
             workspace=default_workspace(),
@@ -297,6 +294,91 @@ class SchedulerTests(HelperMixin, TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.ERROR)
+
+    def test_workflows(self) -> None:
+        """schedule() populates workflows and leaves them running."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=user
+        )
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate"
+        ) as mock_noop_populate:
+            self.assertEqual(schedule(), [workflow])
+
+        mock_noop_populate.assert_called_once_with()
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(workflow.result, WorkRequest.Results.NONE)
+
+    def test_workflows_bad_task_data(self) -> None:
+        """Workflows with bad task data are skipped."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        # Bad task data would normally be caught by create_workflow.  Force
+        # it to happen here by changing the task data after initial
+        # creation.  (A more realistic case might be one where the
+        # definition of a workflow changes but existing data isn't
+        # migrated.)
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=user
+        )
+        workflow.task_data = {"nonsense": ""}
+        workflow.save()
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate"
+        ) as mock_noop_populate, self.assertLogs(
+            "debusine.server.scheduler", level=logging.WARNING
+        ) as log:
+            self.assertEqual(schedule(), [])
+
+        mock_noop_populate.assert_not_called()
+        self.assertIn(
+            f"Workflow orchestrator failed to configure for WorkRequest "
+            f"{workflow.id}; aborting it. Error: 1 validation error",
+            "\n".join(log.output),
+        )
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(workflow.result, WorkRequest.Results.ERROR)
+
+    def test_workflow_fails(self) -> None:
+        """schedule() logs workflows that fail."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=user
+        )
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate",
+            side_effect=ValueError("Boom"),
+        ) as mock_noop_populate, self.assertLogs(
+            "debusine.server.scheduler", level=logging.WARNING
+        ) as log:
+            self.assertEqual(schedule(), [])
+
+        mock_noop_populate.assert_called_once_with()
+        self.assertIn(
+            f"Workflow orchestrator failed for WorkRequest {workflow.id}. "
+            f"Error: Boom",
+            "\n".join(log.output),
+        )
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(workflow.result, WorkRequest.Results.ERROR)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_worker_connected_without_a_work_request(self):

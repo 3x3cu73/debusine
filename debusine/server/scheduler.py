@@ -17,6 +17,7 @@ from celery import shared_task
 import django.db
 from django.conf import settings
 from django.db import connection, transaction
+from django.db.models import Q
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
@@ -130,6 +131,32 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     return None
 
 
+def populate_workflow(workflow: WorkRequest) -> bool:
+    """Populate a workflow with initial work requests."""
+    try:
+        orchestrator = Workflow.from_name(workflow.task_name)(workflow)
+    except TaskConfigError as exc:
+        logger.warning(  # noqa: G200
+            "Workflow orchestrator failed to configure for WorkRequest %s; "
+            "aborting it. Error: %s",
+            workflow.id,
+            exc,
+        )
+        return False
+
+    try:
+        orchestrator.populate()
+    except Exception as exc:
+        logger.warning(  # noqa: G200
+            "Workflow orchestrator failed for WorkRequest %s. Error: %s",
+            workflow.id,
+            exc,
+        )
+        return False
+
+    return True
+
+
 def run_workflow_callback(work_request: WorkRequest) -> bool:
     """Run a workflow callback."""
     workflow: WorkRequest | None = work_request
@@ -175,27 +202,43 @@ def schedule_internal() -> list[WorkRequest]:
     scheduler.
     """
     qs = WorkRequest.objects.pending().filter(
-        task_type=TaskTypes.INTERNAL,
-        task_name__in={"synchronization_point", "workflow"},
+        Q(
+            task_type=TaskTypes.INTERNAL,
+            task_name__in={"synchronization_point", "workflow"},
+        )
+        | Q(task_type=TaskTypes.WORKFLOW),
     )
 
     result: list[WorkRequest] = []
     for work_request in qs:
-        match work_request.task_name:
-            case "synchronization_point":
+        match (work_request.task_type, work_request.task_name):
+            case (TaskTypes.INTERNAL, "synchronization_point"):
                 # Synchronization points do nothing; when pending, they are
                 # immediately marked as completed, thus unblocking work
                 # requests that depend on them.
                 work_request.mark_completed(WorkRequest.Results.SUCCESS)
                 result.append(work_request)
 
-            case "workflow":
+            case (TaskTypes.INTERNAL, "workflow"):
                 # Workflow callbacks are handled by the corresponding
                 # workflow orchestrator.  For now we just run this inline;
                 # if this becomes a performance problem then we can delegate
                 # it to a Celery task instead.
                 if run_workflow_callback(work_request):
                     work_request.mark_completed(WorkRequest.Results.SUCCESS)
+                    result.append(work_request)
+                else:
+                    work_request.mark_completed(WorkRequest.Results.ERROR)
+
+            case (TaskTypes.WORKFLOW, _):
+                # Workflows are populated by the corresponding workflow
+                # orchestrator.  For now we just run this inline; if this
+                # becomes a performance problem then we can delegate it to a
+                # Celery task instead.
+                work_request.mark_running()
+                if populate_workflow(work_request):
+                    # The workflow is left running until all its children
+                    # have finished.
                     result.append(work_request)
                 else:
                     work_request.mark_completed(WorkRequest.Results.ERROR)

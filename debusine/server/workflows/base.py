@@ -86,8 +86,8 @@ class Workflow(abc.ABC, BaseInternalTask[Model]):
         """
         Create the initial WorkRequest structure.
 
-        This is called once, at workflow instantiation time, after
-        validate_input.
+        This is called once, when the workflow first becomes runnable.
+        validate_input will already have been called.
 
         This method is required to be idempotent: calling it multiple times
         with the same argument MUST result in the same WorkRequest structure as
