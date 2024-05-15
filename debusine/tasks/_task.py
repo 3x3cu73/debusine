@@ -66,6 +66,10 @@ from debusine.tasks.models import (
     CollectionItemLookupSingle,
     TaskTypes,
     WorkerType,
+    build_key_value_lookup_segment,
+    build_lookup_string_segments,
+    parse_key_value_lookup_segment,
+    parse_lookup_string_segments,
 )
 from debusine.utils import extract_generic_type_argument
 
@@ -574,16 +578,14 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
         environment = self.data.environment
         if (
             isinstance(environment, str)
-            and environment.count("/") == 1
-            and ":" in environment.split("/")[1]
+            and len(segments := parse_lookup_string_segments(environment)) == 2
+            and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
+            == "match"
         ):
             # Supplement the environment lookup with the task architecture,
             # if required.
-            segments = environment.split("/")
-            assert len(segments) == 2
-            filters = dict(
-                item.split("=", 1) for item in segments[1].split(":")[1:]
-            )
+            lookup_type, filters = parsed
+            assert lookup_type == "match"
 
             task_architecture = getattr(self.data, "host_architecture", None)
             if task_architecture is not None:
@@ -601,10 +603,10 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
                     )
             filters.setdefault("backend", self.backend)
 
-            filters_string = ":".join(
-                f"{key}={value}" for key, value in filters.items()
+            environment = build_lookup_string_segments(
+                segments[0],
+                build_key_value_lookup_segment(lookup_type, filters),
             )
-            environment = f"{segments[0]}/match:{filters_string}"
 
         return environment
 

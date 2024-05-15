@@ -119,6 +119,35 @@ class BaseTaskDataModel(pydantic.BaseModel):
 CollectionItemLookupSingle: TypeAlias = int | str
 
 
+def build_lookup_string_segments(*segments: str) -> str:
+    """Build a string lookup from segments."""
+    return "/".join(segments)
+
+
+def parse_lookup_string_segments(lookup: str) -> list[str]:
+    """Parse a string lookup into segments."""
+    return lookup.split("/")
+
+
+def build_key_value_lookup_segment(
+    lookup_type: str, filters: dict[str, str]
+) -> str:
+    """Build a lookup segment consisting of a series of `key=value` filters."""
+    filters_string = ":".join(
+        f"{key}={value}" for key, value in filters.items()
+    )
+    return f"{lookup_type}:{filters_string}"
+
+
+def parse_key_value_lookup_segment(segment: str) -> tuple[str, dict[str, str]]:
+    """Parse a lookup segment consisting of a series of `key=value` filters."""
+    # TODO: This is currently only used by the debian:environments
+    # collection.  If we generalize this, then we should consider whether we
+    # need to add some kind of quoting capability.
+    lookup_type, *filters_segments = segment.split(":")
+    return lookup_type, dict(item.split("=", 1) for item in filters_segments)
+
+
 class CollectionItemLookupChildType(StrEnum):
     """Possible values for CollectionItemLookupDict.child_type."""
 
