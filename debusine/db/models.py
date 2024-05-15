@@ -1543,7 +1543,7 @@ class Artifact(models.Model):
         "User", blank=True, null=True, on_delete=models.PROTECT
     )
     created_by_work_request = models.ForeignKey(
-        WorkRequest, blank=True, null=True, on_delete=models.PROTECT
+        WorkRequest, blank=True, null=True, on_delete=models.SET_NULL
     )
 
     objects = ArtifactManager()
