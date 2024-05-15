@@ -77,9 +77,12 @@ class IntegrationTaskSimpleSystemImageBuildTests(
             "disk_image": {
                 "filename": "debian",
                 "format": "qcow2",
+                # This is considerably smaller than the default.  It's
+                # amd64-specific, but this test is only run on amd64 anyway.
+                "kernel_package": "linux-image-cloud-amd64",
                 "partitions": [
                     {
-                        "size": 2,
+                        "size": 1,
                         "filesystem": "ext4",
                     },
                 ],
