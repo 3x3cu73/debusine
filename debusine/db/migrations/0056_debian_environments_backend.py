@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('db', '0054_alter_workrequest_options'),
+        ('db', '0055_artifact_created_by_work_request_set_null'),
     ]
 
     operations = [
