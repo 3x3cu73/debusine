@@ -14,7 +14,7 @@ import io
 from django.core.management import CommandError
 from django.test import TestCase
 
-from debusine.db.models import ArtifactRelation, Workspace
+from debusine.db.models import ArtifactRelation, Workspace, default_workspace
 from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
 
@@ -145,3 +145,18 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
         self.assertQuerysetEqual(
             Workspace.objects.filter(name="Test"), [workspace]
         )
+
+    def test_delete_default_workspace(self):
+        """Default workspace does not get deleted."""
+        workspace = default_workspace()
+        with self.assertRaisesRegex(
+            CommandError,
+            fr"^Workspace {workspace.name} cannot be deleted$",
+        ) as exc:
+            call_command(
+                "delete_workspace",
+                workspace.name,
+                "--yes",
+                "--force",
+            )
+        self.assertEqual(exc.exception.returncode, 3)

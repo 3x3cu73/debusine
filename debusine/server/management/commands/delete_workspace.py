@@ -20,6 +20,7 @@ from debusine.db.models import (
     CollectionItem,
     FileInArtifact,
     Workspace,
+    default_workspace,
 )
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
@@ -57,7 +58,12 @@ class Command(DebusineBaseCommand):
                     returncode=3,
                 )
 
-        # TODO: should we allow deleting the default workspace?
+        # Prevent deletion of default workspace
+        if workspace == default_workspace():
+            raise CommandError(
+                f"Workspace {name} cannot be deleted",
+                returncode=3,
+            )
 
         deletion_confirmed = False
         if yes:
