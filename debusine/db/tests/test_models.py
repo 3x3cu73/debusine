@@ -662,7 +662,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         )
 
         with self.assertLogsContains(
-            "Cannot start a workflow",
+            "Cannot create a workflow",
             logger="debusine.db.models",
             level=logging.ERROR,
         ):

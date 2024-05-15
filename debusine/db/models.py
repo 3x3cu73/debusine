@@ -513,9 +513,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
             # Thorough input validation
             orchestrator.validate_input()
-
-            # Populate the workflow with initial work requests
-            orchestrator.populate()
         except (
             KeyError,
             ValueError,
@@ -524,7 +521,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             TaskConfigError,
         ):
             # TODO: How can we store the error so that the user can see it?
-            logger.exception("Cannot start a workflow")
+            logger.exception("Cannot create a workflow")
             work_request.status = WorkRequest.Statuses.RUNNING
             work_request.mark_completed(WorkRequest.Results.ERROR)
 
@@ -913,7 +910,10 @@ class WorkRequest(models.Model):
 
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""
-        if self.worker is None:
+        if (
+            self.task_type in {TaskTypes.WORKER, TaskTypes.SERVER}
+            and self.worker is None
+        ):
             logger.debug(
                 "Cannot mark WorkRequest %s as running: it does not have "
                 "an assigned worker",
@@ -931,22 +931,26 @@ class WorkRequest(models.Model):
             )
             return False
 
-        work_requests_running_for_worker = WorkRequest.objects.running(
-            worker=self.worker
-        )
-
-        # There is a possible race condition here.  This check (and other
-        # checks in this class) currently help to avoid development mistakes
-        # not database full integrity
-        if work_requests_running_for_worker.count() >= self.worker.concurrency:
-            logger.debug(
-                "Cannot mark WorkRequest %s as running - the assigned worker "
-                "%s is running too many other WorkRequests: %s",
-                self.pk,
-                self.worker,
-                list(work_requests_running_for_worker.order_by("id")),
+        if self.worker is not None:
+            work_requests_running_for_worker = WorkRequest.objects.running(
+                worker=self.worker
             )
-            return False
+
+            # There is a possible race condition here.  This check (and
+            # other checks in this class) currently help to avoid
+            # development mistakes not database full integrity
+            if (
+                work_requests_running_for_worker.count()
+                >= self.worker.concurrency
+            ):
+                logger.debug(
+                    "Cannot mark WorkRequest %s as running - the assigned "
+                    "worker %s is running too many other WorkRequests: %s",
+                    self.pk,
+                    self.worker,
+                    list(work_requests_running_for_worker.order_by("id")),
+                )
+                return False
 
         self.started_at = timezone.now()
         self.status = self.Statuses.RUNNING

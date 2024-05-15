@@ -15,6 +15,7 @@ from django.test import TestCase
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.collections.tests.utils import CollectionTestMixin
+from debusine.server.scheduler import schedule
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
 from debusine.tasks.models import BackendType, TaskTypes
 
@@ -128,8 +129,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
         o.validate_input()
 
-    def test_create_work_request(self):
-        """Test creating a Sbuild workflow workrequest."""
+    def test_create_work_request_schroot(self):
+        """Test creating a Sbuild workflow workrequest with schroot."""
         # Create a source package
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all amd64"}
@@ -149,6 +150,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             created_by=self.get_test_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(schedule(), [wr])
 
         children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
         self.assertEqual(len(children), 2)
@@ -186,6 +188,96 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 'build_components': ['any'],
                 'distribution': "bookworm",
                 'environment': None,
+                'host_architecture': 'amd64',
+                'input': {
+                    'extra_binary_artifacts': [],
+                    'source_artifact': source.pk,
+                },
+            },
+        )
+        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
+        self.assertEqual(
+            children[1].workflow_data_json,
+            {'display_name': "Build amd64", 'step': "build-amd64"},
+        )
+
+        # populate() idempotence
+        orchestrator = SbuildWorkflow(wr)
+        orchestrator.populate()
+        children = list(WorkRequest.objects.filter(parent=wr))
+        self.assertEqual(len(children), 2)
+
+    def test_create_work_request_unshare(self):
+        """Test creating a Sbuild workflow workrequest with unshare."""
+        environments = self.create_debian_environments_collection()
+        tarball, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "apt",
+                "with_dev": True,
+            },
+        )
+        environments.manager.add_artifact(tarball, user=self.get_test_user())
+
+        # Create a source package
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "all amd64"}
+        )
+
+        template = self.create_sbuild_template()
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            data={
+                "input": {
+                    "source_artifact": source.pk,
+                },
+                "backend": "unshare",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64"],
+            },
+            created_by=self.get_test_user(),
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(schedule(), [wr])
+
+        children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
+        self.assertEqual(len(children), 2)
+
+        self.assertEqual(children[0].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[0].task_type, TaskTypes.WORKER)
+        self.assertEqual(children[0].task_name, "sbuild")
+        self.assertEqual(
+            children[0].task_data,
+            {
+                'backend': 'unshare',
+                'build_components': ['any'],
+                'distribution': None,
+                'environment': tarball.id,
+                'host_architecture': 'all',
+                'input': {
+                    'extra_binary_artifacts': [],
+                    'source_artifact': source.pk,
+                },
+            },
+        )
+        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
+        self.assertEqual(
+            children[0].workflow_data_json,
+            {'display_name': "Build all", 'step': "build-all"},
+        )
+
+        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[1].task_type, TaskTypes.WORKER)
+        self.assertEqual(children[1].task_name, "sbuild")
+        self.assertEqual(
+            children[1].task_data,
+            {
+                'backend': 'unshare',
+                'build_components': ['any'],
+                'distribution': None,
+                'environment': tarball.id,
                 'host_architecture': 'amd64',
                 'input': {
                     'extra_binary_artifacts': [],
