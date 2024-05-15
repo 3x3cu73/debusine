@@ -1650,6 +1650,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
 
+    def test_create_child_non_workflow(self):
+        """Non-WORKFLOW work requests may not have children."""
+        with self.assertRaisesRegex(
+            ValueError, r"Only workflows may have child work requests\."
+        ):
+            self.work_request.create_child("noop")
+
     def test_event_reactions_update_collection(self):
         """Update collection on task completion."""
         wr = WorkRequest.objects.create(

@@ -103,7 +103,9 @@ Group of work requests
 
 When a workflow generates a large number of related/similar work requests,
 it might want to hide all those work requests behind a group that would
-appear a single step in the visual representation of the workflow.
+appear a single step in the visual representation of the workflow.  This is
+implemented by a ``group`` key in the ``workflow_data`` dictionary of each
+task.
 
 Database models
 ===============
@@ -153,6 +155,8 @@ The new ``workflow_data`` field is expected to support the following keys:
   It acts like a machine equivalent for "display_name", to allow the
   orchestrator to encode the plan about what it is supposed to do at this point
   in the workflow.
+* ``group`` (optional): name of the :ref:`group <workflow-group>` within
+  this workflow containing this work request.
 
 The new ``event_reactions`` field is a dictionary mapping events
 to a list of actions. Each action is described with a dictionary where the

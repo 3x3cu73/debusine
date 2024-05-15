@@ -49,6 +49,9 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: about what it is supposed to do at this point in the workflow.
     step: str = pydantic.Field(allow_mutation=False)
 
+    #: Name of the group within this workflow containing this work request.
+    group: str | None = pydantic.Field(default=None, allow_mutation=False)
+
 
 class SbuildWorkflowData(BaseWorkflowData):
     """Sbuild workflow data."""
