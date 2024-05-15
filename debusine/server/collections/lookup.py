@@ -30,6 +30,7 @@ from debusine.tasks.models import (
     CollectionItemLookupDict,
     CollectionItemLookupMultiple,
     CollectionItemLookupSingle,
+    parse_lookup_string_segments,
 )
 
 
@@ -198,7 +199,7 @@ def lookup_single(
     if not lookup:
         raise LookupError("Empty lookup")
 
-    segments = lookup.split("/")
+    segments = parse_lookup_string_segments(lookup)
 
     # Look up the first segment as a collection by name and category.
     result = _lookup_single_first(

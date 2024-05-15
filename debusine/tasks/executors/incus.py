@@ -30,7 +30,7 @@ from subprocess import (
 )
 from tarfile import TarFile, TarInfo
 from tempfile import TemporaryDirectory
-from typing import Any, AnyStr, Literal, overload
+from typing import Any, AnyStr, ClassVar, Literal, overload
 
 import yaml
 
@@ -38,6 +38,7 @@ from debusine import utils
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
+    ExecutorImageCategory,
     ExecutorInterface,
     ImageImportError,
     InstanceInterface,
@@ -393,7 +394,7 @@ class IncusExecutorMixin:
 
     system_image: ArtifactResponse
     image_cache_class: type[ImageCache]
-    image_category: str
+    image_category: ClassVar[ExecutorImageCategory]
     incus_driver: str
     _image_id: str | None = None
 
@@ -477,7 +478,7 @@ class IncusLXCExecutor(
     """Support the Incus LXC Container executor."""
 
     image_cache_class = IncusLXCImageCache
-    image_category = "debian:system-tarball"
+    image_category = ExecutorImageCategory.TARBALL
     incus_driver = "lxc"
 
     def autopkgtest_virt_args(self) -> list[str]:
@@ -492,7 +493,7 @@ class IncusVMExecutor(
     """Support the Incus VM executor."""
 
     image_cache_class = IncusVMImageCache
-    image_category = "debian:system-image"
+    image_category = ExecutorImageCategory.IMAGE
     incus_driver = "qemu"
 
     def autopkgtest_virt_args(self) -> list[str]:

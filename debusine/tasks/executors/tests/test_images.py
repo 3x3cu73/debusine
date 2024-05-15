@@ -20,7 +20,11 @@ from unittest.mock import MagicMock, create_autospec, patch
 from debusine.client.debusine import Debusine
 from debusine.client.models import CollectionItemType, LookupSingleResponse
 from debusine.tasks import Noop
-from debusine.tasks.executors.base import ExecutorInterface, _backends
+from debusine.tasks.executors.base import (
+    ExecutorImageCategory,
+    ExecutorInterface,
+    _backends,
+)
 from debusine.tasks.executors.images import (
     CACHE_SIZE,
     ImageCache,
@@ -38,7 +42,9 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.debusine_api = create_autospec(Debusine)
         self.work_request_id = 7
         self.image_cache = ImageCache(
-            self.debusine_api, self.work_request_id, "debian:system-tarball"
+            self.debusine_api,
+            self.work_request_id,
+            ExecutorImageCategory.TARBALL,
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.debusine_api.lookup_single.return_value = LookupSingleResponse(
@@ -76,12 +82,14 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
     def test_image_artifact(self):
         """Test that image_metadata fetches the Artifact."""
         self.assertEqual(
-            self.image_cache.image_artifact("tarball:bookworm:amd64"),
+            self.image_cache.image_artifact(
+                "match:format=tarball:codename=bookworm:architecture=amd64"
+            ),
             self.artifact,
         )
 
         self.debusine_api.lookup_single.assert_called_once_with(
-            "tarball:bookworm:amd64",
+            "match:format=tarball:codename=bookworm:architecture=amd64",
             self.work_request_id,
             expect_type=CollectionItemType.ARTIFACT,
             default_category="debian:environments",

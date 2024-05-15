@@ -53,9 +53,10 @@ from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, CollectionItemType
 from debusine.tasks.executors import (
+    ExecutorImageCategory,
     ExecutorInterface,
     InstanceInterface,
-    executor,
+    executor_class,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -65,6 +66,10 @@ from debusine.tasks.models import (
     CollectionItemLookupSingle,
     TaskTypes,
     WorkerType,
+    build_key_value_lookup_segment,
+    build_lookup_string_segments,
+    parse_key_value_lookup_segment,
+    parse_lookup_string_segments,
 )
 from debusine.utils import extract_generic_type_argument
 
@@ -563,19 +568,60 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
 
     DEFAULT_BACKEND = BackendType.UNSHARE
 
+    def get_environment_lookup(self) -> CollectionItemLookupSingle | None:
+        """
+        Get the environment lookup for an executor-capable task.
+
+        This automatically fills in some additional constraints from the task
+        data if needed.
+        """
+        environment = self.data.environment
+        if (
+            isinstance(environment, str)
+            and len(segments := parse_lookup_string_segments(environment)) == 2
+            and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
+            == "match"
+        ):
+            # Supplement the environment lookup with the task architecture,
+            # if required.
+            lookup_type, filters = parsed
+            assert lookup_type == "match"
+
+            task_architecture = getattr(self.data, "host_architecture", None)
+            if task_architecture is not None:
+                filters.setdefault("architecture", task_architecture)
+
+            image_category = executor_class(self.backend).image_category
+            match image_category:
+                case ExecutorImageCategory.TARBALL:
+                    filters.setdefault("format", "tarball")
+                case ExecutorImageCategory.IMAGE:
+                    filters.setdefault("format", "image")
+                case _ as unreachable:
+                    raise AssertionError(
+                        f"Unexpected image category: {unreachable}"
+                    )
+            filters.setdefault("backend", self.backend)
+
+            environment = build_lookup_string_segments(
+                segments[0],
+                build_key_value_lookup_segment(lookup_type, filters),
+            )
+
+        return environment
+
     def _prepare_executor(self):
         """
         Prepare the executor.
 
-        * Set self.executor to the new executor with self.backend and
-          self.data.environment
+        * Set self.executor to the new executor with self.backend and the
+          appropriate environment lookup
         * Download the image
         """
-        self.executor = executor(
+        self.executor = executor_class(self.backend)(
             self.debusine,
-            self.backend,
             self.work_request_id,
-            self.data.environment,
+            self.get_environment_lookup(),
         )
         self.executor.download_image()
 

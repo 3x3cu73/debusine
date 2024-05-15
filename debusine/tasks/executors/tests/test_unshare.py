@@ -21,7 +21,7 @@ from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
-    executor,
+    executor_class,
 )
 from debusine.tasks.executors.unshare import (
     InstanceNotRunning,
@@ -43,7 +43,9 @@ class UnshareExecutorTests(
         self.image_artifact = self.mock_image_download(self.debusine_api)
 
         self.executor = UnshareExecutor(
-            self.debusine_api, 7, "debian/tarball:bookworm:amd64"
+            self.debusine_api,
+            7,
+            "debian/match:format=tarball:codename=bookworm:architecture=amd64",
         )
 
     def test_backend_name(self):
@@ -107,12 +109,10 @@ class UnshareExecutorTests(
             ImageNotDownloadedError, self.executor.autopkgtest_virt_args
         )
 
-    def test_executor_instantiates_unshare(self):
-        """Test that executor() supports unshare."""
-        instance = executor(
-            self.debusine_api, "unshare", 7, "debian/tarball:bookworm:amd64"
-        )
-        self.assertIsInstance(instance, UnshareExecutor)
+    def test_executor_class_finds_unshare(self):
+        """Test that executor_class() supports unshare."""
+        instance = executor_class("unshare")
+        self.assertEqual(instance, UnshareExecutor)
 
     def test_create(self):
         """Test create() return UnshareInstance instance."""

@@ -17,7 +17,7 @@ from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ImageImportError,
     ImageNotDownloadedError,
-    executor,
+    executor_class,
 )
 from debusine.tasks.executors.qemu import QemuExecutor
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
@@ -38,7 +38,9 @@ class QemuExecutorTests(
         self.image_artifact.data["pkglist"]["python3"] = "3.0"
 
         self.executor = QemuExecutor(
-            self.debusine_api, 7, "debian/image:bookworm:amd64"
+            self.debusine_api,
+            7,
+            "debian/match:format=image:codename=bookworm:architecture=amd64",
         )
 
     def test_backend_name(self):
@@ -131,12 +133,10 @@ class QemuExecutorTests(
         ):
             self.executor.autopkgtest_virt_args()
 
-    def test_executor_instantiates_qemu(self):
-        """Test that executor() supports qemu."""
-        instance = executor(
-            self.debusine_api, "qemu", 7, "debian/image:bookworm:amd64"
-        )
-        self.assertIsInstance(instance, QemuExecutor)
+    def test_executor_class_finds_qemu(self):
+        """Test that executor_class() supports qemu."""
+        instance = executor_class("qemu")
+        self.assertEqual(instance, QemuExecutor)
 
     def test_create(self):
         """Test create() raises NotImplemented."""

@@ -16,6 +16,7 @@ from debusine import utils
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
+    ExecutorImageCategory,
     ExecutorInterface,
     ImageImportError,
     ImageNotDownloadedError,
@@ -30,6 +31,8 @@ class QemuExecutor(ExecutorInterface, backend_name="qemu"):
     system_image: ArtifactResponse
     _image_cache: ImageCache
     _local_path: Path | None = None
+
+    image_category = ExecutorImageCategory.IMAGE
 
     def __init__(
         self,
@@ -46,7 +49,7 @@ class QemuExecutor(ExecutorInterface, backend_name="qemu"):
           image.
         """
         self._image_cache = ImageCache(
-            debusine_api, work_request_id, "debian:system-image"
+            debusine_api, work_request_id, self.image_category
         )
         self.system_image = self._image_cache.image_artifact(system_image)
 

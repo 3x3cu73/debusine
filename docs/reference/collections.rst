@@ -199,6 +199,8 @@ subject to change.
   * ``variant`` (optional): identifier indicating what kind of tarball or
     image this is; for example, an image optimized for use with autopkgtest
     might have its variant set to "autopkgtest"
+  * ``backend`` (optional): name of the debusine backend that this tarball
+    or image is intended to be used by
 
 * Data: none
 
@@ -218,19 +220,23 @@ subject to change.
   * ``variant``: an optional identifier indicating what kind of tarball or
     image this is; for example, an image optimized for use with autopkgtest
     might have its variant set to "autopkgtest"
+  * ``backend``: optional name of the debusine backend that this tarball or
+    image is intended to be used by
 
 * Lookup names:
 
-  * ``tarball:CODENAME:ARCHITECTURE``: the current system tarball for codename
-    ``CODENAME`` and architecture ``ARCHITECTURE``
-  * ``tarball:CODENAME:ARCHITECTURE:VARIANT``: the current system tarball for
-    codename ``CODENAME``, architecture ``ARCHITECTURE``, and variant
-    ``VARIANT``
-  * ``image:CODENAME:ARCHITECTURE``: the current system image for codename
-    ``CODENAME`` and architecture ``ARCHITECTURE``
-  * ``image:CODENAME:ARCHITECTURE:VARIANT``: the current system image for
-    codename ``CODENAME``, architecture ``ARCHITECTURE``, and variant
-    ``VARIANT``
+  * Names beginning with ``match:`` look up current artifacts based on
+    various properties; if more than one matching item is found then the
+    most recently-added one is returned.  The remainder of the name is a
+    colon-separated list of filters on per-item data, as follows:
+
+    * ``format=tarball``: return only ``debian:system-tarball`` artifacts
+    * ``format=image``: return only ``debian:system-image`` artifacts
+    * ``codename=CODENAME``
+    * ``architecture=ARCHITECTURE``
+    * ``variant=VARIANT`` (``variant=`` without an argument matches items
+      with no variant)
+    * ``backend=BACKEND``
 
 * Constraints:
 

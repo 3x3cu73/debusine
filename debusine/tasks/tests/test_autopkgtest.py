@@ -46,7 +46,7 @@ class AutopkgtestTests(
             "binary_artifacts": [10, 11],
         },
         "host_architecture": "amd64",
-        "environment": "debian/image:bookworm:amd64",
+        "environment": "debian/match:codename=bookworm",
     }
 
     def setUp(self):

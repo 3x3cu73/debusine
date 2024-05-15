@@ -41,12 +41,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                 environment_artifact.data["vendor"], "debian:environments"
             )
             environments_collection.manager.add_artifact(
-                environment_artifact, user=self.get_test_user()
+                environment_artifact,
+                user=self.get_test_user(),
+                variables={"backend": "unshare"},
             )
-            environment_lookup = (
-                "{vendor}/tarball:{codename}:{architecture}".format(
-                    **environment_artifact.data
-                )
+            environment_lookup = "{vendor}/match:codename={codename}".format(
+                **environment_artifact.data
             )
         else:
             environment_lookup = environment_artifact.id

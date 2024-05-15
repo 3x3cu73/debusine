@@ -410,7 +410,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         )
         work_request = self.create_work_request()
         self.task.set_work_request(work_request)
-        child_task_data = {"environment": "debian/tarball:bookworm:amd64"}
+        child_task_data = {
+            "environment": "debian/match:codename=bookworm:architecture=amd64"
+        }
 
         child_work_request = self.task.make_child_work_request(
             base_item_ids={source_package_item.id},
@@ -426,12 +428,19 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                     "source_artifact": source_package_item.artifact_id,
                     "binary_artifacts": (),
                 },
-                "environment": "debian/tarball:bookworm:amd64",
+                "environment": (
+                    "debian/match:codename=bookworm:architecture=amd64"
+                ),
             },
         )
         # The passed-in `child_task_data` has not been mutated.
         self.assertEqual(
-            child_task_data, {"environment": "debian/tarball:bookworm:amd64"}
+            child_task_data,
+            {
+                "environment": (
+                    "debian/match:codename=bookworm:architecture=amd64"
+                )
+            },
         )
 
     def test_make_child_work_request_force(self) -> None:
@@ -501,7 +510,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         ]
 
         self.task.data.child_task_data = {
-            "environment": "debian/tarball:bookworm:amd64"
+            "environment": "debian/match:codename=bookworm:architecture=amd64"
         }
         work_request = self.create_work_request()
         self.task.set_work_request(work_request)
@@ -526,7 +535,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                         "source_artifact": item.artifact_id,
                         "binary_artifacts": [],
                     },
-                    "environment": "debian/tarball:bookworm:amd64",
+                    "environment": (
+                        "debian/match:codename=bookworm:architecture=amd64"
+                    ),
                 },
             )
             self.assertEqual(child_work_request.workspace, self.workspace)

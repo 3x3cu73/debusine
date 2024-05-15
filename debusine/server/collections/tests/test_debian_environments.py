@@ -73,7 +73,9 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         collection_item.refresh_from_db()
 
         self.assertEqual(collection_item.name, "tarball:bookworm:amd64")
-        self.assertEqual(collection_item.data, {**data, "variant": None})
+        self.assertEqual(
+            collection_item.data, {**data, "variant": None, "backend": None}
+        )
 
     def test_do_add_artifact_raise_item_addition_error(self):
         """Test do_add_artifact raise error: duplicated CollectionItem data."""
@@ -110,7 +112,12 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.name, "tarball:trixie:amd64")
         self.assertEqual(
             collection_item.data,
-            {"codename": "trixie", "architecture": "amd64", "variant": None},
+            {
+                "codename": "trixie",
+                "architecture": "amd64",
+                "variant": None,
+                "backend": None,
+            },
         )
 
     def test_do_add_artifact_variant(self):
@@ -127,7 +134,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         collection_item.refresh_from_db()
 
         self.assertEqual(
-            collection_item.name, "image:bookworm:amd64:autopkgtest"
+            collection_item.name, "image:bookworm:amd64:autopkgtest:"
         )
         self.assertEqual(
             collection_item.data,
@@ -135,6 +142,31 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
                 "codename": "bookworm",
                 "architecture": "amd64",
                 "variant": "autopkgtest",
+                "backend": None,
+            },
+        )
+
+    def test_do_add_artifact_backend(self):
+        """`do_add_artifact` can be told to set a backend name."""
+        artifact, _ = self.create_artifact(
+            category="debian:system-image",
+            data={"codename": "bookworm", "architecture": "amd64"},
+        )
+
+        collection_item = self.manager.add_artifact(
+            artifact, user=self.user, variables={"backend": "unshare"}
+        )
+
+        collection_item.refresh_from_db()
+
+        self.assertEqual(collection_item.name, "image:bookworm:amd64::unshare")
+        self.assertEqual(
+            collection_item.data,
+            {
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": None,
+                "backend": "unshare",
             },
         )
 
@@ -242,21 +274,23 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
     def test_lookup_not_enough_colons_raise_lookup_error(self):
         """Test lookup raise LookupError: unexpected number of colons."""
-        msg = '^Unexpected number of : in "a:b"'
+        msg = '^Unexpected lookup format: "a"$'
 
         with self.assertRaisesRegex(LookupError, msg):
-            self.manager.lookup("a:b")
+            self.manager.lookup("a")
 
     def test_lookup_unexpected_format_raise_lookup_error(self):
         """Test lookup raise LookupError: invalid format."""
-        msg = '^Unexpected format: "targz" in "targz:bookworm:amd64"$'
+        msg = '^Unexpected lookup format: "targz:codename=bookworm"$'
 
         with self.assertRaisesRegex(LookupError, msg):
-            self.manager.lookup("targz:bookworm:amd64")
+            self.manager.lookup("targz:codename=bookworm")
 
     def test_lookup_return_none(self):
         """`lookup` returns None if there are no matches."""
-        self.assertIsNone(self.manager.lookup("tarball:bookworm:amd64"))
+        self.assertIsNone(
+            self.manager.lookup("match:codename=bookworm:architecture=amd64")
+        )
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
     def test_lookup_return_matching_collection_item(self):
@@ -272,33 +306,48 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_2 = self.manager.add_artifact(
-            artifact_2, user=self.user, variables={"variant": "buildd"}
+            artifact_2,
+            user=self.user,
+            variables={"variant": "buildd", "backend": "unshare"},
         )
 
         artifact_3, _ = self.create_artifact(
-            category="debian:system-image",
-            data={"codename": "bullseye", "architecture": "amd64"},
+            category="debian:system-tarball",
+            data={"codename": "bookworm", "architecture": "i386"},
         )
         item_3 = self.manager.add_artifact(artifact_3, user=self.user)
+
+        artifact_4, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={"codename": "trixie", "architecture": "amd64"},
+        )
+        item_4 = self.manager.add_artifact(artifact_4, user=self.user)
+
+        artifact_5, _ = self.create_artifact(
+            category="debian:system-image",
+            data={"codename": "bookworm", "architecture": "amd64"},
+        )
+        item_5 = self.manager.add_artifact(artifact_5, user=self.user)
 
         # Next one is not returned by lookup because is removed.  (We
         # created it manually because self.manager.add_artifact would fail
         # with a constraint violation before we have a chance to mark the
         # artifact as being removed.)
-        artifact_4, _ = self.create_artifact(
+        artifact_6, _ = self.create_artifact(
             category="debian:system-image",
-            data={"codename": "bullseye", "architecture": "amd64"},
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
         CollectionItem.objects.create(
             parent_collection=self.collection,
-            name="image:bullseye:amd64",
-            artifact=artifact_4,
+            name="image:bookworm:amd64",
+            artifact=artifact_6,
             child_type=CollectionItem.Types.ARTIFACT,
-            category=artifact_4.category,
+            category=artifact_6.category,
             data={
-                "codename": "bullseye",
+                "codename": "bookworm",
                 "architecture": "amd64",
                 "variant": None,
+                "backend": None,
             },
             created_by_user=self.user,
             removed_at=timezone.now(),
@@ -317,18 +366,64 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             data={"codename": "bookworm", "arch": "amd64"},
         )
 
-        self.assertEqual(self.manager.lookup("tarball:bookworm:amd64"), item_1)
+        # item_[1235] all match, but item_5 was created last.
+        self.assertEqual(self.manager.lookup("match:codename=bookworm"), item_5)
+
+        # item_[123] all match, but item_3 was created last.
         self.assertEqual(
-            self.manager.lookup("tarball:bookworm:amd64:buildd"), item_2
+            self.manager.lookup("match:format=tarball:codename=bookworm"),
+            item_3,
         )
-        self.assertEqual(self.manager.lookup("image:bullseye:amd64"), item_3)
+
+        # item_[124] all match, but item_4 was created last.
+        self.assertEqual(
+            self.manager.lookup("match:format=tarball:architecture=amd64"),
+            item_4,
+        )
+
+        # item_1 and item_2 both match, but item_2 was created later.
+        self.assertEqual(
+            self.manager.lookup(
+                "match:format=tarball:codename=bookworm:architecture=amd64"
+            ),
+            item_2,
+        )
+
+        self.assertEqual(
+            self.manager.lookup(
+                "match:format=tarball:codename=bookworm:architecture=amd64:"
+                "variant="
+            ),
+            item_1,
+        )
+        self.assertEqual(
+            self.manager.lookup(
+                "match:format=tarball:codename=bookworm:architecture=amd64:"
+                "variant=buildd"
+            ),
+            item_2,
+        )
+        self.assertEqual(
+            self.manager.lookup(
+                "match:format=tarball:codename=bookworm:architecture=amd64:"
+                "backend=unshare"
+            ),
+            item_2,
+        )
+        self.assertEqual(
+            self.manager.lookup(
+                "match:format=image:codename=bookworm:architecture=amd64"
+            ),
+            item_5,
+        )
 
         self.assertEqual(
             self.manager.lookup("name:tarball:bookworm:amd64"), item_1
         )
         self.assertEqual(
-            self.manager.lookup("name:tarball:bookworm:amd64:buildd"), item_2
+            self.manager.lookup("name:tarball:bookworm:amd64:buildd:unshare"),
+            item_2,
         )
         self.assertEqual(
-            self.manager.lookup("name:image:bullseye:amd64"), item_3
+            self.manager.lookup("name:image:bookworm:amd64"), item_5
         )
