@@ -25,6 +25,7 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
     def create_test_workspace(self):
         """Create a test workspace."""
         workspace = Workspace.objects.create_with_name(name="Test")
+        work_request = self.create_work_request(workspace=workspace)
         collection = self.create_collection(
             "test", "debusine:workflow-internal", workspace=workspace
         )
@@ -45,6 +46,9 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
             create_files=True,
             skip_add_files_in_store=True,
         )
+        artifact_hello.created_by_work_request = work_request
+        artifact_hello.save()
+
         artifact_hello_traditional, _ = self.create_artifact(
             category="debian:source-package",
             data={
