@@ -99,21 +99,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(schedule(), [wr])
 
-        children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
-        self.assertEqual(len(children), 2)
+        children = list(wr.children.order_by("id"))
+        self.assertEqual(len(children), 3)
 
-        self.assertEqual(children[0].status, WorkRequest.Statuses.BLOCKED)
-        self.assertEqual(children[0].task_type, TaskTypes.INTERNAL)
-        self.assertEqual(children[0].task_name, "synchronization_point")
-        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
-        self.assertEqual(
-            children[0].workflow_data_json,
-            {"display_name": "bookworm", "step": "bookworm"},
-        )
-        bookworm_children = list(
-            WorkRequest.objects.filter(parent=children[0]).order_by("id")
-        )
-        self.assertEqual(len(bookworm_children), 1)
         expected_bookworm_task_data = {
             "bootstrap_repositories": [
                 {"mirror": "https://deb.debian.org/debian", "suite": "bookworm"}
@@ -127,48 +115,30 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             "variables": {"codename": "bookworm"},
         }
 
+        self.assertEqual(children[0].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[0].task_type, TaskTypes.WORKER)
+        self.assertEqual(children[0].task_name, "mmdebstrap")
         self.assertEqual(
-            bookworm_children[0].status, WorkRequest.Statuses.BLOCKED
-        )
-        self.assertEqual(bookworm_children[0].task_type, TaskTypes.WORKER)
-        self.assertEqual(bookworm_children[0].task_name, "mmdebstrap")
-        self.assertEqual(
-            bookworm_children[0].task_data,
+            children[0].task_data,
             {
                 "bootstrap_options": {"architecture": "amd64"},
                 **expected_bookworm_task_data,
             },
         )
-        self.assertQuerysetEqual(
-            bookworm_children[0].dependencies.all(), [children[0]]
-        )
+        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
         self.assertEqual(
-            bookworm_children[0].workflow_data_json,
+            children[0].workflow_data_json,
             {
                 "display_name": "Build tarball for bookworm/amd64",
                 "step": "mmdebstrap-bookworm-amd64",
+                "group": "bookworm",
             },
         )
         self.assertEqual(
-            bookworm_children[0].event_reactions_json,
+            children[0].event_reactions_json,
             {"on_failure": [], "on_success": [expected_bookworm_reaction]},
         )
 
-        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
-        self.assertEqual(children[1].task_type, TaskTypes.INTERNAL)
-        self.assertEqual(children[1].task_name, "synchronization_point")
-        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
-        self.assertEqual(
-            children[1].workflow_data_json,
-            {
-                "display_name": "trixie-autopkgtest",
-                "step": "trixie-autopkgtest",
-            },
-        )
-        trixie_children = list(
-            WorkRequest.objects.filter(parent=children[1]).order_by("id")
-        )
-        self.assertEqual(len(trixie_children), 2)
         expected_trixie_task_data = {
             "bootstrap_repositories": [
                 {
@@ -189,13 +159,11 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             "variables": {"codename": "trixie", "variant": "autopkgtest"},
         }
 
+        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[1].task_type, TaskTypes.WORKER)
+        self.assertEqual(children[1].task_name, "simplesystemimagebuild")
         self.assertEqual(
-            trixie_children[0].status, WorkRequest.Statuses.BLOCKED
-        )
-        self.assertEqual(trixie_children[0].task_type, TaskTypes.WORKER)
-        self.assertEqual(trixie_children[0].task_name, "simplesystemimagebuild")
-        self.assertEqual(
-            trixie_children[0].task_data,
+            children[1].task_data,
             {
                 "bootstrap_options": {
                     "architecture": "amd64",
@@ -204,28 +172,25 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(
-            trixie_children[0].dependencies.all(), [children[1]]
-        )
+        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
         self.assertEqual(
-            trixie_children[0].workflow_data_json,
+            children[1].workflow_data_json,
             {
                 "display_name": "Build image for trixie/amd64 (autopkgtest)",
                 "step": "simplesystemimagebuild-trixie-amd64-autopkgtest",
+                "group": "trixie-autopkgtest",
             },
         )
         self.assertEqual(
-            trixie_children[0].event_reactions_json,
+            children[1].event_reactions_json,
             {"on_failure": [], "on_success": [expected_trixie_reaction]},
         )
 
+        self.assertEqual(children[2].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[2].task_type, TaskTypes.WORKER)
+        self.assertEqual(children[2].task_name, "simplesystemimagebuild")
         self.assertEqual(
-            trixie_children[1].status, WorkRequest.Statuses.BLOCKED
-        )
-        self.assertEqual(trixie_children[1].task_type, TaskTypes.WORKER)
-        self.assertEqual(trixie_children[1].task_name, "simplesystemimagebuild")
-        self.assertEqual(
-            trixie_children[1].task_data,
+            children[2].task_data,
             {
                 "bootstrap_options": {
                     "architecture": "arm64",
@@ -234,32 +199,24 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(
-            trixie_children[1].dependencies.all(), [children[1]]
-        )
+        self.assertQuerysetEqual(children[2].dependencies.all(), [wr])
         self.assertEqual(
-            trixie_children[1].workflow_data_json,
+            children[2].workflow_data_json,
             {
                 "display_name": "Build image for trixie/arm64 (autopkgtest)",
                 "step": "simplesystemimagebuild-trixie-arm64-autopkgtest",
+                "group": "trixie-autopkgtest",
             },
         )
         self.assertEqual(
-            trixie_children[1].event_reactions_json,
+            children[2].event_reactions_json,
             {"on_failure": [], "on_success": [expected_trixie_reaction]},
         )
 
         # populate() is idempotent.
         orchestrator = UpdateEnvironmentsWorkflow(wr)
         orchestrator.populate()
-        children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
-        self.assertEqual(len(children), 2)
-        self.assertEqual(
-            WorkRequest.objects.filter(parent=children[0]).count(), 1
-        )
-        self.assertEqual(
-            WorkRequest.objects.filter(parent=children[1]).count(), 2
-        )
+        self.assertEqual(wr.children.count(), 3)
 
     def test_event_reaction(self):
         """The event reaction created by the workflow can be handled."""
@@ -283,7 +240,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             template=template, data={}, created_by=self.get_test_user()
         )
         self.assertEqual(schedule(), [wr])
-        child = WorkRequest.objects.get(parent__parent=wr)
+        child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING
         collection = self.create_collection(
             name="debian", category="debian:environments"

@@ -10,7 +10,7 @@
 """Workflow to update environments."""
 
 import copy
-from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from debusine.db.models import WorkRequest
@@ -30,79 +30,75 @@ from debusine.tasks.models import (
 )
 
 
+@dataclass(frozen=True)
+class ExistingChild:
+    """Relevant data from an existing child work request."""
+
+    group: str | None
+    architecture: str
+    codename: str
+    variant: str | None
+
+
 class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
     """Build tarballs/images and add them to an environments collection."""
 
     TASK_NAME = "update_environments"
 
-    def _find_groups(self) -> dict[str, WorkRequest]:
-        """Find existing per-codename groups of work requests."""
-        assert self.work_request is not None
-        groups = {}
-        for child in self.work_request.children.filter(
-            task_type=TaskTypes.INTERNAL,
-            task_name="synchronization_point",
-            workflow_data_json__isnull=False,
-        ):
-            workflow_data = child.workflow_data
-            assert workflow_data is not None
-            groups[workflow_data.step] = child
-        return groups
-
-    def _find_mmdebstrap_children(
-        self, parents: Sequence[WorkRequest]
-    ) -> set[tuple[str, str, str | None]]:
+    def _find_mmdebstrap_children(self) -> set[ExistingChild]:
         """
         Find existing `mmdebstrap` child work requests.
 
-        These are represented as a set of `(architecture, codename,
+        These are represented as a set of `(group, architecture, codename,
         variant)` for each `mmdebstrap` child work request.
         """
         assert self.work_request is not None
         existing = set()
-        for child in WorkRequest.objects.filter(
-            parent__in=parents,
+        for child in self.work_request.children.filter(
             task_type=TaskTypes.WORKER,
             task_name="mmdebstrap",
         ):
             task_data = MmDebstrapData(**child.task_data)
+            workflow_data = child.workflow_data
+            group = None if workflow_data is None else workflow_data.group
             action = child.event_reactions.on_success[0]
             assert action.action == ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
             assert action.variables is not None
             existing.add(
-                (
-                    task_data.bootstrap_options.architecture,
-                    action.variables["codename"],
-                    action.variables.get("variant"),
+                ExistingChild(
+                    group=group,
+                    architecture=task_data.bootstrap_options.architecture,
+                    codename=action.variables["codename"],
+                    variant=action.variables.get("variant"),
                 )
             )
         return existing
 
-    def _find_simplesystemimagebuild_children(
-        self, parents: Sequence[WorkRequest]
-    ) -> set[tuple[str, str, str | None]]:
+    def _find_simplesystemimagebuild_children(self) -> set[ExistingChild]:
         """
         Find existing `simplesystemimagebuild` child work requests.
 
-        These are represented as a set of `(architecture, codename,
+        These are represented as a set of `(group, architecture, codename,
         variant)` for each `simplesystemimagebuild` child work request.
         """
         assert self.work_request is not None
         existing = set()
-        for child in WorkRequest.objects.filter(
-            parent__in=parents,
+        for child in self.work_request.children.filter(
             task_type=TaskTypes.WORKER,
             task_name="simplesystemimagebuild",
         ):
             task_data = SystemImageBuildData(**child.task_data)
+            workflow_data = child.workflow_data
+            group = None if workflow_data is None else workflow_data.group
             action = child.event_reactions.on_success[0]
             assert action.action == ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
             assert action.variables is not None
             existing.add(
-                (
-                    task_data.bootstrap_options.architecture,
-                    action.variables["codename"],
-                    action.variables.get("variant"),
+                ExistingChild(
+                    group=group,
+                    architecture=task_data.bootstrap_options.architecture,
+                    codename=action.variables["codename"],
+                    variant=action.variables.get("variant"),
                 )
             )
         return existing
@@ -133,7 +129,7 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
 
     def _add_child(
         self,
-        group: WorkRequest,
+        group: str,
         task_name: str,
         task_data_class: type[BaseTaskData],
         template: dict[str, Any],
@@ -146,6 +142,7 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
         architecture: str,
     ) -> None:
         """Create a child work request."""
+        assert self.work_request is not None
         task_data = copy.deepcopy(template)
         task_data.setdefault("bootstrap_options", {})[
             "architecture"
@@ -159,12 +156,12 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
             step += f"-{variant}"
             display_name += f" ({variant})"
 
-        wr = group.create_child(
+        wr = self.work_request.create_child(
             status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=task_data_class(**task_data).dict(exclude_unset=True),
             workflow_data=WorkRequestWorkflowData(
-                step=step, display_name=display_name
+                step=step, display_name=display_name, group=group
             ),
         )
         self._add_event_reaction(
@@ -178,32 +175,25 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
     def populate(self) -> None:
         """Create child work requests for all targets and architectures."""
         assert self.work_request is not None
-        existing_groups = self._find_groups()
-        existing_mmdebstrap = self._find_mmdebstrap_children(
-            list(existing_groups.values())
-        )
+        existing_mmdebstrap = self._find_mmdebstrap_children()
         existing_simplesystemimagebuild = (
-            self._find_simplesystemimagebuild_children(
-                list(existing_groups.values())
-            )
+            self._find_simplesystemimagebuild_children()
         )
 
         for target in self.data.targets:
-            step = target.codename
+            group = target.codename
             if target.variant is not None:
-                step += f"-{target.variant}"
-            group = existing_groups.get(step)
-            if group is None:
-                existing_groups[step] = group = (
-                    WorkRequest.objects.create_synchronization_point(
-                        parent=self.work_request, step=step
-                    )
-                )
+                group += f"-{target.variant}"
             for architecture in target.architectures:
-                existing_tuple = (architecture, target.codename, target.variant)
+                existing_child = ExistingChild(
+                    group=group,
+                    architecture=architecture,
+                    codename=target.codename,
+                    variant=target.variant,
+                )
                 if (
                     target.mmdebstrap_template is not None
-                    and existing_tuple not in existing_mmdebstrap
+                    and existing_child not in existing_mmdebstrap
                 ):
                     self._add_child(
                         group,
@@ -219,7 +209,7 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
                     )
                 if (
                     target.simplesystemimagebuild_template is not None
-                    and existing_tuple not in existing_simplesystemimagebuild
+                    and existing_child not in existing_simplesystemimagebuild
                 ):
                     self._add_child(
                         group,
