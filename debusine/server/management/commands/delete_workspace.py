@@ -80,6 +80,14 @@ class Command(DebusineBaseCommand):
             return
 
         with transaction.atomic():
+            # Since we use on_delete=PROTECT on most models, there may be
+            # elements in the model interdependency graphs that we are not
+            # deleting yet.
+            #
+            # It is difficult to test this without having infrastructure to
+            # simulate a fully populated database that is kept up to date as
+            # new models get added, so for the moment we limit ourselves to
+            # adding to this as the need arises.
             WorkflowTemplate.objects.filter(workspace=workspace).delete()
             WorkRequest.objects.filter(workspace=workspace).delete()
             CollectionItem.objects.filter(
