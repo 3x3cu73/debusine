@@ -819,6 +819,8 @@ class WorkRequest(models.Model):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
+        if self.task_type != TaskTypes.WORKFLOW:
+            raise ValueError("Only workflows may have child work requests.")
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
