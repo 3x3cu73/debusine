@@ -20,6 +20,7 @@ from debusine.db.models import (
     CollectionItem,
     FileInArtifact,
     WorkRequest,
+    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
@@ -79,6 +80,7 @@ class Command(DebusineBaseCommand):
             return
 
         with transaction.atomic():
+            WorkflowTemplate.objects.filter(workspace=workspace).delete()
             WorkRequest.objects.filter(workspace=workspace).delete()
             CollectionItem.objects.filter(
                 parent_collection__workspace=workspace

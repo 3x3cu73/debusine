@@ -14,7 +14,12 @@ import io
 from django.core.management import CommandError
 from django.test import TestCase
 
-from debusine.db.models import ArtifactRelation, Workspace, default_workspace
+from debusine.db.models import (
+    ArtifactRelation,
+    WorkflowTemplate,
+    Workspace,
+    default_workspace,
+)
 from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
 
@@ -78,6 +83,9 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
             artifact_hello_traditional,
             user=self.get_test_user(),
             name="hello-traditional",
+        )
+        WorkflowTemplate.objects.create(
+            name="test", workspace=workspace, task_name="noop"
         )
         # TODO: add more kinds of elements to the workspace, to make
         # sure deletion catches them
