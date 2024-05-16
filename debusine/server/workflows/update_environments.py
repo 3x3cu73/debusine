@@ -157,7 +157,6 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
             display_name += f" ({variant})"
 
         wr = self.work_request.create_child(
-            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=task_data_class(**task_data).dict(exclude_unset=True),
             workflow_data=WorkRequestWorkflowData(

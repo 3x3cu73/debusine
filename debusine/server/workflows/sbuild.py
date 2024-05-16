@@ -198,7 +198,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 distribution=codename,
             )
             self.work_request.create_child(
-                status=WorkRequest.Statuses.BLOCKED,
                 task_name="sbuild",
                 task_data=task_data.dict(),
                 workflow_data=WorkRequestWorkflowData(
@@ -220,7 +219,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 backend=self.data.backend,
             )
             self.work_request.create_child(
-                status=WorkRequest.Statuses.BLOCKED,
                 task_name="sbuild",
                 task_data=task_data.dict(),
                 workflow_data=WorkRequestWorkflowData(

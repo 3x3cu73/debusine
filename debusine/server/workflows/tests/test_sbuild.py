@@ -155,7 +155,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
         self.assertEqual(len(children), 2)
 
-        self.assertEqual(children[0].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[0].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[0].task_type, TaskTypes.WORKER)
         self.assertEqual(children[0].task_name, "sbuild")
         self.assertEqual(
@@ -172,13 +172,13 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
             },
         )
-        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
+        self.assertQuerysetEqual(children[0].dependencies.all(), [])
         self.assertEqual(
             children[0].workflow_data_json,
             {'display_name': "Build all", 'step': "build-all"},
         )
 
-        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[1].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[1].task_type, TaskTypes.WORKER)
         self.assertEqual(children[1].task_name, "sbuild")
         self.assertEqual(
@@ -195,7 +195,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
             },
         )
-        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
+        self.assertQuerysetEqual(children[1].dependencies.all(), [])
         self.assertEqual(
             children[1].workflow_data_json,
             {'display_name': "Build amd64", 'step': "build-amd64"},
@@ -245,7 +245,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
         self.assertEqual(len(children), 2)
 
-        self.assertEqual(children[0].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[0].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[0].task_type, TaskTypes.WORKER)
         self.assertEqual(children[0].task_name, "sbuild")
         self.assertEqual(
@@ -262,13 +262,13 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
             },
         )
-        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
+        self.assertQuerysetEqual(children[0].dependencies.all(), [])
         self.assertEqual(
             children[0].workflow_data_json,
             {'display_name': "Build all", 'step': "build-all"},
         )
 
-        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[1].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[1].task_type, TaskTypes.WORKER)
         self.assertEqual(children[1].task_name, "sbuild")
         self.assertEqual(
@@ -285,7 +285,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 },
             },
         )
-        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
+        self.assertQuerysetEqual(children[1].dependencies.all(), [])
         self.assertEqual(
             children[1].workflow_data_json,
             {'display_name': "Build amd64", 'step': "build-amd64"},

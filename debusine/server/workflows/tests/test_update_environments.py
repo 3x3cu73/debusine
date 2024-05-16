@@ -115,7 +115,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             "variables": {"codename": "bookworm"},
         }
 
-        self.assertEqual(children[0].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[0].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[0].task_type, TaskTypes.WORKER)
         self.assertEqual(children[0].task_name, "mmdebstrap")
         self.assertEqual(
@@ -125,7 +125,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_bookworm_task_data,
             },
         )
-        self.assertQuerysetEqual(children[0].dependencies.all(), [wr])
+        self.assertQuerysetEqual(children[0].dependencies.all(), [])
         self.assertEqual(
             children[0].workflow_data_json,
             {
@@ -159,7 +159,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             "variables": {"codename": "trixie", "variant": "autopkgtest"},
         }
 
-        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[1].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[1].task_type, TaskTypes.WORKER)
         self.assertEqual(children[1].task_name, "simplesystemimagebuild")
         self.assertEqual(
@@ -172,7 +172,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(children[1].dependencies.all(), [wr])
+        self.assertQuerysetEqual(children[1].dependencies.all(), [])
         self.assertEqual(
             children[1].workflow_data_json,
             {
@@ -186,7 +186,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             {"on_failure": [], "on_success": [expected_trixie_reaction]},
         )
 
-        self.assertEqual(children[2].status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(children[2].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[2].task_type, TaskTypes.WORKER)
         self.assertEqual(children[2].task_name, "simplesystemimagebuild")
         self.assertEqual(
@@ -199,7 +199,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(children[2].dependencies.all(), [wr])
+        self.assertQuerysetEqual(children[2].dependencies.all(), [])
         self.assertEqual(
             children[2].workflow_data_json,
             {

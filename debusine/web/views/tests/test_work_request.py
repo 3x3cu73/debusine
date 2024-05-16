@@ -408,8 +408,8 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]
-        blocked = '<span class="badge text-bg-secondary">Blocked</span>'
         pending = '<span class="badge text-bg-secondary">Pending</span>'
+        blocked = '<span class="badge text-bg-secondary">Blocked</span>'
         self.assertContains(
             response,
             textwrap.dedent(
@@ -423,7 +423,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                                 <li>
                                     <details>
                                         <summary>
-                                            {child_link} ({blocked})
+                                            {child_link} ({pending})
                                         </summary>
                                         <ul>
                                             <li>
@@ -495,6 +495,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]
+        pending = '<span class="badge text-bg-secondary">Pending</span>'
         blocked = '<span class="badge text-bg-secondary">Blocked</span>'
         self.assertContains(
             response,
@@ -506,7 +507,7 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
                     <li>Parent: {root_link}</li>
                     <li>
                         <details>
-                            <summary>{child_link} ({blocked})</summary>
+                            <summary>{child_link} ({pending})</summary>
                             <ul>
                                 <li>{grandchild_links[0]} ({blocked})</li>
                                 <li>{grandchild_links[1]} ({blocked})</li>
