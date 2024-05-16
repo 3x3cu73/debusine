@@ -968,6 +968,8 @@ class WorkRequest(models.Model):
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
         self.process_event_reactions()
+        if self.parent is not None:
+            self.parent.maybe_finish_workflow()
         return True
 
     def process_event_reactions(self):
@@ -1113,6 +1115,33 @@ class WorkRequest(models.Model):
             self.status = WorkRequest.Statuses.BLOCKED
         self.save()
 
+    def maybe_finish_workflow(self) -> bool:
+        """Update workflow status if its children are no longer in progress."""
+        if (
+            self.task_type == TaskTypes.WORKFLOW
+            and self.status == WorkRequest.Statuses.RUNNING
+            and not self.has_children_in_progress
+        ):
+            if not self.children.exclude(
+                status=WorkRequest.Statuses.COMPLETED
+            ).exists():
+                # All child requests completed normally.
+                if not self.children.exclude(
+                    Q(result=WorkRequest.Results.SUCCESS)
+                    | Q(workflow_data_json__contains={"allow_failure": True})
+                ).exists():
+                    # All child requests completed with SUCCESS.
+                    self.mark_completed(WorkRequest.Results.SUCCESS)
+                else:
+                    # Some child requests completed with FAILURE or ERROR.
+                    self.mark_completed(WorkRequest.Results.FAILURE)
+            else:
+                # Some child requests were aborted.
+                self.mark_aborted()
+            return True
+        else:
+            return False
+
     def can_be_unblocked(self) -> bool:
         """Return True if and only if this work request can be unblocked."""
         # If this work request is in a workflow, then that workflow must
@@ -1166,6 +1195,8 @@ class WorkRequest(models.Model):
         self.completed_at = timezone.now()
         self.status = self.Statuses.ABORTED
         self.save()
+        if self.parent is not None:
+            self.parent.maybe_finish_workflow()
         logger.debug(
             "Marked WorkRequest %s as aborted (from status %s)",
             self.pk,
@@ -1213,6 +1244,16 @@ class WorkRequest(models.Model):
             return self.workflow_data.display_name
         else:
             return self.task_name
+
+    @property
+    def has_children_in_progress(self) -> bool:
+        """Return whether child work requests are still in progress."""
+        return self.children.exclude(
+            status__in={
+                WorkRequest.Statuses.COMPLETED,
+                WorkRequest.Statuses.ABORTED,
+            }
+        ).exists()
 
 
 class File(models.Model):
