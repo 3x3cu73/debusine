@@ -43,7 +43,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "vendor": "debian",
                 "targets": [
                     {
-                        "codename": "bookworm",
+                        "codenames": ["bookworm"],
                         "architectures": ["amd64"],
                         "mmdebstrap_template": {},
                     }
@@ -54,7 +54,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         w = UpdateEnvironmentsWorkflow(wr)
         self.assertEqual(w.data.vendor, "debian")
         self.assertEqual(len(w.data.targets), 1)
-        self.assertEqual(w.data.targets[0].codename, "bookworm")
+        self.assertEqual(w.data.targets[0].codenames, ["bookworm"])
         self.assertEqual(w.data.targets[0].architectures, ["amd64"])
         self.assertEqual(w.data.targets[0].mmdebstrap_template, {})
 
@@ -65,7 +65,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "vendor": "debian",
                 "targets": [
                     {
-                        "codename": "bookworm",
+                        "codenames": "bookworm",
                         "architectures": ["amd64"],
                         "mmdebstrap_template": {
                             "bootstrap_repositories": [
@@ -74,8 +74,10 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                         },
                     },
                     {
-                        "codename": "trixie",
-                        "variant": "autopkgtest",
+                        "codenames": ["trixie"],
+                        "codename_aliases": {"trixie": ["sid"]},
+                        "variants": ["autopkgtest", "sbuild"],
+                        "backends": ["unshare", "incus-lxc"],
                         "architectures": ["amd64", "arm64"],
                         "simplesystemimagebuild_template": {
                             "bootstrap_options": {"variant": "minbase"},
@@ -107,13 +109,15 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 {"mirror": "https://deb.debian.org/debian", "suite": "bookworm"}
             ],
         }
-        expected_bookworm_reaction = {
-            "action": "update-collection-with-artifacts",
-            "artifact_filters": {"category": "debian:system-tarball"},
-            "collection": "debian@debian:environments",
-            "name_template": None,
-            "variables": {"codename": "bookworm"},
-        }
+        expected_bookworm_reactions = [
+            {
+                "action": "update-collection-with-artifacts",
+                "artifact_filters": {"category": "debian:system-tarball"},
+                "collection": "debian@debian:environments",
+                "name_template": None,
+                "variables": {"codename": "bookworm"},
+            }
+        ]
 
         self.assertEqual(children[0].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[0].task_type, TaskTypes.WORKER)
@@ -136,7 +140,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         )
         self.assertEqual(
             children[0].event_reactions_json,
-            {"on_failure": [], "on_success": [expected_bookworm_reaction]},
+            {"on_failure": [], "on_success": expected_bookworm_reactions},
         )
 
         expected_trixie_task_data = {
@@ -151,13 +155,29 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "partitions": [{"size": 2, "filesystem": "ext4"}],
             },
         }
-        expected_trixie_reaction = {
-            "action": "update-collection-with-artifacts",
-            "artifact_filters": {"category": "debian:system-image"},
-            "collection": "debian@debian:environments",
-            "name_template": None,
-            "variables": {"codename": "trixie", "variant": "autopkgtest"},
-        }
+        expected_trixie_reactions = [
+            {
+                "action": "update-collection-with-artifacts",
+                "artifact_filters": {"category": "debian:system-image"},
+                "collection": "debian@debian:environments",
+                "name_template": None,
+                "variables": {
+                    "codename": codename,
+                    "variant": variant,
+                    "backend": backend,
+                },
+            }
+            for codename, variant, backend in (
+                ("trixie", "autopkgtest", "unshare"),
+                ("trixie", "autopkgtest", "incus-lxc"),
+                ("trixie", "sbuild", "unshare"),
+                ("trixie", "sbuild", "incus-lxc"),
+                ("sid", "autopkgtest", "unshare"),
+                ("sid", "autopkgtest", "incus-lxc"),
+                ("sid", "sbuild", "unshare"),
+                ("sid", "sbuild", "incus-lxc"),
+            )
+        ]
 
         self.assertEqual(children[1].status, WorkRequest.Statuses.PENDING)
         self.assertEqual(children[1].task_type, TaskTypes.WORKER)
@@ -176,14 +196,14 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(
             children[1].workflow_data_json,
             {
-                "display_name": "Build image for trixie/amd64 (autopkgtest)",
-                "step": "simplesystemimagebuild-trixie-amd64-autopkgtest",
-                "group": "trixie-autopkgtest",
+                "display_name": "Build image for trixie/amd64",
+                "step": "simplesystemimagebuild-trixie-amd64",
+                "group": "trixie [autopkgtest,sbuild]",
             },
         )
         self.assertEqual(
             children[1].event_reactions_json,
-            {"on_failure": [], "on_success": [expected_trixie_reaction]},
+            {"on_failure": [], "on_success": expected_trixie_reactions},
         )
 
         self.assertEqual(children[2].status, WorkRequest.Statuses.PENDING)
@@ -203,14 +223,14 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(
             children[2].workflow_data_json,
             {
-                "display_name": "Build image for trixie/arm64 (autopkgtest)",
-                "step": "simplesystemimagebuild-trixie-arm64-autopkgtest",
-                "group": "trixie-autopkgtest",
+                "display_name": "Build image for trixie/arm64",
+                "step": "simplesystemimagebuild-trixie-arm64",
+                "group": "trixie [autopkgtest,sbuild]",
             },
         )
         self.assertEqual(
             children[2].event_reactions_json,
-            {"on_failure": [], "on_success": [expected_trixie_reaction]},
+            {"on_failure": [], "on_success": expected_trixie_reactions},
         )
 
         # populate() is idempotent.
@@ -225,7 +245,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "vendor": "debian",
                 "targets": [
                     {
-                        "codename": "bookworm",
+                        "codenames": "bookworm",
                         "architectures": ["amd64"],
                         "mmdebstrap_template": {
                             "bootstrap_repositories": [
