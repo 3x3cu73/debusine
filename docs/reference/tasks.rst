@@ -179,6 +179,14 @@ The ``task_data`` associated to this task can contain the following keys:
   appropriate interpreter during the bootstrap phase with the
   ``extra_packages`` key.
 
+Some executor backends require specific packages to be installed in the
+tarball/image:
+
+* ``incus-lxc``: Requires:
+  ``extra_packages: [dbus, systemd, systemd-resolved, systemd-sysv]``,
+  as the image has to be bootable and configure networking with
+  systemd-networkd.
+
 .. _system-image-build-task:
 
 Task ``SystemImageBuild``
@@ -218,6 +226,18 @@ The following additional keys are supported:
     * ``mountpoint`` (optional, defaults to ``none``): mountpoint of the
       partition in the target system, can be ``none`` for a partition that
       doesn't get a mountpoint.
+
+Some executor backends require specific packages to be installed in the
+tarball/image or specific customization:
+
+* ``incus-vm``: Requires: A kernel and bootloader, which the
+  :ref:`task-simplesystemimagebuild` will install.
+  Also: ``python3`` and
+  ``customization_script: /usr/share/autopkgtest/setup-commands/setup-testbed``
+  to support the ``autopkgtest-virt-incus`` driver used by ``sbuild``
+  and ``autopkgtest``.
+* ``qemu``: Requires: A kernel and bootloader, which the
+  :ref:`task-simplesystemimagebuild` will install.
 
 Specifications of tasks
 =======================
