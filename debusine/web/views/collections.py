@@ -9,9 +9,11 @@
 
 """debusine collection views."""
 
+from functools import cached_property
 from typing import Any
 
 from django.db.models import Count
+from django.http import Http404
 
 import yaml
 
@@ -29,31 +31,33 @@ from debusine.web.views.mixins import PaginationMixin
 class CollectionViewMixin:
     """Common functions for collection views."""
 
-    def get_collections_queryset(self):
-        """Return a queryset for the collections that this view can see."""
+    @cached_property
+    def workspace(self):
+        """Workspace for this request."""
         if self.request.user.is_authenticated:
             workspaces = Workspace.objects.all()
         else:
             workspaces = Workspace.objects.filter(public=True)
-        workspace = workspaces.filter(name=self.kwargs["wname"])
-        return Collection.objects.filter(workspace__in=workspace)
+        try:
+            return workspaces.get(name=self.kwargs["wname"])
+        except Workspace.DoesNotExist:
+            raise Http404(f"Workspace {self.kwargs['wname']} not found")
 
 
-@ui_prototype
 class CollectionListView(CollectionViewMixin, ListViewBase[Collection]):
     """List collections."""
 
     model = Collection
     template_name = "web/collection-list.html"
     context_object_name = "collection_list"
-    ordering = "category,name"
+    ordering = ["category", "name"]
 
     def get_queryset(self):
         """Filter collection by accessible workspace."""
-        return self.get_collections_queryset()
+        queryset = super().get_queryset()
+        return queryset.filter(workspace=self.workspace)
 
 
-@ui_prototype
 class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
     """Show a collection detail."""
 
@@ -64,15 +68,23 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
     def get_object(self, queryset=None) -> Collection:
         """Return the collection object to show."""
         if queryset is None:
-            queryset = self.get_queryset()
-        return queryset.get(
-            name=self.kwargs["cname"], category=self.kwargs["ccat"]
-        )
+            queryset = self.get_queryset()  # pragma: no cover
+        try:
+            return queryset.get(
+                name=self.kwargs["cname"], category=self.kwargs["ccat"]
+            )
+        except queryset.model.DoesNotExist:
+            raise Http404(
+                f"{self.kwargs['ccat']} collection"
+                f" {self.kwargs['cname']} not found"
+            )
 
     def get_queryset(self):
         """All collections for authenticated users or only public ones."""
-        return self.get_collections_queryset()
+        queryset = super().get_queryset()
+        return queryset.filter(workspace=self.workspace)
 
+    @ui_prototype
     def get_context_data(self, *args, **kwargs):
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
@@ -99,7 +111,6 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
         return context
 
 
-@ui_prototype
 class CollectionSearchView(
     CollectionViewMixin,
     FormMixinBase[CollectionSearchForm],
@@ -114,15 +125,21 @@ class CollectionSearchView(
     paginate_by = 50
     form_class = CollectionSearchForm
 
-    def dispatch(self, request, *args, **kwargs):
-        """Dispatch requests to this view."""
-        # Populate self.collection from URL args
-        collections = self.get_collections_queryset()
-        self.collection = collections.get(
-            name=kwargs["cname"], category=kwargs["ccat"]
-        )
-        return super().dispatch(request, *args, **kwargs)
+    @cached_property
+    def collection(self) -> Collection:
+        """Collection for this request."""
+        collections = Collection.objects.filter(workspace=self.workspace)
+        try:
+            return collections.get(
+                name=self.kwargs["cname"], category=self.kwargs["ccat"]
+            )
+        except Collection.DoesNotExist:
+            raise Http404(
+                f"{self.kwargs['ccat']} collection"
+                f" {self.kwargs['cname']} not found"
+            )
 
+    @ui_prototype
     def get_queryset(self):
         """All items belonging to the current collection."""
         queryset = (
@@ -138,6 +155,7 @@ class CollectionSearchView(
                 queryset = queryset.filter(category=category)
         return queryset
 
+    @ui_prototype
     def get_form_kwargs(self) -> dict[str, Any]:
         """Get arguments used to instantiate the form."""
         kwargs = super().get_form_kwargs()
@@ -145,6 +163,7 @@ class CollectionSearchView(
         kwargs["data"] = self.request.GET
         return kwargs
 
+    @ui_prototype
     def get_ordering(self):
         """Return field used for sorting."""
         order = self.request.GET.get("order")
@@ -156,6 +175,7 @@ class CollectionSearchView(
 
         return "category"
 
+    @ui_prototype
     def get_context_data(self, *args, **kwargs):
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)

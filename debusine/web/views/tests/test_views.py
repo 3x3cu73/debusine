@@ -35,7 +35,6 @@ from debusine.db.models import (
     User,
     WorkRequest,
     WorkflowTemplate,
-    Workspace,
     default_workspace,
 )
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -45,9 +44,10 @@ from debusine.web.views import (
     DownloadPathView,
     UserTokenDeleteView,
 )
+from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class HomepageViewTests(TestHelpersMixin, TestCase):
+class HomepageViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
     """Tests for the Homepage class."""
 
     no_workspaces_msg = "No workspaces."
@@ -77,6 +77,13 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
             + username
             + '</a>'
         )
+
+    def test_html_check_icon(self) -> None:
+        """Test that _html_check_icon returns the right results."""
+        self.assertIn("green", _html_check_icon(True))
+        self.assertNotIn("green", _html_check_icon(False))
+        self.assertIn("red", _html_check_icon(False))
+        self.assertNotIn("red", _html_check_icon(True))
 
     def test_slash(self):
         """
@@ -123,6 +130,7 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
 
         self.client.force_login(user)
         response = self.client.get(reverse("homepage:homepage"))
+        tree = self.assertHTMLValid(response)
 
         logged_out_url = reverse("accounts:logout")
 
@@ -142,8 +150,9 @@ class HomepageViewTests(TestHelpersMixin, TestCase):
             response, f"No work requests created by {username}."
         )
 
-        self.assertContains(
-            response, _workspace_html_row(Workspace.objects.first()), html=True
+        workspace_rows = self.workspace_list_table_rows(tree)
+        self.assertNodeTextEqual(
+            workspace_rows[0].td.a, default_workspace().name
         )
 
         self.assertNotContains(response, self.no_workspaces_msg, html=True)
@@ -932,70 +941,6 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         self.assertContains(response, '<nav aria-label="pagination">')
 
 
-class WorkspaceListViewTests(TestHelpersMixin, TestCase):
-    """Tests for WorkspaceListView class."""
-
-    only_public_workspaces_message = (
-        "Not authenticated. " "Only public workspaces are listed."
-    )
-
-    def setUp(self):
-        """Create two workspaces: public and private."""
-        self.workspace_public = self.create_workspace(
-            name="Public", public=True
-        )
-        self.workspace_private = self.create_workspace(name="Private")
-
-    def test_get_no_workspaces(self):
-        """No workspaces: 'No workspaces' in response."""
-        Workspace.objects.all().delete()
-        response = self.client.get(reverse("workspaces:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "No workspaces.", html=True)
-
-    def test_get_authenticated_all_workspaces(self):
-        """All Workspaces are listed (request without a user)."""
-        user = get_user_model().objects.create_user(
-            username="username", password="password"
-        )
-        self.client.force_login(user)
-
-        response = self.client.get(reverse("workspaces:list"))
-
-        self.assertContains(
-            response, _workspace_html_row(self.workspace_public), html=True
-        )
-        self.assertContains(
-            response, _workspace_html_row(self.workspace_private), html=True
-        )
-
-        self.assertNotContains(response, self.only_public_workspaces_message)
-
-    def test_workspace_expiration(self):
-        """Render public workspace's non-NULL default expiration delay."""
-        self.workspace_public.default_expiration_delay = timedelta(400)
-        self.workspace_public.save()
-
-        response = self.client.get(reverse("workspaces:list"))
-
-        self.assertContains(
-            response, _workspace_html_row(self.workspace_public), html=True
-        )
-
-    def test_get_not_authenticated_only_public_workspaces(self):
-        """Only public Workspaces are listed (request without a user)."""
-        response = self.client.get(reverse("workspaces:list"))
-
-        self.assertContains(
-            response, _workspace_html_row(self.workspace_public), html=True
-        )
-        self.assertNotContains(
-            response, _workspace_html_row(self.workspace_private), html=True
-        )
-
-        self.assertContains(response, self.only_public_workspaces_message)
-
-
 class UserTokenListViewTests(TestHelpersMixin, TestCase):
     """Tests for UserTokenListView class."""
 
@@ -1566,22 +1511,6 @@ def _html_check_icon(value: bool) -> str:
         return '<i style="color:green;" class="bi bi-check2"></i>'
     else:
         return '<i style="color: red;" class="bi bi-x"></i>'
-
-
-def _workspace_html_row(workspace: Workspace) -> str:
-    """Return HTML for a row containing workspace information."""
-    workrequest_list_url = (
-        reverse("work-requests:list") + f"?workspace={workspace.name}"
-    )
-
-    return (
-        f'<tr>'
-        f'<td><a href="/workspace/{workspace.name}/">{workspace.name}</a></td>'
-        f'<td>{_html_check_icon(workspace.public)}</td>'
-        f'<td>{workspace.default_expiration_delay.days or "Never"}</td>'
-        f'<td><a href="{workrequest_list_url}">Work requests</a></td>'
-        f'</tr>'
-    )
 
 
 def _date_format(dt: datetime) -> str:

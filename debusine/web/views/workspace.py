@@ -9,8 +9,9 @@
 
 """debusine workspace views."""
 
+from django.http import Http404
+
 from debusine.db.models import Collection, Workspace
-from debusine.web.utils import ui_prototype
 from debusine.web.views.base import (
     DetailViewBase,
     ListViewBase,
@@ -27,13 +28,12 @@ class WorkspaceListView(ListViewBase[Workspace]):
 
     def get_queryset(self):
         """All workspaces for authenticated users or only public ones."""
-        if self.request.user.is_authenticated:
-            return Workspace.objects.all()
-        else:
-            return Workspace.objects.filter(public=True)
+        queryset = super().get_queryset()
+        if not self.request.user.is_authenticated:
+            queryset = queryset.filter(public=True)
+        return queryset
 
 
-@ui_prototype
 class WorkspaceDetailView(DetailViewBase[Workspace]):
     """Show a workspace detail."""
 
@@ -44,8 +44,11 @@ class WorkspaceDetailView(DetailViewBase[Workspace]):
     def get_object(self, queryset=None) -> Workspace:
         """Return the workspace object to show."""
         if queryset is None:
-            queryset = self.get_queryset()
-        return queryset.get(name=self.kwargs["wname"])
+            queryset = self.get_queryset()  # pragma: no cover
+        try:
+            return queryset.get(name=self.kwargs["wname"])
+        except queryset.model.DoesNotExist:
+            raise Http404(f"Workspace {self.kwargs['wname']} not found")
 
     def get_queryset(self):
         """All workspaces for authenticated users or only public ones."""

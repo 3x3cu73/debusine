@@ -80,3 +80,21 @@ class ViewTestMixin:
         """
         sample = re.sub(r"\s+", " ", node.text or "").strip()
         cast(TestCase, self).assertEqual(sample, text)
+
+    def workspace_list_table_rows(
+        self, tree: lxml.etree._Element
+    ) -> list[lxml.objectify.ObjectifiedElement]:
+        """Find the workspace list table in the page and return it."""
+        table = tree.xpath("//table[@id='workspace-list-table']")
+        if not table:
+            cast(TestCase, self).fail("page has no workspace list table")
+        return table[0].tbody.tr
+
+    def collection_list_table_rows(
+        self, tree: lxml.etree._Element
+    ) -> list[lxml.objectify.ObjectifiedElement]:
+        """Find the collection list table in the page and return it."""
+        table = tree.xpath("//table[@id='collection-list-table']")
+        if not table:
+            cast(TestCase, self).fail("page has no collection list table")
+        return table[0].tbody.tr
