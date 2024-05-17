@@ -35,6 +35,7 @@ from debusine.db.models import (
     User,
     WorkRequest,
     Worker,
+    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
@@ -312,6 +313,22 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
             category=category,
             workspace=workspace or default_workspace(),
             data=data or {},
+        )
+
+    def create_workflow_template(
+        self,
+        name: str,
+        task_name: str,
+        *,
+        workspace: Workspace | None = None,
+        **kwargs: Any,
+    ) -> WorkflowTemplate:
+        """Create a workflow template."""
+        return WorkflowTemplate.objects.create(
+            name=name,
+            workspace=workspace or default_workspace(),
+            task_name=task_name,
+            **kwargs,
         )
 
 

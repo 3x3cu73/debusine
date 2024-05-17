@@ -380,6 +380,36 @@ class SchedulerTests(HelperMixin, TestCase):
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(workflow.result, WorkRequest.Results.ERROR)
 
+    def test_workflow_unblocks_children(self) -> None:
+        """schedule() unblocks workflow children if possible."""
+        user = TestHelpersMixin.get_test_user()
+        WorkRequest.objects.all().delete()
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=user
+        )
+
+        def populate():
+            children = [workflow.create_child("noop") for _ in range(2)]
+            children[1].add_dependency(children[0])
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate",
+            side_effect=populate,
+        ) as mock_noop_populate:
+            self.assertEqual(schedule(), [workflow])
+
+        mock_noop_populate.assert_called_once_with()
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(workflow.result, WorkRequest.Results.NONE)
+        children = workflow.children.order_by("id")
+        self.assertEqual(children.count(), 2)
+        self.assertEqual(children[0].status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
+
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_worker_connected_without_a_work_request(self):
         """schedule() goes over all workers."""

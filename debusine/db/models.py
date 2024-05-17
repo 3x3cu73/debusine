@@ -446,7 +446,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # Import here to prevent circular imports
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        work_request = self.create(
+        return self.create(
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
@@ -459,8 +459,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 step=step, display_name=display_name or step
             ).dict(exclude_unset=True),
         )
-        work_request.add_dependency(parent)
-        return work_request
 
     def create_workflow(
         self,
@@ -504,8 +502,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 workflow=work_request,
             )
             work_request.save()
-        else:
-            work_request.add_dependency(parent)
 
         try:
             # Instantiate the orchestrator
@@ -522,7 +518,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         ):
             # TODO: How can we store the error so that the user can see it?
             logger.exception("Cannot create a workflow")
-            work_request.status = WorkRequest.Statuses.RUNNING
             work_request.mark_completed(WorkRequest.Results.ERROR)
 
         return work_request
@@ -544,7 +539,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # Import here to prevent circular imports
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        work_request = self.create(
+        return self.create(
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
@@ -557,8 +552,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 step=step, display_name=display_name or step
             ).dict(exclude_unset=True),
         )
-        work_request.add_dependency(parent)
-        return work_request
 
     def pending(
         self, exclude_assigned: bool = False, worker: Worker | None = None
@@ -813,7 +806,7 @@ class WorkRequest(models.Model):
     def create_child(
         self,
         task_name: str,
-        status: Statuses = Statuses.PENDING,
+        status: Statuses = Statuses.BLOCKED,
         task_type: TaskTypes = TaskTypes.WORKER,
         task_data: dict[str, Any] | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
@@ -821,7 +814,7 @@ class WorkRequest(models.Model):
         """Create a child WorkRequest."""
         if self.task_type != TaskTypes.WORKFLOW:
             raise ValueError("Only workflows may have child work requests.")
-        work_request = WorkRequest.objects.create(
+        return WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
@@ -833,8 +826,6 @@ class WorkRequest(models.Model):
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),
         )
-        work_request.add_dependency(self)
-        return work_request
 
     def clean(self):
         """
@@ -977,6 +968,8 @@ class WorkRequest(models.Model):
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
         self.process_event_reactions()
+        if self.parent is not None:
+            self.parent.maybe_finish_workflow()
         return True
 
     def process_event_reactions(self):
@@ -1122,6 +1115,53 @@ class WorkRequest(models.Model):
             self.status = WorkRequest.Statuses.BLOCKED
         self.save()
 
+    def maybe_finish_workflow(self) -> bool:
+        """Update workflow status if its children are no longer in progress."""
+        if (
+            self.task_type == TaskTypes.WORKFLOW
+            and self.status == WorkRequest.Statuses.RUNNING
+            and not self.has_children_in_progress
+        ):
+            if not self.children.exclude(
+                status=WorkRequest.Statuses.COMPLETED
+            ).exists():
+                # All child requests completed normally.
+                if not self.children.exclude(
+                    Q(result=WorkRequest.Results.SUCCESS)
+                    | Q(workflow_data_json__contains={"allow_failure": True})
+                ).exists():
+                    # All child requests completed with SUCCESS.
+                    self.mark_completed(WorkRequest.Results.SUCCESS)
+                else:
+                    # Some child requests completed with FAILURE or ERROR.
+                    self.mark_completed(WorkRequest.Results.FAILURE)
+            else:
+                # Some child requests were aborted.
+                self.mark_aborted()
+            return True
+        else:
+            return False
+
+    def can_be_unblocked(self) -> bool:
+        """Return True if and only if this work request can be unblocked."""
+        # If this work request is in a workflow, then that workflow must
+        # be running.
+        if (
+            self.parent is not None
+            and self.parent.status != WorkRequest.Statuses.RUNNING
+        ):
+            return False
+
+        if self.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
+            # This work request can be unblocked if and only if all its
+            # dependencies have completed.
+            return not self.dependencies.filter(
+                ~Q(status=WorkRequest.Statuses.COMPLETED)
+            ).exists()
+        else:
+            # We don't know how to unblock this work request.
+            return False
+
     def unblock_reverse_dependencies(self):
         """Unblock reverse dependencies."""
         # Shortcuts to keep line length sane
@@ -1134,13 +1174,17 @@ class WorkRequest(models.Model):
             # request and unblock them if no other work request is
             # blocking them
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
-                if rdep.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
-                    other_deps = rdep.dependencies.filter(~Q(id=self.id))
-                    if other_deps.filter(~Q(status=s.COMPLETED)).count() == 0:
-                        rdep.mark_pending()
+                if rdep.can_be_unblocked():
+                    rdep.mark_pending()
         else:  # failure and !allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
                 rdep.mark_aborted()
+
+    def unblock_workflow_children(self) -> None:
+        """Unblock children of a workflow that has just started running."""
+        for child in self.children.filter(status=WorkRequest.Statuses.BLOCKED):
+            if child.can_be_unblocked():
+                child.mark_pending()
 
     def mark_aborted(self) -> bool:
         """
@@ -1151,6 +1195,8 @@ class WorkRequest(models.Model):
         self.completed_at = timezone.now()
         self.status = self.Statuses.ABORTED
         self.save()
+        if self.parent is not None:
+            self.parent.maybe_finish_workflow()
         logger.debug(
             "Marked WorkRequest %s as aborted (from status %s)",
             self.pk,
@@ -1198,6 +1244,16 @@ class WorkRequest(models.Model):
             return self.workflow_data.display_name
         else:
             return self.task_name
+
+    @property
+    def has_children_in_progress(self) -> bool:
+        """Return whether child work requests are still in progress."""
+        return self.children.exclude(
+            status__in={
+                WorkRequest.Statuses.COMPLETED,
+                WorkRequest.Statuses.ABORTED,
+            }
+        ).exists()
 
 
 class File(models.Model):

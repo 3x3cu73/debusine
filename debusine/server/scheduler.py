@@ -154,6 +154,8 @@ def populate_workflow(workflow: WorkRequest) -> bool:
         )
         return False
 
+    workflow.unblock_workflow_children()
+
     return True
 
 
