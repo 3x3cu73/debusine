@@ -70,8 +70,12 @@ class SbuildWorkflowData(BaseWorkflowData):
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
     """A target for an update_environments workflow."""
 
-    codename: str
-    variant: str | None = None
+    codenames: str | list[str]
+    codename_aliases: dict[str, list[str]] = pydantic.Field(
+        default_factory=dict
+    )
+    variants: str | list[str] = pydantic.Field(default_factory=list)
+    backends: str | list[str] = pydantic.Field(default_factory=list)
     architectures: list[str] = pydantic.Field(min_items=1, unique_items=True)
     mmdebstrap_template: dict[str, Any] | None = None
     simplesystemimagebuild_template: dict[str, Any] | None = None
