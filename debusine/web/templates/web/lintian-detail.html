@@ -1,19 +1,22 @@
 {% extends "web/_base.html" %}
 {% block title %}Lintian task detail{% endblock %}
-
 {% block content %}
     <h1>Lintian task detail</h1>
     <p>
         <a href="{% url "work_requests:detail" pk=work_request.pk %}?view=generic">Generic view</a>
     </p>
     <ul>
-        <li>Result: {% include "web/_work_request-result.html" %}</li>
+        <li>
+            Result:
+            {% include "web/_work_request-result.html" %}
+        </li>
         <li>Fail on: {{ fail_on_severity }}</li>
         {% if lintian_txt_path %}
-            <li><a href="{{ lintian_txt_path }}">Lintian output</a></li>
+            <li>
+                <a href="{{ lintian_txt_path }}">Lintian output</a>
+            </li>
         {% endif %}
     </ul>
-
     <h2>Request</h2>
     <ul>
         {% if request_data.source_artifact.lookup %}
@@ -23,20 +26,18 @@
             {% include "web/_summary_artifacts.html" with description="Binary artifacts" artifacts=request_data.binary_artifacts %}
         {% endif %}
     </ul>
-
     <h2>Summary of tags</h2>
     <ul>
-        {% for severity, count in tags_count_severity.items %}
-            <li>{{ severity }}: {{ count }}</li>
-        {% endfor %}
+        {% for severity, count in tags_count_severity.items %}<li>{{ severity }}: {{ count }}</li>{% endfor %}
     </ul>
-
     <h2>Tags</h2>
     {% for file, file_tags in tags.items %}
         <h3>{{ file }}</h3>
         {% for tag_name, tag_content in file_tags.items %}
-            <h4>{% include "web/_tag_severity.html" with tag=tag_name content=tag_content only %}
-                {{ tag_name }}</h4>
+            <h4>
+                {% include "web/_tag_severity.html" with tag=tag_name content=tag_content only %}
+                {{ tag_name }}
+            </h4>
             {% if tag_content.explanation %}
                 {% include "web/_tag_explanation.html" with tag_content=tag_content only %}
             {% endif %}

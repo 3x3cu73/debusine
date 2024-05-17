@@ -89,3 +89,13 @@ max-line-length = 80
 
 [tool.pylint.'MESSAGES CONTROL']
 disable = "too-many-instance-attributes,too-many-locals,too-many-public-methods,too-few-public-methods"
+
+[tool.djlint]
+profile="django"
+# H006: Img tag should have height and width attributes
+# H021: Inline styles should be avoided
+# H023: Do not use entity references
+# H030: Consider adding a meta description
+# H031: Consider adding meta keywords
+# T003: Endblock should have name
+ignore="H006,H021,H023,H030,H031,T003"

@@ -1,7 +1,5 @@
 <details>
-    <summary>
-        {% include "web/_work_request-workflow-child.html" %}
-    </summary>
+    <summary>{% include "web/_work_request-workflow-child.html" %}</summary>
     <ul>
         {# TODO: This should be batched. #}
         {% for child in work_request.children.all %}
