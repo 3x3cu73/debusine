@@ -1,0 +1,39 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Tests for the view tests utilities."""
+
+from django.test import TestCase
+from django.urls import reverse
+
+from rest_framework import status
+
+from debusine.web.views.tests.utils import ViewTestMixin
+
+
+class TestUtils(ViewTestMixin, TestCase):
+    """Tests for view test utility code."""
+
+    def test_invalid_html(self):
+        """Test warnings on invalid HTML."""
+        response = self.client.get(reverse("homepage:homepage"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        response.content = "<!DOCTYPE html><html><does-not-exist></html>"
+        with self.assertRaisesRegex(
+            AssertionError, r"1:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
+        ):
+            self.assertHTMLValid(response)
+
+        response.content = "<!DOCTYPE html><html"
+        with self.assertRaisesRegex(
+            AssertionError,
+            r"1:ERR_GT_REQUIRED:Couldn't find end of Start Tag html",
+        ):
+            self.assertHTMLValid(response)
