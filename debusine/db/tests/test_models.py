@@ -945,6 +945,53 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
 
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
+    def test_expired(self):
+        """Test expired() method."""
+        wr = self.create_work_request(task_name="noop")
+
+        wr.created_at = timezone.now() - timedelta(days=2)
+        wr.expiration_delay = timedelta(days=1)
+        wr.save()
+        self.assertQuerysetEqual(
+            WorkRequest.objects.expired(timezone.now()), [wr]
+        )
+
+        wr.expiration_delay = timedelta(0)
+        wr.save()
+        self.assertQuerysetEqual(
+            WorkRequest.objects.expired(timezone.now()), []
+        )
+
+        wr.created_at = timezone.now()
+        wr.expiration_delay = timedelta(days=1)
+        wr.save()
+        self.assertQuerysetEqual(
+            WorkRequest.objects.expired(timezone.now()), []
+        )
+
+        workspace = Workspace.objects.create_with_name(name="test")
+        workspace.default_expiration_delay = timedelta(days=2)
+        workspace.save()
+        wr.workspace = workspace
+        wr.created_at = timezone.now() - timedelta(days=3)
+        wr.expiration_delay = None
+        wr.save()
+        self.assertQuerysetEqual(
+            WorkRequest.objects.expired(timezone.now()), [wr]
+        )
+
+        workspace.default_expiration_delay = timedelta(days=5)
+        workspace.save()
+        self.assertQuerysetEqual(
+            WorkRequest.objects.expired(timezone.now()), []
+        )
+
+        workspace.default_expiration_delay = timedelta(days=0)
+        workspace.save()
+        self.assertQuerysetEqual(
+            WorkRequest.objects.expired(timezone.now()), []
+        )
+
 
 class FileHelpersMixin(TestHelpersMixin):
     """Helper methods for File model related tests."""
@@ -1334,6 +1381,29 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr = self.create_work_request(task_name="noop")
 
         self.assertEqual(wr.workflow_display_name, "noop")
+
+    def test_effective_expiration_delay(self):
+        """Test WorkRequest.effective_expiration_delay() method."""
+        wr = self.create_work_request(task_name="noop")
+
+        wr.expiration_delay = timedelta(days=1)
+        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
+
+        wr.expiration_delay = timedelta(days=0)
+        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
+
+        workspace = Workspace.objects.create_with_name(name="test")
+        workspace.default_expiration_delay = timedelta(days=2)
+        wr.workspace = workspace
+
+        wr.expiration_delay = timedelta(days=1)
+        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
+
+        wr.expiration_delay = timedelta(days=0)
+        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
+
+        wr.expiration_delay = None
+        self.assertEqual(wr.effective_expiration_delay(), timedelta(days=2))
 
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):

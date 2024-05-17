@@ -112,7 +112,7 @@ Debusine specific commands are under the ``[server]`` section::
     create_notification_channel
     create_token
     create_user
-    delete_expired_artifacts
+    delete_expired
     delete_notification_channel
     delete_tokens
     edit_worker_metadata

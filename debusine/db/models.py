@@ -601,6 +601,30 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Return a QuerySet of tasks in aborted status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.ABORTED)
 
+    def expired(self, at: datetime) -> QuerySet["WorkRequest"]:
+        """
+        Return queryset with work requests that have expired.
+
+        :param at: datetime to check if the work requests are expired.
+        :return: work requests which expire before the given datetime.
+        """
+        return (
+            self.get_queryset()
+            .annotate(
+                effective_expiration_delay=Coalesce(
+                    "expiration_delay",
+                    "workspace__default_expiration_delay",
+                )
+            )
+            .exclude(effective_expiration_delay=timedelta(0))
+            .filter(
+                # https://github.com/typeddjango/django-stubs/issues/1548
+                created_at__lte=(
+                    at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
+                )
+            )
+        )
+
 
 class WorkRequest(models.Model):
     """
@@ -738,6 +762,7 @@ class WorkRequest(models.Model):
     internal_collection = models.ForeignKey(
         "Collection", null=True, blank=True, on_delete=models.PROTECT
     )
+    expiration_delay = models.DurationField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
         indexes = [
@@ -1254,6 +1279,13 @@ class WorkRequest(models.Model):
                 WorkRequest.Statuses.ABORTED,
             }
         ).exists()
+
+    def effective_expiration_delay(self):
+        """Return expiration_delay, inherited if None."""
+        expiration_delay = self.expiration_delay
+        if self.expiration_delay is None:  # inherit
+            expiration_delay = self.workspace.default_expiration_delay
+        return expiration_delay
 
 
 class File(models.Model):

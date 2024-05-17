@@ -21,10 +21,12 @@ from django.utils import timezone
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
     CollectionItem,
     File,
     FileInArtifact,
     FileInStore,
+    WorkRequest,
 )
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
@@ -35,7 +37,7 @@ class Command(DebusineBaseCommand):
     help = "Delete expired artifacts if no other artifact depends on them"
 
     def add_arguments(self, parser):
-        """Add CLI arguments for the delete_expired_artifacts command."""
+        """Add CLI arguments for the delete_expired command."""
         parser.add_argument(
             "--dry-run",
             help="Trial run: do not delete anything",
@@ -44,19 +46,77 @@ class Command(DebusineBaseCommand):
 
     def handle(self, *args, **options):
         """Delete expired artifacts."""
-        delete_expired_artifacts = DeleteExpiredArtifacts(
-            self.stdout, self.stderr
-        )
+        with DeleteOperation(
+            out=self.stdout,
+            err=self.stderr,
+            dry_run=options["dry_run"],
+            verbosity=options["verbosity"],
+        ) as operation:
+            delete_expired_workrequests = DeleteExpiredWorkRequests(operation)
+            delete_expired_workrequests.run()
 
-        delete_expired_artifacts.run(
-            dry_run=options["dry_run"], verbosity=options["verbosity"]
-        )
+            delete_expired_artifacts = DeleteExpiredArtifacts(operation)
+            delete_expired_artifacts.run()
 
         raise SystemExit(0)
 
 
 class LockTableFailed(BaseException):
     """Raised if a "LOCK TABLE" failed."""
+
+
+class DeleteOperation:
+    """Coordinate multiple delete operations."""
+
+    def __init__(
+        self,
+        *,
+        out: TextIOWrapper,
+        err: TextIOWrapper,
+        dry_run: bool = True,
+        verbosity: int = 0,
+    ):
+        """
+        Initialize object.
+
+        :param out: to write information of deleted artifacts.
+        :param err: to write errors that might happen during the deletion.
+        :param dry_run: If True, no changes will be made to the database or
+            files; instead the method will only simulate the execution
+            of the actions that would have been taken.
+        :param verbosity: If True, the method will provide detailed information
+            about the execution progress and results.
+        """
+        self._out: TextIOWrapper = out
+        self._err: TextIOWrapper = err
+
+        self._verbosity: int = verbosity
+        self.dry_run: bool = dry_run
+        # datetime where all delete operations started
+        self.initial_time: datetime = (
+            timezone.now()
+        )  # time used for all the checks
+
+    def __enter__(self) -> "DeleteOperation":
+        """Context manager start."""
+        if self.dry_run:
+            self.verbose("dry-run mode: no changes will be made\n")
+        return self
+
+    def __exit__(self, *args) -> None:
+        """Context manager end."""
+        if self.dry_run:
+            self.verbose("dry-run mode: no changes were made\n")
+        return None
+
+    def error(self, message: str) -> None:
+        """Print an error message."""
+        self._err.write(message)
+
+    def verbose(self, message: str) -> None:
+        """Print a verbose message."""
+        if self._verbosity > 1:
+            self._out.write(message)
 
 
 class DeleteExpiredArtifacts:
@@ -71,21 +131,13 @@ class DeleteExpiredArtifacts:
     Implemented using Mark and Sweep.
     """
 
-    def __init__(self, out: TextIOWrapper, err: TextIOWrapper):
+    def __init__(self, operation: DeleteOperation) -> None:
         """
         Initialize object.
 
-        :param out: to write information of deleted artifacts.
-        :param err: to write errors that might happen during the deletion.
+        :param operation: class used for output
         """
-        self._out: TextIOWrapper = out
-        self._err: TextIOWrapper = err
-
-        self._verbosity: int = 0
-        self._dry_run: bool = True
-
-        # datetime that run() was called:
-        self._initial_time: datetime | None = None
+        self.operation = operation
 
         self._lock_timeout_secs: float = 5
 
@@ -123,37 +175,22 @@ class DeleteExpiredArtifacts:
 
             yield cursor
 
-    def run(self, *, dry_run: bool, verbosity: int):
-        """
-        Delete the expired artifacts (with dry_run or verbosity levels).
-
-        :param dry_run: If True, no changes will be made to the database or
-            files; instead the method will only simulate the execution
-            of the actions that would have been taken.
-        :param verbosity: If True, the method will provide detailed information
-            about the execution progress and results.
-        """
-        self._initial_time = timezone.now()  # time used for all the checks
-        self._verbosity = verbosity
-        self._dry_run = dry_run
-
-        if self._dry_run and self._verbosity > 1:
-            self._out.write("dry-run mode: no changes will be made\n")
-
+    def run(self) -> None:
+        """Delete the expired artifacts (with dry_run or verbosity levels)."""
         try:
             with self.lock_tables(self._tables_to_lock()):
-                CollectionItem.objects.drop_full_history(self._initial_time)
-                CollectionItem.objects.drop_metadata(self._initial_time)
+                CollectionItem.objects.drop_full_history(
+                    self.operation.initial_time
+                )
+                CollectionItem.objects.drop_metadata(
+                    self.operation.initial_time
+                )
                 artifact_ids = self._mark_to_keep()
 
                 delete_files_from_stores = self._sweep(artifact_ids)
 
-                if self._dry_run:
+                if self.operation.dry_run:
                     transaction.set_rollback(True)
-
-                    if self._verbosity > 1:
-                        self._out.write("dry-run mode: no changes were made\n")
-
             with self.lock_tables(self._tables_to_lock()):
                 # delete_files_from_stores is empty for --dry-run because
                 # self._delete_artifact() does not return any files to delete
@@ -161,7 +198,7 @@ class DeleteExpiredArtifacts:
 
                 self._delete_files_from_stores(delete_files_from_stores)
         except LockTableFailed as exc:
-            self._err.write(f"{exc}. Try again.\n")
+            self.operation.error(f"{exc}. Try again.\n")  # noqa: G004
 
     def _mark_to_keep(self) -> set[int]:
         """
@@ -174,8 +211,7 @@ class DeleteExpiredArtifacts:
         marked_to_keep: set[int] = set()
         visited: set[int] = set()
 
-        assert self._initial_time is not None
-        not_expired = Artifact.objects.not_expired(self._initial_time)
+        not_expired = Artifact.objects.not_expired(self.operation.initial_time)
         part_of_collection = (
             Artifact.objects.part_of_collection_with_retains_artifacts()
         )
@@ -201,7 +237,7 @@ class DeleteExpiredArtifacts:
         :return: files that might be able to be deleted (if they don't exist
           in another artifact besides the ones that is being deleted).
         """
-        if self._dry_run:
+        if self.operation.dry_run:
             return set()
 
         for collection_item in artifact.collection_items.all():
@@ -238,8 +274,8 @@ class DeleteExpiredArtifacts:
         to be deleted after the transaction and only if no other FileInArtifact
         has the file.
         """
-        if len(file_objs) > 0 and self._verbosity > 1:
-            self._out.write("Deleting files from the store\n")
+        if len(file_objs) > 0:
+            self.operation.verbose("Deleting files from the store\n")
 
         for fileobj in file_objs:
             if not FileInArtifact.objects.filter(file=fileobj).exists():
@@ -266,23 +302,21 @@ class DeleteExpiredArtifacts:
         :return: File objects that can potentially be deleted (if not used
           by any other artifact).
         """
-        assert self._initial_time is not None
         delete_files_from_stores = set()
         number_of_artifacts_deleted = 0
         with transaction.atomic():
             for artifact_expired in Artifact.objects.expired(
-                self._initial_time
+                self.operation.initial_time
             ).order_by("id"):
                 if (artifact_id := artifact_expired.id) not in artifact_ids:
                     number_of_artifacts_deleted += 1
                     files_to_delete = self._delete_artifact(artifact_expired)
                     delete_files_from_stores.update(files_to_delete)
 
-                    if self._verbosity > 1:
-                        self._out.write(f"Deleted artifact {artifact_id}\n")
+                    self.operation.verbose(f"Deleted artifact {artifact_id}\n")
 
-        if self._verbosity > 1 and number_of_artifacts_deleted == 0:
-            self._out.write("There were no expired artifacts\n")
+        if number_of_artifacts_deleted == 0:
+            self.operation.verbose("There were no expired artifacts\n")
 
         return delete_files_from_stores
 
@@ -301,3 +335,86 @@ class DeleteExpiredArtifacts:
             self._traverse_and_mark_from_artifact(
                 artifact_targeting.id, marked_to_keep, visited
             )
+
+
+class DeleteExpiredWorkRequests:
+    """
+    Delete expired work requests.
+
+    Delete work requests that don't have unexpired child work requests.
+
+    Delete also the work requests' internal collection if present.
+    """
+
+    #: Work requests to delete
+    work_requests: set[WorkRequest]
+    #: Internal collections to delete
+    collections: set[Collection]
+
+    def __init__(self, operation: DeleteOperation) -> None:
+        """
+        Initialize object.
+
+        :param operation: class used for output
+        """
+        self.operation = operation
+
+    def scan_work_requests(self) -> None:
+        """Look for work requests to delete, filling self.work_requests."""
+        to_delete = {
+            wr
+            for wr in WorkRequest.objects.expired(
+                at=self.operation.initial_time
+            )
+        }
+
+        # Keep work requests whose parent is not expired
+        while to_delete:
+            to_keep: set[WorkRequest] = set()
+            for wr in to_delete:
+                if wr.parent is not None and wr.parent not in to_delete:
+                    to_keep.add(wr)
+            to_delete -= to_keep
+            if not to_keep:
+                break
+
+        self.work_requests = to_delete
+
+    def scan_collections(self) -> None:
+        """Look for collections to delete, filling self.collections."""
+        collections: set[Collection] = set()
+        for wr in self.work_requests:
+            if wr.internal_collection:
+                collections.add(wr.internal_collection)
+        self.collections = collections
+
+    def perform_deletions(self) -> None:
+        """Delete objects found in self.work_requests and self.collections."""
+        WorkRequest.objects.filter(
+            id__in=[wr.id for wr in self.work_requests]
+        ).delete()
+        CollectionItem.objects.filter(
+            parent_collection__in=self.collections
+        ).delete()
+        Collection.objects.filter(
+            id__in=[c.id for c in self.collections]
+        ).delete()
+
+    def run(self) -> None:
+        """Find and optionally delete the expired work requests."""
+        with transaction.atomic():
+            self.scan_work_requests()
+            self.scan_collections()
+
+            if self.work_requests:
+                self.operation.verbose(
+                    f"Deleting {len(self.work_requests)} expired work requests"
+                    f" and {len(self.collections)} expired collections\n"
+                )
+
+                # FIXME: do we enumerate each deleted work request to stdout?
+
+                if not self.operation.dry_run:
+                    self.perform_deletions()
+            else:
+                self.operation.verbose("There were no expired work requests\n")
