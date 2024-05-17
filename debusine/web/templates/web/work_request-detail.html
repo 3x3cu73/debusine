@@ -1,43 +1,63 @@
 {% extends "web/_base.html" %}
 {% block title %}Work request{% endblock %}
-
 {% block content %}
     {% if work_request.is_part_of_workflow %}
-    <h1>Workflow information</h1>
-    <ul>
-        {% with work_request_root=work_request.get_workflow_root %}
-            {% if work_request_root != work_request %}
-                <li>Root: <a href="{% url "work_requests:detail" pk=work_request_root.id %}">{{ work_request_root.workflow_display_name }}</a></li>
+        <h1>Workflow information</h1>
+        <ul>
+            {% with work_request_root=work_request.get_workflow_root %}
+                {% if work_request_root != work_request %}
+                    <li>
+                        Root: <a href="{% url "work_requests:detail" pk=work_request_root.id %}">{{ work_request_root.workflow_display_name }}</a>
+                    </li>
+                {% endif %}
+            {% endwith %}
+            {% if work_request.parent %}
+                <li>
+                    Parent: <a href="{% url "work_requests:detail" pk=work_request.parent.id %}">{{ work_request.parent.workflow_display_name }}</a>
+                </li>
             {% endif %}
-        {% endwith %}
-        {% if work_request.parent %}
-            <li>Parent: <a href="{% url "work_requests:detail" pk=work_request.parent.id %}">{{ work_request.parent.workflow_display_name }}</a></li>
-        {% endif %}
-        {% if work_request.children.all %}
-            <li>{% include "web/_work_request-descendants.html" %}</li>
-        {% endif %}
-    </ul>
+            {% if work_request.children.all %}
+                <li>{% include "web/_work_request-descendants.html" %}</li>
+            {% endif %}
+        </ul>
     {% endif %}
-
     <h1>Work request information</h1>
     {% if specialized_view_path %}
-        <p><a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a></p>
+        <p>
+            <a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a>
+        </p>
     {% endif %}
     <ul>
         <li>Id: {{ work_request.id }}</li>
-        <li>Status: {% include "web/_work_request-status.html" with status=work_request.status only %}</li>
-        <li>Result: {% include "web/_work_request-result.html" with result=work_request.result only %}</li>
-        <li>Worker: {% if work_request.worker %}{{ work_request.worker.name }}{% else %}N/A{% endif %}</li>
+        <li>
+            Status:
+            {% include "web/_work_request-status.html" with status=work_request.status only %}
+        </li>
+        <li>
+            Result:
+            {% include "web/_work_request-result.html" with result=work_request.result only %}
+        </li>
+        <li>
+            Worker:
+            {% if work_request.worker %}
+                {{ work_request.worker.name }}
+            {% else %}
+                N/A
+            {% endif %}
+        </li>
         <li>Workspace: {{ work_request.workspace.name }}</li>
         <li>Task type: {{ work_request.task_type }}</li>
         <li>Task name: {{ work_request.task_name }}</li>
-        <li>Artifacts:
+        <li>
+            Artifacts:
             {% if artifacts %}
                 <ul>
                     {% for artifact in artifacts %}
-                        <li>Id: <a href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.id }}</a>
+                        <li>
+                            Id: <a href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.id }}</a>
                             (<a href="{% url "artifacts:detail" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
-                            Category: {{ artifact.category }}</li>
+                            Category: {{ artifact.category }}
+                        </li>
                     {% endfor %}
                 </ul>
             {% elif work_request.status == "completed" %}
@@ -47,17 +67,21 @@
         <li>Created by: {{ work_request.created_by }}</li>
         <li>Created at: {{ work_request.created_at }}</li>
         <li>Started at: {{ work_request.started_at|default_if_none:"N/A" }}</li>
-        <li>Duration: {% if work_request.duration != None %}
-            {{ work_request.duration|floatformat:0 }} seconds
-        {% else %}
-            N/A
-        {% endif %}
+        <li>
+            Duration:
+            {% if work_request.duration != None %}
+                {{ work_request.duration|floatformat:0 }} seconds
+            {% else %}
+                N/A
+            {% endif %}
         </li>
-        <li>Task data:
+        <li>
+            Task data:
             <pre><code>{{ task_data }}</code></pre>
         </li>
         {% if validation_error %}
-            <li>Validation error:
+            <li>
+                Validation error:
                 <pre><code>{{ validation_error }}</code></pre>
             </li>
         {% endif %}
