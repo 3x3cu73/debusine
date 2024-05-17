@@ -529,7 +529,8 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): artifact of category
   ``debian:system-tarball`` that will be used to run piuparts itself.
-* ``base_tgz`` (:ref:`lookup-single`, required): artifact of category
+* ``base_tgz`` (:ref:`lookup-single` with default category
+  ``debian:environments``, required): artifact of category
   ``debian:system-tarball`` that will be used to run piuparts tests, through
   ``piuparts --base-tgz``. If the artifact's data has ``with_dev: True``,
   the task will remove the files ``/dev/*`` before using it.

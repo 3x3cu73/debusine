@@ -126,7 +126,9 @@ class Piuparts(
         (base_tar_dir := download_directory / "base_tar").mkdir()
 
         base_tgz_response = self.fetch_artifact(
-            self.data.base_tgz, base_tar_dir
+            self.data.base_tgz,
+            base_tar_dir,
+            default_category="debian:environments",
         )
 
         self._distribution_codename = base_tgz_response.data["codename"]
