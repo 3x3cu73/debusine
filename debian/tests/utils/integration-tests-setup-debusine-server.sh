@@ -28,3 +28,7 @@ systemctl restart debusine-server-celery
 systemctl restart debusine-server-periodic-tasks
 systemctl restart debusine-server-scheduler
 systemctl restart nginx
+
+# Create a debian:environments collection for use by tests
+sudo -u debusine-server debusine-admin create_collection \
+	debian debian:environments </dev/null

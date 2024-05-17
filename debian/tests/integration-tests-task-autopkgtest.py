@@ -59,7 +59,6 @@ class IntegrationTaskAutopkgtestTests(
         self.architecture = subprocess.check_output(
             ["dpkg", "--print-architecture"], text=True
         ).strip()
-        self.environment_id = self.find_system_image(suite="bookworm")
 
         self.worker = Worker()
 
@@ -74,7 +73,7 @@ class IntegrationTaskAutopkgtestTests(
                 "binary_artifacts": [upload_artifact_id],
             },
             "host_architecture": self.architecture,
-            "environment": self.environment_id,
+            "environment": "debian/match:codename=bookworm",
             "backend": "unshare",
         }
 

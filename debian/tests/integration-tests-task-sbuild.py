@@ -77,8 +77,6 @@ class IntegrationTaskSbuildTests(
             self.schroot_available(self.distribution, self.architecture)
         )
 
-        self._environment_id = self.find_system_image(suite="bookworm")
-
         self._worker = Worker()
 
     def test_work_request_sbuild_schroot(self):
@@ -102,7 +100,7 @@ class IntegrationTaskSbuildTests(
             architecture=self.architecture,
             source_artifact_id=artifact_id,
             backend="unshare",
-            environment_id=self._environment_id,
+            environment="debian/match:codename=bookworm",
         )
 
         self.submit_verify_work_request(task_data)
@@ -248,7 +246,7 @@ class IntegrationTaskSbuildTests(
         architecture: str,
         source_artifact_id: int,
         backend: str,
-        environment_id: int | None = None,
+        environment: int | None = None,
         distribution: str | None = None,
     ) -> str:
         """Return valid task_data for an sbuild work request from artifact."""
@@ -262,8 +260,8 @@ class IntegrationTaskSbuildTests(
         if distribution is not None:
             data["distribution"] = distribution
 
-        if environment_id is not None:
-            data["environment"] = environment_id
+        if environment is not None:
+            data["environment"] = environment
 
         return yaml.safe_dump(data)
 

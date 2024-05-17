@@ -174,81 +174,52 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                     print(requests.get(file_information["url"]).text)
                     print("<<<<<<<<<<<")
 
-    # TODO: This should be replaced by a lookup in debian:environments.
     @staticmethod
-    def find_system_image(
-        *, suite: str, category: str = "debian:system-tarball"
-    ) -> int:
+    def create_system_images_mmdebstrap(
+        suites: list[str], backend: str = "unshare"
+    ) -> None:
         """
-        Find the most recent image of suite to build with.
+        Create debian:system-image artifacts and add them to a collection.
 
-        Return the artifact ID.
+        :param suites: suites of the system images
         """
-        work_requests = Client.execute_command("list-work-requests")["results"]
-        for work_request in work_requests:
-            task_data = work_request["task_data"]
-            if (
-                work_request["status"] == "completed"
-                and work_request["result"] == "success"
-                and work_request["task_name"] == "mmdebstrap"
-                and task_data["bootstrap_options"]["variant"] == "apt"
-                and len(task_data["bootstrap_repositories"]) == 1
-                and task_data["bootstrap_repositories"][0]["suite"] == suite
-            ):
-                # Load the artifacts
-                work_request = Client.execute_command(
-                    "show-work-request", work_request["id"]
-                )
-                for artifact in work_request["artifacts"]:
-                    if artifact["category"] == category:
-                        return artifact["id"]
-        raise Exception(f"No {suite} {category} found")
-
-    # TODO: This should be replaced by a workflow that builds the image and
-    # then adds it to debian:environments, so that tasks can look it up
-    # there.
-    @staticmethod
-    def create_system_image_mmdebstrap(suite: str) -> list[int]:
-        """
-        Create a debian:system-image, return artifact ids of system-tarballs.
-
-        :param suite: suite of the system image
-        :return: artifact ids of category debian:system-tarball created by
-          the work request..
-        """
-        task_data = {
-            "bootstrap_options": {
-                "architecture": subprocess.check_output(
-                    ["dpkg", "--print-architecture"], text=True
-                ).strip(),
-                "variant": "apt",
-            },
-            "bootstrap_repositories": [
+        template_data = {
+            "vendor": "debian",
+            "targets": [
                 {
-                    "mirror": "http://deb.debian.org/debian",
-                    "suite": suite,
-                    "components": ["main"],
+                    "codenames": suites,
+                    "backends": [backend],
+                    "architectures": [
+                        subprocess.check_output(
+                            ["dpkg", "--print-architecture"], text=True
+                        ).strip()
+                    ],
+                    "mmdebstrap_template": {
+                        "bootstrap_options": {"variant": "apt"},
+                        "bootstrap_repositories": [
+                            {
+                                "mirror": "http://deb.debian.org/debian",
+                                "components": ["main"],
+                            }
+                        ],
+                    },
                 }
             ],
         }
 
-        work_request_id = Client.execute_command(
-            "create-work-request",
-            "mmdebstrap",
-            stdin=yaml.safe_dump(task_data),
-        )["work_request_id"]
+        workflow_template_result = Client.execute_command(
+            "create-workflow-template",
+            f"mmdebstrap-environment-{'-'.join(suites)}",
+            "update_environments",
+            stdin=yaml.safe_dump(template_data),
+        )
+        assert workflow_template_result.returncode == 0
+
+        workflow_id = Client.execute_command(
+            "create-workflow",
+            f"mmdebstrap-environment-{'-'.join(suites)}",
+            stdin=yaml.safe_dump({}),
+        )["workflow_id"]
 
         # The worker should get the new work request and start executing it
-        Client.wait_for_work_request_completed(work_request_id, "success")
-
-        work_request = Client.execute_command(
-            "show-work-request", work_request_id
-        )
-
-        system_tarballs: list[int] = []
-
-        for artifact in work_request["artifacts"]:
-            if artifact["category"] == "debian:system-tarball":
-                system_tarballs.append(artifact["id"])
-
-        return system_tarballs
+        assert Client.wait_for_work_request_completed(workflow_id, "success")
