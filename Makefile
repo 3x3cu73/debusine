@@ -11,11 +11,14 @@ endif
 
 # Quick sanity check to run before each commit
 check:
-	tox -e pyupgrade,black,flake8,codespell,mypy,shellcheck
+	tox -e pyupgrade,black,djlint,flake8,codespell,mypy,shellcheck
 
 # Reformat the code and show changes made by black
 black:
 	tox -e format
+
+djlint:
+	tox -e djlint
 
 coverage:
 	python3 -m coverage erase
@@ -29,4 +32,4 @@ coverage:
 	python3 -m coverage html
 	python3 -m coverage report -m | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
 
-.PHONY: check black coverage
+.PHONY: check black djlint coverage
