@@ -58,7 +58,7 @@ class ViewTestMixin:
 
         Returns the parsed tree.
         """
-        parser = lxml.etree.HTMLParser()
+        parser = lxml.etree.HTMLParser(remove_blank_text=True)
         parser.set_element_class_lookup(
             lxml.objectify.ObjectifyElementClassLookup()
         )
@@ -67,3 +67,15 @@ class ViewTestMixin:
         errors = self._filter_parser_error_log(parser.error_log)
         cast(TestCase, self).assertEqual(errors, [])
         return cast(lxml.objectify.ObjectifiedElement, root)
+
+    def assertNodeTextEqual(
+        self, node: lxml.objectify.ObjectifiedElement, text: str
+    ) -> None:
+        """
+        Ensure that node.text matches the given text.
+
+        Multiple spaces in node.text are compacted like it would happen in a
+        browser
+        """
+        sample = re.sub(r"\s+", " ", node.text or "").strip()
+        cast(TestCase, self).assertEqual(sample, text)

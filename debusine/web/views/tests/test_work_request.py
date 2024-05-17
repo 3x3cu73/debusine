@@ -91,7 +91,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         info_list = tree.xpath("//ul[@id='work-request-information']")[0]
 
         # Check some fields
-        self.assertEqual(info_list.li[0].text, f"Id: {self.work_request.id}")
+        self.assertNodeTextEqual(info_list.li[0], f"Id: {self.work_request.id}")
         self.assertContains(
             response,
             f"<li>Status: "
@@ -104,16 +104,16 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             f"{_html_work_request_result(self.work_request.result)}</li>",
             html=True,
         )
-        self.assertEqual(
-            info_list.li[3].text, f"Worker: {self.work_request.worker.name}"
+        self.assertNodeTextEqual(
+            info_list.li[3], f"Worker: {self.work_request.worker.name}"
         )
-        self.assertEqual(
-            info_list.li[4].text,
+        self.assertNodeTextEqual(
+            info_list.li[4],
             f"Workspace: {self.work_request.workspace.name}",
         )
-        self.assertEqual(info_list.li[5].text, "Task type: Worker")
-        self.assertEqual(
-            info_list.li[6].text, f"Task name: {self.work_request.task_name}"
+        self.assertNodeTextEqual(info_list.li[5], "Task type: Worker")
+        self.assertNodeTextEqual(
+            info_list.li[6], f"Task name: {self.work_request.task_name}"
         )
 
         for artifact in Artifact.objects.filter(
