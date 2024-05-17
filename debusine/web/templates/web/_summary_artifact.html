@@ -1,9 +1,10 @@
 <li>
-    {{ description }} ({{ artifact.lookup }}
+    {{ description }}
     {% if artifact.id is not None %}
-        : <a href="{% url 'artifacts:detail' artifact_id=artifact.id %}">#{{ artifact.id }}</a>
+        ({{ artifact.lookup }}: <a href="{% url 'artifacts:detail' artifact_id=artifact.id %}">#{{ artifact.id }}</a>)
+    {% else %}
+        ({{ artifact.lookup }})
     {% endif %}
-    )
     <ul>
         {% for file in artifact.files %}<li>{{ file }}</li>{% endfor %}
     </ul>
