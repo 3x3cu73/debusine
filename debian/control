@@ -30,6 +30,7 @@ Build-Depends:
  python3-fasteners,
  python3-jsonpath-rw,
  python3-jwcrypto,
+ python3-lxml,
  python3-psutil,
  python3-psycopg2,
  python3-pydantic,
