@@ -71,7 +71,7 @@ from debusine.tasks.models import (
     parse_key_value_lookup_segment,
     parse_lookup_string_segments,
 )
-from debusine.utils import extract_generic_type_argument
+from debusine.utils import extract_generic_type_arguments
 
 
 class TaskConfigError(Exception):
@@ -159,9 +159,7 @@ class BaseTask(Generic[TD]):
 
         # The task data type, computed by introspecting the type argument
         # used to specialize this generic class.
-        cls.task_data_type = extract_generic_type_argument(
-            cls, BaseTask, BaseTaskData
-        )
+        [cls.task_data_type] = extract_generic_type_arguments(cls, BaseTask)
 
         if abc.ABC in cls.__bases__:
             # Ideally we would check cls.__abstractmethods__: classes
