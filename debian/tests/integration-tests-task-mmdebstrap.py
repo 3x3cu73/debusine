@@ -26,11 +26,11 @@ from utils.worker import Worker
 logger = logging.getLogger(__name__)
 
 
-class IntegrationTaskAutopkgtestTests(
+class IntegrationTaskMmDebstrapTests(
     IntegrationTestHelpersMixin, unittest.TestCase
 ):
     """
-    Integration test for the autopkgtest task.
+    Integration test for the mmdebstrap task.
 
     These tests assume:
     - debusine-server is running
@@ -43,7 +43,7 @@ class IntegrationTaskAutopkgtestTests(
     def setUp(self):
         """Initialize test."""
         # If debusine-server or nginx was launched just before the
-        # integration-tests-autopkgtest.py is launched the debusine-server
+        # integration-tests-task-mmdebstrap.py is launched the debusine-server
         # might not be yet available. Let's wait for the debusine-server to be
         # reachable if it's not ready yet
         self.assertTrue(
@@ -55,10 +55,9 @@ class IntegrationTaskAutopkgtestTests(
         self.worker = Worker()
 
     def test_mmdebstrap(self):
-        """Create a mmdebstrap job: download the artifact and build."""
-        self.assertEqual(
-            len(self.create_system_image_mmdebstrap("bookworm")), 1
-        )
+        """Create a workflow to run mmdebstrap."""
+        # This asserts that the workflow succeeds.
+        self.create_system_images_mmdebstrap(["bookworm", "trixie"])
 
 
 if __name__ == '__main__':

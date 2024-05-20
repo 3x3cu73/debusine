@@ -88,7 +88,11 @@ class PiupartsTaskTests(
         patcher = mock.patch.object(self.task, "fetch_artifact", autospec=True)
         mocked = patcher.start()
 
-        def _create_basetgz_file(artifact_id: int, destination: Path):
+        def _create_basetgz_file(
+            artifact_id: int,
+            destination: Path,
+            default_category: str | None = None,  # noqa: U100
+        ):
             with tarfile.open(destination / filename, "w:xz") as tar:
                 tarinfo = tarfile.TarInfo(name="./foo")
                 tarinfo.size = 12
@@ -219,7 +223,9 @@ class PiupartsTaskTests(
         destination_dir = download_directory / "base_tar"
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz, destination_dir
+            self.task.data.base_tgz,
+            destination_dir,
+            default_category="debian:environments",
         )
         self.assertEqual(self.task._base_tar, destination_dir / filename)
         self.assertEqual(self.task._distribution_codename, codename)
@@ -242,7 +248,9 @@ class PiupartsTaskTests(
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz, destination_dir
+            self.task.data.base_tgz,
+            destination_dir,
+            default_category="debian:environments",
         )
 
         # Downloaded system.tar.xz, then processed it and renamed to system.tar
@@ -297,7 +305,9 @@ class PiupartsTaskTests(
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz, destination_dir
+            self.task.data.base_tgz,
+            destination_dir,
+            default_category="debian:environments",
         )
 
         self.assertEqual(

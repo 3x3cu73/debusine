@@ -63,19 +63,16 @@ class IntegrationTaskPiupartsTests(
         """Create piuparts job: input is "hello" source package."""
         upload_artifact_id = self.create_artifact_upload(["hello"])
 
-        base_tgz_id = self.find_system_image(suite="bookworm")
-        # Needs piuparts >= 1.3.
-        environment_id = self.create_system_image_mmdebstrap("trixie")[0]
-
         task_data = textwrap.dedent(
             f'''\
             input:
               binary_artifacts:
               - {upload_artifact_id}
             host_architecture: {self.architecture}
-            environment: {environment_id}
+            # Needs piuparts >= 1.3.
+            environment: debian/match:codename=trixie
             backend: unshare
-            base_tgz: {base_tgz_id}
+            base_tgz: debian/match:format=tarball:codename=bookworm
             '''
         )
 

@@ -56,13 +56,11 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
         """Create blhc job: input is an empty build log."""
         artifact_id = self.create_artifact_build_logs("foo.build", "")
 
-        environment_id = self.find_system_image(suite="bookworm")
-
         task_data = textwrap.dedent(
             f'''\
             input:
               artifact: {artifact_id}
-            environment: {environment_id}
+            environment: debian/match:codename=bookworm
             backend: unshare
             '''
         )
