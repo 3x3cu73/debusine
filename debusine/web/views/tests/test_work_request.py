@@ -43,13 +43,14 @@ from debusine.web.views.tests.test_views import (
     _html_work_request_status,
     _sort_table_handle,
 )
+from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
     WorkRequestListView,
 )
 
 
-class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
+class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
     """Tests for WorkRequestDetailView class."""
 
     def setUp(self):
@@ -85,11 +86,12 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        info_list = tree.xpath("//ul[@id='work-request-information']")[0]
 
         # Check some fields
-        self.assertContains(
-            response, f"<li>Id: {self.work_request.id}</li>", html=True
-        )
+        self.assertNodeTextEqual(info_list.li[0], f"Id: {self.work_request.id}")
         self.assertContains(
             response,
             f"<li>Status: "
@@ -102,21 +104,16 @@ class WorkRequestDetailViewTests(TestHelpersMixin, TestCase):
             f"{_html_work_request_result(self.work_request.result)}</li>",
             html=True,
         )
-        self.assertContains(
-            response,
-            f"<li>Worker: {self.work_request.worker.name}</li>",
-            html=True,
+        self.assertNodeTextEqual(
+            info_list.li[3], f"Worker: {self.work_request.worker.name}"
         )
-        self.assertContains(
-            response,
-            f"<li>Workspace: {self.work_request.workspace.name}</li>",
-            html=True,
+        self.assertNodeTextEqual(
+            info_list.li[4],
+            f"Workspace: {self.work_request.workspace.name}",
         )
-        self.assertContains(response, "<li>Task type: Worker</li>", html=True)
-        self.assertContains(
-            response,
-            f"<li>Task name: {self.work_request.task_name}</li>",
-            html=True,
+        self.assertNodeTextEqual(info_list.li[5], "Task type: Worker")
+        self.assertNodeTextEqual(
+            info_list.li[6], f"Task name: {self.work_request.task_name}"
         )
 
         for artifact in Artifact.objects.filter(

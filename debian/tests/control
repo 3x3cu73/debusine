@@ -17,6 +17,7 @@ Tests: unit-tests-server
 Depends:
  debusine-server,
  postgresql,
+ python3-lxml,
  redis-server,
 Restrictions: allow-stderr, needs-root
 
