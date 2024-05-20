@@ -175,15 +175,18 @@ class CollectionItemMatcher(BaseTaskDataModel):
 class CollectionItemLookupDict(BaseTaskDataModel):
     """Dictionary lookups for collection items."""
 
+    class Config(BaseTaskDataModel.Config):
+        frozen = True
+
     collection: CollectionItemLookupSingle
     child_type: CollectionItemLookupChildType = (
         CollectionItemLookupChildType.ARTIFACT
     )
     category: str | None = None
     name_matcher: CollectionItemMatcher | None = None
-    data_matchers: dict[str, CollectionItemMatcher] = pydantic.Field(
-        default_factory=dict
-    )
+    # Logically a mapping, but we turn it into a tuple so that lookups are
+    # hashable.
+    data_matchers: tuple[tuple[str, CollectionItemMatcher], ...] = ()
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
@@ -212,6 +215,10 @@ class CollectionItemLookupDict(BaseTaskDataModel):
                     return ("data", data_key)
                 case _:
                     return ()
+
+        data_matchers: dict[str, CollectionItemMatcher] = dict(
+            values.get("data_matchers", ())
+        )
 
         for key, group in groupby(
             sorted(values, key=matcher_prefix), matcher_prefix
@@ -252,9 +259,12 @@ class CollectionItemLookupDict(BaseTaskDataModel):
             else:
                 assert words[0] == "data"
                 assert data_key is not None
-                values.setdefault("data_matchers", {})[data_key] = matcher
+                data_matchers[data_key] = matcher
             for k in matcher_names:
                 del values[k]
+
+        if data_matchers:
+            values["data_matchers"] = tuple(sorted(data_matchers.items()))
 
         return values
 
@@ -277,7 +287,7 @@ class CollectionItemLookupDict(BaseTaskDataModel):
                 value[f"name__{self.name_matcher.kind}"] = (
                     self.name_matcher.value
                 )
-        for key, matcher in self.data_matchers.items():
+        for key, matcher in self.data_matchers:
             if matcher.kind == CollectionItemMatcherKind.EXACT:
                 value[f"data__{key}"] = matcher.value
             else:
