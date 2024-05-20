@@ -31,11 +31,18 @@ from debusine.client.models import (
 )
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
+from debusine.tasks.models import (
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
+)
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 
-TaskClass = TypeVar("TaskClass", bound=BaseTask[Any])
-ExternalTaskClass = TypeVar("ExternalTaskClass", bound=BaseExternalTask[Any])
+TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
+ExternalTaskClass = TypeVar(
+    "ExternalTaskClass", bound=BaseExternalTask[Any, Any]
+)
 
 
 class TaskTestProtocol(Protocol, Generic[TaskClass]):
@@ -44,6 +51,41 @@ class TaskTestProtocol(Protocol, Generic[TaskClass]):
     SAMPLE_TASK_DATA: dict[str, Any]
     task_class: type[TaskClass]
     task: TaskClass
+
+
+class FakeTaskDatabase(TaskDatabaseInterface):
+    """Fake implementation of database interaction in worker tests."""
+
+    def __init__(
+        self,
+        single_lookups: dict[CollectionItemLookupSingle, int] | None = None,
+        multiple_lookups: (
+            dict[CollectionItemLookupMultiple, list[int]] | None
+        ) = None,
+    ) -> None:
+        """Construct a :py:class:`FakeTaskDatabase`."""
+        self.single_lookups = single_lookups or {}
+        self.multiple_lookups = multiple_lookups or {}
+
+    def lookup_single_artifact(
+        self,
+        lookup: CollectionItemLookupSingle,
+        default_category: str | None = None,  # noqa: U100
+    ) -> int:
+        """Pretend to look up a single artifact."""
+        if isinstance(lookup, int):
+            return lookup
+        return self.single_lookups[lookup]
+
+    def lookup_multiple_artifacts(
+        self,
+        lookup: CollectionItemLookupMultiple,
+        default_category: str | None = None,  # noqa: U100
+    ) -> list[int]:
+        """Pretend to look up multiple artifacts."""
+        if all(isinstance(item, int) for item in lookup):
+            return list(lookup)
+        return self.multiple_lookups[lookup]
 
 
 class TaskHelperMixin(Generic[TaskClass]):

@@ -31,7 +31,8 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
 )
-from debusine.tasks.models import AutopkgtestData
+from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 log = logging.getLogger(__name__)
@@ -40,8 +41,8 @@ ParsedSummaryFile: TypeAlias = dict[str, DebianAutopkgtestResult]
 
 
 class Autopkgtest(
-    RunCommandTask[AutopkgtestData],
-    BaseTaskWithExecutor[AutopkgtestData],
+    RunCommandTask[AutopkgtestData, AutopkgtestDynamicData],
+    BaseTaskWithExecutor[AutopkgtestData, AutopkgtestDynamicData],
 ):
     """Task to use autopkgtest in debusine."""
 
@@ -50,9 +51,13 @@ class Autopkgtest(
     ARTIFACT_DIR = "artifact-dir"
     SUMMARY_FILE = "artifact-dir/summary"
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize object."""
-        super().__init__(task_data)
+        super().__init__(task_data, dynamic_task_data)
 
         self._source_package_name: str | None = None
         self._source_package_version: str | None = None
@@ -82,6 +87,25 @@ class Autopkgtest(
         return worker_metadata.get(
             executor_available_key, False
         ) and worker_metadata.get(available_key, False)
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface
+    ) -> AutopkgtestDynamicData:
+        """Resolve artifact lookups for this task."""
+        environment = self.get_environment_lookup()
+        assert environment is not None
+        return AutopkgtestDynamicData(
+            environment_id=task_database.lookup_single_artifact(environment),
+            input_source_artifact_id=task_database.lookup_single_artifact(
+                self.data.input.source_artifact
+            ),
+            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.input.binary_artifacts
+            ),
+            input_context_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.input.context_artifacts
+            ),
+        )
 
     def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100

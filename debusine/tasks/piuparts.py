@@ -23,12 +23,13 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
 )
-from debusine.tasks.models import PiupartsData
+from debusine.tasks.models import PiupartsData, PiupartsDynamicData
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class Piuparts(
-    RunCommandTask[PiupartsData],
-    BaseTaskWithExecutor[PiupartsData],
+    RunCommandTask[PiupartsData, PiupartsDynamicData],
+    BaseTaskWithExecutor[PiupartsData, PiupartsDynamicData],
 ):
     """Test Debian binary packages using piuparts."""
 
@@ -36,9 +37,13 @@ class Piuparts(
 
     _piuparts_tmpdir = "/var/cache/piuparts/tmp"
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize (constructor)."""
-        super().__init__(task_data)
+        super().__init__(task_data, dynamic_task_data)
         # *.deb paths. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
 
@@ -49,6 +54,22 @@ class Piuparts(
         # --distribution... option for piuparts cmdline.
         # Set by self.configure_for_execution()
         self._distribution_codename: str | None = None
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface
+    ) -> PiupartsDynamicData:
+        """Resolve artifact lookups for this task."""
+        environment = self.get_environment_lookup()
+        assert environment is not None
+        return PiupartsDynamicData(
+            environment_id=task_database.lookup_single_artifact(environment),
+            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.input.binary_artifacts
+            ),
+            base_tgz_id=task_database.lookup_single_artifact(
+                self.data.base_tgz
+            ),
+        )
 
     def fetch_input(self, destination: Path) -> bool:
         # FetchBuildUploadMixin method

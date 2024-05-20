@@ -121,7 +121,7 @@ class Worker:
         self._main_event_loop: asyncio.AbstractEventLoop | None = None
 
         # Running task
-        self._task_running: BaseTask[Any] | None = None
+        self._task_running: BaseTask[Any, Any] | None = None
 
         # Lock to protect from concurrent work request execution
         self._task_lock: Lock = Lock()
@@ -463,7 +463,9 @@ class Worker:
             return
 
         try:
-            self._task_running = task_class(work_request.task_data)
+            self._task_running = task_class(
+                work_request.task_data, work_request.dynamic_task_data
+            )
         except TaskConfigError as exc:
             logging.error(  # noqa: G200
                 'Task: %s Error configure: %s', work_request.task_name, exc

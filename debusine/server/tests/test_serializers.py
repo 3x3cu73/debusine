@@ -71,6 +71,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
                 'created_at',
                 'created_by',
                 'duration',
+                'dynamic_task_data',
                 'event_reactions',
                 'id',
                 'priority_adjustment',

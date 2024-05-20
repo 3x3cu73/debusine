@@ -47,6 +47,8 @@ from debusine.tasks.executors import (
 )
 from debusine.tasks.models import (
     BackendType,
+    BaseDynamicTaskData,
+    BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
     BaseTaskDataWithExecutor,
     CollectionItemLookupMultiple,
@@ -60,13 +62,17 @@ from debusine.test import TestHelpersMixin
 from debusine.test.utils import preserve_task_registry
 
 
-class TestBaseTask(BaseExternalTask[BaseTaskData]):
+class TestBaseTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
     """Sample class to test BaseExternalTask class."""
 
     __test__ = False
 
 
-class TestBaseTaskWithExecutor(BaseTaskWithExecutor[BaseTaskDataWithExecutor]):
+class TestBaseTaskWithExecutor(
+    BaseTaskWithExecutor[
+        BaseTaskDataWithExecutor, BaseDynamicTaskDataWithExecutor
+    ]
+):
     """Sample class to test BaseTaskWithExecutor class."""
 
     __test__ = False
@@ -82,7 +88,7 @@ class TestBaseTask2Data(BaseTaskData):
     host_architecture: str | None = None
 
 
-class TestBaseTask2(BaseExternalTask[TestBaseTask2Data]):
+class TestBaseTask2(BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]):
     """Test BaseExternalTask class with data validation."""
 
     __test__ = False
@@ -99,7 +105,10 @@ class TestBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
 
 
 class TestBaseTaskWithExecutorAndArchitecture(
-    BaseTaskWithExecutor[TestBaseTaskDataWithExecutorAndArchitecture]
+    BaseTaskWithExecutor[
+        TestBaseTaskDataWithExecutorAndArchitecture,
+        BaseDynamicTaskDataWithExecutor,
+    ]
 ):
     """Test BaseTaskWithExecutor with a host architecture."""
 
@@ -147,14 +156,14 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         # tests are run without the django test runner
         with preserve_task_registry():
 
-            class TestServer(BaseTask[BaseTaskData]):
+            class TestServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
                 TASK_TYPE = TaskTypes.SERVER
 
             self.assertEqual(
                 TestServer.prefix_with_task_name("foo"), "server:testserver:foo"
             )
 
-            class TestInternal(BaseTask[BaseTaskData]):
+            class TestInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
                 TASK_TYPE = TaskTypes.INTERNAL
 
             self.assertEqual(
@@ -162,7 +171,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 "internal:testinternal:foo",
             )
 
-            class TestWorkflow(BaseTask[BaseTaskData]):
+            class TestWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
                 TASK_TYPE = TaskTypes.WORKFLOW
 
             self.assertEqual(
@@ -279,10 +288,14 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             msg = "Two Tasks with the same name: 'somesubclassname'"
             with self.assertRaisesRegex(AssertionError, msg):
 
-                class Somesubclassname(BaseExternalTask[BaseTaskData]):
+                class Somesubclassname(
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                ):
                     pass
 
-                class SomeSubclassName(BaseExternalTask[BaseTaskData]):
+                class SomeSubclassName(
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                ):
                     pass
 
     def test_conflict_names_server_worker(self) -> None:
@@ -291,26 +304,34 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             msg = "'somesubclassname' already registered as a Server task"
             with self.assertRaisesRegex(AssertionError, msg):
 
-                class Somesubclassname(BaseTask[BaseTaskData]):
+                class Somesubclassname(
+                    BaseTask[BaseTaskData, BaseDynamicTaskData]
+                ):
                     TASK_TYPE = TaskTypes.SERVER
 
-                class SomeSubclassName(BaseExternalTask[BaseTaskData]):
+                class SomeSubclassName(
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                ):
                     pass
 
         with preserve_task_registry():
             msg = "'somesubclassname1' already registered as a Worker task"
             with self.assertRaisesRegex(AssertionError, msg):
 
-                class SomeSubclassName1(BaseExternalTask[BaseTaskData]):
+                class SomeSubclassName1(
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                ):
                     pass
 
-                class Somesubclassname1(BaseTask[BaseTaskData]):
+                class Somesubclassname1(
+                    BaseTask[BaseTaskData, BaseDynamicTaskData]
+                ):
                     TASK_TYPE = TaskTypes.SERVER
 
     def test_init_subclass_no_register_abstract_class(self):
         """BaseTask.__init_subclass__ does not register abstract classes."""
 
-        class Abstract(BaseTask[BaseTaskData], abc.ABC):
+        class Abstract(BaseTask[BaseTaskData, BaseDynamicTaskData], abc.ABC):
             @abc.abstractmethod
             def _do_something(self):
                 raise NotImplementedError()
@@ -502,13 +523,15 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.assertFalse(self.task.is_worker_task("nonexistent"))
 
 
-class TestBaseExternalTask(BaseExternalTask[BaseTaskData]):
+class TestBaseExternalTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
     """Sample class to test BaseExternalTask class."""
 
     __test__ = False
 
 
-class TestBaseExternalTask2(BaseExternalTask[TestBaseTask2Data]):
+class TestBaseExternalTask2(
+    BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
+):
     """Test BaseExternalTask class with data validation."""
 
     __test__ = False
@@ -649,7 +672,9 @@ class TestsTaskConfigError(TestCase):
         self.assertIs(error.original_exception, original_exc)
 
 
-class RunCommandTaskForTesting(RunCommandTask[BaseTaskData]):
+class RunCommandTaskForTesting(
+    RunCommandTask[BaseTaskData, BaseDynamicTaskData]
+):
     """Used in TaskTests."""
 
     __test__ = False
@@ -1584,7 +1609,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
     def setup_task_with_mocked_executor(
         self,
-        task: BaseExternalTask[Any],
+        task: BaseExternalTask[Any, Any],
         image_category: ExecutorImageCategory,
         environment: CollectionItemLookupSingle = 89,
     ) -> MagicMock:

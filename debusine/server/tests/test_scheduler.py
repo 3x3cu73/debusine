@@ -12,6 +12,7 @@
 import inspect
 import logging
 from datetime import timedelta
+from typing import cast
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -20,6 +21,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from debusine.db.models import (
+    Artifact,
     Token,
     WorkRequest,
     Worker,
@@ -28,14 +30,21 @@ from debusine.db.models import (
 )
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.scheduler import (
+    TaskDatabase,
     _work_request_changed,
     _worker_changed,
     schedule,
     schedule_for_worker,
 )
 from debusine.server.tasks.noop import InternalNoop
-from debusine.tasks.models import TaskTypes, WorkerType
+from debusine.tasks.models import (
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
+    TaskTypes,
+    WorkerType,
+)
 from debusine.tasks.sbuild import Sbuild
+from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestHelpersMixin
 
 
@@ -54,6 +63,22 @@ class HelperMixin:
             "all",
         ],
     }
+
+    def patch_task_database(self) -> None:
+        """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
+        self.single_lookups: dict[CollectionItemLookupSingle, int] = {}
+        self.multiple_lookups: dict[CollectionItemLookupMultiple, list[int]] = (
+            {}
+        )
+        task_database_patcher = mock.patch(
+            "debusine.server.scheduler.TaskDatabase",
+            side_effect=lambda _: FakeTaskDatabase(  # noqa: U101
+                single_lookups=self.single_lookups,
+                multiple_lookups=self.multiple_lookups,
+            ),
+        )
+        task_database_patcher.start()
+        cast(TestCase, self).addCleanup(task_database_patcher.stop)
 
     @classmethod
     def create_worker(
@@ -103,6 +128,91 @@ class HelperMixin:
         self.worker.save()
 
 
+class TaskDatabaseTests(TestHelpersMixin, TestCase):
+    """Test database interaction in worker tasks."""
+
+    def test_lookup_single_artifact(self) -> None:
+        """Look up a single artifact."""
+        workspace = self.create_workspace(name="test")
+        work_request = self.create_work_request(
+            task_name="noop", workspace=workspace
+        )
+        collection = self.create_collection(
+            "debian", "debian:environments", workspace=workspace
+        )
+        artifact, _ = self.create_artifact(
+            category="debian:system-tarball",
+            data={"codename": "bookworm", "architecture": "amd64"},
+        )
+        collection.manager.add_artifact(artifact, user=self.get_test_user())
+        task_db = TaskDatabase(work_request)
+
+        self.assertEqual(
+            task_db.lookup_single_artifact(
+                "debian@debian:environments/match:codename=bookworm"
+            ),
+            artifact.id,
+        )
+        self.assertEqual(
+            task_db.lookup_single_artifact(
+                "debian/match:codename=bookworm",
+                default_category="debian:environments",
+            ),
+            artifact.id,
+        )
+        with self.assertRaisesRegex(
+            LookupError,
+            "'debian' does not specify a category and the context does not "
+            "supply a default",
+        ):
+            task_db.lookup_single_artifact("debian/match:codename=bookworm")
+
+    def test_lookup_multiple_artifacts(self) -> None:
+        """Look up multiple artifacts."""
+        workspace = self.create_workspace(name="test")
+        work_request = self.create_work_request(
+            task_name="noop", workspace=workspace
+        )
+        collection = self.create_collection(
+            "debian", "debian:environments", workspace=workspace
+        )
+        artifacts: list[Artifact] = []
+        for codename in "bookworm", "trixie":
+            artifact, _ = self.create_artifact(
+                category="debian:system-tarball",
+                data={"codename": codename, "architecture": "amd64"},
+            )
+            collection.manager.add_artifact(artifact, user=self.get_test_user())
+            artifacts.append(artifact)
+        task_db = TaskDatabase(work_request)
+
+        self.assertCountEqual(
+            task_db.lookup_multiple_artifacts(
+                CollectionItemLookupMultiple.parse_obj(
+                    {"collection": "debian@debian:environments"}
+                )
+            ),
+            [artifact.id for artifact in artifacts],
+        )
+        self.assertCountEqual(
+            task_db.lookup_multiple_artifacts(
+                CollectionItemLookupMultiple.parse_obj(
+                    {"collection": "debian"}
+                ),
+                default_category="debian:environments",
+            ),
+            [artifact.id for artifact in artifacts],
+        )
+        with self.assertRaisesRegex(
+            LookupError,
+            "'debian' does not specify a category and the context does not "
+            "supply a default",
+        ):
+            task_db.lookup_multiple_artifacts(
+                CollectionItemLookupMultiple.parse_obj({"collection": "debian"})
+            )
+
+
 class SchedulerTests(HelperMixin, TestCase):
     """Test schedule() function."""
 
@@ -110,6 +220,7 @@ class SchedulerTests(HelperMixin, TestCase):
         """Initialize test case."""
         self.work_request_1 = self.create_work_request()
         self.work_request_2 = self.create_work_request()
+        self.patch_task_database()
 
     def test_no_work_request_available(self):
         """schedule() returns nothing when no work request is available."""
@@ -450,9 +561,10 @@ class SchedulerTests(HelperMixin, TestCase):
 class ScheduleForWorkerTests(HelperMixin, TestCase):
     """Test schedule_for_worker()."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test case."""
         self.worker = self.create_worker(enabled=True)
+        self.patch_task_database()
 
     def test_no_work_request(self):
         """schedule_for_worker() returns None when nothing to do."""
@@ -654,6 +766,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     def setUp(self):
         """Initialize test case."""
         self.worker = self.create_worker(enabled=True)
+        self.patch_task_database()
 
     @override_settings(
         DISABLE_AUTOMATIC_SCHEDULING=False, CELERY_TASK_ALWAYS_EAGER=True

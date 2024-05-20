@@ -33,29 +33,55 @@ from debusine.tasks import (
     RunCommandTask,
     TaskConfigError,
 )
-from debusine.tasks.models import SbuildData
+from debusine.tasks.models import SbuildData, SbuildDynamicData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import read_dsc
 
 
 class Sbuild(
     SbuildValidatorMixin,
-    RunCommandTask[SbuildData],
-    BaseTaskWithExecutor[SbuildData],
+    RunCommandTask[SbuildData, SbuildDynamicData],
+    BaseTaskWithExecutor[SbuildData, SbuildDynamicData],
 ):
     """Task implementing a Debian package build with sbuild."""
 
     TASK_VERSION = 1
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize the sbuild task."""
-        super().__init__(task_data)
+        super().__init__(task_data, dynamic_task_data)
         self.chroots = None
         self.builder = "sbuild"
 
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface
+    ) -> SbuildDynamicData:
+        """Resolve artifact lookups for this task."""
+        environment = self.get_environment_lookup()
+        return SbuildDynamicData(
+            environment_id=(
+                None
+                if environment is None
+                else task_database.lookup_single_artifact(environment)
+            ),
+            input_source_artifact_id=task_database.lookup_single_artifact(
+                self.data.input.source_artifact
+            ),
+            input_extra_binary_artifacts_ids=(
+                task_database.lookup_multiple_artifacts(
+                    self.data.input.extra_binary_artifacts
+                )
+            ),
+        )
 
     @property
     def chroot_name(self) -> str:

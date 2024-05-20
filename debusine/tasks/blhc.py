@@ -18,23 +18,31 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
 )
-from debusine.tasks.models import BlhcData
+from debusine.tasks.models import BlhcData, BlhcDynamicData
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class BlhcVersionParseError(Exception):
     """The output of "blhc --version" cannot be parsed."""
 
 
-class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
+class Blhc(
+    RunCommandTask[BlhcData, BlhcDynamicData],
+    BaseTaskWithExecutor[BlhcData, BlhcDynamicData],
+):
     """Task to use blhc (build-log hardening check) in debusine."""
 
     TASK_VERSION = 1
 
     CAPTURE_OUTPUT_FILENAME = "blhc.txt"
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize object."""
-        super().__init__(task_data)
+        super().__init__(task_data, dynamic_task_data)
 
         # list of build logs to be checked
         self._blhc_target: Path | None = None
@@ -48,6 +56,22 @@ class Blhc(RunCommandTask[BlhcData], BaseTaskWithExecutor[BlhcData]):
             "--line-numbers",
             "--pie",
         ]
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface
+    ) -> BlhcDynamicData:
+        """Resolve artifact lookups for this task."""
+        environment = self.get_environment_lookup()
+        return BlhcDynamicData(
+            environment_id=(
+                None
+                if environment is None
+                else task_database.lookup_single_artifact(environment)
+            ),
+            input_artifact_id=task_database.lookup_single_artifact(
+                self.data.input.artifact
+            ),
+        )
 
     def _cmdline(self) -> list[str]:
         """

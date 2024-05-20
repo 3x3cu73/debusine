@@ -416,6 +416,21 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     environment: CollectionItemLookupSingle | None = None
 
 
+class BaseDynamicTaskData(BaseTaskDataModel):
+    """
+    Base class for dynamic task data.
+
+    This is computed by the scheduler when dispatching a task to a worker.
+    It may involve resolving artifact lookups.
+    """
+
+
+class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
+    """Dynamic task data for executors."""
+
+    environment_id: int | None = None
+
+
 class NoopData(BaseTaskData):
     """In memory task data for the Noop task."""
 
@@ -477,6 +492,20 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     environment: CollectionItemLookupSingle
 
 
+class AutopkgtestDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Autopkgtest task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_source_artifact_id: int
+    input_binary_artifacts_ids: list[int]
+    input_context_artifacts_ids: list[int] = pydantic.Field(
+        default_factory=list
+    )
+
+
 class LintianInput(BaseTaskDataModel):
     """Input for a lintian task."""
 
@@ -526,6 +555,13 @@ class LintianData(BaseTaskDataWithExecutor):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
 
+class LintianDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Lintian task."""
+
+    input_source_artifact_id: int | None = None
+    input_binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+
+
 class BlhcInput(BaseTaskDataModel):
     """Input for a blhc task."""
 
@@ -557,6 +593,12 @@ class BlhcData(BaseTaskDataWithExecutor):
     output: BlhcOutput = pydantic.Field(default_factory=BlhcOutput)
     # Passed to blhc
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
+
+
+class BlhcDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Blhc task."""
+
+    input_artifact_id: int
 
 
 class MmDebstrapVariant(StrEnum):
@@ -738,6 +780,17 @@ class PiupartsData(BaseTaskDataWithExecutor):
     environment: CollectionItemLookupSingle
 
 
+class PiupartsDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Piuparts task."""
+
+    # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_binary_artifacts_ids: list[int]
+    base_tgz_id: int
+
+
 class SbuildInput(BaseTaskDataModel):
     """Input for a sbuild task."""
 
@@ -792,6 +845,15 @@ class SbuildData(BaseTaskDataWithExecutor):
                     ' requires "distribution" to be unset'
                 )
         return values
+
+
+class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Sbuild task."""
+
+    input_source_artifact_id: int
+    input_extra_binary_artifacts_ids: list[int] = pydantic.Field(
+        default_factory=list
+    )
 
 
 class ImageCacheUsageLogEntry(BaseTaskDataModel):

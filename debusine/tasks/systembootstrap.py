@@ -23,6 +23,7 @@ from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
 from debusine.tasks import RunCommandTask
 from debusine.tasks.models import (
+    BaseDynamicTaskData,
     BaseTaskData,
     SystemBootstrapRepository,
     SystemBootstrapRepositoryCheckSignatureWith,
@@ -37,7 +38,9 @@ TD = TypeVar("TD", bound=BaseTaskData)
 # BaseTaskData, but we can't currently do that because
 # MmDebstrapVariant can't inherit from
 # SystemBootstrapOptionsVariant
-class SystemBootstrap(abc.ABC, RunCommandTask[TD], Generic[TD]):
+class SystemBootstrap(
+    abc.ABC, RunCommandTask[TD, BaseDynamicTaskData], Generic[TD]
+):
     """Implement ontology SystemBootstrap."""
 
     TASK_VERSION = 1

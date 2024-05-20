@@ -10,10 +10,10 @@
 """no operation task. Waits and returns. Used in the integration tests."""
 
 from debusine.tasks import BaseExternalTask
-from debusine.tasks.models import NoopData
+from debusine.tasks.models import BaseDynamicTaskData, NoopData
 
 
-class Noop(BaseExternalTask[NoopData]):
+class Noop(BaseExternalTask[NoopData, BaseDynamicTaskData]):
     """
     Task that returns a boolean (execute() depending on the result field).
 

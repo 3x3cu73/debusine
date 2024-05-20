@@ -22,14 +22,22 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
 )
-from debusine.tasks.models import LintianData, LintianPackageType
+from debusine.tasks.models import (
+    LintianData,
+    LintianDynamicData,
+    LintianPackageType,
+)
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class LintianVersionParseError(Exception):
     """The output of "lintian --version" cannot be parsed."""
 
 
-class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
+class Lintian(
+    RunCommandTask[LintianData, LintianDynamicData],
+    BaseTaskWithExecutor[LintianData, LintianDynamicData],
+):
     """Task to use lintian in debusine."""
 
     TASK_VERSION = 1
@@ -51,9 +59,13 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
 
     CAPTURE_OUTPUT_FILENAME = "lintian.txt"
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize object."""
-        super().__init__(task_data)
+        super().__init__(task_data, dynamic_task_data)
 
         # In the lintian cmd: the target that is tested (local file, .dsc
         # or .changes)
@@ -76,6 +88,29 @@ class Lintian(RunCommandTask[LintianData], BaseTaskWithExecutor[LintianData]):
             reversed(self._SEVERITY_SHORT_TO_LONG.values())
         ):
             self._severities_to_level[severity] = ranking
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface
+    ) -> LintianDynamicData:
+        """Resolve artifact lookups for this task."""
+        environment = self.get_environment_lookup()
+        return LintianDynamicData(
+            environment_id=(
+                None
+                if environment is None
+                else task_database.lookup_single_artifact(environment)
+            ),
+            input_source_artifact_id=(
+                None
+                if self.data.input.source_artifact is None
+                else task_database.lookup_single_artifact(
+                    self.data.input.source_artifact
+                )
+            ),
+            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.input.binary_artifacts
+            ),
+        )
 
     @classmethod
     def generate_severity_count_zero(cls) -> dict[str, int]:
