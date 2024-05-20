@@ -12,8 +12,7 @@
 from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.db.models import Artifact, WorkRequest
 from debusine.tasks import Autopkgtest
 from debusine.web.views.work_request import WorkRequestPlugin
 
@@ -34,27 +33,44 @@ class AutopkgtestView(WorkRequestPlugin):
         ]
 
     @staticmethod
-    def _list_files(artifact_id: int) -> list[str]:
-        return [
-            file.path
-            for file in Artifact.objects.get(
-                id=artifact_id
-            ).fileinartifact_set.order_by("path")
-        ]
+    def _list_files(artifact: Artifact | None) -> list[str]:
+        if artifact is not None:
+            return [
+                file.path
+                for file in artifact.fileinartifact_set.order_by("path")
+            ]
+        else:
+            return []
 
     @classmethod
     def _get_request_data(cls, work_request: WorkRequest) -> dict[str, Any]:
         """Return data about the request."""
-        task = Autopkgtest(work_request.task_data)
+        task = Autopkgtest(
+            work_request.task_data, work_request.dynamic_task_data
+        )
         task_data = task.data
+        dynamic_data = task.dynamic_data
 
         # TODO: It would be useful to show the request data after default
         # values have been set, but unfortunately these are only set by the
         # task after it loads data from the database and aren't saved
         # anywhere else.
         request_data: dict[str, Any] = {
+            "source_artifact": {
+                "lookup": task_data.input.source_artifact,
+                "id": None,
+                "files": [],
+            },
             "source_name": None,
             "source_version": None,
+            "binary_artifacts": {
+                "lookup": task_data.input.binary_artifacts.export(),
+                "artifacts": [],
+            },
+            "context_artifacts": {
+                "lookup": task_data.input.context_artifacts.export(),
+                "artifacts": [],
+            },
             "host_architecture": task_data.host_architecture,
             "vendor": None,
             "codename": None,
@@ -77,48 +93,76 @@ class AutopkgtestView(WorkRequestPlugin):
         # This information is in the result artifact's data if it exists,
         # but it won't necessarily exist - for example, a testbed failure
         # will leave us without a result artifact.
-        try:
-            environment = task.get_environment_lookup()
-            assert environment is not None
-            environment_artifact = lookup_single(
-                environment,
-                work_request.workspace,
-                expect_type=CollectionItem.Types.ARTIFACT,
-                default_category="debian:environments",
-            ).artifact
-            if environment_artifact.category in {
-                "debian:system-tarball",
-                "debian:system-image",
-            }:
-                request_data["vendor"] = environment_artifact.data.get("vendor")
-                request_data["codename"] = environment_artifact.data.get(
-                    "codename"
+        if dynamic_data is not None:
+            try:
+                environment_artifact = Artifact.objects.get(
+                    id=dynamic_data.environment_id
                 )
-        except KeyError:
-            pass
+            except Artifact.DoesNotExist:
+                pass
+            else:
+                if environment_artifact.category in {
+                    "debian:system-tarball",
+                    "debian:system-image",
+                }:
+                    request_data["vendor"] = environment_artifact.data.get(
+                        "vendor"
+                    )
+                    request_data["codename"] = environment_artifact.data.get(
+                        "codename"
+                    )
 
-        request_data["source_artifact"] = {
-            "lookup": task_data.input.source_artifact,
-            "id": None,
-            "files": [],
-        }
-        try:
-            source_artifact = lookup_single(
-                task_data.input.source_artifact,
-                work_request.workspace,
-                expect_type=CollectionItem.Types.ARTIFACT,
-            ).artifact
-        except KeyError:
-            pass
-        else:
-            request_data["source_artifact"]["id"] = source_artifact.id
-            request_data["source_artifact"]["files"] = cls._list_files(
-                source_artifact.id
-            )
-            if source_artifact.category == "debian:source-package":
-                request_data["source_name"] = source_artifact.data.get("name")
-                request_data["source_version"] = source_artifact.data.get(
-                    "version"
+            request_data["source_artifact"][
+                "id"
+            ] = dynamic_data.input_source_artifact_id
+            try:
+                source_artifact = Artifact.objects.get(
+                    id=dynamic_data.input_source_artifact_id
+                )
+            except Artifact.DoesNotExist:
+                pass
+            else:
+                request_data["source_artifact"]["files"] = cls._list_files(
+                    source_artifact
+                )
+                if source_artifact.category == "debian:source-package":
+                    request_data.update(
+                        {
+                            "source_name": source_artifact.data.get("name"),
+                            "source_version": source_artifact.data.get(
+                                "version"
+                            ),
+                        }
+                    )
+
+            binary_artifacts = {
+                artifact.id: artifact
+                for artifact in Artifact.objects.filter(
+                    id__in=dynamic_data.input_binary_artifacts_ids
+                )
+            }
+            for binary_artifact_id in dynamic_data.input_binary_artifacts_ids:
+                binary_artifact = binary_artifacts.get(binary_artifact_id)
+                request_data["binary_artifacts"]["artifacts"].append(
+                    {
+                        "id": binary_artifact_id,
+                        "files": cls._list_files(binary_artifact),
+                    }
+                )
+
+            context_artifacts = {
+                artifact.id: artifact
+                for artifact in Artifact.objects.filter(
+                    id__in=dynamic_data.input_context_artifacts_ids
+                )
+            }
+            for context_artifact_id in dynamic_data.input_context_artifacts_ids:
+                context_artifact = context_artifacts.get(context_artifact_id)
+                request_data["context_artifacts"]["artifacts"].append(
+                    {
+                        "id": context_artifact_id,
+                        "files": cls._list_files(context_artifact),
+                    }
                 )
 
         request_data["task_description"] = (
@@ -130,40 +174,6 @@ class AutopkgtestView(WorkRequestPlugin):
             request_data[
                 "task_description"
             ] += f" in {request_data['vendor']}:{request_data['codename']}"
-
-        binary_artifacts: dict[str, Any] = {
-            "lookup": task_data.input.binary_artifacts.export(),
-            "artifacts": [],
-        }
-        for result in lookup_multiple(
-            task_data.input.binary_artifacts,
-            work_request.workspace,
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ):
-            binary_artifacts["artifacts"].append(
-                {
-                    "id": result.artifact.id,
-                    "files": cls._list_files(result.artifact.id),
-                }
-            )
-        request_data["binary_artifacts"] = binary_artifacts
-
-        context_artifacts: dict[str, Any] = {
-            "lookup": task_data.input.context_artifacts.export(),
-            "artifacts": [],
-        }
-        for result in lookup_multiple(
-            task_data.input.context_artifacts,
-            work_request.workspace,
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ):
-            context_artifacts["artifacts"].append(
-                {
-                    "id": result.artifact.id,
-                    "files": cls._list_files(result.artifact.id),
-                }
-            )
-        request_data["context_artifacts"] = context_artifacts
 
         return request_data
 
