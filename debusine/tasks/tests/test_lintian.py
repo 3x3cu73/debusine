@@ -648,12 +648,18 @@ class LintianTests(
         """Configure valid: does not raise any exception."""
         self.configure_task(override={"input": {"binary_artifacts": [6, 7]}})
 
-    def test_compute_dynamic_data(self):
+    def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         task_db = FakeTaskDatabase(
             single_lookups={
-                "debian/match:codename=bookworm:architecture=amd64:"
-                "format=tarball:backend=unshare": 1,
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    "debian:environments",
+                ): 1,
+                # input.source_artifact
+                (5, None): 5,
             }
         )
 

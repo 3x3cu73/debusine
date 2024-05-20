@@ -78,13 +78,24 @@ class PiupartsTaskTests(
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["host_architecture"])
 
-    def test_compute_dynamic_data(self):
+    def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
+        binary_artifacts_lookup = CollectionItemLookupMultiple.parse_obj([421])
         task_db = FakeTaskDatabase(
             single_lookups={
-                "debian/match:codename=bookworm:architecture=amd64:"
-                "format=tarball:backend=unshare": 1,
-            }
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    "debian:environments",
+                ): 1,
+                # base_tgz
+                (44, "debian:environments"): 44,
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [421]
+            },
         )
 
         self.assertEqual(

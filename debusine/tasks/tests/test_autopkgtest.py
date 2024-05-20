@@ -469,13 +469,26 @@ class AutopkgtestTests(
             )
         )
 
-    def test_compute_dynamic_data(self):
+    def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
+        binary_artifacts_lookup = CollectionItemLookupMultiple.parse_obj(
+            [10, 11]
+        )
         task_db = FakeTaskDatabase(
             single_lookups={
-                "debian/match:codename=bookworm:architecture=amd64:"
-                "format=tarball:backend=unshare": 1,
-            }
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    "debian:environments",
+                ): 1,
+                # input.source_artifact
+                (5, None): 5,
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [10, 11]
+            },
         )
 
         self.assertEqual(
@@ -488,8 +501,11 @@ class AutopkgtestTests(
             ),
         )
 
-    def test_compute_dynamic_data_context(self):
+    def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""
+        binary_artifacts_lookup = CollectionItemLookupMultiple.parse_obj(
+            [10, 11]
+        )
         self.task.data.input.context_artifacts = (
             CollectionItemLookupMultiple.parse_obj(
                 {"collection": "bookworm@debian:suite"}
@@ -497,10 +513,21 @@ class AutopkgtestTests(
         )
         task_db = FakeTaskDatabase(
             single_lookups={
-                "debian/match:codename=bookworm:architecture=amd64:"
-                "format=tarball:backend=unshare": 1,
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    "debian:environments",
+                ): 1,
+                # input.source_artifact
+                (5, None): 5,
             },
-            multiple_lookups={self.task.data.input.context_artifacts: [2, 3]},
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [10, 11],
+                # input.context_artifacts
+                (self.task.data.input.context_artifacts, None): [2, 3],
+            },
         )
 
         self.assertEqual(

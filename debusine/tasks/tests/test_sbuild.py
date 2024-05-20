@@ -60,9 +60,45 @@ class SbuildTaskTests(
         "backend": "schroot",
     }
 
-    def test_compute_dynamic_data(self):
+    def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase()
+        self.configure_task(
+            override={
+                "backend": "unshare",
+                "environment": "debian/match:codename=bookworm",
+            },
+            remove=["distribution"],
+        )
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    "debian:environments",
+                ): 1,
+                # input.source_artifact
+                (5, None): 5,
+            }
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            SbuildDynamicData(
+                environment_id=1,
+                input_source_artifact_id=5,
+                input_extra_binary_artifacts_ids=[],
+            ),
+        )
+
+    def test_compute_dynamic_data_environment(self) -> None:
+        """Dynamic data includes environment ID if relevant."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # input.source_artifact
+                (5, None): 5
+            }
+        )
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),

@@ -62,12 +62,14 @@ class Piuparts(
         environment = self.get_environment_lookup()
         assert environment is not None
         return PiupartsDynamicData(
-            environment_id=task_database.lookup_single_artifact(environment),
+            environment_id=task_database.lookup_single_artifact(
+                environment, default_category="debian:environments"
+            ),
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
             ),
             base_tgz_id=task_database.lookup_single_artifact(
-                self.data.base_tgz
+                self.data.base_tgz, default_category="debian:environments"
             ),
         )
 

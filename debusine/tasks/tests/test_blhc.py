@@ -86,9 +86,14 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
                 }
             )
 
-    def test_compute_dynamic_data(self):
+    def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase()
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # input.artifact
+                (421, None): 421
+            }
+        )
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),

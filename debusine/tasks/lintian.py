@@ -98,7 +98,9 @@ class Lintian(
             environment_id=(
                 None
                 if environment is None
-                else task_database.lookup_single_artifact(environment)
+                else task_database.lookup_single_artifact(
+                    environment, default_category="debian:environments"
+                )
             ),
             input_source_artifact_id=(
                 None
