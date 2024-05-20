@@ -21,5 +21,4 @@ from debusine.web.views.views import (  # noqa: F401
     UserTokenDeleteView,
     UserTokenListView,
     UserTokenUpdateView,
-    WorkspaceListView,
 )

@@ -37,3 +37,23 @@ class TestUtils(ViewTestMixin, TestCase):
             r"1:ERR_GT_REQUIRED:Couldn't find end of Start Tag html",
         ):
             self.assertHTMLValid(response)
+
+    def test_workspace_list_not_found(self):
+        """Test that workspace_list_table_rows errors when not found."""
+        response = self.client.get(reverse("homepage:homepage"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        with self.assertRaisesRegex(
+            AssertionError, r"page has no workspace list table"
+        ):
+            self.workspace_list_table_rows(tree)
+
+    def test_collection_list_not_found(self):
+        """Test that collection_list_table_rows errors when not found."""
+        response = self.client.get(reverse("homepage:homepage"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        with self.assertRaisesRegex(
+            AssertionError, r"page has no collection list table"
+        ):
+            self.collection_list_table_rows(tree)

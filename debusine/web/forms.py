@@ -27,6 +27,7 @@ from django.forms import (
     DateTimeInput,
     Field,
     FileField,
+    Form,
     IntegerField,
     ModelChoiceField,
     ModelForm,
@@ -44,6 +45,8 @@ import yaml
 from debusine.artifacts import LocalArtifact
 from debusine.db.models import (
     Artifact,
+    Collection,
+    CollectionItem,
     File,
     FileInArtifact,
     Token,
@@ -52,6 +55,7 @@ from debusine.db.models import (
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
+from debusine.web.utils import ui_prototype
 
 if TYPE_CHECKING:
     ModelFormBase = ModelForm
@@ -427,3 +431,27 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
     class Meta:
         model = Artifact
         fields = ["category", "workspace", "files", "data"]
+
+
+@ui_prototype
+class CollectionSearchForm(Form):
+    """Form for collection search fields."""
+
+    category = ChoiceField(required=False)
+    name = CharField(required=False)
+
+    def __init__(self, *args, instance: Collection, **kwargs):
+        """Initialize category choices from the database."""
+        super().__init__(*args, **kwargs)
+        self.instance = instance
+        choices = [("", "All")]
+        choices.extend(
+            (name, name)
+            for name in CollectionItem.objects.filter(
+                parent_collection=self.instance
+            )
+            .values_list("category", flat=True)
+            .distinct()
+            .order_by("category")
+        )
+        cast(ChoiceField, self.fields["category"]).choices = choices

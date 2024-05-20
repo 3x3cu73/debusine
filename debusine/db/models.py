@@ -1474,11 +1474,10 @@ class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
 
     @classmethod
-    def create_with_name(cls, name: str) -> "Workspace":
+    def create_with_name(cls, name: str, **kwargs: Any) -> "Workspace":
         """Return a new Workspace with name and the default FileStore."""
-        return Workspace.objects.create(
-            name=name, default_file_store=FileStore.default()
-        )
+        kwargs.setdefault("default_file_store", FileStore.default())
+        return Workspace.objects.create(name=name, **kwargs)
 
 
 DEFAULT_WORKSPACE_NAME = "System"

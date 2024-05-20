@@ -1,0 +1,12 @@
+{% extends "web/_base.html" %}
+{% block title %}List of collections{% endblock %}
+{% block content %}
+    <h1>List of collections</h1>
+    <p>
+        A Collection is a set of artifacts or other collections that are intended to be used together.
+        See <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#collections">Collections documentation</a>
+        for more details.
+    </p>
+    <p>This is a list of available collections you can access:</p>
+    {% include "web/_collection-list.html" with collection_list=collection_list only %}
+{% endblock %}
