@@ -27,9 +27,15 @@ from debusine.client.models import (
     FilesResponseType,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import CollectionItemLookupMultiple
+from debusine.tasks.models import (
+    CollectionItemLookupMultiple,
+    PiupartsDynamicData,
+)
 from debusine.tasks.piuparts import Piuparts
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestHelpersMixin
 
 
@@ -71,6 +77,24 @@ class PiupartsTaskTests(
         """Missing required field "host_architecture": raise exception."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["host_architecture"])
+
+    def test_compute_dynamic_data(self):
+        """Dynamic data receives relevant artifact IDs."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=unshare": 1,
+            }
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            PiupartsDynamicData(
+                environment_id=1,
+                input_binary_artifacts_ids=[421],
+                base_tgz_id=44,
+            ),
+        )
 
     def test_cmdline_as_root(self):
         """_cmdline_as_root() return True."""

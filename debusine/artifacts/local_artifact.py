@@ -37,7 +37,7 @@ from debusine.client.models import (
     FilesRequestType,
     model_to_json_serializable_dict,
 )
-from debusine.utils import extract_generic_type_argument
+from debusine.utils import extract_generic_type_arguments
 
 AD = TypeVar("AD", bound=data_models.ArtifactData)
 
@@ -59,7 +59,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     data: AD
     # TODO: it would be great to not have to redefine data in subclasses, but
     # it needs pydantic's Generics support, which might require work to work
-    # with extract_generic_type_argument
+    # with extract_generic_type_arguments
 
     #: Default value for category
     _category: ClassVar[str]
@@ -91,9 +91,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
 
         # The task data type, computed by introspecting the type argument
         # used to specialize this generic class.
-        cls._data_type = extract_generic_type_argument(
-            cls, LocalArtifact, data_models.ArtifactData
-        )
+        [cls._data_type] = extract_generic_type_arguments(cls, LocalArtifact)
 
         LocalArtifact._local_artifacts_category_to_class[cls._category] = cls
 

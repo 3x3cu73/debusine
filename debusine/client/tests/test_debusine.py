@@ -918,7 +918,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
                         "category": None,
                         "child_type": "artifact",
                         "collection": "collection",
-                        "data_matchers": {},
+                        "data_matchers": [],
                         "name_matcher": None,
                     }
                 ],

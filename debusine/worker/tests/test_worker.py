@@ -752,7 +752,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         class InternalTestData(task_models.BaseTaskData):
             pass
 
-        class InternalTest(BaseTask[InternalTestData]):
+        class InternalTest(
+            BaseTask[InternalTestData, task_models.BaseDynamicTaskData]
+        ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
 

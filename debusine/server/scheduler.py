@@ -21,13 +21,58 @@ from django.db.models import Q
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from debusine.db.models import WorkRequest, Worker
+from debusine.db.models import CollectionItem, WorkRequest, Worker
 from debusine.server.celery import run_internal_task
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import Workflow
 from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import (
+    CollectionItemLookupMultiple,
+    CollectionItemLookupSingle,
+    TaskTypes,
+)
+from debusine.tasks.server import TaskDatabaseInterface
 
 logger = logging.getLogger(__name__)
+
+
+class TaskDatabase(TaskDatabaseInterface):
+    """Implementation of database interaction in worker tasks."""
+
+    def __init__(self, work_request: WorkRequest) -> None:
+        """Construct a :py:class:`TaskDatabase`."""
+        self.work_request = work_request
+
+    def lookup_single_artifact(
+        self,
+        lookup: CollectionItemLookupSingle,
+        default_category: str | None = None,
+    ) -> int:
+        """Look up a single artifact using :ref:`lookup-single`."""
+        return lookup_single(
+            lookup=lookup,
+            workspace=self.work_request.workspace,
+            default_category=default_category,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ).artifact.id
+
+    def lookup_multiple_artifacts(
+        self,
+        lookup: CollectionItemLookupMultiple,
+        default_category: str | None = None,
+    ) -> list[int]:
+        """Look up multiple artifacts using :ref:`lookup-multiple`."""
+        return [
+            result.artifact.id
+            for result in lookup_multiple(
+                lookup=lookup,
+                workspace=self.work_request.workspace,
+                default_category=default_category,
+                workflow_root=self.work_request.get_workflow_root(),
+                expect_type=CollectionItem.Types.ARTIFACT,
+            )
+        ]
 
 
 def _possible_to_schedule_for_worker(worker):
@@ -114,8 +159,16 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
                 # work_request did not have a worker assigned on the
                 # initial qs but has one now - nothing to do
                 continue
-
             work_request.assign_worker(worker)
+
+            dynamic_task_data = task.compute_dynamic_data(
+                TaskDatabase(work_request)
+            )
+            work_request.dynamic_task_data = (
+                None if dynamic_task_data is None else dynamic_task_data.dict()
+            )
+            work_request.save()
+
             if task.TASK_TYPE is TaskTypes.SERVER:
                 # Use a slightly more informative task ID than the default.
                 task_id = (

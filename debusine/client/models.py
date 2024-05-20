@@ -64,6 +64,7 @@ class WorkRequestResponse(StrictBaseModel):
     worker: int | None = None
     task_name: str
     task_data: dict[str, Any]
+    dynamic_task_data: dict[str, Any] | None
     priority_base: int
     priority_adjustment: int
     artifacts: list[int]

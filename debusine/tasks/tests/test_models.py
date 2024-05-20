@@ -63,7 +63,7 @@ class CollectionItemLookupTests(TestCase):
                         "child_type": "artifact",
                         "category": None,
                         "name_matcher": None,
-                        "data_matchers": {},
+                        "data_matchers": (),
                     },
                 )
             },
@@ -86,7 +86,7 @@ class CollectionItemLookupTests(TestCase):
                         "child_type": "collection",
                         "category": None,
                         "name_matcher": None,
-                        "data_matchers": {},
+                        "data_matchers": (),
                     },
                 )
             },
@@ -109,7 +109,7 @@ class CollectionItemLookupTests(TestCase):
                         "child_type": "artifact",
                         "category": "debian:source-package",
                         "name_matcher": None,
-                        "data_matchers": {},
+                        "data_matchers": (),
                     },
                 )
             },
@@ -189,12 +189,15 @@ class CollectionItemLookupTests(TestCase):
         lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["data_matchers"],
-            {
-                "package": task_models.CollectionItemMatcher(
-                    kind=task_models.CollectionItemMatcherKind.EXACT,
-                    value="foo",
-                )
-            },
+            (
+                (
+                    "package",
+                    task_models.CollectionItemMatcher(
+                        kind=task_models.CollectionItemMatcherKind.EXACT,
+                        value="foo",
+                    ),
+                ),
+            ),
         )
         self.assertEqual(lookup.export(), raw_lookup)
 
@@ -220,16 +223,22 @@ class CollectionItemLookupTests(TestCase):
         lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["data_matchers"],
-            {
-                "package": task_models.CollectionItemMatcher(
-                    kind=task_models.CollectionItemMatcherKind.CONTAINS,
-                    value="foo",
+            (
+                (
+                    "package",
+                    task_models.CollectionItemMatcher(
+                        kind=task_models.CollectionItemMatcherKind.CONTAINS,
+                        value="foo",
+                    ),
                 ),
-                "version": task_models.CollectionItemMatcher(
-                    kind=task_models.CollectionItemMatcherKind.STARTSWITH,
-                    value="1.",
+                (
+                    "version",
+                    task_models.CollectionItemMatcher(
+                        kind=task_models.CollectionItemMatcherKind.STARTSWITH,
+                        value="1.",
+                    ),
                 ),
-            },
+            ),
         )
         self.assertEqual(lookup.export(), raw_lookup)
 
@@ -283,14 +292,14 @@ class CollectionItemLookupTests(TestCase):
                         "child_type": "artifact",
                         "category": None,
                         "name_matcher": None,
-                        "data_matchers": {},
+                        "data_matchers": (),
                     },
                     {
                         "collection": "kali@debian:archive",
                         "child_type": "artifact",
                         "category": None,
                         "name_matcher": None,
-                        "data_matchers": {},
+                        "data_matchers": (),
                     },
                     "123@artifacts",
                     124,

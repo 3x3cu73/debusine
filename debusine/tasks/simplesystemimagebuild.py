@@ -92,9 +92,13 @@ class SimpleSystemImageBuild(SystemImageBuild):
         "riscv64": "riscv64-efi",
     }
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize SimpleSystemImageBuild."""
-        super().__init__(task_data)
+        super().__init__(task_data, dynamic_task_data)
 
         self._debos_recipe: Path | None = None
         if self.data.disk_image.format == DiskImageFormat.QCOW2:

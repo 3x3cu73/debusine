@@ -42,9 +42,13 @@ from debusine.tasks.lintian import (
 from debusine.tasks.models import (
     CollectionItemLookupMultiple,
     CollectionItemLookupSingle,
+    LintianDynamicData,
     LintianPackageType,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestHelpersMixin
 
 
@@ -643,6 +647,24 @@ class LintianTests(
     def test_configure_valid_task_binary_ids(self):
         """Configure valid: does not raise any exception."""
         self.configure_task(override={"input": {"binary_artifacts": [6, 7]}})
+
+    def test_compute_dynamic_data(self):
+        """Dynamic data receives relevant artifact IDs."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=unshare": 1,
+            }
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            LintianDynamicData(
+                environment_id=1,
+                input_source_artifact_id=5,
+                input_binary_artifacts_ids=[],
+            ),
+        )
 
     def test_cmdline_minimum_options(self):
         """Test Lintian._cmdline minimum options."""

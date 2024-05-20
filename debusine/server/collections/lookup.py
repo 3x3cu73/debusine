@@ -286,7 +286,7 @@ def _lookup_dict(
         objects = objects.filter(
             **{f"name__{lookup.name_matcher.kind}": lookup.name_matcher.value}
         )
-    for key, matcher in lookup.data_matchers.items():
+    for key, matcher in lookup.data_matchers:
         annotation = f"data_text_{key}"
         objects = objects.annotate(
             **{annotation: Cast(KeyTextTransform(key, "data"), TextField())}

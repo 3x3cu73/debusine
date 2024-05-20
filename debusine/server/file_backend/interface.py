@@ -20,7 +20,7 @@ import requests
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.models import FileBackendConfiguration
-from debusine.utils import NotSupportedError, extract_generic_type_argument
+from debusine.utils import NotSupportedError, extract_generic_type_arguments
 
 logger = logging.getLogger(__name__)
 
@@ -42,8 +42,8 @@ class FileBackendInterface(Generic[FBC], ABC):
 
         # The configuration type, computed by introspecting the type
         # argument used to specialize this generic class.
-        cls._configuration_type = extract_generic_type_argument(
-            cls, FileBackendInterface, FileBackendConfiguration
+        [cls._configuration_type] = extract_generic_type_arguments(
+            cls, FileBackendInterface
         )
 
     @cached_property

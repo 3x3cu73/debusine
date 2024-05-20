@@ -21,7 +21,11 @@ from debusine.client.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.blhc import Blhc
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.models import BlhcDynamicData
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestHelpersMixin
 
 
@@ -81,6 +85,15 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
                     }
                 }
             )
+
+    def test_compute_dynamic_data(self):
+        """Dynamic data receives relevant artifact IDs."""
+        task_db = FakeTaskDatabase()
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            BlhcDynamicData(environment_id=None, input_artifact_id=421),
+        )
 
     def test_configure_for_execution_from_artifact_error_no_build_logs(self):
         """configure_for_execution() no .build files: return False."""

@@ -32,9 +32,12 @@ from debusine.client.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import SbuildDynamicData, WorkerType
 from debusine.tasks.sbuild import Sbuild
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import create_artifact_response
 
@@ -56,6 +59,19 @@ class SbuildTaskTests(
         ],
         "backend": "schroot",
     }
+
+    def test_compute_dynamic_data(self):
+        """Dynamic data receives relevant artifact IDs."""
+        task_db = FakeTaskDatabase()
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            SbuildDynamicData(
+                environment_id=None,
+                input_source_artifact_id=5,
+                input_extra_binary_artifacts_ids=[],
+            ),
+        )
 
     def setUp(self):
         """

@@ -1760,6 +1760,7 @@ class CliWorkRequestListTests(BaseCliTests):
                         "worker": work_request_response.worker,
                         "task_name": work_request_response.task_name,
                         "task_data": work_request_response.task_data,
+                        "dynamic_task_data": None,
                         "priority_base": 0,
                         "priority_adjustment": 0,
                         "artifacts": [],
@@ -1850,6 +1851,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
                 'worker': work_request_response.worker,
                 'task_name': work_request_response.task_name,
                 'task_data': work_request_response.task_data,
+                "dynamic_task_data": None,
                 "priority_base": work_request_response.priority_base,
                 "priority_adjustment": (
                     work_request_response.priority_adjustment

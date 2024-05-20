@@ -20,13 +20,13 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import BaseTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
 
 
-class BaseInternalTask(BaseTask[TD]):
+class BaseInternalTask(BaseTask[TD, BaseDynamicTaskData]):
     """Base class for tasks that run on internal workers."""
 
     TASK_TYPE = TaskTypes.SERVER

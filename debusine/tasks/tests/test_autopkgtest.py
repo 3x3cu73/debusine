@@ -30,8 +30,15 @@ from debusine.tasks.autopkgtest import (
     Autopkgtest,
 )
 from debusine.tasks.executors import UnshareExecutor
-from debusine.tasks.models import WorkerType
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.models import (
+    AutopkgtestDynamicData,
+    CollectionItemLookupMultiple,
+    WorkerType,
+)
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestHelpersMixin
 
 
@@ -460,6 +467,50 @@ class AutopkgtestTests(
                     "autopkgtest:version": self.task.TASK_VERSION,
                 }
             )
+        )
+
+    def test_compute_dynamic_data(self):
+        """Dynamic data receives relevant artifact IDs."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=unshare": 1,
+            }
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            AutopkgtestDynamicData(
+                environment_id=1,
+                input_source_artifact_id=5,
+                input_binary_artifacts_ids=[10, 11],
+                input_context_artifacts_ids=[],
+            ),
+        )
+
+    def test_compute_dynamic_data_context(self):
+        """Dynamic data includes input context artifact IDs if relevant."""
+        self.task.data.input.context_artifacts = (
+            CollectionItemLookupMultiple.parse_obj(
+                {"collection": "bookworm@debian:suite"}
+            )
+        )
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                "debian/match:codename=bookworm:architecture=amd64:"
+                "format=tarball:backend=unshare": 1,
+            },
+            multiple_lookups={self.task.data.input.context_artifacts: [2, 3]},
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            AutopkgtestDynamicData(
+                environment_id=1,
+                input_source_artifact_id=5,
+                input_binary_artifacts_ids=[10, 11],
+                input_context_artifacts_ids=[2, 3],
+            ),
         )
 
     def test_cmdline_executor_not_set(self):

@@ -60,6 +60,8 @@ from debusine.tasks.executors import (
 )
 from debusine.tasks.models import (
     BackendType,
+    BaseDynamicTaskData,
+    BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
     BaseTaskDataWithExecutor,
     CollectionItemLookupMultiple,
@@ -71,7 +73,8 @@ from debusine.tasks.models import (
     parse_key_value_lookup_segment,
     parse_lookup_string_segments,
 )
-from debusine.utils import extract_generic_type_argument
+from debusine.tasks.server import TaskDatabaseInterface
+from debusine.utils import extract_generic_type_arguments
 
 
 class TaskConfigError(Exception):
@@ -107,9 +110,10 @@ class TaskConfigError(Exception):
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
+DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-class BaseTask(Generic[TD]):
+class BaseTask(Generic[TD, DTD]):
     """
     Base class for tasks.
 
@@ -130,6 +134,10 @@ class BaseTask(Generic[TD]):
     task_data_type: type[TD]
     data: TD
 
+    #: Class used as the in-memory representation of dynamic task data.
+    dynamic_task_data_type: type[DTD]
+    dynamic_data: DTD | None
+
     #: Must be overridden by child classes to document the current version of
     #: the task's code. A task will only be scheduled on a worker if its task
     #: version is the same as the one running on the scheduler.
@@ -141,7 +149,7 @@ class BaseTask(Generic[TD]):
     TASK_TYPE: TaskTypes
 
     name: ClassVar[str]
-    _sub_tasks: dict[TaskTypes, dict[str, type["BaseTask['Any']"]]] = (
+    _sub_tasks: dict[TaskTypes, dict[str, type["BaseTask['Any', 'Any']"]]] = (
         defaultdict(dict)
     )
 
@@ -157,10 +165,10 @@ class BaseTask(Generic[TD]):
         # to lowercase.
         cls.name = getattr(cls, "TASK_NAME", cls.__name__.lower())
 
-        # The task data type, computed by introspecting the type argument
+        # The task data types, computed by introspecting the type arguments
         # used to specialize this generic class.
-        cls.task_data_type = extract_generic_type_argument(
-            cls, BaseTask, BaseTaskData
+        [cls.task_data_type, cls.dynamic_task_data_type] = (
+            extract_generic_type_arguments(cls, BaseTask)
         )
 
         if abc.ABC in cls.__bases__:
@@ -196,11 +204,15 @@ class BaseTask(Generic[TD]):
 
         registry[cls.name] = cls
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize the task."""
         #: Validated task data submitted through :py:meth:`configure` without
         # BaseTask generic data
-        self._configure(task_data)
+        self._configure(task_data, dynamic_task_data)
 
         #: A :class:`logging.Logger` instance that can be used in child classes
         #: when you override methods to implement the task.
@@ -378,7 +390,21 @@ class BaseTask(Generic[TD]):
 
         return True
 
-    def _configure(self, task_data: dict[str, Any]):
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> DTD | None:
+        """
+        Compute dynamic data for this task.
+
+        This may involve resolving artifact lookups.
+        """
+        return None
+
+    def _configure(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ):
         """
         Configure the task with the supplied ``task_data``.
 
@@ -392,6 +418,11 @@ class BaseTask(Generic[TD]):
         """
         try:
             self.data = self.task_data_type(**task_data)
+            self.dynamic_data = (
+                None
+                if dynamic_task_data is None
+                else self.dynamic_task_data_type(**dynamic_task_data)
+            )
         except ValueError as exc:
             raise TaskConfigError(str(exc), original_exception=exc)
 
@@ -452,7 +483,7 @@ class BaseTask(Generic[TD]):
     @staticmethod
     def class_from_name(
         task_type: TaskTypes, task_name: str
-    ) -> type["BaseTask['Any']"]:
+    ) -> type["BaseTask['Any', 'Any']"]:
         """
         Return class for :param task_name (case-insensitive).
 
@@ -508,14 +539,18 @@ class BaseTask(Generic[TD]):
         raise NotImplementedError()
 
 
-class BaseExternalTask(BaseTask[TD], Generic[TD]):
+class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD]):
     """A :class:`BaseTask` that runs on an external worker."""
 
     TASK_TYPE = TaskTypes.WORKER
 
-    def __init__(self, task_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize the task."""
-        super().__init__(task_data)
+        super().__init__(task_data, dynamic_task_data)
 
         self.debusine: Debusine | None = None
 
@@ -561,9 +596,10 @@ class BaseExternalTask(BaseTask[TD], Generic[TD]):
 
 
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
+DTDE = TypeVar("DTDE", bound=BaseDynamicTaskDataWithExecutor)
 
 
-class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
+class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
     """Base for tasks with executor capabilities."""
 
     DEFAULT_BACKEND = BackendType.UNSHARE
@@ -649,7 +685,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE], Generic[TDE]):
         return backend
 
 
-class RunCommandTask(BaseExternalTask[TD], Generic[TD]):
+class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
     r"""
     A :class:`BaseTask` that can execute commands and upload artifacts.
 

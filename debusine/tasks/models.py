@@ -175,15 +175,18 @@ class CollectionItemMatcher(BaseTaskDataModel):
 class CollectionItemLookupDict(BaseTaskDataModel):
     """Dictionary lookups for collection items."""
 
+    class Config(BaseTaskDataModel.Config):
+        frozen = True
+
     collection: CollectionItemLookupSingle
     child_type: CollectionItemLookupChildType = (
         CollectionItemLookupChildType.ARTIFACT
     )
     category: str | None = None
     name_matcher: CollectionItemMatcher | None = None
-    data_matchers: dict[str, CollectionItemMatcher] = pydantic.Field(
-        default_factory=dict
-    )
+    # Logically a mapping, but we turn it into a tuple so that lookups are
+    # hashable.
+    data_matchers: tuple[tuple[str, CollectionItemMatcher], ...] = ()
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
@@ -212,6 +215,10 @@ class CollectionItemLookupDict(BaseTaskDataModel):
                     return ("data", data_key)
                 case _:
                     return ()
+
+        data_matchers: dict[str, CollectionItemMatcher] = dict(
+            values.get("data_matchers", ())
+        )
 
         for key, group in groupby(
             sorted(values, key=matcher_prefix), matcher_prefix
@@ -252,9 +259,12 @@ class CollectionItemLookupDict(BaseTaskDataModel):
             else:
                 assert words[0] == "data"
                 assert data_key is not None
-                values.setdefault("data_matchers", {})[data_key] = matcher
+                data_matchers[data_key] = matcher
             for k in matcher_names:
                 del values[k]
+
+        if data_matchers:
+            values["data_matchers"] = tuple(sorted(data_matchers.items()))
 
         return values
 
@@ -277,7 +287,7 @@ class CollectionItemLookupDict(BaseTaskDataModel):
                 value[f"name__{self.name_matcher.kind}"] = (
                     self.name_matcher.value
                 )
-        for key, matcher in self.data_matchers.items():
+        for key, matcher in self.data_matchers:
             if matcher.kind == CollectionItemMatcherKind.EXACT:
                 value[f"data__{key}"] = matcher.value
             else:
@@ -406,6 +416,21 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     environment: CollectionItemLookupSingle | None = None
 
 
+class BaseDynamicTaskData(BaseTaskDataModel):
+    """
+    Base class for dynamic task data.
+
+    This is computed by the scheduler when dispatching a task to a worker.
+    It may involve resolving artifact lookups.
+    """
+
+
+class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
+    """Dynamic task data for executors."""
+
+    environment_id: int | None = None
+
+
 class NoopData(BaseTaskData):
     """In memory task data for the Noop task."""
 
@@ -467,6 +492,20 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     environment: CollectionItemLookupSingle
 
 
+class AutopkgtestDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Autopkgtest task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_source_artifact_id: int
+    input_binary_artifacts_ids: list[int]
+    input_context_artifacts_ids: list[int] = pydantic.Field(
+        default_factory=list
+    )
+
+
 class LintianInput(BaseTaskDataModel):
     """Input for a lintian task."""
 
@@ -516,6 +555,13 @@ class LintianData(BaseTaskDataWithExecutor):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
 
+class LintianDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Lintian task."""
+
+    input_source_artifact_id: int | None = None
+    input_binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+
+
 class BlhcInput(BaseTaskDataModel):
     """Input for a blhc task."""
 
@@ -547,6 +593,12 @@ class BlhcData(BaseTaskDataWithExecutor):
     output: BlhcOutput = pydantic.Field(default_factory=BlhcOutput)
     # Passed to blhc
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
+
+
+class BlhcDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Blhc task."""
+
+    input_artifact_id: int
 
 
 class MmDebstrapVariant(StrEnum):
@@ -728,6 +780,17 @@ class PiupartsData(BaseTaskDataWithExecutor):
     environment: CollectionItemLookupSingle
 
 
+class PiupartsDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Piuparts task."""
+
+    # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_binary_artifacts_ids: list[int]
+    base_tgz_id: int
+
+
 class SbuildInput(BaseTaskDataModel):
     """Input for a sbuild task."""
 
@@ -782,6 +845,15 @@ class SbuildData(BaseTaskDataWithExecutor):
                     ' requires "distribution" to be unset'
                 )
         return values
+
+
+class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the Sbuild task."""
+
+    input_source_artifact_id: int
+    input_extra_binary_artifacts_ids: list[int] = pydantic.Field(
+        default_factory=list
+    )
 
 
 class ImageCacheUsageLogEntry(BaseTaskDataModel):

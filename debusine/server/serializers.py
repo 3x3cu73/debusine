@@ -95,6 +95,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             'worker',
             'task_type',
             'task_data',
+            'dynamic_task_data',
             'priority_base',
             'priority_adjustment',
             'event_reactions',
