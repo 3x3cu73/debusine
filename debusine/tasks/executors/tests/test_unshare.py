@@ -42,11 +42,7 @@ class UnshareExecutorTests(
         self.debusine_api = MagicMock(spec=Debusine)
         self.image_artifact = self.mock_image_download(self.debusine_api)
 
-        self.executor = UnshareExecutor(
-            self.debusine_api,
-            7,
-            "debian/match:format=tarball:codename=bookworm:architecture=amd64",
-        )
+        self.executor = UnshareExecutor(self.debusine_api, 42)
 
     def test_backend_name(self):
         """Test that the backend_name attribute was set."""

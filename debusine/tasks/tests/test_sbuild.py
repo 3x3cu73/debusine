@@ -23,13 +23,7 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client.debusine import Debusine
-from debusine.client.models import (
-    ArtifactResponse,
-    CollectionItemType,
-    LookupMultipleResponse,
-    LookupSingleResponse,
-    RemoteArtifact,
-)
+from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.models import SbuildDynamicData, WorkerType
@@ -102,11 +96,7 @@ class SbuildTaskTests(
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            SbuildDynamicData(
-                environment_id=None,
-                input_source_artifact_id=5,
-                input_extra_binary_artifacts_ids=[],
-            ),
+            SbuildDynamicData(input_source_artifact_id=5),
         )
 
     def setUp(self):
@@ -146,6 +136,9 @@ class SbuildTaskTests(
 
         super().configure_task(task_data, override, remove)
 
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=int(self.task.data.input.source_artifact)
+        )
         self.task.logger.disabled = True
 
     def _cleanup_debug_log_files_directory(self):
@@ -290,10 +283,10 @@ class SbuildTaskTests(
             }
         )
         self.task.work_request_id = 5
-        debusine_mock = self.mock_debusine()
-        debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=source_artifact.id
         )
+        debusine_mock = self.mock_debusine()
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(
@@ -318,10 +311,10 @@ class SbuildTaskTests(
             }
         )
         self.task.work_request_id = 5
-        debusine_mock = self.mock_debusine()
-        debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=source_artifact.id
         )
+        debusine_mock = self.mock_debusine()
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(
@@ -365,10 +358,10 @@ class SbuildTaskTests(
             }
         )
         self.task.work_request_id = 5
-        debusine_mock = self.mock_debusine()
-        debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=source_artifact.id
         )
+        debusine_mock = self.mock_debusine()
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(
@@ -394,6 +387,10 @@ class SbuildTaskTests(
             }
         )
         self.task.work_request_id = 5
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=source_artifact.id,
+            input_extra_binary_artifacts_ids=[binary_artifact.id],
+        )
         debusine_mock = self.mock_debusine()
 
         def artifact_get(artifact_id: int) -> ArtifactResponse:
@@ -404,19 +401,6 @@ class SbuildTaskTests(
                 return binary_artifact
             raise AssertionError("Unknown artifact requested.")
 
-        debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
-        )
-        debusine_mock.lookup_multiple.return_value = (
-            LookupMultipleResponse.parse_obj(
-                [
-                    LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
-                        artifact=binary_artifact.id,
-                    )
-                ]
-            )
-        )
         debusine_mock.artifact_get.side_effect = artifact_get
 
         with mock.patch.object(
@@ -445,20 +429,11 @@ class SbuildTaskTests(
             }
         )
         self.task.work_request_id = 5
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=source_artifact.id,
+            input_extra_binary_artifacts_ids=[source_artifact.id],
+        )
         debusine_mock = self.mock_debusine()
-        debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=source_artifact.id
-        )
-        debusine_mock.lookup_multiple.return_value = (
-            LookupMultipleResponse.parse_obj(
-                [
-                    LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
-                        artifact=source_artifact.id,
-                    )
-                ]
-            )
-        )
         debusine_mock.artifact_get.return_value = source_artifact
 
         with mock.patch.object(

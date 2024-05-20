@@ -53,6 +53,9 @@ class PiupartsTaskTests(
 
     def setUp(self):  # noqa: D102
         self.task = Piuparts(self.SAMPLE_TASK_DATA)
+        self.task.dynamic_data = PiupartsDynamicData(
+            environment_id=1, input_binary_artifacts_ids=[421], base_tgz_id=44
+        )
 
     def tearDown(self):
         """Delete directory to avoid ResourceWarning with python -m unittest."""
@@ -258,9 +261,7 @@ class PiupartsTaskTests(
         destination_dir = download_directory / "base_tar"
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz,
-            destination_dir,
-            default_category="debian:environments",
+            self.task.data.base_tgz, destination_dir
         )
         self.assertEqual(self.task._base_tar, destination_dir / filename)
         self.assertEqual(self.task._distribution_codename, codename)
@@ -283,9 +284,7 @@ class PiupartsTaskTests(
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz,
-            destination_dir,
-            default_category="debian:environments",
+            self.task.data.base_tgz, destination_dir
         )
 
         # Downloaded system.tar.xz, then processed it and renamed to system.tar
@@ -340,9 +339,7 @@ class PiupartsTaskTests(
         self.task._prepare_base_tgz(download_directory)
 
         fetch_artifact_mocked.assert_called_with(
-            self.task.data.base_tgz,
-            destination_dir,
-            default_category="debian:environments",
+            self.task.data.base_tgz, destination_dir
         )
 
         self.assertEqual(
@@ -363,20 +360,21 @@ class PiupartsTaskTests(
     def test_execute(self):
         """Test full (mocked) execution."""
         self.configure_task(override={"input": {'binary_artifacts': [1, 2]}})
+        self.task.dynamic_data = PiupartsDynamicData(
+            environment_id=1, input_binary_artifacts_ids=[1, 2], base_tgz_id=44
+        )
         self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
 
         with mock.patch.object(
             self.task,
-            "fetch_multiple_artifacts",
+            "fetch_artifact",
             autospec=True,
             return_value=True,
         ) as mocked:
             self.assertTrue(self.task.fetch_input(download_directory))
-            mocked.assert_called_once_with(
-                CollectionItemLookupMultiple.parse_obj([1, 2]),
-                download_directory,
-            )
+            mocked.assert_any_call(1, download_directory)
+            mocked.assert_any_call(2, download_directory)
 
         (file2 := download_directory / "file2.deb").write_text("")
         (file1 := download_directory / "file1.deb").write_text("")

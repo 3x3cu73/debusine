@@ -19,12 +19,7 @@ from unittest.mock import MagicMock, call, create_autospec, patch
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import DebianAutopkgtest, DebianAutopkgtestResult
 from debusine.client.debusine import Debusine
-from debusine.client.models import (
-    ArtifactResponse,
-    CollectionItemType,
-    LookupMultipleResponse,
-    LookupSingleResponse,
-)
+from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
 from debusine.tasks.autopkgtest import (
     Autopkgtest,
@@ -64,6 +59,11 @@ class AutopkgtestTests(
         # the Worker.
         self.task.workspace_name = "testing"
         self.task.work_request_id = 170
+        self.task.dynamic_data = AutopkgtestDynamicData(
+            environment_id=1,
+            input_source_artifact_id=5,
+            input_binary_artifacts_ids=[10, 11],
+        )
 
     def tearDown(self):
         """Delete debug log files directory if it exists."""
@@ -791,22 +791,6 @@ class AutopkgtestTests(
 
         data_input = self.task.data.input
 
-        debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT,
-            artifact=data_input.source_artifact,
-        )
-        debusine_mock.lookup_multiple.side_effect = [
-            LookupMultipleResponse.parse_obj(
-                [
-                    LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
-                        artifact=artifact_id,
-                    )
-                    for artifact_id in data_input.binary_artifacts
-                ]
-            ),
-            LookupMultipleResponse.parse_obj([]),
-        ]
         debusine_mock.download_artifact.return_value = ArtifactResponse(
             id=10,
             workspace=workspace,
@@ -839,33 +823,8 @@ class AutopkgtestTests(
         destination = self.create_temporary_directory()
 
         data_input = self.task.data.input
-
         data_input.context_artifacts = [50, 51]
-
-        debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT,
-            artifact=data_input.source_artifact,
-        )
-        debusine_mock.lookup_multiple.side_effect = [
-            LookupMultipleResponse.parse_obj(
-                [
-                    LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
-                        artifact=artifact_id,
-                    )
-                    for artifact_id in data_input.binary_artifacts
-                ]
-            ),
-            LookupMultipleResponse.parse_obj(
-                [
-                    LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
-                        artifact=artifact_id,
-                    )
-                    for artifact_id in data_input.context_artifacts
-                ]
-            ),
-        ]
+        self.task.dynamic_data.input_context_artifacts_ids = [50, 51]
 
         self.task.fetch_input(destination)
 

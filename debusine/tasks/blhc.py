@@ -97,7 +97,9 @@ class Blhc(
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        self.fetch_artifact(self.data.input.artifact, destination)
+        assert self.dynamic_data
+
+        self.fetch_artifact(self.dynamic_data.input_artifact_id, destination)
 
         return True
 

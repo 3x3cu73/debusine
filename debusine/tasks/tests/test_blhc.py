@@ -97,7 +97,7 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            BlhcDynamicData(environment_id=None, input_artifact_id=421),
+            BlhcDynamicData(input_artifact_id=421),
         )
 
     def test_configure_for_execution_from_artifact_error_no_build_logs(self):
@@ -202,6 +202,7 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         self.configure_task(override={"input": {'artifact': 1}})
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
+        self.task.dynamic_data = BlhcDynamicData(input_artifact_id=1)
         download_directory = self.create_temporary_directory()
 
         debusine_mock = self.mock_debusine()

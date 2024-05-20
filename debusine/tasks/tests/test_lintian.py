@@ -26,11 +26,8 @@ except ImportError:
 from debusine.artifacts import LintianArtifact
 from debusine.client.models import (
     ArtifactResponse,
-    CollectionItemType,
     FileResponse,
     FilesResponseType,
-    LookupMultipleResponse,
-    LookupSingleResponse,
     RemoteArtifact,
 )
 from debusine.tasks import TaskConfigError
@@ -39,12 +36,7 @@ from debusine.tasks.lintian import (
     Lintian,
     LintianVersionParseError,
 )
-from debusine.tasks.models import (
-    CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
-    LintianDynamicData,
-    LintianPackageType,
-)
+from debusine.tasks.models import LintianDynamicData, LintianPackageType
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -665,11 +657,7 @@ class LintianTests(
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            LintianDynamicData(
-                environment_id=1,
-                input_source_artifact_id=5,
-                input_binary_artifacts_ids=[],
-            ),
+            LintianDynamicData(environment_id=1, input_source_artifact_id=5),
         )
 
     def test_cmdline_minimum_options(self):
@@ -1155,8 +1143,7 @@ class LintianTests(
     def run_fetch_input(
         self,
         input_override: dict[str, Any],
-        expected_lookup_single: dict[CollectionItemLookupSingle, int],
-        expected_lookup_multiple: dict[CollectionItemLookupMultiple, list[int]],
+        dynamic_data: LintianDynamicData,
         expected_artifact_ids: list[int],
     ):
         """Verify that Lintian.fetch_input() downloads artifacts."""
@@ -1164,6 +1151,7 @@ class LintianTests(
 
         self.configure_task(override={"input": input_override})
         self.task.work_request_id = 147
+        self.task.dynamic_data = dynamic_data
         debusine_mock = self.mock_debusine()
         destination = self.create_temporary_directory()
 
@@ -1171,31 +1159,6 @@ class LintianTests(
         artifact_responses = []
         expected_artifact_id_to_filenames = {}
 
-        def lookup_single(
-            lookup: CollectionItemLookupSingle, **kwargs: Any
-        ) -> LookupSingleResponse:
-            """Fake for debusine client lookup_single."""
-            return LookupSingleResponse(
-                result_type=CollectionItemType.ARTIFACT,
-                artifact=expected_lookup_single[lookup],
-            )
-
-        def lookup_multiple(
-            lookup: CollectionItemLookupMultiple, **kwargs: Any
-        ) -> LookupMultipleResponse[LookupSingleResponse]:
-            """Fake for debusine client lookup_multiple."""
-            return LookupMultipleResponse.parse_obj(
-                [
-                    LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
-                        artifact=artifact_id,
-                    )
-                    for artifact_id in expected_lookup_multiple[lookup]
-                ]
-            )
-
-        debusine_mock.lookup_single.side_effect = lookup_single
-        debusine_mock.lookup_multiple.side_effect = lookup_multiple
         for artifact_id in expected_artifact_ids:
             expected_calls.append(call(artifact_id, destination, tarball=False))
 
@@ -1230,36 +1193,7 @@ class LintianTests(
 
         self.assertTrue(self.task.fetch_input(destination))
 
-        # Artifacts were looked up and downloaded
-        self.assertEqual(
-            debusine_mock.lookup_single.call_count, len(expected_lookup_single)
-        )
-        debusine_mock.lookup_single.assert_has_calls(
-            [
-                call(
-                    lookup,
-                    work_request=147,
-                    expect_type=CollectionItemType.ARTIFACT,
-                    default_category=None,
-                )
-                for lookup in expected_lookup_single
-            ]
-        )
-        self.assertEqual(
-            debusine_mock.lookup_multiple.call_count,
-            len(expected_lookup_multiple),
-        )
-        debusine_mock.lookup_multiple.assert_has_calls(
-            [
-                call(
-                    lookup,
-                    work_request=147,
-                    expect_type=CollectionItemType.ARTIFACT,
-                    default_category=None,
-                )
-                for lookup in expected_lookup_multiple
-            ]
-        )
+        # Artifacts were downloaded
         self.assertEqual(
             debusine_mock.download_artifact.call_args_list, expected_calls
         )
@@ -1269,10 +1203,7 @@ class LintianTests(
         artifacts = [1, 2]
         self.run_fetch_input(
             input_override={"binary_artifacts": artifacts},
-            expected_lookup_single={},
-            expected_lookup_multiple={
-                CollectionItemLookupMultiple.parse_obj(artifacts): artifacts,
-            },
+            dynamic_data=LintianDynamicData(input_binary_artifacts_ids=[1, 2]),
             expected_artifact_ids=artifacts,
         )
 
@@ -1281,8 +1212,9 @@ class LintianTests(
         artifact_id = 5
         self.run_fetch_input(
             input_override={"source_artifact": artifact_id},
-            expected_lookup_single={artifact_id: artifact_id},
-            expected_lookup_multiple={},
+            dynamic_data=LintianDynamicData(
+                input_source_artifact_id=artifact_id
+            ),
             expected_artifact_ids=[artifact_id],
         )
 
@@ -1295,12 +1227,10 @@ class LintianTests(
                 "source_artifact": source_artifact_id,
                 "binary_artifacts": binary_artifacts_ids,
             },
-            expected_lookup_single={source_artifact_id: source_artifact_id},
-            expected_lookup_multiple={
-                CollectionItemLookupMultiple.parse_obj(
-                    binary_artifacts_ids
-                ): binary_artifacts_ids
-            },
+            dynamic_data=LintianDynamicData(
+                input_source_artifact_id=source_artifact_id,
+                input_binary_artifacts_ids=binary_artifacts_ids,
+            ),
             expected_artifact_ids=[source_artifact_id] + binary_artifacts_ids,
         )
 
