@@ -10,8 +10,11 @@ Release history
 Highlights:
 
 * The focus of this milestone is on automatic orchestration of building
-  blocks, to allow tasks to be scheduled for all items of a collection.
+  blocks, to allow tasks to be scheduled for all items of a collection.  For
+  example, Debusine can now automatically schedule Lintian tasks for all
+  packages in a suite.
 * Added collections and workflows.
+* Added a new lookup syntax, taking advantage of collections.
 
 Server
 ~~~~~~
@@ -44,6 +47,9 @@ Server
 * Add a ``_system`` user for use by scripts.
 * Implement expiry of collection items.
 * Add APIs to create workflow templates and workflows.
+* Add ``debusine-admin create_workflow`` command.
+* Add ``debusine-admin delete_workspace`` command.
+* Implement expiry of work requests.
 
 Web UI
 ~~~~~~
@@ -56,6 +62,8 @@ Web UI
   views.
 * Order a work request's artifacts by ID within each category.
 * Show the user who created a work request in the work request detail view.
+* Show a notice when a work request's artifacts have expired.
+* Add workspace detail and collection views.
 
 Client
 ~~~~~~
@@ -91,6 +99,7 @@ Worker
   support the new lookup syntax, removing ``_id`` from key names and
   accepting single or multiple lookups as appropriate.
 * Correctly tag ``sid`` tarballs and images as ``codename=sid``.
+* Don't purge build-dependencies after build in the ``sbuild`` task.
 
 Documentation
 ~~~~~~~~~~~~~
@@ -111,6 +120,11 @@ Documentation
 * Add how-to for setting up APT mirroring.
 * Add example script to automate Incus configuration for workers.
 * Document packages required for Incus VMs.
+* Add example script to populate a debusine instance with example data.
+* Document environment requirements for executor backends.
+* Update "Getting started with debusine" tutorial to use workflows and
+  collections.
+* Add more documentation of worker behaviour.
 
 Quality
 ~~~~~~~
@@ -122,6 +136,8 @@ Quality
   ``WorkRequest.event_reactions``.
 * Use pydantic models for ``autopkgtest`` and ``lintian`` views.
 * Fix some tests on non-amd64 architectures.
+* Auto-format HTML templates using djlint.
+* Add infrastructure for more semantic testing of HTML output.
 
 0.2.1 (2024-03-07)
 ------------------
