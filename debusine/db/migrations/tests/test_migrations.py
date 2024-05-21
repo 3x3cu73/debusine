@@ -26,8 +26,8 @@ from debusine.db.models import (
     SYSTEM_USER_NAME,
     default_file_store,
     default_workspace,
-    _CollectionRetainsArtifacts,
 )
+from debusine.db.models.collections import _CollectionRetainsArtifacts
 from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 

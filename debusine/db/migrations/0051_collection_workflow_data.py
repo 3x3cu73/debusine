@@ -15,7 +15,7 @@ from django.db import migrations
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
-from debusine.db.models import _CollectionRetainsArtifacts
+from debusine.db.models.collections import _CollectionRetainsArtifacts
 
 
 def update_collection(
@@ -50,7 +50,6 @@ def revert_collection(
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0050_collection_workflow_initial"),
     ]

@@ -48,11 +48,11 @@ from debusine.db.models import (
     User,
     WorkRequest,
     Worker,
-    WorkerManager,
     WorkflowTemplate,
     Workspace,
     default_workspace,
 )
+from debusine.db.models.workers import WorkerManager
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections import (
     CollectionManagerInterface,
