@@ -221,6 +221,42 @@ Workspaces have the following important properties:
 * default_file_store: the default FileStore where newly uploaded files
   are stored.
 
+.. _explanation-workers:
+
+Workers
+=======
+
+Workers are services that run :ref:`tasks <explanation-tasks>` on behalf of
+a Debusine server.  There are two types of worker.
+
+External workers
+~~~~~~~~~~~~~~~~
+
+Most workers are external workers, running an instance of
+``debusine-worker``.  This is a daemon that runs untrusted tasks using some
+form of containerization or virtualization.  It has no direct access to the
+Debusine database; instead, it interacts with the server using the HTTP API
+and WebSockets.
+
+External workers process one task at a time, and only process ``Worker``
+tasks.
+
+Celery workers
+~~~~~~~~~~~~~~
+
+A Debusine instance normally has an associated Celery worker, which is used
+to run tasks that require direct access to the Debusine database.  These
+tasks are necessarily trusted, so they must not involve running
+user-controlled code.
+
+Celery workers have a concurrency level, normally set to the number of
+logical CPUs in the system (:py:func:`os.cpu_count`).
+
+.. todo::
+
+   Document (and possibly fix) what happens when workers are restarted while
+   running a task.
+
 .. _explanation-tasks:
 
 Tasks
@@ -240,10 +276,18 @@ run. This will be used to ensure things like:
 * required free disk space amount
 * availability of specific build chroot
 
-Each category of task specifies whether it should run on a
-``debusine-worker`` instance or on a shared server-side Celery worker. The
-latter must be used only for tasks that do not execute any user-supplied
-code, and it provides direct access to the Debusine database.
+There are four types of tasks:
+
+* ``Worker`` tasks are the type of tasks most people will use, running on
+  external workers.  They may execute untrusted code, such as building a
+  source package uploaded by a user.
+* ``Server`` tasks perform operations that require direct database access
+  and that may take some time to run.  They run on Celery workers, and must
+  not execute any user-controlled code.
+* ``Internal`` tasks are used to coordinate details of the scheduler's
+  behaviour.  They are normally hidden from view.
+* ``Workflow`` tasks represent a collection of other tasks; see
+  :ref:`explanation-workflows`.
 
 Tasks that run on ``debusine-worker`` instances are required to use the
 public API to interact with artifacts. They are passed a dedicated token
@@ -254,8 +298,8 @@ Executor Backends
 ~~~~~~~~~~~~~~~~~
 
 Debusine supports multiple different virtualisation backends to execute
-tasks. From lightweight containers (e.g. ``unshare``) to VMs (e.g.
-``incus-vm``).
+``Worker`` tasks, from lightweight containers (e.g. ``unshare``) to VMs
+(e.g. ``incus-vm``).
 
 When tasks are executed in an executor backend, one of the task inputs
 is an environment, an artifact containing a system image that the task
@@ -276,6 +320,8 @@ their progress and success.
 
 Work Requests have the following important properties:
 
+* task_type: the type of the task (``Worker``, ``Server``, ``Internal``, or
+  ``Workflow``; see :ref:`explanation-tasks`)
 * task_name: the name of the task to execute (used to figure out the
   Python class implementing the logic)
 * task_data: a JSON dict representing the input parameters for the task
@@ -322,9 +368,6 @@ ignores ``blocked`` work requests and only considers ``pending`` work
 requests. The ``deps`` unblock strategy will change the status of the work
 request to ``pending`` when all its dependent work requests have
 completed.
-
-Some work requests run on a Celery worker with direct access to the Debusine
-database, rather than on a less-privileged external worker.
 
 .. _explanation-workflows:
 

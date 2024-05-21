@@ -7,9 +7,9 @@ Set up a debusine worker
 Introduction
 ------------
 
-``debusine-worker`` is a daemon that connects (via HTTP API and WebSockets) to a
-Debusine server, waits for tasks and executes tasks locally.
-Currently it supports ``sbuild`` tasks.
+``debusine-worker`` is a daemon that connects (via HTTP API and WebSockets)
+to a Debusine server, waits for tasks and executes tasks locally.  See
+:ref:`explanation-workers`.
 
 Initial setup
 -------------
