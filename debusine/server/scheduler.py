@@ -147,12 +147,18 @@ def _assign_work_request_to_worker(
         )
         work_request.mark_completed(WorkRequest.Results.ERROR)
         return None
-    work_request.dynamic_task_data = (
-        None if dynamic_task_data is None else dynamic_task_data.dict()
-    )
-    work_request.save()
 
-    work_request.assign_worker(worker)
+    try:
+        work_request._disable_signals = True  # type: ignore[attr-defined]
+
+        work_request.dynamic_task_data = (
+            None if dynamic_task_data is None else dynamic_task_data.dict()
+        )
+        work_request.save()
+
+        work_request.assign_worker(worker)
+    finally:
+        del work_request._disable_signals  # type: ignore[attr-defined]
 
     if task.TASK_TYPE is TaskTypes.SERVER:
         # Use a slightly more informative task ID than the default.
@@ -333,7 +339,9 @@ def schedule_internal() -> list[WorkRequest]:
 def _work_request_changed(
     sender, instance: WorkRequest, **kwargs  # noqa: U100
 ):
-    if not getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False):
+    if not getattr(
+        settings, "DISABLE_AUTOMATIC_SCHEDULING", False
+    ) and not hasattr(instance, "_disable_signals"):
         # Run the scheduler on commit, but only once per savepoint.  This
         # uses undocumented Django internals, but if it goes wrong without
         # an obvious unit test failure, then the worst case should be some
