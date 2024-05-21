@@ -146,7 +146,7 @@ class IncusImageCacheTests(IncusImageCacheTestMixin, TestCase):
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusImageCache(
-            self.debusine_api, 7, "debian:system-tarball"
+            self.debusine_api, "debian:system-tarball"
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -298,7 +298,7 @@ class IncusLXCImageCacheTests(
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusLXCImageCache(
-            self.debusine_api, 7, "debian:system-tarball"
+            self.debusine_api, "debian:system-tarball"
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -408,7 +408,7 @@ class IncusVMImageCacheTests(IncusImageCacheTestMixin, TestCase):
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusVMImageCache(
-            self.debusine_api, 7, "debian:system-tarball"
+            self.debusine_api, "debian:system-tarball"
         )
         self.artifact = self.fake_system_image_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -532,12 +532,7 @@ class IncusExecutorCommon(TestHelpersMixin, ExternalTaskHelperMixin[Noop]):
         self.run_incus_cmd = run_incus_cmd_patcher.start()
         self.addCleanup(run_incus_cmd_patcher.stop)
 
-        self.executor = self.executor_cls(
-            self.debusine_api,
-            7,
-            f"match:format={'image' if self.uses_images else 'tarball'}:"
-            f"codename=bookworm:architecture=amd64",
-        )
+        self.executor = self.executor_cls(self.debusine_api, 42)
 
     def test_available(self):
         """Test that available() returns True if incus is available."""

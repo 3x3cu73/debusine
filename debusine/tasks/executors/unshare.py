@@ -27,7 +27,6 @@ from debusine.tasks.executors.base import (
     InstanceNotRunning,
 )
 from debusine.tasks.executors.images import ImageCache
-from debusine.tasks.models import CollectionItemLookupSingle
 
 
 class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
@@ -39,24 +38,16 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
 
     image_category = ExecutorImageCategory.TARBALL
 
-    def __init__(
-        self,
-        debusine_api: Debusine,
-        work_request_id: int,
-        system_image: CollectionItemLookupSingle,
-    ):
+    def __init__(self, debusine_api: Debusine, system_image_id: int):
         """
         Instantiate an UnshareExecutor.
 
         :param debusine_api: The object to use the debusine client API.
-        :param work_request_id: The ID of the current work request.
         :param system_image_id: An artifact id pointing to the system tarball.
         """
-        self._image_cache = ImageCache(
-            debusine_api, work_request_id, self.image_category
-        )
+        self._image_cache = ImageCache(debusine_api, self.image_category)
         self._extracted: Path | None = None
-        self.system_image = self._image_cache.image_artifact(system_image)
+        self.system_image = self._image_cache.image_artifact(system_image_id)
 
     @classmethod
     def available(cls) -> bool:

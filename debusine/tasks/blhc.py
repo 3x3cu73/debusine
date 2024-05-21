@@ -66,7 +66,9 @@ class Blhc(
             environment_id=(
                 None
                 if environment is None
-                else task_database.lookup_single_artifact(environment)
+                else task_database.lookup_single_artifact(
+                    environment, default_category="debian:environments"
+                )
             ),
             input_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.artifact
@@ -95,7 +97,9 @@ class Blhc(
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        self.fetch_artifact(self.data.input.artifact, destination)
+        assert self.dynamic_data
+
+        self.fetch_artifact(self.dynamic_data.input_artifact_id, destination)
 
         return True
 

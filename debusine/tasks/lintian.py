@@ -98,7 +98,9 @@ class Lintian(
             environment_id=(
                 None
                 if environment is None
-                else task_database.lookup_single_artifact(environment)
+                else task_database.lookup_single_artifact(
+                    environment, default_category="debian:environments"
+                )
             ),
             input_source_artifact_id=(
                 None
@@ -390,12 +392,15 @@ class Lintian(
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        data_input = self.data.input
+        assert self.dynamic_data
 
-        if (artifact := data_input.source_artifact) is not None:
-            self.fetch_artifact(artifact, destination)
+        if (
+            artifact_id := self.dynamic_data.input_source_artifact_id
+        ) is not None:
+            self.fetch_artifact(artifact_id, destination)
 
-        self.fetch_multiple_artifacts(data_input.binary_artifacts, destination)
+        for artifact_id in self.dynamic_data.input_binary_artifacts_ids:
+            self.fetch_artifact(artifact_id, destination)
 
         return True
 

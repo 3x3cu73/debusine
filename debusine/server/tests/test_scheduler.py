@@ -39,7 +39,6 @@ from debusine.server.scheduler import (
 from debusine.server.tasks.noop import InternalNoop
 from debusine.tasks.models import (
     CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
     TaskTypes,
     WorkerType,
 )
@@ -66,15 +65,10 @@ class HelperMixin:
 
     def patch_task_database(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
-        self.single_lookups: dict[CollectionItemLookupSingle, int] = {}
-        self.multiple_lookups: dict[CollectionItemLookupMultiple, list[int]] = (
-            {}
-        )
         task_database_patcher = mock.patch(
             "debusine.server.scheduler.TaskDatabase",
             side_effect=lambda _: FakeTaskDatabase(  # noqa: U101
-                single_lookups=self.single_lookups,
-                multiple_lookups=self.multiple_lookups,
+                single_lookups={(10, None): 10}
             ),
         )
         task_database_patcher.start()

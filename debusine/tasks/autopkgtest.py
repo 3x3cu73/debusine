@@ -95,7 +95,9 @@ class Autopkgtest(
         environment = self.get_environment_lookup()
         assert environment is not None
         return AutopkgtestDynamicData(
-            environment_id=task_database.lookup_single_artifact(environment),
+            environment_id=task_database.lookup_single_artifact(
+                environment, default_category="debian:environments"
+            ),
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact
             ),
@@ -178,8 +180,11 @@ class Autopkgtest(
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
-        data_input = self.data.input
-        artifact = self.fetch_artifact(data_input.source_artifact, destination)
+        assert self.dynamic_data
+
+        artifact = self.fetch_artifact(
+            self.dynamic_data.input_source_artifact_id, destination
+        )
 
         for file_path, file_data in artifact.files.items():
             if file_path.endswith(".dsc"):
@@ -187,9 +192,11 @@ class Autopkgtest(
                 self._source_package_path = file_path
                 break
 
-        self.fetch_multiple_artifacts(data_input.binary_artifacts, destination)
+        for artifact_id in self.dynamic_data.input_binary_artifacts_ids:
+            self.fetch_artifact(artifact_id, destination)
 
-        self.fetch_multiple_artifacts(data_input.context_artifacts, destination)
+        for artifact_id in self.dynamic_data.input_context_artifacts_ids:
+            self.fetch_artifact(artifact_id, destination)
 
         return True
 

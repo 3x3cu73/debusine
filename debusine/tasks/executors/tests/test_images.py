@@ -18,7 +18,6 @@ from unittest import TestCase
 from unittest.mock import MagicMock, create_autospec, patch
 
 from debusine.client.debusine import Debusine
-from debusine.client.models import CollectionItemType, LookupSingleResponse
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ExecutorImageCategory,
@@ -40,16 +39,10 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
     def setUp(self):
         """Mock the Debusine API for tests."""
         self.debusine_api = create_autospec(Debusine)
-        self.work_request_id = 7
         self.image_cache = ImageCache(
-            self.debusine_api,
-            self.work_request_id,
-            ExecutorImageCategory.TARBALL,
+            self.debusine_api, ExecutorImageCategory.TARBALL
         )
         self.artifact = self.fake_system_tarball_artifact()
-        self.debusine_api.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=42
-        )
         self.debusine_api.artifact_get.return_value = self.artifact
 
     def test_cache_artifact_path(self):
@@ -81,19 +74,8 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_image_artifact(self):
         """Test that image_metadata fetches the Artifact."""
-        self.assertEqual(
-            self.image_cache.image_artifact(
-                "match:format=tarball:codename=bookworm:architecture=amd64"
-            ),
-            self.artifact,
-        )
+        self.assertEqual(self.image_cache.image_artifact(42), self.artifact)
 
-        self.debusine_api.lookup_single.assert_called_once_with(
-            "match:format=tarball:codename=bookworm:architecture=amd64",
-            self.work_request_id,
-            expect_type=CollectionItemType.ARTIFACT,
-            default_category="debian:environments",
-        )
         self.debusine_api.artifact_get.assert_called_once_with(42)
 
     def test_image_artifact_incorrect_category(self):

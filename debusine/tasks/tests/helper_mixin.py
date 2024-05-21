@@ -58,9 +58,12 @@ class FakeTaskDatabase(TaskDatabaseInterface):
 
     def __init__(
         self,
-        single_lookups: dict[CollectionItemLookupSingle, int] | None = None,
+        single_lookups: (
+            dict[tuple[CollectionItemLookupSingle, str | None], int] | None
+        ) = None,
         multiple_lookups: (
-            dict[CollectionItemLookupMultiple, list[int]] | None
+            dict[tuple[CollectionItemLookupMultiple, str | None], list[int]]
+            | None
         ) = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
@@ -73,9 +76,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         default_category: str | None = None,  # noqa: U100
     ) -> int:
         """Pretend to look up a single artifact."""
-        if isinstance(lookup, int):
-            return lookup
-        return self.single_lookups[lookup]
+        return self.single_lookups[(lookup, default_category)]
 
     def lookup_multiple_artifacts(
         self,
@@ -83,9 +84,9 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         default_category: str | None = None,  # noqa: U100
     ) -> list[int]:
         """Pretend to look up multiple artifacts."""
-        if all(isinstance(item, int) for item in lookup):
-            return list(lookup)
-        return self.multiple_lookups[lookup]
+        if not lookup.__root__:
+            return []
+        return self.multiple_lookups[(lookup, default_category)]
 
 
 class TaskHelperMixin(Generic[TaskClass]):

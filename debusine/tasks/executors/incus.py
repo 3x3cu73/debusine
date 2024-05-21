@@ -45,7 +45,6 @@ from debusine.tasks.executors.base import (
     InstanceNotRunning,
 )
 from debusine.tasks.executors.images import ImageCache
-from debusine.tasks.models import CollectionItemLookupSingle
 
 
 # https://linuxcontainers.org/incus/docs/main/architectures/
@@ -398,25 +397,18 @@ class IncusExecutorMixin:
     incus_driver: str
     _image_id: str | None = None
 
-    def __init__(
-        self,
-        debusine_api: Debusine,
-        work_request_id: int,
-        system_image: CollectionItemLookupSingle,
-    ):
+    def __init__(self, debusine_api: Debusine, system_image_id: int):
         """
         Instantiate an IncusExecutor.
 
         :param debusine_api: The object to use the debusine client API.
-        :param work_request_id: The ID of the current work request.
-        :param system_image: A :ref:`lookup-single` identifying the system
-          tarball.
+        :param system_image_id: An artifact ID pointing to the system tarball.
         """
         self._extracted: Path | None = None
         self._image_cache = self.image_cache_class(
-            debusine_api, work_request_id, self.image_category
+            debusine_api, self.image_category
         )
-        self.system_image = self._image_cache.image_artifact(system_image)
+        self.system_image = self._image_cache.image_artifact(system_image_id)
 
     @classmethod
     def available(cls) -> bool:

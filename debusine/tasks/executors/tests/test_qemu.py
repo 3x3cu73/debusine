@@ -37,11 +37,7 @@ class QemuExecutorTests(
         )
         self.image_artifact.data["pkglist"]["python3"] = "3.0"
 
-        self.executor = QemuExecutor(
-            self.debusine_api,
-            7,
-            "debian/match:format=image:codename=bookworm:architecture=amd64",
-        )
+        self.executor = QemuExecutor(self.debusine_api, 42)
 
     def test_backend_name(self):
         """Test that the backend_name attribute was set."""

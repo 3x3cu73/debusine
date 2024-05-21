@@ -27,12 +27,7 @@ import psutil
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.client.debusine import Debusine
-from debusine.client.models import (
-    ArtifactResponse,
-    CollectionItemType,
-    LookupMultipleResponse,
-    LookupSingleResponse,
-)
+from debusine.client.models import ArtifactResponse
 from debusine.tasks import (
     BaseExternalTask,
     BaseTask,
@@ -51,8 +46,6 @@ from debusine.tasks.models import (
     BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
     BaseTaskDataWithExecutor,
-    CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
     TaskTypes,
     WorkerType,
 )
@@ -849,9 +842,6 @@ class RunCommandTaskTests(
 
         self.task.work_request_id = 1
         self.task.debusine = mock.create_autospec(spec=Debusine)
-        self.task.debusine.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=5
-        )
         artifact_response = ArtifactResponse(
             workspace=artifact_workspace,
             id=5,
@@ -867,12 +857,6 @@ class RunCommandTaskTests(
             self.task.fetch_artifact(artifact_id, directory), artifact_response
         )
 
-        self.task.debusine.lookup_single.assert_called_once_with(
-            lookup=5,
-            work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
-            default_category=None,
-        )
         self.task.debusine.download_artifact.assert_called_once_with(
             artifact_id, directory, tarball=False
         )
@@ -883,96 +867,6 @@ class RunCommandTaskTests(
         """fetch_artifact() asserts that self.debusine is set."""
         with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
             self.task.fetch_artifact(1, self.create_temporary_directory())
-
-    def test_fetch_multiple_artifacts(self):
-        """
-        fetch_multiple_artifacts() looks up and downloads multiple artifacts.
-
-        Update: self._source_artifacts_ids
-        """
-        directory = self.create_temporary_directory()
-
-        artifact_ids = [5, 6]
-        lookup = CollectionItemLookupMultiple.parse_obj(
-            {"collection": "bookworm@debian:suite"}
-        )
-        artifact_workspace = "test"
-
-        self.task.work_request_id = 1
-        self.task.debusine = mock.create_autospec(spec=Debusine)
-        self.task.debusine.lookup_multiple.return_value = (
-            LookupMultipleResponse.parse_obj(
-                [
-                    LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
-                        artifact=artifact_id,
-                    )
-                    for artifact_id in artifact_ids
-                ]
-            )
-        )
-        artifact_responses = [
-            ArtifactResponse(
-                workspace=artifact_workspace,
-                id=artifact_id,
-                category="debusine:test",
-                created_at=datetime.datetime.now(),
-                data={},
-                download_tar_gz_url="https://example.com",
-                files_to_upload=[],
-            )
-            for artifact_id in artifact_ids
-        ]
-        self.task.debusine.download_artifact.side_effect = artifact_responses
-
-        self.assertEqual(
-            self.task.fetch_multiple_artifacts(lookup, directory),
-            artifact_responses,
-        )
-
-        self.task.debusine.lookup_multiple.assert_called_once_with(
-            lookup=lookup,
-            work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
-            default_category=None,
-        )
-        self.assertEqual(
-            self.task.debusine.download_artifact.call_count, len(artifact_ids)
-        )
-        self.task.debusine.download_artifact.assert_has_calls(
-            [
-                mock.call(artifact_id, directory, tarball=False)
-                for artifact_id in artifact_ids
-            ]
-        )
-
-        self.assertEqual(self.task._source_artifacts_ids, artifact_ids)
-
-    def test_fetch_multiple_artifacts_without_configure_server_access(self):
-        """fetch_multiple_artifacts() asserts that self.debusine is set."""
-        with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
-            self.task.fetch_multiple_artifacts(
-                CollectionItemLookupMultiple.parse_obj(
-                    {"collection": "bookworm@debian:suite"}
-                ),
-                self.create_temporary_directory(),
-            )
-
-    def test_fetch_multiple_artifacts_empty_lookup(self):
-        """fetch_multiple_artifacts() optimizes the empty-lookup case."""
-        directory = self.create_temporary_directory()
-        self.task.work_request_id = 1
-        self.task.debusine = mock.create_autospec(spec=Debusine)
-
-        self.assertEqual(
-            self.task.fetch_multiple_artifacts(
-                CollectionItemLookupMultiple.parse_obj([]), directory
-            ),
-            [],
-        )
-
-        self.task.debusine.lookup_multiple.assert_not_called()
-        self.task.debusine.download_artifact.assert_not_called()
 
     def test_task_succeeded(self):
         """task_succeeded() in the Mixin return True by default."""
@@ -1611,7 +1505,6 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self,
         task: BaseExternalTask[Any, Any],
         image_category: ExecutorImageCategory,
-        environment: CollectionItemLookupSingle = 89,
     ) -> MagicMock:
         """
         Set up common task environment for preparing executor tests.
@@ -1621,9 +1514,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         backend = BackendType.UNSHARE
 
         task.data.backend = backend
-        task.data.environment = environment
         task.debusine = MagicMock(spec=Debusine)
-        task.work_request_id = 5
         return self.patch_executor(backend, image_category)
 
     def test_backend_auto_default_backend(self):
@@ -1639,80 +1530,64 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(self.task.backend, backend)
 
+    def test_get_environment_lookup_int(self):
+        """`get_environment_lookup` passes through integer lookups."""
+        self.task.data.environment = 1
+
+        self.assertEqual(self.task.get_environment_lookup(), 1)
+
+    def test_get_environment_lookup_with_architecture_and_backend(self):
+        """`get_environment_lookup` fills in architecture/backend."""
+        task = TestBaseTaskWithExecutorAndArchitecture(
+            {
+                "backend": BackendType.UNSHARE,
+                "environment": "debian/match:codename=bookworm",
+                "host_architecture": "amd64",
+            }
+        )
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
+
+        self.assertEqual(
+            task.get_environment_lookup(),
+            "debian/match:codename=bookworm:architecture=amd64:format=tarball:"
+            "backend=unshare",
+        )
+
+    def test_get_environment_lookup_with_architecture_missing(self):
+        """`get_environment_lookup` skips architecture if it's missing."""
+        task = TestBaseTaskWithExecutorAndArchitecture(
+            {
+                "backend": BackendType.UNSHARE,
+                "environment": "debian/match:codename=bookworm",
+            }
+        )
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
+
+        self.assertEqual(
+            task.get_environment_lookup(),
+            "debian/match:codename=bookworm:format=image:backend=unshare",
+        )
+
     def test_prepare_executor(self):
         """BaseTask._prepare_executor() create an executor, download image."""
         executor_mocked = self.setup_task_with_mocked_executor(
             self.task, ExecutorImageCategory.TARBALL
         )
         executor_instance_mock = executor_mocked.return_value
+        self.task.dynamic_data = BaseDynamicTaskDataWithExecutor(
+            environment_id=89
+        )
 
         self.task._prepare_executor()
 
         # Executor is called with the right parameters
-        executor_mocked.assert_called_with(
-            self.task.debusine,
-            self.task.work_request_id,
-            self.task.data.environment,
-        )
+        executor_mocked.assert_called_with(self.task.debusine, 89)
 
         # Executor's download_image() is called
         executor_instance_mock.download_image.assert_called_with()
 
         # self.task.executor is the executor
         self.assertIs(self.task.executor, executor_instance_mock)
-
-    def test_prepare_executor_with_architecture_and_backend(self):
-        """BaseTask._prepare_executor() fills in architecture/backend."""
-        task = TestBaseTaskWithExecutorAndArchitecture(
-            {"host_architecture": "amd64"}
-        )
-        executor_mocked = self.setup_task_with_mocked_executor(
-            task,
-            ExecutorImageCategory.TARBALL,
-            environment="debian/match:codename=bookworm",
-        )
-        executor_instance_mock = executor_mocked.return_value
-
-        task._prepare_executor()
-
-        # Executor is called with the right parameters
-        executor_mocked.assert_called_with(
-            task.debusine,
-            task.work_request_id,
-            "debian/match:codename=bookworm:architecture=amd64:format=tarball:"
-            "backend=unshare",
-        )
-
-        # Executor's download_image() is called
-        executor_instance_mock.download_image.assert_called_with()
-
-        # self.task.executor is the executor
-        self.assertIs(task.executor, executor_instance_mock)
-
-    def test_prepare_executor_with_architecture_missing(self):
-        """BaseTask._prepare_executor() skips architecture if it's missing."""
-        task = TestBaseTaskWithExecutorAndArchitecture({})
-        executor_mocked = self.setup_task_with_mocked_executor(
-            task,
-            ExecutorImageCategory.IMAGE,
-            environment="debian/match:codename=bookworm",
-        )
-        executor_instance_mock = executor_mocked.return_value
-
-        task._prepare_executor()
-
-        # Executor is called with the right parameters
-        executor_mocked.assert_called_with(
-            task.debusine,
-            task.work_request_id,
-            "debian/match:codename=bookworm:format=image:backend=unshare",
-        )
-
-        # Executor's download_image() is called
-        executor_instance_mock.download_image.assert_called_with()
-
-        # self.task.executor is the executor
-        self.assertIs(task.executor, executor_instance_mock)
 
     def test_prepare_executor_instance_executor_is_none(self):
         """
@@ -1723,6 +1598,9 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.task.executor = None
         executor_mocked = self.setup_task_with_mocked_executor(
             self.task, ExecutorImageCategory.TARBALL
+        )
+        self.task.dynamic_data = BaseDynamicTaskDataWithExecutor(
+            environment_id=89
         )
 
         # executor_mocked.create() will be called, set up mock to verify

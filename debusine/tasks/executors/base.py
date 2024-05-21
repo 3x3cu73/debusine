@@ -18,7 +18,6 @@ from typing import Any, AnyStr, ClassVar, Literal, overload
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
-from debusine.tasks.models import CollectionItemLookupSingle
 
 _backends = {}
 
@@ -64,18 +63,12 @@ class ExecutorInterface(ABC):
         _backends[backend_name] = cls
 
     @abstractmethod
-    def __init__(
-        self,
-        debusine_api: Debusine,
-        work_request_id: int,
-        system_image: CollectionItemLookupSingle,
-    ):
+    def __init__(self, debusine_api: Debusine, system_image_id: int):
         """
         Instantiate an ExecutorInterface.
 
         :param debusine_api: The object to use the debusine client API
-        :param work_request_id: The ID of the current work request
-        :param system_image: A :ref:`lookup-single` identifying the system
+        :param system_image_id: An artifact ID pointing to the system
           tarball or disk image to use (as appropriate for each technology)
         """
 
