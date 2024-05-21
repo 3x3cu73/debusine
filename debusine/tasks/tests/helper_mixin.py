@@ -31,10 +31,7 @@ from debusine.client.models import (
 )
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
-from debusine.tasks.models import (
-    CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
-)
+from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
@@ -59,11 +56,10 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def __init__(
         self,
         single_lookups: (
-            dict[tuple[CollectionItemLookupSingle, str | None], int] | None
+            dict[tuple[LookupSingle, str | None], int] | None
         ) = None,
         multiple_lookups: (
-            dict[tuple[CollectionItemLookupMultiple, str | None], list[int]]
-            | None
+            dict[tuple[LookupMultiple, str | None], list[int]] | None
         ) = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
@@ -72,7 +68,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
 
     def lookup_single_artifact(
         self,
-        lookup: CollectionItemLookupSingle,
+        lookup: LookupSingle,
         default_category: str | None = None,  # noqa: U100
     ) -> int:
         """Pretend to look up a single artifact."""
@@ -80,7 +76,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
 
     def lookup_multiple_artifacts(
         self,
-        lookup: CollectionItemLookupMultiple,
+        lookup: LookupMultiple,
         default_category: str | None = None,  # noqa: U100
     ) -> list[int]:
         """Pretend to look up multiple artifacts."""

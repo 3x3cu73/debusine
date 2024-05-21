@@ -74,7 +74,7 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
     WorkRequestPagination,
 )
-from debusine.tasks.models import CollectionItemLookupMultiple, TaskTypes
+from debusine.tasks.models import LookupMultiple, TaskTypes
 from debusine.test import JSONResponseProtocol, TestHelpersMixin
 from debusine.test.utils import (
     data_generator,
@@ -3177,7 +3177,7 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
             for i, artifact in enumerate(artifacts)
         ]
 
-        lookup = CollectionItemLookupMultiple.parse_obj(
+        lookup = LookupMultiple.parse_obj(
             {"collection": "collection@test"}
         ).dict()["__root__"]
         self.assertEqual(
@@ -3222,7 +3222,7 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.json()["title"], "Cannot deserialize lookup")
         self.assertRegex(
             response.json()["validation_errors"]["lookup"],
-            r"^1 validation error for CollectionItemLookupMultiple",
+            r"^1 validation error for LookupMultiple",
         )
 
     def test_no_items(self):

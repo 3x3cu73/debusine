@@ -63,10 +63,7 @@ from debusine.client.models import (
 )
 
 if TYPE_CHECKING:
-    from debusine.tasks.models import (
-        CollectionItemLookupMultiple,
-        CollectionItemLookupSingle,
-    )
+    from debusine.tasks.models import LookupMultiple, LookupSingle
 
 
 class _MessageProcessor(Protocol):
@@ -475,7 +472,7 @@ class Debusine:
     @overload
     def lookup_single(
         self,
-        lookup: "CollectionItemLookupSingle",
+        lookup: "LookupSingle",
         work_request: int,
         expect_type: Literal[CollectionItemType.ARTIFACT],
         default_category: str | None = None,
@@ -484,7 +481,7 @@ class Debusine:
     @overload
     def lookup_single(
         self,
-        lookup: "CollectionItemLookupSingle",
+        lookup: "LookupSingle",
         work_request: int,
         expect_type: Literal[CollectionItemType.COLLECTION],
         default_category: str | None = None,
@@ -493,7 +490,7 @@ class Debusine:
     @overload
     def lookup_single(
         self,
-        lookup: "CollectionItemLookupSingle",
+        lookup: "LookupSingle",
         work_request: int,
         expect_type: CollectionItemType,
         default_category: str | None = None,
@@ -501,7 +498,7 @@ class Debusine:
 
     def lookup_single(
         self,
-        lookup: "CollectionItemLookupSingle",
+        lookup: "LookupSingle",
         work_request: int,
         expect_type: CollectionItemType,
         default_category: str | None = None,
@@ -520,7 +517,7 @@ class Debusine:
     @overload
     def lookup_multiple(
         self,
-        lookup: "CollectionItemLookupMultiple",
+        lookup: "LookupMultiple",
         work_request: int,
         expect_type: Literal[CollectionItemType.ARTIFACT],
         default_category: str | None = None,
@@ -529,7 +526,7 @@ class Debusine:
     @overload
     def lookup_multiple(
         self,
-        lookup: "CollectionItemLookupMultiple",
+        lookup: "LookupMultiple",
         work_request: int,
         expect_type: Literal[CollectionItemType.COLLECTION],
         default_category: str | None = None,
@@ -538,7 +535,7 @@ class Debusine:
     @overload
     def lookup_multiple(
         self,
-        lookup: "CollectionItemLookupMultiple",
+        lookup: "LookupMultiple",
         work_request: int,
         expect_type: CollectionItemType,
         default_category: str | None = None,
@@ -546,7 +543,7 @@ class Debusine:
 
     def lookup_multiple(
         self,
-        lookup: "CollectionItemLookupMultiple",
+        lookup: "LookupMultiple",
         work_request: int,
         expect_type: CollectionItemType,
         default_category: str | None = None,

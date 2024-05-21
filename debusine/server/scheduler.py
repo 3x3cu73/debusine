@@ -26,11 +26,7 @@ from debusine.server.celery import run_internal_task
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import Workflow
 from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.models import (
-    CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
-    TaskTypes,
-)
+from debusine.tasks.models import LookupMultiple, LookupSingle, TaskTypes
 from debusine.tasks.server import TaskDatabaseInterface
 
 logger = logging.getLogger(__name__)
@@ -44,9 +40,7 @@ class TaskDatabase(TaskDatabaseInterface):
         self.work_request = work_request
 
     def lookup_single_artifact(
-        self,
-        lookup: CollectionItemLookupSingle,
-        default_category: str | None = None,
+        self, lookup: LookupSingle, default_category: str | None = None
     ) -> int:
         """Look up a single artifact using :ref:`lookup-single`."""
         return lookup_single(
@@ -58,9 +52,7 @@ class TaskDatabase(TaskDatabaseInterface):
         ).artifact.id
 
     def lookup_multiple_artifacts(
-        self,
-        lookup: CollectionItemLookupMultiple,
-        default_category: str | None = None,
+        self, lookup: LookupMultiple, default_category: str | None = None
     ) -> list[int]:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
         return [

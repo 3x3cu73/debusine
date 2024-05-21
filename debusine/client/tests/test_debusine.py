@@ -57,7 +57,7 @@ from debusine.client.models import (
 )
 from debusine.client.tests import server
 from debusine.client.tests.server import DebusineAioHTTPTestCase
-from debusine.tasks.models import CollectionItemLookupMultiple
+from debusine.tasks.models import LookupMultiple
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
     create_artifact_response,
@@ -888,9 +888,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         response = self.debusine.lookup_multiple(
-            lookup=CollectionItemLookupMultiple.parse_obj(
-                {"collection": "collection"}
-            ),
+            lookup=LookupMultiple.parse_obj({"collection": "collection"}),
             work_request=1,
             expect_type=CollectionItemType.ARTIFACT,
             default_category="test",

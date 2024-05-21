@@ -27,10 +27,7 @@ from debusine.client.models import (
     FilesResponseType,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import (
-    CollectionItemLookupMultiple,
-    PiupartsDynamicData,
-)
+from debusine.tasks.models import LookupMultiple, PiupartsDynamicData
 from debusine.tasks.piuparts import Piuparts
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -83,7 +80,7 @@ class PiupartsTaskTests(
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = CollectionItemLookupMultiple.parse_obj([421])
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
         task_db = FakeTaskDatabase(
             single_lookups={
                 # environment

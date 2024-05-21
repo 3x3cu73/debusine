@@ -64,7 +64,7 @@ from debusine.tasks.models import (
     BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
     BaseTaskDataWithExecutor,
-    CollectionItemLookupSingle,
+    LookupSingle,
     TaskTypes,
     WorkerType,
     build_key_value_lookup_segment,
@@ -603,7 +603,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
 
     DEFAULT_BACKEND = BackendType.UNSHARE
 
-    def get_environment_lookup(self) -> CollectionItemLookupSingle | None:
+    def get_environment_lookup(self) -> LookupSingle | None:
         """
         Get the environment lookup for an executor-capable task.
 

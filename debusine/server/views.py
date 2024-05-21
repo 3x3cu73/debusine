@@ -86,11 +86,7 @@ from debusine.server.serializers import (
     WorkflowTemplateSerializer,
 )
 from debusine.tasks import BaseTask
-from debusine.tasks.models import (
-    ActionTypes,
-    CollectionItemLookupMultiple,
-    TaskTypes,
-)
+from debusine.tasks.models import ActionTypes, LookupMultiple, TaskTypes
 from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
@@ -1175,7 +1171,7 @@ class LookupMultipleView(views.APIView):
             )
 
         try:
-            lookup = CollectionItemLookupMultiple.parse_obj(
+            lookup = LookupMultiple.parse_obj(
                 lookup_deserialized.validated_data["lookup"]
             )
         except ValueError as e:
