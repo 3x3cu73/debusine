@@ -16,15 +16,8 @@ from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import ArtifactData
-from debusine.db.models import (
-    Artifact,
-    CollectionItem,
-    FileInArtifact,
-    WorkRequest,
-)
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Lintian
-from debusine.tasks.models import LintianData
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
@@ -198,64 +191,68 @@ class LintianView(WorkRequestPlugin):
         return tags_count_severity
 
     @staticmethod
-    def _list_files(artifact_id: int) -> list[str]:
-        return [
-            file.path
-            for file in Artifact.objects.get(
-                id=artifact_id
-            ).fileinartifact_set.order_by("path")
-        ]
+    def _list_files(artifact: Artifact | None) -> list[str]:
+        if artifact is not None:
+            return [
+                file.path
+                for file in artifact.fileinartifact_set.order_by("path")
+            ]
+        else:
+            return []
 
     @classmethod
-    def _get_request_data(
-        cls, work_request: WorkRequest, task_data: LintianData
-    ) -> dict[str, Any]:
+    def _get_request_data(cls, task: Lintian) -> dict[str, Any]:
         """Prepare the requested data to be displayed."""
-        request_data: dict[str, Any] = {}
+        dynamic_data = task.dynamic_data
 
-        if task_data.input.source_artifact is not None:
-            request_data["source_artifact"] = {
-                "lookup": task_data.input.source_artifact,
+        request_data: dict[str, Any] = {
+            "source_artifact": {
+                "lookup": task.data.input.source_artifact,
                 "id": None,
                 "files": [],
-            }
-            try:
-                source_artifact_id = lookup_single(
-                    task_data.input.source_artifact,
-                    work_request.workspace,
-                    expect_type=CollectionItem.Types.ARTIFACT,
-                ).artifact.id
-            except KeyError:
-                pass
-            else:
-                request_data["source_artifact"]["id"] = source_artifact_id
-                request_data["source_artifact"]["files"] = cls._list_files(
-                    source_artifact_id
-                )
-
-        binary_artifacts: dict[str, Any] = {
-            "lookup": task_data.input.binary_artifacts.export(),
-            "artifacts": [],
+            },
+            "binary_artifacts": {
+                "lookup": task.data.input.binary_artifacts.export(),
+                "artifacts": [],
+            },
         }
-        for result in lookup_multiple(
-            task_data.input.binary_artifacts,
-            work_request.workspace,
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ):
-            binary_artifacts["artifacts"].append(
-                {
-                    "id": result.artifact.id,
-                    "files": cls._list_files(result.artifact.id),
-                }
-            )
 
-        request_data["binary_artifacts"] = binary_artifacts
+        if dynamic_data is not None:
+            if dynamic_data.input_source_artifact_id is not None:
+                try:
+                    source_artifact = Artifact.objects.get(
+                        id=dynamic_data.input_source_artifact_id
+                    )
+                except Artifact.DoesNotExist:
+                    pass
+                else:
+                    request_data["source_artifact"].update(
+                        {
+                            "id": source_artifact.id,
+                            "files": cls._list_files(source_artifact),
+                        }
+                    )
+
+            binary_artifacts = {
+                artifact.id: artifact
+                for artifact in Artifact.objects.filter(
+                    id__in=dynamic_data.input_binary_artifacts_ids
+                )
+            }
+            for binary_artifact_id in dynamic_data.input_binary_artifacts_ids:
+                binary_artifact = binary_artifacts.get(binary_artifact_id)
+                request_data["binary_artifacts"]["artifacts"].append(
+                    {
+                        "id": binary_artifact_id,
+                        "files": cls._list_files(binary_artifact),
+                    }
+                )
 
         return request_data
 
     def get_context_data(self, work_request: WorkRequest):
         """Return the context."""
-        task_data = LintianData(**work_request.task_data)
+        task = Lintian(work_request.task_data, work_request.dynamic_task_data)
         artifacts = work_request.artifact_set.filter(
             category=LintianArtifact._category
         ).order_by("id")
@@ -263,10 +260,10 @@ class LintianView(WorkRequestPlugin):
         lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
 
         return {
-            "request_data": self._get_request_data(work_request, task_data),
+            "request_data": self._get_request_data(task),
             "result": work_request.result,
             "lintian_txt_path": lintian_txt_path,
-            "fail_on_severity": task_data.fail_on_severity,
+            "fail_on_severity": task.data.fail_on_severity,
             "tags": self._artifacts_to_tags(artifacts),
             "tags_count_severity": self._count_by_severity(artifacts),
         }

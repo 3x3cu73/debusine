@@ -18,7 +18,11 @@ from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
-from debusine.tasks.models import LookupMultiple, LookupSingle
+from debusine.tasks.models import (
+    LintianDynamicData,
+    LookupMultiple,
+    LookupSingle,
+)
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
 
@@ -285,11 +289,16 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
     def test_get_context_data_verify_request(self):
         """Test get_context_data(): verify "request_data"."""
+        task_data_input = self.work_request.task_data["input"]
+        self.work_request.dynamic_task_data = LintianDynamicData(
+            input_source_artifact_id=task_data_input["source_artifact"],
+            input_binary_artifacts_ids=task_data_input["binary_artifacts"],
+        ).dict(exclude_unset=True)
+        self.work_request.save()
+
         lintian_view = LintianView()
 
         context_data = lintian_view.get_context_data(self.work_request)
-
-        task_data_input = self.work_request.task_data["input"]
 
         expected = {
             "source_artifact": {
@@ -314,11 +323,36 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(context_data["request_data"], expected)
 
+    def test_get_context_data_no_dynamic_task_data(self):
+        """If there is no dynamic data, context data omits artifact info."""
+        task_data_input = self.work_request.task_data["input"]
+
+        lintian_view = LintianView()
+
+        context_data = lintian_view.get_context_data(self.work_request)
+
+        self.assertEqual(
+            context_data["request_data"]["source_artifact"],
+            {
+                "lookup": task_data_input["source_artifact"],
+                "id": None,
+                "files": [],
+            },
+        )
+        self.assertEqual(
+            context_data["request_data"]["binary_artifacts"],
+            {"lookup": task_data_input["binary_artifacts"], "artifacts": []},
+        )
+
     def test_get_context_data_missing_source_artifact(self):
         """If the source artifact is missing, context data omits its files."""
-        source_artifact_id = self.work_request.task_data["input"][
-            "source_artifact"
-        ]
+        task_data_input = self.work_request.task_data["input"]
+        self.work_request.dynamic_task_data = LintianDynamicData(
+            input_source_artifact_id=task_data_input["source_artifact"],
+            input_binary_artifacts_ids=task_data_input["binary_artifacts"],
+        ).dict(exclude_unset=True)
+        self.work_request.save()
+        source_artifact_id = task_data_input["source_artifact"]
         source_artifact = Artifact.objects.get(id=source_artifact_id)
         source_artifact.files.clear()
         source_artifact.delete()
@@ -331,8 +365,44 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             {"lookup": source_artifact_id, "id": None, "files": []},
         )
 
+    def test_get_context_data_missing_binary_artifact(self):
+        """If a binary artifact is missing, context data omits its files."""
+        task_data_input = self.work_request.task_data["input"]
+        self.work_request.dynamic_task_data = LintianDynamicData(
+            input_source_artifact_id=task_data_input["source_artifact"],
+            input_binary_artifacts_ids=task_data_input["binary_artifacts"],
+        ).dict(exclude_unset=True)
+        self.work_request.save()
+        binary_artifact_0_id = task_data_input["binary_artifacts"][0]
+        binary_artifact_0 = Artifact.objects.get(id=binary_artifact_0_id)
+        binary_artifact_0.files.clear()
+        binary_artifact_0.delete()
+        lintian_view = LintianView()
+
+        context_data = lintian_view.get_context_data(self.work_request)
+
+        self.assertEqual(
+            context_data["request_data"]["binary_artifacts"],
+            {
+                "lookup": task_data_input["binary_artifacts"],
+                "artifacts": [
+                    {"files": [], "id": task_data_input["binary_artifacts"][0]},
+                    {
+                        "files": ["hello-2.deb"],
+                        "id": task_data_input["binary_artifacts"][1],
+                    },
+                ],
+            },
+        )
+
     def test_template_output(self) -> None:
         """Generic output of the template."""
+        task_data_input = self.work_request.task_data["input"]
+        self.work_request.dynamic_task_data = LintianDynamicData(
+            input_source_artifact_id=task_data_input["source_artifact"],
+            input_binary_artifacts_ids=task_data_input["binary_artifacts"],
+        ).dict(exclude_unset=True)
+        self.work_request.save()
         self.add_file_in_artifact(
             self.binary_artifact,
             "analysis.json",
@@ -492,6 +562,11 @@ class LintianViewTests(TestHelpersMixin, TestCase):
     def test_template_output_no_source_artifact(self):
         """The view renders OK if there was no source artifact in the input."""
         del self.work_request.task_data["input"]["source_artifact"]
+        self.work_request.dynamic_task_data = LintianDynamicData(
+            input_binary_artifacts_ids=self.work_request.task_data["input"][
+                "binary_artifacts"
+            ],
+        ).dict(exclude_unset=True)
         self.work_request.save()
 
         response = self.client.get(
@@ -503,6 +578,9 @@ class LintianViewTests(TestHelpersMixin, TestCase):
     def test_template_output_no_binary_artifacts(self):
         """The view renders OK if there was no binary artifact in the input."""
         del self.work_request.task_data["input"]["binary_artifacts"]
+        self.work_request.dynamic_task_data = LintianDynamicData().dict(
+            exclude_unset=True
+        )
         self.work_request.save()
 
         response = self.client.get(

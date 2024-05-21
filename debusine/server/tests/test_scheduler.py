@@ -601,16 +601,21 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
         self.assertIsNone(result)
 
-    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_with_pending_unassigned_work_request(self):
         """schedule_for_worker() picks up the pending work request."""
-        work_request = self.create_work_request()
+        with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
+            work_request = self.create_work_request()
 
-        result = schedule_for_worker(self.worker)
+        with self.captureOnCommitCallbacks() as on_commit:
+            result = schedule_for_worker(self.worker)
 
         self.assertIsInstance(result, WorkRequest)
         self.assertEqual(result, work_request)
         self.assertEqual(result.worker, self.worker)
+
+        # Assigning the work request does not cause another invocation of the
+        # scheduler.
+        self.assertEqual(on_commit, [])
 
     def test_with_failing_configure_call(self):
         """schedule_for_worker() skips invalid data and marks it as an error."""

@@ -16,7 +16,11 @@ from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.db.models import Artifact, WorkRequest
-from debusine.tasks.models import LookupMultiple, LookupSingle
+from debusine.tasks.models import (
+    AutopkgtestDynamicData,
+    LookupMultiple,
+    LookupSingle,
+)
 from debusine.test import TestHelpersMixin
 from debusine.web.views.autopkgtest import AutopkgtestView
 
@@ -117,6 +121,15 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             source_artifact,
             [binary_artifact_1, binary_artifact_2],
         )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[
+                binary_artifact_1.id,
+                binary_artifact_2.id,
+            ],
+        ).dict()
+        work_request.save()
         result_artifact = self.create_autopkgtest_artifact(work_request)
         autopkgtest_view = AutopkgtestView()
 
@@ -202,6 +215,16 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             [],
             context_artifacts=[context_artifact_1, context_artifact_2],
         )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[],
+            input_context_artifacts_ids=[
+                context_artifact_1.id,
+                context_artifact_2.id,
+            ],
+        ).dict()
+        work_request.save()
         autopkgtest_view = AutopkgtestView()
 
         context_data = autopkgtest_view.get_context_data(work_request)
@@ -250,6 +273,34 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         context_data = autopkgtest_view.get_context_data(work_request)
         self.assertCountEqual(context_data.keys(), {"request_data", "result"})
 
+    def test_context_data_no_dynamic_task_data(self) -> None:
+        """If there is no dynamic data, context data omits artifact info."""
+        environment_artifact, _ = self.create_artifact(
+            category="debian:system-tarball"
+        )
+        source_artifact, _ = self.create_artifact(
+            paths=["hello.dsc"],
+            category="debian:source-package",
+            data={"name": "hello", "version": "1.0", "type": "dpkg"},
+            create_files=True,
+        )
+        work_request: WorkRequest = self.create_work_request_for_artifacts(
+            environment_artifact, source_artifact, []
+        )
+        autopkgtest_view = AutopkgtestView()
+
+        context_data = autopkgtest_view.get_context_data(work_request)
+        self.assertIsNone(context_data["request_data"]["codename"])
+        self.assertIsNone(context_data["request_data"]["vendor"])
+        self.assertEqual(
+            context_data["request_data"]["task_description"],
+            "UNKNOWN_UNKNOWN_amd64",
+        )
+        self.assertEqual(
+            context_data["request_data"]["source_artifact"],
+            {"lookup": source_artifact.id, "id": None, "files": []},
+        )
+
     def test_context_data_missing_environment_artifact(self) -> None:
         """If the environment artifact is missing, context data omits it."""
         environment_artifact, _ = self.create_artifact(
@@ -264,6 +315,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[],
+        ).dict()
+        work_request.save()
         environment_artifact.delete()
         autopkgtest_view = AutopkgtestView()
 
@@ -290,6 +347,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[],
+        ).dict()
+        work_request.save()
         autopkgtest_view = AutopkgtestView()
 
         context_data = autopkgtest_view.get_context_data(work_request)
@@ -313,6 +376,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[],
+        ).dict()
+        work_request.save()
         source_artifact_id = source_artifact.id
         source_artifact.files.clear()
         source_artifact.delete()
@@ -321,7 +390,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         context_data = autopkgtest_view.get_context_data(work_request)
         self.assertEqual(
             context_data["request_data"]["source_artifact"],
-            {"lookup": source_artifact_id, "id": None, "files": []},
+            {
+                "lookup": source_artifact_id,
+                "id": source_artifact_id,
+                "files": [],
+            },
         )
 
     def test_context_data_source_artifact_wrong_category(self) -> None:
@@ -345,6 +418,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[],
+        ).dict()
+        work_request.save()
         autopkgtest_view = AutopkgtestView()
 
         context_data = autopkgtest_view.get_context_data(work_request)
@@ -353,6 +432,52 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             context_data["request_data"]["task_description"],
             "UNKNOWN_UNKNOWN_amd64 in debian:bookworm",
+        )
+
+    def test_context_data_missing_binary_artifact(self) -> None:
+        """If a binary artifact is missing, context data omits its files."""
+        environment_artifact, _ = self.create_artifact(
+            category="debian:system-tarball"
+        )
+        source_artifact, _ = self.create_artifact(
+            paths=["hello.dsc"],
+            category="debian:source-package",
+            data={"name": "hello", "version": "1.0", "type": "dpkg"},
+            create_files=True,
+        )
+        binary_artifact_1, _ = self.create_artifact(
+            paths=["hello-1.deb"], create_files=True
+        )
+        binary_artifact_2, _ = self.create_artifact(
+            paths=["hello-2.deb"], create_files=True
+        )
+        work_request: WorkRequest = self.create_work_request_for_artifacts(
+            environment_artifact, source_artifact, []
+        )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[
+                binary_artifact_1.id,
+                binary_artifact_2.id,
+            ],
+        ).dict()
+        work_request.save()
+        binary_artifact_1_id = binary_artifact_1.id
+        binary_artifact_1.files.clear()
+        binary_artifact_1.delete()
+        autopkgtest_view = AutopkgtestView()
+
+        context_data = autopkgtest_view.get_context_data(work_request)
+        self.assertEqual(
+            context_data["request_data"]["binary_artifacts"],
+            {
+                "lookup": work_request.task_data["input"]["binary_artifacts"],
+                "artifacts": [
+                    {"id": binary_artifact_1_id, "files": []},
+                    {"id": binary_artifact_2.id, "files": ["hello-2.deb"]},
+                ],
+            },
         )
 
     def assert_contains_artifact_information(
@@ -437,6 +562,15 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             source_artifact,
             [binary_artifact_1, binary_artifact_2],
         )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[
+                binary_artifact_1.id,
+                binary_artifact_2.id,
+            ],
+        ).dict()
+        work_request.save()
         self.create_autopkgtest_artifact(work_request)
 
         response = self.client.get(
