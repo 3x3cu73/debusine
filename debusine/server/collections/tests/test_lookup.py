@@ -30,7 +30,7 @@ from debusine.server.collections.lookup import (
     lookup_multiple,
     lookup_single,
 )
-from debusine.tasks.models import CollectionItemLookupMultiple
+from debusine.tasks.models import LookupMultiple
 from debusine.test import TestHelpersMixin
 
 
@@ -508,9 +508,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def parse_lookup(
         self, data: dict[str, Any] | Sequence[int | str | dict[str, Any]]
-    ) -> CollectionItemLookupMultiple:
+    ) -> LookupMultiple:
         """Parse the lookup syntax."""
-        return CollectionItemLookupMultiple.parse_obj(data)
+        return LookupMultiple.parse_obj(data)
 
     def assert_lookup_equal(
         self,

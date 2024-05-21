@@ -26,10 +26,10 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks.models import (
-    CollectionItemLookupChildType,
-    CollectionItemLookupDict,
-    CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
+    LookupChildType,
+    LookupDict,
+    LookupMultiple,
+    LookupSingle,
     parse_lookup_string_segments,
 )
 
@@ -138,7 +138,7 @@ def _lookup_single_first(
 
 @overload
 def lookup_single(
-    lookup: CollectionItemLookupSingle,
+    lookup: LookupSingle,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -149,7 +149,7 @@ def lookup_single(
 
 @overload
 def lookup_single(
-    lookup: CollectionItemLookupSingle,
+    lookup: LookupSingle,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -160,7 +160,7 @@ def lookup_single(
 
 @overload
 def lookup_single(
-    lookup: CollectionItemLookupSingle,
+    lookup: LookupSingle,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -170,7 +170,7 @@ def lookup_single(
 
 
 def lookup_single(
-    lookup: CollectionItemLookupSingle,
+    lookup: LookupSingle,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -238,7 +238,7 @@ def lookup_single(
 
 
 def _lookup_dict(
-    lookup: CollectionItemLookupDict,
+    lookup: LookupDict,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -266,11 +266,11 @@ def _lookup_dict(
     # Prepare query conditions.  We don't need to check the workspace here;
     # it's good enough if the item is in a collection we can see.
     match lookup.child_type:
-        case CollectionItemLookupChildType.BARE:
+        case LookupChildType.BARE:
             child_type = CollectionItem.Types.BARE
-        case CollectionItemLookupChildType.ARTIFACT:
+        case LookupChildType.ARTIFACT:
             child_type = CollectionItem.Types.ARTIFACT
-        case CollectionItemLookupChildType.COLLECTION:
+        case LookupChildType.COLLECTION:
             child_type = CollectionItem.Types.COLLECTION
         case _ as unreachable:
             assert_never(unreachable)
@@ -306,7 +306,7 @@ def _lookup_dict(
 
 @overload
 def lookup_multiple(
-    lookup: CollectionItemLookupMultiple,
+    lookup: LookupMultiple,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -317,7 +317,7 @@ def lookup_multiple(
 
 @overload
 def lookup_multiple(
-    lookup: CollectionItemLookupMultiple,
+    lookup: LookupMultiple,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -328,7 +328,7 @@ def lookup_multiple(
 
 @overload
 def lookup_multiple(
-    lookup: CollectionItemLookupMultiple,
+    lookup: LookupMultiple,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -338,7 +338,7 @@ def lookup_multiple(
 
 
 def lookup_multiple(
-    lookup: CollectionItemLookupMultiple,
+    lookup: LookupMultiple,
     workspace: Workspace,
     *,
     default_category: str | None = None,
@@ -368,7 +368,7 @@ def lookup_multiple(
                     )
                 except KeyError:
                     pass
-            case CollectionItemLookupDict():
+            case LookupDict():
                 results.extend(
                     _lookup_dict(
                         alternative,

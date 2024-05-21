@@ -27,7 +27,7 @@ from debusine.tasks.autopkgtest import (
 from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
-    CollectionItemLookupMultiple,
+    LookupMultiple,
     WorkerType,
 )
 from debusine.tasks.tests.helper_mixin import (
@@ -471,9 +471,7 @@ class AutopkgtestTests(
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = CollectionItemLookupMultiple.parse_obj(
-            [10, 11]
-        )
+        binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
         task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
@@ -503,13 +501,9 @@ class AutopkgtestTests(
 
     def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""
-        binary_artifacts_lookup = CollectionItemLookupMultiple.parse_obj(
-            [10, 11]
-        )
-        self.task.data.input.context_artifacts = (
-            CollectionItemLookupMultiple.parse_obj(
-                {"collection": "bookworm@debian:suite"}
-            )
+        binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
+        self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
+            {"collection": "bookworm@debian:suite"}
         )
         task_db = FakeTaskDatabase(
             single_lookups={

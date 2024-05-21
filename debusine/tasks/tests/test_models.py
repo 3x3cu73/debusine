@@ -34,26 +34,24 @@ class TaskTypeTests(TestCase):
         )
 
 
-class CollectionItemLookupTests(TestCase):
+class LookupTests(TestCase):
     """Tests for collection item lookups."""
 
     def test_string(self) -> None:
         """Single-item lookups accept strings."""
         self.assertIsInstance(
             "debian@debian:archive",
-            get_args(task_models.CollectionItemLookupSingle),
+            get_args(task_models.LookupSingle),
         )
 
     def test_integer(self) -> None:
         """Single-item lookups accept integers."""
-        self.assertIsInstance(
-            1, get_args(task_models.CollectionItemLookupSingle)
-        )
+        self.assertIsInstance(1, get_args(task_models.LookupSingle))
 
     def test_dict(self) -> None:
         """Multiple-item lookups accept dicts."""
         raw_lookup = {"collection": "debian@debian:archive"}
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             {
@@ -76,7 +74,7 @@ class CollectionItemLookupTests(TestCase):
             "collection": "debian@debian:archive",
             "child_type": "collection",
         }
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             {
@@ -99,7 +97,7 @@ class CollectionItemLookupTests(TestCase):
             "collection": "bookworm@debian:suite",
             "category": "debian:source-package",
         }
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             {
@@ -119,7 +117,7 @@ class CollectionItemLookupTests(TestCase):
     def test_name_matcher(self) -> None:
         """A `name` lookup is accepted."""
         raw_lookup = {"collection": "debian@debian:archive", "name": "foo"}
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["name_matcher"],
             task_models.CollectionItemMatcher(
@@ -133,7 +131,7 @@ class CollectionItemLookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: name__exact"
         ):
-            task_models.CollectionItemLookupMultiple.parse_obj(
+            task_models.LookupMultiple.parse_obj(
                 {"collection": "debian@debian:archive", "name__exact": "foo"}
             )
 
@@ -143,7 +141,7 @@ class CollectionItemLookupTests(TestCase):
             "collection": "debian@debian:archive",
             "name__contains": "foo",
         }
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["name_matcher"],
             task_models.CollectionItemMatcher(
@@ -157,7 +155,7 @@ class CollectionItemLookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: name__foo__bar"
         ):
-            task_models.CollectionItemLookupMultiple.parse_obj(
+            task_models.LookupMultiple.parse_obj(
                 {"collection": "debian@debian:archive", "name__foo__bar": "foo"}
             )
 
@@ -170,7 +168,7 @@ class CollectionItemLookupTests(TestCase):
                 "'name__endswith', 'name__startswith']"
             ),
         ):
-            task_models.CollectionItemLookupMultiple.parse_obj(
+            task_models.LookupMultiple.parse_obj(
                 {
                     "collection": "debian@debian:archive",
                     "name": "foo",
@@ -186,7 +184,7 @@ class CollectionItemLookupTests(TestCase):
             "collection": "debian@debian:archive",
             "data__package": "foo",
         }
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["data_matchers"],
             (
@@ -206,7 +204,7 @@ class CollectionItemLookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: data__package__exact"
         ):
-            task_models.CollectionItemLookupMultiple.parse_obj(
+            task_models.LookupMultiple.parse_obj(
                 {
                     "collection": "debian@debian:archive",
                     "data__package__exact": "foo",
@@ -220,7 +218,7 @@ class CollectionItemLookupTests(TestCase):
             "data__package__contains": "foo",
             "data__version__startswith": "1.",
         }
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict()["__root__"][0]["data_matchers"],
             (
@@ -247,7 +245,7 @@ class CollectionItemLookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: data__package__foo__bar"
         ):
-            task_models.CollectionItemLookupMultiple.parse_obj(
+            task_models.LookupMultiple.parse_obj(
                 {
                     "collection": "debian@debian:archive",
                     "data__package__foo__bar": "foo",
@@ -264,7 +262,7 @@ class CollectionItemLookupTests(TestCase):
                 "'data__package__startswith']"
             ),
         ):
-            task_models.CollectionItemLookupMultiple.parse_obj(
+            task_models.LookupMultiple.parse_obj(
                 {
                     "collection": "debian@debian:archive",
                     "data__package": "foo",
@@ -282,7 +280,7 @@ class CollectionItemLookupTests(TestCase):
             "123@artifacts",
             124,
         ]
-        lookup = task_models.CollectionItemLookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             {
@@ -315,7 +313,7 @@ class CollectionItemLookupTests(TestCase):
             "Lookup of multiple collection items must be a dictionary or a "
             "list",
         ):
-            task_models.CollectionItemLookupMultiple.parse_obj("foo")
+            task_models.LookupMultiple.parse_obj("foo")
 
 
 class EnumTests(TestCase):

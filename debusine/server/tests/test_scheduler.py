@@ -37,11 +37,7 @@ from debusine.server.scheduler import (
     schedule_for_worker,
 )
 from debusine.server.tasks.noop import InternalNoop
-from debusine.tasks.models import (
-    CollectionItemLookupMultiple,
-    TaskTypes,
-    WorkerType,
-)
+from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestHelpersMixin
@@ -182,7 +178,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
 
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
-                CollectionItemLookupMultiple.parse_obj(
+                LookupMultiple.parse_obj(
                     {"collection": "debian@debian:environments"}
                 )
             ),
@@ -190,9 +186,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
         )
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
-                CollectionItemLookupMultiple.parse_obj(
-                    {"collection": "debian"}
-                ),
+                LookupMultiple.parse_obj({"collection": "debian"}),
                 default_category="debian:environments",
             ),
             [artifact.id for artifact in artifacts],
@@ -203,7 +197,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
             "supply a default",
         ):
             task_db.lookup_multiple_artifacts(
-                CollectionItemLookupMultiple.parse_obj({"collection": "debian"})
+                LookupMultiple.parse_obj({"collection": "debian"})
             )
 
 

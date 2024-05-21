@@ -116,7 +116,7 @@ class BaseTaskDataModel(pydantic.BaseModel):
 
 
 # Lookups resulting in exactly one collection item.
-CollectionItemLookupSingle: TypeAlias = int | str
+LookupSingle: TypeAlias = int | str
 
 
 def build_lookup_string_segments(*segments: str) -> str:
@@ -148,8 +148,8 @@ def parse_key_value_lookup_segment(segment: str) -> tuple[str, dict[str, str]]:
     return lookup_type, dict(item.split("=", 1) for item in filters_segments)
 
 
-class CollectionItemLookupChildType(StrEnum):
-    """Possible values for CollectionItemLookupDict.child_type."""
+class LookupChildType(StrEnum):
+    """Possible values for LookupDict.child_type."""
 
     BARE = "bare"
     ARTIFACT = "artifact"
@@ -172,16 +172,14 @@ class CollectionItemMatcher(BaseTaskDataModel):
     value: str
 
 
-class CollectionItemLookupDict(BaseTaskDataModel):
+class LookupDict(BaseTaskDataModel):
     """Dictionary lookups for collection items."""
 
     class Config(BaseTaskDataModel.Config):
         frozen = True
 
-    collection: CollectionItemLookupSingle
-    child_type: CollectionItemLookupChildType = (
-        CollectionItemLookupChildType.ARTIFACT
-    )
+    collection: LookupSingle
+    child_type: LookupChildType = LookupChildType.ARTIFACT
     category: str | None = None
     name_matcher: CollectionItemMatcher | None = None
     # Logically a mapping, but we turn it into a tuple so that lookups are
@@ -276,7 +274,7 @@ class CollectionItemLookupDict(BaseTaskDataModel):
         :py:meth:`normalize_matchers`.
         """
         value = {"collection": self.collection}
-        if self.child_type != CollectionItemLookupChildType.ARTIFACT:
+        if self.child_type != LookupChildType.ARTIFACT:
             value["child_type"] = str(self.child_type)
         if self.category is not None:
             value["category"] = self.category
@@ -295,15 +293,15 @@ class CollectionItemLookupDict(BaseTaskDataModel):
         return value
 
 
-class CollectionItemLookupMultiple(BaseTaskDataModel):
+class LookupMultiple(BaseTaskDataModel):
     """Lookups resulting in multiple collection items."""
 
     class Config(BaseTaskDataModel.Config):
         frozen = True
 
-    # CollectionItemLookupMultiple parses a list instead of an object/dict;
-    # we turn this into a tuple so that lookups are hashable
-    __root__: tuple[CollectionItemLookupSingle | CollectionItemLookupDict, ...]
+    # LookupMultiple parses a list instead of an object/dict; we turn this
+    # into a tuple so that lookups are hashable
+    __root__: tuple[LookupSingle | LookupDict, ...]
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`
@@ -331,17 +329,11 @@ class CollectionItemLookupMultiple(BaseTaskDataModel):
 
         This reverses the transformations applied by :py:meth:`normalize`.
         """
-        if len(self.__root__) == 1 and isinstance(
-            self.__root__[0], CollectionItemLookupDict
-        ):
+        if len(self.__root__) == 1 and isinstance(self.__root__[0], LookupDict):
             return self.__root__[0].export()
         else:
             return [
-                (
-                    lookup.export()
-                    if isinstance(lookup, CollectionItemLookupDict)
-                    else lookup
-                )
+                lookup.export() if isinstance(lookup, LookupDict) else lookup
                 for lookup in self.__root__
             ]
 
@@ -378,7 +370,7 @@ class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
     action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS] = (
         ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
     )
-    collection: CollectionItemLookupSingle
+    collection: LookupSingle
     name_template: str | None = None
     variables: dict[str, str] | None = None
     artifact_filters: dict[str, Any]
@@ -413,7 +405,7 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     """Base task data with fields used to configure executors."""
 
     backend: BackendType = BackendType.AUTO
-    environment: CollectionItemLookupSingle | None = None
+    environment: LookupSingle | None = None
 
 
 class BaseDynamicTaskData(BaseTaskDataModel):
@@ -437,17 +429,17 @@ class NoopData(BaseTaskData):
     result: bool = True
 
 
-def empty_lookup_multiple() -> CollectionItemLookupMultiple:
-    """Return an empty :py:class:`CollectionItemLookupMultiple`."""
-    return CollectionItemLookupMultiple.parse_obj(())
+def empty_lookup_multiple() -> LookupMultiple:
+    """Return an empty :py:class:`LookupMultiple`."""
+    return LookupMultiple.parse_obj(())
 
 
 class AutopkgtestInput(BaseTaskDataModel):
     """Input for an autopkgtest task."""
 
-    source_artifact: CollectionItemLookupSingle
-    binary_artifacts: CollectionItemLookupMultiple
-    context_artifacts: CollectionItemLookupMultiple = pydantic.Field(
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+    context_artifacts: LookupMultiple = pydantic.Field(
         default_factory=empty_lookup_multiple
     )
 
@@ -489,7 +481,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     timeout: AutopkgtestTimeout | None
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    environment: CollectionItemLookupSingle
+    environment: LookupSingle
 
 
 class AutopkgtestDynamicData(BaseDynamicTaskDataWithExecutor):
@@ -509,8 +501,8 @@ class AutopkgtestDynamicData(BaseDynamicTaskDataWithExecutor):
 class LintianInput(BaseTaskDataModel):
     """Input for a lintian task."""
 
-    source_artifact: CollectionItemLookupSingle | None = None
-    binary_artifacts: CollectionItemLookupMultiple = pydantic.Field(
+    source_artifact: LookupSingle | None = None
+    binary_artifacts: LookupMultiple = pydantic.Field(
         default_factory=empty_lookup_multiple
     )
 
@@ -521,9 +513,7 @@ class LintianInput(BaseTaskDataModel):
     def check_one_of_source_or_binary(cls, values):  # noqa: U100
         """Ensure a source or binary artifact is present."""
         if values.get("source_artifact") is None and (
-            not isinstance(
-                values.get("binary_artifacts"), CollectionItemLookupMultiple
-            )
+            not isinstance(values.get("binary_artifacts"), LookupMultiple)
             or not values.get("binary_artifacts").__root__
         ):
             raise ValueError(
@@ -565,7 +555,7 @@ class LintianDynamicData(BaseDynamicTaskDataWithExecutor):
 class BlhcInput(BaseTaskDataModel):
     """Input for a blhc task."""
 
-    artifact: CollectionItemLookupSingle
+    artifact: LookupSingle
 
 
 class BlhcOutput(BaseTaskDataModel):
@@ -766,7 +756,7 @@ class SystemImageBuildData(BaseTaskData):
 class PiupartsDataInput(BaseTaskDataModel):
     """Input for a piuparts task."""
 
-    binary_artifacts: CollectionItemLookupMultiple
+    binary_artifacts: LookupMultiple
 
 
 class PiupartsData(BaseTaskDataWithExecutor):
@@ -774,10 +764,10 @@ class PiupartsData(BaseTaskDataWithExecutor):
 
     input: PiupartsDataInput
     host_architecture: str
-    base_tgz: CollectionItemLookupSingle
+    base_tgz: LookupSingle
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    environment: CollectionItemLookupSingle
+    environment: LookupSingle
 
 
 class PiupartsDynamicData(BaseDynamicTaskDataWithExecutor):
@@ -794,8 +784,8 @@ class PiupartsDynamicData(BaseDynamicTaskDataWithExecutor):
 class SbuildInput(BaseTaskDataModel):
     """Input for a sbuild task."""
 
-    source_artifact: CollectionItemLookupSingle
-    extra_binary_artifacts: CollectionItemLookupMultiple = pydantic.Field(
+    source_artifact: LookupSingle
+    extra_binary_artifacts: LookupMultiple = pydantic.Field(
         default_factory=empty_lookup_multiple
     )
 

@@ -18,10 +18,7 @@ from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
-from debusine.tasks.models import (
-    CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
-)
+from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
 
@@ -401,9 +398,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.assert_contains_artifacts_information(
             response,
             "Binary artifacts",
-            CollectionItemLookupMultiple.parse_obj(
-                task_data_input["binary_artifacts"]
-            ),
+            LookupMultiple.parse_obj(task_data_input["binary_artifacts"]),
             task_data_input["binary_artifacts"],
         )
 
@@ -418,7 +413,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self,
         response,
         description: str,
-        artifact_lookup: CollectionItemLookupSingle,
+        artifact_lookup: LookupSingle,
         artifact_id: int,
     ):
         """Assert contains information of an artifact: link and files."""
@@ -444,7 +439,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self,
         response,
         description: str,
-        artifact_lookup: CollectionItemLookupMultiple,
+        artifact_lookup: LookupMultiple,
         artifact_ids: list[int],
     ):
         """Assert contains information of a set of artifacts."""

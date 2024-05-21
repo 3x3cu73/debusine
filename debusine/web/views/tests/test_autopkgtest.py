@@ -16,10 +16,7 @@ from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.db.models import Artifact, WorkRequest
-from debusine.tasks.models import (
-    CollectionItemLookupMultiple,
-    CollectionItemLookupSingle,
-)
+from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.test import TestHelpersMixin
 from debusine.web.views.autopkgtest import AutopkgtestView
 
@@ -362,7 +359,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         self,
         response,
         description: str,
-        artifact_lookup: CollectionItemLookupSingle,
+        artifact_lookup: LookupSingle,
         artifact_id: int,
     ):
         """Assert contains information of an artifact: link and files."""
@@ -388,7 +385,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         self,
         response,
         description: str,
-        artifact_lookup: CollectionItemLookupMultiple,
+        artifact_lookup: LookupMultiple,
         artifact_ids: list[int],
     ):
         """Assert contains information of a set of artifacts."""
@@ -478,7 +475,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         self.assert_contains_artifacts_information(
             response,
             "Binary artifacts",
-            CollectionItemLookupMultiple.parse_obj(
+            LookupMultiple.parse_obj(
                 [binary_artifact_1.id, binary_artifact_2.id]
             ),
             [binary_artifact_1.id, binary_artifact_2.id],
