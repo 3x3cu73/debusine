@@ -1,0 +1,218 @@
+# Copyright 2019, 2021-2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Data models for db file management."""
+
+import hashlib
+import os
+from pathlib import Path
+from typing import Any, TYPE_CHECKING
+
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import (
+    CheckConstraint,
+    Q,
+    UniqueConstraint,
+)
+
+from debusine.server.file_backend.models import (
+    ExternalDebianSuiteBackendConfiguration,
+    LocalFileBackendConfiguration,
+)
+from debusine.utils import calculate_hash
+
+if TYPE_CHECKING:
+    from django_stubs_ext.db.models import TypedModelMeta
+
+    from debusine.server.file_backend.local import LocalFileBackend
+else:
+    TypedModelMeta = object
+
+
+class File(models.Model):
+    """
+    Database model of a file.
+
+    Model different attributes of the file.
+
+    From outside the class use the property ``hash`` and do not use ``sha256``
+    field. This allows, if ever needed, to change the hash algorithm only
+    modifying this class without changing the users of this class.
+    """
+
+    current_hash_algorithm = "sha256"
+
+    sha256 = models.BinaryField(
+        max_length=int(hashlib.new(current_hash_algorithm).digest_size / 8),
+        help_text=f"{current_hash_algorithm} of the file",
+    )
+    size = models.PositiveBigIntegerField(help_text="Size in bytes of the file")
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["sha256", "size"],
+                name="%(app_label)s_%(class)s_unique_sha256_size",
+            ),
+            CheckConstraint(
+                name="%(app_label)s_%(class)s_sha256_not_empty",
+                check=~Q(sha256=b""),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return basic information of File."""
+        return (
+            f"id: {self.id} "
+            f"{self.current_hash_algorithm}: {self.hash_digest.hex()} "
+            f"size: {self.size}"
+        )
+
+    @classmethod
+    def from_local_path(cls, local_path: Path) -> "File":
+        """Return a File with the fields."""
+        kwargs: dict[str, Any] = {
+            File.current_hash_algorithm: cls.calculate_hash(local_path)
+        }
+        file, created = File.objects.get_or_create(
+            **kwargs, size=os.stat(local_path).st_size
+        )
+        return file
+
+    @property
+    def hash_digest(self) -> bytes:
+        """
+        Return the default hash digest of the File.
+
+        Use this property instead of the field to allow the algorithm
+        to be changed in the future.
+        """
+        return bytes(getattr(self, self.current_hash_algorithm))
+
+    @hash_digest.setter
+    def hash_digest(self, value: bytes) -> None:
+        setattr(self, self.current_hash_algorithm, value)
+
+    @classmethod
+    def calculate_hash(cls, file_path: Path) -> bytes:
+        """Return hash for the file."""
+        return calculate_hash(file_path, cls.current_hash_algorithm)
+
+    @classmethod
+    def get_or_create(cls, *, hash_digest: bytes, size: int):
+        """Call File.objects.get_or_create with the correct parameters."""
+        kwargs: dict[str, Any] = {cls.current_hash_algorithm: hash_digest}
+        return cls.objects.get_or_create(**kwargs, size=size)
+
+
+class _FileStoreBackendChoices(models.TextChoices):
+    """Enumerate all the Backend choices."""
+
+    LOCAL = "Local", "Local"
+    EXTERNAL_DEBIAN_SUITE = "ExternalDebianSuite", "ExternalDebianSuite"
+
+
+DEFAULT_FILE_STORE_NAME = "Default"
+
+
+def default_file_store() -> "FileStore":
+    """Return the default file store."""
+    return FileStore.objects.get(name=DEFAULT_FILE_STORE_NAME)
+
+
+class FileStore(models.Model):
+    """
+    Database model of a FileStore.
+
+    FileStore has files attached to it.
+    """
+
+    # BackendChoices not defined in FileStore to make it accessible
+    # during the migrations. Historical models are used
+    # (https://docs.djangoproject.com/en/3.2/topics/migrations/#historical-models)
+    BackendChoices = _FileStoreBackendChoices
+
+    configuration_validators = {
+        BackendChoices.LOCAL: LocalFileBackendConfiguration,
+        BackendChoices.EXTERNAL_DEBIAN_SUITE: (
+            ExternalDebianSuiteBackendConfiguration
+        ),
+    }
+
+    name = models.CharField(max_length=255, unique=True)
+    backend = models.CharField(max_length=255, choices=BackendChoices.choices)
+    configuration = models.JSONField(default=dict, blank=True)
+    files = models.ManyToManyField(File, through="db.FileInStore")
+
+    @staticmethod
+    def default() -> "FileStore":
+        """Return the default FileStore."""
+        return default_file_store()
+
+    def __str__(self) -> str:
+        """Return basic information of FileStore."""
+        return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
+
+    def clean(self):
+        """
+        Ensure that data is valid for this backend type.
+
+        :raise ValidationError: for invalid data.
+        """
+        if not isinstance(self.configuration, dict):
+            raise ValidationError(
+                {"configuration": "configuration must be a dictionary"}
+            )
+
+        try:
+            self.configuration_validators[self.backend](**self.configuration)
+        except (TypeError, ValueError) as e:
+            raise ValidationError(
+                {"configuration": f"invalid file store configuration: {e}"}
+            )
+
+    def get_backend_object(self) -> "LocalFileBackend":  # noqa: F821
+        """Instantiate the correct FileBackend and return it."""
+        if self.backend == _FileStoreBackendChoices.LOCAL:
+            from debusine.server.file_backend.local import LocalFileBackend
+
+            return LocalFileBackend(self)
+
+        raise NotImplementedError(
+            f"Cannot create FileStore for backend type: {self.backend}"
+        )
+
+
+class FileInStore(models.Model):
+    """
+    Database model used as "through" from FileStore.
+
+    Keeps the relationship between stores, files and attached data.
+    """
+
+    store = models.ForeignKey(FileStore, on_delete=models.PROTECT)
+    file = models.ForeignKey(File, on_delete=models.PROTECT)
+    data = models.JSONField(default=dict, blank=True)
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["store", "file"],
+                name="%(app_label)s_%(class)s_unique_store_file",
+            )
+        ]
+
+    def __str__(self) -> str:
+        """Return basic information of FileInStore."""
+        return (
+            f"Id: {self.id} "
+            f"Store: {self.store.name} "
+            f"File: {self.file.hash_digest.hex()}"
+        )

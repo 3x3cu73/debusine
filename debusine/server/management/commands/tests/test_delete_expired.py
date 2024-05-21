@@ -85,11 +85,13 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         func_tzn.return_value = now
         with (
             mock.patch(
-                "debusine.db.models.CollectionItemManager.drop_full_history",
+                "debusine.db.models.collections"
+                ".CollectionItemManager.drop_full_history",
                 func_dfh,
             ),
             mock.patch(
-                "debusine.db.models.CollectionItemManager.drop_metadata",
+                "debusine.db.models.collections"
+                ".CollectionItemManager.drop_metadata",
                 func_dm,
             ),
             mock.patch("django.utils.timezone.now", func_tzn),
@@ -918,7 +920,7 @@ class DeleteExpiredWorkRequestsTests(TestHelpersMixin, TestCase):
     def expired(self, *work_requests: MockWorkRequest) -> Iterator[None]:
         """Simulate a given set of expired work requests."""
         with mock.patch(
-            "debusine.db.models.WorkRequestManager.expired",
+            "debusine.db.models.work_requests.WorkRequestManager.expired",
             return_value=(wr for wr in work_requests),
         ):
             yield
