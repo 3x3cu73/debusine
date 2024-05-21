@@ -96,6 +96,84 @@ def _worker_changed(sender, instance: Worker, **kwargs):  # noqa: U100
         schedule_for_worker(instance)
 
 
+def _assign_work_request_to_worker(
+    work_request: WorkRequest, worker: Worker
+) -> WorkRequest | None:
+    """
+    Attempt to assign a particular work request to the worker.
+
+    :param work_request: the work request to try to assign.
+    :param worker: the worker that needs a new work request to be
+      assigned.
+    :return: The assigned work request, or None if it could not be assigned.
+    """
+    try:
+        task = BaseTask.class_from_name(
+            TaskTypes(work_request.task_type), work_request.task_name
+        )(work_request.task_data)
+    except TaskConfigError as exc:
+        logger.warning(  # noqa: G200
+            "WorkRequest %s failed to configure, aborting it. "
+            "Task data: %s Error: %s",
+            work_request.id,
+            work_request.task_data,
+            exc,
+        )
+        work_request.mark_completed(WorkRequest.Results.ERROR)
+        return None
+
+    if not task.can_run_on(worker.metadata()):
+        return None
+
+    try:
+        work_request = WorkRequest.objects.select_for_update(nowait=True).get(
+            id=work_request.id
+        )
+    except django.db.DatabaseError:
+        logger.debug(
+            "[SCHEDULER] Failed to lock WorkRequest %s",
+            work_request,
+        )
+        return None
+
+    if work_request.worker:  # pragma: no cover
+        # work_request did not have a worker assigned on the
+        # initial qs but has one now - nothing to do
+        return None
+
+    try:
+        dynamic_task_data = task.compute_dynamic_data(
+            TaskDatabase(work_request)
+        )
+    except Exception as exc:
+        logger.warning(  # noqa: G200
+            "WorkRequest %s failed to pre-process task data, aborting it. "
+            "Task data: %s Error: %s",
+            work_request.id,
+            work_request.task_data,
+            exc,
+        )
+        work_request.mark_completed(WorkRequest.Results.ERROR)
+        return None
+    work_request.dynamic_task_data = (
+        None if dynamic_task_data is None else dynamic_task_data.dict()
+    )
+    work_request.save()
+
+    work_request.assign_worker(worker)
+
+    if task.TASK_TYPE is TaskTypes.SERVER:
+        # Use a slightly more informative task ID than the default.
+        task_id = f"{work_request.task_name}_{work_request.id}_{uuid4()}"
+        transaction.on_commit(
+            lambda: run_internal_task.apply_async(
+                args=(work_request.id,), task_id=task_id
+            )
+        )
+
+    return work_request
+
+
 @transaction.atomic
 def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     """
@@ -128,58 +206,11 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
     for work_request in qs:
-        try:
-            task = BaseTask.class_from_name(
-                TaskTypes(work_request.task_type), work_request.task_name
-            )(work_request.task_data)
-        except TaskConfigError as exc:
-            logger.warning(  # noqa: G200
-                "WorkRequest %s failed to configure, aborting it. "
-                "Task data: %s Error: %s",
-                work_request.id,
-                work_request.task_data,
-                exc,
-            )
-            work_request.mark_completed(WorkRequest.Results.ERROR)
-            continue
-
-        if task.can_run_on(worker_metadata):
-            try:
-                work_request = WorkRequest.objects.select_for_update(
-                    nowait=True
-                ).get(id=work_request.id)
-            except django.db.DatabaseError:
-                logger.debug(
-                    "[SCHEDULER] Failed to lock WorkRequest %s",
-                    work_request,
-                )
-                continue
-
-            if work_request.worker:  # pragma: no cover
-                # work_request did not have a worker assigned on the
-                # initial qs but has one now - nothing to do
-                continue
-            work_request.assign_worker(worker)
-
-            dynamic_task_data = task.compute_dynamic_data(
-                TaskDatabase(work_request)
-            )
-            work_request.dynamic_task_data = (
-                None if dynamic_task_data is None else dynamic_task_data.dict()
-            )
-            work_request.save()
-
-            if task.TASK_TYPE is TaskTypes.SERVER:
-                # Use a slightly more informative task ID than the default.
-                task_id = (
-                    f"{work_request.task_name}_{work_request.id}_{uuid4()}"
-                )
-                transaction.on_commit(
-                    lambda: run_internal_task.apply_async(
-                        args=(work_request.id,), task_id=task_id
-                    )
-                )
-            return work_request
+        assigned_work_request = _assign_work_request_to_worker(
+            work_request, worker
+        )
+        if assigned_work_request is not None:
+            return assigned_work_request
 
     return None
 

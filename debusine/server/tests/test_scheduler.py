@@ -103,7 +103,7 @@ class HelperMixin:
     def create_work_request(cls, assign_to: Worker | None = None):
         """Create and return a WorkRequest."""
         work_request = TestHelpersMixin.create_work_request(task_name='sbuild')
-        work_request.task_data = cls.SAMPLE_TASK_DATA
+        work_request.task_data = dict(cls.SAMPLE_TASK_DATA)
         work_request.save()
 
         if assign_to:
@@ -619,14 +619,48 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         self.assertEqual(result.worker, self.worker)
 
     def test_with_failing_configure_call(self):
-        """schedule_for_worker() skips invalid data and marks it as aborted."""
+        """schedule_for_worker() skips invalid data and marks it as an error."""
         work_request = self.create_work_request()
         work_request.task_data = {}  # invalid: it's missing required properties
         work_request.save()
 
-        result = schedule_for_worker(self.worker)
+        with self.assertLogs(
+            "debusine.server.scheduler", level=logging.WARNING
+        ) as log:
+            result = schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
+        self.assertIn(
+            f"WorkRequest {work_request.id} failed to configure, aborting it. "
+            f"Task data: {work_request.task_data} Error: 3 validation errors",
+            "\n".join(log.output),
+        )
+        self.assertIsNone(result)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
+
+    def test_with_failing_compute_dynamic_data(self):
+        """schedule_for_worker() handles failure to compute dynamic data."""
+        work_request = self.create_work_request()
+        work_request.task_data["backend"] = "unshare"
+        del work_request.task_data["distribution"]
+        work_request.task_data["environment"] = "bad-lookup"
+        work_request.save()
+        self.worker.dynamic_metadata["executor:unshare:available"] = True
+
+        with self.assertLogs(
+            "debusine.server.scheduler", level=logging.WARNING
+        ) as log:
+            result = schedule_for_worker(self.worker)
+        work_request.refresh_from_db()
+
+        self.assertIn(
+            f"WorkRequest {work_request.id} failed to pre-process task data, "
+            f"aborting it. "
+            f"Task data: {work_request.task_data} "
+            f"Error: ('bad-lookup', 'debian:environments')",
+            "\n".join(log.output),
+        )
         self.assertIsNone(result)
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
