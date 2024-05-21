@@ -159,7 +159,6 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
                 # work_request did not have a worker assigned on the
                 # initial qs but has one now - nothing to do
                 continue
-            work_request.assign_worker(worker)
 
             dynamic_task_data = task.compute_dynamic_data(
                 TaskDatabase(work_request)
@@ -168,6 +167,8 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
                 None if dynamic_task_data is None else dynamic_task_data.dict()
             )
             work_request.save()
+
+            work_request.assign_worker(worker)
 
             if task.TASK_TYPE is TaskTypes.SERVER:
                 # Use a slightly more informative task ID than the default.
