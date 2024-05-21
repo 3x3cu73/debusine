@@ -141,7 +141,20 @@ def _assign_work_request_to_worker(
         # initial qs but has one now - nothing to do
         return None
 
-    dynamic_task_data = task.compute_dynamic_data(TaskDatabase(work_request))
+    try:
+        dynamic_task_data = task.compute_dynamic_data(
+            TaskDatabase(work_request)
+        )
+    except Exception as exc:
+        logger.warning(  # noqa: G200
+            "WorkRequest %s failed to pre-process task data, aborting it. "
+            "Task data: %s Error: %s",
+            work_request.id,
+            work_request.task_data,
+            exc,
+        )
+        work_request.mark_completed(WorkRequest.Results.ERROR)
+        return None
     work_request.dynamic_task_data = (
         None if dynamic_task_data is None else dynamic_task_data.dict()
     )
