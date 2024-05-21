@@ -14,7 +14,7 @@ check:
 	tox -e pyupgrade,black,djlint,flake8,codespell,mypy,shellcheck
 
 # Reformat the code and show changes made by black
-black:
+format black:
 	tox -e format
 
 djlint:
@@ -32,4 +32,4 @@ coverage:
 	python3 -m coverage html
 	python3 -m coverage report -m | sed -e 's/^TOTAL         /TOTAL COVERAGE/'
 
-.PHONY: check black djlint coverage
+.PHONY: check format black djlint coverage
