@@ -10,11 +10,17 @@
 """Data models for db workspaces."""
 
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.db import models
+from django.db.models import UniqueConstraint
 
 from debusine.db.models.files import File, FileStore
+
+if TYPE_CHECKING:
+    from django_stubs_ext.db.models import TypedModelMeta
+else:
+    TypedModelMeta = object
 
 
 class WorkspaceManager(models.Manager["Workspace"]):
@@ -54,6 +60,13 @@ class Workspace(models.Model):
         " workspace before being expired",
     )
 
+    inherits = models.ManyToManyField(
+        "db.Workspace",
+        through="db.WorkspaceChain",
+        through_fields=("child", "parent"),
+        related_name="inherited_by",
+    )
+
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """Return True if fileobj is in any store available for Workspace."""
         file_stores = [self.default_file_store, *self.other_file_stores.all()]
@@ -67,3 +80,39 @@ class Workspace(models.Model):
     def __str__(self) -> str:
         """Return basic information of Workspace."""
         return f"Id: {self.id} Name: {self.name}"
+
+
+class WorkspaceChain(models.Model):
+    """Workspace chaining model."""
+
+    child = models.ForeignKey(
+        Workspace,
+        on_delete=models.CASCADE,
+        related_name="chain_parents",
+        help_text="Workspace that falls back on `parent` for lookups",
+    )
+    parent = models.ForeignKey(
+        Workspace,
+        on_delete=models.CASCADE,
+        related_name="chain_children",
+        help_text="Workspace to be looked up if lookup in `child` fails",
+    )
+    order = models.IntegerField(
+        help_text="Lookup order of this element in the chain",
+    )
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["child", "parent"],
+                name="%(app_label)s_%(class)s_unique_child_parent",
+            ),
+            UniqueConstraint(
+                fields=["child", "order"],
+                name="%(app_label)s_%(class)s_unique_child_order",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return basic information of Workspace."""
+        return f"{self.order}:{self.child.name}→{self.parent.name}"
