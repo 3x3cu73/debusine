@@ -10,7 +10,7 @@
 """Unit tests for lookups of items in collections."""
 
 from collections.abc import Iterable, Sequence
-from typing import Any, assert_never
+from typing import Any, ClassVar, assert_never
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -19,6 +19,7 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
+    User,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -37,9 +38,12 @@ from debusine.test import TestHelpersMixin
 class LookupMixin(TestHelpersMixin):
     """Helpers for lookup tests."""
 
-    def setUp(self) -> None:
-        """Set up tests."""
-        self.user = get_user_model().objects.create_user(
+    user: ClassVar[User]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        cls.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
 
@@ -360,6 +364,8 @@ class LookupSingleTests(LookupMixin, TestCase):
             self.create_collection(workspace.name, "test", workspace=workspace)
             for workspace in private_workspaces + [public_workspace]
         ]
+        for workspace in private_workspaces:
+            workspace.set_inheritance([public_workspace])
 
         for collection, workspace, visible in (
             (collections[0], private_workspaces[0], True),

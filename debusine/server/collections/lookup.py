@@ -90,17 +90,21 @@ def _lookup_single_first(
     This is handled differently from the other segments, because the lookup
     doesn't happen in the context of a collection.
     """
-    workspace_filter = Q(workspace=workspace) | Q(workspace__public=True)
-    visible_artifacts = Artifact.objects.filter(workspace_filter)
-    visible_collections = Collection.objects.filter(workspace_filter)
-
     try:
         if m := re.match(r"^([0-9]+)@artifacts$", lookup):
+            workspace_filter = Q(workspace=workspace) | Q(
+                workspace__public=True
+            )
+            visible_artifacts = Artifact.objects.filter(workspace_filter)
             return LookupResult(
                 result_type=CollectionItem.Types.ARTIFACT,
                 artifact=visible_artifacts.get(id=int(m.group(1))),
             )
         elif m := re.match(r"^([0-9]+)@collections$", lookup):
+            workspace_filter = Q(workspace=workspace) | Q(
+                workspace__public=True
+            )
+            visible_collections = Collection.objects.filter(workspace_filter)
             return LookupResult(
                 result_type=CollectionItem.Types.COLLECTION,
                 collection=visible_collections.get(id=int(m.group(1))),
@@ -124,13 +128,9 @@ def _lookup_single_first(
                     f"{lookup!r} does not specify a category and the context "
                     f"does not supply a default"
                 )
-            # TODO: The details of this may need to change depending on
-            # https://salsa.debian.org/freexian-team/debusine/-/issues/352.
             return LookupResult(
                 result_type=CollectionItem.Types.COLLECTION,
-                collection=visible_collections.get(
-                    name=name, category=category
-                ),
+                collection=workspace.get_collection(category, name),
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
         raise KeyError(f"{lookup!r} does not exist or is hidden")
