@@ -9,8 +9,9 @@
 
 """Data models for db workspaces."""
 
+from collections.abc import Sequence
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import Any, TYPE_CHECKING
 
 from django.db import models
 from django.db.models import UniqueConstraint
@@ -19,6 +20,8 @@ from debusine.db.models.files import File, FileStore
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
+
+    from debusine.db.models import Collection
 else:
     TypedModelMeta = object
 
@@ -76,6 +79,70 @@ class Workspace(models.Model):
                 return True
 
         return False
+
+    def set_inheritance(self, chain: Sequence["Workspace"]) -> None:
+        """Set the inheritance chain for this workspace."""
+        # Check for duplicates in the chain before altering the database
+        seen: set[int] = set()
+        for workspace in chain:
+            if workspace.pk in seen:
+                raise ValueError(
+                    f"duplicate workspace {workspace.name!r}"
+                    " in inheritance chain"
+                )
+            seen.add(workspace.pk)
+
+        WorkspaceChain.objects.filter(child=self).delete()
+        for idx, workspace in enumerate(chain):
+            WorkspaceChain.objects.create(
+                child=self, parent=workspace, order=idx
+            )
+
+    def get_collection(
+        self, category: str, name: str, visited: set[int] | None = None
+    ) -> "Collection":
+        """
+        Lookup a collection by category and name.
+
+        If the collection is not found in this workspace, it follows the
+        workspace inheritance chain using a depth-first search.
+
+        :param user: user to use for permission checking
+        :param category: collection category
+        :param name: collection name
+        :param visited: for internal use only: state used during graph
+                        traversal
+        :raises Collection.DoesNotExist: if the collection was not found
+        """
+        from debusine.db.models import Collection
+
+        # Lookup in this workspace
+        try:
+            return Collection.objects.get(
+                workspace=self, category=category, name=name
+            )
+        except Collection.DoesNotExist:
+            pass
+
+        if visited is None:
+            visited = set()
+
+        visited.add(self.pk)
+
+        # Follow the inheritance chain
+        for node in self.chain_parents.order_by("order").select_related(
+            "parent"
+        ):
+            workspace = node.parent
+            # Break inheritance loops
+            if workspace.pk in visited:
+                continue
+            try:
+                return workspace.get_collection(category, name, visited)
+            except Collection.DoesNotExist:
+                pass
+
+        raise Collection.DoesNotExist
 
     def __str__(self) -> str:
         """Return basic information of Workspace."""

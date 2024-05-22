@@ -8,14 +8,18 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
+from typing import ClassVar
+
 from django.test import TestCase
 
 from debusine.db.models import (
+    Collection,
     FileInStore,
     FileStore,
     Workspace,
     default_workspace,
 )
+from debusine.db.models.workspaces import WorkspaceChain
 from debusine.test import TestHelpersMixin
 
 
@@ -33,6 +37,34 @@ class WorkspaceManagerTests(TestCase):
 
 class WorkspaceTests(TestHelpersMixin, TestCase):
     """Tests for the Workspace class."""
+
+    a: ClassVar[Workspace]
+    b: ClassVar[Workspace]
+    c: ClassVar[Workspace]
+    d: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up common data for tests."""
+        cls.a = cls.create_workspace(name="a")
+        cls.b = cls.create_workspace(name="b")
+        cls.c = cls.create_workspace(name="c")
+        cls.d = cls.create_workspace(name="d")
+
+    def assertInherits(
+        self, child: Workspace, parents: list[Workspace]
+    ) -> None:
+        """Ensure inheritance chain matches."""
+        chain = list(
+            child.chain_parents.order_by("order").values_list(
+                "child__name", "parent__name", "order"
+            )
+        )
+
+        expected: list[tuple[str, str, int]] = []
+        for idx, parent in enumerate(parents):
+            expected.append((child.name, parent.name, idx))
+        self.assertEqual(chain, expected)
 
     def test_default_values_fields(self):
         """Test basic behavior."""
@@ -92,3 +124,95 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
             workspace.__str__(),
             f"Id: {workspace.id} Name: {workspace.name}",
         )
+
+    def test_workspacechain_str(self) -> None:
+        """Test WorkspaceChain.__str__ method."""
+        chain = WorkspaceChain(parent=self.a, child=self.b, order=5)
+        self.assertEqual(chain.__str__(), "5:b→a")
+
+    def test_set_inheritance(self) -> None:
+        """Test set_inheritance method."""
+        a, b, c = self.a, self.b, self.c
+
+        a.set_inheritance([b])
+        self.assertInherits(a, [b])
+        self.assertInherits(b, [])
+        self.assertInherits(c, [])
+
+        a.set_inheritance([b, c])
+        self.assertInherits(a, [b, c])
+        self.assertInherits(b, [])
+        self.assertInherits(c, [])
+
+        a.set_inheritance([c, b])
+        self.assertInherits(a, [c, b])
+        self.assertInherits(b, [])
+        self.assertInherits(c, [])
+
+        c.set_inheritance([a])
+        self.assertInherits(a, [c, b])
+        self.assertInherits(b, [])
+        self.assertInherits(c, [a])
+
+        a.set_inheritance([])
+        self.assertInherits(a, [])
+        self.assertInherits(b, [])
+        self.assertInherits(c, [a])
+
+        with self.assertRaisesRegex(
+            ValueError, r"duplicate workspace 'b' in inheritance chain"
+        ):
+            a.set_inheritance([b, b, c])
+
+    def test_collection_lookup(self) -> None:
+        """Test collection lookup."""
+        a, b, c = self.a, self.b, self.c
+
+        a1 = self.create_collection(
+            name="a", category="debian:suite", workspace=a
+        )
+
+        # Lookup locally
+        self.assertEqual(a.get_collection("debian:suite", "a"), a1)
+        with self.assertRaises(Collection.DoesNotExist):
+            b.get_collection("debian:suite", "a")
+        with self.assertRaises(Collection.DoesNotExist):
+            c.get_collection("debian:suite", "a")
+
+        # Lookup through a simple chain
+        b.set_inheritance([a])
+        self.assertEqual(b.get_collection("debian:suite", "a"), a1)
+
+        # Walk the inheritance chain until the end
+        b.set_inheritance([c, a])
+        self.assertEqual(b.get_collection("debian:suite", "a"), a1)
+        with self.assertRaises(Collection.DoesNotExist):
+            c.get_collection("debian:suite", "a")
+
+        # Create a chain loop, lookup does not break
+        c.set_inheritance([b])
+        self.assertEqual(b.get_collection("debian:suite", "a"), a1)
+
+    def test_collection_lookup_graph(self) -> None:
+        """Test collection lookup graph."""
+        a, b, c, d = self.a, self.b, self.c, self.d
+
+        cb = self.create_collection(
+            name="a", category="debian:suite", workspace=b
+        )
+        cc = self.create_collection(
+            name="a", category="debian:suite", workspace=c
+        )
+
+        # Lookup happens in order
+        a.set_inheritance([b, c])
+        self.assertEqual(a.get_collection("debian:suite", "a"), cb)
+        a.set_inheritance([c, b])
+        self.assertEqual(a.get_collection("debian:suite", "a"), cc)
+
+        # Lookup happens depth-first
+        a.set_inheritance([d, c])
+        b.set_inheritance([])
+        c.set_inheritance([])
+        d.set_inheritance([b])
+        self.assertEqual(a.get_collection("debian:suite", "a"), cb)
