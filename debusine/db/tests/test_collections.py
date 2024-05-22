@@ -11,6 +11,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.utils import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
@@ -46,8 +47,8 @@ class CollectionTests(TestHelpersMixin, TestCase):
             f"Id: {collection.id} Name: {name} Category: {category}",
         )
 
-    def test_constraint_name_category(self):
-        """Raise integrity error: name and category must be unique."""
+    def test_constraint_name_category_workspace(self):
+        """Raise integrity error: name, category, workspace must be unique."""
         name = "Environments"
         category = "debian:environments"
 
@@ -55,12 +56,17 @@ class CollectionTests(TestHelpersMixin, TestCase):
             name=name, category=category, workspace=self.workspace
         )
 
-        with self.assertRaisesRegex(
-            IntegrityError, "db_collection_unique_name_category"
+        with transaction.atomic(), self.assertRaisesRegex(
+            IntegrityError, "db_collection_unique_name_category_workspace"
         ):
             Collection.objects.create(
                 name=name, category=category, workspace=self.workspace
             )
+
+        other_workspace = self.create_workspace(name="other")
+        Collection.objects.create(
+            name=name, category=category, workspace=other_workspace
+        )
 
     def test_name_not_empty(self):
         """Cannot create Collection with an empty name."""
