@@ -1099,7 +1099,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         Path(settings.DEBUSINE_STORE_DIRECTORY).mkdir()
 
     @staticmethod
-    def create_file(hash_digest: bytes, size: int) -> File:
+    def create_file_object(hash_digest: bytes, size: int) -> File:
         """Create new file with hash_digest and size."""
         fileobj = File()
         fileobj.hash_digest = hash_digest
@@ -1157,7 +1157,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             "124aad69ea757a011be1f1a13502409f",
             "size": 3827,
         }
-        self.create_file(
+        self.create_file_object(
             binascii.unhexlify(file_already_uploaded["hash_digest"]),
             file_already_uploaded["size"],
         )

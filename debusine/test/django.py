@@ -31,6 +31,7 @@ from debusine.db.models import (
     File,
     FileInArtifact,
     FileStore,
+    FileUpload,
     Token,
     User,
     WorkRequest,
@@ -211,6 +212,45 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
                 )
 
         return artifact, files_contents
+
+    def create_file_upload(self):
+        """
+        Create a new FileUpload object.
+
+        Create the workspace, artifact, file and file_in_artifact associated
+        to the file_upload object.
+        """
+        artifact, _ = self.create_artifact(
+            paths=["README"], create_files=True, skip_add_files_in_store=True
+        )
+
+        file_in_artifact = artifact.fileinartifact_set.first()
+
+        file_upload = FileUpload.objects.create(
+            file_in_artifact=file_in_artifact,
+            path="temp_file_aaaa",
+        )
+
+        file_path = file_upload.absolute_file_path()
+
+        self.addCleanup(file_path.unlink, missing_ok=True)
+
+        return file_upload
+
+    def create_file(self, contents: bytes = b"test"):
+        """
+        Create a File model and return the saved fileobj.
+
+        :param contents: used to compute hash digest and size
+        """
+        hashed = _calculate_hash_from_data(contents)
+
+        file, _ = File.get_or_create(hash_digest=hashed, size=len(contents))
+
+        cast(TestCase, self).assertEqual(file.hash_digest, hashed)
+        cast(TestCase, self).assertEqual(file.size, len(contents))
+
+        return file
 
     @classmethod
     def create_work_request(
