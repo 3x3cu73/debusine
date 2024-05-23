@@ -44,13 +44,14 @@ configure APT with one of the :ref:`supported package repositories
 
    $ sudo apt install debusine-client
 
-Now it's time to create yourself a *token* that the client will use to
-connect to the server. For this open your web browser and visit the URL
-of your debusine instance (e.g. ``http://debusine.internal`` or
-https://debusine.debian.net). Then login with your user credentials (or
-with the salsa.debian.org authentication) and open the user menu (in
-the top right corner, or behind the "hamburger" menu) and click on the
-*Tokens* page.
+Now it's time to create yourself a :ref:`token <create-api-token>`
+that the client will use to connect to the server. For this open your
+web browser and visit the URL of your debusine instance
+(e.g. ``http://debusine.internal`` or
+https://debusine.debian.net). Then login with your user credentials
+(or with the salsa.debian.org authentication) and open the user menu
+(in the top right corner, or behind the "hamburger" menu) and click on
+the *Tokens* page.
 
 Click the link *create a new token* and input a comment describing the
 token's intended usage (for example "On my laptop") and click the *Create*
