@@ -264,15 +264,15 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         cpub = self.create_collection("test", "debian:suite", workspace=wpub)
         wpriv = self.create_workspace(name="private", public=False)
         cpriv = self.create_collection("test", "debian:suite", workspace=wpriv)
-        wstart = self.create_workspace(name="start")
+        wstart = self.create_workspace(name="start", public=True)
 
         self.assertGetCollectionFails(wstart, "test", user=None)
         self.assertGetCollectionFails(wstart, "test", user=self.user)
 
-        # Lookups in the workspace itself currently do not check restrictions
+        # Lookups in the workspace itself do check restrictions
         self.assertGetCollectionEqual(wpub, "test", cpub, user=None)
         self.assertGetCollectionEqual(wpub, "test", cpub, user=self.user)
-        self.assertGetCollectionEqual(wpriv, "test", cpriv, user=None)
+        self.assertGetCollectionFails(wpriv, "test", user=None)
         self.assertGetCollectionEqual(wpriv, "test", cpriv, user=self.user)
 
         # Inheritance chain is always followed for public datasets

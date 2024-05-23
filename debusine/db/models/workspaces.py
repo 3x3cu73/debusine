@@ -121,6 +121,10 @@ class Workspace(models.Model):
         """
         from debusine.db.models import Collection
 
+        # Ensure that the user can access this workspace
+        if not self.public and user is None:
+            raise Collection.DoesNotExist
+
         # Lookup in this workspace
         try:
             return Collection.objects.get(
@@ -141,9 +145,6 @@ class Workspace(models.Model):
             workspace = node.parent
             # Break inheritance loops
             if workspace.pk in visited:
-                continue
-            # Skip private workspaces if not logged in
-            if not workspace.public and user is None:
                 continue
             try:
                 return workspace.get_collection(

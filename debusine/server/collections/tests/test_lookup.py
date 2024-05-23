@@ -170,11 +170,16 @@ class LookupSingleTests(LookupMixin, TestCase):
         lookup: int | str,
         expected: Artifact | Collection | CollectionItem,
         *,
-        user: User | None = None,
+        user: User | bool | None = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ):
         """Assert that a lookup's result is as expected."""
+        if user is True:
+            user = self.user
+        elif user is False:
+            user = None
+
         self.assertEqual(
             lookup_single(
                 lookup, workspace or default_workspace(), user=user, **kwargs
@@ -186,11 +191,16 @@ class LookupSingleTests(LookupMixin, TestCase):
         self,
         lookup: int | str,
         *,
-        user: User | None = None,
+        user: User | bool | None = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ):
         """Assert that a lookup fails."""
+        if user is True:
+            user = self.user
+        elif user is False:
+            user = None
+
         with self.assertRaisesRegex(
             KeyError, f"'{lookup}' does not exist or is hidden"
         ):
@@ -333,20 +343,18 @@ class LookupSingleTests(LookupMixin, TestCase):
         cpublic = self.create_collection("test", "test", workspace=wpublic)
         wprivate = self.create_workspace(name="private", public=False)
         cprivate = self.create_collection("test", "test", workspace=wprivate)
-        wstart = self.create_workspace(name="start")
+        wstart = self.create_workspace(name="start", public=True)
 
         lookup = "test@test"
 
         self.assert_lookup_fails(lookup, workspace=wstart)
 
-        # Lookups in the workspace itself currently do not check restrictions
-        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wpublic)
+        # Lookups in the workspace itself do check restrictions
+        self.assert_lookup_equal(lookup, cpublic, user=False, workspace=wpublic)
         self.assert_lookup_equal(
             lookup, cpublic, user=self.user, workspace=wpublic
         )
-        self.assert_lookup_equal(
-            lookup, cprivate, user=None, workspace=wprivate
-        )
+        self.assert_lookup_fails(lookup, user=False, workspace=wprivate)
         self.assert_lookup_equal(
             lookup, cprivate, user=self.user, workspace=wprivate
         )
@@ -460,7 +468,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             "'debian' does not specify a category and the context does not "
             "supply a default",
         ):
-            lookup_single("debian", default_workspace(), user=None)
+            lookup_single("debian", default_workspace(), user=self.user)
 
     def test_collection_member(self) -> None:
         """Looking up collection members works."""
@@ -492,7 +500,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             lookup_single(
                 "bullseye@debian:suite/source:src1",
                 default_workspace(),
-                user=None,
+                user=self.user,
             )
 
     def test_no_lookup_through_artifact(self) -> None:
@@ -513,7 +521,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             lookup_single(
                 "bookworm@debian:suite/src1_1.0/foo",
                 default_workspace(),
-                user=None,
+                user=self.user,
             )
 
     def test_expect_type(self) -> None:
@@ -557,7 +565,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                         lookup_single(
                             lookup,
                             default_workspace(),
-                            user=None,
+                            user=self.user,
                             expect_type=expect_type,
                         )
 
@@ -576,7 +584,6 @@ class LookupMultipleTests(LookupMixin, TestCase):
         lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
-        user: User | None = None,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
@@ -585,7 +592,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
             lookup_multiple(
                 self.parse_lookup(lookup),
                 workspace or default_workspace(),
-                user=user,
+                user=self.user,
                 **kwargs,
             ),
             [self.make_result(item) for item in expected],
@@ -695,7 +702,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                         lookup_multiple(
                             self.parse_lookup(lookup),
                             default_workspace(),
-                            user=None,
+                            user=self.user,
                             expect_type=expect_type,
                         )
 
