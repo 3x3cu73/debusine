@@ -44,13 +44,14 @@ configure APT with one of the :ref:`supported package repositories
 
    $ sudo apt install debusine-client
 
-Now it's time to create yourself a *token* that the client will use to
-connect to the server. For this open your web browser and visit the URL
-of your debusine instance (e.g. ``http://debusine.internal`` or
-https://debusine.debian.net). Then login with your user credentials (or
-with the salsa.debian.org authentication) and open the user menu (in
-the top right corner, or behind the "hamburger" menu) and click on the
-*Tokens* page.
+Now it's time to create yourself a :ref:`token <create-api-token>`
+that the client will use to connect to the server. For this open your
+web browser and visit the URL of your debusine instance
+(e.g. ``http://debusine.internal`` or
+https://debusine.debian.net). Then login with your user credentials
+(or with the salsa.debian.org authentication) and open the user menu
+(in the top right corner, or behind the "hamburger" menu) and click on
+the *Tokens* page.
 
 Click the link *create a new token* and input a comment describing the
 token's intended usage (for example "On my laptop") and click the *Create*
@@ -91,7 +92,7 @@ Otherwise, start by creating a :ref:`debian:environments
 
 .. code-block:: console
 
-    $ sudo -u debusine-server debusine-admin create-collection \
+    $ sudo -u debusine-server debusine-admin create_collection \
         debian debian:environments </dev/null
 
 You'll also need to have the necessary permissions to create workflow
@@ -101,12 +102,14 @@ for now you'll need to insert this into the database by hand:
 .. code-block:: console
 
     $ sudo -u debusine-server debusine-admin shell
-    >>> from django.contrib.auth.models import Permission, User
-    >>> user = User.objects.get(username="YOUR-USER-NAME")
-    >>> permission = Permission.objects.get_by_natural_key(
-    ...     "add_workflowtemplate", "db", "workflowtemplate"
-    ... )
-    >>> user.user_permissions.add(permission)
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Permission
+    User = get_user_model()
+    user = User.objects.get(username="YOUR-USER-NAME")
+    permission = Permission.objects.get_by_natural_key(
+        "add_workflowtemplate", "db", "workflowtemplate"
+    )
+    user.user_permissions.add(permission)
 
 Then create an :ref:`update_environments <workflow-update-environments>`
 workflow template and start it running:
