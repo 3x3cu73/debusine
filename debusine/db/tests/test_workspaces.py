@@ -43,14 +43,26 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     b: ClassVar[Workspace]
     c: ClassVar[Workspace]
     d: ClassVar[Workspace]
+    user: ClassVar[User]
+
+    @staticmethod
+    def _get_collection(
+        workspace: Workspace,
+        name: str,
+        category: str = "debian:suite",
+        user: User | None = None,
+    ) -> Collection:
+        """Shortcut to lookup a collection from a workspace."""
+        return workspace.get_collection(name=name, category=category, user=user)
 
     @classmethod
     def setUpTestData(cls):
         """Set up common data for tests."""
-        cls.a = cls.create_workspace(name="a")
-        cls.b = cls.create_workspace(name="b")
-        cls.c = cls.create_workspace(name="c")
-        cls.d = cls.create_workspace(name="d")
+        cls.a = cls.create_workspace(name="a", public=True)
+        cls.b = cls.create_workspace(name="b", public=True)
+        cls.c = cls.create_workspace(name="c", public=True)
+        cls.d = cls.create_workspace(name="d", public=True)
+        cls.user = cls.get_test_user()
 
     def assertInherits(
         self, child: Workspace, parents: list[Workspace]
@@ -66,6 +78,37 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         for idx, parent in enumerate(parents):
             expected.append((child.name, parent.name, idx))
         self.assertEqual(chain, expected)
+
+    def assertGetCollectionEqual(
+        self,
+        workspace: Workspace,
+        name: str,
+        expected: Collection,
+        *,
+        category: str = "debian:suite",
+        user: User | None = None,
+    ):
+        """Check that collection lookup yields the given result."""
+        self.assertEqual(
+            self._get_collection(
+                workspace, name=name, category=category, user=user
+            ),
+            expected,
+        )
+
+    def assertGetCollectionFails(
+        self,
+        workspace: Workspace,
+        name: str,
+        *,
+        category: str = "debian:suite",
+        user: User | None = None,
+    ):
+        """Check that collection lookup fails."""
+        with self.assertRaises(Collection.DoesNotExist):
+            self._get_collection(
+                workspace, name=name, category=category, user=user
+            )
 
     def test_default_values_fields(self):
         """Test basic behavior."""
@@ -165,16 +208,6 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         ):
             a.set_inheritance([b, b, c])
 
-    @staticmethod
-    def _get_collection(
-        workspace: Workspace,
-        name: str,
-        category: str = "debian:suite",
-        user: User | None = None,
-    ) -> Collection:
-        """Shortcut to lookup a collection from a workspace."""
-        return workspace.get_collection(name=name, category=category, user=user)
-
     def test_collection_lookup(self) -> None:
         """Test collection lookup."""
         a, b, c = self.a, self.b, self.c
@@ -185,24 +218,21 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
         # Lookup locally
         self.assertEqual(self._get_collection(a, "a"), a1)
-        with self.assertRaises(Collection.DoesNotExist):
-            self._get_collection(b, "a")
-        with self.assertRaises(Collection.DoesNotExist):
-            self._get_collection(c, "a")
+        self.assertGetCollectionFails(b, "a")
+        self.assertGetCollectionFails(c, "a")
 
         # Lookup through a simple chain
         b.set_inheritance([a])
-        self.assertEqual(self._get_collection(b, "a"), a1)
+        self.assertGetCollectionEqual(b, "a", a1)
 
         # Walk the inheritance chain until the end
         b.set_inheritance([c, a])
-        self.assertEqual(self._get_collection(b, "a"), a1)
-        with self.assertRaises(Collection.DoesNotExist):
-            self._get_collection(c, "a")
+        self.assertGetCollectionEqual(b, "a", a1)
+        self.assertGetCollectionFails(c, "a")
 
         # Create a chain loop, lookup does not break
         c.set_inheritance([b])
-        self.assertEqual(self._get_collection(b, "a"), a1)
+        self.assertGetCollectionEqual(b, "a", a1)
 
     def test_collection_lookup_graph(self) -> None:
         """Test collection lookup graph."""
@@ -217,13 +247,45 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
         # Lookup happens in order
         a.set_inheritance([b, c])
-        self.assertEqual(self._get_collection(a, "a"), cb)
+        self.assertGetCollectionEqual(a, "a", cb)
         a.set_inheritance([c, b])
-        self.assertEqual(self._get_collection(a, "a"), cc)
+        self.assertGetCollectionEqual(a, "a", cc)
 
         # Lookup happens depth-first
         a.set_inheritance([d, c])
         b.set_inheritance([])
         c.set_inheritance([])
         d.set_inheritance([b])
-        self.assertEqual(self._get_collection(a, "a"), cb)
+        self.assertGetCollectionEqual(a, "a", cb)
+
+    def test_user_restrictions(self) -> None:
+        """Test user restriction enforcement."""
+        wpub = self.create_workspace(name="public", public=True)
+        cpub = self.create_collection("test", "debian:suite", workspace=wpub)
+        wpriv = self.create_workspace(name="private", public=False)
+        cpriv = self.create_collection("test", "debian:suite", workspace=wpriv)
+        wstart = self.create_workspace(name="start")
+
+        self.assertGetCollectionFails(wstart, "test", user=None)
+        self.assertGetCollectionFails(wstart, "test", user=self.user)
+
+        # Lookups in the workspace itself currently do not check restrictions
+        self.assertGetCollectionEqual(wpub, "test", cpub, user=None)
+        self.assertGetCollectionEqual(wpub, "test", cpub, user=self.user)
+        self.assertGetCollectionEqual(wpriv, "test", cpriv, user=None)
+        self.assertGetCollectionEqual(wpriv, "test", cpriv, user=self.user)
+
+        # Inheritance chain is always followed for public datasets
+        wstart.set_inheritance([wpub])
+        self.assertGetCollectionEqual(wstart, "test", cpub, user=None)
+        self.assertGetCollectionEqual(wstart, "test", cpub, user=self.user)
+
+        # Inheritance chain on private datasets is followed only if logged in
+        wstart.set_inheritance([wpriv])
+        self.assertGetCollectionFails(wstart, "test", user=None)
+        self.assertGetCollectionEqual(wstart, "test", cpriv, user=self.user)
+
+        # Inheritance chain skips private datasets but can see public ones
+        wstart.set_inheritance([wpriv, wpub])
+        self.assertGetCollectionEqual(wstart, "test", cpub, user=None)
+        self.assertGetCollectionEqual(wstart, "test", cpriv, user=self.user)

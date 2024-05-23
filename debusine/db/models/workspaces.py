@@ -142,6 +142,9 @@ class Workspace(models.Model):
             # Break inheritance loops
             if workspace.pk in visited:
                 continue
+            # Skip private workspaces if not logged in
+            if not workspace.public and user is None:
+                continue
             try:
                 return workspace.get_collection(
                     user=user, category=category, name=name, visited=visited

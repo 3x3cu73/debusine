@@ -182,6 +182,22 @@ class LookupSingleTests(LookupMixin, TestCase):
             self.make_result(expected),
         )
 
+    def assert_lookup_fails(
+        self,
+        lookup: int | str,
+        *,
+        user: User | None = None,
+        workspace: Workspace | None = None,
+        **kwargs: Any,
+    ):
+        """Assert that a lookup fails."""
+        with self.assertRaisesRegex(
+            KeyError, f"'{lookup}' does not exist or is hidden"
+        ):
+            lookup_single(
+                lookup, workspace or default_workspace(), user=user, **kwargs
+            )
+
     def test_empty_lookup(self) -> None:
         """An empty lookup raises LookupError."""
         with self.assertRaisesRegex(LookupError, "Empty lookup"):
@@ -310,6 +326,51 @@ class LookupSingleTests(LookupMixin, TestCase):
                         KeyError, f"'{lookup}' does not exist or is hidden"
                     ):
                         lookup_single(lookup, workspace, user=None)
+
+    def test_user_restrictions(self) -> None:
+        """`name@collections` respects user restrictions."""
+        wpublic = self.create_workspace(name="public", public=True)
+        cpublic = self.create_collection("test", "test", workspace=wpublic)
+        wprivate = self.create_workspace(name="private", public=False)
+        cprivate = self.create_collection("test", "test", workspace=wprivate)
+        wstart = self.create_workspace(name="start")
+
+        lookup = "test@test"
+
+        self.assert_lookup_fails(lookup, workspace=wstart)
+
+        # Lookups in the workspace itself currently do not check restrictions
+        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wpublic)
+        self.assert_lookup_equal(
+            lookup, cpublic, user=self.user, workspace=wpublic
+        )
+        self.assert_lookup_equal(
+            lookup, cprivate, user=None, workspace=wprivate
+        )
+        self.assert_lookup_equal(
+            lookup, cprivate, user=self.user, workspace=wprivate
+        )
+
+        # Inheritance chain is always followed for public datasets
+        wstart.set_inheritance([wpublic])
+        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wstart)
+        self.assert_lookup_equal(
+            lookup, cpublic, user=self.user, workspace=wstart
+        )
+
+        # Inheritance chain on private datasets is followed only if logged in
+        wstart.set_inheritance([wprivate])
+        self.assert_lookup_fails(lookup, user=None, workspace=wstart)
+        self.assert_lookup_equal(
+            lookup, cprivate, user=self.user, workspace=wstart
+        )
+
+        # Inheritance chain skips private datasets but can see public ones
+        wstart.set_inheritance([wprivate, wpublic])
+        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wstart)
+        self.assert_lookup_equal(
+            lookup, cprivate, user=self.user, workspace=wstart
+        )
 
     def test_internal_collection_not_in_workflow(self) -> None:
         """`internal@collections` is only valid in a workflow context."""
