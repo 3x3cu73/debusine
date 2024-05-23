@@ -39,9 +39,11 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
     def source_package(self) -> Artifact:
         """Source package artifact."""
         assert self.workspace is not None
+        assert self.work_request is not None
         artifact = lookup_single(
             self.data.input.source_artifact,
             self.workspace,
+            user=self.work_request.created_by,
             expect_type=CollectionItem.Types.ARTIFACT,
         ).artifact
         if artifact.category != "debian:source-package":
@@ -115,10 +117,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
 
         # set in BaseInternalTask.__init__() along with work_request
         assert self.workspace is not None
+        assert self.work_request is not None
         try:
             env = lookup_single(
                 lookup,
                 self.workspace,
+                user=self.work_request.created_by,
                 default_category="debian:environments",
                 expect_type=CollectionItem.Types.ARTIFACT,
             ).artifact

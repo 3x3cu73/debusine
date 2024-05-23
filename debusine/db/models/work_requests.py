@@ -738,6 +738,7 @@ class WorkRequest(models.Model):
                 collection = lookup_single(
                     update.collection,
                     self.workspace,
+                    user=self.created_by,
                     workflow_root=self.get_workflow_root(),
                     expect_type=CollectionItem.Types.COLLECTION,
                 ).collection

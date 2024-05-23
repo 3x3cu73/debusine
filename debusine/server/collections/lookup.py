@@ -22,6 +22,7 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
+    User,
     WorkRequest,
     Workspace,
 )
@@ -81,6 +82,7 @@ def _lookup_single_first(
     lookup: str,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
 ) -> LookupResult:
@@ -131,7 +133,7 @@ def _lookup_single_first(
             return LookupResult(
                 result_type=CollectionItem.Types.COLLECTION,
                 collection=workspace.get_collection(
-                    user=None, category=category, name=name
+                    user=user, category=category, name=name
                 ),
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
@@ -143,6 +145,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.ARTIFACT],
@@ -154,6 +157,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.COLLECTION],
@@ -165,6 +169,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
@@ -175,6 +180,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
@@ -207,6 +213,7 @@ def lookup_single(
     result = _lookup_single_first(
         segments[0],
         workspace,
+        user=user,
         default_category=default_category,
         workflow_root=workflow_root,
     )
@@ -243,6 +250,7 @@ def _lookup_dict(
     lookup: LookupDict,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
@@ -257,6 +265,7 @@ def _lookup_dict(
         collection = lookup_single(
             lookup.collection,
             workspace,
+            user=user,
             default_category=default_category,
             workflow_root=workflow_root,
             expect_type=CollectionItem.Types.COLLECTION,
@@ -311,6 +320,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.ARTIFACT],
@@ -322,6 +332,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.COLLECTION],
@@ -333,6 +344,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
@@ -343,6 +355,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
+    user: User | None,
     default_category: str | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
@@ -363,6 +376,7 @@ def lookup_multiple(
                         lookup_single(
                             alternative,
                             workspace,
+                            user=user,
                             default_category=default_category,
                             workflow_root=workflow_root,
                             expect_type=expect_type,
@@ -375,6 +389,7 @@ def lookup_multiple(
                     _lookup_dict(
                         alternative,
                         workspace,
+                        user=user,
                         default_category=default_category,
                         workflow_root=workflow_root,
                         expect_type=expect_type,

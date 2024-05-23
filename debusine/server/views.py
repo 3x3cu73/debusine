@@ -1108,6 +1108,7 @@ class LookupSingleView(views.APIView):
         lookup_deserialized = LookupSingleSerializer(data=request.data)
         lookup_deserialized.is_valid(raise_exception=True)
         work_request = lookup_deserialized.validated_data["work_request"]
+        lookup_user = request.user if request.user.is_authenticated else None
 
         if work_request.worker != worker:
             return ProblemResponse(
@@ -1120,6 +1121,7 @@ class LookupSingleView(views.APIView):
             result = lookup_single(
                 lookup_deserialized.validated_data["lookup"],
                 work_request.workspace,
+                user=lookup_user,
                 default_category=lookup_deserialized.validated_data.get(
                     "default_category"
                 ),
@@ -1162,6 +1164,7 @@ class LookupMultipleView(views.APIView):
         lookup_deserialized = LookupMultipleSerializer(data=request.data)
         lookup_deserialized.is_valid(raise_exception=True)
         work_request = lookup_deserialized.validated_data["work_request"]
+        lookup_user = request.user if request.user.is_authenticated else None
 
         if work_request.worker != worker:
             return ProblemResponse(
@@ -1184,6 +1187,7 @@ class LookupMultipleView(views.APIView):
             result = lookup_multiple(
                 lookup,
                 work_request.workspace,
+                user=lookup_user,
                 default_category=lookup_deserialized.validated_data.get(
                     "default_category"
                 ),

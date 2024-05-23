@@ -170,20 +170,22 @@ class LookupSingleTests(LookupMixin, TestCase):
         lookup: int | str,
         expected: Artifact | Collection | CollectionItem,
         *,
+        user: User | None = None,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ):
         """Assert that a lookup's result is as expected."""
         self.assertEqual(
-            lookup_single(lookup, workspace or default_workspace(), **kwargs),
+            lookup_single(
+                lookup, workspace or default_workspace(), user=user, **kwargs
+            ),
             self.make_result(expected),
         )
 
     def test_empty_lookup(self) -> None:
         """An empty lookup raises LookupError."""
-        self.assertRaisesRegex(
-            LookupError, "Empty lookup", lookup_single, "", default_workspace()
-        )
+        with self.assertRaisesRegex(LookupError, "Empty lookup"):
+            lookup_single("", default_workspace(), user=None)
 
     def test_specific_artifact(self) -> None:
         """`nnn@artifacts` finds a specific artifact."""
@@ -205,14 +207,12 @@ class LookupSingleTests(LookupMixin, TestCase):
                     artifact,
                     expect_type=CollectionItem.Types.ARTIFACT,
                 )
-                self.assertRaisesRegex(
+                with self.assertRaisesRegex(
                     LookupError,
                     "Integer lookups only work in contexts that expect an "
                     "artifact or a collection",
-                    lookup_single,
-                    artifact.id,
-                    default_workspace(),
-                )
+                ):
+                    lookup_single(artifact.id, default_workspace(), user=None)
 
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
@@ -243,13 +243,10 @@ class LookupSingleTests(LookupMixin, TestCase):
                         lookup, artifact, workspace=workspace
                     )
                 else:
-                    self.assertRaisesRegex(
-                        KeyError,
-                        f"'{lookup}' does not exist or is hidden",
-                        lookup_single,
-                        lookup,
-                        workspace,
-                    )
+                    with self.assertRaisesRegex(
+                        KeyError, f"'{lookup}' does not exist or is hidden"
+                    ):
+                        lookup_single(lookup, workspace, user=None)
 
     def test_specific_collection(self) -> None:
         """`nnn@collections` finds a specific collection."""
@@ -271,14 +268,12 @@ class LookupSingleTests(LookupMixin, TestCase):
                     collection,
                     expect_type=CollectionItem.Types.COLLECTION,
                 )
-                self.assertRaisesRegex(
+                with self.assertRaisesRegex(
                     LookupError,
                     "Integer lookups only work in contexts that expect an "
                     "artifact or a collection",
-                    lookup_single,
-                    collection.id,
-                    default_workspace(),
-                )
+                ):
+                    lookup_single(collection.id, default_workspace(), user=None)
 
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
@@ -311,23 +306,20 @@ class LookupSingleTests(LookupMixin, TestCase):
                         lookup, collection, workspace=workspace
                     )
                 else:
-                    self.assertRaisesRegex(
-                        KeyError,
-                        f"'{lookup}' does not exist or is hidden",
-                        lookup_single,
-                        lookup,
-                        workspace,
-                    )
+                    with self.assertRaisesRegex(
+                        KeyError, f"'{lookup}' does not exist or is hidden"
+                    ):
+                        lookup_single(lookup, workspace, user=None)
 
     def test_internal_collection_not_in_workflow(self) -> None:
         """`internal@collections` is only valid in a workflow context."""
-        self.assertRaisesRegex(
+        with self.assertRaisesRegex(
             LookupError,
             "internal@collections is only valid in the context of a workflow",
-            lookup_single,
-            "internal@collections",
-            default_workspace(),
-        )
+        ):
+            lookup_single(
+                "internal@collections", default_workspace(), user=None
+            )
 
     def test_internal_collection(self) -> None:
         """`internal@collections` works in a workflow context."""
@@ -385,13 +377,10 @@ class LookupSingleTests(LookupMixin, TestCase):
                         lookup, collection, workspace=workspace
                     )
                 else:
-                    self.assertRaisesRegex(
-                        KeyError,
-                        f"'{lookup}' does not exist or is hidden",
-                        lookup_single,
-                        lookup,
-                        workspace,
-                    )
+                    with self.assertRaisesRegex(
+                        KeyError, f"'{lookup}' does not exist or is hidden"
+                    ):
+                        lookup_single(lookup, workspace, user=None)
 
     def test_implicit_category(self) -> None:
         """Collections can be looked up using an implicit category."""
@@ -405,14 +394,12 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_no_default_category(self) -> None:
         """An initial segment with no `@` requires a default category."""
-        self.assertRaisesRegex(
+        with self.assertRaisesRegex(
             LookupError,
             "'debian' does not specify a category and the context does not "
             "supply a default",
-            lookup_single,
-            "debian",
-            default_workspace(),
-        )
+        ):
+            lookup_single("debian", default_workspace(), user=None)
 
     def test_collection_member(self) -> None:
         """Looking up collection members works."""
@@ -438,13 +425,14 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         self.assert_lookup_equal("bookworm@debian:suite/source:src1", items[0])
         self.assert_lookup_equal("bookworm@debian:suite/src2_2.0", items[1])
-        self.assertRaisesRegex(
-            KeyError,
-            "'bullseye@debian:suite' has no item 'source:src1'",
-            lookup_single,
-            "bullseye@debian:suite/source:src1",
-            default_workspace(),
-        )
+        with self.assertRaisesRegex(
+            KeyError, "'bullseye@debian:suite' has no item 'source:src1'"
+        ):
+            lookup_single(
+                "bullseye@debian:suite/source:src1",
+                default_workspace(),
+                user=None,
+            )
 
     def test_no_lookup_through_artifact(self) -> None:
         """Lookup segments cannot continue after an artifact."""
@@ -457,13 +445,15 @@ class LookupSingleTests(LookupMixin, TestCase):
             section="devel",
         )
 
-        self.assertRaisesRegex(
+        with self.assertRaisesRegex(
             LookupError,
             "'bookworm@debian:suite/src1_1.0' is not of type 'collection'",
-            lookup_single,
-            "bookworm@debian:suite/src1_1.0/foo",
-            default_workspace(),
-        )
+        ):
+            lookup_single(
+                "bookworm@debian:suite/src1_1.0/foo",
+                default_workspace(),
+                user=None,
+            )
 
     def test_expect_type(self) -> None:
         """`expect_type` requires the result to be of that type."""
@@ -498,15 +488,17 @@ class LookupSingleTests(LookupMixin, TestCase):
                         lookup, expected, expect_type=expect_type
                     )
                 else:
-                    self.assertRaisesRegex(
+                    with self.assertRaisesRegex(
                         LookupError,
                         f"{lookup!r} is not of type "
                         f"{expect_type.name.lower()!r}",
-                        lookup_single,
-                        lookup,
-                        default_workspace(),
-                        expect_type=expect_type,
-                    )
+                    ):
+                        lookup_single(
+                            lookup,
+                            default_workspace(),
+                            user=None,
+                            expect_type=expect_type,
+                        )
 
 
 class LookupMultipleTests(LookupMixin, TestCase):
@@ -523,6 +515,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
+        user: User | None = None,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
@@ -531,6 +524,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
             lookup_multiple(
                 self.parse_lookup(lookup),
                 workspace or default_workspace(),
+                user=user,
                 **kwargs,
             ),
             [self.make_result(item) for item in expected],
@@ -541,13 +535,13 @@ class LookupMultipleTests(LookupMixin, TestCase):
         artifact = self.create_artifact()[0]
         lookup = {"collection": f"{artifact.id}@artifacts"}
 
-        self.assertRaisesRegex(
+        with self.assertRaisesRegex(
             LookupError,
             f"'{artifact.id}@artifacts' is not of type 'collection'",
-            lookup_multiple,
-            self.parse_lookup(lookup),
-            default_workspace(),
-        )
+        ):
+            lookup_multiple(
+                self.parse_lookup(lookup), default_workspace(), user=None
+            )
 
     def test_child_type_bare(self) -> None:
         """Restrict to bare items."""
@@ -632,15 +626,17 @@ class LookupMultipleTests(LookupMixin, TestCase):
                         lookup, (), expect_type=expect_type
                     )
                 else:
-                    self.assertRaisesRegex(
+                    with self.assertRaisesRegex(
                         LookupError,
                         f"Only lookups for type {expect_type.name.lower()!r} "
                         f"are allowed here",
-                        lookup_multiple,
-                        self.parse_lookup(lookup),
-                        default_workspace(),
-                        expect_type=expect_type,
-                    )
+                    ):
+                        lookup_multiple(
+                            self.parse_lookup(lookup),
+                            default_workspace(),
+                            user=None,
+                            expect_type=expect_type,
+                        )
 
     def test_category(self) -> None:
         """Restrict by category."""
