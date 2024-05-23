@@ -130,7 +130,9 @@ def _lookup_single_first(
                 )
             return LookupResult(
                 result_type=CollectionItem.Types.COLLECTION,
-                collection=workspace.get_collection(category, name),
+                collection=workspace.get_collection(
+                    user=None, category=category, name=name
+                ),
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
         raise KeyError(f"{lookup!r} does not exist or is hidden")

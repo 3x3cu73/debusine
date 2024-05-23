@@ -19,6 +19,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.auth import User
 from debusine.db.models.workspaces import WorkspaceChain
 from debusine.test import TestHelpersMixin
 
@@ -164,6 +165,16 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         ):
             a.set_inheritance([b, b, c])
 
+    @staticmethod
+    def _get_collection(
+        workspace: Workspace,
+        name: str,
+        category: str = "debian:suite",
+        user: User | None = None,
+    ) -> Collection:
+        """Shortcut to lookup a collection from a workspace."""
+        return workspace.get_collection(name=name, category=category, user=user)
+
     def test_collection_lookup(self) -> None:
         """Test collection lookup."""
         a, b, c = self.a, self.b, self.c
@@ -173,25 +184,25 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         )
 
         # Lookup locally
-        self.assertEqual(a.get_collection("debian:suite", "a"), a1)
+        self.assertEqual(self._get_collection(a, "a"), a1)
         with self.assertRaises(Collection.DoesNotExist):
-            b.get_collection("debian:suite", "a")
+            self._get_collection(b, "a")
         with self.assertRaises(Collection.DoesNotExist):
-            c.get_collection("debian:suite", "a")
+            self._get_collection(c, "a")
 
         # Lookup through a simple chain
         b.set_inheritance([a])
-        self.assertEqual(b.get_collection("debian:suite", "a"), a1)
+        self.assertEqual(self._get_collection(b, "a"), a1)
 
         # Walk the inheritance chain until the end
         b.set_inheritance([c, a])
-        self.assertEqual(b.get_collection("debian:suite", "a"), a1)
+        self.assertEqual(self._get_collection(b, "a"), a1)
         with self.assertRaises(Collection.DoesNotExist):
-            c.get_collection("debian:suite", "a")
+            self._get_collection(c, "a")
 
         # Create a chain loop, lookup does not break
         c.set_inheritance([b])
-        self.assertEqual(b.get_collection("debian:suite", "a"), a1)
+        self.assertEqual(self._get_collection(b, "a"), a1)
 
     def test_collection_lookup_graph(self) -> None:
         """Test collection lookup graph."""
@@ -206,13 +217,13 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
         # Lookup happens in order
         a.set_inheritance([b, c])
-        self.assertEqual(a.get_collection("debian:suite", "a"), cb)
+        self.assertEqual(self._get_collection(a, "a"), cb)
         a.set_inheritance([c, b])
-        self.assertEqual(a.get_collection("debian:suite", "a"), cc)
+        self.assertEqual(self._get_collection(a, "a"), cc)
 
         # Lookup happens depth-first
         a.set_inheritance([d, c])
         b.set_inheritance([])
         c.set_inheritance([])
         d.set_inheritance([b])
-        self.assertEqual(a.get_collection("debian:suite", "a"), cb)
+        self.assertEqual(self._get_collection(a, "a"), cb)

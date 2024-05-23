@@ -11,7 +11,7 @@
 
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 from django.db import models
 from django.db.models import UniqueConstraint
@@ -21,7 +21,7 @@ from debusine.db.models.files import File, FileStore
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.db.models import Collection
+    from debusine.db.models import Collection, User
 else:
     TypedModelMeta = object
 
@@ -99,7 +99,12 @@ class Workspace(models.Model):
             )
 
     def get_collection(
-        self, category: str, name: str, visited: set[int] | None = None
+        self,
+        *,
+        user: Optional["User"],
+        category: str,
+        name: str,
+        visited: set[int] | None = None,
     ) -> "Collection":
         """
         Lookup a collection by category and name.
@@ -138,7 +143,9 @@ class Workspace(models.Model):
             if workspace.pk in visited:
                 continue
             try:
-                return workspace.get_collection(category, name, visited)
+                return workspace.get_collection(
+                    user=user, category=category, name=name, visited=visited
+                )
             except Collection.DoesNotExist:
                 pass
 
