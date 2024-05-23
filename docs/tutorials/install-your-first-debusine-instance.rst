@@ -130,7 +130,7 @@ Then you install a bunch of packages:
 
    root@debusine:~# apt install debusine-server debusine-worker \
     postgresql redis nginx \
-    sbuild autopkgtest lintian piuparts mmdebstrap qemu-system
+    sbuild uidmap autopkgtest lintian piuparts mmdebstrap qemu-system
    […]
    0 upgraded, 673 newly installed, 0 to remove and 0 not upgraded.
    Need to get 470 MB of archives.
