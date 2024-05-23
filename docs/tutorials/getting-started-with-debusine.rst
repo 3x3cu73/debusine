@@ -91,7 +91,7 @@ Otherwise, start by creating a :ref:`debian:environments
 
 .. code-block:: console
 
-    $ sudo -u debusine-server debusine-admin create-collection \
+    $ sudo -u debusine-server debusine-admin create_collection \
         debian debian:environments </dev/null
 
 You'll also need to have the necessary permissions to create workflow
@@ -101,12 +101,14 @@ for now you'll need to insert this into the database by hand:
 .. code-block:: console
 
     $ sudo -u debusine-server debusine-admin shell
-    >>> from django.contrib.auth.models import Permission, User
-    >>> user = User.objects.get(username="YOUR-USER-NAME")
-    >>> permission = Permission.objects.get_by_natural_key(
-    ...     "add_workflowtemplate", "db", "workflowtemplate"
-    ... )
-    >>> user.user_permissions.add(permission)
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Permission
+    User = get_user_model()
+    user = User.objects.get(username="YOUR-USER-NAME")
+    permission = Permission.objects.get_by_natural_key(
+        "add_workflowtemplate", "db", "workflowtemplate"
+    )
+    user.user_permissions.add(permission)
 
 Then create an :ref:`update_environments <workflow-update-environments>`
 workflow template and start it running:
