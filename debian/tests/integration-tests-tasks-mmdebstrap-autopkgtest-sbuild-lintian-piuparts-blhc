@@ -2,6 +2,15 @@
 
 set -e
 
+arch="$(dpkg --print-architecture)"
+case $arch in
+	amd64|arm64|armel|armhf|i386|mips64el|mipsel|ppc64el|s390x)
+		;;
+	*)
+		echo "skipping: $arch not in bookworm" >&2
+		exit 77
+esac
+
 if ! grep -qs ^debusine-worker: /etc/subuid; then
 	# unshare needs /etc/subuid and /etc/subgid, and this is only set up
 	# on our debusine-worker for >= bookworm (see
