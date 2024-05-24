@@ -1073,6 +1073,31 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             WorkRequestWorkflowData(display_name="Test1", step="test1"),
         )
 
+    def test_supersedes(self) -> None:
+        """Test behaviour of the supersedes field."""
+        wr = self.create_work_request(task_name="noop")
+        self.assertIsNone(wr.supersedes)
+        self.assertFalse(hasattr(wr, "superseded"))
+
+        wr1 = self.create_work_request(task_name="noop")
+        wr1.supersedes = wr
+        wr1.save()
+
+        wr.refresh_from_db()
+        wr1.refresh_from_db()
+
+        self.assertIsNone(wr.supersedes)
+        self.assertEqual(wr1.supersedes, wr)
+        self.assertEqual(wr.superseded, wr1)
+        self.assertFalse(hasattr(wr1, "superseded"))
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.filter(superseded__isnull=False), [wr]
+        )
+        self.assertQuerysetEqual(
+            WorkRequest.objects.filter(supersedes__isnull=False), [wr1]
+        )
+
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""
         wr = self.create_work_request()

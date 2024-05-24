@@ -456,6 +456,13 @@ class WorkRequest(models.Model):
         "Collection", null=True, blank=True, on_delete=models.PROTECT
     )
     expiration_delay = models.DurationField(blank=True, null=True)
+    supersedes = models.OneToOneField(
+        "WorkRequest",
+        on_delete=models.SET_NULL,
+        related_name="superseded",
+        null=True,
+        blank=True,
+    )
 
     class Meta(TypedModelMeta):
         indexes = [

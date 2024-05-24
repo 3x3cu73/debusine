@@ -366,6 +366,8 @@ Work Requests have the following important properties:
   this workflow
 * expiration_delay: retention time (in days) for this work request in the
   database
+* supersedes: optional work request that has been superseded by this one: this
+  is used to track previous attempts when retrying tasks.
 
 Blocked work requests using the ``deps`` unblock strategy may have
 dependencies on other work requests. Those are only used to control the
