@@ -28,7 +28,6 @@ import yaml
 
 from debusine.artifacts import PackageBuildLog
 from debusine.db.models import Artifact, Token, User, Workspace
-from debusine.db.tests.test_models import FileHelpersMixin
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
@@ -423,7 +422,7 @@ class WorkRequestFormTests(TestCase):
         )
 
 
-class ArtifactFormTests(FileHelpersMixin, TestCase):
+class ArtifactFormTests(TestHelpersMixin, TestCase):
     """Tests for ArtifactForm."""
 
     user: ClassVar[User]

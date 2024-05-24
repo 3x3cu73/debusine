@@ -61,10 +61,12 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
     def base_collection(self) -> Collection:
         """Return the base collection."""
         assert self.workspace is not None
+        assert self.work_request is not None
 
         base_collection = lookup_single(
             self.data.base_collection,
             self.workspace,
+            user=self.work_request.created_by,
             default_category=(
                 self.BASE_COLLECTION_CATEGORIES[0]
                 if len(self.BASE_COLLECTION_CATEGORIES) == 1
@@ -83,10 +85,12 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
     def derived_collection(self) -> Collection:
         """Return the derived collection."""
         assert self.workspace is not None
+        assert self.work_request is not None
 
         derived_collection = lookup_single(
             self.data.derived_collection,
             self.workspace,
+            user=self.work_request.created_by,
             default_category=(
                 self.DERIVED_COLLECTION_CATEGORIES[0]
                 if len(self.DERIVED_COLLECTION_CATEGORIES) == 1

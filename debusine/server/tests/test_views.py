@@ -1099,7 +1099,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         Path(settings.DEBUSINE_STORE_DIRECTORY).mkdir()
 
     @staticmethod
-    def create_file(hash_digest: bytes, size: int) -> File:
+    def create_file_object(hash_digest: bytes, size: int) -> File:
         """Create new file with hash_digest and size."""
         fileobj = File()
         fileobj.hash_digest = hash_digest
@@ -1157,7 +1157,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
             "124aad69ea757a011be1f1a13502409f",
             "size": 3827,
         }
-        self.create_file(
+        self.create_file_object(
             binascii.unhexlify(file_already_uploaded["hash_digest"]),
             file_already_uploaded["size"],
         )
@@ -2796,11 +2796,14 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up common objects."""
+        self.workspace = self.create_workspace(name="public", public=True)
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", self.create_token_enabled()
         )
         self.work_request = self.create_work_request(
-            worker=self.worker, task_name="noop"
+            worker=self.worker,
+            task_name="noop",
+            workspace=self.workspace,
         )
 
     def test_unauthenticated(self):
@@ -2894,7 +2897,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
 
     def test_success_string(self):
         """A string lookup succeeds and returns an artifact ID."""
-        artifact = self.create_artifact()[0]
+        artifact = self.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(
             f"{artifact.id}@artifacts", CollectionItem.Types.ARTIFACT
@@ -2913,7 +2916,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
 
     def test_success_integer(self):
         """An integer lookup succeeds and returns an artifact ID."""
-        artifact = self.create_artifact()[0]
+        artifact = self.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(artifact.id, CollectionItem.Types.ARTIFACT)
 
@@ -2974,7 +2977,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
 
     def test_wrong_type(self):
         """The item must be of the correct type."""
-        artifact = self.create_artifact()[0]
+        artifact = self.create_artifact(workspace=self.workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
         response = self.post_lookup(lookup, CollectionItem.Types.COLLECTION)
@@ -2988,7 +2991,9 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
 
     def test_default_category(self):
         """The client can request a default category."""
-        collection = self.create_collection("collection", "test")
+        collection = self.create_collection(
+            "collection", "test", workspace=self.workspace
+        )
 
         response = self.post_lookup(
             "collection", CollectionItem.Types.COLLECTION
@@ -3027,11 +3032,12 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Set up common objects."""
+        self.workspace = self.create_workspace(name="public", public=True)
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", self.create_token_enabled()
         )
         self.work_request = self.create_work_request(
-            worker=self.worker, task_name="noop"
+            worker=self.worker, task_name="noop", workspace=self.workspace
         )
 
     def test_unauthenticated(self):
@@ -3125,7 +3131,9 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
 
     def test_success(self):
         """The lookup succeeds and returns an artifact ID."""
-        collection = self.create_collection("collection", "test")
+        collection = self.create_collection(
+            "collection", "test", workspace=self.workspace
+        )
         artifacts = [self.create_artifact(category="test")[0] for _ in range(2)]
         collection_items = [
             CollectionItem.objects.create(
@@ -3162,7 +3170,9 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
 
     def test_normalized(self):
         """The view accepts fully-normalized lookups."""
-        collection = self.create_collection("collection", "test")
+        collection = self.create_collection(
+            "collection", "test", workspace=self.workspace
+        )
         artifacts = [self.create_artifact(category="test")[0] for _ in range(2)]
         collection_items = [
             CollectionItem.objects.create(
@@ -3265,7 +3275,7 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
 
     def test_wrong_type(self):
         """The lookup must be of the correct type."""
-        self.create_collection("collection", "test")
+        self.create_collection("collection", "test", workspace=self.workspace)
 
         response = self.post_lookup(
             {"collection": "collection@test", "child_type": "bare"},
@@ -3283,7 +3293,9 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
 
     def test_default_category(self):
         """The client can request a default category."""
-        collection = self.create_collection("collection", "test")
+        collection = self.create_collection(
+            "collection", "test", workspace=self.workspace
+        )
         artifact = self.create_artifact(category="test")[0]
         collection_item = CollectionItem.objects.create(
             parent_collection=collection,

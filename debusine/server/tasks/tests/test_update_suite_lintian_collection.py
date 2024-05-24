@@ -44,6 +44,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             username="John", email="john@example.org"
         )
         self.workspace = default_workspace()
+        self.work_request = self.create_work_request(
+            workspace=self.workspace, created_by=self.user
+        )
         self.base_collection = Collection.objects.create(
             name="bookworm", category="debian:suite", workspace=self.workspace
         )
@@ -66,7 +69,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 "derived_collection": "bookworm@debian:suite-lintian",
             }
         )
-        self.task.workspace = self.workspace
+        self.task.set_work_request(self.work_request)
 
     def test_base_collection_uses_default_category(self) -> None:
         """`base_collection` uses a reasonable default category."""

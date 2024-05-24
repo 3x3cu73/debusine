@@ -46,6 +46,7 @@ class TaskDatabase(TaskDatabaseInterface):
         return lookup_single(
             lookup=lookup,
             workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
             default_category=default_category,
             workflow_root=self.work_request.get_workflow_root(),
             expect_type=CollectionItem.Types.ARTIFACT,
@@ -60,6 +61,7 @@ class TaskDatabase(TaskDatabaseInterface):
             for result in lookup_multiple(
                 lookup=lookup,
                 workspace=self.work_request.workspace,
+                user=self.work_request.created_by,
                 default_category=default_category,
                 workflow_root=self.work_request.get_workflow_root(),
                 expect_type=CollectionItem.Types.ARTIFACT,

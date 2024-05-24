@@ -86,8 +86,8 @@ class Collection(models.Model):
     class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
-                fields=["name", "category"],
-                name="%(app_label)s_%(class)s_unique_name_category",
+                fields=["name", "category", "workspace"],
+                name="%(app_label)s_%(class)s_unique_name_category_workspace",
             ),
             CheckConstraint(
                 check=~Q(name=""), name="%(app_label)s_%(class)s_name_not_empty"
