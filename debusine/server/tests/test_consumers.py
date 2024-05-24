@@ -342,6 +342,30 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         # a work-request cannot transition from PENDING to COMPLETED.
         self.assertEqual(work_request.status, work_request.Statuses.RUNNING)
 
+    async def test_disconnect_refreshes_worker_from_db(self) -> None:
+        """
+        Worker disconnect refreshes worker from DB.
+
+        Otherwise asynchronous changes to the worker (such as editing static
+        metadata) may be overwritten.
+        """
+        communicator, worker = await self.connect_to_new_worker()
+
+        def update_static_metadata(worker: Worker) -> None:
+            worker.static_metadata = {"system:architectures": ["amd64", "i386"]}
+            worker.save()
+
+        await database_sync_to_async(update_static_metadata)(worker)
+
+        await communicator.disconnect()
+
+        await database_sync_to_async(worker.refresh_from_db)()
+
+        self.assertEqual(
+            worker.static_metadata, {"system:architectures": ["amd64", "i386"]}
+        )
+        self.assertFalse(worker.connected())
+
     async def test_request_dynamic_metadata_after_connect(self):
         """Debusine sends request_dynamic_metadata_updated after connect."""
         worker = await self.acreate_worker()
