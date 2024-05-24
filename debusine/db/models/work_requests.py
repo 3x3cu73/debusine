@@ -844,30 +844,39 @@ class WorkRequest(models.Model):
 
     def maybe_finish_workflow(self) -> bool:
         """Update workflow status if its children are no longer in progress."""
+        # Only relevant for running workflows where all work requests have been
+        # either completed or aborted
         if (
-            self.task_type == TaskTypes.WORKFLOW
-            and self.status == WorkRequest.Statuses.RUNNING
-            and not self.has_children_in_progress
+            self.task_type != TaskTypes.WORKFLOW
+            or self.status != WorkRequest.Statuses.RUNNING
+            or self.has_children_in_progress
         ):
-            if not self.children.exclude(
-                status=WorkRequest.Statuses.COMPLETED
-            ).exists():
-                # All child requests completed normally.
-                if not self.children.exclude(
-                    Q(result=WorkRequest.Results.SUCCESS)
-                    | Q(workflow_data_json__contains={"allow_failure": True})
-                ).exists():
-                    # All child requests completed with SUCCESS.
-                    self.mark_completed(WorkRequest.Results.SUCCESS)
-                else:
-                    # Some child requests completed with FAILURE or ERROR.
-                    self.mark_completed(WorkRequest.Results.FAILURE)
-            else:
-                # Some child requests were aborted.
-                self.mark_aborted()
-            return True
-        else:
             return False
+
+        # If there are aborted child requests, abort the workflow
+        if (
+            self.children.filter(superseded__isnull=True)
+            .exclude(status=WorkRequest.Statuses.COMPLETED)
+            .exists()
+        ):
+            self.mark_aborted()
+            return True
+
+        # If there are failed/errored child requests, fail the workflow
+        if (
+            self.children.filter(superseded__isnull=True)
+            .exclude(
+                Q(result=WorkRequest.Results.SUCCESS)
+                | Q(workflow_data_json__contains={"allow_failure": True})
+            )
+            .exists()
+        ):
+            self.mark_completed(WorkRequest.Results.FAILURE)
+            return True
+
+        # All child requests succeeded
+        self.mark_completed(WorkRequest.Results.SUCCESS)
+        return True
 
     def can_be_unblocked(self) -> bool:
         """Return True if and only if this work request can be unblocked."""

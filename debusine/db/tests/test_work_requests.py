@@ -1472,6 +1472,43 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(workflow.status, WorkRequest.Statuses.ABORTED)
         self.assertLess(workflow.completed_at, timezone.now())
 
+    def test_maybe_finish_workflow_superseded_aborted(self):
+        """Some aborted children were superseded: ignores them."""
+        template = self.create_workflow_template("test", "noop")
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.get_test_user()
+        )
+        children = [workflow.create_child("noop") for _ in range(2)]
+        workflow.started_at = timezone.now()
+        workflow.status = WorkRequest.Statuses.RUNNING
+        workflow.save()
+
+        children[0].completed_at = timezone.now()
+        children[0].status = WorkRequest.Statuses.ABORTED
+        children[0].save()
+        children[1].completed_at = timezone.now()
+        children[1].status = WorkRequest.Statuses.COMPLETED
+        children[1].result = WorkRequest.Results.SUCCESS
+        children[1].save()
+
+        self.assertTrue(workflow.maybe_finish_workflow())
+        self.assertEqual(workflow.status, WorkRequest.Statuses.ABORTED)
+        self.assertLess(workflow.completed_at, timezone.now())
+        prev_completed_at = workflow.completed_at
+
+        new_wr = workflow.create_child("noop")
+        new_wr.supersedes = children[0]
+        new_wr.status = WorkRequest.Statuses.COMPLETED
+        new_wr.result = WorkRequest.Results.SUCCESS
+        new_wr.save()
+        workflow.status = WorkRequest.Statuses.RUNNING
+        workflow.save()
+
+        self.assertTrue(workflow.maybe_finish_workflow())
+        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertLess(workflow.completed_at, timezone.now())
+        self.assertGreater(workflow.completed_at, prev_completed_at)
+
     async def test_assign_worker(self):
         """Assign Worker to WorkRequest."""
 
