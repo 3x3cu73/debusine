@@ -17,7 +17,7 @@ from debian import debfile
 
 from debusine import utils
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import DebianLintianSummary
+from debusine.artifacts.models import CollectionCategory, DebianLintianSummary
 from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -99,7 +99,8 @@ class Lintian(
                 None
                 if environment is None
                 else task_database.lookup_single_artifact(
-                    environment, default_category="debian:environments"
+                    environment,
+                    default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),
             input_source_artifact_id=(

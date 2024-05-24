@@ -17,7 +17,11 @@ from unittest import TestCase
 from unittest.mock import MagicMock, call, create_autospec, patch
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
-from debusine.artifacts.models import DebianAutopkgtest, DebianAutopkgtestResult
+from debusine.artifacts.models import (
+    CollectionCategory,
+    DebianAutopkgtest,
+    DebianAutopkgtestResult,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import TaskConfigError
@@ -478,7 +482,7 @@ class AutopkgtestTests(
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
-                    "debian:environments",
+                    CollectionCategory.ENVIRONMENTS,
                 ): 1,
                 # input.source_artifact
                 (5, None): 5,
@@ -511,7 +515,7 @@ class AutopkgtestTests(
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
-                    "debian:environments",
+                    CollectionCategory.ENVIRONMENTS,
                 ): 1,
                 # input.source_artifact
                 (5, None): 5,

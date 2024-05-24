@@ -22,6 +22,7 @@ from debusine.artifacts import (
     PackageBuildLog,
     Upload,
 )
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
@@ -69,7 +70,7 @@ class SbuildTaskTests(
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
-                    "debian:environments",
+                    CollectionCategory.ENVIRONMENTS,
                 ): 1,
                 # input.source_artifact
                 (5, None): 5,

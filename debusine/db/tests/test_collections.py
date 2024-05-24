@@ -16,7 +16,7 @@ from django.db.utils import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -39,7 +39,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
     def test_str(self):
         """Stringification should return Id, Name and Category."""
         name = "Environments"
-        category = "debian:environments"
+        category = CollectionCategory.ENVIRONMENTS
         collection = Collection.objects.create(
             name=name, category=category, workspace=self.workspace
         )
@@ -51,7 +51,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
     def test_constraint_name_category_workspace(self):
         """Raise integrity error: name, category, workspace must be unique."""
         name = "Environments"
-        category = "debian:environments"
+        category = CollectionCategory.ENVIRONMENTS
 
         Collection.objects.create(
             name=name, category=category, workspace=self.workspace
@@ -76,7 +76,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
         ):
             Collection.objects.create(
                 name="",
-                category="debian:environments",
+                category=CollectionCategory.ENVIRONMENTS,
                 workspace=self.workspace,
             )
 
@@ -93,7 +93,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
         """By default, a new Collection stops its artifacts expiring."""
         collection = Collection.objects.create(
             name="Environments",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
         )
         self.assertEqual(
@@ -103,7 +103,9 @@ class CollectionTests(TestHelpersMixin, TestCase):
     def test_manager(self):
         """Test getting specialized manager."""
         collection = Collection.objects.create(
-            name="Testing", category="debian:suite", workspace=self.workspace
+            name="Testing",
+            category=CollectionCategory.SUITE,
+            workspace=self.workspace,
         )
         self.assertEqual(type(collection.manager), DebianSuiteManager)
 
@@ -213,7 +215,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.workspace = self.create_workspace(name="System")
         self.collection = Collection.objects.create(
             name="Name",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
         )
         self.user = get_user_model().objects.create_user(
@@ -482,7 +484,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         self.workspace = self.create_workspace(name="System")
         self.collection = Collection.objects.create(
             name="Name",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
         )
         self.user = get_user_model().objects.create_user(
@@ -738,7 +740,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
     def test_debian_environments_no_more_than_one_codename_architecture(self):
         """Cannot create more than one duplicated active debian:environments."""
-        category = "debian:environments"
+        category = CollectionCategory.ENVIRONMENTS
         data = {"codename": "bookworm", "architecture": "amd64"}
 
         artifact_1, _ = self.create_artifact(category=category)
@@ -796,7 +798,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             category=category,
             parent_collection=Collection.objects.create(
                 name="Testing",
-                category="debian:environments",
+                category=CollectionCategory.ENVIRONMENTS,
                 workspace=self.workspace,
             ),
             child_type=CollectionItem.Types.ARTIFACT,

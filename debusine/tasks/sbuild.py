@@ -27,7 +27,7 @@ from debusine.artifacts import (
     PackageBuildLog,
     Upload,
 )
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import (
     BaseTaskWithExecutor,
@@ -73,7 +73,8 @@ class Sbuild(
                 None
                 if environment is None
                 else task_database.lookup_single_artifact(
-                    environment, default_category="debian:environments"
+                    environment,
+                    default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),
             input_source_artifact_id=task_database.lookup_single_artifact(

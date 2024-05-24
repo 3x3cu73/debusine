@@ -15,7 +15,7 @@ from typing import cast
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -49,7 +49,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             workspace=self.workspace, created_by=self.user
         )
         self.base_collection = Collection.objects.create(
-            name="bookworm", category="debian:suite", workspace=self.workspace
+            name="bookworm",
+            category=CollectionCategory.SUITE,
+            workspace=self.workspace,
         )
         self.base_collection.data["may_reuse_versions"] = True
         self.base_collection.save()
@@ -58,7 +60,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         )
         self.derived_collection = Collection.objects.create(
             name="bookworm",
-            category="debian:suite-lintian",
+            category=CollectionCategory.SUITE_LINTIAN,
             workspace=self.workspace,
         )
         self.derived_manager = cast(
@@ -66,8 +68,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         )
         self.task = UpdateSuiteLintianCollection(
             {
-                "base_collection": "bookworm@debian:suite",
-                "derived_collection": "bookworm@debian:suite-lintian",
+                "base_collection": f"bookworm@{CollectionCategory.SUITE}",
+                "derived_collection": (
+                    f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                ),
             }
         )
         self.task.set_work_request(self.work_request)
@@ -95,7 +99,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         assert collection_items[2].artifact is not None
         self.base_manager.remove_artifact(collection_items[2].artifact)
         other_collection = Collection.objects.create(
-            name="trixie", category="debian:suite", workspace=self.workspace
+            name="trixie",
+            category=CollectionCategory.SUITE,
+            workspace=self.workspace,
         )
         self.create_source_package_item(
             cast(DebianSuiteManager, other_collection.manager), "hello", "1.0"
@@ -123,7 +129,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.derived_manager.remove_artifact(lintian_items[2].artifact)
         other_collection = Collection.objects.create(
             name="trixie",
-            category="debian:suite-lintian",
+            category=CollectionCategory.SUITE_LINTIAN,
             workspace=self.workspace,
         )
         self.create_lintian_item(
@@ -270,7 +276,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                         "artifact_filters": {
                             "category": ArtifactCategory.LINTIAN
                         },
-                        "collection": "bookworm@debian:suite-lintian",
+                        "collection": (
+                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                        ),
                     }
                 ]
             },
@@ -323,7 +331,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                         "artifact_filters": {
                             "category": ArtifactCategory.LINTIAN
                         },
-                        "collection": "bookworm@debian:suite-lintian",
+                        "collection": (
+                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                        ),
                     }
                 ]
             },
@@ -370,7 +380,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                         "artifact_filters": {
                             "category": ArtifactCategory.LINTIAN
                         },
-                        "collection": "bookworm@debian:suite-lintian",
+                        "collection": (
+                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                        ),
                     }
                 ]
             },
@@ -478,7 +490,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                         "artifact_filters": {
                             "category": ArtifactCategory.LINTIAN
                         },
-                        "collection": "bookworm@debian:suite-lintian",
+                        "collection": (
+                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                        ),
                     }
                 ]
             },
@@ -566,7 +580,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                             "artifact_filters": {
                                 "category": ArtifactCategory.LINTIAN
                             },
-                            "collection": "bookworm@debian:suite-lintian",
+                            "collection": (
+                                f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                            ),
                         }
                     ]
                 },
@@ -584,10 +600,12 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         """The task fails if the base collection has the wrong category."""
         Collection.objects.create(
             name="bookworm",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
         )
-        self.task.data.base_collection = "bookworm@debian:environments"
+        self.task.data.base_collection = (
+            f"bookworm@{CollectionCategory.ENVIRONMENTS}"
+        )
         work_request = self.create_work_request()
         self.task.set_work_request(work_request)
 
@@ -602,10 +620,12 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         """The task fails if the derived collection has the wrong category."""
         Collection.objects.create(
             name="bookworm",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
         )
-        self.task.data.derived_collection = "bookworm@debian:environments"
+        self.task.data.derived_collection = (
+            f"bookworm@{CollectionCategory.ENVIRONMENTS}"
+        )
         work_request = self.create_work_request()
         self.task.set_work_request(work_request)
 

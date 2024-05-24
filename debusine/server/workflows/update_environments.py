@@ -13,7 +13,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Literal, assert_never
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
     UpdateEnvironmentsWorkflowData,
@@ -177,7 +177,7 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
         wr.event_reactions = EventReactions(
             on_success=[
                 ActionUpdateCollectionWithArtifacts(
-                    collection=f"{vendor}@debian:environments",
+                    collection=f"{vendor}@{CollectionCategory.ENVIRONMENTS}",
                     variables=variables.to_dict(),
                     artifact_filters={"category": category},
                 )

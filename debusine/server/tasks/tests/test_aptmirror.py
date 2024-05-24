@@ -25,7 +25,7 @@ from debian.deb822 import Packages, Sources
 
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.debian_suite import (
@@ -48,7 +48,9 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
 
     def create_suite_collection(self, name: str) -> Collection:
         """Create a `debian:suite` collection."""
-        return self.create_collection(name=name, category="debian:suite")
+        return self.create_collection(
+            name=name, category=CollectionCategory.SUITE
+        )
 
     def create_apt_mirror_task(
         self,
@@ -337,7 +339,9 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
 
     def test_collection_wrong_category(self) -> None:
         """`collection` raises exception: wrong category."""
-        self.create_collection(name="bookworm", category="debian:environments")
+        self.create_collection(
+            name="bookworm", category=CollectionCategory.ENVIRONMENTS
+        )
         task = self.create_apt_mirror_task("bookworm")
         with self.assertRaisesRegex(
             TaskConfigError,

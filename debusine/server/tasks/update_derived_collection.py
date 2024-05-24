@@ -23,6 +23,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks import BaseInternalTask
@@ -54,8 +55,8 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
 
     TASK_VERSION = 1
 
-    BASE_COLLECTION_CATEGORIES: tuple[str]
-    DERIVED_COLLECTION_CATEGORIES: tuple[str]
+    BASE_COLLECTION_CATEGORIES: tuple[CollectionCategory]
+    DERIVED_COLLECTION_CATEGORIES: tuple[CollectionCategory]
 
     @cached_property
     def base_collection(self) -> Collection:
@@ -77,7 +78,8 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
         if base_collection.category not in self.BASE_COLLECTION_CATEGORIES:
             raise ValueError(
                 f"Base collection has category '{base_collection.category}'; "
-                f"expected one of {list(self.BASE_COLLECTION_CATEGORIES)}"
+                f"expected one of "
+                f"{[str(c) for c in self.BASE_COLLECTION_CATEGORIES]}"
             )
         return base_collection
 
@@ -105,7 +107,7 @@ class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
             raise ValueError(
                 f"Derived collection has category "
                 f"'{derived_collection.category}'; expected one of "
-                f"{list(self.DERIVED_COLLECTION_CATEGORIES)}"
+                f"{[str(c) for c in self.DERIVED_COLLECTION_CATEGORIES]}"
             )
         return derived_collection
 

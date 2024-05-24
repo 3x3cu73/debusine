@@ -14,7 +14,7 @@ from typing import assert_never
 from debian.debian_support import DpkgArchTable
 
 from debusine.artifacts import SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
@@ -130,7 +130,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 lookup,
                 self.workspace,
                 user=self.work_request.created_by,
-                default_category="debian:environments",
+                default_category=CollectionCategory.ENVIRONMENTS,
                 expect_type=CollectionItem.Types.ARTIFACT,
             ).artifact
         except KeyError:

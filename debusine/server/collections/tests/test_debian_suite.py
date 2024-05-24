@@ -16,7 +16,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -62,7 +62,9 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
         self.workspace = default_workspace()
 
         self.collection = Collection.objects.create(
-            name="Debian", category="debian:suite", workspace=self.workspace
+            name="Debian",
+            category=CollectionCategory.SUITE,
+            workspace=self.workspace,
         )
 
         self.manager = DebianSuiteManager(collection=self.collection)

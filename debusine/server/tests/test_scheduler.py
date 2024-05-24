@@ -20,7 +20,7 @@ from channels.db import database_sync_to_async
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     Token,
@@ -129,7 +129,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
             task_name="noop", workspace=workspace
         )
         collection = self.create_collection(
-            "debian", "debian:environments", workspace=workspace
+            "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
         )
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -147,7 +147,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             task_db.lookup_single_artifact(
                 "debian/match:codename=bookworm",
-                default_category="debian:environments",
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             artifact.id,
         )
@@ -165,7 +165,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
             task_name="noop", workspace=workspace
         )
         collection = self.create_collection(
-            "debian", "debian:environments", workspace=workspace
+            "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
         )
         artifacts: list[Artifact] = []
         for codename in "bookworm", "trixie":
@@ -188,7 +188,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
                 LookupMultiple.parse_obj({"collection": "debian"}),
-                default_category="debian:environments",
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             [artifact.id for artifact in artifacts],
         )
@@ -658,7 +658,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
             f"WorkRequest {work_request.id} failed to pre-process task data, "
             f"aborting it. "
             f"Task data: {work_request.task_data} "
-            f"Error: ('bad-lookup', 'debian:environments')",
+            f"Error: ('bad-lookup', {CollectionCategory.ENVIRONMENTS!r})",
             "\n".join(log.output),
         )
         self.assertIsNone(result)

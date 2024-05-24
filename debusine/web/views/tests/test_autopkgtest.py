@@ -15,7 +15,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, WorkRequest
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
@@ -40,7 +40,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         environment_lookup: int | str
         if "vendor" in environment_artifact.data:
             environments_collection = self.create_collection(
-                environment_artifact.data["vendor"], "debian:environments"
+                environment_artifact.data["vendor"],
+                CollectionCategory.ENVIRONMENTS,
             )
             environments_collection.manager.add_artifact(
                 environment_artifact,

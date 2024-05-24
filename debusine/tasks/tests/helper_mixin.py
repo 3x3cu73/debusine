@@ -23,7 +23,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -70,7 +70,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
-        default_category: str | None = None,  # noqa: U100
+        default_category: CollectionCategory | None = None,  # noqa: U100
     ) -> int:
         """Pretend to look up a single artifact."""
         return self.single_lookups[(lookup, default_category)]
@@ -78,7 +78,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def lookup_multiple_artifacts(
         self,
         lookup: LookupMultiple,
-        default_category: str | None = None,  # noqa: U100
+        default_category: CollectionCategory | None = None,  # noqa: U100
     ) -> list[int]:
         """Pretend to look up multiple artifacts."""
         if not lookup.__root__:

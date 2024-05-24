@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -53,7 +53,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
 
         self.collection = Collection.objects.create(
             name="Debian",
-            category="debian:suite-lintian",
+            category=CollectionCategory.SUITE_LINTIAN,
             workspace=self.workspace,
         )
 
@@ -392,7 +392,9 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         """`do_add_artifact` stores derived-from information if given."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         suite_collection = Collection.objects.create(
-            name="test", category="debian:suite", workspace=self.workspace
+            name="test",
+            category=CollectionCategory.SUITE,
+            workspace=self.workspace,
         )
         suite_manager = DebianSuiteManager(collection=suite_collection)
         source_package_item = suite_manager.add_source_package(

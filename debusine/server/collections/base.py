@@ -51,7 +51,9 @@ class CollectionManagerInterface(ABC):
 
     # Valid categories of the collections added in the collection; if None,
     # any category is valid
-    VALID_COLLECTION_CATEGORIES: frozenset[str] | None = frozenset()
+    VALID_COLLECTION_CATEGORIES: frozenset[CollectionCategory] | None = (
+        frozenset()
+    )
 
     MANAGERS: dict[str, type["CollectionManagerInterface"]] = {}
 

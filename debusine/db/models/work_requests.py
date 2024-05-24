@@ -25,6 +25,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
@@ -185,7 +186,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         if parent is None:
             work_request.internal_collection = Collection.objects.create(
                 name=f"workflow-{work_request.id}",
-                category="debusine:workflow-internal",
+                category=CollectionCategory.WORKFLOW_INTERNAL,
                 workspace=work_request.workspace,
                 retains_artifacts=Collection.RetainsArtifacts.WORKFLOW,
                 workflow=work_request,

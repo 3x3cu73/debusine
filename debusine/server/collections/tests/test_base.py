@@ -224,7 +224,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
     def test_get_manager_for(self):
         """Test getting specialized manager."""
         collection = Collection.objects.create(
-            name="Testing", category="debian:suite", workspace=self.workspace
+            name="Testing",
+            category=CollectionCategory.SUITE,
+            workspace=self.workspace,
         )
         manager = CollectionManagerInterface.get_manager_for(collection)
         self.assertEqual(type(manager), DebianSuiteManager)

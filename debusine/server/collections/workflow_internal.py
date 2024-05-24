@@ -42,12 +42,13 @@ class WorkflowInternalManager(CollectionManagerInterface):
         user: User,
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,
-        replace: bool = False
+        replace: bool = False,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""
         if name is None:
             raise ItemAdditionError(
-                "Adding to debusine:workflow-internal requires an item name"
+                f"Adding to {CollectionCategory.WORKFLOW_INTERNAL} requires "
+                f"an item name"
             )
 
         if replace:

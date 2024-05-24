@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Collection,
     default_workspace,
@@ -40,7 +40,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
         self.collection = Collection.objects.create(
             name="Test",
-            category="debusine:workflow-internal",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=self.workspace,
         )
 
@@ -120,7 +120,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         """Test __eq__."""
         collection = Collection.objects.create(
             name="TestDebianSuite",
-            category="debian:suite",
+            category=CollectionCategory.SUITE,
             workspace=self.workspace,
         )
         manager_debian_suite = CollectionManagerInterface.get_manager_for(
@@ -133,7 +133,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
         collection = Collection.objects.create(
             name="TestDebianSuiteLintian",
-            category="debian:suite-lintian",
+            category=CollectionCategory.SUITE_LINTIAN,
             workspace=self.workspace,
         )
         manager_debian_suite_lintian = (

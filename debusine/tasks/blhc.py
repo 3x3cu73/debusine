@@ -14,6 +14,7 @@ from typing import Any
 
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
+from debusine.artifacts.models import CollectionCategory
 from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -67,7 +68,8 @@ class Blhc(
                 None
                 if environment is None
                 else task_database.lookup_single_artifact(
-                    environment, default_category="debian:environments"
+                    environment,
+                    default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),
             input_artifact_id=task_database.lookup_single_artifact(

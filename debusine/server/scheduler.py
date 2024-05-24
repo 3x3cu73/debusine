@@ -21,6 +21,7 @@ from django.db.models import Q
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import CollectionItem, WorkRequest, Worker
 from debusine.server.celery import run_internal_task
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
@@ -40,7 +41,9 @@ class TaskDatabase(TaskDatabaseInterface):
         self.work_request = work_request
 
     def lookup_single_artifact(
-        self, lookup: LookupSingle, default_category: str | None = None
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
     ) -> int:
         """Look up a single artifact using :ref:`lookup-single`."""
         return lookup_single(
@@ -53,7 +56,9 @@ class TaskDatabase(TaskDatabaseInterface):
         ).artifact.id
 
     def lookup_multiple_artifacts(
-        self, lookup: LookupMultiple, default_category: str | None = None
+        self,
+        lookup: LookupMultiple,
+        default_category: CollectionCategory | None = None,
     ) -> list[int]:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
         return [

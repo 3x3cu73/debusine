@@ -24,6 +24,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import LintianArtifact
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -648,7 +649,7 @@ class LintianTests(
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
-                    "debian:environments",
+                    CollectionCategory.ENVIRONMENTS,
                 ): 1,
                 # input.source_artifact
                 (5, None): 5,

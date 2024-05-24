@@ -22,6 +22,7 @@ except ImportError:
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
+    CollectionCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResult,
     DebianAutopkgtestResultStatus,
@@ -96,7 +97,7 @@ class Autopkgtest(
         assert environment is not None
         return AutopkgtestDynamicData(
             environment_id=task_database.lookup_single_artifact(
-                environment, default_category="debian:environments"
+                environment, default_category=CollectionCategory.ENVIRONMENTS
             ),
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact

@@ -18,6 +18,7 @@ interface that is implemented by server code.
 
 from abc import ABC, abstractmethod
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.tasks.models import LookupMultiple, LookupSingle
 
 
@@ -26,12 +27,16 @@ class TaskDatabaseInterface(ABC):
 
     @abstractmethod
     def lookup_single_artifact(
-        self, lookup: LookupSingle, default_category: str | None = None
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
     ) -> int:
         """Look up a single artifact using :ref:`lookup-single`."""
 
     @abstractmethod
     def lookup_multiple_artifacts(
-        self, lookup: LookupMultiple, default_category: str | None = None
+        self,
+        lookup: LookupMultiple,
+        default_category: CollectionCategory | None = None,
     ) -> list[int]:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
