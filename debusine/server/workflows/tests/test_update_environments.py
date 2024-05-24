@@ -13,6 +13,7 @@ from typing import Any
 
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.scheduler import schedule
@@ -112,7 +113,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         expected_bookworm_reactions = [
             {
                 "action": "update-collection-with-artifacts",
-                "artifact_filters": {"category": "debian:system-tarball"},
+                "artifact_filters": {
+                    "category": ArtifactCategory.SYSTEM_TARBALL
+                },
                 "collection": "debian@debian:environments",
                 "name_template": None,
                 "variables": {"codename": "bookworm"},
@@ -158,7 +161,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         expected_trixie_reactions = [
             {
                 "action": "update-collection-with-artifacts",
-                "artifact_filters": {"category": "debian:system-image"},
+                "artifact_filters": {"category": ArtifactCategory.SYSTEM_IMAGE},
                 "collection": "debian@debian:environments",
                 "name_template": None,
                 "variables": {
@@ -266,7 +269,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             name="debian", category="debian:environments"
         )
         tarball, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"architecture": "amd64"},
             work_request=child,
         )

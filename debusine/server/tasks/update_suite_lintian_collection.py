@@ -15,6 +15,7 @@ from typing import Any
 
 from django.db.models import QuerySet
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.tasks.models import UpdateSuiteLintianCollectionData
 from debusine.server.tasks.update_derived_collection import (
@@ -48,12 +49,12 @@ class UpdateSuiteLintianCollection(
             lambda: defaultdict(set)
         )
         for item in relevant_base_items:
-            if item.category == "debian:source-package":
+            if item.category == ArtifactCategory.SOURCE_PACKAGE:
                 source_name = item.data["package"]
                 source_version = item.data["version"]
                 architecture = "source"
             else:
-                assert item.category == "debian:binary-package"
+                assert item.category == ArtifactCategory.BINARY_PACKAGE
                 source_name = item.data["srcpkg_name"]
                 source_version = item.data["srcpkg_version"]
                 architecture = item.data["architecture"]
@@ -100,20 +101,26 @@ class UpdateSuiteLintianCollection(
         ).only("id", "category"):
             base_artifacts_by_category[artifact.category].add(artifact.id)
         source_artifact_ids = sorted(
-            base_artifacts_by_category.get("debian:source-package", set())
+            base_artifacts_by_category.get(
+                ArtifactCategory.SOURCE_PACKAGE, set()
+            )
         )
         binary_artifacts_ids = sorted(
-            base_artifacts_by_category.get("debian:binary-package", set())
+            base_artifacts_by_category.get(
+                ArtifactCategory.BINARY_PACKAGE, set()
+            )
         )
         if not source_artifact_ids and not binary_artifacts_ids:
             raise ValueError(
-                "Base items must include at least one debian:source-package "
-                "or debian:binary-package artifact"
+                f"Base items must include at least one "
+                f"{ArtifactCategory.SOURCE_PACKAGE} or "
+                f"{ArtifactCategory.BINARY_PACKAGE} artifact"
             )
         if len(source_artifact_ids) > 1:
             raise ValueError(
-                f"Base items must include at most one debian:source-package "
-                f"artifact: {source_artifact_ids}"
+                f"Base items must include at most one "
+                f"{ArtifactCategory.SOURCE_PACKAGE} artifact: "
+                f"{source_artifact_ids}"
             )
         task_data.setdefault("input", {})
         if source_artifact_ids:
@@ -133,7 +140,9 @@ class UpdateSuiteLintianCollection(
                     "on_success": [
                         {
                             "action": "update-collection-with-artifacts",
-                            "artifact_filters": {"category": "debian:lintian"},
+                            "artifact_filters": {
+                                "category": ArtifactCategory.LINTIAN
+                            },
                             "collection": self.data.derived_collection,
                         }
                     ]

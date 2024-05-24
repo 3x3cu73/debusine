@@ -20,6 +20,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.state import StateApps
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     FileStore,
@@ -95,19 +96,19 @@ class MigrationTests(TestHelpersMixin, TestCase):
         # practice, but are here to ensure full coverage of the data
         # migration code.
         old_artifacts = [
-            ("debusine:work-request-debug-logs", {}),
-            ("debian:package-build-log", {"source": "hello"}),
-            ("debian:upload", {"type": "dpkg"}),
+            (ArtifactCategory.WORK_REQUEST_DEBUG_LOGS, {}),
+            (ArtifactCategory.PACKAGE_BUILD_LOG, {"source": "hello"}),
+            (ArtifactCategory.UPLOAD, {"type": "dpkg"}),
             (
-                "debian:upload",
+                ArtifactCategory.UPLOAD,
                 {"type": "dpkg", "changes-fields": {"Source": "hello"}},
             ),
             (
-                "debian:upload",
+                ArtifactCategory.UPLOAD,
                 {"type": "dpkg", "changes-fields": {"Source": "coreutils"}},
             ),
             (
-                "debian:source-package",
+                ArtifactCategory.SOURCE_PACKAGE,
                 {
                     "name": "hello",
                     "version": "1",
@@ -115,9 +116,9 @@ class MigrationTests(TestHelpersMixin, TestCase):
                     "dsc-fields": {"Source": "hello"},
                 },
             ),
-            ("debian:binary-package", {"srcpkg-name": "hello"}),
+            (ArtifactCategory.BINARY_PACKAGE, {"srcpkg-name": "hello"}),
             (
-                "debian:binary-package",
+                ArtifactCategory.BINARY_PACKAGE,
                 {
                     "srcpkg-name": "hello",
                     "srcpkg-version": "1",
@@ -126,7 +127,7 @@ class MigrationTests(TestHelpersMixin, TestCase):
                 },
             ),
             (
-                "debian:binary-packages",
+                ArtifactCategory.BINARY_PACKAGES,
                 {
                     "srcpkg-name": "hello",
                     "srcpkg-version": "1",
@@ -137,19 +138,19 @@ class MigrationTests(TestHelpersMixin, TestCase):
             ),
         ]
         new_artifacts = [
-            ("debusine:work-request-debug-logs", {}),
-            ("debian:package-build-log", {"source": "hello"}),
-            ("debian:upload", {"type": "dpkg"}),
+            (ArtifactCategory.WORK_REQUEST_DEBUG_LOGS, {}),
+            (ArtifactCategory.PACKAGE_BUILD_LOG, {"source": "hello"}),
+            (ArtifactCategory.UPLOAD, {"type": "dpkg"}),
             (
-                "debian:upload",
+                ArtifactCategory.UPLOAD,
                 {"type": "dpkg", "changes_fields": {"Source": "hello"}},
             ),
             (
-                "debian:upload",
+                ArtifactCategory.UPLOAD,
                 {"type": "dpkg", "changes_fields": {"Source": "coreutils"}},
             ),
             (
-                "debian:source-package",
+                ArtifactCategory.SOURCE_PACKAGE,
                 {
                     "name": "hello",
                     "version": "1",
@@ -157,9 +158,9 @@ class MigrationTests(TestHelpersMixin, TestCase):
                     "dsc_fields": {"Source": "hello"},
                 },
             ),
-            ("debian:binary-package", {"srcpkg_name": "hello"}),
+            (ArtifactCategory.BINARY_PACKAGE, {"srcpkg_name": "hello"}),
             (
-                "debian:binary-package",
+                ArtifactCategory.BINARY_PACKAGE,
                 {
                     "srcpkg_name": "hello",
                     "srcpkg_version": "1",
@@ -168,7 +169,7 @@ class MigrationTests(TestHelpersMixin, TestCase):
                 },
             ),
             (
-                "debian:binary-packages",
+                ArtifactCategory.BINARY_PACKAGES,
                 {
                     "srcpkg_name": "hello",
                     "srcpkg_version": "1",

@@ -12,6 +12,7 @@
 from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, WorkRequest
 from debusine.tasks import Autopkgtest
 from debusine.web.views.work_request import WorkRequestPlugin
@@ -102,8 +103,8 @@ class AutopkgtestView(WorkRequestPlugin):
                 pass
             else:
                 if environment_artifact.category in {
-                    "debian:system-tarball",
-                    "debian:system-image",
+                    ArtifactCategory.SYSTEM_TARBALL,
+                    ArtifactCategory.SYSTEM_IMAGE,
                 }:
                     request_data["vendor"] = environment_artifact.data.get(
                         "vendor"
@@ -125,7 +126,7 @@ class AutopkgtestView(WorkRequestPlugin):
                 request_data["source_artifact"]["files"] = cls._list_files(
                     source_artifact
                 )
-                if source_artifact.category == "debian:source-package":
+                if source_artifact.category == ArtifactCategory.SOURCE_PACKAGE:
                     request_data.update(
                         {
                             "source_name": source_artifact.data.get("name"),

@@ -39,6 +39,7 @@ import requests
 import responses
 
 from debusine.artifacts import WorkRequestDebugLogs
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -452,7 +453,9 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
 
         artifact_to_post = WorkRequestDebugLogs(
-            category="debian:source-package", files=files, data={}
+            category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
+            files=files,
+            data={},
         )
 
         actual_artifact_response = self.debusine.artifact_create(
@@ -530,7 +533,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_upload_artifact(self):
         """upload_artifact() uploads the artifact and associated files."""
-        category = "debusine:work-request-debug-logs"
+        category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         workspace = "the-workspace"
         work_request = 6
 

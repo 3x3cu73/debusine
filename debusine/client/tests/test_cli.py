@@ -30,6 +30,7 @@ from unittest.mock import MagicMock
 import yaml
 
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client import exceptions
 from debusine.client.cli import Cli
 from debusine.client.config import ConfigHandler
@@ -588,7 +589,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
         Verify that the correct files_to_upload has been used.
         """
-        artifact_category = "debusine:work-request-debug-logs"
+        artifact_category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         artifact_id = 2
         workspace = "test"
 
@@ -705,7 +706,7 @@ class CliCreateArtifactTests(BaseCliTests):
         )
 
         stderr, stdout, _ = self.create_artifact_via_cli(
-            "debusine:work-request-debug-logs",
+            ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
             files_to_upload=list(map(str, files_to_upload)),
@@ -716,7 +717,7 @@ class CliCreateArtifactTests(BaseCliTests):
     def test_create_artifact_read_stdin(self):
         """Cli create an artifact reading the data from stdin."""
         artifact_id = 2
-        artifact_category = "debusine:work-request-debug-logs"
+        artifact_category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         workspace = "default"
         data = {}
 
@@ -747,7 +748,7 @@ class CliCreateArtifactTests(BaseCliTests):
     def test_create_artifact_invalid_data_file_type(self):
         """Cli try to create an artifact, data file does not contain a dict."""
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
-            "debian:source-package",
+            ArtifactCategory.SOURCE_PACKAGE,
             data=b"some-text",
             assert_system_exit_code=3,
         )
@@ -759,7 +760,9 @@ class CliCreateArtifactTests(BaseCliTests):
     def test_create_artifact_invalid_yaml_in_data_file(self):
         """Cli try to create an artifact, data file contains invalid YAML."""
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
-            "debian:source-package", data=b'"', assert_system_exit_code=3
+            ArtifactCategory.SOURCE_PACKAGE,
+            data=b'"',
+            assert_system_exit_code=3,
         )
 
         self.assertRegex(stderr, "^Error parsing YAML:")
@@ -769,7 +772,7 @@ class CliCreateArtifactTests(BaseCliTests):
         """Cli try to create an artifact with a data file cannot be read."""
         data_file = "/tmp/debusine-test-file-does-not-exist"
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
-            "debian:source-package",
+            ArtifactCategory.SOURCE_PACKAGE,
             data_file=Path(data_file),
             assert_system_exit_code=2,
         )
@@ -795,7 +798,7 @@ class CliCreateArtifactTests(BaseCliTests):
             workspace=expected_workspace,
             files_to_upload=files_to_upload,
         )
-        artifact_category = "debian:source-package"
+        artifact_category = ArtifactCategory.SOURCE_PACKAGE
         (
             stderr_actual,
             stdout_actual,
@@ -827,7 +830,7 @@ class CliCreateArtifactTests(BaseCliTests):
             stdout_actual,
             mocked_create_artifact,
         ) = self.create_artifact_via_cli(
-            "debusine:work-request-debug-logs",
+            ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=workspace_name,
             create_artifact_side_effect=create_artifact_side_effect,
         )
@@ -856,7 +859,7 @@ class CliCreateArtifactTests(BaseCliTests):
         paths_to_upload = [str(file_in_dir1), str(file_in_dir2)]
 
         stderr, stdout, _ = self.create_artifact_via_cli(
-            "debusine:work-request-debug-logs",
+            ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace="some-workspace",
             files_to_upload=paths_to_upload,
             assert_system_exit_code=3,
@@ -1141,7 +1144,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
     def assertSourcePackage(self, artifact: LocalArtifact[Any]):
         """Assert that artifact is a .dsc with expected metadata."""
-        self.assertEqual(artifact.category, "debian:source-package")
+        self.assertEqual(artifact.category, ArtifactCategory.SOURCE_PACKAGE)
         self.assertEqual(artifact.data.name, "hello-traditional")
         self.assertEqual(artifact.data.type, "dpkg")
         self.assertEqual(artifact.data.version, "1.0")
@@ -1156,7 +1159,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self, artifact: LocalArtifact[Any], binnmu: bool = False
     ):
         """Assert that artifact is a .deb with expected metadata."""
-        self.assertEqual(artifact.category, "debian:binary-package")
+        self.assertEqual(artifact.category, ArtifactCategory.BINARY_PACKAGE)
         version = "1.0"
         if binnmu:
             version += "+b1"
@@ -1182,7 +1185,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self, artifact: LocalArtifact[Any], binnmu: bool = False
     ):
         """Assert that artifact is a deb set with expected metadata."""
-        self.assertEqual(artifact.category, "debian:binary-packages")
+        self.assertEqual(artifact.category, ArtifactCategory.BINARY_PACKAGES)
         deb_version = "1.0"
         if binnmu:
             deb_version += "+b1"
@@ -1200,7 +1203,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self, artifact: LocalArtifact[Any], file_names: set[str], binnmu=False
     ):
         """Assert that artifact is an Upload with expected metadata."""
-        self.assertEqual(artifact.category, "debian:upload")
+        self.assertEqual(artifact.category, ArtifactCategory.UPLOAD)
         self.assertEqual(artifact.data.type, "dpkg")
         expected = "hello-traditional"
         if binnmu:

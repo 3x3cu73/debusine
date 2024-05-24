@@ -38,7 +38,9 @@ from debusine.client.models import FileRequest
 from debusine.test import TestHelpersMixin
 
 
-def unregister_local_artifact_subclass(category: str) -> None:
+def unregister_local_artifact_subclass(
+    category: data_models.ArtifactCategory,
+) -> None:
     """
     Unregister an artifact category.
 

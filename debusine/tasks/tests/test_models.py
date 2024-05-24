@@ -15,6 +15,7 @@ from typing import get_args
 from unittest import TestCase
 
 import debusine.tasks.models as task_models
+from debusine.artifacts.models import ArtifactCategory
 
 
 class TaskTypeTests(TestCase):
@@ -95,7 +96,7 @@ class LookupTests(TestCase):
         """`child_type` is accepted."""
         raw_lookup = {
             "collection": "bookworm@debian:suite",
-            "category": "debian:source-package",
+            "category": ArtifactCategory.SOURCE_PACKAGE,
         }
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
@@ -105,7 +106,7 @@ class LookupTests(TestCase):
                     {
                         "collection": "bookworm@debian:suite",
                         "child_type": "artifact",
-                        "category": "debian:source-package",
+                        "category": ArtifactCategory.SOURCE_PACKAGE,
                         "name_matcher": None,
                         "data_matchers": (),
                     },

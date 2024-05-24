@@ -20,6 +20,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -53,7 +54,7 @@ class DebianSuiteManager(CollectionManagerInterface):
 
     COLLECTION_CATEGORY = "debian:suite"
     VALID_ARTIFACT_CATEGORIES = frozenset(
-        {"debian:source-package", "debian:binary-package"}
+        {ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.BINARY_PACKAGE}
     )
 
     def add_source_package(
@@ -76,10 +77,11 @@ class DebianSuiteManager(CollectionManagerInterface):
         :param replace: if True, replace an existing source package of the
           same name and version
         """
-        if artifact.category != "debian:source-package":
+        if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
             raise ItemAdditionError(
-                f'add_source_package requires a debian:source-package '
-                f'artifact, not "{artifact.category}"'
+                f'add_source_package requires a '
+                f'{ArtifactCategory.SOURCE_PACKAGE} artifact, not '
+                f'"{artifact.category}"'
             )
 
         return self.do_add_artifact(
@@ -111,10 +113,11 @@ class DebianSuiteManager(CollectionManagerInterface):
         :param replace: if True, replace an existing binary package of the
           same name, version, and architecture
         """
-        if artifact.category != "debian:binary-package":
+        if artifact.category != ArtifactCategory.BINARY_PACKAGE:
             raise ItemAdditionError(
-                f'add_binary_package requires a debian:binary-package '
-                f'artifact, not "{artifact.category}"'
+                f'add_binary_package requires a '
+                f'{ArtifactCategory.BINARY_PACKAGE} artifact, not '
+                f'"{artifact.category}"'
             )
 
         return self.do_add_artifact(
@@ -165,7 +168,7 @@ class DebianSuiteManager(CollectionManagerInterface):
             )
         if "section" not in variables:
             raise ItemAdditionError("Adding to debian:suite requires a section")
-        if artifact.category == "debian:source-package":
+        if artifact.category == ArtifactCategory.SOURCE_PACKAGE:
             source_package_data = SourcePackage.create_data(artifact.data)
             data = {
                 "package": source_package_data.name,
@@ -176,7 +179,7 @@ class DebianSuiteManager(CollectionManagerInterface):
             name = "{package}_{version}".format(**data)
             source_package_name = source_package_data.name
         else:
-            assert artifact.category == "debian:binary-package"
+            assert artifact.category == ArtifactCategory.BINARY_PACKAGE
             if "priority" not in variables:
                 raise ItemAdditionError(
                     "Adding a binary package to debian:suite requires a "
@@ -262,23 +265,24 @@ class DebianSuiteManager(CollectionManagerInterface):
 
         if m := re.match(r"^source:(.+)$", query):
             query_filter &= Q(
-                category="debian:source-package", data__package=m.group(1)
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data__package=m.group(1),
             )
         elif m := re.match(r"^source-version:(.+?)_(.+)$", query):
             query_filter &= Q(
-                category="debian:source-package",
+                category=ArtifactCategory.SOURCE_PACKAGE,
                 data__package=m.group(1),
                 data__version=m.group(2),
             )
         elif m := re.match(r"^binary:(.+?)_(.+)$", query):
             query_filter &= Q(
-                category="debian:binary-package",
+                category=ArtifactCategory.BINARY_PACKAGE,
                 data__package=m.group(1),
                 data__architecture=m.group(2),
             )
         elif m := re.match(r"^binary-version:(.+?)_(.+?)_(.+)$", query):
             query_filter &= Q(
-                category="debian:binary-package",
+                category=ArtifactCategory.BINARY_PACKAGE,
                 data__package=m.group(1),
                 data__version=m.group(2),
                 data__architecture=m.group(3),

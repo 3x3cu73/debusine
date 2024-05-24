@@ -15,6 +15,7 @@ from typing import Any, ClassVar, assert_never
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -70,7 +71,7 @@ class LookupMixin(TestHelpersMixin):
         parent_collection: Collection,
         name: str,
         *,
-        category: str = "test",
+        category: ArtifactCategory = ArtifactCategory.TEST,
         artifact: Artifact | None = None,
         data: dict[str, Any] | None = None,
     ) -> CollectionItem:
@@ -108,7 +109,7 @@ class LookupMixin(TestHelpersMixin):
     def create_source_package(self, name: str, version: str) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
                 "version": version,
@@ -123,7 +124,7 @@ class LookupMixin(TestHelpersMixin):
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:binary-package",
+            category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": name,
                 "srcpkg_version": version,
@@ -737,14 +738,14 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.assert_lookup_equal(
             {
                 "collection": "bookworm@debian:suite",
-                "category": "debian:source-package",
+                "category": ArtifactCategory.SOURCE_PACKAGE,
             },
             items[:2],
         )
         self.assert_lookup_equal(
             {
                 "collection": "bookworm@debian:suite",
-                "category": "debian:binary-package",
+                "category": ArtifactCategory.BINARY_PACKAGE,
             },
             items[2:],
         )

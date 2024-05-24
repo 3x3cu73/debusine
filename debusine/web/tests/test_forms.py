@@ -27,6 +27,7 @@ except ImportError:
 import yaml
 
 from debusine.artifacts import PackageBuildLog
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, Token, User, Workspace
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
@@ -426,7 +427,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     """Tests for ArtifactForm."""
 
     user: ClassVar[User]
-    artifact_category: ClassVar[str]
+    artifact_category: ClassVar[ArtifactCategory]
     form_data: ClassVar[dict[str, Any]]
 
     @classmethod
@@ -435,7 +436,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
-        cls.artifact_category = "debusine:work-request-debug-logs"
+        cls.artifact_category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         cls.form_data = {
             "category": cls.artifact_category,
             "workspace": Workspace.objects.first(),
@@ -570,28 +571,15 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         """Check expected category choices."""
         form = ArtifactForm(user=self.user)
         choices = []
-        for category in sorted(
-            [
-                "debian:autopkgtest",
-                "debian:binary-package",
-                "debian:binary-packages",
-                "debian:blhc",
-                "debian:lintian",
-                "debian:package-build-log",
-                "debian:source-package",
-                "debian:system-image",
-                "debian:system-tarball",
-                "debian:upload",
-                "debusine:work-request-debug-logs",
-            ]
-        ):
-            choices.append((category, category))
+        for category in sorted(ArtifactCategory):
+            if category != ArtifactCategory.TEST:
+                choices.append((str(category), str(category)))
 
         self.assertEqual(form.fields["category"].choices, choices)
 
     def test_file_zero_bytes(self):
         """The form is valid with a file of zero bytes."""
-        category = "debusine:work-request-debug-logs"
+        category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         file_name = "build.txt"
 
         form_data = {
@@ -614,7 +602,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         The data is YAML valid but the LocalArtifact does not validate.
         LocalArtifact checks the data with the contents of the files.
         """
-        category = "debian:package-build-log"
+        category = ArtifactCategory.PACKAGE_BUILD_LOG
         data = {
             "source": "test-source",
             "version": "1.2.3",
@@ -658,7 +646,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         The data is YAML valid but the LocalArtifact does not validate.
         LocalArtifact checks the data with the contents of the files.
         """
-        category = "debian:package-build-log"
+        category = ArtifactCategory.PACKAGE_BUILD_LOG
         data = {
             "source": "test-source",
             "version": "1.2.3",

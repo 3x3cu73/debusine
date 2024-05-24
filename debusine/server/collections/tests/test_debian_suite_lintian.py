@@ -15,6 +15,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -61,7 +62,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
     def create_source_package(self, name: str, version: str) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
                 "version": version,
@@ -76,7 +77,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:binary-package",
+            category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
                 "srcpkg_version": srcpkg_version,
@@ -95,7 +96,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
     ) -> Artifact:
         """Create a minimal `debian:binary-packages` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:binary-packages",
+            category=ArtifactCategory.BINARY_PACKAGES,
             data={
                 "srcpkg_name": srcpkg_name,
                 "srcpkg_version": srcpkg_version,
@@ -111,7 +112,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
     ) -> Artifact:
         """Create a minimal `debian:upload` artifact with binaries."""
         artifact, _ = self.create_artifact(
-            category="debian:upload",
+            category=ArtifactCategory.UPLOAD,
             data={
                 "type": "dpkg",
                 "changes_fields": {
@@ -144,7 +145,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, source_package_artifact)
 
@@ -167,7 +168,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0_amd64.deb"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, binary_package_artifact)
 
@@ -192,7 +193,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0_amd64.deb"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(
             lintian_artifact, binary_packages_artifact
@@ -225,7 +226,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0_amd64.deb"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, upload_artifact)
 
@@ -302,7 +303,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, source_package_artifact)
 
@@ -326,13 +327,13 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact_1, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(
             lintian_artifact_1, source_package_artifact
         )
         lintian_artifact_2, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(
             lintian_artifact_2, source_package_artifact
@@ -352,7 +353,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
 
         with self.assertRaisesRegex(
@@ -375,7 +376,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(
             lintian_artifact, source_package_artifact_1
@@ -405,7 +406,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, source_package_artifact)
 
@@ -427,14 +428,14 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, source_package_artifact)
         collection_item = self.manager.add_artifact(
             lintian_artifact, user=self.user
         )
         lintian_artifact2, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(
             lintian_artifact2, source_package_artifact
@@ -460,7 +461,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, source_package_artifact)
 
@@ -479,7 +480,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, source_package_artifact)
 
@@ -581,7 +582,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
                 },
             }
             lintian_artifact, _ = self.create_artifact(
-                category="debian:lintian", data={"summary": summary}
+                category=ArtifactCategory.LINTIAN, data={"summary": summary}
             )
             self.create_artifact_relation(lintian_artifact, lintian_target)
             items.append(
@@ -594,7 +595,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "package_filename": {name: f"{name}_{version}.dsc"},
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, source_package_artifact)
         items.append(
@@ -610,7 +611,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             child_type=CollectionItem.Types.BARE,
             created_by_user=self.user,
             parent_collection=self.collection,
-            category="debian:lintian",
+            category=ArtifactCategory.LINTIAN,
             name="something",
             data={"package": "hello", "version": "1.0"},
         )

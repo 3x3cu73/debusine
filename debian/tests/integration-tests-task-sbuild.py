@@ -31,6 +31,8 @@ from utils.worker import Worker
 
 import yaml
 
+from debusine.artifacts.models import ArtifactCategory
+
 logger = logging.getLogger(__name__)
 
 
@@ -124,7 +126,7 @@ class IntegrationTaskSbuildTests(
         debian_binary_packages_artifacts = 0
         debian_upload_artifacts = 0
         for artifact in work_request["artifacts"]:
-            if artifact["category"] == "debian:binary-packages":
+            if artifact["category"] == ArtifactCategory.BINARY_PACKAGES:
                 debian_binary_packages_artifacts += 1
 
                 self.assertEqual(artifact["data"]["srcpkg_name"], "hello")
@@ -140,7 +142,7 @@ class IntegrationTaskSbuildTests(
                         f"hello-dbgsym_{version}_{self.architecture}.deb",
                     ],
                 )
-            elif artifact["category"] == "debian:upload":
+            elif artifact["category"] == ArtifactCategory.UPLOAD:
                 debian_upload_artifacts += 1
 
                 self.assertEqual(artifact["data"]["type"], "dpkg")

@@ -15,6 +15,7 @@ from typing import cast
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -266,7 +267,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 "on_success": [
                     {
                         "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:lintian"},
+                        "artifact_filters": {
+                            "category": ArtifactCategory.LINTIAN
+                        },
                         "collection": "bookworm@debian:suite-lintian",
                     }
                 ]
@@ -317,7 +320,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 "on_success": [
                     {
                         "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:lintian"},
+                        "artifact_filters": {
+                            "category": ArtifactCategory.LINTIAN
+                        },
                         "collection": "bookworm@debian:suite-lintian",
                     }
                 ]
@@ -362,7 +367,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 "on_success": [
                     {
                         "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:lintian"},
+                        "artifact_filters": {
+                            "category": ArtifactCategory.LINTIAN
+                        },
                         "collection": "bookworm@debian:suite-lintian",
                     }
                 ]
@@ -468,7 +475,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 "on_success": [
                     {
                         "action": "update-collection-with-artifacts",
-                        "artifact_filters": {"category": "debian:lintian"},
+                        "artifact_filters": {
+                            "category": ArtifactCategory.LINTIAN
+                        },
                         "collection": "bookworm@debian:suite-lintian",
                     }
                 ]
@@ -554,7 +563,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                     "on_success": [
                         {
                             "action": "update-collection-with-artifacts",
-                            "artifact_filters": {"category": "debian:lintian"},
+                            "artifact_filters": {
+                                "category": ArtifactCategory.LINTIAN
+                            },
                             "collection": "bookworm@debian:suite-lintian",
                         }
                     ]

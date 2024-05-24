@@ -26,6 +26,8 @@ from utils.worker import Worker
 
 import yaml
 
+from debusine.artifacts.models import ArtifactCategory
+
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +111,7 @@ class IntegrationTaskSimpleSystemImageBuildTests(
 
         debian_system_image_artifacts = 0
         for artifact in work_request["artifacts"]:
-            if artifact["category"] == "debian:system-image":
+            if artifact["category"] == ArtifactCategory.SYSTEM_IMAGE:
                 debian_system_image_artifacts += 1
 
                 self.assertIn("debian.qcow2", artifact["files"].keys())

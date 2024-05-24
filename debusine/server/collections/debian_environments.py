@@ -16,6 +16,7 @@ from django.db import IntegrityError
 from django.db.models import Q
 from django.utils import timezone
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -29,8 +30,8 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
     COLLECTION_CATEGORY = "debian:environments"
     VALID_ARTIFACT_CATEGORIES = frozenset(
         {
-            "debian:system-tarball",
-            "debian:system-image",
+            ArtifactCategory.SYSTEM_TARBALL,
+            ArtifactCategory.SYSTEM_IMAGE,
         }
     )
 
@@ -70,10 +71,10 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             backend = None
         architecture = artifact_data["architecture"]
 
-        if artifact.category == "debian:system-tarball":
+        if artifact.category == ArtifactCategory.SYSTEM_TARBALL:
             format_ = "tarball"
         else:
-            assert artifact.category == "debian:system-image"
+            assert artifact.category == ArtifactCategory.SYSTEM_IMAGE
             format_ = "image"
 
         data = {
@@ -150,9 +151,9 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         )
 
         if filters.get("format") == "tarball":
-            query_filter &= Q(category="debian:system-tarball")
+            query_filter &= Q(category=ArtifactCategory.SYSTEM_TARBALL)
         elif filters.get("format") == "image":
-            query_filter &= Q(category="debian:system-image")
+            query_filter &= Q(category=ArtifactCategory.SYSTEM_IMAGE)
 
         if "codename" in filters:
             query_filter &= Q(data__codename=filters["codename"])

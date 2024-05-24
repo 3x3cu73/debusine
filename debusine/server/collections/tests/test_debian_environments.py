@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -64,7 +65,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         """Test do_add_artifact adds the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
 
@@ -81,11 +82,11 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         """Test do_add_artifact raise error: duplicated CollectionItem data."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact_1, _ = self.create_artifact(
-            category="debian:system-tarball", data=data
+            category=ArtifactCategory.SYSTEM_TARBALL, data=data
         )
 
         artifact_2, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data=data,
         )
 
@@ -99,7 +100,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
     def test_do_add_artifact_override_codename(self):
         """`do_add_artifact` can be told to override the codename."""
         artifact, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
 
@@ -123,7 +124,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
     def test_do_add_artifact_variant(self):
         """`do_add_artifact` can be told to set a variant name."""
         artifact, _ = self.create_artifact(
-            category="debian:system-image",
+            category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
 
@@ -149,7 +150,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
     def test_do_add_artifact_backend(self):
         """`do_add_artifact` can be told to set a backend name."""
         artifact, _ = self.create_artifact(
-            category="debian:system-image",
+            category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
 
@@ -174,12 +175,12 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         """do_add_artifact can replace an existing artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
         collection_item = self.manager.add_artifact(artifact, user=self.user)
         artifact2, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
 
@@ -199,7 +200,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         """Replacing a nonexistent artifact is allowed."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
 
@@ -215,7 +216,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         data = {"codename": "bookworm", "architecture": "amd64"}
 
         artifact, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
 
@@ -296,13 +297,13 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
     def test_lookup_return_matching_collection_item(self):
         """Test lookup return artifacts."""
         artifact_1, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_1 = self.manager.add_artifact(artifact_1, user=self.user)
 
         artifact_2, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_2 = self.manager.add_artifact(
@@ -312,19 +313,19 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         )
 
         artifact_3, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "i386"},
         )
         item_3 = self.manager.add_artifact(artifact_3, user=self.user)
 
         artifact_4, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "trixie", "architecture": "amd64"},
         )
         item_4 = self.manager.add_artifact(artifact_4, user=self.user)
 
         artifact_5, _ = self.create_artifact(
-            category="debian:system-image",
+            category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_5 = self.manager.add_artifact(artifact_5, user=self.user)
@@ -334,7 +335,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         # with a constraint violation before we have a chance to mark the
         # artifact as being removed.)
         artifact_6, _ = self.create_artifact(
-            category="debian:system-image",
+            category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         CollectionItem.objects.create(

@@ -27,6 +27,7 @@ from django.utils.http import http_date
 
 from rest_framework import status
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     FileInArtifact,
@@ -1356,7 +1357,7 @@ class CreateArtifactViewTests(TestCase):
 
         # Create a dummy file for testing
         workspace = default_workspace()
-        category = "debusine:work-request-debug-logs"
+        category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
 
         files_to_upload: SimpleUploadedFile | list[SimpleUploadedFile]
         if len(files) == 1:

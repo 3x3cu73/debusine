@@ -11,6 +11,7 @@
 
 from django.db import migrations
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.migrations._utils import make_artifact_field_renamer
 
 
@@ -23,13 +24,13 @@ class Migration(migrations.Migration):
 
     operations = [
         make_artifact_field_renamer(
-            "debian:upload", [("changes-fields", "changes_fields")]
+            ArtifactCategory.UPLOAD, [("changes-fields", "changes_fields")]
         ),
         make_artifact_field_renamer(
-            "debian:source-package", [("dsc-fields", "dsc_fields")]
+            ArtifactCategory.SOURCE_PACKAGE, [("dsc-fields", "dsc_fields")]
         ),
         make_artifact_field_renamer(
-            "debian:binary-package",
+            ArtifactCategory.BINARY_PACKAGE,
             [
                 ("srcpkg-name", "srcpkg_name"),
                 ("srcpkg-version", "srcpkg_version"),
@@ -38,7 +39,7 @@ class Migration(migrations.Migration):
             ],
         ),
         make_artifact_field_renamer(
-            "debian:binary-packages",
+            ArtifactCategory.BINARY_PACKAGES,
             [
                 ("srcpkg-name", "srcpkg_name"),
                 ("srcpkg-version", "srcpkg_version"),
