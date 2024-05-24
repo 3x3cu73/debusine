@@ -3,9 +3,9 @@
     {{ block.super }}
     {% include "web/_collection-menu.html" with collection=collection only %}
 {% endblock %}
-{% block title %}Collection {{ collection.name }}{% endblock %}
+{% block title %}Collection {{ collection.name }}@{{ collection.category }}{% endblock %}
 {% block content %}
-    <h1>{{ collection.name }} {{ collection.category }} collection</h1>
+    <h1>{{ collection.name }}@{{ collection.category }} collection</h1>
     <h2>Details</h2>
     <table class="table table-hover">
         <tbody>
@@ -46,26 +46,32 @@
         </tbody>
     </table>
     <h2>Contents</h2>
-    {% if not collections and not artifacts %}
+    {% if not collections and not artifacts and not bare %}
         <p>The collection is empty</p>
     {% else %}
         <a class="btn btn-primary"
-           href="{% url 'workspaces:collections:search' wname=collection.workspace.name cname=collection.name ccat=collection.category %}">Search collection</a>
+           href="{% url 'workspaces:collections:search' wname=collection.workspace.name cname=collection.name ccat=collection.category %}">Browse collection</a>
     {% endif %}
     {% if collections %}
         <h3>Collections</h3>
         <table class="table table-sm table-hover">
             <thead>
                 <tr>
+                    <th>Name</th>
                     <th>Category</th>
-                    <th>Count</th>
+                    <th>Collection name</th>
                 </tr>
             </thead>
             <tbody>
-                {% for a in collections %}
+                {% for i in collections %}
                     <tr>
-                        <th>{{ a.category }}</th>
-                        <td>{{ a.count }}</td>
+                        <th>
+                            <a href="{{ i.get_absolute_url }}">{{ i.name }}</a>
+                        </th>
+                        <th>{{ i.collection.category }}</th>
+                        <td>
+                            <a href="{{ i.collection.get_absolute_url }}">{{ i.collection.name }}</a>
+                        </td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -77,14 +83,39 @@
             <thead>
                 <tr>
                     <th>Category</th>
-                    <th>Count</th>
+                    <th>Count current</th>
+                    <th>Count historical</th>
                 </tr>
             </thead>
             <tbody>
                 {% for a in artifacts %}
                     <tr>
-                        <th>{{ a.category }}</th>
+                        <th>
+                            <a href="{% url 'workspaces:collections:search' wname=collection.workspace.name cname=collection.name ccat=collection.category %}?category={{ a.category }}">{{ a.category }}</a>
+                        </th>
                         <td>{{ a.count }}</td>
+                        <td>{{ a.count_removed }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+    {% if bare %}
+        <h3>Bare data</h3>
+        <table class="table table-sm table-hover">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Category</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in bare %}
+                    <tr>
+                        <th>
+                            <a href="{{ i.get_absolute_url }}">{{ i.name }}</a>
+                        </th>
+                        <th>{{ i.category }}</th>
                     </tr>
                 {% endfor %}
             </tbody>

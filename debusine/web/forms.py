@@ -20,6 +20,7 @@ from django.db import transaction
 from django.db.models import Model
 from django.forms import (
     BaseForm,
+    BooleanField,
     CharField,
     ChoiceField,
     ClearableFileInput,
@@ -439,6 +440,7 @@ class CollectionSearchForm(Form):
 
     category = ChoiceField(required=False)
     name = CharField(required=False)
+    historical = BooleanField(required=False)
 
     def __init__(self, *args, instance: Collection, **kwargs):
         """Initialize category choices from the database."""

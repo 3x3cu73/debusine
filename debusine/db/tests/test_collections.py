@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.utils import IntegrityError
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -46,6 +47,26 @@ class CollectionTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             str(collection),
             f"Id: {collection.id} Name: {name} Category: {category}",
+        )
+
+    def test_get_absolute_url(self):
+        """Test get_absolute_url results."""
+        name = "Environments"
+        category = CollectionCategory.ENVIRONMENTS
+        collection = Collection.objects.create(
+            name=name, category=category, workspace=self.workspace
+        )
+
+        self.assertEqual(
+            collection.get_absolute_url(),
+            reverse(
+                "workspaces:collections:detail",
+                kwargs={
+                    "wname": self.workspace.name,
+                    "ccat": category,
+                    "cname": name,
+                },
+            ),
         )
 
     def test_constraint_name_category_workspace(self):
@@ -871,6 +892,30 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         self.assertNotIn("Collection id:", str(collection_item))
         self.assertNotIn("Artifact id:", str(collection_item))
+
+    def test_get_absolute_url(self):
+        """Test get_absolute_url results."""
+        item = CollectionItem.objects.create(
+            name="Name of the item",
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            child_type=CollectionItem.Types.BARE,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        self.assertEqual(
+            item.get_absolute_url(),
+            reverse(
+                "workspaces:collections:item_detail",
+                kwargs={
+                    "wname": self.workspace.name,
+                    "ccat": self.collection.category,
+                    "cname": self.collection.name,
+                    "iid": item.pk,
+                    "iname": item.name,
+                },
+            ),
+        )
 
     def test_expand_variables(self):
         """Variables are correctly expanded, with error handling."""

@@ -19,6 +19,33 @@
             </tr>
         </tbody>
     </table>
-    <h2>Collections</h2>
-    {% include "web/_collection-list.html" with collection_list=collections only %}
+    {% if collection_stats %}
+        <h2>Collections</h2>
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Count</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in collection_stats %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'workspaces:collections:category_list' wname=workspace.name ccat=s.category %}">{{ s.category }}</a>
+                        </td>
+                        <td>{{ s.count }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td>
+                        <a href="{% url 'workspaces:collections:list' wname=workspace.name %}">All collections</a>
+                    </td>
+                    <td>{{ collection_count }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    {% endif %}
 {% endblock %}

@@ -7,8 +7,7 @@
        aria-expanded="false">{{ collection.name }}</a>
     <ul class="dropdown-menu">
         <li>
-            <a class="dropdown-item"
-               href="{% url 'workspaces:collections:detail' wname=collection.workspace.name cname=collection.name ccat=collection.category %}">View</a>
+            <a class="dropdown-item" href="{{ collection.get_absolute_url }}">View</a>
         </li>
         <li>
             <a class="dropdown-item"
