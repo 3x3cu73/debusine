@@ -20,6 +20,7 @@ from channels.db import database_sync_to_async
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     Token,
@@ -131,7 +132,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
             "debian", "debian:environments", workspace=workspace
         )
         artifact, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         collection.manager.add_artifact(artifact, user=self.get_test_user())
@@ -169,7 +170,7 @@ class TaskDatabaseTests(TestHelpersMixin, TestCase):
         artifacts: list[Artifact] = []
         for codename in "bookworm", "trixie":
             artifact, _ = self.create_artifact(
-                category="debian:system-tarball",
+                category=ArtifactCategory.SYSTEM_TARBALL,
                 data={"codename": codename, "architecture": "amd64"},
             )
             collection.manager.add_artifact(artifact, user=self.get_test_user())

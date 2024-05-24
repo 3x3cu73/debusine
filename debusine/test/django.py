@@ -22,6 +22,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -140,7 +141,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         paths: list[str] | None = None,
         files_size: int = 100,
         *,
-        category: str = "test",
+        category: ArtifactCategory = ArtifactCategory.TEST,
         workspace: Workspace | None = None,
         data: dict[str, Any] | None = None,
         expiration_delay: int | None = None,

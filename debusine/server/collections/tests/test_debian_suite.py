@@ -16,6 +16,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -71,7 +72,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
     ) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
                 "version": version,
@@ -95,7 +96,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:binary-package",
+            category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
                 "srcpkg_version": srcpkg_version,
@@ -201,12 +202,14 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
 
     def test_add_source_package_wrong_category(self) -> None:
         """`add_source_package` requires `debian:source-package` artifacts."""
-        artifact, _ = self.create_artifact(category="debian:something-else")
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE
+        )
 
         with self.assertRaisesRegex(
             ItemAdditionError,
             r'^add_source_package requires a debian:source-package artifact, '
-            r'not "debian:something-else"$',
+            r'not "debian:binary-package"$',
         ):
             self.manager.add_source_package(
                 artifact, user=self.user, component="main", section="devel"
@@ -320,12 +323,14 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
 
     def test_add_binary_package_wrong_category(self) -> None:
         """`add_binary_package` requires `debian:binary-package` artifacts."""
-        artifact, _ = self.create_artifact(category="debian:something-else")
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE
+        )
 
         with self.assertRaisesRegex(
             ItemAdditionError,
             r'^add_binary_package requires a debian:binary-package artifact, '
-            r'not "debian:something-else"$',
+            r'not "debian:source-package"$',
         ):
             self.manager.add_binary_package(
                 artifact,
@@ -692,7 +697,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
             child_type=CollectionItem.Types.BARE,
             created_by_user=self.user,
             parent_collection=self.collection,
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             name="something",
             data={"package": "hello", "version": "1.0"},
         )
@@ -759,7 +764,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
             child_type=CollectionItem.Types.BARE,
             created_by_user=self.user,
             parent_collection=self.collection,
-            category="debian:binary-package",
+            category=ArtifactCategory.BINARY_PACKAGE,
             name="something",
             data={
                 "package": "libhello1",

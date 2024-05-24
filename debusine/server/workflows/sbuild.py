@@ -14,6 +14,7 @@ from typing import assert_never
 from debian.debian_support import DpkgArchTable
 
 from debusine.artifacts import SourcePackage
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
@@ -46,10 +47,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
             user=self.work_request.created_by,
             expect_type=CollectionItem.Types.ARTIFACT,
         ).artifact
-        if artifact.category != "debian:source-package":
+        if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
             raise ValueError(
                 f"source artifact is type {artifact.category!r}"
-                " instead of debian:source-package"
+                f" instead of {ArtifactCategory.SOURCE_PACKAGE}"
             )
         return artifact
 

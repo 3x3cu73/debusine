@@ -16,6 +16,7 @@ from stat import S_IMODE
 from subprocess import CalledProcessError, CompletedProcess, PIPE
 from typing import Any, AnyStr, ClassVar, Literal, overload
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 
@@ -41,8 +42,8 @@ class ImageImportError(Exception):
 class ExecutorImageCategory(StrEnum):
     """Artifact categories that executors may expect for images."""
 
-    TARBALL = "debian:system-tarball"
-    IMAGE = "debian:system-image"
+    TARBALL = str(ArtifactCategory.SYSTEM_TARBALL)
+    IMAGE = str(ArtifactCategory.SYSTEM_IMAGE)
 
 
 class ExecutorInterface(ABC):

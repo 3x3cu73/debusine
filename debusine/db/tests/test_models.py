@@ -31,6 +31,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -1843,7 +1844,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         )
         cm = CollectionManagerInterface.get_manager_for(c)
         a_replaced, _ = self.create_artifact(
-            category="debusine:test",
+            category=ArtifactCategory.TEST,
             data={
                 "deb_fields": {
                     "Package": "actiontest",
@@ -1859,7 +1860,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(item.artifact, a_replaced)
 
         a_ignored, _ = self.create_artifact(
-            category="debusine:test",
+            category=ArtifactCategory.TEST,
             data={
                 "deb_fields": {
                     "Package": "ignored",
@@ -1873,7 +1874,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.assertEqual(item.artifact, a_ignored)
 
         a_replacement, _ = self.create_artifact(
-            category="debusine:test",
+            category=ArtifactCategory.TEST,
             data={
                 'deb_fields': {
                     "Package": "actiontest",
@@ -1885,7 +1886,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         )
 
         a_added, _ = self.create_artifact(
-            category="debusine:test",
+            category=ArtifactCategory.TEST,
             data={
                 "deb_fields": {
                     "Package": "actiontest2",
@@ -1899,7 +1900,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {
-                    "category": "debusine:test",
+                    "category": ArtifactCategory.TEST,
                     "data__deb_fields__Package__startswith": "actiontest",
                 },
                 "collection": "internal@collections",
@@ -1947,13 +1948,15 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             workspace=default_workspace(),
         )
         tarball, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={"architecture": "amd64"},
             work_request=wr,
         )
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
-                "artifact_filters": {"category": "debian:system-tarball"},
+                "artifact_filters": {
+                    "category": ArtifactCategory.SYSTEM_TARBALL
+                },
                 "collection": "debian@debian:environments",
                 "variables": {"codename": "bookworm", "variant": "buildd"},
             }
@@ -1981,10 +1984,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.create_collection(
             name=f"workflow-{wr.id}", category="debusine:workflow-internal"
         )
-        self.create_artifact(category="debusine:test", work_request=wr)
+        self.create_artifact(category=ArtifactCategory.TEST, work_request=wr)
         # This action does not specify an item name.
         action = ActionUpdateCollectionWithArtifacts(
-            artifact_filters={"category": "debusine:test"},
+            artifact_filters={"category": ArtifactCategory.TEST},
             collection="internal@collections",
         )
         wr.event_reactions = EventReactions(on_success=[action])
@@ -2032,10 +2035,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         self.create_collection(
             name=f"workflow-{wr.id}", category="debusine:workflow-internal"
         )
-        self.create_artifact(category="debusine:test", work_request=wr)
+        self.create_artifact(category=ArtifactCategory.TEST, work_request=wr)
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
-                "artifact_filters": {"category": "debusine:test"},
+                "artifact_filters": {"category": ArtifactCategory.TEST},
                 "collection": "internal@collections",
                 "name_template": "{name}",
                 "variables": {"$name": "zzz"},
@@ -2068,7 +2071,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
                 "collection": (
                     "test_differentworkspace@debusine:workflow-internal"
                 ),
-                "artifact_filters": {"category": "debusine:test"},
+                "artifact_filters": {"category": ArtifactCategory.TEST},
             }
         )
         wr.event_reactions = EventReactions(on_success=[action])
@@ -2567,7 +2570,7 @@ class ArtifactTests(TestCase):
         default_ws = default_workspace()
 
         artifact = Artifact.objects.create(
-            category="debusine:work-request-debug-logs",
+            category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=default_ws,
             data=[],
         )
@@ -2587,7 +2590,7 @@ class ArtifactTests(TestCase):
             {"category": ["missing:does-not-exist: invalid artifact category"]},
         )
 
-        artifact.category = "debian:package-build-log"
+        artifact.category = ArtifactCategory.PACKAGE_BUILD_LOG
         with self.assertRaises(ValidationError) as raised:
             artifact.full_clean()
         messages = raised.exception.message_dict

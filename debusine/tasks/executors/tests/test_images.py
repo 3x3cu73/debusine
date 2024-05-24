@@ -17,6 +17,7 @@ from tempfile import mkdtemp
 from unittest import TestCase
 from unittest.mock import MagicMock, create_autospec, patch
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
@@ -80,7 +81,7 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_image_artifact_incorrect_category(self):
         """Test that image_artifact rejects the wrong kind of artifact."""
-        self.artifact.category = "debian:system-image"
+        self.artifact.category = ArtifactCategory.SYSTEM_IMAGE
 
         with self.assertRaisesRegex(
             ValueError,

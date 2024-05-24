@@ -14,6 +14,7 @@ import io
 from django.core.management import CommandError
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     ArtifactRelation,
     WorkflowTemplate,
@@ -35,7 +36,7 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
             "test", "debusine:workflow-internal", workspace=workspace
         )
         artifact_hello, _ = self.create_artifact(
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": "hello",
                 "version": "1.0-1",
@@ -55,7 +56,7 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
         artifact_hello.save()
 
         artifact_hello_traditional, _ = self.create_artifact(
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": "hello-traditional",
                 "version": "1.0-1",

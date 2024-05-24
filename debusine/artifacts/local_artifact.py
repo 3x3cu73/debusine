@@ -52,7 +52,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         extra = pydantic.Extra.forbid
 
     #: Artifact type
-    category: str
+    category: data_models.ArtifactCategory
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = pydantic.Field(default_factory=dict)
     #: Artifact data
@@ -62,7 +62,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     # with extract_generic_type_arguments
 
     #: Default value for category
-    _category: ClassVar[str]
+    _category: ClassVar[data_models.ArtifactCategory]
 
     #: Class used as the in-memory representation of artifact data.
     _data_type: type[AD] = pydantic.PrivateAttr()
@@ -105,7 +105,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """Return list of artifact categories."""
         return list(LocalArtifact._local_artifacts_category_to_class.keys())
 
-    @pydantic.validator("category")
+    @pydantic.validator("category", pre=True)
     def _validate_category(cls, category: str) -> str:
         """Validate that the category is known."""
         if category not in cls._local_artifacts_category_to_class:
@@ -271,7 +271,7 @@ class WorkRequestDebugLogs(LocalArtifact[data_models.EmptyArtifactData]):
     WorkRequests.
     """
 
-    _category = "debusine:work-request-debug-logs"
+    _category = data_models.ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
     data: data_models.EmptyArtifactData = pydantic.Field(
         default_factory=data_models.EmptyArtifactData
     )
@@ -290,7 +290,7 @@ class WorkRequestDebugLogs(LocalArtifact[data_models.EmptyArtifactData]):
 class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
     """PackageBuildLog: represents a build log file."""
 
-    _category = "debian:package-build-log"
+    _category = data_models.ArtifactCategory.PACKAGE_BUILD_LOG
 
     @classmethod
     def create(
@@ -355,7 +355,7 @@ def deb822dict_to_dict(element):
 class Upload(LocalArtifact[data_models.DebianUpload]):
     """Upload: encapsulate a .changes and files listed in it."""
 
-    _category = "debian:upload"
+    _category = data_models.ArtifactCategory.UPLOAD
 
     @classmethod
     def create(
@@ -416,7 +416,7 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
 class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
     """SourcePackage: contains source code to be built into BinaryPackages."""
 
-    _category = "debian:source-package"
+    _category = data_models.ArtifactCategory.SOURCE_PACKAGE
 
     @classmethod
     def create(cls, *, name: str, version: str, files: list[Path]) -> Self:
@@ -458,7 +458,7 @@ class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
 class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
     r"""BinaryPackage: encapsulates a single \*.deb / \*.udeb."""
 
-    _category = "debian:binary-package"
+    _category = data_models.ArtifactCategory.BINARY_PACKAGE
 
     @classmethod
     def create(cls, *, file: Path) -> Self:
@@ -512,7 +512,7 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
 class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
     r"""BinaryPackages: encapsulates a group of \*.deb / \*.udeb."""
 
-    _category = "debian:binary-packages"
+    _category = data_models.ArtifactCategory.BINARY_PACKAGES
 
     @classmethod
     def create(
@@ -564,7 +564,7 @@ class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
 class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
     """LintianArtifact: encapsulate result of the Lintian run."""
 
-    _category = "debian:lintian"
+    _category = data_models.ArtifactCategory.LINTIAN
 
     @classmethod
     def create(
@@ -622,7 +622,7 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
 class AutopkgtestArtifact(LocalArtifact[data_models.DebianAutopkgtest]):
     """Autopkgtest: encapsulate result of the Autopkgtest run."""
 
-    _category = "debian:autopkgtest"
+    _category = data_models.ArtifactCategory.AUTOPKGTEST
 
     @classmethod
     def create(
@@ -654,7 +654,7 @@ class DebianSystemTarballArtifact(
     Can be used by a chroot, container, etc.
     """
 
-    _category = "debian:system-tarball"
+    _category = data_models.ArtifactCategory.SYSTEM_TARBALL
 
     @classmethod
     def create(cls, tarball: Path, data: dict[str, Any]) -> Self:
@@ -688,7 +688,7 @@ class DebianSystemTarballArtifact(
 class BlhcArtifact(LocalArtifact[data_models.EmptyArtifactData]):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
-    _category = "debian:blhc"
+    _category = data_models.ArtifactCategory.BLHC
     data: data_models.EmptyArtifactData = pydantic.Field(
         default_factory=data_models.EmptyArtifactData
     )
@@ -710,7 +710,7 @@ class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
     Can be used by a VM.
     """
 
-    _category = "debian:system-image"
+    _category = data_models.ArtifactCategory.SYSTEM_IMAGE
 
     @classmethod
     def create(cls, image: Path, data: dict[str, Any]) -> Self:

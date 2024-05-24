@@ -17,6 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import LintianArtifact, SourcePackage
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, ArtifactRelation, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -28,7 +29,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
     """Manage collection of category debian:suite-lintian."""
 
     COLLECTION_CATEGORY = "debian:suite-lintian"
-    VALID_ARTIFACT_CATEGORIES = frozenset({"debian:lintian"})
+    VALID_ARTIFACT_CATEGORIES = frozenset({ArtifactCategory.LINTIAN})
 
     def get_related_source_package(self, artifact: Artifact) -> Artifact:
         """
@@ -54,8 +55,8 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
                         ArtifactRelation.Relations.RELATES_TO
                     ),
                     targeted_by__artifact__category__in=(
-                        "debian:binary-package",
-                        "debian:binary-packages",
+                        ArtifactCategory.BINARY_PACKAGE,
+                        ArtifactCategory.BINARY_PACKAGES,
                     ),
                     targeted_by__type=ArtifactRelation.Relations.BUILT_USING,
                 )
@@ -67,15 +68,17 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
                         ArtifactRelation.Relations.RELATES_TO
                     ),
                     targeted_by__artifact__targeted_by__artifact__category=(
-                        "debian:upload"
+                        ArtifactCategory.UPLOAD
                     ),
                     targeted_by__artifact__targeted_by__type=(
                         ArtifactRelation.Relations.EXTENDS
                     ),
-                    targeted_by__artifact__category="debian:binary-package",
+                    targeted_by__artifact__category=(
+                        ArtifactCategory.BINARY_PACKAGE
+                    ),
                     targeted_by__type=ArtifactRelation.Relations.BUILT_USING,
                 ),
-                category="debian:source-package",
+                category=ArtifactCategory.SOURCE_PACKAGE,
             )
             .distinct()
             .get()
@@ -194,7 +197,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         query_filter = Q(
             parent_collection=self.collection,
             child_type=CollectionItem.Types.ARTIFACT,
-            category="debian:lintian",
+            category=ArtifactCategory.LINTIAN,
         )
 
         if m := re.match(r"^latest:(.+?)_(.+)$", query):

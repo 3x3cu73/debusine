@@ -15,6 +15,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, WorkRequest
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
@@ -95,7 +96,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         """get_context_data returns the expected data for a simple case."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={
                 "vendor": "debian",
                 "codename": "bookworm",
@@ -106,7 +107,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -188,7 +189,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         """Any context artifacts show up in the context data."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={
                 "vendor": "debian",
                 "codename": "bookworm",
@@ -199,7 +200,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -250,7 +251,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         """If there are no output artifacts, context data omits that info."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={
                 "vendor": "debian",
                 "codename": "bookworm",
@@ -261,7 +262,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -276,11 +277,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
     def test_context_data_no_dynamic_task_data(self) -> None:
         """If there is no dynamic data, context data omits artifact info."""
         environment_artifact, _ = self.create_artifact(
-            category="debian:system-tarball"
+            category=ArtifactCategory.SYSTEM_TARBALL
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -304,11 +305,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
     def test_context_data_missing_environment_artifact(self) -> None:
         """If the environment artifact is missing, context data omits it."""
         environment_artifact, _ = self.create_artifact(
-            category="debian:system-tarball"
+            category=ArtifactCategory.SYSTEM_TARBALL
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -335,12 +336,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         """We cope with the environment artifact having an odd category."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
-            category="unusual",
+            category=ArtifactCategory.TEST,
             create_files=True,
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -365,11 +366,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
     def test_context_data_missing_source_artifact(self) -> None:
         """If the source artifact is missing, context data omits its files."""
         environment_artifact, _ = self.create_artifact(
-            category="debian:system-tarball"
+            category=ArtifactCategory.SYSTEM_TARBALL
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -401,7 +402,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         """We cope with the source artifact having an odd category."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={
                 "vendor": "debian",
                 "codename": "bookworm",
@@ -412,7 +413,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="unusual",
+            category=ArtifactCategory.TEST,
             create_files=True,
         )
         work_request: WorkRequest = self.create_work_request_for_artifacts(
@@ -437,11 +438,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
     def test_context_data_missing_binary_artifact(self) -> None:
         """If a binary artifact is missing, context data omits its files."""
         environment_artifact, _ = self.create_artifact(
-            category="debian:system-tarball"
+            category=ArtifactCategory.SYSTEM_TARBALL
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )
@@ -536,7 +537,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         """Generic output of the template."""
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={
                 "vendor": "debian",
                 "codename": "bookworm",
@@ -547,7 +548,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
         )

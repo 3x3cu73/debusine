@@ -23,6 +23,8 @@ from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 
+from debusine.artifacts.models import ArtifactCategory
+
 logger = logging.getLogger(__name__)
 
 
@@ -86,7 +88,7 @@ class IntegrationTaskLintianTests(
         debian_lintian_artifacts = 0
 
         for artifact in show_work_request["artifacts"]:
-            if artifact["category"] == "debian:lintian":
+            if artifact["category"] == ArtifactCategory.LINTIAN:
                 debian_lintian_artifacts += 1
 
                 # Expected analysis.json and lintian.txt

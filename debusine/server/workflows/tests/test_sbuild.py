@@ -12,6 +12,7 @@ from typing import Any, cast
 
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.collections.tests.utils import CollectionTestMixin
@@ -67,7 +68,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             "variant": "apt",
         }
         tarball, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
 
@@ -105,7 +106,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             "variant": "buildd",
         }
         tarball, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
         # add with explicit :variant
@@ -208,7 +209,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         environments = self.create_debian_environments_collection()
         tarballs = {
             arch: self.create_artifact(
-                category="debian:system-tarball",
+                category=ArtifactCategory.SYSTEM_TARBALL,
                 data={
                     "codename": "bookworm",
                     "architecture": arch,

@@ -27,6 +27,7 @@ from debian.deb822 import Deb822, Packages, Sources
 from django.db import transaction
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -182,7 +183,7 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
             CollectionItem.active_objects.filter(
                 parent_collection=self.collection,
                 child_type=CollectionItem.Types.ARTIFACT,
-                category="debian:source-package",
+                category=ArtifactCategory.SOURCE_PACKAGE,
             )
             .only("name", "data", "artifact")
             .prefetch_related("artifact__fileinartifact_set__file")
@@ -404,7 +405,7 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
             CollectionItem.active_objects.filter(
                 parent_collection=self.collection,
                 child_type=CollectionItem.Types.ARTIFACT,
-                category="debian:binary-package",
+                category=ArtifactCategory.BINARY_PACKAGE,
             )
             .only("name", "data", "artifact")
             .prefetch_related("artifact__fileinartifact_set__file")

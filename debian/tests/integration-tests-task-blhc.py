@@ -23,6 +23,8 @@ from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 
+from debusine.artifacts.models import ArtifactCategory
+
 logger = logging.getLogger(__name__)
 
 
@@ -83,7 +85,7 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
         debian_blhc_artifacts = 0
 
         for artifact in show_work_request["artifacts"]:
-            if artifact["category"] == "debian:blhc":
+            if artifact["category"] == ArtifactCategory.BLHC:
                 debian_blhc_artifacts += 1
 
                 # Expected blhc.txt

@@ -26,6 +26,7 @@ from unittest.mock import MagicMock
 import psutil
 
 from debusine.artifacts import WorkRequestDebugLogs
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import (
@@ -845,7 +846,7 @@ class RunCommandTaskTests(
         artifact_response = ArtifactResponse(
             workspace=artifact_workspace,
             id=5,
-            category="debusine:test",
+            category=ArtifactCategory.TEST,
             created_at=datetime.datetime.now(),
             data={},
             download_tar_gz_url="https://example.com",

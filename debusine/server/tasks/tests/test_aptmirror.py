@@ -25,6 +25,7 @@ from debian.deb822 import Packages, Sources
 
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.debian_suite import (
@@ -78,7 +79,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
     ) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
                 "version": version,
@@ -102,7 +103,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:binary-package",
+            category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
                 "srcpkg_version": srcpkg_version,
@@ -308,7 +309,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
     def assert_artifact_matches(
         self,
         artifact: Artifact,
-        category: str,
+        category: ArtifactCategory,
         workspace: Workspace,
         data: dict[str, Any],
         files: dict[str, bytes],
@@ -671,7 +672,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         assert source_item.artifact is not None
         self.assert_artifact_matches(
             source_item.artifact,
-            "debian:source-package",
+            ArtifactCategory.SOURCE_PACKAGE,
             work_request.workspace,
             {
                 "name": "hello",
@@ -1060,7 +1061,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         assert binary_item.artifact is not None
         self.assert_artifact_matches(
             binary_item.artifact,
-            "debian:binary-package",
+            ArtifactCategory.BINARY_PACKAGE,
             work_request.workspace,
             {
                 "srcpkg_name": "hello",
@@ -1124,7 +1125,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         assert binary_item.artifact is not None
         self.assert_artifact_matches(
             binary_item.artifact,
-            "debian:binary-package",
+            ArtifactCategory.BINARY_PACKAGE,
             work_request.workspace,
             {
                 "srcpkg_name": "hello",

@@ -17,6 +17,8 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 from django.db.models import F, Q
 
+from debusine.artifacts.models import ArtifactCategory
+
 
 def _dict_has_path(d: dict[str, Any], path: Sequence[str]) -> bool:
     """Does `d[path[0]][path[1]][...]` exist?"""
@@ -103,7 +105,7 @@ def make_data_field_renamer(
 
 
 def make_artifact_field_renamer(
-    category: str, renames: list[tuple[str, str]]
+    category: ArtifactCategory, renames: list[tuple[str, str]]
 ) -> migrations.RunPython:
     """Make a migration operation to rename an Artifact data field."""
     return make_data_field_renamer(

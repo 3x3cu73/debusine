@@ -26,6 +26,8 @@ from utils.worker import Worker
 
 import yaml
 
+from debusine.artifacts.models import ArtifactCategory
+
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +99,7 @@ class IntegrationTaskAutopkgtestTests(
 
         debian_autopkgtest_artifacts = 0
         for artifact in work_request["artifacts"]:
-            if artifact["category"] == "debian:autopkgtest":
+            if artifact["category"] == ArtifactCategory.AUTOPKGTEST:
                 debian_autopkgtest_artifacts += 1
 
                 # Expected testinfo.json in the artifact

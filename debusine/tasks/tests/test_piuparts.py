@@ -21,6 +21,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -159,7 +160,7 @@ class PiupartsTaskTests(
             return ArtifactResponse(
                 id=artifact_id,
                 workspace="System",
-                category="debian:system-tarball",
+                category=ArtifactCategory.SYSTEM_TARBALL,
                 created_at=datetime.datetime.now(),
                 data=data,
                 download_tar_gz_url=pydantic.parse_obj_as(

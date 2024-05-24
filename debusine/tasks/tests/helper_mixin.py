@@ -23,6 +23,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -241,7 +242,7 @@ class ExternalTaskHelperMixin(
         return ArtifactResponse(
             id=42,
             workspace="Testing",
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             created_at=datetime.datetime(
                 2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),
@@ -276,7 +277,7 @@ class ExternalTaskHelperMixin(
         return ArtifactResponse(
             id=42,
             workspace="Testing",
-            category="debian:system-image",
+            category=ArtifactCategory.SYSTEM_IMAGE,
             created_at=datetime.datetime(
                 2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),
@@ -315,7 +316,7 @@ class ExternalTaskHelperMixin(
         return ArtifactResponse(
             id=6,
             workspace="Testing",
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             created_at=datetime.datetime(
                 2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),
@@ -349,7 +350,7 @@ class ExternalTaskHelperMixin(
         return ArtifactResponse(
             id=7,
             workspace="Testing",
-            category="debian:binary-package",
+            category=ArtifactCategory.BINARY_PACKAGE,
             created_at=datetime.datetime(
                 2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
             ),

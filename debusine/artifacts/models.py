@@ -18,6 +18,25 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 
+class ArtifactCategory(enum.StrEnum):
+    """Possible artifact categories."""
+
+    WORK_REQUEST_DEBUG_LOGS = "debusine:work-request-debug-logs"
+    PACKAGE_BUILD_LOG = "debian:package-build-log"
+    UPLOAD = "debian:upload"
+    SOURCE_PACKAGE = "debian:source-package"
+    BINARY_PACKAGE = "debian:binary-package"
+    BINARY_PACKAGES = "debian:binary-packages"
+    LINTIAN = "debian:lintian"
+    AUTOPKGTEST = "debian:autopkgtest"
+    SYSTEM_TARBALL = "debian:system-tarball"
+    BLHC = "debian:blhc"
+    SYSTEM_IMAGE = "debian:system-image"
+
+    # Only implemented in tests.
+    TEST = "debusine:test"
+
+
 class ArtifactData(pydantic.BaseModel):
     """
     Base class for artifact data.

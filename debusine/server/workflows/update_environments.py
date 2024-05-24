@@ -13,6 +13,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Literal, assert_never
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
     UpdateEnvironmentsWorkflowData,
@@ -147,7 +148,7 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
         task_data_class: type[BaseTaskData],
         template: dict[str, Any],
         *,
-        category: str,
+        category: ArtifactCategory,
         display_name_prefix: str,
         vendor: str,
         codename: str,
@@ -243,7 +244,7 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
                             "mmdebstrap",
                             MmDebstrapData,
                             target.mmdebstrap_template,
-                            category="debian:system-tarball",
+                            category=ArtifactCategory.SYSTEM_TARBALL,
                             display_name_prefix="Build tarball",
                             vendor=self.data.vendor,
                             codename=codename,
@@ -262,7 +263,7 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
                             "simplesystemimagebuild",
                             SystemImageBuildData,
                             target.simplesystemimagebuild_template,
-                            category="debian:system-image",
+                            category=ArtifactCategory.SYSTEM_IMAGE,
                             display_name_prefix="Build image",
                             vendor=self.data.vendor,
                             codename=codename,

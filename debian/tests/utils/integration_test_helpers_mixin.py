@@ -18,6 +18,7 @@ from utils.client import Client
 import yaml
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
+from debusine.artifacts.models import ArtifactCategory
 from debusine.test import TestHelpersMixin
 
 
@@ -26,7 +27,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
 
     @staticmethod
     def _create_artifact(
-        package_name: str, apt_get_command: str, artifact_type: str
+        package_name: str, apt_get_command: str, artifact_type: ArtifactCategory
     ) -> int:
         """
         Create an artifact.
@@ -49,7 +50,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             files = list(temp_path.iterdir())
 
             data_yaml = temp_path / "artifact-data.yaml"
-            if artifact_type == "debian:source-package":
+            if artifact_type == ArtifactCategory.SOURCE_PACKAGE:
                 [dsc_file] = [
                     file for file in files if file.name.endswith(".dsc")
                 ]
@@ -58,7 +59,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                     name=package_name, version=version, files=files
                 )
                 data_yaml.write_text(yaml.safe_dump(src_artifact.data.dict()))
-            elif artifact_type == "debian:binary-package":
+            elif artifact_type == ArtifactCategory.BINARY_PACKAGE:
                 bin_artifact = BinaryPackage.create(file=files[0])
                 data_yaml.write_text(yaml.safe_dump(bin_artifact.data.dict()))
             else:
@@ -83,14 +84,14 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
     def create_artifact_source(cls, package_name: str) -> int:
         """Create a source artifact with hello files."""
         return cls._create_artifact(
-            package_name, "source", "debian:source-package"
+            package_name, "source", ArtifactCategory.SOURCE_PACKAGE
         )
 
     @classmethod
     def create_artifact_binary(cls, package_name: str) -> int:
         """Create a binary artifact."""
         return cls._create_artifact(
-            package_name, "download", "debian:binary-packages"
+            package_name, "download", ArtifactCategory.BINARY_PACKAGES
         )
 
     @classmethod
@@ -129,7 +130,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         with tempfile.TemporaryDirectory(
             prefix="debusine-integration-tests-"
         ) as temp_directory:
-            artifact_type = "debian:package-build-log"
+            artifact_type = ArtifactCategory.PACKAGE_BUILD_LOG
 
             temp_path = Path(temp_directory)
             (temp_path / filename).write_text(contents)
@@ -167,7 +168,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         )
 
         for artifact in work_request["artifacts"]:
-            if artifact["category"] == "debusine:work-request-debug-logs":
+            if artifact["category"] == ArtifactCategory.WORK_REQUEST_DEBUG_LOGS:
                 for path, file_information in artifact["files"].items():
                     print("------ FILE:", path)
                     print(">>>>>>>>>>>")

@@ -38,7 +38,9 @@ from debusine.client.models import FileRequest
 from debusine.test import TestHelpersMixin
 
 
-def unregister_local_artifact_subclass(category: str) -> None:
+def unregister_local_artifact_subclass(
+    category: data_models.ArtifactCategory,
+) -> None:
     """
     Unregister an artifact category.
 
@@ -58,7 +60,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         class TestArtifact(LocalArtifact[data_models.EmptyArtifactData]):
             """Custom artifact for testing."""
 
-            _category = "test"
+            _category = data_models.ArtifactCategory.TEST
 
         self.addCleanup(
             unregister_local_artifact_subclass, TestArtifact._category

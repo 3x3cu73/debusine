@@ -11,6 +11,7 @@
 
 from typing import Any
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -32,7 +33,7 @@ class CollectionTestMixin(TestHelpersMixin):
     ) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
                 "version": version,
@@ -67,7 +68,7 @@ class CollectionTestMixin(TestHelpersMixin):
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
         artifact, _ = self.create_artifact(
-            category="debian:binary-package",
+            category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
                 "srcpkg_version": srcpkg_version,
@@ -119,7 +120,7 @@ class CollectionTestMixin(TestHelpersMixin):
             },
         }
         lintian_artifact, _ = self.create_artifact(
-            category="debian:lintian", data={"summary": summary}
+            category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.create_artifact_relation(lintian_artifact, related_artifact)
         return lintian_artifact

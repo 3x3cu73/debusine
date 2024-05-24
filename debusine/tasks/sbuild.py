@@ -27,6 +27,7 @@ from debusine.artifacts import (
     PackageBuildLog,
     Upload,
 )
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import (
     BaseTaskWithExecutor,
@@ -198,13 +199,13 @@ class Sbuild(
 
         source_artifact_id = self.dynamic_data.input_source_artifact_id
         artifact = self.debusine.artifact_get(source_artifact_id)
-        if artifact.category != "debian:source-package":
+        if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
             self.append_to_log_file(
                 "fetch_input.log",
                 [
                     f"input.source_artifact points to a "
                     f"{artifact.category}, not the expected "
-                    f"debian:source-package."
+                    f"{ArtifactCategory.SOURCE_PACKAGE}."
                 ],
             )
             return False
@@ -219,8 +220,8 @@ class Sbuild(
         for artifact_id in self.dynamic_data.input_extra_binary_artifacts_ids:
             artifact = self.debusine.artifact_get(artifact_id)
             if artifact.category in (
-                "debian:binary-package",
-                "debian:binary-packages",
+                ArtifactCategory.BINARY_PACKAGE,
+                ArtifactCategory.BINARY_PACKAGES,
             ):
                 for file in artifact.files:
                     self._extra_packages.append(destination / file)
@@ -230,8 +231,8 @@ class Sbuild(
                     [
                         f"input.extra_binary_artifacts includes artifact "
                         f"{artifact_id}, a {artifact.category}, not the "
-                        f"expected debian:binary-package or "
-                        f"debian:binary-packages."
+                        f"expected {ArtifactCategory.BINARY_PACKAGE} or "
+                        f"{ArtifactCategory.BINARY_PACKAGES}."
                     ],
                 )
                 return False

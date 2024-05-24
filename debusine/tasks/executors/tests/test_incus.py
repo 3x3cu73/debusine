@@ -21,6 +21,7 @@ from unittest.mock import ANY, MagicMock, call, create_autospec, patch
 
 import yaml
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
@@ -146,7 +147,7 @@ class IncusImageCacheTests(IncusImageCacheTestMixin, TestCase):
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusImageCache(
-            self.debusine_api, "debian:system-tarball"
+            self.debusine_api, ArtifactCategory.SYSTEM_TARBALL
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -298,7 +299,7 @@ class IncusLXCImageCacheTests(
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusLXCImageCache(
-            self.debusine_api, "debian:system-tarball"
+            self.debusine_api, ArtifactCategory.SYSTEM_TARBALL
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")
@@ -408,7 +409,7 @@ class IncusVMImageCacheTests(IncusImageCacheTestMixin, TestCase):
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = IncusVMImageCache(
-            self.debusine_api, "debian:system-tarball"
+            self.debusine_api, ArtifactCategory.SYSTEM_TARBALL
         )
         self.artifact = self.fake_system_image_artifact()
         self.image_cache.image_cache_path = Path("/tmp/not-used")

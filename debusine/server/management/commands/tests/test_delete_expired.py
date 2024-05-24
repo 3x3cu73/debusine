@@ -22,6 +22,7 @@ from django.db.models.manager import Manager
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -437,7 +438,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
     def test_sweep_delete_artifacts_no_retains(self):
         """Sweep() delete the artifacts from the collections."""
         artifact, _ = self.create_artifact(
-            category="debian:system-tarball",
+            category=ArtifactCategory.SYSTEM_TARBALL,
             data={
                 "codename": "bookworm",
                 "architecture": "amd64",

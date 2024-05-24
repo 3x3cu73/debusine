@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Collection,
     default_workspace,
@@ -47,7 +48,9 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_no_name(self):
         """`do_add_artifact` requires an item name."""
-        artifact_1, _ = self.create_artifact(category="debusine:test", data={})
+        artifact_1, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
 
         with self.assertRaisesRegex(
             ItemAdditionError,
@@ -57,7 +60,9 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_raise_item_addition_error(self):
         """Test do_add_artifact raise error on Integrity issue."""
-        artifact_1, _ = self.create_artifact(category="debusine:test", data={})
+        artifact_1, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
         with mock.patch(
             "debusine.db.models.CollectionItem.objects.create_from_artifact"
         ) as mocked:
@@ -69,11 +74,15 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_replace(self):
         """`do_add_artifact` can replace an existing artifact."""
-        artifact_1, _ = self.create_artifact(category="debusine:test", data={})
+        artifact_1, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
         collection_item = self.manager.add_artifact(
             artifact_1, user=self.user, name="test"
         )
-        artifact_2, _ = self.create_artifact(category="debusine:test", data={})
+        artifact_2, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
 
         collection_item2 = self.manager.add_artifact(
             artifact_2, user=self.user, name="test", replace=True
@@ -89,7 +98,9 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_replace_nonexistent(self):
         """Replacing a nonexistent artifact is allowed."""
-        artifact, _ = self.create_artifact(category="debusine:test", data={})
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
 
         collection_item = self.manager.add_artifact(
             artifact, user=self.user, name="test", replace=True

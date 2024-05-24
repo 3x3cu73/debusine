@@ -16,6 +16,7 @@ from django.db.utils import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -532,7 +533,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
     def test_only_one_active_item_in_collection(self):
         """Cannot create duplicated CollectionItem (not removed)."""
         name = "Name of the item"
-        category = "debian:source-package"
+        category = ArtifactCategory.SOURCE_PACKAGE
 
         CollectionItem.objects.create(
             name=name,
@@ -559,7 +560,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
     def test_second_active_item_added_first_one_removed(self):
         """Can create "duplicated" CollectionItem if first one is removed."""
         name = "Name of the item"
-        category = "debian:source-package"
+        category = ArtifactCategory.SOURCE_PACKAGE
 
         CollectionItem.objects.create(
             name=name,
@@ -822,7 +823,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
     def test_str_collection_item_artifact(self):
         """Stringification is correct for CollectionItem for ARTIFACT."""
         name = "Name of the item"
-        category = "debian:source-package"
+        category = ArtifactCategory.SOURCE_PACKAGE
         artifact_item = CollectionItem.objects.create(
             name=name,
             category=category,
@@ -847,7 +848,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         collection_item = CollectionItem.objects.create(
             name="Name of the item",
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             collection=collection,
             child_type=CollectionItem.Types.COLLECTION,
             parent_collection=self.collection,
@@ -860,7 +861,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         """Stringification does not contain collection/artifact id."""
         collection_item = CollectionItem.objects.create(
             name="Name of the item",
-            category="debian:source-package",
+            category=ArtifactCategory.SOURCE_PACKAGE,
             child_type=CollectionItem.Types.BARE,
             parent_collection=self.collection,
             created_by_user=self.user,
