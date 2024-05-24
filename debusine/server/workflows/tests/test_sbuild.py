@@ -155,7 +155,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         expected_children = [
             (
                 "all",
-                {"build_components": ["any"], "host_architecture": "all"},
+                {"build_components": ["all"], "host_architecture": "amd64"},
             ),
             (
                 "amd64",
@@ -248,9 +248,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             (
                 "all",
                 {
-                    "build_components": ["any"],
+                    "build_components": ["all"],
                     "environment": tarballs["amd64"].id,
-                    "host_architecture": "all",
+                    "host_architecture": "amd64",
                 },
             ),
             (
