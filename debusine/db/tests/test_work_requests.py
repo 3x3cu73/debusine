@@ -30,6 +30,7 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     Token,
+    User,
     WorkRequest,
     Worker,
     WorkflowTemplate,
@@ -841,11 +842,18 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
 class WorkRequestTests(TestHelpersMixin, TestCase):
     """Tests for the WorkRequest class."""
 
-    def setUp(self) -> None:
+    user: ClassVar[User]
+    template: ClassVar[WorkflowTemplate]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Add a sample user to the test fixture."""
-        super().setUp()
-        self.user = get_user_model().objects.create_user(
+        cls.user = get_user_model().objects.create_user(
             username="usertest", password="userpassword"
+        )
+        cls.template = cls.create_workflow_template(
+            name="test",
+            task_name="noop",
         )
 
     def assert_data_must_be_dictionary(
@@ -1098,6 +1106,121 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             WorkRequest.objects.filter(supersedes__isnull=False), [wr1]
         )
 
+    def test_reschedule_checks(self) -> None:
+        """Test reschedule sanity checks."""
+        workflow = WorkRequest.objects.create_workflow(
+            template=self.template, data={}, created_by=self.user
+        )
+        with self.assertRaisesRegex(
+            ValueError, r"^Only worker or internal tasks can be rescheduled$"
+        ):
+            workflow.reschedule()
+
+        wr = workflow.create_child("noop")
+        wr.status = WorkRequest.Statuses.COMPLETED
+        wr.result = WorkRequest.Results.SUCCESS
+        wr.save()
+
+        wr1 = workflow.create_child("noop")
+        wr1.supersedes = wr
+        with self.assertRaisesRegex(
+            ValueError, r"^Cannot reschedule old superseded tasks$"
+        ):
+            wr.reschedule()
+        wr1.delete()
+        wr.refresh_from_db()
+
+        msg = r"^Only aborted or failed tasks can be rescheduled$"
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+        wr.status = WorkRequest.Statuses.COMPLETED
+        wr.result = WorkRequest.Results.ERROR
+        wr.save()
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+        wr.status = WorkRequest.Statuses.PENDING
+        wr.result = WorkRequest.Results.NONE
+        wr.save()
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+        wr.status = WorkRequest.Statuses.RUNNING
+        wr.result = WorkRequest.Results.NONE
+        wr.save()
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+        wr.status = WorkRequest.Statuses.BLOCKED
+        wr.result = WorkRequest.Results.NONE
+        wr.save()
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+    def test_reschedule(self) -> None:
+        """Test behaviour of reschedule."""
+        # An aborted workflow, with a failed task and one depending on it
+        workflow = WorkRequest.objects.create_workflow(
+            template=self.template, data={}, created_by=self.user
+        )
+        workflow.status = WorkRequest.Statuses.ABORTED
+        workflow.save()
+
+        wr_failed = workflow.create_child("noop")
+        wr_failed.status = WorkRequest.Statuses.COMPLETED
+        wr_failed.result = WorkRequest.Results.FAILURE
+        wr_failed.save()
+
+        wr_dep1 = workflow.create_child(
+            "noop", status=WorkRequest.Statuses.PENDING
+        )
+        wr_dep1.dependencies.add(wr_failed)
+        wr_dep2 = workflow.create_child(
+            "noop", status=WorkRequest.Statuses.COMPLETED
+        )
+        wr_dep2.dependencies.add(wr_failed)
+
+        # wr_failed gets rescheduled
+        wr_new = wr_failed.reschedule()
+
+        self.assertEqual(wr_new.workspace, wr_failed.workspace)
+        self.assertGreater(wr_new.created_at, wr_failed.created_at)
+        self.assertIsNone(wr_new.started_at)
+        self.assertIsNone(wr_new.completed_at)
+        self.assertEqual(wr_new.created_by, wr_failed.created_by)
+        self.assertEqual(wr_new.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr_new.result, WorkRequest.Results.NONE)
+        self.assertIsNone(wr_new.worker)
+        self.assertEqual(wr_new.task_type, wr_failed.task_type)
+        self.assertEqual(wr_new.task_name, wr_failed.task_name)
+        self.assertEqual(wr_new.task_data, wr_failed.task_data)
+        self.assertIsNone(wr_new.dynamic_task_data)
+        self.assertEqual(wr_new.priority_base, wr_failed.priority_base)
+        self.assertEqual(
+            wr_new.priority_adjustment, wr_failed.priority_adjustment
+        )
+        self.assertEqual(wr_new.unblock_strategy, wr_failed.unblock_strategy)
+        self.assertEqual(wr_new.parent, workflow)
+        self.assertEqual(
+            wr_new.workflow_data_json, wr_failed.workflow_data_json
+        )
+        self.assertEqual(
+            wr_new.event_reactions_json, wr_failed.event_reactions_json
+        )
+        self.assertIsNone(wr_new.internal_collection)
+        self.assertEqual(wr_new.expiration_delay, wr_failed.expiration_delay)
+        self.assertEqual(wr_new.supersedes, wr_failed)
+        self.assertEqual(wr_failed.superseded, wr_new)
+
+        self.assertQuerysetEqual(wr_dep1.dependencies.all(), [wr_new])
+        wr_dep1.refresh_from_db()
+        self.assertEqual(wr_dep1.status, WorkRequest.Statuses.BLOCKED)
+
+        self.assertQuerysetEqual(wr_dep2.dependencies.all(), [wr_new])
+        wr_dep2.refresh_from_db()
+        self.assertEqual(wr_dep2.status, WorkRequest.Statuses.COMPLETED)
+
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""
         wr = self.create_work_request()
@@ -1106,28 +1229,16 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
     def test_is_part_of_workflow_root(self) -> None:
         """A work request of type WORKFLOW is part of a workflow."""
-        template = WorkflowTemplate.objects.create(
-            name="test",
-            workspace=default_workspace(),
-            task_name="noop",
-            task_data={},
-        )
         wr = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=self.template, data={}, created_by=self.get_test_user()
         )
 
         self.assertTrue(wr.is_part_of_workflow)
 
     def test_is_part_of_workflow_child(self) -> None:
         """A work request with a parent is part of a workflow."""
-        template = WorkflowTemplate.objects.create(
-            name="test",
-            workspace=default_workspace(),
-            task_name="noop",
-            task_data={},
-        )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=self.template, data={}, created_by=self.get_test_user()
         )
         wr = self.create_work_request(parent=root)
 
@@ -1141,28 +1252,16 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
     def test_get_workflow_root_root(self) -> None:
         """A top-level work request in a workflow is its own root."""
-        template = WorkflowTemplate.objects.create(
-            name="test",
-            workspace=default_workspace(),
-            task_name="noop",
-            task_data={},
-        )
         wr = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=self.template, data={}, created_by=self.get_test_user()
         )
 
         self.assertEqual(wr.get_workflow_root(), wr)
 
     def test_get_workflow_root_child(self) -> None:
         """A child work request in a workflow has a root."""
-        template = WorkflowTemplate.objects.create(
-            name="test",
-            workspace=default_workspace(),
-            task_name="noop",
-            task_data={},
-        )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=self.template, data={}, created_by=self.get_test_user()
         )
         wr = self.create_work_request(parent=root)
 
@@ -1171,7 +1270,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
     def test_get_workflow_root_grandchild(self) -> None:
         """A grandchild work request in a workflow has a root."""
         template = WorkflowTemplate.objects.create(
-            name="test",
+            name="parent",
             workspace=default_workspace(),
             task_name="workrequestmanagerteststestworkflow",
             task_data={},

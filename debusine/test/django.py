@@ -364,12 +364,13 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
             data=data or {},
         )
 
+    @staticmethod
     def create_workflow_template(
-        self,
         name: str,
         task_name: str,
         *,
         workspace: Workspace | None = None,
+        task_data: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> WorkflowTemplate:
         """Create a workflow template."""
@@ -377,6 +378,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
             name=name,
             workspace=workspace or default_workspace(),
             task_name=task_name,
+            task_data=task_data or {},
             **kwargs,
         )
 

@@ -552,6 +552,57 @@ class WorkRequest(models.Model):
             ),
         )
 
+    def reschedule(self) -> "WorkRequest":
+        """Create a WorkRequest that supersedes this one."""
+        if self.task_type not in (TaskTypes.WORKER, TaskTypes.INTERNAL):
+            raise ValueError("Only worker or internal tasks can be rescheduled")
+
+        if hasattr(self, "superseded"):
+            raise ValueError("Cannot reschedule old superseded tasks")
+
+        if not (
+            self.status == WorkRequest.Statuses.ABORTED
+            or (
+                self.status == WorkRequest.Statuses.COMPLETED
+                and self.result == WorkRequest.Results.FAILURE
+            )
+        ):
+            raise ValueError("Only aborted or failed tasks can be rescheduled")
+
+        # TODO: compute dynamic data to see if all lookups can still be
+        # satisfied: this allows us to fail if any input artifacts where
+        # already expired, before making changes in the database.
+        # This check can be moved to a check-only method, to be used in views
+        # to assess whether an aborted/failed task can be restarted
+
+        work_request = WorkRequest.objects.create(
+            workspace=self.workspace,
+            created_by=self.created_by,
+            status=WorkRequest.Statuses.PENDING,
+            task_type=self.task_type,
+            task_name=self.task_name,
+            task_data=self.task_data,
+            priority_base=self.priority_base,
+            priority_adjustment=self.priority_adjustment,
+            unblock_strategy=self.unblock_strategy,
+            parent=self.parent,
+            workflow_data_json=self.workflow_data_json,
+            event_reactions_json=self.event_reactions_json,
+            expiration_delay=self.expiration_delay,
+            supersedes=self,
+        )
+
+        # Update any reverse-dependencies of the old work request to point to
+        # the new one, and move them from pending to blocked
+        for dep in self.reverse_dependencies.all():
+            dep.dependencies.remove(self)
+            dep.dependencies.add(work_request)
+            if dep.status == WorkRequest.Statuses.PENDING:
+                dep.status = WorkRequest.Statuses.BLOCKED
+                dep.save()
+
+        return work_request
+
     def clean(self):
         """
         Ensure that task data is valid for this task name.
