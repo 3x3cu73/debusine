@@ -1165,6 +1165,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             template=self.template, data={}, created_by=self.user
         )
         workflow.status = WorkRequest.Statuses.ABORTED
+        workflow.completed_at = timezone.now()
         workflow.save()
 
         wr_failed = workflow.create_child("noop")
@@ -1220,6 +1221,34 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertQuerysetEqual(wr_dep2.dependencies.all(), [wr_new])
         wr_dep2.refresh_from_db()
         self.assertEqual(wr_dep2.status, WorkRequest.Statuses.COMPLETED)
+
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertIsNone(workflow.completed_at)
+
+    def test_reschedule_in_running_workflow(self) -> None:
+        """Test rescheduling a task in a running workflow."""
+        # An aborted workflow, with a failed task and one depending on it
+        workflow = WorkRequest.objects.create_workflow(
+            template=self.template, data={}, created_by=self.user
+        )
+        now = timezone.now()
+        workflow.status = WorkRequest.Statuses.RUNNING
+        # Bogus value to check that it does not get reset
+        workflow.completed_at = now
+        workflow.save()
+
+        wr_failed = workflow.create_child("noop")
+        wr_failed.status = WorkRequest.Statuses.COMPLETED
+        wr_failed.result = WorkRequest.Results.FAILURE
+        wr_failed.save()
+
+        # wr_failed gets rescheduled
+        wr_failed.reschedule()
+
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(workflow.completed_at, now)
 
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""

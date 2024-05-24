@@ -601,6 +601,14 @@ class WorkRequest(models.Model):
                 dep.status = WorkRequest.Statuses.BLOCKED
                 dep.save()
 
+        # If the task was part of an aborted workflow, set it back to running
+        if (
+            workflow := work_request.parent
+        ) and workflow.status == WorkRequest.Statuses.ABORTED:
+            workflow.status = WorkRequest.Statuses.RUNNING
+            workflow.completed_at = None
+            workflow.save()
+
         return work_request
 
     def clean(self):
