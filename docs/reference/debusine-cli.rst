@@ -34,32 +34,39 @@ Return values of the ``debusine`` command:
 Sub-commands
 ------------
 
-.. todo::
-
-   Document all the subcommands.
+``debusine`` provides sub-commands to manipulate
+:ref:`explanation-work-requests`, :ref:`explanation-workflows`,
+:ref:`explanation-artifacts`, etc., described in ``--help``:
 
 .. code-block:: console
 
     $ debusine --help
     usage: debusine [-h] [--server SERVER] [--config-file CONFIG_FILE] [-s] [-d]
-                    {list-work-requests,show-work-request,create-work-request,create-artifact,import-debian-artifact,download-artifact,show-artifact,on-work-request-completed}
+                    {list-work-requests,show-work-request,create-work-request,manage-work-request,create-workflow-template,[...]}
                     ...
-
+    
     Interacts with a debusine server.
-
+    
     positional arguments:
-      {list-work-requests,show-work-request,create-work-request,create-artifact,import-debian-artifact,download-artifact,show-artifact,on-work-request-completed}
+      {list-work-requests,show-work-request,create-work-request,manage-work-request,create-workflow-template,[...]}
                             Sub command
         list-work-requests  List all work requests
         show-work-request   Print the status of a work request
         create-work-request
-                            Create a work request and schedule the execution. Work request is read from
-                            stdin in YAML format
-        create-artifact     Create an artifact
-        import-debian-artifact
-                            Import a Debian source/binary package
-        download-artifact   Download an artifact in .tar.gz format
-        show-artifact       Show artifact information
-        on-work-request-completed
-                            Execute a command when a work request is completed. Arguments to the command:
-                            WorkRequest.id and WorkRequest.result
+                            Create a work request and schedule the execution. Work request is read from stdin in YAML format
+        manage-work-request
+                            Manage a work request
+        create-workflow-template
+                            Create a workflow template
+	[...]
+
+Each sub-command is self-documented, use ``debusine sub-command
+--help``:
+
+.. code-block:: console
+
+    $ debusine create-workflow --help
+    usage: debusine create-workflow [-h] [--workspace WORKSPACE] [--data DATA] template_name
+    
+    positional arguments:
+    [...]
