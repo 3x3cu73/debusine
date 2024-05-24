@@ -21,7 +21,7 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import BackendType, SbuildData
+from debusine.tasks.models import BackendType, SbuildBuildComponent, SbuildData
 
 
 class SbuildWorkflow(Workflow[SbuildWorkflowData]):
@@ -99,18 +99,24 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
             case _ as unreachable:
                 assert_never(unreachable)
 
+    def _get_host_architecture(self, architecture: str) -> str:
+        """
+        Get the host architecture to build a given architecture.
+
+        `architecture` may be "all".
+        """
+        # TODO (#358): un-hardcode "amd64" default,
+        # possibly support XS-Build-Indep-Architecture
+        return "amd64" if architecture == "all" else architecture
+
     def _get_environment(self, architecture: str) -> Artifact:
         """Lookup an environment to build on the given architecture."""
         vendor, codename = self.data.target_distribution.split(":", 1)
         envtype = self.environment_type
 
-        # TODO (#358): un-hardcode "amd64" default,
-        # possibly support XS-Build-Indep-Architecture
-        expanded_arch = "amd64" if architecture == "all" else architecture
-
         lookup = (
             f"{vendor}/match:format={envtype}:"
-            f"codename={codename}:architecture={expanded_arch}"
+            f"codename={codename}:architecture={architecture}"
         )
         if self.data.environment_variant:
             lookup += f":variant={self.data.environment_variant}"
@@ -164,13 +170,20 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 # Make sure we have environments for all architectures we need
                 for arch in self.architectures:
                     # Attempt to get the environment to validate its lookup
-                    self._get_environment(arch)
+                    self._get_environment(self._get_host_architecture(arch))
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
         assert self.work_request is not None
         children = self.work_request.children.all()
-        existing_arches = {e.task_data["host_architecture"] for e in children}
+        existing_arches: set[str] = set()
+        for child in children:
+            if child.task_data["build_components"] == [
+                SbuildBuildComponent.ALL
+            ]:
+                existing_arches.add("all")
+            else:
+                existing_arches.add(child.task_data["host_architecture"])
 
         # Idempotence
         # It is unlikely that there are workrequests already created that we do
@@ -195,11 +208,19 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         backend = self.data.backend
 
         for architecture in sorted(architectures):
+            host_architecture = self._get_host_architecture(architecture)
             task_data = SbuildData(
                 input=self.data.input,
-                host_architecture=architecture,
+                host_architecture=host_architecture,
                 backend=backend,
                 distribution=codename,
+                build_components=[
+                    (
+                        SbuildBuildComponent.ALL
+                        if architecture == "all"
+                        else SbuildBuildComponent.ANY
+                    )
+                ],
             )
             self.work_request.create_child(
                 task_name="sbuild",
@@ -214,13 +235,21 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         """Create WorkRequests using non-schroot backends."""
         assert self.work_request is not None
         for architecture in sorted(architectures):
-            env = self._get_environment(architecture)
+            host_architecture = self._get_host_architecture(architecture)
+            env = self._get_environment(host_architecture)
 
             task_data = SbuildData(
                 input=self.data.input,
-                host_architecture=architecture,
+                host_architecture=host_architecture,
                 environment=env.id,
                 backend=self.data.backend,
+                build_components=[
+                    (
+                        SbuildBuildComponent.ALL
+                        if architecture == "all"
+                        else SbuildBuildComponent.ANY
+                    )
+                ],
             )
             self.work_request.create_child(
                 task_name="sbuild",
