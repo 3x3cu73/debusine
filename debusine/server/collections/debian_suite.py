@@ -20,7 +20,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -52,7 +52,7 @@ def make_pool_filename(
 class DebianSuiteManager(CollectionManagerInterface):
     """Manage collection of category debian:suite."""
 
-    COLLECTION_CATEGORY = "debian:suite"
+    COLLECTION_CATEGORY = CollectionCategory.SUITE
     VALID_ARTIFACT_CATEGORIES = frozenset(
         {ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.BINARY_PACKAGE}
     )

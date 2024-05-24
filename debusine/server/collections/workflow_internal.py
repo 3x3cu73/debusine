@@ -14,6 +14,7 @@ from typing import Any
 from django.db import IntegrityError
 from django.utils import timezone
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import Artifact, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -31,7 +32,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
     long-running workflows).
     """
 
-    COLLECTION_CATEGORY = "debusine:workflow-internal"
+    COLLECTION_CATEGORY = CollectionCategory.WORKFLOW_INTERNAL
     VALID_ARTIFACT_CATEGORIES = None
 
     def do_add_artifact(

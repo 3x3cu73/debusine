@@ -16,7 +16,7 @@ from django.db import IntegrityError
 from django.db.models import Q
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -27,7 +27,7 @@ from debusine.server.collections.base import (
 class DebianEnvironmentsManager(CollectionManagerInterface):
     """Manage collection of category debian:environments."""
 
-    COLLECTION_CATEGORY = "debian:environments"
+    COLLECTION_CATEGORY = CollectionCategory.ENVIRONMENTS
     VALID_ARTIFACT_CATEGORIES = frozenset(
         {
             ArtifactCategory.SYSTEM_TARBALL,

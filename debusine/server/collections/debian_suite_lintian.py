@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import LintianArtifact, SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, ArtifactRelation, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -28,7 +28,7 @@ from debusine.server.collections.base import (
 class DebianSuiteLintianManager(CollectionManagerInterface):
     """Manage collection of category debian:suite-lintian."""
 
-    COLLECTION_CATEGORY = "debian:suite-lintian"
+    COLLECTION_CATEGORY = CollectionCategory.SUITE_LINTIAN
     VALID_ARTIFACT_CATEGORIES = frozenset({ArtifactCategory.LINTIAN})
 
     def get_related_source_package(self, artifact: Artifact) -> Artifact:

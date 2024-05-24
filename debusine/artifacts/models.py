@@ -37,6 +37,18 @@ class ArtifactCategory(enum.StrEnum):
     TEST = "debusine:test"
 
 
+class CollectionCategory(enum.StrEnum):
+    """Possible collection categories."""
+
+    ENVIRONMENTS = "debian:environments"
+    SUITE = "debian:suite"
+    SUITE_LINTIAN = "debian:suite-lintian"
+    WORKFLOW_INTERNAL = "debusine:workflow-internal"
+
+    # Only implemented in tests.
+    TEST = "debusine:test"
+
+
 class ArtifactData(pydantic.BaseModel):
     """
     Base class for artifact data.
