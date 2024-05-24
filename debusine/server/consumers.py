@@ -202,6 +202,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
                 self._worker.token.hash, self.channel_name
             )
 
+            await database_sync_to_async(self._worker.refresh_from_db)()
             await database_sync_to_async(self._worker.mark_disconnected)()
             logger.info(
                 "Worker disconnected: %s (code: %s)",
