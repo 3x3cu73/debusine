@@ -280,6 +280,9 @@ class Sbuild(
                 cmd += [
                     "--chroot-mode=unshare",
                     f"--chroot={self.executor.image_name()}",
+                    # Remove any dangling resolv.conf symlink (from
+                    # systemd-resolved installed in the environment, #1071736)
+                    "--chroot-setup-commands=rm -f /etc/resolv.conf",
                 ]
             else:
                 virt_server = self.executor.autopkgtest_virt_server()
