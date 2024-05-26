@@ -72,7 +72,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             data={**data, "with_dev": True},
         )
 
-        tarball_item = environments_manager.add_artifact(tarball, user=user)
+        tarball_item = environments_manager.add_artifact(
+            tarball, user=user, variables={"backend": "unshare"}
+        )
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all"}
@@ -111,7 +113,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         # add with explicit :variant
         tarball_item = environments_manager.add_artifact(
-            tarball, user=user, variables={"variant": "buildd"}
+            tarball,
+            user=user,
+            variables={"variant": "buildd", "backend": "unshare"},
         )
 
         wr = WorkRequest.objects.create_workflow(
@@ -221,7 +225,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         }
         for arch in ("amd64", "s390x"):
             environments.manager.add_artifact(
-                tarballs[arch], user=self.get_test_user()
+                tarballs[arch],
+                user=self.get_test_user(),
+                variables={"backend": "unshare"},
             )
 
         # Create a source package
