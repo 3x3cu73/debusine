@@ -116,8 +116,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         envtype = self.environment_type
 
         lookup = (
-            f"{vendor}/match:format={envtype}:"
-            f"codename={codename}:architecture={architecture}"
+            f"{vendor}/match:format={envtype}"
+            f":codename={codename}:architecture={architecture}"
+            f":backend={self.data.backend}"
         )
         if self.data.environment_variant:
             lookup += f":variant={self.data.environment_variant}"
