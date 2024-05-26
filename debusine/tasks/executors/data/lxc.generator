@@ -1,6 +1,6 @@
 #!/bin/sh
 # Source: https://github.com/lxc/distrobuilder/blob/main/distrobuilder/lxc.generator
-# @ 06a0fa20a06548b590fb9247e535eb93f3dc2c58
+# @ f6b2e14fa0ff8da33763c7527655f3f007a6493d
 # Copyright: 2021-2024, The distrobuilder authors
 # License: Apache 2.0
 
@@ -97,6 +97,7 @@ fix_systemd_override_unit() {
 		[ "${systemd_version}" -ge 239 ] && echo "NoNewPrivileges=no";
 		[ "${systemd_version}" -ge 249 ] && echo "LoadCredential=";
 		[ "${systemd_version}" -ge 254 ] && echo "PrivateNetwork=no";
+		[ "${systemd_version}" -ge 256 ] && echo "ImportCredential=";
 
 		# Additional settings for privileged containers
 		if is_lxc_privileged_container; then
@@ -107,7 +108,7 @@ fix_systemd_override_unit() {
 			[ "${systemd_version}" -ge 244 ] && echo "ProtectKernelLogs=no";
 			[ "${systemd_version}" -ge 232 ] && echo "ProtectKernelModules=no";
 			[ "${systemd_version}" -ge 231 ] && echo "ReadWritePaths=";
-			[ "${systemd_version}" -ge 254 ] && echo "ImportCredential=";
+			[ "${systemd_version}" -ge 254 ] && [ "${systemd_version}" -lt 256 ] && echo "ImportCredential=";
 		fi
 
 		true;
@@ -172,7 +173,7 @@ is_in_path NetworkManager && nm_exists=1
 for path in /usr/lib/systemd/systemd /lib/systemd/systemd; do
 	[ -x "${path}" ] || continue
 
-	systemd_version="$("${path}" --version | head -n1 | cut -d' ' -f2)"
+	systemd_version="$("${path}" --version | head -n1 | cut -d' ' -f2 | cut -d'~' -f1)"
 	break
 done
 
