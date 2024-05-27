@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import debusine.utils
+from debusine.artifacts.models import CollectionCategory
 from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
@@ -63,13 +64,14 @@ class Piuparts(
         assert environment is not None
         return PiupartsDynamicData(
             environment_id=task_database.lookup_single_artifact(
-                environment, default_category="debian:environments"
+                environment, default_category=CollectionCategory.ENVIRONMENTS
             ),
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
             ),
             base_tgz_id=task_database.lookup_single_artifact(
-                self.data.base_tgz, default_category="debian:environments"
+                self.data.base_tgz,
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
         )
 

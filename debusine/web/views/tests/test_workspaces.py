@@ -19,6 +19,7 @@ import lxml.objectify
 
 from rest_framework import status
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import Collection, Workspace
 from debusine.test import TestHelpersMixin
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -53,7 +54,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
         cls.collection = cls.create_collection(
             "Public",
-            "debusine:workflow-internal",
+            CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_public,
         )
 

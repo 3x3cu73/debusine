@@ -22,7 +22,7 @@ from django.db.models.manager import Manager
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -120,7 +120,7 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         artifact_id_3.save()
 
         collection_1 = self.create_collection(
-            "internal", "debusine:workflow-internal"
+            "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
         work_request_1 = self.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
@@ -171,7 +171,7 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         artifact_id_1 = Artifact.objects.all()[0]
         artifact_id_2 = Artifact.objects.all()[1]
         collection_1 = self.create_collection(
-            "internal", "debusine:workflow-internal"
+            "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
         collection_1.manager.add_artifact(
             artifact_id_1, user=self.get_test_user(), name="artifact1"
@@ -452,7 +452,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
 
         collection = Collection.objects.create(
             name="Debian",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=default_workspace(),
             retains_artifacts=Collection.RetainsArtifacts.NEVER,
         )

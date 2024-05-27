@@ -18,6 +18,7 @@ from django.db.models import Q, TextField
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -83,7 +84,7 @@ def _lookup_single_first(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
 ) -> LookupResult:
     """
@@ -119,7 +120,7 @@ def _lookup_single_first(
                         "a workflow"
                     )
                 name = f"workflow-{workflow_root.id}"
-                category = "debusine:workflow-internal"
+                category = str(CollectionCategory.WORKFLOW_INTERNAL)
             elif "@" in lookup:
                 name, category = lookup.rsplit("@", 1)
             elif default_category is not None:
@@ -146,7 +147,7 @@ def lookup_single(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.ARTIFACT],
 ) -> LookupResultArtifact: ...
@@ -158,7 +159,7 @@ def lookup_single(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.COLLECTION],
 ) -> LookupResultCollection: ...
@@ -170,7 +171,7 @@ def lookup_single(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
 ) -> LookupResult: ...
@@ -181,7 +182,7 @@ def lookup_single(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
 ) -> LookupResult:
@@ -251,7 +252,7 @@ def _lookup_dict(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
 ) -> list[LookupResult]:
@@ -321,7 +322,7 @@ def lookup_multiple(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.ARTIFACT],
 ) -> Sequence[LookupResultArtifact]: ...
@@ -333,7 +334,7 @@ def lookup_multiple(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[CollectionItem.Types.COLLECTION],
 ) -> Sequence[LookupResultCollection]: ...
@@ -345,7 +346,7 @@ def lookup_multiple(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
 ) -> Sequence[LookupResult]: ...
@@ -356,7 +357,7 @@ def lookup_multiple(
     workspace: Workspace,
     *,
     user: User | None,
-    default_category: str | None = None,
+    default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: CollectionItem.Types | None = None,
 ) -> Sequence[LookupResult]:

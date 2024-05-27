@@ -15,6 +15,7 @@ from django.db import migrations
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models.collections import _CollectionRetainsArtifacts
 
 
@@ -27,7 +28,7 @@ def update_collection(
     for collection in Collection.objects.all():
         if collection.retains_artifacts_bool:
             collection.retains_artifacts = _CollectionRetainsArtifacts.ALWAYS
-        elif collection.category == "debusine:workflow-internal" and (
+        elif collection.category == CollectionCategory.WORKFLOW_INTERNAL and (
             m := re.match(r"^workflow-([0-9]+)$", collection.name)
         ):
             collection.workflow = WorkRequest.objects.get(id=m.group(1))

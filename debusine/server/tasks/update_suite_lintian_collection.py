@@ -15,7 +15,7 @@ from typing import Any
 
 from django.db.models import QuerySet
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.tasks.models import UpdateSuiteLintianCollectionData
 from debusine.server.tasks.update_derived_collection import (
@@ -31,8 +31,8 @@ class UpdateSuiteLintianCollection(
 
     TASK_VERSION = 1
 
-    BASE_COLLECTION_CATEGORIES = ("debian:suite",)
-    DERIVED_COLLECTION_CATEGORIES = ("debian:suite-lintian",)
+    BASE_COLLECTION_CATEGORIES = (CollectionCategory.SUITE,)
+    DERIVED_COLLECTION_CATEGORIES = (CollectionCategory.SUITE_LINTIAN,)
 
     def find_expected_derived_items(
         self, relevant_base_items: QuerySet[CollectionItem]

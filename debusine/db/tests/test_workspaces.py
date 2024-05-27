@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from django.test import TestCase
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Collection,
     FileInStore,
@@ -49,7 +50,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     def _get_collection(
         workspace: Workspace,
         name: str,
-        category: str = "debian:suite",
+        category: CollectionCategory = CollectionCategory.SUITE,
         user: User | None = None,
     ) -> Collection:
         """Shortcut to lookup a collection from a workspace."""
@@ -85,7 +86,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         name: str,
         expected: Collection,
         *,
-        category: str = "debian:suite",
+        category: CollectionCategory = CollectionCategory.SUITE,
         user: User | None = None,
     ):
         """Check that collection lookup yields the given result."""
@@ -101,7 +102,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         workspace: Workspace,
         name: str,
         *,
-        category: str = "debian:suite",
+        category: CollectionCategory = CollectionCategory.SUITE,
         user: User | None = None,
     ):
         """Check that collection lookup fails."""
@@ -213,7 +214,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         a, b, c = self.a, self.b, self.c
 
         a1 = self.create_collection(
-            name="a", category="debian:suite", workspace=a
+            name="a", category=CollectionCategory.SUITE, workspace=a
         )
 
         # Lookup locally
@@ -239,10 +240,10 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         a, b, c, d = self.a, self.b, self.c, self.d
 
         cb = self.create_collection(
-            name="a", category="debian:suite", workspace=b
+            name="a", category=CollectionCategory.SUITE, workspace=b
         )
         cc = self.create_collection(
-            name="a", category="debian:suite", workspace=c
+            name="a", category=CollectionCategory.SUITE, workspace=c
         )
 
         # Lookup happens in order
@@ -261,9 +262,13 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     def test_user_restrictions(self) -> None:
         """Test user restriction enforcement."""
         wpub = self.create_workspace(name="public", public=True)
-        cpub = self.create_collection("test", "debian:suite", workspace=wpub)
+        cpub = self.create_collection(
+            "test", CollectionCategory.SUITE, workspace=wpub
+        )
         wpriv = self.create_workspace(name="private", public=False)
-        cpriv = self.create_collection("test", "debian:suite", workspace=wpriv)
+        cpriv = self.create_collection(
+            "test", CollectionCategory.SUITE, workspace=wpriv
+        )
         wstart = self.create_workspace(name="start", public=True)
 
         self.assertGetCollectionFails(wstart, "test", user=None)

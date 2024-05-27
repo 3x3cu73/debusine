@@ -20,7 +20,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.state import StateApps
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     FileStore,
@@ -700,7 +700,7 @@ class MigrationTests(TestHelpersMixin, TestCase):
         )
         Collection.objects.create(
             name="test",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=workspace,
             retains_artifacts=True,
         )
@@ -712,13 +712,13 @@ class MigrationTests(TestHelpersMixin, TestCase):
         )
         Collection.objects.create(
             name=f"workflow-{workflow.id}",
-            category="debusine:workflow-internal",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=workspace,
             retains_artifacts=False,
         )
         Collection.objects.create(
             name="test",
-            category="debusine:workflow-internal",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=workspace,
             retains_artifacts=False,
         )

@@ -13,7 +13,7 @@ from typing import Any
 
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.scheduler import schedule
@@ -266,7 +266,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING
         collection = self.create_collection(
-            name="debian", category="debian:environments"
+            name="debian", category=CollectionCategory.ENVIRONMENTS
         )
         tarball, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,

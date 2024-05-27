@@ -22,7 +22,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -351,7 +351,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
     @staticmethod
     def create_collection(
         name: str,
-        category: str,
+        category: CollectionCategory,
         *,
         workspace: Workspace | None = None,
         data: dict[str, Any] | None = None,

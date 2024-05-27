@@ -21,7 +21,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -88,10 +88,10 @@ class PiupartsTaskTests(
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
-                    "debian:environments",
+                    CollectionCategory.ENVIRONMENTS,
                 ): 1,
                 # base_tgz
-                (44, "debian:environments"): 44,
+                (44, CollectionCategory.ENVIRONMENTS): 44,
             },
             multiple_lookups={
                 # input.binary_artifacts
@@ -127,7 +127,7 @@ class PiupartsTaskTests(
         def _create_basetgz_file(
             artifact_id: int,
             destination: Path,
-            default_category: str | None = None,  # noqa: U100
+            default_category: CollectionCategory | None = None,  # noqa: U100
         ):
             with tarfile.open(destination / filename, "w:xz") as tar:
                 tarinfo = tarfile.TarInfo(name="./foo")

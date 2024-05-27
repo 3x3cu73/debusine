@@ -13,7 +13,7 @@ import re
 from abc import ABC
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -43,7 +43,7 @@ class CollectionManagerInterface(ABC):
     """Interface to manage a collection."""
 
     # Category of the managed collection
-    COLLECTION_CATEGORY: str = ""
+    COLLECTION_CATEGORY: CollectionCategory
 
     # Valid categories of the artifacts added in the collection; if None,
     # any category is valid
@@ -51,7 +51,9 @@ class CollectionManagerInterface(ABC):
 
     # Valid categories of the collections added in the collection; if None,
     # any category is valid
-    VALID_COLLECTION_CATEGORIES: frozenset[str] | None = frozenset()
+    VALID_COLLECTION_CATEGORIES: frozenset[CollectionCategory] | None = (
+        frozenset()
+    )
 
     MANAGERS: dict[str, type["CollectionManagerInterface"]] = {}
 

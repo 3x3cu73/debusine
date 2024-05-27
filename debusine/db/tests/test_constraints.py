@@ -16,6 +16,7 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.models import CheckConstraint, Q
 from django.test import TestCase
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models import Collection, CollectionItem, User
 from debusine.test import TestHelpersMixin
@@ -185,7 +186,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         collection = Collection.objects.create(
             name="debian",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
         )
 
@@ -208,13 +209,17 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         # Not allowed: the category debian:environments does not allow
         # duplicated codename and architecture in the same collection
         CollectionItem.objects.create(
-            **item_kwargs, name="name3", category="debian:environments"
+            **item_kwargs,
+            name="name3",
+            category=CollectionCategory.ENVIRONMENTS,
         )
 
         msg_contents = "db_collectionitem_unique_debian_environments"
         with self.assertRaisesRegex(IntegrityError, msg_contents):
             CollectionItem.objects.create(
-                **item_kwargs, name="name4", category="debian:environments"
+                **item_kwargs,
+                name="name4",
+                category=CollectionCategory.ENVIRONMENTS,
             )
 
     @staticmethod

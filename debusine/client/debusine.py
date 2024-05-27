@@ -38,6 +38,7 @@ from requests_toolbelt.downloadutils.stream import stream_response_to_file
 import tenacity
 
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
@@ -475,7 +476,7 @@ class Debusine:
         lookup: "LookupSingle",
         work_request: int,
         expect_type: Literal[CollectionItemType.ARTIFACT],
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponseArtifact: ...
 
     @overload
@@ -484,7 +485,7 @@ class Debusine:
         lookup: "LookupSingle",
         work_request: int,
         expect_type: Literal[CollectionItemType.COLLECTION],
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponseCollection: ...
 
     @overload
@@ -493,7 +494,7 @@ class Debusine:
         lookup: "LookupSingle",
         work_request: int,
         expect_type: CollectionItemType,
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponse: ...
 
     def lookup_single(
@@ -501,7 +502,7 @@ class Debusine:
         lookup: "LookupSingle",
         work_request: int,
         expect_type: CollectionItemType,
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponse:
         """Look up a single collection item."""
         request = LookupSingleRequest(
@@ -520,7 +521,7 @@ class Debusine:
         lookup: "LookupMultiple",
         work_request: int,
         expect_type: Literal[CollectionItemType.ARTIFACT],
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponseArtifact]: ...
 
     @overload
@@ -529,7 +530,7 @@ class Debusine:
         lookup: "LookupMultiple",
         work_request: int,
         expect_type: Literal[CollectionItemType.COLLECTION],
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponseCollection]: ...
 
     @overload
@@ -538,7 +539,7 @@ class Debusine:
         lookup: "LookupMultiple",
         work_request: int,
         expect_type: CollectionItemType,
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponse]: ...
 
     def lookup_multiple(
@@ -546,7 +547,7 @@ class Debusine:
         lookup: "LookupMultiple",
         work_request: int,
         expect_type: CollectionItemType,
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponse]:
         """Look up multiple collection items."""
         request = LookupMultipleRequest(

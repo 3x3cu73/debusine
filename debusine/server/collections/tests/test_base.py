@@ -14,6 +14,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -32,7 +33,7 @@ from debusine.test import TestHelpersMixin
 class TestInstance(CollectionManagerInterface):
     """Instance used for testing."""
 
-    COLLECTION_CATEGORY = "debusine:testing"
+    COLLECTION_CATEGORY = CollectionCategory.TEST
 
     def do_add_artifact(
         self,
@@ -89,7 +90,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
 
         self.collection = Collection.objects.create(
             name="Test Collection",
-            category="debusine:testing",
+            category=CollectionCategory.TEST,
             workspace=self.workspace,
         )
         self.manager = TestInstance(self.collection)
@@ -223,7 +224,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
     def test_get_manager_for(self):
         """Test getting specialized manager."""
         collection = Collection.objects.create(
-            name="Testing", category="debian:suite", workspace=self.workspace
+            name="Testing",
+            category=CollectionCategory.SUITE,
+            workspace=self.workspace,
         )
         manager = CollectionManagerInterface.get_manager_for(collection)
         self.assertEqual(type(manager), DebianSuiteManager)

@@ -16,6 +16,7 @@ from django.test import TestCase
 
 import yaml
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Collection,
     DEFAULT_WORKSPACE_NAME,
@@ -32,7 +33,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
     def test_create_collection_from_file(self):
         """`create_collection` creates a new collection (data in file)."""
         name = "test"
-        category = "debian:suite"
+        category = CollectionCategory.SUITE
         data = {"may_reuse_versions": True}
         data_file = self.create_temporary_file(
             contents=yaml.safe_dump(data).encode()
@@ -52,7 +53,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
     def test_create_collection_from_stdin(self):
         """`create_collection` creates a new collection (data in file)."""
         name = "test"
-        category = "debian:suite"
+        category = CollectionCategory.SUITE
         data = {"may_reuse_versions": True}
         stdout, stderr, exit_code = call_command(
             "create_collection",
@@ -72,7 +73,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
     def test_create_collection_empty_data(self):
         """`create_collection` defaults data to {}."""
         name = "test"
-        category = "debian:environments"
+        category = CollectionCategory.ENVIRONMENTS
         stdout, stderr, exit_code = call_command(
             "create_collection", name, category, stdin=io.StringIO()
         )
@@ -87,7 +88,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
     def test_create_collection_different_workspace(self):
         """`create_collection` can use a non-default workspace."""
         name = "test"
-        category = "debian:environments"
+        category = CollectionCategory.ENVIRONMENTS
         workspace_name = "test-workspace"
         Workspace.objects.create_with_name(workspace_name)
         stdout, stderr, exit_code = call_command(
@@ -114,7 +115,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
             call_command(
                 "create_collection",
                 "test",
-                "debian:environments",
+                CollectionCategory.ENVIRONMENTS,
                 stdin=io.StringIO(":"),
             )
 
@@ -128,7 +129,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
             call_command(
                 "create_collection",
                 "test",
-                "debian:environments",
+                CollectionCategory.ENVIRONMENTS,
                 "--workspace",
                 "nonexistent",
                 stdin=io.StringIO(),
@@ -140,7 +141,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
         """`create_collection` returns error: duplicated name and category."""
         Collection.objects.create(
             name="test",
-            category="debian:suite",
+            category=CollectionCategory.SUITE,
             workspace=default_workspace(),
             data={},
         )
@@ -151,7 +152,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
             call_command(
                 "create_collection",
                 "test",
-                "debian:suite",
+                CollectionCategory.SUITE,
                 stdin=io.StringIO(yaml.safe_dump({"may_reuse_versions": True})),
             )
 

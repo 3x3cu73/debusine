@@ -37,6 +37,7 @@ from django.views import View
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -2879,7 +2880,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
         self,
         lookup: str,
         expect_type: CollectionItem.Types,
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ):
         """Make a lookup request."""
         data = {
@@ -3113,7 +3114,7 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
         self,
         lookup: dict[str, Any] | list[str | dict[str, Any]],
         expect_type: CollectionItem.Types,
-        default_category: str | None = None,
+        default_category: CollectionCategory | None = None,
     ):
         """Make a lookup request."""
         data = {

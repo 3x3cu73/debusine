@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -41,7 +41,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         self.collection = Collection.objects.create(
             name="Debian",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
         )
 

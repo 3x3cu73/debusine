@@ -20,7 +20,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -52,7 +52,7 @@ def make_pool_filename(
 class DebianSuiteManager(CollectionManagerInterface):
     """Manage collection of category debian:suite."""
 
-    COLLECTION_CATEGORY = "debian:suite"
+    COLLECTION_CATEGORY = CollectionCategory.SUITE
     VALID_ARTIFACT_CATEGORIES = frozenset(
         {ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.BINARY_PACKAGE}
     )
@@ -164,10 +164,12 @@ class DebianSuiteManager(CollectionManagerInterface):
         """Add the artifact into the managed collection."""
         if variables is None or "component" not in variables:
             raise ItemAdditionError(
-                "Adding to debian:suite requires a component"
+                f"Adding to {CollectionCategory.SUITE} requires a component"
             )
         if "section" not in variables:
-            raise ItemAdditionError("Adding to debian:suite requires a section")
+            raise ItemAdditionError(
+                f"Adding to {CollectionCategory.SUITE} requires a section"
+            )
         if artifact.category == ArtifactCategory.SOURCE_PACKAGE:
             source_package_data = SourcePackage.create_data(artifact.data)
             data = {
@@ -182,8 +184,8 @@ class DebianSuiteManager(CollectionManagerInterface):
             assert artifact.category == ArtifactCategory.BINARY_PACKAGE
             if "priority" not in variables:
                 raise ItemAdditionError(
-                    "Adding a binary package to debian:suite requires a "
-                    "priority"
+                    f"Adding a binary package to {CollectionCategory.SUITE} "
+                    f"requires a priority"
                 )
             binary_package_data = BinaryPackage.create_data(artifact.data)
             data = {

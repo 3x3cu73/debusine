@@ -27,6 +27,7 @@ from django.db.models import (
 
 import jsonpath_rw
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models.workspaces import Workspace
 
@@ -330,7 +331,8 @@ class CollectionItem(models.Model):
                     "parent_collection",
                 ],
                 condition=Q(
-                    category="debian:environments", removed_at__isnull=True
+                    category=CollectionCategory.ENVIRONMENTS,
+                    removed_at__isnull=True,
                 ),
                 nulls_distinct=False,
                 name="%(app_label)s_%(class)s_unique_debian_environments",

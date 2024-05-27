@@ -31,7 +31,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -582,7 +582,8 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         assert wr.internal_collection is not None
         self.assertEqual(wr.internal_collection.name, f"workflow-{wr.id}")
         self.assertEqual(
-            wr.internal_collection.category, "debusine:workflow-internal"
+            wr.internal_collection.category,
+            CollectionCategory.WORKFLOW_INTERNAL,
         )
         self.assertEqual(wr.internal_collection.workspace, template.workspace)
         self.assertEqual(
@@ -1840,7 +1841,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             task_name="test",
         )
         c = self.create_collection(
-            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
+            name=f"workflow-{wr.id}",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
         )
         cm = CollectionManagerInterface.get_manager_for(c)
         a_replaced, _ = self.create_artifact(
@@ -1944,7 +1946,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         )
         c = Collection.objects.create(
             name="debian",
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=default_workspace(),
         )
         tarball, _ = self.create_artifact(
@@ -1982,7 +1984,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             task_name="test",
         )
         self.create_collection(
-            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
+            name=f"workflow-{wr.id}",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
         )
         self.create_artifact(category=ArtifactCategory.TEST, work_request=wr)
         # This action does not specify an item name.
@@ -2008,7 +2011,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             task_name="test",
         )
         self.create_collection(
-            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
+            name=f"workflow-{wr.id}",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
         )
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
@@ -2033,7 +2037,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
             task_name="test",
         )
         self.create_collection(
-            name=f"workflow-{wr.id}", category="debusine:workflow-internal"
+            name=f"workflow-{wr.id}",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
         )
         self.create_artifact(category=ArtifactCategory.TEST, work_request=wr)
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
@@ -2063,13 +2068,14 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
         different_workspace = Workspace.objects.create_with_name(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
-            category="debusine:workflow-internal",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=different_workspace,
         )
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "collection": (
-                    "test_differentworkspace@debusine:workflow-internal"
+                    f"test_differentworkspace@"
+                    f"{CollectionCategory.WORKFLOW_INTERNAL}"
                 ),
                 "artifact_filters": {"category": ArtifactCategory.TEST},
             }

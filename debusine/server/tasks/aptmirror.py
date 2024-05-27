@@ -27,7 +27,7 @@ from debian.deb822 import Deb822, Packages, Sources
 from django.db import transaction
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -101,12 +101,12 @@ class APTMirror(BaseInternalTask[APTMirrorData]):
         """The `debian:suite` collection this task is updating."""
         try:
             return Collection.objects.get(
-                name=self.data.collection, category="debian:suite"
+                name=self.data.collection, category=CollectionCategory.SUITE
             )
         except Collection.DoesNotExist:
             raise TaskConfigError(
                 f"Collection '{self.data.collection}' with category "
-                f"'debian:suite' not found"
+                f"'{CollectionCategory.SUITE}' not found"
             )
 
     @functools.cached_property

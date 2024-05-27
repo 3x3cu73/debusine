@@ -11,7 +11,7 @@
 
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -143,6 +143,6 @@ class CollectionTestMixin(TestHelpersMixin):
         """Create a debian:environments collection."""
         return Collection.objects.create(
             name=name,
-            category="debian:environments",
+            category=CollectionCategory.ENVIRONMENTS,
             workspace=default_workspace(),
         )

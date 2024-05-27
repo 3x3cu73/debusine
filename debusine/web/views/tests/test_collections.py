@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from rest_framework import status
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import Collection, Workspace
 from debusine.test import TestHelpersMixin
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -36,12 +37,12 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         cls.workspace_private = cls.create_workspace(name="Private")
         cls.collection_public = cls.create_collection(
             "public",
-            "debusine:workflow-internal",
+            CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_public,
         )
         cls.collection_private = cls.create_collection(
             "private",
-            "debusine:workflow-internal",
+            CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_private,
         )
 
@@ -89,7 +90,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 url_name,
                 kwargs={
                     "wname": "Public",
-                    "ccat": "debusine:workflow-internal",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
                     "cname": "public",
                 },
             )
@@ -101,7 +102,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 url_name,
                 kwargs={
                     "wname": "Private",
-                    "ccat": "debusine:workflow-internal",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
                     "cname": "private",
                 },
             )
@@ -113,7 +114,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 url_name,
                 kwargs={
                     "wname": "does-not-exist",
-                    "ccat": "debusine:workflow-internal",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
                     "cname": "public",
                 },
             )
@@ -125,7 +126,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 url_name,
                 kwargs={
                     "wname": "Public",
-                    "ccat": "debusine:workflow-internal",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
                     "cname": "does-not-exist",
                 },
             )
@@ -150,7 +151,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 url_name,
                 kwargs={
                     "wname": "Private",
-                    "ccat": "debusine:workflow-internal",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
                     "cname": "private",
                 },
             )
@@ -170,7 +171,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 "workspaces:collections:detail",
                 kwargs={
                     "wname": "Public",
-                    "ccat": "debusine:workflow-internal",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
                     "cname": "public",
                 },
             )
@@ -191,7 +192,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 "workspaces:collections:search",
                 kwargs={
                     "wname": "Public",
-                    "ccat": "debusine:workflow-internal",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
                     "cname": "public",
                 },
             )
