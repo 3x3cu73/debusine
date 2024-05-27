@@ -603,9 +603,13 @@ class WorkRequest(models.Model):
             dep.add_dependency(work_request)
 
         # If the task was part of an aborted workflow, set it back to running
-        if (
-            workflow := work_request.parent
-        ) and workflow.status == WorkRequest.Statuses.ABORTED:
+        if (workflow := work_request.parent) and (
+            workflow.status == WorkRequest.Statuses.ABORTED
+            or (
+                workflow.status == WorkRequest.Statuses.COMPLETED
+                and workflow.result == WorkRequest.Results.FAILURE
+            )
+        ):
             workflow.status = WorkRequest.Statuses.RUNNING
             workflow.completed_at = None
             workflow.save()
