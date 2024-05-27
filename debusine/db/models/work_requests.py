@@ -557,6 +557,10 @@ class WorkRequest(models.Model):
         if self.task_type not in (TaskTypes.WORKER, TaskTypes.INTERNAL):
             raise ValueError("Only worker or internal tasks can be rescheduled")
 
+        # TODO: implement rescheduling a workflow, which can involve more
+        # complex work like rescheduling each of its work requests that aborted
+        # or failed (see #416)
+
         if hasattr(self, "superseded"):
             raise ValueError("Cannot reschedule old superseded tasks")
 
