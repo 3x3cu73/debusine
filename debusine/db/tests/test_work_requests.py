@@ -9,6 +9,7 @@
 
 """Unit tests for the work request models."""
 
+import io
 import logging
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
@@ -40,6 +41,10 @@ from debusine.db.models import (
 from debusine.db.models.workers import WorkerManager
 from debusine.server.collections import (
     CollectionManagerInterface,
+)
+from debusine.server.management.commands.delete_expired import (
+    DeleteExpiredWorkRequests,
+    DeleteOperation,
 )
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
@@ -1105,6 +1110,31 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertQuerysetEqual(
             WorkRequest.objects.filter(supersedes__isnull=False), [wr1]
         )
+
+    def test_supersedes_expired(self) -> None:
+        """Test expiring a superseded work request."""
+        wr = self.create_work_request(task_name="noop")
+        wr.created_at = timezone.now() - timedelta(days=365)
+        wr.expiration_delay = timedelta(days=7)
+        wr.save()
+        wr1 = self.create_work_request(task_name="noop")
+        wr1.supersedes = wr
+        wr1.save()
+
+        # Expire the superseded work request
+        with (
+            io.StringIO() as stdout,
+            io.StringIO() as stderr,
+            DeleteOperation(out=stdout, err=stderr, dry_run=False) as operation,
+        ):
+            delete_expired = DeleteExpiredWorkRequests(operation)
+            delete_expired.run()
+
+        self.assertQuerysetEqual(WorkRequest.objects.filter(pk=wr.pk), [])
+        wr1.refresh_from_db()
+
+        # Supersedes is set to None
+        self.assertIsNone(wr1.supersedes)
 
     def test_reschedule_checks(self) -> None:
         """Test reschedule sanity checks."""
