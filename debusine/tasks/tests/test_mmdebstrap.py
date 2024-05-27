@@ -188,6 +188,7 @@ class MmDebstrapTests(
             "mmdebstrap",
             "--mode=unshare",
             "--format=tar",
+            "--architectures=amd64",
             "--verbose",
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
             (
