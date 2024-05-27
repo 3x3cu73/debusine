@@ -592,14 +592,15 @@ class WorkRequest(models.Model):
             supersedes=self,
         )
 
+        # Copy forward dependencies
+        for dep in self.dependencies.all():
+            work_request.add_dependency(dep)
+
         # Update any reverse-dependencies of the old work request to point to
         # the new one, and move them from pending to blocked
         for dep in self.reverse_dependencies.all():
             dep.dependencies.remove(self)
-            dep.dependencies.add(work_request)
-            if dep.status == WorkRequest.Statuses.PENDING:
-                dep.status = WorkRequest.Statuses.BLOCKED
-                dep.save()
+            dep.add_dependency(work_request)
 
         # If the task was part of an aborted workflow, set it back to running
         if (

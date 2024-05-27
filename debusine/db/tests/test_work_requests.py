@@ -1173,6 +1173,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
 
+        # Two reverse dependencies
         wr_dep1 = workflow.create_child(
             "noop", status=WorkRequest.Statuses.PENDING
         )
@@ -1181,6 +1182,11 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
         wr_dep2.dependencies.add(wr_failed)
+        # One forward dependency
+        wr_fdep1 = workflow.create_child(
+            "noop", status=WorkRequest.Statuses.COMPLETED
+        )
+        wr_failed.dependencies.add(wr_fdep1)
 
         # wr_failed gets rescheduled
         wr_new = wr_failed.reschedule()
@@ -1213,6 +1219,8 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr_new.expiration_delay, wr_failed.expiration_delay)
         self.assertEqual(wr_new.supersedes, wr_failed)
         self.assertEqual(wr_failed.superseded, wr_new)
+
+        self.assertQuerysetEqual(wr_new.dependencies.all(), [wr_fdep1])
 
         self.assertQuerysetEqual(wr_dep1.dependencies.all(), [wr_new])
         wr_dep1.refresh_from_db()
