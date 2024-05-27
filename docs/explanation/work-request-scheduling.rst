@@ -30,6 +30,12 @@ The ``aborted`` status is a special case, it can only be set by the
 submitter or by an administrator. It is the official way to cancel a work
 request.
 
+A failed work request can be retried, in which case a new work request is
+created superseding the old one, its dynamic task data is recomputed with new
+lookups to update references to artifacts like build environments, and previous
+work request dependencies are updated to point to the new one, effectively
+replacing it. The superseded work request will be kept for inspection.
+
 Priorities
 ==========
 

@@ -456,6 +456,13 @@ class WorkRequest(models.Model):
         "Collection", null=True, blank=True, on_delete=models.PROTECT
     )
     expiration_delay = models.DurationField(blank=True, null=True)
+    supersedes = models.OneToOneField(
+        "WorkRequest",
+        on_delete=models.SET_NULL,
+        related_name="superseded",
+        null=True,
+        blank=True,
+    )
 
     class Meta(TypedModelMeta):
         indexes = [
@@ -544,6 +551,74 @@ class WorkRequest(models.Model):
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),
         )
+
+    def reschedule(self) -> "WorkRequest":
+        """Create a WorkRequest that supersedes this one."""
+        if self.task_type not in (TaskTypes.WORKER, TaskTypes.INTERNAL):
+            raise ValueError("Only worker or internal tasks can be rescheduled")
+
+        # TODO: implement rescheduling a workflow, which can involve more
+        # complex work like rescheduling each of its work requests that aborted
+        # or failed (see #416)
+
+        if hasattr(self, "superseded"):
+            raise ValueError("Cannot reschedule old superseded tasks")
+
+        if not (
+            self.status == WorkRequest.Statuses.ABORTED
+            or (
+                self.status == WorkRequest.Statuses.COMPLETED
+                and self.result == WorkRequest.Results.FAILURE
+            )
+        ):
+            raise ValueError("Only aborted or failed tasks can be rescheduled")
+
+        # TODO: compute dynamic data to see if all lookups can still be
+        # satisfied: this allows us to fail if any input artifacts where
+        # already expired, before making changes in the database.
+        # This check can be moved to a check-only method, to be used in views
+        # to assess whether an aborted/failed task can be restarted
+
+        work_request = WorkRequest.objects.create(
+            workspace=self.workspace,
+            created_by=self.created_by,
+            status=WorkRequest.Statuses.PENDING,
+            task_type=self.task_type,
+            task_name=self.task_name,
+            task_data=self.task_data,
+            priority_base=self.priority_base,
+            priority_adjustment=self.priority_adjustment,
+            unblock_strategy=self.unblock_strategy,
+            parent=self.parent,
+            workflow_data_json=self.workflow_data_json,
+            event_reactions_json=self.event_reactions_json,
+            expiration_delay=self.expiration_delay,
+            supersedes=self,
+        )
+
+        # Copy forward dependencies
+        for dep in self.dependencies.all():
+            work_request.add_dependency(dep)
+
+        # Update any reverse-dependencies of the old work request to point to
+        # the new one, and move them from pending to blocked
+        for dep in self.reverse_dependencies.all():
+            dep.dependencies.remove(self)
+            dep.add_dependency(work_request)
+
+        # If the task was part of an aborted workflow, set it back to running
+        if (workflow := work_request.parent) and (
+            workflow.status == WorkRequest.Statuses.ABORTED
+            or (
+                workflow.status == WorkRequest.Statuses.COMPLETED
+                and workflow.result == WorkRequest.Results.FAILURE
+            )
+        ):
+            workflow.status = WorkRequest.Statuses.RUNNING
+            workflow.completed_at = None
+            workflow.save()
+
+        return work_request
 
     def clean(self):
         """
@@ -837,30 +912,39 @@ class WorkRequest(models.Model):
 
     def maybe_finish_workflow(self) -> bool:
         """Update workflow status if its children are no longer in progress."""
+        # Only relevant for running workflows where all work requests have been
+        # either completed or aborted
         if (
-            self.task_type == TaskTypes.WORKFLOW
-            and self.status == WorkRequest.Statuses.RUNNING
-            and not self.has_children_in_progress
+            self.task_type != TaskTypes.WORKFLOW
+            or self.status != WorkRequest.Statuses.RUNNING
+            or self.has_children_in_progress
         ):
-            if not self.children.exclude(
-                status=WorkRequest.Statuses.COMPLETED
-            ).exists():
-                # All child requests completed normally.
-                if not self.children.exclude(
-                    Q(result=WorkRequest.Results.SUCCESS)
-                    | Q(workflow_data_json__contains={"allow_failure": True})
-                ).exists():
-                    # All child requests completed with SUCCESS.
-                    self.mark_completed(WorkRequest.Results.SUCCESS)
-                else:
-                    # Some child requests completed with FAILURE or ERROR.
-                    self.mark_completed(WorkRequest.Results.FAILURE)
-            else:
-                # Some child requests were aborted.
-                self.mark_aborted()
-            return True
-        else:
             return False
+
+        # If there are aborted child requests, abort the workflow
+        if (
+            self.children.filter(superseded__isnull=True)
+            .exclude(status=WorkRequest.Statuses.COMPLETED)
+            .exists()
+        ):
+            self.mark_aborted()
+            return True
+
+        # If there are failed/errored child requests, fail the workflow
+        if (
+            self.children.filter(superseded__isnull=True)
+            .exclude(
+                Q(result=WorkRequest.Results.SUCCESS)
+                | Q(workflow_data_json__contains={"allow_failure": True})
+            )
+            .exists()
+        ):
+            self.mark_completed(WorkRequest.Results.FAILURE)
+            return True
+
+        # All child requests succeeded
+        self.mark_completed(WorkRequest.Results.SUCCESS)
+        return True
 
     def can_be_unblocked(self) -> bool:
         """Return True if and only if this work request can be unblocked."""

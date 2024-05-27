@@ -360,6 +360,14 @@ Work Requests have the following important properties:
 * workflow_data: JSON dict controlling some workflow specific behaviour
 * event_reactions: JSON dict describing actions to perform in response to
   specific events.
+* internal_collection: (only for workflow work requests): reference to a
+  ``debusine:workflow-internal`` collection (see
+  :ref:`collection-workflow-internal`) that holds artifacts produced during
+  this workflow
+* expiration_delay: retention time (in days) for this work request in the
+  database
+* supersedes: optional work request that has been superseded by this one: this
+  is used to track previous attempts when retrying tasks.
 
 Blocked work requests using the ``deps`` unblock strategy may have
 dependencies on other work requests. Those are only used to control the
