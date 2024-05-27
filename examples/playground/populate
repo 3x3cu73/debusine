@@ -281,6 +281,11 @@ class Playground:
             priority="optional",
         )
 
+    def populate_users(self):
+        """Set password for test user."""
+        self.user.set_password("playground")
+        self.user.save()
+
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -328,6 +333,7 @@ def main():
     # Add packages to the debian suite
     with transaction.atomic():
         playground.populate_suite()
+        playground.populate_users()
 
 
 if __name__ == '__main__':
