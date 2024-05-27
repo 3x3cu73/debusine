@@ -82,6 +82,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             "mmdebstrap",
             "--mode=unshare",
             "--format=tar",
+            f"--architectures={self.data.bootstrap_options.architecture}",
             "--verbose",
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
             # Set "find"'s cwd to "$1". Otherwise, find cwd is the
