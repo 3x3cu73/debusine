@@ -251,12 +251,17 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(schedule(), [wr])
 
+        environment = (
+            "debian/match:format=tarball:codename=bookworm"
+            ":architecture={}:backend=unshare"
+        )
+
         expected_children = [
             (
                 "all",
                 {
                     "build_components": ["all"],
-                    "environment": tarballs["amd64"].id,
+                    "environment": environment.format("amd64"),
                     "host_architecture": "amd64",
                 },
             ),
@@ -264,7 +269,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "amd64",
                 {
                     "build_components": ["any"],
-                    "environment": tarballs["amd64"].id,
+                    "environment": environment.format("amd64"),
                     "host_architecture": "amd64",
                 },
             ),
@@ -272,7 +277,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "s390x",
                 {
                     "build_components": ["any"],
-                    "environment": tarballs["s390x"].id,
+                    "environment": environment.format("s390x"),
                     "host_architecture": "s390x",
                 },
             ),
