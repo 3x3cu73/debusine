@@ -4,8 +4,50 @@
 Release history
 ===============
 
-0.3.0
------
+0.3.1 (2024-05-28)
+------------------
+
+Server
+~~~~~~
+
+* Namespace collections under workspaces.
+* Refresh worker from database before marking it disconnected, so that we
+  don't lose changes made using ``debusine-admin edit_worker_metadata``.
+* Add backend capability to reschedule aborted or failed work requests.
+* ``sbuild`` workflow:
+
+  * Fix task data for ``Architecture: all`` work requests.
+  * Specify the backend in environment lookups.
+  * Defer environment resolution.
+
+Web UI
+~~~~~~
+
+* Fix typo resulting in HTTP 500 error in collection detail view.
+
+Worker
+~~~~~~
+
+* Handle systemd 256 in ``incus-lxc`` executor.
+* Handle dangling ``/etc/resolv.conf`` symlinks in environments in the
+  ``unshare`` executor.
+* Fix ``mmdebstrap`` task to specify the architecture of the chroot.
+
+Documentation
+~~~~~~~~~~~~~
+
+* Fix several errors in the "Getting started with debusine" tutorial.
+* Adjust "The debusine command" reference to refer to self-documenting
+  ``--help`` output.
+
+Quality
+~~~~~~~
+
+* Skip some integration tests for architectures that weren't in bookworm.
+* Add enums for artifact and collection categories, to guard against typos.
+
+0.3.0 (2024-05-23)
+------------------
 
 Highlights:
 

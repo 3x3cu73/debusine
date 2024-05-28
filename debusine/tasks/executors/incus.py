@@ -320,7 +320,7 @@ class IncusLXCImageCache(IncusImageCache):
             ),
             "/lib/systemd/system/systemd-networkd.service",
         )
-        # Install lxc.generator. Contains hacks for systemd < 255
+        # Install lxc.generator. Contains hacks for systemd < 257
         self.add_tar_file(
             dest,
             "rootfs/etc/systemd/system-generators/lxc",
