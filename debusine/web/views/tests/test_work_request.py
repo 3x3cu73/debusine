@@ -193,6 +193,42 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "<li>Artifacts:</li>", html=True)
 
+    def test_get_work_request_superseded(self):
+        """Check that superseding/superseded links show up."""
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.result = WorkRequest.Results.NONE
+        self.work_request.save()
+
+        wr_new = self.create_work_request()
+        wr_new.supersedes = self.work_request
+        wr_new.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        li = tree.xpath("//li[@id='link-superseded']")[0]
+        self.assertEqual(li.text.strip(), "Superseded by:")
+        self.assertEqual(
+            li.a.get("href"),
+            reverse("work-requests:detail", kwargs={"pk": wr_new.pk}),
+        )
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": wr_new.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        li = tree.xpath("//li[@id='link-supersedes']")[0]
+        self.assertEqual(li.text.strip(), "Supersedes:")
+        self.assertEqual(
+            li.a.get("href"),
+            reverse(
+                "work-requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
+
     def make_work_request_lintian(self, work_request: WorkRequest):
         """Change work_request to "lintian", create source artifact."""
         work_request.task_name = "lintian"
