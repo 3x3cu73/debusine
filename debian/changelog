@@ -1,3 +1,10 @@
+debusine (0.3.1) unstable; urgency=medium
+
+  * New release, mainly bug-fixes to 0.3.0 (see release-history document for
+    details).
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 28 May 2024 11:23:48 +0100
+
 debusine (0.3.0) unstable; urgency=medium
 
   * New release (see release-history document for details).  Highlights:
