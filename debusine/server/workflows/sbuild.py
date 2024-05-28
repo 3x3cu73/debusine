@@ -110,8 +110,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         # possibly support XS-Build-Indep-Architecture
         return "amd64" if architecture == "all" else architecture
 
-    def _get_environment(self, architecture: str) -> Artifact:
-        """Lookup an environment to build on the given architecture."""
+    def _get_environment_lookup(self, architecture: str) -> str:
+        """Build the environment lookup for building on architecture."""
         vendor, codename = self.data.target_distribution.split(":", 1)
         envtype = self.environment_type
 
@@ -122,6 +122,13 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         )
         if self.data.environment_variant:
             lookup += f":variant={self.data.environment_variant}"
+
+        return lookup
+
+    def _get_environment(self, architecture: str) -> Artifact:
+        """Lookup an environment to build on the given architecture."""
+        lookup = self._get_environment_lookup(architecture)
+        envtype = self.environment_type
 
         # set in BaseInternalTask.__init__() along with work_request
         assert self.workspace is not None
@@ -238,12 +245,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         assert self.work_request is not None
         for architecture in sorted(architectures):
             host_architecture = self._get_host_architecture(architecture)
-            env = self._get_environment(host_architecture)
+            env = self._get_environment_lookup(host_architecture)
 
             task_data = SbuildData(
                 input=self.data.input,
                 host_architecture=host_architecture,
-                environment=env.id,
+                environment=env,
                 backend=self.data.backend,
                 build_components=[
                     (
