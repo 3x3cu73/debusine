@@ -53,9 +53,10 @@ from debusine.web.views.work_request import (
 class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
     """Tests for WorkRequestDetailView class."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         """Set up common objects."""
-        self.workspace = Workspace.objects.first()
+        cls.workspace = Workspace.objects.first()
         started_at = timezone.now()
         duration = 73
         task_data = {
@@ -64,9 +65,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         }
         completed_at = started_at + timedelta(seconds=duration)
 
-        self.work_request = self.create_work_request(
+        cls.work_request = cls.create_work_request(
             mark_running=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
             started_at=timezone.now(),
             completed_at=completed_at,
             task_data=task_data,
@@ -526,12 +527,11 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         "in public workspaces are listed."
     )
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         """Create workspaces used in the tests."""
-        self.private_workspace = self.create_workspace(name="Private")
-        self.public_workspace = self.create_workspace(
-            name="Public", public=True
-        )
+        cls.private_workspace = cls.create_workspace(name="Private")
+        cls.public_workspace = cls.create_workspace(name="Public", public=True)
 
     def test_get_no_work_request(self):
         """No work requests in the server: 'No work requests' in response."""
