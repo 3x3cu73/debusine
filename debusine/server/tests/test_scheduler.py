@@ -37,7 +37,7 @@ from debusine.server.scheduler import (
     schedule,
     schedule_for_worker,
 )
-from debusine.server.tasks.noop import InternalNoop
+from debusine.server.tasks.noop import ServerNoop
 from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
@@ -748,7 +748,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
             WorkRequest.Statuses.RUNNING
         )
 
-    @mock.patch("debusine.server.scheduler.run_internal_task.apply_async")
+    @mock.patch("debusine.server.scheduler.run_server_task.apply_async")
     def test_schedule_for_worker_concurrency(
         self, mock_apply_async  # noqa: U100
     ):
@@ -757,17 +757,17 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         worker.concurrency = 3
         worker.dynamic_metadata = {
             "system:worker_type": WorkerType.CELERY,
-            "server:internalnoop:version": InternalNoop.TASK_VERSION,
+            "server:servernoop:version": ServerNoop.TASK_VERSION,
         }
 
         for _ in range(3):
             work_request = TestHelpersMixin.create_work_request(
-                task_type=TaskTypes.SERVER, task_name="internalnoop"
+                task_type=TaskTypes.SERVER, task_name="servernoop"
             )
             self.assertEqual(work_request, schedule_for_worker(worker))
 
         work_request = TestHelpersMixin.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="internalnoop"
+            task_type=TaskTypes.SERVER, task_name="servernoop"
         )
         self.assertIsNone(schedule_for_worker(worker))
 
@@ -907,17 +907,17 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         finally:
             thread.stop_transaction()
 
-    @mock.patch("debusine.server.scheduler.run_internal_task.apply_async")
+    @mock.patch("debusine.server.scheduler.run_server_task.apply_async")
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    def test_internal_task(self, mock_apply_async):
-        """schedule_for_worker() dispatches internal tasks to Celery."""
+    def test_server_task(self, mock_apply_async):
+        """schedule_for_worker() dispatches server tasks to Celery."""
         worker = Worker.objects.get_or_create_celery()
         worker.dynamic_metadata = {
             "system:worker_type": WorkerType.CELERY,
-            "server:internalnoop:version": InternalNoop.TASK_VERSION,
+            "server:servernoop:version": ServerNoop.TASK_VERSION,
         }
         work_request = TestHelpersMixin.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="internalnoop"
+            task_type=TaskTypes.SERVER, task_name="servernoop"
         )
 
         result = schedule_for_worker(worker)
@@ -929,7 +929,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         )
         self.assertRegex(
             mock_apply_async.call_args.kwargs["task_id"],
-            fr"^internalnoop_{work_request.id}_"
+            fr"^servernoop_{work_request.id}_"
             r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         )
 

@@ -766,3 +766,64 @@ class MigrationTests(TestHelpersMixin, TestCase):
             ],
             [True, False, False, False],
         )
+
+    def test_internalnoop_rename(self):
+        """`internalnoop` work requests are renamed to `servernoop`."""
+        migrate_from = [("db", "0061_workrequest_supersedes")]
+        migrate_to = [("db", "0062_rename_internalnoop")]
+        old_work_requests = [
+            (TaskTypes.WORKER, "internalnoop", {"result": True}),
+            (TaskTypes.SERVER, "noop", {"result": True}),
+            (TaskTypes.SERVER, "internalnoop", {"result": True}),
+            (TaskTypes.SERVER, "internalnoop", {"result": False}),
+        ]
+        new_work_requests = [
+            (TaskTypes.WORKER, "internalnoop", {"result": True}),
+            (TaskTypes.SERVER, "noop", {"result": True}),
+            (TaskTypes.SERVER, "servernoop", {"result": True}),
+            (TaskTypes.SERVER, "servernoop", {"result": False}),
+        ]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        for task_type, task_name, task_data in old_work_requests:
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                workspace=workspace,
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
+                task_type=task_type,
+                task_name=task_name,
+                task_data=task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertCountEqual(
+            [
+                (request.task_type, request.task_name, request.task_data)
+                for request in new_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.all()
+            ],
+            new_work_requests,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertCountEqual(
+            [
+                (request.task_type, request.task_name, request.task_data)
+                for request in old_apps.get_model(
+                    "db", "WorkRequest"
+                ).objects.all()
+            ],
+            old_work_requests,
+        )

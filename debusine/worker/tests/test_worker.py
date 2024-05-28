@@ -746,25 +746,25 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             'Task: sbuild Error configure: Invalid schema'
         )
 
-    async def test_internal_task(self):
-        """An external worker refuses to run an internal task."""
+    async def test_server_task(self):
+        """An external worker refuses to run a server task."""
 
-        class InternalTestData(task_models.BaseTaskData):
+        class ServerTestData(task_models.BaseTaskData):
             pass
 
-        class InternalTest(
-            BaseTask[InternalTestData, task_models.BaseDynamicTaskData]
+        class ServerTest(
+            BaseTask[ServerTestData, task_models.BaseDynamicTaskData]
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
 
         self.addCleanup(
-            BaseTask._sub_tasks[TaskTypes.SERVER].__delitem__, "internaltest"
+            BaseTask._sub_tasks[TaskTypes.SERVER].__delitem__, "servertest"
         )
 
         next_work_request = WorkRequestResponse(
             id=52,
-            task_name="internaltest",
+            task_name="servertest",
             created_at="2022-01-05T11:14:22.242178Z",
             started_at=None,
             completed_at=None,
@@ -783,8 +783,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
 
         await self.assert_execute_work_request_send_and_log_error(
-            "Task: internaltest Error setup:"
-            " 'internaltest' is not a registered Worker task_name"
+            "Task: servertest Error setup:"
+            " 'servertest' is not a registered Worker task_name"
         )
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:

@@ -26,7 +26,7 @@ except ImportError:
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
-from debusine.server.tasks import BaseInternalTask
+from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import UpdateDerivedCollectionData
 
 
@@ -50,7 +50,7 @@ class DerivedCollectionChange:
     base_item_ids: set[int] = pydantic.Field(default_factory=set)
 
 
-class UpdateDerivedCollection(ABC, BaseInternalTask[TD], Generic[TD]):
+class UpdateDerivedCollection(ABC, BaseServerTask[TD], Generic[TD]):
     """Task that updates a derived collection from a base collection."""
 
     TASK_VERSION = 1

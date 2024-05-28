@@ -616,7 +616,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
     def test_post_non_worker_task(self):
         """Client POST a WorkRequest without enough rights for that type."""
         work_request_serialized = {
-            'task_name': 'internalnoop',
+            'task_name': 'servernoop',
             'task_data': {'foo': 'bar'},
         }
         response = self.post_work_requests(work_request_serialized)
@@ -624,15 +624,15 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         self.assertResponseProblem(
             response,
             "Cannot create work request: task name is not registered",
-            '^Task name: "internalnoop"',
+            '^Task name: "servernoop"',
         )
 
     def test_post_non_worker_task_superuser(self):
-        """Superusers can POST an internal task."""
+        """Superusers can POST a server task."""
         token = self.create_superuser_token()
 
         work_request_serialized = {
-            'task_name': 'internalnoop',
+            'task_name': 'servernoop',
             'task_data': {'foo': 'bar'},
         }
         response = self.post_work_requests(work_request_serialized, token=token)

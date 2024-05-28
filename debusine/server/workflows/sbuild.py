@@ -130,7 +130,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         lookup = self._get_environment_lookup(architecture)
         envtype = self.environment_type
 
-        # set in BaseInternalTask.__init__() along with work_request
+        # set in BaseServerTask.__init__() along with work_request
         assert self.workspace is not None
         assert self.work_request is not None
         try:

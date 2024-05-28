@@ -19,8 +19,8 @@ except ImportError:
 from debusine.tasks.models import BaseTaskData, LookupSingle
 
 
-class InternalNoopData(BaseTaskData):
-    """In-memory task data for the InternalNoop task."""
+class ServerNoopData(BaseTaskData):
+    """In-memory task data for the ServerNoop task."""
 
     exception: bool = False
     result: bool = False

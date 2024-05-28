@@ -134,7 +134,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
         stdout, stderr, exit_code = call_command(
             "create_work_request",
             "server",
-            "internalnoop",
+            "servernoop",
             "--event-reactions",
             str(event_reactions_file),
             stdin=io.StringIO(yaml.safe_dump(data)),
@@ -145,7 +145,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(exit_code, 0)
 
         work_request = WorkRequest.objects.get(
-            task_type=TaskTypes.SERVER, task_name="internalnoop"
+            task_type=TaskTypes.SERVER, task_name="servernoop"
         )
         self.assertEqual(work_request.workspace, default_workspace())
         self.assertEqual(work_request.created_by, system_user())

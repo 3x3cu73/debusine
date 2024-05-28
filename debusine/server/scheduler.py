@@ -23,7 +23,7 @@ from django.dispatch import receiver
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import CollectionItem, WorkRequest, Worker
-from debusine.server.celery import run_internal_task
+from debusine.server.celery import run_server_task
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import Workflow
 from debusine.tasks import BaseTask, TaskConfigError
@@ -171,7 +171,7 @@ def _assign_work_request_to_worker(
         # Use a slightly more informative task ID than the default.
         task_id = f"{work_request.task_name}_{work_request.id}_{uuid4()}"
         transaction.on_commit(
-            lambda: run_internal_task.apply_async(
+            lambda: run_server_task.apply_async(
                 args=(work_request.id,), task_id=task_id
             )
         )
@@ -197,8 +197,7 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
     tasks_denylist = worker_metadata.get("tasks_denylist", [])
 
-    # TODO: Optimization: pre-filter for external/internal tasks as
-    # appropriate.
+    # TODO: Optimization: pre-filter for worker/server tasks as appropriate.
     qs = WorkRequest.objects.pending(exclude_assigned=True).filter(
         task_type__in=(
             TaskTypes.WORKER,

@@ -18,6 +18,7 @@ from django.db.migrations.state import StateApps
 from django.db.models import F, Q
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.tasks.models import TaskTypes
 
 
 def _dict_has_path(d: dict[str, Any], path: Sequence[str]) -> bool:
@@ -121,3 +122,28 @@ def make_work_request_task_data_field_renamer(
     if task_name is not None:
         filters["task_name"] = task_name
     return make_data_field_renamer("WorkRequest", "task_data", filters, renames)
+
+
+def make_work_request_task_renamer(
+    task_type: TaskTypes, old_task_name: str, new_task_name: str
+) -> migrations.RunPython:
+    """Make a migration operation to change a task_name in a WorkRequest."""
+
+    def operation(
+        task_type: TaskTypes,
+        old_task_name: str,
+        new_task_name: str,
+        apps: StateApps,
+        schema_editor: BaseDatabaseSchemaEditor,
+    ) -> None:
+        WorkRequest = apps.get_model("db", "WorkRequest")
+        WorkRequest.objects.filter(
+            task_type=task_type, task_name=old_task_name
+        ).update(task_name=new_task_name)
+
+    return migrations.RunPython(
+        partial(operation, task_type, old_task_name, new_task_name),
+        reverse_code=partial(
+            operation, task_type, new_task_name, old_task_name
+        ),
+    )
