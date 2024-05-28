@@ -552,8 +552,30 @@ class WorkRequest(models.Model):
             ),
         )
 
-    def reschedule(self) -> "WorkRequest":
-        """Create a WorkRequest that supersedes this one."""
+    def can_satisfy_dynamic_data(self) -> bool:
+        """Check if dynamic data can still be looked up."""
+        from debusine.server.scheduler import TaskDatabase
+
+        task_cls = BaseTask.class_from_name(
+            TaskTypes(self.task_type), self.task_name
+        )
+        try:
+            task = task_cls(task_data=self.task_data)
+        except TaskConfigError:
+            return False
+        try:
+            task.compute_dynamic_data(TaskDatabase(self))
+        except LookupError:
+            return False
+        return True
+
+    def _check_reschedule(self) -> None:
+        """
+        Check if a work request can be rescheduled.
+
+        :raises ValueError: raised with an explanation of why it cannot be
+                            rescheduled
+        """
         if self.task_type not in (TaskTypes.WORKER, TaskTypes.INTERNAL):
             raise ValueError("Only worker or internal tasks can be rescheduled")
 
@@ -573,11 +595,20 @@ class WorkRequest(models.Model):
         ):
             raise ValueError("Only aborted or failed tasks can be rescheduled")
 
-        # TODO: compute dynamic data to see if all lookups can still be
-        # satisfied: this allows us to fail if any input artifacts where
-        # already expired, before making changes in the database.
-        # This check can be moved to a check-only method, to be used in views
-        # to assess whether an aborted/failed task can be restarted
+        if not self.can_satisfy_dynamic_data():
+            raise ValueError("Task dependencies cannot be satisfied")
+
+    def can_reschedule(self) -> bool:
+        """Check if this work request can be rescheduled."""
+        try:
+            self._check_reschedule()
+        except ValueError:
+            return False
+        return True
+
+    def reschedule(self) -> "WorkRequest":
+        """Create a WorkRequest that supersedes this one."""
+        self._check_reschedule()
 
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
