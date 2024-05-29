@@ -56,6 +56,10 @@ module = "jwcrypto.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "nacl.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "requests_oauthlib"
 ignore_missing_imports = true
 

@@ -91,9 +91,15 @@ import os.path
 import socket
 from datetime import timedelta
 from os.path import dirname
+from typing import TYPE_CHECKING
 
 import django
 from django.core.exceptions import ImproperlyConfigured
+
+if TYPE_CHECKING:
+    from nacl.public import PrivateKey
+else:
+    PrivateKey = object
 
 if django.VERSION < (3, 2):
     raise ImproperlyConfigured("Debusine needs Django >= 3.2")
@@ -217,7 +223,12 @@ INSTALLED_APPS: list[str] = [
     'rest_framework',
     'debusine.db',
     'debusine.server',
+    'debusine.signing',
     'debusine.web',
+]
+
+DATABASE_ROUTERS = [
+    "debusine.signing.routers.SigningRouter",
 ]
 
 # This will need to be tightened up later.
@@ -398,6 +409,11 @@ CHANNEL_LAYERS = {
 
 # A default contact email
 DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
+
+# Encryption keys used by the signing service to encrypt private keys; the
+# first in the list is used for newly-encrypted private keys, while the
+# others may also be used for decryption
+DEBUSINE_SIGNING_PRIVATE_KEYS: list[PrivateKey] = []
 
 # The lambda functions are evaluated at the end of the settings import
 # logic. They provide default values to settings which have not yet been
