@@ -15,7 +15,7 @@ here.
 import abc
 from typing import Any, TYPE_CHECKING, TypeVar, cast
 
-from debusine.server.tasks.base import BaseInternalTask
+from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import TaskTypes
 
@@ -30,7 +30,7 @@ class WorkflowValidationError(Exception):
     """Raised if a workflow fails to validate its inputs."""
 
 
-class Workflow(abc.ABC, BaseInternalTask[Model]):
+class Workflow(abc.ABC, BaseServerTask[Model]):
     """
     Base class for workflow orchestrators.
 

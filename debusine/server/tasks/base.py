@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Base support for tasks that run on internal workers."""
+"""Base support for tasks that run on server-side Celery workers."""
 
 from pathlib import Path
 from typing import TypeVar
@@ -26,8 +26,8 @@ from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 TD = TypeVar("TD", bound=BaseTaskData)
 
 
-class BaseInternalTask(BaseTask[TD, BaseDynamicTaskData]):
-    """Base class for tasks that run on internal workers."""
+class BaseServerTask(BaseTask[TD, BaseDynamicTaskData]):
+    """Base class for tasks that run on server-side Celery workers."""
 
     TASK_TYPE = TaskTypes.SERVER
 

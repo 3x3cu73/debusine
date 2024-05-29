@@ -17,7 +17,7 @@ from celery import shared_task
 from django.db import transaction
 
 from debusine.db.models import WorkRequest
-from debusine.server.tasks import BaseInternalTask
+from debusine.server.tasks import BaseServerTask
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import TaskTypes
 
@@ -25,12 +25,12 @@ from debusine.tasks.models import TaskTypes
 logger = logging.getLogger(__name__)
 
 
-class CeleryWorkerRequiresInternalTask(Exception):
-    """Only internal tasks can run on Celery workers."""
+class CeleryWorkerRequiresServerTask(Exception):
+    """Only server tasks can run on Celery workers."""
 
 
 @shared_task
-def run_internal_task(work_request_id: int) -> bool:
+def run_server_task(work_request_id: int) -> bool:
     """Run a :class:`BaseTask` via Celery."""
     try:
         work_request = WorkRequest.objects.get(pk=work_request_id)
@@ -44,7 +44,7 @@ def run_internal_task(work_request_id: int) -> bool:
     if work_request.task_type != TaskTypes.SERVER:
         logger.error("Task: %s cannot run on a Celery worker", task_name)
         work_request.mark_completed(WorkRequest.Results.ERROR)
-        raise CeleryWorkerRequiresInternalTask
+        raise CeleryWorkerRequiresServerTask
 
     try:
         task = BaseTask.class_from_name(TaskTypes.SERVER, task_name)(task_data)
@@ -56,7 +56,7 @@ def run_internal_task(work_request_id: int) -> bool:
         logger.error("Task: %s failed to configure", task_name)
         work_request.mark_completed(WorkRequest.Results.ERROR)
         raise
-    assert isinstance(task, BaseInternalTask)
+    assert isinstance(task, BaseServerTask)
 
     task.set_work_request(work_request)
 

@@ -15,29 +15,29 @@ from django.test import TestCase
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
-from debusine.server.tasks.base import BaseInternalTask
+from debusine.server.tasks.base import BaseServerTask
 from debusine.tasks.models import BaseTaskData, WorkerType
 from debusine.tasks.tests.test_task import TestBaseTask2Data
 from debusine.test import TestHelpersMixin
 
 
-class TestBaseInternalTask(BaseInternalTask[BaseTaskData]):
-    """Sample class to test BaseInternalTask class."""
+class TestBaseServerTask(BaseServerTask[BaseTaskData]):
+    """Sample class to test BaseServerTask class."""
 
 
-class TestBaseInternalTask2(BaseInternalTask[TestBaseTask2Data]):
-    """Test BaseInternalTask class with jsonschema validation."""
+class TestBaseServerTask2(BaseServerTask[TestBaseTask2Data]):
+    """Test BaseServerTask class with jsonschema validation."""
 
     TASK_VERSION = 1
 
 
-class BaseInternalTaskTests(TestHelpersMixin, TestCase):
-    """Unit tests for :class:`BaseInternalTask`."""
+class BaseServerTaskTests(TestHelpersMixin, TestCase):
+    """Unit tests for :class:`BaseServerTask`."""
 
     def setUp(self) -> None:
         """Create the shared attributes."""
-        self.task = TestBaseInternalTask({})
-        self.task2 = TestBaseInternalTask2({"foo": "bar"})
+        self.task = TestBaseServerTask({})
+        self.task2 = TestBaseServerTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.CELERY}
 
     def test_can_run_on_no_version(self):
@@ -50,7 +50,7 @@ class BaseInternalTaskTests(TestHelpersMixin, TestCase):
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
-        metadata["server:testbaseinternaltask:version"] = 1
+        metadata["server:testbaseservertask:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
 
     def setup_upload_work_request_debug_logs(

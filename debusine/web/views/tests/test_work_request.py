@@ -761,7 +761,7 @@ class WorkRequestCreateViewTests(TestCase):
         """Test "work_requests:create" depending on user rights."""
         self.client.force_login(self.superuser)
         workspace = Workspace.objects.first()
-        name = "internalnoop"
+        name = "servernoop"
         task_data_yaml = textwrap.dedent(
             """
         """  # noqa: E501
@@ -793,7 +793,7 @@ class WorkRequestCreateViewTests(TestCase):
 
         self.client.force_login(self.user)
         workspace = Workspace.objects.first()
-        name = "internalnoop"
+        name = "servernoop"
         task_data_yaml = textwrap.dedent(
             """
         """  # noqa: E501
@@ -809,7 +809,7 @@ class WorkRequestCreateViewTests(TestCase):
                 "task_data": task_data_yaml,
             },
         )
-        self.assertTrue(
-            "Select a valid choice. internalnoop is not one"
-            in response.content.decode()
+        self.assertIn(
+            "Select a valid choice. servernoop is not one",
+            response.content.decode(),
         )

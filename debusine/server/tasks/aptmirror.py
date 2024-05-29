@@ -35,7 +35,7 @@ from debusine.db.models import (
     CollectionItem,
 )
 from debusine.server.collections.debian_suite import DebianSuiteManager
-from debusine.server.tasks import BaseInternalTask
+from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
 from debusine.tasks import TaskConfigError
 
@@ -90,7 +90,7 @@ def _run_and_log_errors(
         raise
 
 
-class APTMirror(BaseInternalTask[APTMirrorData]):
+class APTMirror(BaseServerTask[APTMirrorData]):
     """Task that mirrors an external APT suite into a debusine collection."""
 
     TASK_VERSION = 1

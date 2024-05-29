@@ -17,17 +17,17 @@ from django.test import TestCase, TransactionTestCase
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import (
-    CeleryWorkerRequiresInternalTask,
-    run_internal_task,
+    CeleryWorkerRequiresServerTask,
+    run_server_task,
 )
-from debusine.server.tasks import BaseInternalTask
+from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseTaskData, TaskTypes
 from debusine.test import TestHelpersMixin
 
 
-class TestTaskNotManagingTransactions(BaseInternalTask[BaseTaskData]):
-    """A sample internal task that does not manage its own transactions."""
+class TestTaskNotManagingTransactions(BaseServerTask[BaseTaskData]):
+    """A sample server task that does not manage its own transactions."""
 
     TASK_VERSION = 1
 
@@ -35,8 +35,8 @@ class TestTaskNotManagingTransactions(BaseInternalTask[BaseTaskData]):
         return connections["default"].in_atomic_block
 
 
-class TestTaskManagingTransactions(BaseInternalTask[BaseTaskData]):
-    """A sample internal task that manages its own transactions."""
+class TestTaskManagingTransactions(BaseServerTask[BaseTaskData]):
+    """A sample server task that manages its own transactions."""
 
     TASK_VERSION = 1
     TASK_MANAGES_TRANSACTIONS = True
@@ -45,8 +45,8 @@ class TestTaskManagingTransactions(BaseInternalTask[BaseTaskData]):
         return not connections["default"].in_atomic_block
 
 
-class RunInternalTaskTests(TestHelpersMixin, TestCase):
-    """Unit tests for :py:func:`run_internal_task`."""
+class RunServerTaskTests(TestHelpersMixin, TestCase):
+    """Unit tests for :py:func:`run_server_task`."""
 
     def setUp(self):
         """Create common objects."""
@@ -66,7 +66,7 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
             logger="debusine.server.celery",
             level=logging.ERROR,
         ):
-            result = run_internal_task.apply(args=(work_request_id,))
+            result = run_server_task.apply(args=(work_request_id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, WorkRequest.DoesNotExist)
 
@@ -80,7 +80,7 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
             logger="debusine.server.celery",
             level=logging.ERROR,
         ), transaction.atomic():
-            result = run_internal_task.apply(args=(work_request.id,))
+            result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, ValueError)
         work_request.refresh_from_db()
@@ -93,15 +93,15 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
         """The Celery task fails if the work request has bad task data."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
-            task_name="internalnoop",
+            task_name="servernoop",
             task_data={"nonexistent": True},
         )
         with self.assertLogsContains(
-            "Task: internalnoop failed to configure",
+            "Task: servernoop failed to configure",
             logger="debusine.server.celery",
             level=logging.ERROR,
         ), transaction.atomic():
-            result = run_internal_task.apply(args=(work_request.id,))
+            result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, TaskConfigError)
         work_request.refresh_from_db()
@@ -120,9 +120,9 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
             logger="debusine.server.celery",
             level=logging.ERROR,
         ), transaction.atomic():
-            result = run_internal_task.apply(args=(work_request.id,))
+            result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, CeleryWorkerRequiresInternalTask)
+        self.assertIsInstance(result.result, CeleryWorkerRequiresServerTask)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -133,15 +133,15 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
         """The Celery task fails if the task raises an exception."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
-            task_name="internalnoop",
+            task_name="servernoop",
             task_data={"exception": True},
         )
         with self.assertLogsContains(
-            "Task: internalnoop failed to execute",
+            "Task: servernoop failed to execute",
             logger="debusine.server.celery",
             level=logging.ERROR,
         ), transaction.atomic():
-            result = run_internal_task.apply(args=(work_request.id,))
+            result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, RuntimeError)
         self.assertEqual(result.result.args, ("Client requested an exception",))
@@ -154,17 +154,17 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
     def test_task_aborted(self):
         """If the task is aborted, the Celery task logs but does not fail."""
         work_request = self.create_assigned_work_request(
-            task_type=TaskTypes.SERVER, task_name="internalnoop"
+            task_type=TaskTypes.SERVER, task_name="servernoop"
         )
         with self.assertLogsContains(
-            "Task: internalnoop has been aborted",
+            "Task: servernoop has been aborted",
             logger="debusine.server.celery",
             level=logging.INFO,
         ), mock.patch(
-            "debusine.server.tasks.noop.InternalNoop.execute",
+            "debusine.server.tasks.noop.ServerNoop.execute",
             lambda task: task.abort(),
         ), transaction.atomic():
-            result = run_internal_task.apply(args=(work_request.id,))
+            result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
         self.assertFalse(result.result)
         work_request.refresh_from_db()
@@ -177,11 +177,11 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
         """If the task returns False, the Celery task records that."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
-            task_name="internalnoop",
+            task_name="servernoop",
             task_data={"result": False},
         )
         with transaction.atomic():
-            result = run_internal_task.apply(args=(work_request.id,))
+            result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
         self.assertFalse(result.result)
         work_request.refresh_from_db()
@@ -194,11 +194,11 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
         """If the task returns True, the Celery task records that."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
-            task_name="internalnoop",
+            task_name="servernoop",
             task_data={"result": True},
         )
         with transaction.atomic():
-            result = run_internal_task.apply(args=(work_request.id,))
+            result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
         self.assertTrue(result.result)
         work_request.refresh_from_db()
@@ -208,8 +208,8 @@ class RunInternalTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
 
 
-class RunInternalTaskTransactionTests(TestHelpersMixin, TransactionTestCase):
-    """Unit tests for :py:func:`run_internal_task`."""
+class RunServerTaskTransactionTests(TestHelpersMixin, TransactionTestCase):
+    """Unit tests for :py:func:`run_server_task`."""
 
     def test_task_not_managing_transactions(self):
         """An atomic block is used for tasks that do not manage transactions."""
@@ -220,7 +220,7 @@ class RunInternalTaskTransactionTests(TestHelpersMixin, TransactionTestCase):
             task_data={},
         )
         work_request.assign_worker(worker)
-        result = run_internal_task.apply(args=(work_request.id,))
+        result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
         self.assertTrue(result.result)
 
@@ -233,6 +233,6 @@ class RunInternalTaskTransactionTests(TestHelpersMixin, TransactionTestCase):
             task_data={},
         )
         work_request.assign_worker(worker)
-        result = run_internal_task.apply(args=(work_request.id,))
+        result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
         self.assertTrue(result.result)

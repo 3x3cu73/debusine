@@ -146,7 +146,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             f"{self.task.name}:foobar",
         )
 
-        # Cannot import InternalNoop or NoopWorkflow because sometimes these
+        # Cannot import ServerNoop or NoopWorkflow because sometimes these
         # tests are run without the django test runner
         with preserve_task_registry():
 
@@ -556,7 +556,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         self.assertFalse(self.task.can_run_on(metadata))
 
     def test_can_run_on_type_mismatch(self):
-        """Ensure can_run_on returns False if the type & internal mismatch."""
+        """Ensure can_run_on returns False if the task/worker types mismatch."""
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["system:worker_type"] = WorkerType.CELERY
         self.assertFalse(self.task.can_run_on(metadata))

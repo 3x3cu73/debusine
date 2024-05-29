@@ -111,11 +111,11 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
-    def test_waiting_for_work_request_internal(self):
+    def test_waiting_for_work_request_celery(self):
         """
-        Test WorkerManager.waiting_for_work_request() with internal workers.
+        Test WorkerManager.waiting_for_work_request() with Celery workers.
 
-        Internal workers have no tokens, so they require special handling.
+        Celery workers have no tokens, so they require special handling.
         """
         worker = Worker.objects.get_or_create_celery()
         worker.concurrency = 3
@@ -952,13 +952,13 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             raised.exception.message_dict,
             {
                 "task_name": [
-                    "does_not_exist: invalid task name for internal task",
+                    "does_not_exist: invalid task name for internal task"
                 ]
             },
         )
 
         wr.task_type = TaskTypes.SERVER
-        wr.task_name = "internalnoop"
+        wr.task_name = "servernoop"
         wr.full_clean()
 
         wr.task_type = TaskTypes.WORKFLOW
@@ -966,11 +966,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             wr.full_clean()
         self.assertEqual(
             raised.exception.message_dict,
-            {
-                "task_name": [
-                    "internalnoop: invalid workflow name",
-                ]
-            },
+            {"task_name": ["servernoop: invalid workflow name"]},
         )
 
         wr.task_name = "noop"

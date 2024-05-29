@@ -142,9 +142,9 @@ class BaseTask(Generic[TD, DTD]):
     #: version is the same as the one running on the scheduler.
     TASK_VERSION: int | None = None
 
-    # If TaskTypes.SERVER, this task must be executed on an internal worker with
-    # database access; if TaskTypes.WORKER, it must be executed on an external
-    # worker.
+    # If TaskTypes.SERVER, this task must be executed on a Celery worker
+    # with database access; if TaskTypes.WORKER, it must be executed on an
+    # external worker.
     TASK_TYPE: TaskTypes
 
     name: ClassVar[str]
