@@ -78,10 +78,9 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("workspaces:collections:list", kwargs={"wname": "Public"})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        rows = self.collection_list_table_rows(tree)
-        self.assertEqual(rows[0].find("td").find("a").text, "public")
-        self.assertEqual(len(rows), 1)
+        self.assertHTMLValid(response)
+        # TODO: add more functional view tests here once the actual UI
+        # interaction gets validated
 
     def assertCollectionDetailViewPermissions(self, url_name: str) -> None:
         """Test permission on views that show a collection."""

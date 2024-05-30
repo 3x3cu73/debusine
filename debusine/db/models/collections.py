@@ -24,6 +24,7 @@ from django.db.models import (
     QuerySet,
     UniqueConstraint,
 )
+from django.urls import reverse
 
 import jsonpath_rw
 
@@ -106,6 +107,17 @@ class Collection(models.Model):
         from debusine.server.collections import CollectionManagerInterface
 
         return CollectionManagerInterface.get_manager_for(self)
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical URL to display the item."""
+        return reverse(
+            "workspaces:collections:detail",
+            kwargs={
+                "wname": self.workspace.name,
+                "ccat": self.category,
+                "cname": self.name,
+            },
+        )
 
     def __str__(self) -> str:
         """Return id, name, category."""
@@ -300,6 +312,19 @@ class CollectionItem(models.Model):
     ) -> str:
         """Format item name following item_template."""
         return name_template.format(**expanded_variables)
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical URL to display the item."""
+        return reverse(
+            "workspaces:collections:item_detail",
+            kwargs={
+                "wname": self.parent_collection.workspace.name,
+                "ccat": self.parent_collection.category,
+                "cname": self.parent_collection.name,
+                "iid": self.pk,
+                "iname": self.name,
+            },
+        )
 
     def __str__(self) -> str:
         """Return id, name, collection_id, child_type."""

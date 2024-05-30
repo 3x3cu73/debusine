@@ -9,6 +9,7 @@
 
 """debusine workspace views."""
 
+from django.db.models import Count
 from django.http import Http404
 
 from debusine.db.models import Collection, Workspace
@@ -60,7 +61,16 @@ class WorkspaceDetailView(DetailViewBase[Workspace]):
     def get_context_data(self, *args, **kwargs):
         """Return context for this view."""
         context = super().get_context_data(*args, **kwargs)
-        context["collections"] = Collection.objects.filter(
-            workspace=self.object
+
+        # Collections grouped by category
+        stats = list(
+            Collection.objects.filter(workspace=self.object)
+            .exclude(category="debusine:workflow-internal")
+            .values("category")
+            .annotate(count=Count("category"))
+            .order_by("category")
         )
+        context["collection_stats"] = stats
+        context["collection_count"] = sum(s["count"] for s in stats)
+
         return context

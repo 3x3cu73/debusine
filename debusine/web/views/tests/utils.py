@@ -18,6 +18,8 @@ from django.test import TestCase
 import lxml.etree
 import lxml.objectify
 
+from debusine.web.utils import ui_prototype
+
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
@@ -90,6 +92,7 @@ class ViewTestMixin:
             cast(TestCase, self).fail("page has no workspace list table")
         return table[0].tbody.tr
 
+    @ui_prototype
     def collection_list_table_rows(
         self, tree: lxml.etree._Element
     ) -> list[lxml.objectify.ObjectifiedElement]:

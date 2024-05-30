@@ -22,6 +22,11 @@ urlpatterns = [
         name="list",
     ),
     path(
+        "<str:ccat>/",
+        views.CollectionCategoryListView.as_view(),
+        name="category_list",
+    ),
+    path(
         "<str:ccat>/<str:cname>/",
         views.CollectionDetailView.as_view(),
         name="detail",
@@ -30,5 +35,10 @@ urlpatterns = [
         "<str:ccat>/<str:cname>/search/",
         views.CollectionSearchView.as_view(),
         name="search",
+    ),
+    path(
+        "<str:ccat>/<str:cname>/item/<str:iid>/<str:iname>/",
+        views.CollectionItemDetailView.as_view(),
+        name="item_detail",
     ),
 ]
