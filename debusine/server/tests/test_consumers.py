@@ -110,7 +110,8 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
         if wait_for_fully_connected:
             cast(TestCase, self).assertEqual(
-                await communicator.receive_json_from(), self.CONNECTED_PAYLOAD
+                await communicator.receive_json_from(timeout=3),
+                self.CONNECTED_PAYLOAD,
             )
 
         return communicator
