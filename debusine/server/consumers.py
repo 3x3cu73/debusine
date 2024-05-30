@@ -162,6 +162,12 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             name='dynamic_metadata_refresher',
         )
 
+        await self.send(
+            text_data=json.dumps(
+                {"type": "websocket.send", "text": "connected"}
+            )
+        )
+
         # If there are WorkRequests running or pending: send to the worker
         # "work-request-available" message
         if await database_sync_to_async(self._worker.is_busy)():
@@ -290,6 +296,12 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         await self.channel_layer.group_add(
             "work_request_completed", self.channel_name
+        )
+
+        await self.send(
+            text_data=json.dumps(
+                {"type": "websocket.send", "text": "connected"}
+            )
         )
 
         await self._send_pending_work_requests_since_last_completed()

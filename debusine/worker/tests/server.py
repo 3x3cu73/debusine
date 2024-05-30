@@ -38,7 +38,7 @@ class ServerConfig:
     register_response_status_code: int = HTTPCreated.status_code
 
     # The response body when a websocket connection is established
-    # If None the server does not send anything
+    # If None the server only sends a "connected" message
     # (/api/ws/1.0/worker/connect/)
     connect_response_bodies: list[dict[str, str]] = field(default_factory=list)
 
@@ -54,6 +54,7 @@ class ServerConfig:
     )
 
     RESPONSES = {
+        'connected': {'text': 'connected'},
         'request_dynamic_metadata': {'text': 'request_dynamic_metadata'},
         'work_request_available': {'text': 'work_request_available'},
         'token_disabled_error': {
@@ -157,7 +158,9 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             await collect_request_information(request)
 
-            for body in self.server_config.connect_response_bodies:
+            for body in self.server_config.connect_response_bodies or [
+                self.server_config.RESPONSES["connected"]
+            ]:
                 await ws.send_json(body)
 
             return ws

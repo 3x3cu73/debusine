@@ -50,6 +50,11 @@ class WebSocketURLTests(TestCase):
 class WorkerConsumerMixin(TestHelpersMixin):
     """Methods used by different WorkerConsumer tests classes."""
 
+    CONNECTED_PAYLOAD = {
+        "type": "websocket.send",
+        "text": "connected",
+    }
+
     REQUEST_DYNAMIC_METADATA_PAYLOAD = {
         "type": "websocket.send",
         "text": "request_dynamic_metadata",
@@ -82,7 +87,12 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
         return worker
 
-    async def connect(self, *, token_key: str | None = None):
+    async def connect(
+        self,
+        *,
+        token_key: str | None = None,
+        wait_for_fully_connected: bool = True,
+    ):
         """Return WebsocketCommunicator to api/ws/1.0/worker/connect/."""
         headers = [(b'User-Agent', b'A user agent')]
 
@@ -97,6 +107,11 @@ class WorkerConsumerMixin(TestHelpersMixin):
 
         connected, subprotocol = await communicator.connect()
         cast(TestCase, self).assertTrue(connected)
+
+        if wait_for_fully_connected:
+            cast(TestCase, self).assertEqual(
+                await communicator.receive_json_from(), self.CONNECTED_PAYLOAD
+            )
 
         return communicator
 
@@ -156,7 +171,9 @@ class WorkerConsumerMixin(TestHelpersMixin):
         reason_code: str | None = None,
     ):
         """Assert that the client is rejected with a reason."""
-        communicator = await self.connect(token_key=token_key)
+        communicator = await self.connect(
+            token_key=token_key, wait_for_fully_connected=False
+        )
 
         msg = {
             'type': 'connection_rejected',
@@ -509,6 +526,11 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
     """Tests for OnWorkRequestCompletedConsumer class."""
 
+    CONNECTED_PAYLOAD = {
+        "type": "websocket.send",
+        "text": "connected",
+    }
+
     def setUp(self):
         """Initialize test."""
         self.token = self.create_token_enabled(with_user=True)
@@ -518,6 +540,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
         *,
         token_key: str | None = None,
         query_params: dict[str, str] = {},
+        wait_for_fully_connected: bool = True,
     ):
         """Connect to the WorkRequestCompleted endpoint."""
         headers = [(b"User-Agent", b"A user agent")]
@@ -536,6 +559,11 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
         connected, subprotocol = await communicator.connect()
 
         self.assertTrue(connected)
+
+        if wait_for_fully_connected:
+            self.assertEqual(
+                await communicator.receive_json_from(), self.CONNECTED_PAYLOAD
+            )
 
         return communicator
 
@@ -561,7 +589,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
 
     async def test_connect_rejected_no_token_header(self):
         """Connect is rejected: no token was provided."""
-        communicator = await self.connect()
+        communicator = await self.connect(wait_for_fully_connected=False)
 
         self.assertEqual(
             await communicator.receive_json_from(),
@@ -579,6 +607,7 @@ class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
         communicator = await self.connect(
             token_key=self.token.key,
             query_params={"workspaces": "does-not-exist"},
+            wait_for_fully_connected=False,
         )
 
         self.assertEqual(
