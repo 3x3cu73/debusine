@@ -25,7 +25,7 @@ from rest_framework.renderers import JSONRenderer
 
 from debusine.db.models import Token, WorkRequest, Worker, Workspace
 from debusine.server.serializers import OnWorkRequestCompleted
-from debusine.server.views import (
+from debusine.server.views.base import (
     IsTokenUserAuthenticated,
     IsWorkerAuthenticated,
 )
