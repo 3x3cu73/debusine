@@ -59,21 +59,29 @@ from debusine.server.serializers import (
     ArtifactSerializerResponse,
     WorkRequestSerializer,
 )
-from debusine.server.views import (
+from debusine.server.views.artifacts import (
+    UploadFileView,
+)
+from debusine.server.views.base import (
     ArtifactInPublicWorkspace,
-    GetNextWorkRequestView,
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
     IsUserAuthenticated,
     IsWorkerAuthenticated,
+    ValidatePermissionsMixin,
+)
+from debusine.server.views.lookups import (
     LookupMultipleView,
     LookupSingleView,
+)
+from debusine.server.views.work_requests import (
+    WorkRequestPagination,
+)
+from debusine.server.views.workers import (
+    GetNextWorkRequestView,
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
-    UploadFileView,
-    ValidatePermissionsMixin,
-    WorkRequestPagination,
 )
 from debusine.tasks.models import LookupMultiple, TaskTypes
 from debusine.test import JSONResponseProtocol, TestHelpersMixin

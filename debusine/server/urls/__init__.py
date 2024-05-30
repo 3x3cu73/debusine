@@ -11,17 +11,25 @@
 
 from django.urls import path
 
-from debusine.server.views import (
+from debusine.server.views.artifacts import (
     ArtifactRelationsView,
     ArtifactView,
-    GetNextWorkRequestView,
+    UploadFileView,
+)
+from debusine.server.views.lookups import (
     LookupMultipleView,
     LookupSingleView,
+)
+from debusine.server.views.work_requests import (
+    WorkRequestView,
+)
+from debusine.server.views.workers import (
+    GetNextWorkRequestView,
     RegisterView,
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
-    UploadFileView,
-    WorkRequestView,
+)
+from debusine.server.views.workflows import (
     WorkflowTemplateView,
     WorkflowView,
 )
