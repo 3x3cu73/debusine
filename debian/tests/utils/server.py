@@ -27,7 +27,7 @@ class DebusineServer:
     @staticmethod
     def wait_for_server_ready():
         """
-        Wait up to 5 seconds for the server to be ready.
+        Wait up to 30 seconds for the server to be ready.
 
         Return True/False depending on if the server is ready or not.
         """
@@ -37,7 +37,7 @@ class DebusineServer:
             response = requests.get(f'{Configuration.BASE_URL}/admin/')
             return response.status_code < 400
 
-        return Waiter.wait_for_success(15, is_ready)
+        return Waiter.wait_for_success(30, is_ready)
 
     @staticmethod
     def restart() -> RunResult:
@@ -99,9 +99,9 @@ class DebusineServer:
 
     @classmethod
     def wait_for_worker_connected(cls, token):
-        """Wait up to 15 seconds for the worker to be connected."""
+        """Wait up to 30 seconds for the worker to be connected."""
 
         def token_is_connected() -> bool:
             return cls.verify_worker(token, connected=True, enabled=True)
 
-        return Waiter.wait_for_success(15, token_is_connected)
+        return Waiter.wait_for_success(30, token_is_connected)

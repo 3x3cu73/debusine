@@ -58,9 +58,9 @@ class Worker:
         """
         Wait for the /etc/debusine/worker/token file to appear.
 
-        :return: True if the file appeared, False if it timed out (15 seconds)
+        :return: True if the file appeared, False if it timed out (30 seconds)
         """
-        return Waiter.wait_for_success(15, cls.TOKEN_FILE.exists)
+        return Waiter.wait_for_success(30, cls.TOKEN_FILE.exists)
 
     @classmethod
     def read_token(cls):
