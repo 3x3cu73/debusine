@@ -22,6 +22,7 @@ from rest_framework import status
 from rest_framework.pagination import CursorPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
@@ -241,3 +242,35 @@ class WorkRequestView(
                 )
 
         return super().patch(request, *args, **kwargs)
+
+
+class WorkRequestRescheduleView(APIView):
+    """View used by the debusine client to get information of a WorkRequest."""
+
+    permission_classes = [IsTokenUserAuthenticated]
+
+    def post(self, *args, **kwargs):
+        """Reschedule a work request."""
+        try:
+            work_request = WorkRequest.objects.get(
+                pk=self.kwargs["work_request_id"]
+            )
+        except WorkRequest.DoesNotExist:
+            return Response(
+                {'detail': 'Work request id not found'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            new_work_request = work_request.reschedule()
+        except ValueError as e:
+            return ProblemResponse(
+                "Cannot reschedule work request",
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=str(e),
+            )
+
+        return Response(
+            WorkRequestSerializer(new_work_request).data,
+            status=status.HTTP_200_OK,
+        )

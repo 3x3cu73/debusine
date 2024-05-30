@@ -12,7 +12,7 @@
 from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -651,4 +651,93 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
 
         self.assertResponseProblem(
             response, "Error", detail_pattern="Invalid fields: priority_base"
+        )
+
+
+class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkRequestRescheduleView class."""
+
+    work_request: ClassVar[WorkRequest]
+    token: ClassVar[Token]
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up common data."""
+        cls.work_request = cls.create_work_request(task_name="noop")
+        # This token would be used by a debusine client using the API
+        cls.token = cls.create_token_enabled(with_user=True)
+
+    def post(
+        self,
+        work_request_id: int | None = None,
+        token: Token | None = None,
+    ) -> HttpResponseBase:
+        """Post work_request to the endpoint api:work-requests."""
+        return self.client.post(
+            reverse(
+                'api:work-requests-reschedule',
+                kwargs={
+                    "work_request_id": (
+                        self.work_request.id
+                        if work_request_id is None
+                        else work_request_id
+                    )
+                },
+            ),
+            data={},
+            HTTP_TOKEN=(token or self.token).key,
+            content_type="application/json",
+        )
+
+    def test_check_permissions_post_token_must_be_enabled(self):
+        """An enabled token is needed to reschedule a WorkRequest."""
+        self.token.disable()
+        self.token.save()
+        response = self.post(token=self.token)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_check_permissions_post_token_must_have_user_associated(self):
+        """The token must have a user for rescheduling a WorkRequest."""
+        self.token.user = None
+        self.token.save()
+        response = self.post(token=self.token)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_work_request_not_found(self):
+        """Return HTTP 404 if the WorkRequest id does not exist."""
+        max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
+        response = self.post(work_request_id=max_id + 1)
+        self.assertEqual(
+            response.json(), {'detail': 'Work request id not found'}
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_post_cannot_reschedule(self):
+        """Target work request cannot be rescheduled."""
+        self.assertFalse(self.work_request.can_reschedule())
+        response = self.post()
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertResponseProblem(
+            response,
+            "Cannot reschedule work request",
+            detail_pattern="Only aborted or failed tasks can be rescheduled",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_post_success(self):
+        """Client POST reschedules the WorkRequest and the new gets created."""
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+        self.assertFalse(hasattr(self.work_request, "superseded"))
+        self.assertTrue(self.work_request.can_reschedule())
+        response = self.post()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.work_request.refresh_from_db()
+        self.assertTrue(hasattr(self.work_request, "superseded"))
+
+        # Response contains the new WorkRequest
+        self.assertEqual(
+            response.json(),
+            WorkRequestSerializer(self.work_request.superseded).data,
         )
