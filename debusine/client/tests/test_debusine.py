@@ -137,6 +137,27 @@ class DebusineTests(TestHelpersMixin, TestCase):
         )
         self.assert_token_key_included_in_all_requests("token")
 
+    @responses.activate
+    def test_work_request_reschedule(self) -> None:
+        """Debusine.work_request_reschedule triggers a reschedule."""
+        work_request_id = 10
+        work_request_response = create_work_request_response(
+            id=work_request_id + 1,
+        )
+
+        responses.add(
+            responses.POST,
+            f"{self.debusine.api_url}/work-request/{work_request_id}"
+            "/reschedule/",
+            json=model_to_json_serializable_dict(work_request_response),
+        )
+
+        self.assertEqual(
+            self.debusine.work_request_reschedule(work_request_id),
+            work_request_response,
+        )
+        self.assert_token_key_included_in_all_requests("token")
+
     def verify_work_request_create_success(self, workspace: str | None = None):
         """
         Verify Debusine.work_request_create().
