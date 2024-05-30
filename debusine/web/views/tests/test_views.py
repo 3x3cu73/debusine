@@ -17,6 +17,7 @@ from types import GeneratorType
 from typing import Any, ClassVar
 from unittest import mock
 
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http.response import HttpResponseBase
@@ -218,6 +219,27 @@ class HomepageViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertNotContains(
             response, _html_work_request_row(synchronization_point), html=True
         )
+
+    def test_messages(self):
+        """Messages from django.contrib.messages are displayed."""
+
+        def mocked_get_context_data(self, *args, **kwargs):
+            messages.error(self.request, "Error message")
+            return {}
+
+        with mock.patch(
+            "debusine.web.views.views.HomepageView.get_context_data",
+            autospec=True,
+            side_effect=mocked_get_context_data,
+        ):
+            response = self.client.get(reverse("homepage:homepage"))
+
+        tree = self.assertHTMLValid(response)
+        div = tree.xpath("//div[@id='user-message-container']")[0]
+        msgdiv = div.div.div
+        self.assertEqual(msgdiv.get("class"), "toast")
+        self.assertEqual(msgdiv.get("role"), "alert")
+        self.assertEqual(msgdiv.div[1].text.strip(), "Error message")
 
 
 class LoginViewTests(TestCase):

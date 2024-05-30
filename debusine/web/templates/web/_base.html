@@ -83,6 +83,32 @@
                 </div>
             </div>
         </nav>
+        <div aria-live="polite"
+             aria-atomic="true"
+             class="position-relative"
+             id="user-message-container">
+            <div class="toast-container position-absolute top-0 end-0 p-3">
+                {% with ERROR=DEFAULT_MESSAGE_LEVELS.ERROR %}
+                    {% for message in messages %}
+                        <div class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+                            <div class="toast-header{% if message.level == ERROR %} bg-danger{% endif %}">
+                                {% if message.level == ERROR %}
+                                    <span class="bi bi-exclamation-circle"></span>
+                                {% else %}
+                                    <span class="bi bi-info-circle"></span>
+                                {% endif %}
+                                <strong class="me-auto">{{ message.level_tag }}</strong>
+                                <button type="button"
+                                        class="btn-close"
+                                        data-bs-dismiss="toast"
+                                        aria-label="Close"></button>
+                            </div>
+                            <div class="toast-body">{{ message }}</div>
+                        </div>
+                    {% endfor %}
+                {% endwith %}
+            </div>
+        </div>
         <div class="container">
             {% block content %}{% endblock %}
         </div>
@@ -107,5 +133,14 @@
         </div>
         <div id="beta-stamp">BETA</div>
         <script src="{% static "web/vendor/bootstrap/js/bootstrap.bundle.min.js" %}"></script>
+        <script>
+            (function() {
+            let toastElList = [].slice.call(document.querySelectorAll('.toast'));
+            toastElList.map(function (toastEl) {
+                let toast = new bootstrap.Toast(toastEl, {autohide:false});
+                toast.show()
+            })
+            })()
+        </script>
     </body>
 </html>
