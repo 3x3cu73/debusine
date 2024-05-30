@@ -14,6 +14,7 @@ This task implements the PackageBuild generic task for its task_data:
 https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packagebuild
 """
 
+import email.utils
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -294,6 +295,19 @@ class Sbuild(
                     f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                     for opt in self.executor.autopkgtest_virt_args()
                 ]
+
+        # binNMU
+        if self.data.binnmu is not None:
+            cmd.append(f"--make-binNMU={self.data.binnmu.changelog}")
+            cmd.append(f"--append-to-version={self.data.binnmu.suffix}")
+            cmd.append("--binNMU=0")
+            if self.data.binnmu.timestamp is not None:
+                rfc5322date = email.utils.format_datetime(
+                    self.data.binnmu.timestamp
+                )
+                cmd.append(f"--binNMU-timestamp={rfc5322date}")
+            if self.data.binnmu.maintainer is not None:
+                cmd.append(f"--maintainer={self.data.binnmu.maintainer}")
 
         for package in self._extra_packages:
             cmd.append(f"--extra-package={package}")

@@ -484,6 +484,43 @@ class SbuildTaskTests(
 
         self.assertIn("--dist=jessie", cmdline)
 
+    def test_cmdline_binnmu(self):
+        """Check binnmu command line."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "binnmu": {
+                    "changelog": "Rebuild for 64bit time_t",
+                    "suffix": "+b1",
+                },
+            }
+        )
+        cmdline = self.task._cmdline()
+        self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
+        self.assertIn("--append-to-version=+b1", cmdline)
+
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "binnmu": {
+                    "changelog": "Rebuild for 64bit time_t",
+                    "suffix": "+b1",
+                    "timestamp": "2024-05-01T12:00:00Z",
+                    "maintainer": "Foo Bar <foo@debian.org>",
+                },
+            }
+        )
+        cmdline = self.task._cmdline()
+        self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
+        self.assertIn("--append-to-version=+b1", cmdline)
+        self.assertIn("--binNMU=0", cmdline)
+        self.assertIn(
+            "--binNMU-timestamp=Wed, 01 May 2024 12:00:00 +0000", cmdline
+        )
+        self.assertIn("--maintainer=Foo Bar <foo@debian.org>", cmdline)
+
     def test_cmdline_translation_of_build_components(self):
         """Test handling of build components."""
         self.patch_executor()

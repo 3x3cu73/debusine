@@ -115,13 +115,15 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'task_data': {'foo': 'bar'},
             'unwanted_field': 'for testing',
             'unwanted_field2': 'for testing',
+            'binnmu': {'changelog': 'not allowed here', 'suffix': '+b1'},
             'workspace': self.workspace.name,
             'created_by': self.token.user.id,
         }
         errors = {
             'non_field_errors': [
                 ErrorDetail(
-                    string='Invalid fields: unwanted_field, unwanted_field2',
+                    string='Invalid fields: binnmu,'
+                    ' unwanted_field, unwanted_field2',
                     code='invalid',
                 )
             ]
