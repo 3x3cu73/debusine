@@ -16,7 +16,6 @@ from typing import Any, ClassVar
 
 from asgiref.sync import sync_to_async
 
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
@@ -53,9 +52,12 @@ from debusine.server.workflows.models import (
 )
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
+    BaseDynamicTaskData,
     EventReactions,
     TaskTypes,
 )
+from debusine.tasks.noop import Noop
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import preserve_task_registry
@@ -849,16 +851,18 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
     user: ClassVar[User]
     template: ClassVar[WorkflowTemplate]
+    workflow: ClassVar[WorkRequest]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Add a sample user to the test fixture."""
-        cls.user = get_user_model().objects.create_user(
-            username="usertest", password="userpassword"
-        )
+        cls.user = cls.get_test_user()
         cls.template = cls.create_workflow_template(
             name="test",
             task_name="noop",
+        )
+        cls.workflow = WorkRequest.objects.create_workflow(
+            template=cls.template, data={}, created_by=cls.user
         )
 
     def assert_data_must_be_dictionary(
@@ -1132,89 +1136,181 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         # Supersedes is set to None
         self.assertIsNone(wr1.supersedes)
 
-    def test_reschedule_checks(self) -> None:
-        """Test reschedule sanity checks."""
-        workflow = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.user
-        )
+    def test_cant_reschedule_workflows(self) -> None:
+        """Workflows cannot be rescheduled."""
         with self.assertRaisesRegex(
             ValueError, r"^Only worker or internal tasks can be rescheduled$"
         ):
-            workflow.reschedule()
+            self.workflow.reschedule()
 
-        wr = workflow.create_child("noop")
-        wr.status = WorkRequest.Statuses.COMPLETED
-        wr.result = WorkRequest.Results.SUCCESS
+    def test_cant_reschedule_superseded(self) -> None:
+        """Superseded work requests cannot be rescheduled."""
+        wr = self.workflow.create_child("noop")
+        wr.status = WorkRequest.Statuses.ABORTED
         wr.save()
+        self.assertTrue(wr.can_reschedule())
 
-        wr1 = workflow.create_child("noop")
+        wr1 = self.workflow.create_child("noop")
         wr1.supersedes = wr
+        self.assertFalse(wr.can_reschedule())
         with self.assertRaisesRegex(
             ValueError, r"^Cannot reschedule old superseded tasks$"
         ):
             wr.reschedule()
-        wr1.delete()
-        wr.refresh_from_db()
+
+    def test_can_reschedule_aborted_failed(self) -> None:
+        """Only aborted/failed work requests can be rescheduled."""
+        wr = self.workflow.create_child("noop")
+        wr.status = WorkRequest.Statuses.COMPLETED
+        wr.result = WorkRequest.Results.SUCCESS
+        wr.save()
 
         msg = r"^Only aborted or failed tasks can be rescheduled$"
+
+        self.assertFalse(wr.can_reschedule())
         with self.assertRaisesRegex(ValueError, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.ERROR
         wr.save()
+        self.assertFalse(wr.can_reschedule())
         with self.assertRaisesRegex(ValueError, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.PENDING
         wr.result = WorkRequest.Results.NONE
         wr.save()
+        self.assertFalse(wr.can_reschedule())
         with self.assertRaisesRegex(ValueError, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.RUNNING
         wr.result = WorkRequest.Results.NONE
         wr.save()
+        self.assertFalse(wr.can_reschedule())
         with self.assertRaisesRegex(ValueError, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.BLOCKED
         wr.result = WorkRequest.Results.NONE
         wr.save()
+        self.assertFalse(wr.can_reschedule())
         with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+    def test_can_reschedule_task_type(self) -> None:
+        """Only some task types can be rescheduled."""
+        wr = self.workflow.create_child("noop")
+        wr.status = WorkRequest.Statuses.COMPLETED
+        wr.result = WorkRequest.Results.SUCCESS
+        wr.save()
+
+        msg = r"^Only worker or internal tasks can be rescheduled$"
+        wr.task_type = TaskTypes.WORKFLOW
+        wr.status = WorkRequest.Statuses.ABORTED
+        wr.result = WorkRequest.Results.NONE
+        wr.save()
+        self.assertFalse(wr.can_reschedule())
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+        wr.task_type = TaskTypes.SERVER
+        wr.status = WorkRequest.Statuses.ABORTED
+        wr.result = WorkRequest.Results.NONE
+        wr.save()
+        self.assertFalse(wr.can_reschedule())
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+    def test_cant_reschedule_invalid_task_data(self) -> None:
+        """Work request with invalid task data cannot be rescheduled."""
+        wr = self.workflow.create_child("noop")
+        wr.status = WorkRequest.Statuses.ABORTED
+        wr.result = WorkRequest.Results.NONE
+        wr.task_name = "sbuild"
+        wr.save()
+        self.assertFalse(wr.can_reschedule())
+        msg = "^Task dependencies cannot be satisfied$"
+        with self.assertRaisesRegex(ValueError, msg):
+            wr.reschedule()
+
+    def test_cant_reschedule_if_lookups_fail(self) -> None:
+        """Work requests with unsatisfiable lookups can't reschedule."""
+        wr = self.workflow.create_child("noop")
+        wr.status = WorkRequest.Statuses.ABORTED
+        wr.result = WorkRequest.Results.NONE
+        wr.save()
+
+        collection = self.create_collection(
+            name="debian",
+            category=CollectionCategory.ENVIRONMENTS,
+        )
+
+        with preserve_task_registry():
+
+            class LookupTask(Noop):
+                """Test task that performs a lookup."""
+
+                def compute_dynamic_data(
+                    self, task_database: TaskDatabaseInterface
+                ) -> BaseDynamicTaskData | None:
+                    """Perform a lookup."""
+                    task_database.lookup_single_artifact(
+                        "debian@debian:environments/match:codename=bookworm"
+                    )
+                    return None
+
+            wr = self.create_work_request(
+                task_name="lookuptask",
+                task_data={},
+                status=WorkRequest.Statuses.ABORTED,
+            )
+
+            self.assertFalse(wr.can_reschedule())
+            msg = r"^Task dependencies cannot be satisfied$"
+            with self.assertRaisesRegex(ValueError, msg):
+                wr.reschedule()
+
+            # Create the looked up artifact
+            tarball, _ = self.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data={"architecture": "amd64", "codename": "bookworm"},
+            )
+            collection.manager.add_artifact(tarball, user=self.user)
+
+            self.assertTrue(wr.can_reschedule())
             wr.reschedule()
 
     def test_reschedule(self) -> None:
         """Test behaviour of reschedule."""
         # An aborted workflow, with a failed task and one depending on it
-        workflow = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.user
-        )
-        workflow.status = WorkRequest.Statuses.ABORTED
-        workflow.completed_at = timezone.now()
-        workflow.save()
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
 
-        wr_failed = workflow.create_child("noop")
+        wr_failed = self.workflow.create_child("noop")
         wr_failed.status = WorkRequest.Statuses.COMPLETED
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
 
         # Two reverse dependencies
-        wr_dep1 = workflow.create_child(
+        wr_dep1 = self.workflow.create_child(
             "noop", status=WorkRequest.Statuses.PENDING
         )
         wr_dep1.dependencies.add(wr_failed)
-        wr_dep2 = workflow.create_child(
+        wr_dep2 = self.workflow.create_child(
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
         wr_dep2.dependencies.add(wr_failed)
         # One forward dependency
-        wr_fdep1 = workflow.create_child(
+        wr_fdep1 = self.workflow.create_child(
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
         wr_failed.dependencies.add(wr_fdep1)
 
         # wr_failed gets rescheduled
+        self.assertTrue(wr_failed.can_reschedule())
         wr_new = wr_failed.reschedule()
 
         self.assertEqual(wr_new.workspace, wr_failed.workspace)
@@ -1234,7 +1330,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             wr_new.priority_adjustment, wr_failed.priority_adjustment
         )
         self.assertEqual(wr_new.unblock_strategy, wr_failed.unblock_strategy)
-        self.assertEqual(wr_new.parent, workflow)
+        self.assertEqual(wr_new.parent, self.workflow)
         self.assertEqual(
             wr_new.workflow_data_json, wr_failed.workflow_data_json
         )
@@ -1256,23 +1352,20 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr_dep2.refresh_from_db()
         self.assertEqual(wr_dep2.status, WorkRequest.Statuses.COMPLETED)
 
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
-        self.assertIsNone(workflow.completed_at)
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertIsNone(self.workflow.completed_at)
 
     def test_reschedule_in_running_workflow(self) -> None:
         """Test rescheduling a task in a running workflow."""
         # An aborted workflow, with a failed task and one depending on it
-        workflow = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.user
-        )
         now = timezone.now()
-        workflow.status = WorkRequest.Statuses.RUNNING
+        self.workflow.status = WorkRequest.Statuses.RUNNING
         # Bogus value to check that it does not get reset
-        workflow.completed_at = now
-        workflow.save()
+        self.workflow.completed_at = now
+        self.workflow.save()
 
-        wr_failed = workflow.create_child("noop")
+        wr_failed = self.workflow.create_child("noop")
         wr_failed.status = WorkRequest.Statuses.COMPLETED
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
@@ -1280,24 +1373,21 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         # wr_failed gets rescheduled
         wr_failed.reschedule()
 
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
-        self.assertEqual(workflow.completed_at, now)
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(self.workflow.completed_at, now)
 
     def test_reschedule_in_failed_workflow(self) -> None:
         """Test rescheduling a task in a failed workflow."""
         # An aborted workflow, with a failed task and one depending on it
-        workflow = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.user
-        )
         now = timezone.now()
-        workflow.status = WorkRequest.Statuses.COMPLETED
-        workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.status = WorkRequest.Statuses.COMPLETED
+        self.workflow.result = WorkRequest.Results.FAILURE
         # Bogus value to check that it does not get reset
-        workflow.completed_at = now
-        workflow.save()
+        self.workflow.completed_at = now
+        self.workflow.save()
 
-        wr_failed = workflow.create_child("noop")
+        wr_failed = self.workflow.create_child("noop")
         wr_failed.status = WorkRequest.Statuses.COMPLETED
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
@@ -1306,9 +1396,9 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr_failed.reschedule()
 
         # The workflow is set to running again
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
-        self.assertIsNone(workflow.completed_at)
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertIsNone(self.workflow.completed_at)
 
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""
@@ -1318,18 +1408,11 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
     def test_is_part_of_workflow_root(self) -> None:
         """A work request of type WORKFLOW is part of a workflow."""
-        wr = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.get_test_user()
-        )
-
-        self.assertTrue(wr.is_part_of_workflow)
+        self.assertTrue(self.workflow.is_part_of_workflow)
 
     def test_is_part_of_workflow_child(self) -> None:
         """A work request with a parent is part of a workflow."""
-        root = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.get_test_user()
-        )
-        wr = self.create_work_request(parent=root)
+        wr = self.create_work_request(parent=self.workflow)
 
         self.assertTrue(wr.is_part_of_workflow)
 
@@ -1341,32 +1424,17 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
     def test_get_workflow_root_root(self) -> None:
         """A top-level work request in a workflow is its own root."""
-        wr = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.get_test_user()
-        )
-
-        self.assertEqual(wr.get_workflow_root(), wr)
+        self.assertEqual(self.workflow.get_workflow_root(), self.workflow)
 
     def test_get_workflow_root_child(self) -> None:
         """A child work request in a workflow has a root."""
-        root = WorkRequest.objects.create_workflow(
-            template=self.template, data={}, created_by=self.get_test_user()
-        )
-        wr = self.create_work_request(parent=root)
+        wr = self.create_work_request(parent=self.workflow)
 
-        self.assertEqual(wr.get_workflow_root(), root)
+        self.assertEqual(wr.get_workflow_root(), self.workflow)
 
     def test_get_workflow_root_grandchild(self) -> None:
         """A grandchild work request in a workflow has a root."""
-        template = WorkflowTemplate.objects.create(
-            name="parent",
-            workspace=default_workspace(),
-            task_name="workrequestmanagerteststestworkflow",
-            task_data={},
-        )
-        root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
-        )
+        root = self.workflow
         child_template = WorkflowTemplate.objects.create(
             name="child",
             workspace=default_workspace(),
