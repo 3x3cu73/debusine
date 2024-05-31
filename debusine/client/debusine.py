@@ -624,14 +624,17 @@ class Debusine:
 
             self._logger.info("Requesting %s", url)
 
+            def connected(msg_content: dict[Any, Any]) -> None:  # noqa: U100
+                self._logger.info("Connected!")
+
             async with session.ws_connect(
                 url, headers=headers, heartbeat=60
             ) as ws:
-                self._logger.info("Connected!")
                 async for msg in ws:  # pragma: no branch
                     await Debusine.process_async_message(
                         msg,
                         {
+                            "connected": connected,
                             "work_request_completed": functools.partial(
                                 self._on_work_request_completed,
                                 command=command,

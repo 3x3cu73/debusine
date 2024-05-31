@@ -53,6 +53,8 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             ws = web.WebSocketResponse()
             await ws.prepare(request)
 
+            await ws.send_json({"text": "connected"})
+
             for loop in range(0, self.ON_COMPLETED_WORK_REQUESTS):
                 await ws.send_json(
                     {

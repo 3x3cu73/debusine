@@ -162,6 +162,12 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             name='dynamic_metadata_refresher',
         )
 
+        await self.send(
+            text_data=json.dumps(
+                {"type": "websocket.send", "text": "connected"}
+            )
+        )
+
         # If there are WorkRequests running or pending: send to the worker
         # "work-request-available" message
         if await database_sync_to_async(self._worker.is_busy)():
@@ -248,20 +254,25 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         workspace_names = workspace_names.split(",")
 
-        workspace_ids = set()
-
-        for workspace_name in workspace_names:
-            # TODO: check that the current user has access to this
+        def get_workspace_ids(workspace_names: list[str]) -> set[int]:
+            # TODO: check that the current user has access to each
             # workspace (need implementing #80)
-            try:
-                workspace = await database_sync_to_async(Workspace.objects.get)(
-                    name=workspace_name
+            names_to_ids = {
+                workspace.name: workspace.id
+                for workspace in Workspace.objects.filter(
+                    name__in=workspace_names
                 )
-            except Workspace.DoesNotExist:
-                raise Workspace.DoesNotExist(
-                    f'Workspace "{workspace_name}" not found'
-                )
-            workspace_ids.add(workspace.id)
+            }
+            for workspace_name in workspace_names:
+                if workspace_name not in names_to_ids:
+                    raise Workspace.DoesNotExist(
+                        f'Workspace "{workspace_name}" not found'
+                    )
+            return set(names_to_ids.values())
+
+        workspace_ids = await database_sync_to_async(get_workspace_ids)(
+            workspace_names
+        )
 
         return workspace_ids
 
@@ -290,6 +301,12 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         await self.channel_layer.group_add(
             "work_request_completed", self.channel_name
+        )
+
+        await self.send(
+            text_data=json.dumps(
+                {"type": "websocket.send", "text": "connected"}
+            )
         )
 
         await self._send_pending_work_requests_since_last_completed()

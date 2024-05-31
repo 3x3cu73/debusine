@@ -302,7 +302,6 @@ class Worker:
                     worker_connect_ws_url, headers=headers, heartbeat=60
                 ) as ws:
                     self._reset_retry_attempt_number = True
-                    logging.info("Connected to %s", self._config.api_url)
                     msg: aiohttp.WSMessage
                     async for msg in ws:  # pragma: no branch
                         await self._process_message(msg)
@@ -387,6 +386,9 @@ class Worker:
          and it logs the reason.
         """
 
+        def connected(msg_content: dict[Any, Any]) -> None:  # noqa: U100
+            logging.info("Connected to %s", self._config.api_url)
+
         async def work_request_available(
             msg_content: dict[Any, Any]  # noqa: U100
         ):
@@ -395,6 +397,7 @@ class Worker:
         return await Debusine.process_async_message(
             msg,
             {
+                "connected": connected,
                 "request_dynamic_metadata": self._send_dynamic_metadata,
                 "work_request_available": work_request_available,
             },
