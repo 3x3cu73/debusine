@@ -28,7 +28,7 @@ from collections import defaultdict
 from configparser import ConfigParser
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional, Self
 
 import hcloud
 
@@ -50,8 +50,7 @@ class Fail(BaseException):
     pass
 
 
-# This will be passed through python's format(), so curly brackets need escaping
-DEPLOY_PLAYBOOK = """
+DEPLOY_PLAYBOOK = r"""
 - name: Provision a playground system
   hosts: all
   handlers:
@@ -62,24 +61,23 @@ DEPLOY_PLAYBOOK = """
   tasks:
    - name: Set hostname
      ansible.builtin.hostname:
-       name: "{hostname}"
+       name: "{{hostname}}"
    - name: Install git
      ansible.builtin.apt:
        name: [git, eatmydata, dpkg-dev, nginx, certbot, python3-certbot-nginx]
        state: present
        update_cache: true
        cache_valid_time: 3600
-   - name: "Fetch debusine branch {mr.source_branch}"
+   - name: "Fetch debusine branch {{source_branch}}"
      ansible.builtin.git:
        dest: "/srv/sources/debusine"
        repo: "https://salsa.debian.org/freexian-team/debusine.git"
-       version: "{mr.source_branch}"
+       version: "{{source_branch}}"
      register: fetch_sources
    - name: Install debusine build-deps
      ansible.builtin.apt:
        name: "/srv/sources/debusine"
        state: build-dep
-     when: fetch_sources.changed
    - name: Rebuild debusine source
      ansible.builtin.shell:
        cmd: "DEB_BUILD_OPTIONS='nocheck' eatmydata dpkg-buildpackage -us -uc"
@@ -87,12 +85,12 @@ DEPLOY_PLAYBOOK = """
      when: fetch_sources.changed
    - name: Find debusine version
      ansible.builtin.shell:
-       cmd: "dpkg-parsechangelog | sed -nre 's/^Version: //p'"
+       cmd: "dpkg-parsechangelog -SVersion"
        chdir: "/srv/sources/debusine"
      register: deb
    - name: "Install built debs"
      ansible.builtin.apt:
-       deb: "/srv/sources/{{{{item}}}}_{{{{deb.stdout}}}}_all.deb"
+       deb: "/srv/sources/{{item}}_{{deb.stdout}}_all.deb"
      loop:
       - python3-debusine
       - python3-debusine-server
@@ -118,11 +116,11 @@ DEPLOY_PLAYBOOK = """
      become_user: debusine-server
      ansible.builtin.command:
        argv: ["/srv/sources/debusine/examples/playground/populate"]
-   - name: Get https certificate for {hostname}
+   - name: "Get https certificate for {{hostname}}"
      ansible.builtin.command:
-       argv: [certbot, run, "--nginx", "--domain", "{hostname}",
+       argv: [certbot, run, "--nginx", "--domain", "{{hostname}}",
               "--noninteractive", "--agree-tos",
-              "--email", "enrico@enricozini.org",
+              "--register-unsafely-without-email",
               "--cert-name", "playground"]
        creates: /etc/letsencrypt/live/playground/fullchain.pem
    - name: Remove default nginx configuration
@@ -138,15 +136,14 @@ DEPLOY_PLAYBOOK = """
    - name: Configure nginx (edit template file)
      ansible.builtin.lineinfile:
        path: /etc/nginx/sites-enabled/debusine
-       line: "{{{{item.name}}}} {{{{item.value}}}};"
-       regexp: "^\\\\s*{{{{item.name}}}} "
+       line: "{{item.name}} {{item.value}};"
+       regexp: "^\\s*{{item.name}} "
      loop:
-      - {{ name: server_name, value: "{hostname}" }}
-      - {{ name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }}
-      - {{ name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }}
+      - { name: server_name, value: "{{hostname}}" }
+      - { name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }
+      - { name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }
      notify: Restart nginx
 """
-# TODO: setup cloud DNS (if it's not automatic)
 
 
 def load_config() -> ConfigParser:
@@ -165,53 +162,44 @@ def load_config() -> ConfigParser:
     return config
 
 
-class AnsibleEnvironment(contextlib.ExitStack):
-    """Temporary ansible environment for remote provisioning."""
+class ServerName(NamedTuple):
+    """Parsed server name."""
 
-    def __init__(self, playground: "Playground", dns: "DNS") -> None:
-        super().__init__()
-        self.playground = playground
-        self.dns = dns
-        self.workdir = Path(self.enter_context(tempfile.TemporaryDirectory()))
-        self.path_inventory = self.workdir / "hosts"
-        self.path_playbook = self.workdir / "deploy.yml"
-        playbook = DEPLOY_PLAYBOOK.format(
-            mr=self.playground.mr,
-            hostname=self.playground.server.name + "." + self.dns.domain,
-        )
-        self.playbook = yaml.safe_load(playbook)
-        address = playground.address_ipv6
+    mr: int
+    type: str = "playground"
+    variant: str = "default"
 
-        with self.path_inventory.open("w") as fd:
-            print(
-                f"{self.playground.server_name}"
-                " ansible_user=root"
-                f" ansible_host={address}",
-                file=fd,
-            )
+    def __str__(self) -> str:
+        """Format the server name."""
+        if self.variant == "default":
+            return f"{self.type}-{self.mr}"
+        else:
+            return f"{self.type}-{self.mr}-{self.variant}"
 
-    def run_playbook(self) -> None:
-        with self.path_playbook.open("w") as fd:
-            yaml.safe_dump(self.playbook, stream=fd)
-
-        subprocess.run(
-            [
-                "ansible-playbook",
-                "-i",
-                str(self.path_inventory),
-                "-l",
-                self.playground.server_name,
-                str(self.path_playbook),
-            ],
-            check=True,
-            cwd=self.workdir,
-        )
+    @classmethod
+    def parse(cls, text: str) -> Self:
+        """Parse a server name."""
+        match text.count("-"):
+            case 0:
+                raise ValueError(f"Server name {text!r} contains no dashes")
+            case 1:
+                type, mr = text.split("-", 1)
+                return cls(type=type, mr=int(mr))
+            case _:
+                type, mr, variant = text.split("-", 2)
+                return cls(type=type, mr=int(mr), variant=variant)
 
 
-class Playground:
-    """Common infrastructure to manage VMs."""
+class Playground(contextlib.ExitStack):
+    """
+    Common infrastructure to manage one playground VM.
+
+    A playground VM is identified by the number of a Debusine merge request and
+    optionally a variant identifier.
+    """
 
     def __init__(self, args: argparse.Namespace) -> None:
+        super().__init__()
         self.args = args
         self.config = load_config()
 
@@ -228,11 +216,18 @@ class Playground:
             )
 
         self.hetzner = hcloud.Client(token=token)
+        self.dns = DNS(args)
+
+    def __enter__(self) -> Self:
+        """Enter context."""
+        super().__enter__()
+        self.enter_context(self.dns)
+        return self
 
     @cached_property
-    def server_name(self) -> str:
+    def server_name(self) -> ServerName:
         """Get the server name given a MR and a variant."""
-        return f"playground-{self.args.mr}-{self.args.variant}"
+        return ServerName(mr=int(self.args.mr), variant=self.args.variant)
 
     @cached_property
     def mr(self) -> gitlab.v4.objects.MergeRequest:
@@ -242,7 +237,7 @@ class Playground:
     @cached_property
     def server(self) -> hcloud.servers.client.BoundServer:
         """Return the user-selected hcloud server object."""
-        server = self.hetzner.servers.get_by_name(self.server_name)
+        server = self.hetzner.servers.get_by_name(str(self.server_name))
         if server is None:
             raise Fail(f"Server {self.server_name} does not exist")
         return server
@@ -258,6 +253,44 @@ class Playground:
         """Return the IPv6 address to connect to the server."""
         return self.get_address_ipv6(self.server)
 
+    def create_server_dns_record(
+        self, server: hcloud.servers.client.BoundServer | None = None
+    ) -> None:
+        """Create a server DNS record."""
+        if server is None:
+            server = self.server
+        address = self.get_address_ipv6(server)
+        log.info("Creating DNS record %s AAAA %s", server.name, address)
+        self.dns.create_record(name=server.name, type="AAAA", value=address)
+
+    def delete_server_dns_record(self, record: dict[str, Any]) -> None:
+        """Create a server DNS record."""
+        log.info(
+            "Deleting DNS record %s %s %s",
+            record["name"],
+            record["type"],
+            record["value"],
+        )
+        self.dns.delete_record(record["id"])
+
+    def print_server_status(
+        self, server: hcloud.servers.client.BoundServer | None = None
+    ) -> None:
+        """Output the status of a server."""
+        if server is None:
+            server = self.server
+
+        hostname = server.name + "." + self.dns.domain
+
+        grid = Table.grid(padding=(0, 1, 0, 0))
+        grid.add_column(style="bold", justify="right")
+        grid.add_column()
+        grid.add_row("Name: ", f"[link=https://{hostname}]{hostname}[/link]")
+        grid.add_row("Status: ", server.status)
+        grid.add_row("IPv6: ", server.public_net.ipv6.ip)
+
+        rich.print(grid)
+
     def delete_server(
         self, server: hcloud.servers.client.BoundServer | None = None
     ) -> None:
@@ -265,28 +298,41 @@ class Playground:
         if server is None:
             server = self.server
 
-        address_ipv6 = self.get_address_ipv6(server)
+        addresses = [
+            self.get_address_ipv6(server),
+            server.name + "." + self.dns.domain,
+        ]
 
         server.delete()
 
+        # Delete DNS record
+        try:
+            record = self.dns.get_record(server.name)
+        except KeyError:
+            pass
+        else:
+            self.delete_server_dns_record(record)
+
         # Remove a cached known_host key
-        subprocess.run(
-            [
-                "ssh-keygen",
-                "-f",
-                os.path.expanduser("~/.ssh/known_hosts"),
-                "-R",
-                address_ipv6,
-            ],
-        )
+        for address in addresses:
+            subprocess.run(
+                [
+                    "ssh-keygen",
+                    "-f",
+                    os.path.expanduser("~/.ssh/known_hosts"),
+                    "-R",
+                    address,
+                ],
+            )
 
 
-class DNS:
+class DNS(contextlib.ExitStack):
     """Common infrastructure to manage debusine.dev DNS."""
 
     def __init__(
         self, args: argparse.Namespace, domain: str = "debusine.dev"
     ) -> None:
+        super().__init__()
         self.args = args
         self.domain = domain
         self.config = load_config()
@@ -306,6 +352,12 @@ class DNS:
                 "Auth-API-Token": token,
             }
         )
+
+    def __enter__(self) -> Self:
+        """Enter context."""
+        super().__enter__()
+        self.enter_context(self.session)
+        return self
 
     def _process_response(self, response: requests.Response) -> dict[str, Any]:
         """Check for errors in an API response, and return the payload."""
@@ -356,17 +408,75 @@ class DNS:
 
     def create_record(self, **kwargs: Any) -> dict[str, Any]:
         """Create a DNS record."""
-        kwargs.setdefault("ttl", 3600)
+        kwargs.setdefault("ttl", 300)
         kwargs.setdefault("zone_id", self.zone_id)
         response = self.post("records", **kwargs)
         return response["record"]
 
     def delete_record(self, record_id: str) -> None:
         """Delete a DNS record."""
-        response = self.delete("records/" + record_id)
+        self.delete("records/" + record_id)
+
+    def get_record(self, name: str) -> dict[str, Any]:
+        """Get a DNS record."""
+        for record in self.records():
+            if record["name"] == name:
+                return record
+        raise KeyError(f"DNS record not found for {name!r}")
 
 
-class Command(abc.ABC):
+class AnsibleEnvironment(contextlib.ExitStack):
+    """Temporary ansible environment for remote provisioning."""
+
+    workdir: Path
+    path_inventory: Path
+    path_playbook: Path
+
+    def __init__(self, playground: Playground) -> None:
+        super().__init__()
+        self.playground = playground
+        self.playbook = yaml.safe_load(DEPLOY_PLAYBOOK)
+        self.playbook[0]["vars"] = {
+            "hostname": self.playground.server.name
+            + "."
+            + self.playground.dns.domain,
+            "source_branch": self.playground.mr.source_branch,
+        }
+
+    def __enter__(self) -> Self:
+        """Enter context."""
+        super().__enter__()
+        self.workdir = Path(self.enter_context(tempfile.TemporaryDirectory()))
+        self.path_inventory = self.workdir / "hosts"
+        self.path_playbook = self.workdir / "deploy.yml"
+        return self
+
+    def run_playbook(self) -> None:
+        address = self.playground.address_ipv6
+        with self.path_inventory.open("w") as fd:
+            print(
+                f"{self.playground.server_name}"
+                " ansible_user=root"
+                f" ansible_host={address}",
+                file=fd,
+            )
+
+        with self.path_playbook.open("w") as fd:
+            yaml.safe_dump(self.playbook, stream=fd)
+
+        subprocess.run(
+            [
+                "ansible-playbook",
+                "-i",
+                str(self.path_inventory),
+                str(self.path_playbook),
+            ],
+            check=True,
+            cwd=self.workdir,
+        )
+
+
+class Command(contextlib.ExitStack, abc.ABC):
     """
     Base class for actions run from command line
     """
@@ -375,12 +485,18 @@ class Command(abc.ABC):
 
     def __init__(self, args: argparse.Namespace):
         """Initialize this subcommand."""
+        super().__init__()
         if self.NAME is None:
             self.NAME = self.__class__.__name__.lower()
         self.args = args
         self.setup_logging()
         self.playground = Playground(args)
-        self.dns = DNS(args)
+
+    def __enter__(self) -> Self:
+        """Enter context."""
+        super().__enter__()
+        self.enter_context(self.playground)
+        return self
 
     @classmethod
     def add_subparser(cls, subparsers):
@@ -412,7 +528,7 @@ class Command(abc.ABC):
 
 
 class ServerCommand(Command):
-    """Command that acts on a server instance."""
+    """Base class for commands that acts on a server instance."""
 
     @classmethod
     def add_subparser(cls, subparsers):
@@ -436,15 +552,18 @@ class List(Command):
         # Load information on existing servers
         servers = defaultdict(dict)
         for server in self.playground.hetzner.servers.get_all():
-            server_type, mr, variant = server.name.split("-", 3)
-            if server_type != "playground":
+            try:
+                server_name = ServerName.parse(server.name)
+            except ValueError as e:
+                log.warning("Invalid server name %r: %s", server.name, e)
+            if server_name.type != "playground":
                 log.warn(
                     "Server %r has unsupported type prefix %r",
                     server.name,
-                    server_type,
+                    server_name.type,
                 )
                 continue
-            servers[int(mr)][variant] = server
+            servers[server_name.mr][server_name.variant] = server
 
         mr_table = Table(box=box.SIMPLE)
         mr_table.add_column("MR")
@@ -458,7 +577,7 @@ class List(Command):
                 server_names = "none"
             else:
                 server_names = ", ".join(
-                    f"[link=https://{server.name}.{self.dns.domain}]{name}[/link]"
+                    f"[link=https://{server.name}.{self.playground.dns.domain}]{name}[/link]"
                     for name, server in sorted(variants.items())
                 )
             mr_table.add_row(
@@ -506,7 +625,7 @@ class Create(ServerCommand):
         hclient = self.playground.hetzner
         server_name = self.playground.server_name
 
-        server = hclient.servers.get_by_name(server_name)
+        server = hclient.servers.get_by_name(str(server_name))
         if server is not None:
             raise Fail(f"Server {server_name} already exists")
 
@@ -528,7 +647,7 @@ class Create(ServerCommand):
             raise Fail(f"Image {OS_IMAGE} not found")
 
         response = hclient.servers.create(
-            name=server_name,
+            name=str(server_name),
             server_type=server_type,
             image=image,
             ssh_keys=ssh_keys,
@@ -538,7 +657,8 @@ class Create(ServerCommand):
             # and user_data: str is a cloud-init user data
         )
         server = response.server
-        print(server)
+        self.playground.create_server_dns_record(server)
+        self.playground.print_server_status(server)
 
 
 class Delete(ServerCommand):
@@ -561,7 +681,7 @@ class Provision(ServerCommand):
     """Provision a newly created server."""
 
     def run(self):
-        with AnsibleEnvironment(self.playground, self.dns) as env:
+        with AnsibleEnvironment(self.playground) as env:
             env.run_playbook()
 
 
@@ -569,16 +689,7 @@ class Status(ServerCommand):
     """Status of a running server."""
 
     def run(self):
-        server = self.playground.server
-        yaml.safe_dump(
-            {
-                "name": server.name,
-                "status": server.status,
-                "ipv6": server.public_net.ipv6.ip,
-                "ipv6_ptr": server.public_net.ipv6.dns_ptr,
-            },
-            stream=sys.stdout,
-        )
+        self.playground.print_server_status()
 
 
 class Cleanup(Command):
@@ -630,7 +741,7 @@ class DNSList(Command):
 
     def run(self):
         records: dict[str, dict[str, Any]] = defaultdict(dict)
-        for rec in self.dns.records():
+        for rec in self.playground.dns.records():
             print(json.dumps(rec, indent=1))
 
 
@@ -649,7 +760,7 @@ class DNSCheck(Command):
 
     def run(self):
         records: dict[str, dict[str, Any]] = defaultdict(dict)
-        for rec in self.dns.records():
+        for rec in self.playground.dns.records():
             if rec["type"] not in ("A", "AAAA"):
                 continue
             records[rec["name"]][rec["type"]] = rec
@@ -661,19 +772,21 @@ class DNSCheck(Command):
         # Servers without records
         for name in servers.keys() - records.keys():
             server = servers[name]
-            address = self.playground.get_address_ipv6(server)
-            log.info("Creating DNS record %s AAAA %s", name, address)
             if self.args.fix:
-                self.dns.create_record(name=name, type="AAAA", value=address)
+                self.playground.create_server_dns_record(server)
+            else:
+                address = self.playground.get_address_ipv6(server)
+                log.info("Missing DNS record %s AAAA %s", name, address)
 
         # Records without servers
         for name in records.keys() - servers.keys():
             for type, rec in records[name].items():
-                log.info(
-                    "Deleting DNS record %s %s %s", name, type, rec["value"]
-                )
                 if self.args.fix:
-                    self.dns.delete_record(rec["id"])
+                    self.playground.delete_server_dns_record(rec)
+                else:
+                    log.info(
+                        "Leftover DNS record %s %s %s", name, type, rec["value"]
+                    )
 
         # Servers with records
         dns_table = Table(box=box.SIMPLE)
@@ -684,7 +797,7 @@ class DNSCheck(Command):
         for name in records.keys() & servers.keys():
             for type, rec in records[name].items():
                 dns_table.add_row(
-                    f"[link=https://{name}.{self.dns.domain}]{name}[/link]",
+                    f"[link=https://{name}.{self.playground.dns.domain}]{name}[/link]",
                     type,
                     str(rec["ttl"]),
                     rec["value"],
@@ -712,8 +825,8 @@ def main():
 
     args = parser.parse_args()
 
-    cmd = args.command(args)
-    cmd.run()
+    with args.command(args) as cmd:
+        cmd.run()
 
 
 if __name__ == "__main__":
