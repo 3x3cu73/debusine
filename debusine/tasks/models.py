@@ -60,6 +60,11 @@ class WorkerType(StrEnum):
     EXTERNAL = "external"
     CELERY = "celery"
 
+    @classproperty
+    def choices(cls):
+        """To be compatible with django.db.models.TextChoice."""
+        return [(item, item) for item in cls]
+
 
 class BackendType(StrEnum):
     """Possible values for backend."""
