@@ -349,10 +349,7 @@ class Debusine:
     def _get_fileobj_streaming(url: str, *, headers: dict[str, str | None]):
         # Implemented to mock it in unit tests (since responses does not support
         # mocking when stream=True)
-        # TODO: Simplify to just requests.get once
-        # https://github.com/python/typeshed/pull/11370 has landed.
-        with requests.Session() as session:
-            return session.get(url, headers=headers, stream=True)
+        return requests.get(url, headers=headers, stream=True)
 
     def download_artifact(
         self,

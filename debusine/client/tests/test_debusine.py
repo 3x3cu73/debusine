@@ -931,7 +931,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
     def test_get_fileobj_streaming(self):
         """Test requests.get() is called as expected."""
-        patcher = mock.patch("requests.sessions.Session.get", autospec=True)
+        patcher = mock.patch("requests.get", autospec=True)
         mocker = patcher.start()
 
         expected_raw = b"test"
@@ -947,7 +947,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(r.raw, expected_raw)
 
-        mocker.assert_called_with(mock.ANY, url, headers=headers, stream=True)
+        mocker.assert_called_with(url, headers=headers, stream=True)
 
 
 class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
