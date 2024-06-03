@@ -60,8 +60,8 @@ class ListWorkersCommandTests(TestCase):
         self.assertIn(token.hash, stdout)
         self.assertIn('Number of workers: 1', stdout)
 
-    def test_list_workers_internal(self):
-        """list_workers handles internal workers, which have no tokens."""
+    def test_list_workers_celery(self):
+        """list_workers handles Celery workers, which have no tokens."""
         worker = Worker.objects.get_or_create_celery()
         worker.mark_connected()
 

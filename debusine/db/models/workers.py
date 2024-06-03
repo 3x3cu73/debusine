@@ -70,7 +70,7 @@ class WorkerManager(models.Manager["Worker"]):
             .order_by('connected_at')
             .annotate(count_running=running_work_request_count)
             .filter(count_running__lt=F("concurrency"))
-            .filter(Q(internal=True) | Q(token__enabled=True))
+            .filter(Q(worker_type=WorkerType.CELERY) | Q(token__enabled=True))
         )
 
         return workers
@@ -104,10 +104,14 @@ class WorkerManager(models.Manager["Worker"]):
     def get_or_create_celery(cls) -> "Worker":
         """Return a new Worker representing the Celery task queue."""
         try:
-            return Worker.objects.get(name="celery", internal=True)
+            return Worker.objects.get(
+                name="celery", worker_type=WorkerType.CELERY
+            )
         except Worker.DoesNotExist:
             return Worker.objects.create(
-                name="celery", internal=True, registered_at=timezone.now()
+                name="celery",
+                worker_type=WorkerType.CELERY,
+                registered_at=timezone.now(),
             )
 
     def get_worker_by_token_key_or_none(
@@ -147,7 +151,6 @@ class Worker(models.Model):
 
     dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
 
-    internal = models.BooleanField(default=False)
     worker_type = models.CharField(
         max_length=8,
         choices=WorkerType.choices,
@@ -164,9 +167,7 @@ class Worker(models.Model):
             # Non-Celery workers must have a token.
             CheckConstraint(
                 name="%(app_label)s_%(class)s_celery_or_token",
-                check=Q(internal=True)
-                | Q(worker_type=WorkerType.CELERY)
-                | Q(token__isnull=False),
+                check=Q(worker_type=WorkerType.CELERY) | Q(token__isnull=False),
             )
         ]
 

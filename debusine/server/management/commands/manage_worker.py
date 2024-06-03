@@ -13,6 +13,7 @@ from django.core.management.base import CommandError
 
 from debusine.db.models import Worker
 from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.tasks.models import WorkerType
 
 
 class Command(DebusineBaseCommand):
@@ -39,9 +40,9 @@ class Command(DebusineBaseCommand):
 
         if worker is None:
             raise CommandError('Worker not found', returncode=3)
-        if worker.internal:
+        if worker.worker_type == WorkerType.CELERY:
             raise CommandError(
-                'Cannot enable/disable internal worker', returncode=4
+                'Cannot enable/disable Celery worker', returncode=4
             )
 
         action = options['action']

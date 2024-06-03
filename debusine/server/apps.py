@@ -12,6 +12,8 @@ import os
 
 from django.apps import AppConfig
 
+from debusine.tasks.models import WorkerType
+
 
 class ServerConfig(AppConfig):
     """Django's AppConfig for the server application."""
@@ -48,5 +50,5 @@ class ServerConfig(AppConfig):
 
         if os.environ.get("DEBUSINE_WORKER_MANAGER", "0") != "0":
             for worker in Worker.objects.connected():
-                if not worker.internal:
+                if worker.worker_type != WorkerType.CELERY:
                     worker.mark_disconnected()

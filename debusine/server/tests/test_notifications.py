@@ -106,9 +106,9 @@ class NotifyWorkRequestAssigned(
             channel, {"type": "work_request.assigned"}
         )
 
-    def test_internal_worker(self):
+    def test_celery_worker(self):
         """
-        WorkRequest.assign_worker sends no message for internal workers.
+        WorkRequest.assign_worker sends no message for Celery workers.
 
         These are assumed to notify the worker of work to do via some other
         mechanism (e.g. a Celery queue).

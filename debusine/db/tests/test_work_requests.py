@@ -55,6 +55,7 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     EventReactions,
     TaskTypes,
+    WorkerType,
 )
 from debusine.tasks.noop import Noop
 from debusine.tasks.server import TaskDatabaseInterface
@@ -199,16 +200,16 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(worker.name, 'connected-worker-2')
         self.assertEqual(worker.token, token)
-        self.assertFalse(worker.internal)
+        self.assertEqual(worker.worker_type, WorkerType.EXTERNAL)
         self.assertIsNotNone(worker.pk)
 
     def test_get_or_create_celery(self):
-        """WorkerManager.get_or_create_celery returns an internal worker."""
+        """WorkerManager.get_or_create_celery returns a Celery worker."""
         worker = Worker.objects.get_or_create_celery()
 
         self.assertEqual(worker.name, "celery")
         self.assertIsNone(worker.token)
-        self.assertTrue(worker.internal)
+        self.assertEqual(worker.worker_type, WorkerType.CELERY)
         self.assertIsNotNone(worker.pk)
 
         self.assertEqual(Worker.objects.get_or_create_celery(), worker)

@@ -19,6 +19,7 @@ from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.state import StateApps
 from django.test import TestCase
+from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
@@ -29,7 +30,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.models.collections import _CollectionRetainsArtifacts
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import TaskTypes, WorkerType
 from debusine.test import TestHelpersMixin
 
 
@@ -826,4 +827,59 @@ class MigrationTests(TestHelpersMixin, TestCase):
                 ).objects.all()
             ],
             old_work_requests,
+        )
+
+    def test_worker_worker_type(self):
+        """The Worker.internal to Worker.worker_type migration works."""
+        migrate_from = [("db", "0062_rename_internalnoop")]
+        migrate_to = [("db", "0065_worker_worker_type_final")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        def _generate_hash(secret: str) -> str:
+            return hashlib.sha256(secret.encode()).hexdigest()
+
+        Worker = old_apps.get_model("db", "Worker")
+        Token = old_apps.get_model("db", "Token")
+        external_workers = [
+            Worker.objects.create(
+                name=f"worker-{i}",
+                token=Token.objects.create(hash=_generate_hash(str(i))),
+                registered_at=timezone.now(),
+            )
+            for i in range(2)
+        ]
+        celery_worker = Worker.objects.create(
+            name="celery", internal=True, registered_at=timezone.now()
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertEqual(
+            [
+                worker.worker_type
+                for worker in new_apps.get_model(
+                    "db", "Worker"
+                ).objects.order_by("id")
+            ],
+            [WorkerType.EXTERNAL, WorkerType.EXTERNAL, WorkerType.CELERY],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertEqual(
+            [
+                worker.internal
+                for worker in old_apps.get_model(
+                    "db", "Worker"
+                ).objects.order_by("id")
+            ],
+            [False, False, True],
         )
