@@ -4,6 +4,28 @@
 Release history
 ===============
 
+0.3.2 (2024-06-03)
+------------------
+
+Server
+~~~~~~
+
+* Rename some leftovers of "internal" naming for server tasks.
+* Added method to check if a work request can be rescheduled.
+* Fix ``Architecture: all`` matching in ``sbuild`` workflow.
+
+Web UI
+~~~~~~
+
+* Second iteration on collection UI design.
+* Add base template support for ``django.contrib.messages``.
+
+Quality
+~~~~~~~
+
+* Fix several race conditions and timeouts that caused autopkgtest failures
+  on slow architectures.
+
 0.3.1 (2024-05-28)
 ------------------
 

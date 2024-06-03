@@ -1,3 +1,9 @@
+debusine (0.3.2) unstable; urgency=medium
+
+  * New release, mainly to fix autopkgtest failures on slow architectures.
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 03 Jun 2024 08:38:43 +0100
+
 debusine (0.3.1) unstable; urgency=medium
 
   * New release, mainly bug-fixes to 0.3.0 (see release-history document for
