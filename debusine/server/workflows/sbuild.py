@@ -71,9 +71,17 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         # Support architecture wildcards (any, <os>-any, any-<cpu>)
         # https://www.debian.org/doc/debian-policy/ch-customized-programs.html#architecture-wildcards
         arch_table = DpkgArchTable.load_arch_table()
+
         for package_arch in package_arches:
             for workflow_arch in workflow_arches:
-                if arch_table.matches_architecture(workflow_arch, package_arch):
+                if workflow_arch == "all":
+                    # all matches any according to DpkgArchTable, but that's
+                    # not useful here.
+                    if package_arch == "all":
+                        architectures_to_build.add("all")
+                elif arch_table.matches_architecture(
+                    workflow_arch, package_arch
+                ):
                     architectures_to_build.add(workflow_arch)
 
         if not architectures_to_build:

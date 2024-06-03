@@ -134,6 +134,55 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
         o.validate_input()
 
+    def test_computation_of_architecture_intersection(self) -> None:
+        """Test computation of architectures to build."""
+        user = self.get_test_user()
+
+        template = self.create_sbuild_template()
+
+        dsc_archs = {
+            "any": {"amd64", "arm64"},
+            "all": {
+                "all",
+            },
+            "any all": {"all", "amd64", "arm64"},
+            "arm64": {
+                "arm64",
+            },
+            "linux-any": {"amd64", "arm64"},
+            "gnu-any-any": {"amd64", "arm64"},
+        }
+        for dsc_arch, expected_archs in dsc_archs.items():
+            source = self.create_source_package(
+                "hello", "1.0", dsc_fields={"Architecture": dsc_arch}
+            )
+
+            for wr_archs in (["amd64"], ["all"], ["arm64", "all"]):
+                with self.subTest("", dsc_arch=dsc_arch, wr_archs=wr_archs):
+                    o = SbuildWorkflow(
+                        WorkRequest.objects.create_workflow(
+                            template=template,
+                            data={
+                                "input": {
+                                    "source_artifact": source.pk,
+                                },
+                                "target_distribution": "debian:bookworm",
+                                "architectures": wr_archs,
+                            },
+                            created_by=user,
+                        ),
+                    )
+                    archs = expected_archs.intersection(wr_archs)
+                    if archs:
+                        self.assertSetEqual(o.architectures, archs)
+                    else:
+                        with self.assertRaisesRegex(
+                            WorkflowValidationError,
+                            "None of the workflow architectures are supported"
+                            " by this package",
+                        ):
+                            o.architectures
+
     def test_create_work_request_schroot(self) -> None:
         """Test creating a Sbuild workflow workrequest with schroot."""
         # Create a source package
