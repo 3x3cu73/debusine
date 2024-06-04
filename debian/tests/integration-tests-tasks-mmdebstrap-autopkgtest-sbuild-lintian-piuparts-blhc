@@ -26,13 +26,6 @@ adduser debusine-worker sbuild
 # set up schroot (for sbuild)
 sbuild-createchroot stable /srv/chroot/stable
 
-# set up schroot (for autopkgtest)
-sbuild-createchroot bookworm /srv/chroot/bookworm
-
-# autopkgtest schroot needs to be ephemeral
-sed -i -e 's,^union-type=none,union-type=overlay,' /etc/schroot/chroot.d/bookworm-*
-echo "union-overlay-directory=/dev/shm" >> /etc/schroot/chroot.d/bookworm-*
-
 debian/tests/utils/integration-tests-setup-debusine-all.sh
 
 # To make autopkgtest faster on salsa: use xz faster compression
