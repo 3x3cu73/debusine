@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from debusine.db.models.auth import Token
+from debusine.tasks.models import WorkerType
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -69,7 +70,7 @@ class WorkerManager(models.Manager["Worker"]):
             .order_by('connected_at')
             .annotate(count_running=running_work_request_count)
             .filter(count_running__lt=F("concurrency"))
-            .filter(Q(internal=True) | Q(token__enabled=True))
+            .filter(Q(worker_type=WorkerType.CELERY) | Q(token__enabled=True))
         )
 
         return workers
@@ -103,10 +104,14 @@ class WorkerManager(models.Manager["Worker"]):
     def get_or_create_celery(cls) -> "Worker":
         """Return a new Worker representing the Celery task queue."""
         try:
-            return Worker.objects.get(name="celery", internal=True)
+            return Worker.objects.get(
+                name="celery", worker_type=WorkerType.CELERY
+            )
         except Worker.DoesNotExist:
             return Worker.objects.create(
-                name="celery", internal=True, registered_at=timezone.now()
+                name="celery",
+                worker_type=WorkerType.CELERY,
+                registered_at=timezone.now(),
             )
 
     def get_worker_by_token_key_or_none(
@@ -146,7 +151,12 @@ class Worker(models.Model):
 
     dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
 
-    internal = models.BooleanField(default=False)
+    worker_type = models.CharField(
+        max_length=8,
+        choices=WorkerType.choices,
+        default=WorkerType.EXTERNAL,
+        editable=False,
+    )
     concurrency = models.PositiveIntegerField(
         default=1,
         help_text="Number of tasks this worker can run simultaneously",
@@ -154,10 +164,10 @@ class Worker(models.Model):
 
     class Meta(TypedModelMeta):
         constraints = [
-            # Non-internal workers must have a token.
+            # Non-Celery workers must have a token.
             CheckConstraint(
-                name="%(app_label)s_%(class)s_internal_or_token",
-                check=Q(internal=True) | Q(token__isnull=False),
+                name="%(app_label)s_%(class)s_celery_or_token",
+                check=Q(worker_type=WorkerType.CELERY) | Q(token__isnull=False),
             )
         ]
 

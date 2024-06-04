@@ -53,10 +53,10 @@ class ManageWorkerCommandTests(TestCase):
         with self.assertRaisesRegex(CommandError, "^Worker not found$"):
             call_command('manage_worker', 'enable', 'worker-does-not-exist')
 
-    def test_enable_worker_internal(self):
-        """Trying to enable an internal worker raises CommandError."""
+    def test_enable_worker_celery(self):
+        """Trying to enable a Celery worker raises CommandError."""
         worker = Worker.objects.get_or_create_celery()
         with self.assertRaisesRegex(
-            CommandError, "^Cannot enable/disable internal worker$"
+            CommandError, "^Cannot enable/disable Celery worker$"
         ):
             call_command("manage_worker", "enable", worker.name)
