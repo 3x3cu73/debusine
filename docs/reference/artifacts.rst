@@ -40,7 +40,12 @@ into ``debian:binary-package`` artifact(s).
 
 * Files: for the ``dpkg`` type, a ``.dsc`` file and all the files
   referenced in that file
-* Relationships: none
+* Relationships:
+
+  * built-using: in the case of a source package that was :ref:`assembled
+    automatically <task-assemble-signed-source>` after signing files, the
+    :ref:`debian:binary-package <artifact-binary-package>` artifacts that
+    contain the corresponding unsigned files
 
 .. _artifact-binary-package:
 
