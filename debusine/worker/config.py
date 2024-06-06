@@ -11,8 +11,10 @@
 
 import logging
 import os
+from collections.abc import Sequence
 from configparser import ConfigParser, NoOptionError, NoSectionError
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 class ConfigHandler(ConfigParser):
@@ -23,12 +25,19 @@ class ConfigHandler(ConfigParser):
         '/etc/debusine/worker',
     ]
 
-    def __init__(self, *, directories=None):
+    def __init__(
+        self,
+        *,
+        directories: Sequence[str] | None = None,
+        require_https: bool = False,
+    ) -> None:
         """
         Initialize variables and reads the configuration file.
 
         :param directories: if None the default directories are used
           (/etc/debusine/worker and ~/.config/debusine/worker)
+        :param require_https: if True, require the configured api-url to use
+          HTTPS
         """
         super().__init__()
 
@@ -39,6 +48,7 @@ class ConfigHandler(ConfigParser):
             directories = self.default_directories
 
         self._configuration_directory = self._choose_directory(directories)
+        self._require_https = require_https
 
         self.active_configuration_file = os.path.join(
             self._configuration_directory, 'config.ini'
@@ -107,12 +117,20 @@ class ConfigHandler(ConfigParser):
         Return the value of api-url key in [General]. Caches it.
 
         :raises SystemExit: (via self._get_section_key) if
-          [General] api-url is not in the configuration file
+          [General] api-url is not in the configuration file, or (via
+          self._fail) if this worker type requires HTTPS and the configured
+          api-url does not use HTTPS
         """
         if self._api_url is not None:
             return self._api_url
 
         self._api_url = self._get_section_key('General', 'api-url')
+
+        if self._require_https and urlparse(self._api_url).scheme != "https":
+            self._fail(
+                f'api-url in {self.active_configuration_file} does not use '
+                f'HTTPS: {self._api_url}'
+            )
 
         return self._api_url
 
