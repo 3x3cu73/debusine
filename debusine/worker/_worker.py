@@ -49,7 +49,7 @@ import signal
 import socket
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock
-from typing import Any
+from typing import Any, Literal
 
 import aiohttp
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
@@ -81,9 +81,12 @@ class Worker:
         self,
         *,
         log_file: str | None = None,
-        log_level=None,
-        config=None,
-    ):
+        log_level: str | None = None,
+        worker_type: Literal[
+            WorkerType.EXTERNAL, WorkerType.SIGNING
+        ] = WorkerType.EXTERNAL,
+        config: ConfigHandler | None = None,
+    ) -> None:
         """
         Initialize Worker.
 
@@ -95,6 +98,7 @@ class Worker:
         """
         self._original_log_file = log_file
         self._original_log_level = log_level
+        self._worker_type = worker_type
 
         self._config: ConfigHandler
         if config is None:
@@ -110,8 +114,11 @@ class Worker:
 
         self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
 
-        # ThreadPool for BaseTask.execute (e.g. Sbuild.exec)
-        self._task_executor = ThreadPoolExecutor()
+        # ThreadPool for BaseTask.execute (e.g. Sbuild.exec).
+        # We only allow a single thread.  We only run one task at a time
+        # anyway, and signing workers need to run Django code in tasks which is
+        # safest if done from only one thread.
+        self._task_executor = ThreadPoolExecutor(max_workers=1)
 
         # BaseTask.execute (e.g. Sbuild.exec) future is stored here (avoids
         # garbage collection deletion)
@@ -433,7 +440,7 @@ class Worker:
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
         metadata = {
-            **system_metadata(WorkerType.EXTERNAL),
+            **system_metadata(self._worker_type),
             **analyze_worker_all_executors(),
             **BaseTask.analyze_worker_all_tasks(),
         }

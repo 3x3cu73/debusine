@@ -35,7 +35,14 @@ def print_tokens(output_file, tokens):
 
 def print_workers(output_file, workers):
     """Print workers (table formatted) to output_file."""
-    headers = ['Name', 'Registered', 'Connected', 'Token hash', 'Enabled']
+    headers = [
+        'Name',
+        'Type',
+        'Registered',
+        'Connected',
+        'Token hash',
+        'Enabled',
+    ]
     table = []
 
     for worker in workers.order_by('registered_at'):
@@ -43,6 +50,7 @@ def print_workers(output_file, workers):
         table.append(
             [
                 worker.name,
+                worker.worker_type,
                 datetime_to_isoformat(worker.registered_at),
                 datetime_to_isoformat(worker.connected_at),
                 token.hash if token is not None else "-",
