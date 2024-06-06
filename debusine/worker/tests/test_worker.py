@@ -962,6 +962,38 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called_with(log_message)
 
+    async def test_invalid_configuration_api_url_not_https(self):
+        """A worker configured to require an HTTPS api-url fails with HTTP."""
+        config_temp_directory = self.create_temp_config_directory(
+            {"General": {"api-url": "http://example.org/"}}
+        )
+        config = ConfigHandler(
+            directories=[config_temp_directory], require_https=True
+        )
+
+        log_message = (
+            f'api-url in {config.active_configuration_file} does not use '
+            f'HTTPS: http://example.org/'
+        )
+
+        fail_mocked = self.patch_config_handler_fail(config)
+
+        with self.assertRaisesSystemExit(3):
+            self.setup_worker(config)
+
+        fail_mocked.assert_called_with(log_message)
+
+    async def test_valid_configuration_api_url_https(self):
+        """A worker configured to require an HTTPS api-url accepts HTTPS."""
+        config_temp_directory = self.create_temp_config_directory(
+            {"General": {"api-url": "https://example.org/"}}
+        )
+        config = ConfigHandler(
+            directories=[config_temp_directory], require_https=True
+        )
+
+        self.setup_worker(config)
+
     def assert_functools_partial_equal(self, partial1, partial2):
         """Assert two functools.partials are semantically equal."""
         # functools.partial does not implement __eq__
