@@ -142,9 +142,9 @@ class BaseTask(Generic[TD, DTD]):
     #: version is the same as the one running on the scheduler.
     TASK_VERSION: int | None = None
 
-    # If TaskTypes.SERVER, this task must be executed on a Celery worker
-    # with database access; if TaskTypes.WORKER, it must be executed on an
-    # external worker.
+    #: The worker type must be suitable for the task type.  TaskTypes.WORKER
+    #: requires an external worker; TaskTypes.SERVER requires a Celery
+    #: worker; TaskTypes.SIGNING requires a signing worker.
     TASK_TYPE: TaskTypes
 
     name: ClassVar[str]
@@ -370,6 +370,7 @@ class BaseTask(Generic[TD, DTD]):
         if (self.TASK_TYPE, worker_type) not in {
             (TaskTypes.WORKER, WorkerType.EXTERNAL),
             (TaskTypes.SERVER, WorkerType.CELERY),
+            (TaskTypes.SIGNING, WorkerType.SIGNING),
         }:
             return False
 

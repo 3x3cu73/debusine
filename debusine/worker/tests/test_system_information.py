@@ -122,3 +122,20 @@ class TestSystemInformation(TestCase):
                 "system:architectures": [host_architecture],
             },
         )
+
+    def test_system_metadata_signing(self):
+        """system_metadata() returns valid metadata for a signing worker."""
+        total_physical_memory = system_information.total_physical_memory()
+        cpu_count = system_information.cpu_count()
+        host_architecture = system_information.architecture()
+
+        self.assertEqual(
+            system_information.system_metadata(WorkerType.SIGNING),
+            {
+                "system:cpu_count": cpu_count,
+                "system:total_physical_memory": total_physical_memory,
+                "system:worker_type": WorkerType.SIGNING,
+                "system:host_architecture": host_architecture,
+                "system:architectures": [host_architecture],
+            },
+        )

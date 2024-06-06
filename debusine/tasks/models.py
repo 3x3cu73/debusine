@@ -47,6 +47,7 @@ class TaskTypes(StrEnum):
     SERVER = "Server"
     INTERNAL = "Internal"
     WORKFLOW = "Workflow"
+    SIGNING = "Signing"
 
     @classproperty
     def choices(cls):
@@ -55,10 +56,11 @@ class TaskTypes(StrEnum):
 
 
 class WorkerType(StrEnum):
-    """The type of a Worker: external or Celery."""
+    """The type of a Worker."""
 
     EXTERNAL = "external"
     CELERY = "celery"
+    SIGNING = "signing"
 
     @classproperty
     def choices(cls):

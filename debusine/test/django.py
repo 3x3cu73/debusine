@@ -316,7 +316,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         return work_request
 
     @classmethod
-    def create_worker(cls):
+    def create_worker(cls, worker_type: WorkerType = WorkerType.EXTERNAL):
         """Return a new Worker."""
         token = cls.create_token_enabled()
 
@@ -325,7 +325,7 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         worker.set_dynamic_metadata(
             {
                 "system:cpu_cores": 4,
-                "system:worker_type": WorkerType.EXTERNAL,
+                "system:worker_type": worker_type,
                 "sbuild:version": 1,
                 "sbuild:chroots": "bullseye-amd64",
             }

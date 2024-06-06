@@ -71,6 +71,7 @@ class ListWorkersCommandTests(TestCase):
             stdout.splitlines()[2].split(),
             [
                 worker.name,
+                str(worker.worker_type),
                 worker.registered_at.isoformat(),
                 worker.connected_at.isoformat(),
                 "-",

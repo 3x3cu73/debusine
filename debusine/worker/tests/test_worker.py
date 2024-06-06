@@ -16,7 +16,7 @@ import logging
 import signal
 import socket
 import threading
-from typing import Any
+from typing import Any, Literal
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -40,7 +40,7 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import TaskTypes, WorkerType
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
 from debusine.test import TestHelpersMixin
@@ -97,6 +97,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         connect=False,
         log_file=None,
         log_level=None,
+        worker_type: Literal[
+            WorkerType.EXTERNAL, WorkerType.SIGNING
+        ] = WorkerType.EXTERNAL,
         assert_raise_try_again_called=False,
         disable_endless_retry=True,
     ):
@@ -107,6 +110,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         self.worker = Worker(
             log_file=log_file,
             log_level=log_level,
+            worker_type=worker_type,
             config=config,
         )
 
@@ -445,6 +449,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
         mocked_analyze_executors = analyze_executors_patcher.start()
         mocked_analyze_executors.return_value = executors_metadata
+        self.addCleanup(analyze_executors_patcher.stop)
 
         analyze_tasks_patcher = mock.patch(
             'debusine.tasks.BaseTask.analyze_worker_all_tasks', autospec=True
@@ -481,6 +486,34 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
                 **system_metadata(task_models.WorkerType.EXTERNAL),
                 **executors_metadata,
                 **tasks_metadata,
+            },
+        )
+
+    async def test_process_message_dynamic_metadata_request_signing(self):
+        """Signing workers send the correct worker type in dynamic metadata."""
+        self.setup_valid_token()
+        self.server_config.connect_response_bodies = [
+            ServerConfig.RESPONSES["request_dynamic_metadata"]
+        ]
+        self.assertIsNone(self.server_latest_request)
+
+        self.setup_worker(worker_type=WorkerType.SIGNING)
+        with mock.patch(
+            "debusine.worker._worker.analyze_worker_all_executors",
+            return_value={},
+        ), mock.patch(
+            "debusine.tasks.BaseTask.analyze_worker_all_tasks", return_value={}
+        ):
+            await self.worker.connect()
+
+        self.assertEqual(
+            self.server_latest_request.path, "/api/1.0/worker/dynamic-metadata/"
+        )
+        self.assertTrue(self.server_latest_request.is_authenticated)
+        self.assertEqual(
+            self.server_latest_request.json_content,
+            {
+                **system_metadata(task_models.WorkerType.SIGNING),
             },
         )
 

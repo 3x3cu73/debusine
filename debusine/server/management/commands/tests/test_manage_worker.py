@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from debusine.db.models import Token, Worker
 from debusine.server.management.commands.tests import call_command
+from debusine.tasks.models import WorkerType
 
 
 class ManageWorkerCommandTests(TestCase):
@@ -53,10 +54,28 @@ class ManageWorkerCommandTests(TestCase):
         with self.assertRaisesRegex(CommandError, "^Worker not found$"):
             call_command('manage_worker', 'enable', 'worker-does-not-exist')
 
-    def test_enable_worker_celery(self):
-        """Trying to enable a Celery worker raises CommandError."""
+    def test_enable_worker_wrong_type(self):
+        """Trying to enable a worker of the wrong type raises CommandError."""
         worker = Worker.objects.get_or_create_celery()
         with self.assertRaisesRegex(
-            CommandError, "^Cannot enable/disable Celery worker$"
+            CommandError,
+            f'^Worker "{worker.name}" is of type "celery", not "external"$',
         ):
             call_command("manage_worker", "enable", worker.name)
+
+    def test_enable_worker_signing(self):
+        """Signing workers can be enabled with an option."""
+        self.worker.worker_type = WorkerType.SIGNING
+        self.worker.save()
+        self.assertFalse(self.worker.token.enabled)
+
+        call_command(
+            "manage_worker",
+            "--worker-type",
+            "signing",
+            "enable",
+            self.worker.name,
+        )
+
+        self.worker.token.refresh_from_db()
+        self.assertTrue(self.worker.token.enabled)

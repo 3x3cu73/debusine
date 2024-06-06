@@ -86,7 +86,12 @@ class WorkerManager(models.Manager["Worker"]):
         return new_name
 
     @classmethod
-    def create_with_fqdn(cls, fqdn: str, token: Token) -> "Worker":
+    def create_with_fqdn(
+        cls,
+        fqdn: str,
+        token: Token,
+        worker_type: WorkerType = WorkerType.EXTERNAL,
+    ) -> "Worker":
         """Return a new Worker with its name based on fqdn, with token."""
         counter = 1
 
@@ -95,7 +100,10 @@ class WorkerManager(models.Manager["Worker"]):
             try:
                 with transaction.atomic():
                     return Worker.objects.create(
-                        name=name, token=token, registered_at=timezone.now()
+                        name=name,
+                        token=token,
+                        worker_type=worker_type,
+                        registered_at=timezone.now(),
                     )
             except IntegrityError:
                 counter += 1

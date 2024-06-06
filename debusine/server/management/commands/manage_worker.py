@@ -24,6 +24,12 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser):
         """Add CLI arguments for the manage_worker command."""
         parser.add_argument(
+            "--worker-type",
+            choices=["external", "signing"],
+            type=WorkerType,
+            default=WorkerType.EXTERNAL,
+        )
+        parser.add_argument(
             'action',
             choices=['enable', 'disable'],
             help='Enable or disable the worker',
@@ -40,9 +46,11 @@ class Command(DebusineBaseCommand):
 
         if worker is None:
             raise CommandError('Worker not found', returncode=3)
-        if worker.worker_type == WorkerType.CELERY:
+        if worker.worker_type != options["worker_type"]:
             raise CommandError(
-                'Cannot enable/disable Celery worker', returncode=4
+                f'Worker "{worker.name}" is of type "{worker.worker_type}", '
+                f'not "{options["worker_type"]}"',
+                returncode=4,
             )
 
         action = options['action']
