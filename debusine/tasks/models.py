@@ -797,6 +797,19 @@ class SbuildInput(BaseTaskDataModel):
     )
 
 
+class SbuildBinNMU(BaseTaskDataModel):
+    """binmu for a sbuild task."""
+
+    # --make-binNMU
+    changelog: str
+    # --append-to-version
+    suffix: str
+    # --binNMU-timestamp, default to now
+    timestamp: datetime | None = None
+    # --maintainer, defaults to uploader
+    maintainer: pydantic.NameEmail | None = None
+
+
 class SbuildBuildComponent(StrEnum):
     """Possible values for build_components."""
 
@@ -814,6 +827,7 @@ class SbuildData(BaseTaskDataWithExecutor):
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
+    binnmu: SbuildBinNMU | None = None
 
     # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
     # first argument to be `cls`; however calling it anything other than `self`

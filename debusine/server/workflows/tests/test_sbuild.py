@@ -239,6 +239,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         'extra_binary_artifacts': [],
                         'source_artifact': source.pk,
                     },
+                    'binnmu': None,
                     **expected_data,
                 },
             )
@@ -349,6 +350,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         'extra_binary_artifacts': [],
                         'source_artifact': source.pk,
                     },
+                    'binnmu': None,
                     **expected_data,
                 },
             )
