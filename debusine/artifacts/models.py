@@ -32,6 +32,7 @@ class ArtifactCategory(enum.StrEnum):
     SYSTEM_TARBALL = "debian:system-tarball"
     BLHC = "debian:blhc"
     SYSTEM_IMAGE = "debian:system-image"
+    SIGNING_KEY = "debusine:signing-key"
 
     # Only implemented in tests.
     TEST = "debusine:test"
@@ -262,3 +263,17 @@ class DebianAutopkgtest(ArtifactData):
     source_package: DebianAutopkgtestSource
     architecture: str
     distribution: str
+
+
+class KeyPurpose(enum.StrEnum):
+    """The purpose of a key."""
+
+    UEFI = "uefi"
+
+
+class DebusineSigningKey(ArtifactData):
+    """Data for debusine:signing-key artifacts."""
+
+    purpose: KeyPurpose
+    fingerprint: str
+    public_key: str  # base64-encoded bytes

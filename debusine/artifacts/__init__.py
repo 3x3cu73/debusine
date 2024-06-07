@@ -17,6 +17,7 @@ from debusine.artifacts.local_artifact import (  # noqa: F401
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
+    SigningKeyArtifact,
     SourcePackage,
     Upload,
     WorkRequestDebugLogs,

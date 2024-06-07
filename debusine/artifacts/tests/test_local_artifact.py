@@ -9,6 +9,7 @@
 
 """Unit tests for classes in local_artifacts.py."""
 
+import base64
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,6 +25,7 @@ from debusine.artifacts import (
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
+    SigningKeyArtifact,
     SourcePackage,
     Upload,
     WorkRequestDebugLogs,
@@ -1294,3 +1296,23 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
         msg = f"Invalid file name: '{file.name}'. Expected .tar.xz or qcow2"
         with self.assertRaisesRegex(ValueError, msg):
             DebianSystemImageArtifact._validate_files(files)
+
+
+class SigningKeyArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for SigningKeyArtifact."""
+
+    def test_create(self) -> None:
+        """`create` correctly encodes the given parameters."""
+        artifact = SigningKeyArtifact.create(
+            data_models.KeyPurpose.UEFI, "0" * 64, b"a public key"
+        )
+
+        self.assertEqual(
+            artifact.data,
+            {
+                "purpose": data_models.KeyPurpose.UEFI,
+                "fingerprint": "0" * 64,
+                "public_key": base64.b64encode(b"a public key").decode(),
+            },
+        )
+        self.assertEqual(artifact.public_key_bytes, b"a public key")
