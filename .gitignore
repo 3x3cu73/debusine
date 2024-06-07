@@ -6,12 +6,15 @@
 
 *.swp
 
+/.mypy_cache
 /.tox
 /.ropeproject
 /.idea
 /MANIFEST
 
-/data/
+/build/
+
+/data
 
 /debusine/project/settings/local.py
 
