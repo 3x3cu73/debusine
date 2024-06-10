@@ -266,7 +266,7 @@ class WorkRequestRescheduleView(APIView):
         except ValueError as e:
             return ProblemResponse(
                 "Cannot reschedule work request",
-                status_code=status.HTTP_403_FORBIDDEN,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(e),
             )
 

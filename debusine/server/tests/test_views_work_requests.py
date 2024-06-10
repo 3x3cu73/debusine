@@ -716,12 +716,12 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
         """Target work request cannot be rescheduled."""
         self.assertFalse(self.work_request.can_reschedule())
         response = self.post()
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertResponseProblem(
             response,
             "Cannot reschedule work request",
             detail_pattern="Only aborted or failed tasks can be rescheduled",
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     def test_post_success(self):
