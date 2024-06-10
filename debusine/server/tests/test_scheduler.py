@@ -726,6 +726,23 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
         self.assertEqual(list_of_work_requests[1], result)
 
+    def test_signing_work_request(self):
+        """schedule_for_worker() assigns a signing work request."""
+        signing_worker = self.create_worker(
+            enabled=True, worker_type=WorkerType.SIGNING
+        )
+        with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
+            work_request = TestHelpersMixin.create_work_request(
+                task_type=TaskTypes.SIGNING,
+                task_name="generatekey",
+                task_data={"purpose": "uefi", "description": "A UEFI key"},
+            )
+
+        result = schedule_for_worker(signing_worker)
+
+        self.assertEqual(result, work_request)
+        self.assertEqual(result.worker, signing_worker)
+
     def assert_schedule_for_worker_return_none(self, status):
         """Schedule_for_worker returns None if it has WorkRequest in status."""
         work_request = self.create_work_request(assign_to=self.worker)

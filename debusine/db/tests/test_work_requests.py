@@ -910,8 +910,8 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def test_clean_task_name_must_be_valid(self) -> None:
-        """Check validation of the task name."""
+    def test_clean_task_name_must_be_valid_worker(self) -> None:
+        """Check validation of worker task names."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
             created_by=self.user,
@@ -942,9 +942,35 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             },
         )
 
-        wr.task_type = TaskTypes.INTERNAL
+    def test_clean_task_name_must_be_valid_server(self) -> None:
+        """Check validation of server task names."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_type=TaskTypes.SERVER,
+            task_name="servernoop",
+            task_data={},
+        )
+        wr.full_clean()
 
-        wr.task_name = "synchronization_point"
+        wr.task_name = "does-not-exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.full_clean()
+
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_name": ['does-not-exist: invalid Server task name']},
+        )
+
+    def test_clean_task_name_must_be_valid_internal(self) -> None:
+        """Check validation of internal task names."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_type=TaskTypes.INTERNAL,
+            task_name="synchronization_point",
+            task_data={},
+        )
         wr.full_clean()
 
         wr.task_name = "workflow"
@@ -962,11 +988,15 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             },
         )
 
-        wr.task_type = TaskTypes.SERVER
-        wr.task_name = "servernoop"
-        wr.full_clean()
-
-        wr.task_type = TaskTypes.WORKFLOW
+    def test_clean_task_name_must_be_valid_workflow(self) -> None:
+        """Check validation of workflow task names."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="servernoop",
+            task_data={},
+        )
         with self.assertRaises(ValidationError) as raised:
             wr.full_clean()
         self.assertEqual(
@@ -977,7 +1007,35 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr.task_name = "noop"
         wr.full_clean()
 
-        wr.task_type = "does-not-exist"
+    def test_clean_task_name_must_be_valid_signing(self) -> None:
+        """Check validation of signing task names."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_type=TaskTypes.SIGNING,
+            task_name="generatekey",
+            task_data={"purpose": "uefi", "description": "A UEFI key"},
+        )
+        wr.full_clean()
+
+        wr.task_name = "does-not-exist"
+        with self.assertRaises(ValidationError) as raised:
+            wr.full_clean()
+
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_name": ['does-not-exist: invalid Signing task name']},
+        )
+
+    def test_clean_invalid_task_type(self):
+        """An invalid work request task type is rejected."""
+        wr = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.user,
+            task_type="invalid",
+            task_name="noop",
+            task_data={},
+        )
         with self.assertRaises(NotImplementedError):
             wr.full_clean()
 
@@ -1140,7 +1198,8 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
     def test_cant_reschedule_workflows(self) -> None:
         """Workflows cannot be rescheduled."""
         with self.assertRaisesRegex(
-            ValueError, r"^Only worker or internal tasks can be rescheduled$"
+            ValueError,
+            r"^Only worker, internal, or signing tasks can be rescheduled$",
         ):
             self.workflow.reschedule()
 
@@ -1207,7 +1266,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr.result = WorkRequest.Results.SUCCESS
         wr.save()
 
-        msg = r"^Only worker or internal tasks can be rescheduled$"
+        msg = r"^Only worker, internal, or signing tasks can be rescheduled$"
         wr.task_type = TaskTypes.WORKFLOW
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE

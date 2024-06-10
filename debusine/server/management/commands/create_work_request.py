@@ -41,7 +41,11 @@ class Command(DebusineBaseCommand):
         """Add CLI arguments for the create_work_request command."""
         parser.add_argument(
             "task_type",
-            choices=[TaskTypes.WORKER.lower(), TaskTypes.SERVER.lower()],
+            choices=[
+                TaskTypes.WORKER.lower(),
+                TaskTypes.SERVER.lower(),
+                TaskTypes.SIGNING.lower(),
+            ],
             help="Task type",
         )
         parser.add_argument("task_name", help="Task name")

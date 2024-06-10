@@ -161,6 +161,51 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             ),
         )
 
+    def test_signing(self):
+        """`create_work_request` can create signing work requests."""
+        data = {"purpose": "uefi", "description": "A UEFI key"}
+        event_reactions = {
+            "on_success": [
+                {
+                    "action": "update-collection-with-artifacts",
+                    "collection": 123,
+                    "artifact_filters": {"category": "test"},
+                }
+            ]
+        }
+        event_reactions_file = self.create_temporary_file(
+            contents=yaml.safe_dump(event_reactions).encode()
+        )
+        stdout, stderr, exit_code = call_command(
+            "create_work_request",
+            "signing",
+            "generatekey",
+            "--event-reactions",
+            str(event_reactions_file),
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        work_request = WorkRequest.objects.get(
+            task_type=TaskTypes.SIGNING, task_name="generatekey"
+        )
+        self.assertEqual(work_request.workspace, default_workspace())
+        self.assertEqual(work_request.created_by, system_user())
+        self.assertEqual(work_request.task_data, data)
+        self.assertEqual(
+            work_request.event_reactions,
+            EventReactions(
+                on_success=[
+                    ActionUpdateCollectionWithArtifacts(
+                        collection=123, artifact_filters={"category": "test"}
+                    )
+                ]
+            ),
+        )
+
     def test_empty_data(self):
         """`create_work_request` defaults data to {}."""
         stdout, stderr, exit_code = call_command(

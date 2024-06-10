@@ -181,6 +181,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             next_work_request = WorkRequestResponse(
                 id=52,
+                task_type="Worker",
                 task_name="sbuild",
                 created_at="2022-01-05T11:14:22.242178Z",
                 started_at=None,

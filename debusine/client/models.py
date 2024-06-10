@@ -62,6 +62,7 @@ class WorkRequestResponse(StrictBaseModel):
     status: str
     result: str
     worker: int | None = None
+    task_type: str
     task_name: str
     task_data: dict[str, Any]
     dynamic_task_data: dict[str, Any] | None
