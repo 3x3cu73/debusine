@@ -132,13 +132,13 @@ class Debusine:
             expected_class=WorkRequestResponse,
         )
 
-    def work_request_reschedule(
+    def work_request_retry(
         self,
         work_request_id: int,
     ) -> WorkRequestResponse:
-        """Reschedule a work request."""
+        """Retry a work request."""
         return self._debusine_http_client.post(
-            path=f"/work-request/{work_request_id}/reschedule/",
+            path=f"/work-request/{work_request_id}/retry/",
             data={},
             expected_class=WorkRequestResponse,
         )

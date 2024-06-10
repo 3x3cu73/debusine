@@ -197,8 +197,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "<li>Artifacts:</li>", html=True)
 
-    def test_get_work_request_no_reschedule_if_logged_out(self):
-        """No reschedule link if the user is logged out."""
+    def test_get_work_request_no_retry_if_logged_out(self):
+        """No retry link if the user is logged out."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
         self.work_request.status = WorkRequest.Statuses.ABORTED
@@ -209,10 +209,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
-        self.assertEqual(tree.xpath("//form[@id='form-reschedule']"), [])
+        self.assertEqual(tree.xpath("//form[@id='form-retry']"), [])
 
-    def test_get_work_request_no_reschedule_if_successful(self):
-        """No reschedule link if the work request is successful."""
+    def test_get_work_request_no_retry_if_successful(self):
+        """No retry link if the work request is successful."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
         self.work_request.save()
@@ -223,10 +223,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
-        self.assertEqual(tree.xpath("//form[@id='form-reschedule']"), [])
+        self.assertEqual(tree.xpath("//form[@id='form-retry']"), [])
 
-    def test_get_work_request_can_reschedule(self):
-        """Show the reschedule link if a work request can be rescheduled."""
+    def test_get_work_request_can_retry(self):
+        """Show the retry link if a work request can be retried."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
         self.work_request.status = WorkRequest.Statuses.ABORTED
@@ -238,14 +238,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
-        form = tree.xpath("//form[@id='form-reschedule']")[0]
-        self.assertEqual(form.button.text.strip(), "Reschedule")
+        form = tree.xpath("//form[@id='form-retry']")[0]
+        self.assertEqual(form.button.text.strip(), "Retry")
         self.assertEqual(form.get("method"), "post")
         self.assertEqual(
             form.get("action"),
-            reverse(
-                "work-requests:reschedule", kwargs={"pk": self.work_request.id}
-            ),
+            reverse("work-requests:retry", kwargs={"pk": self.work_request.id}),
         )
 
     def test_get_work_request_superseded(self):
@@ -906,8 +904,8 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
 
-class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
-    """Tests for WorkRequestRescheduleView."""
+class WorkRequestRetryViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkRequestRetryView."""
 
     user: ClassVar[User]
     workspace: ClassVar[Workspace]
@@ -925,24 +923,24 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
             status=WorkRequest.Statuses.ABORTED,
         )
 
-    def test_reschedule_not_logged_in(self):
-        """A non-authenticated request cannot reschedule."""
+    def test_retry_not_logged_in(self):
+        """A non-authenticated request cannot retry."""
         for method in [self.client.get, self.client.post]:
             with self.subTest(method):
                 response = method(
                     reverse(
-                        "work_requests:reschedule",
+                        "work_requests:retry",
                         kwargs={"pk": self.work_request.pk},
                     )
                 )
                 self.assertContains(
                     response,
-                    "You need to be authenticated to reschedule a Work Request",
+                    "You need to be authenticated to retry a Work Request",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
-    def test_reschedule_invalid(self):
-        """Try rescheduling a work request that cannot be rescheduled."""
+    def test_retry_invalid(self):
+        """Try retrying a work request that cannot be retried."""
         self.work_request.status = WorkRequest.Statuses.COMPLETED
         self.work_request.result = WorkRequest.Results.SUCCESS
         self.work_request.save()
@@ -950,7 +948,7 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
         self.client.force_login(self.user)
         response = self.client.post(
             reverse(
-                "work_requests:reschedule",
+                "work_requests:retry",
                 kwargs={"pk": self.work_request.pk},
             )
         )
@@ -965,19 +963,18 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(len(messages), 1)
         self.assertEqual(
             messages[0].message,
-            "Cannot reschedule:"
-            " Only aborted or failed tasks can be rescheduled",
+            "Cannot retry: Only aborted or failed tasks can be retried",
         )
 
-    def test_reschedule_does_not_exist(self):
-        """Try rescheduling a nonexistent work request."""
+    def test_retry_does_not_exist(self):
+        """Try retrying a nonexistent work request."""
         pk = self.work_request.pk
         self.work_request.delete()
 
         self.client.force_login(self.user)
         response = self.client.post(
             reverse(
-                "work_requests:reschedule",
+                "work_requests:retry",
                 kwargs={"pk": pk},
             )
         )
@@ -987,12 +984,12 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def test_reschedule(self):
-        """Try rescheduling a work request that cannot be rescheduled."""
+    def test_retry(self):
+        """Try retrying a work request that cannot be retried."""
         self.client.force_login(self.user)
         response = self.client.post(
             reverse(
-                "work_requests:reschedule",
+                "work_requests:retry",
                 kwargs={"pk": self.work_request.pk},
             )
         )

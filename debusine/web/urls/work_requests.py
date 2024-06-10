@@ -27,9 +27,9 @@ urlpatterns = [
         name="detail",
     ),
     path(
-        "<int:pk>/reschedule/",
-        views.WorkRequestRescheduleView.as_view(),
-        name="reschedule",
+        "<int:pk>/retry/",
+        views.WorkRequestRetryView.as_view(),
+        name="retry",
     ),
     path(
         "create/",

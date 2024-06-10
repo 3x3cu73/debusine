@@ -1719,19 +1719,19 @@ class CliManageWorkRequestTests(BaseCliTests):
         )
 
 
-class CliRescheduleWorkRequestTests(BaseCliTests):
-    """Tests for CLI reschedule-work-request subcommand."""
+class CliRetryWorkRequestTests(BaseCliTests):
+    """Tests for CLI retry-work-request subcommand."""
 
-    def test_reschedule(self) -> None:
-        """reschedule-work-request calls the reschedule method."""
+    def test_retry(self) -> None:
+        """retry-work-request calls the retry method."""
         debusine = self.patch_build_debusine_object()
-        cli = self.create_cli(["reschedule-work-request", "1"])
+        cli = self.create_cli(["retry-work-request", "1"])
 
         stderr, stdout = self.capture_output(cli.execute)
 
         self.assertEqual(stderr, "")
         self.assertEqual(stdout, "")
-        debusine.return_value.work_request_reschedule.assert_called_once_with(
+        debusine.return_value.work_request_retry.assert_called_once_with(
             1,
         )
 

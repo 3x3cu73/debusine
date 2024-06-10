@@ -22,7 +22,7 @@ from django.views.generic.base import View
 import yaml
 
 from debusine.db.models import Artifact, WorkRequest
-from debusine.db.models.work_requests import CannotReschedule
+from debusine.db.models.work_requests import CannotRetry
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
@@ -213,11 +213,11 @@ class WorkRequestCreateView(
         return reverse("work_requests:detail", kwargs={"pk": self.object.id})
 
 
-class WorkRequestRescheduleView(ValidatePermissionsMixin, View):
-    """Form view for rescheduling a work request."""
+class WorkRequestRetryView(ValidatePermissionsMixin, View):
+    """Form view for retrying a work request."""
 
     permission_denied_message = (
-        "You need to be authenticated to reschedule a Work Request"
+        "You need to be authenticated to retry a Work Request"
     )
     permission_classes = [IsUserAuthenticated]
 
@@ -234,9 +234,9 @@ class WorkRequestRescheduleView(ValidatePermissionsMixin, View):
     ) -> HttpResponse:
         """Handle POST requests."""
         try:
-            new_work_request = self.work_request.reschedule()
-        except CannotReschedule as e:
-            messages.error(self.request, f"Cannot reschedule: {e}")
+            new_work_request = self.work_request.retry()
+        except CannotRetry as e:
+            messages.error(self.request, f"Cannot retry: {e}")
             return redirect("work_requests:detail", pk=self.work_request.pk)
 
         return redirect("work_requests:detail", pk=new_work_request.pk)

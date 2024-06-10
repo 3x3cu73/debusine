@@ -161,11 +161,11 @@ class Cli:
             help="Set priority adjustment (positive or negative number)",
         )
 
-        reschedule_work_request = subparsers.add_parser(
-            "reschedule-work-request", help="Reschedule a work request"
+        retry_work_request = subparsers.add_parser(
+            "retry-work-request", help="Retry a failed work request"
         )
-        reschedule_work_request.add_argument(
-            "work_request_id", type=int, help="Work request id to reschedule"
+        retry_work_request.add_argument(
+            "work_request_id", type=int, help="Work request id to retry"
         )
 
         create_workflow_template = subparsers.add_parser(
@@ -400,8 +400,8 @@ class Cli:
                     self.args.work_request_id,
                     priority_adjustment=self.args.set_priority_adjustment,
                 )
-            case "reschedule-work-request":
-                self._reschedule_work_request(
+            case "retry-work-request":
+                self._retry_work_request(
                     debusine,
                     self.args.work_request_id,
                 )
@@ -569,14 +569,14 @@ class Cli:
             priority_adjustment=priority_adjustment,
         )
 
-    def _reschedule_work_request(
+    def _retry_work_request(
         self,
         debusine: Debusine,
         work_request_id: int,
     ) -> None:
-        """Reschedule an aborted/failed work request."""
+        """Retry an aborted/failed work request."""
         self._api_call_or_fail(
-            debusine.work_request_reschedule,
+            debusine.work_request_retry,
             work_request_id,
         )
 
