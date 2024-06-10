@@ -225,7 +225,11 @@ class Worker:
 
         register_path = '/1.0/worker/register/'
 
-        data = {'token': token, 'fqdn': socket.getfqdn()}
+        data = {
+            "token": token,
+            "fqdn": socket.getfqdn(),
+            "worker_type": self._worker_type,
+        }
 
         try:
             response = await self._async_http_client.post(

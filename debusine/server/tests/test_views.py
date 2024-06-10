@@ -79,7 +79,7 @@ from debusine.server.views.workers import (
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
 )
-from debusine.tasks.models import LookupMultiple, TaskTypes
+from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
     data_generator,
@@ -113,6 +113,7 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
         self.assertGreaterEqual(worker.registered_at, time_start)
         self.assertLessEqual(worker.registered_at, timezone.now())
         self.assertIsNone(worker.connected_at)
+        self.assertEqual(worker.worker_type, WorkerType.EXTERNAL)
 
         # Assert created token
         self.assertGreaterEqual(token.created_at, time_start)
@@ -134,6 +135,42 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         self.assertTrue(Worker.objects.filter(name='worker-lan-2').exists())
+
+    def test_create_token_and_worker_signing(self):
+        """Register a signing worker."""
+        self.assertQuerysetEqual(Token.objects.all(), [])
+        self.assertQuerysetEqual(Worker.objects.all(), [])
+
+        time_start = timezone.now()
+
+        token_key = secrets.token_hex(32)
+
+        data = {
+            'token': token_key,
+            'fqdn': 'worker-bee.lan',
+            'worker_type': WorkerType.SIGNING,
+        }
+
+        response = self.client.post(reverse('api:register'), data)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        token = Token.objects.get_token_or_none(token_key=token_key)
+
+        worker = token.worker
+
+        # Assert created worker
+        self.assertEqual(worker.name, 'worker-bee-lan')
+        self.assertGreaterEqual(worker.registered_at, time_start)
+        self.assertLessEqual(worker.registered_at, timezone.now())
+        self.assertIsNone(worker.connected_at)
+        self.assertEqual(worker.worker_type, WorkerType.SIGNING)
+
+        # Assert created token
+        self.assertGreaterEqual(token.created_at, time_start)
+        self.assertLessEqual(token.created_at, timezone.now())
+        self.assertIsNone(token.user)
+        self.assertEqual(token.comment, '')
 
     def test_invalid_data(self):
         """Request is refused if we have bad data."""

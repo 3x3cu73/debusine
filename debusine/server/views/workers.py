@@ -47,11 +47,12 @@ class RegisterView(views.APIView):
 
         token_key = worker_register.validated_data['token']
         fqdn = worker_register.validated_data['fqdn']
+        worker_type = worker_register.validated_data['worker_type']
 
         token_hash = Token._generate_hash(token_key)
         token, _ = Token.objects.get_or_create(hash=token_hash)
 
-        Worker.objects.create_with_fqdn(fqdn, token)
+        Worker.objects.create_with_fqdn(fqdn, token, worker_type=worker_type)
 
         logger.info('Client registered. Token key: %s', token_key)
 
