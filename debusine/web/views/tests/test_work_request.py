@@ -969,6 +969,24 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
             " Only aborted or failed tasks can be rescheduled",
         )
 
+    def test_reschedule_does_not_exist(self):
+        """Try rescheduling a nonexistent work request."""
+        pk = self.work_request.pk
+        self.work_request.delete()
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse(
+                "work_requests:reschedule",
+                kwargs={"pk": pk},
+            )
+        )
+        self.assertContains(
+            response,
+            f"Work request {pk} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
     def test_reschedule(self):
         """Try rescheduling a work request that cannot be rescheduled."""
         self.client.force_login(self.user)

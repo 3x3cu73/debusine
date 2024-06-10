@@ -26,7 +26,6 @@ from debusine.db.models.work_requests import CannotReschedule
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
-from debusine.web.utils import ui_prototype
 from debusine.web.views.base import (
     CreateViewBase,
     DetailViewBase,
@@ -214,7 +213,6 @@ class WorkRequestCreateView(
         return reverse("work_requests:detail", kwargs={"pk": self.object.id})
 
 
-@ui_prototype
 class WorkRequestRescheduleView(ValidatePermissionsMixin, View):
     """Form view for rescheduling a work request."""
 
