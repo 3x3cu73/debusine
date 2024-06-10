@@ -98,6 +98,7 @@ def create_work_request_response(**kwargs) -> WorkRequestResponse:
         "created_at": datetime.utcnow(),
         "status": "pending",
         "result": "",
+        "task_type": "Worker",
         "task_name": "sbuild",
         "task_data": {},
         "priority_base": 0,

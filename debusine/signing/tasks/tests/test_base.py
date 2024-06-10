@@ -12,16 +12,8 @@
 from django.db import connections
 from django.test import TestCase, TransactionTestCase
 
-from debusine.db.models import Token, Worker
 from debusine.signing.tasks import BaseSigningTask
-from debusine.tasks.models import (
-    BaseDynamicTaskData,
-    BaseTaskData,
-    TaskTypes,
-    WorkerType,
-)
-from debusine.tasks.tests.test_task import TestBaseTask2Data
-from debusine.test import TestHelpersMixin
+from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 
 
 class TestBaseSigningTask(BaseSigningTask[BaseTaskData, BaseDynamicTaskData]):
@@ -31,15 +23,23 @@ class TestBaseSigningTask(BaseSigningTask[BaseTaskData, BaseDynamicTaskData]):
         return connections["default"].in_atomic_block
 
 
+class TestBaseSigningTask2Data(BaseTaskData):
+    """Data representation for TestBaseSigningTask2."""
+
+    __test__ = False
+
+    foo: str
+
+
 class TestBaseSigningTask2(
-    BaseSigningTask[TestBaseTask2Data, BaseDynamicTaskData]
+    BaseSigningTask[TestBaseSigningTask2Data, BaseDynamicTaskData]
 ):
     """Test BaseSigningTask class with jsonschema validation."""
 
     TASK_VERSION = 1
 
 
-class BaseSigningTaskTests(TestHelpersMixin, TestCase):
+class BaseSigningTaskTests(TestCase):
     """Unit tests for :class:`BaseSigningTask`."""
 
     def setUp(self) -> None:
@@ -62,23 +62,10 @@ class BaseSigningTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.task.can_run_on(metadata), False)
 
 
-class BaseSigningTaskTransactionTests(TestHelpersMixin, TransactionTestCase):
+class BaseSigningTaskTransactionTests(TransactionTestCase):
     """Test transactional behaviour of :class:`BaseSigningTask`."""
 
     def test_runs_in_transaction(self):
         """Tasks are executed in a transaction."""
-        worker = Worker.objects.create_with_fqdn(
-            fqdn="signing",
-            token=Token.objects.create(),
-            worker_type=WorkerType.SIGNING,
-        )
-        work_request = self.create_work_request(
-            task_type=TaskTypes.SIGNING,
-            task_name="testbasesigningtask",
-            task_data={},
-        )
-        work_request.assign_worker(worker)
-        task = TestBaseSigningTask(
-            work_request.task_data, work_request.dynamic_task_data
-        )
+        task = TestBaseSigningTask({}, {})
         self.assertTrue(task.execute())

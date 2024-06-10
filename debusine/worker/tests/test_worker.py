@@ -39,7 +39,7 @@ from debusine.client.models import (
     WorkRequestResponse,
     model_to_json_serializable_dict,
 )
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import BaseExternalTask, BaseTask, TaskConfigError
 from debusine.tasks.models import TaskTypes, WorkerType
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
@@ -526,16 +526,28 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         self.assertEqual(count, times)
 
-    async def receive_task_submit_result(self, execute_result, json_result):
+    async def receive_task_submit_result(
+        self,
+        task_type: TaskTypes,
+        task_name: str,
+        execute_result,
+        json_result,
+        worker_type: Literal[
+            WorkerType.EXTERNAL, WorkerType.SIGNING
+        ] = WorkerType.EXTERNAL,
+    ):
         """Worker fetches the task and validates submitted JSON."""
-        # Mock Sbuild.execute()
-        patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
+        task_class = BaseTask.class_from_name(task_type, task_name)
+
+        patcher_execute = mock.patch.object(
+            task_class, 'execute', autospec=True
+        )
         mocked_execute = patcher_execute.start()
         mocked_execute.return_value = execute_result
         self.addCleanup(patcher_execute.stop)
 
         patcher_configure_server_access = mock.patch.object(
-            Sbuild, "configure_server_access", autospec=True
+            task_class, "configure_server_access", autospec=True
         )
         mocked_configure_server_access = patcher_configure_server_access.start()
         self.addCleanup(patcher_configure_server_access.stop)
@@ -548,7 +560,8 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # No request to any URL...
         self.assertIsNone(self.server_latest_request)
 
-        self.setup_worker()
+        self.setup_worker(worker_type=worker_type)
+        assert self.worker is not None
 
         work_request_completed_mocked = (
             self.patch_debusine_work_request_completed_update()
@@ -584,11 +597,15 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
     async def test_task_is_received_executed_submit_success(self):
         """Receive a task, execute it and submit success completion."""
-        await self.receive_task_submit_result(True, 'success')
+        await self.receive_task_submit_result(
+            TaskTypes.WORKER, "sbuild", True, "success"
+        )
 
     async def test_task_is_received_executed_submit_failure(self):
         """Receive a task, executes it (failure) and submits failure."""
-        await self.receive_task_submit_result(False, 'failure')
+        await self.receive_task_submit_result(
+            TaskTypes.WORKER, "sbuild", False, "failure"
+        )
 
     async def test_print_no_work_request_available(self):
         """Worker logs 'No work request available'."""
@@ -737,14 +754,21 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             ServerConfig.GetNextForWorkerResponse.INVALID_JSON
         )
 
-    async def assert_execute_work_request_send_and_log_error(self, error_msg):
+    async def assert_execute_work_request_send_and_log_error(
+        self,
+        error_msg,
+        worker_type: Literal[
+            WorkerType.EXTERNAL, WorkerType.SIGNING
+        ] = WorkerType.EXTERNAL,
+    ):
         """Assert error is sent to the server and logged."""
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
             ServerConfig.RESPONSES['work_request_available']
         ]
 
-        self.setup_worker()
+        self.setup_worker(worker_type=worker_type)
+        assert self.worker is not None
 
         work_request_completed_mocked = (
             self.patch_debusine_work_request_completed_update()
@@ -779,7 +803,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             'Task: sbuild Error configure: Invalid schema'
         )
 
-    async def test_server_task(self):
+    async def test_server_task_on_external_worker(self):
         """An external worker refuses to run a server task."""
 
         class ServerTestData(task_models.BaseTaskData):
@@ -797,6 +821,7 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
 
         next_work_request = WorkRequestResponse(
             id=52,
+            task_type="Server",
             task_name="servertest",
             created_at="2022-01-05T11:14:22.242178Z",
             started_at=None,
@@ -816,8 +841,149 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         )
 
         await self.assert_execute_work_request_send_and_log_error(
-            "Task: servertest Error setup:"
-            " 'servertest' is not a registered Worker task_name"
+            "Task: servertest is of type Server, not Worker"
+        )
+
+    async def test_signing_task_on_external_worker(self):
+        """An external worker refuses to run a signing task."""
+
+        class SigningTestData(task_models.BaseTaskData):
+            pass
+
+        class SigningTest(
+            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData]
+        ):
+            TASK_VERSION = 1
+            TASK_TYPE = TaskTypes.SIGNING
+
+        self.addCleanup(
+            BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
+        )
+
+        next_work_request = WorkRequestResponse(
+            id=52,
+            task_type="Signing",
+            task_name="signingtest",
+            created_at="2022-01-05T11:14:22.242178Z",
+            started_at=None,
+            completed_at=None,
+            duration=None,
+            worker=58,
+            task_data={},
+            priority_base=0,
+            priority_adjustment=0,
+            status="running",
+            result="",
+            artifacts=[],
+            workspace="TestWorkspace",
+        )
+        self.server_config.get_next_for_worker = json_response(
+            model_to_json_serializable_dict(next_work_request)
+        )
+
+        await self.assert_execute_work_request_send_and_log_error(
+            "Task: signingtest is of type Signing, not Worker"
+        )
+
+    async def test_worker_task_on_signing_worker(self):
+        """A signing worker refuses to run a worker task."""
+        next_work_request = WorkRequestResponse(
+            id=52,
+            task_type="Worker",
+            task_name="noop",
+            created_at="2022-01-05T11:14:22.242178Z",
+            started_at=None,
+            completed_at=None,
+            duration=None,
+            worker=58,
+            task_data={},
+            priority_base=0,
+            priority_adjustment=0,
+            status="running",
+            result="",
+            artifacts=[],
+            workspace="TestWorkspace",
+        )
+        self.server_config.get_next_for_worker = json_response(
+            model_to_json_serializable_dict(next_work_request)
+        )
+
+        await self.assert_execute_work_request_send_and_log_error(
+            "Task: noop is of type Worker, not Signing",
+            worker_type=WorkerType.SIGNING,
+        )
+
+    async def test_signing_task_on_signing_worker(self):
+        """A signing worker can run a signing task."""
+
+        class SigningTestData(task_models.BaseTaskData):
+            pass
+
+        class SigningTest(
+            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData]
+        ):
+            TASK_VERSION = 1
+            TASK_TYPE = TaskTypes.SIGNING
+
+        self.addCleanup(
+            BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
+        )
+
+        next_work_request = WorkRequestResponse(
+            id=52,
+            task_type="Signing",
+            task_name="signingtest",
+            created_at="2022-01-05T11:14:22.242178Z",
+            started_at=None,
+            completed_at=None,
+            duration=None,
+            worker=58,
+            task_data={},
+            priority_base=0,
+            priority_adjustment=0,
+            status="running",
+            result="",
+            artifacts=[],
+            workspace="TestWorkspace",
+        )
+        self.server_config.get_next_for_worker = json_response(
+            model_to_json_serializable_dict(next_work_request)
+        )
+
+        await self.receive_task_submit_result(
+            TaskTypes.SIGNING,
+            "signingtest",
+            True,
+            "success",
+            worker_type=WorkerType.SIGNING,
+        )
+
+    async def test_unknown_task_name(self):
+        """A worker refuses to run a task with an unknown name."""
+        next_work_request = WorkRequestResponse(
+            id=52,
+            task_type="Worker",
+            task_name="nonexistent",
+            created_at="2022-01-05T11:14:22.242178Z",
+            started_at=None,
+            completed_at=None,
+            duration=None,
+            worker=58,
+            task_data={},
+            priority_base=0,
+            priority_adjustment=0,
+            status="running",
+            result="",
+            artifacts=[],
+            workspace="TestWorkspace",
+        )
+        self.server_config.get_next_for_worker = json_response(
+            model_to_json_serializable_dict(next_work_request)
+        )
+
+        await self.assert_execute_work_request_send_and_log_error(
+            "Task: nonexistent Error setup:"
+            " 'nonexistent' is not a registered Worker task_name"
         )
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:

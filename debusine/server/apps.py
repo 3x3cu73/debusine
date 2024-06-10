@@ -25,8 +25,9 @@ class ServerConfig(AppConfig):
         # Import the scheduler so that its signal receiver is registered.
         import debusine.server.scheduler  # noqa: F401
 
-        # Import server-side tasks so that they are registered.
+        # Import server-side and signing tasks so that they are registered.
         import debusine.server.tasks  # noqa: F401
+        import debusine.signing.tasks  # noqa: F401
 
         from debusine.db.models import Worker
 

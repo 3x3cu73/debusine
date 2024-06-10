@@ -576,8 +576,14 @@ class WorkRequest(models.Model):
         :raises ValueError: raised with an explanation of why it cannot be
                             rescheduled
         """
-        if self.task_type not in (TaskTypes.WORKER, TaskTypes.INTERNAL):
-            raise ValueError("Only worker or internal tasks can be rescheduled")
+        if self.task_type not in {
+            TaskTypes.WORKER,
+            TaskTypes.INTERNAL,
+            TaskTypes.SIGNING,
+        }:
+            raise ValueError(
+                "Only worker, internal, or signing tasks can be rescheduled"
+            )
 
         # TODO: implement rescheduling a workflow, which can involve more
         # complex work like rescheduling each of its work requests that aborted
@@ -663,7 +669,7 @@ class WorkRequest(models.Model):
             )
 
         match self.task_type:
-            case TaskTypes.WORKER | TaskTypes.SERVER:
+            case TaskTypes.WORKER | TaskTypes.SERVER | TaskTypes.SIGNING:
                 try:
                     task_cls = BaseTask.class_from_name(
                         self.task_type, self.task_name
@@ -728,7 +734,8 @@ class WorkRequest(models.Model):
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""
         if (
-            self.task_type in {TaskTypes.WORKER, TaskTypes.SERVER}
+            self.task_type
+            in {TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING}
             and self.worker is None
         ):
             logger.debug(

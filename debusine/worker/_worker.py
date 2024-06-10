@@ -49,7 +49,7 @@ import signal
 import socket
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock
-from typing import Any, Literal
+from typing import Any, Literal, assert_never
 
 import aiohttp
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
@@ -458,9 +458,30 @@ class Worker:
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequestResponse
     ):
+        task_type = TaskTypes(work_request.task_type)
+        match self._worker_type:
+            case WorkerType.EXTERNAL:
+                expected_task_type = TaskTypes.WORKER
+            case WorkerType.SIGNING:
+                expected_task_type = TaskTypes.SIGNING
+            case _ as unreachable:
+                assert_never(unreachable)
+        if task_type != expected_task_type:
+            logging.error(
+                "Task: %s is of type %s, not %s",
+                work_request.task_name,
+                task_type,
+                expected_task_type,
+            )
+            self._debusine.work_request_completed_update(
+                work_request.id, "error"
+            )
+            self._reset_state()
+            return
+
         try:
             task_class = BaseTask.class_from_name(
-                TaskTypes.WORKER, work_request.task_name
+                TaskTypes(work_request.task_type), work_request.task_name
             )
         except ValueError as exc:
             logging.error(  # noqa: G200
@@ -486,7 +507,7 @@ class Worker:
             self._reset_state()
             return
 
-        assert self._task_running.TASK_TYPE is TaskTypes.WORKER
+        assert self._task_running.TASK_TYPE == work_request.task_type
         assert isinstance(self._task_running, BaseExternalTask)
 
         logger = logging.getLogger()

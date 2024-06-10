@@ -197,11 +197,12 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
     tasks_denylist = worker_metadata.get("tasks_denylist", [])
 
-    # TODO: Optimization: pre-filter for worker/server tasks as appropriate.
+    # TODO: Optimization: pre-filter on task type as appropriate.
     qs = WorkRequest.objects.pending(exclude_assigned=True).filter(
         task_type__in=(
             TaskTypes.WORKER,
             TaskTypes.SERVER,
+            TaskTypes.SIGNING,
         )
     )
     if tasks_allowlist is not None:
