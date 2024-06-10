@@ -12,6 +12,14 @@ Setup:
    hetzner_debusine_dev_dns = <hetzner DNS token>
 3. add your ssh key to the ssh keys in the Debusine Playground project on
    Hetzner
+
+Usage:
+
+* `playground-vm list`: lists open MRs and corresponding servers (if any)
+* `playground-vm create`: nnn create a server for the given MR
+* `playground-vm provision nnn`: provision the server
+* `playground-vm delete nnn`: remove the server
+* `playground-vm login nnn`: root login on the given server
 """
 
 import abc
@@ -46,7 +54,7 @@ log = logging.getLogger("playground-vm")
 OS_IMAGE = "debian-12"
 
 
-class Fail(BaseException):
+class Fail(Exception):
     pass
 
 
@@ -528,7 +536,7 @@ class Command(contextlib.ExitStack, abc.ABC):
 
 
 class ServerCommand(Command):
-    """Base class for commands that acts on a server instance."""
+    """Base class for commands that act on a server instance."""
 
     @classmethod
     def add_subparser(cls, subparsers):
