@@ -37,6 +37,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.work_requests import CannotReschedule
 from debusine.db.models.workers import WorkerManager
 from debusine.server.collections import (
     CollectionManagerInterface,
@@ -1198,7 +1199,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
     def test_cant_reschedule_workflows(self) -> None:
         """Workflows cannot be rescheduled."""
         with self.assertRaisesRegex(
-            ValueError,
+            CannotReschedule,
             r"^Only worker, internal, or signing tasks can be rescheduled$",
         ):
             self.workflow.reschedule()
@@ -1214,7 +1215,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr1.supersedes = wr
         self.assertFalse(wr.can_reschedule())
         with self.assertRaisesRegex(
-            ValueError, r"^Cannot reschedule old superseded tasks$"
+            CannotReschedule, r"^Cannot reschedule old superseded tasks$"
         ):
             wr.reschedule()
 
@@ -1228,35 +1229,35 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         msg = r"^Only aborted or failed tasks can be rescheduled$"
 
         self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.ERROR
         wr.save()
         self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.PENDING
         wr.result = WorkRequest.Results.NONE
         wr.save()
         self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.RUNNING
         wr.result = WorkRequest.Results.NONE
         wr.save()
         self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
         wr.status = WorkRequest.Statuses.BLOCKED
         wr.result = WorkRequest.Results.NONE
         wr.save()
         self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
     def test_can_reschedule_task_type(self) -> None:
@@ -1272,7 +1273,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr.result = WorkRequest.Results.NONE
         wr.save()
         self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
         wr.task_type = TaskTypes.SERVER
@@ -1280,7 +1281,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr.result = WorkRequest.Results.NONE
         wr.save()
         self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
     def test_cant_reschedule_invalid_task_data(self) -> None:
@@ -1292,7 +1293,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr.save()
         self.assertFalse(wr.can_reschedule())
         msg = "^Task dependencies cannot be satisfied$"
-        with self.assertRaisesRegex(ValueError, msg):
+        with self.assertRaisesRegex(CannotReschedule, msg):
             wr.reschedule()
 
     def test_cant_reschedule_if_lookups_fail(self) -> None:
@@ -1329,7 +1330,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
             self.assertFalse(wr.can_reschedule())
             msg = r"^Task dependencies cannot be satisfied$"
-            with self.assertRaisesRegex(ValueError, msg):
+            with self.assertRaisesRegex(CannotReschedule, msg):
                 wr.reschedule()
 
             # Create the looked up artifact

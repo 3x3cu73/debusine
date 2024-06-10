@@ -49,6 +49,10 @@ else:
 logger = logging.getLogger(__name__)
 
 
+class CannotReschedule(Exception):
+    """Exception raised if a work request cannot be rescheduled."""
+
+
 class WorkflowTemplate(models.Model):
     """
     Database model for Workflow templates.
@@ -581,7 +585,7 @@ class WorkRequest(models.Model):
             TaskTypes.INTERNAL,
             TaskTypes.SIGNING,
         }:
-            raise ValueError(
+            raise CannotReschedule(
                 "Only worker, internal, or signing tasks can be rescheduled"
             )
 
@@ -590,7 +594,7 @@ class WorkRequest(models.Model):
         # or failed (see #416)
 
         if hasattr(self, "superseded"):
-            raise ValueError("Cannot reschedule old superseded tasks")
+            raise CannotReschedule("Cannot reschedule old superseded tasks")
 
         if not (
             self.status == WorkRequest.Statuses.ABORTED
@@ -599,16 +603,18 @@ class WorkRequest(models.Model):
                 and self.result == WorkRequest.Results.FAILURE
             )
         ):
-            raise ValueError("Only aborted or failed tasks can be rescheduled")
+            raise CannotReschedule(
+                "Only aborted or failed tasks can be rescheduled"
+            )
 
         if not self.can_satisfy_dynamic_data():
-            raise ValueError("Task dependencies cannot be satisfied")
+            raise CannotReschedule("Task dependencies cannot be satisfied")
 
     def can_reschedule(self) -> bool:
         """Check if this work request can be rescheduled."""
         try:
             self._check_reschedule()
-        except ValueError:
+        except CannotReschedule:
             return False
         return True
 

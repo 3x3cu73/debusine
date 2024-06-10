@@ -21,6 +21,7 @@ from debusine.server.views.lookups import (
     LookupSingleView,
 )
 from debusine.server.views.work_requests import (
+    WorkRequestRescheduleView,
     WorkRequestView,
 )
 from debusine.server.views.workers import (
@@ -57,6 +58,11 @@ urlpatterns = [
         '1.0/work-request/<int:work_request_id>/completed/',
         UpdateWorkRequestAsCompletedView.as_view(),
         name='work-request-completed',
+    ),
+    path(
+        '1.0/work-request/<int:work_request_id>/reschedule/',
+        WorkRequestRescheduleView.as_view(),
+        name='work-requests-reschedule',
     ),
     path(
         "1.0/artifact/",

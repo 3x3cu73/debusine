@@ -161,6 +161,13 @@ class Cli:
             help="Set priority adjustment (positive or negative number)",
         )
 
+        reschedule_work_request = subparsers.add_parser(
+            "reschedule-work-request", help="Reschedule a work request"
+        )
+        reschedule_work_request.add_argument(
+            "work_request_id", type=int, help="Work request id to reschedule"
+        )
+
         create_workflow_template = subparsers.add_parser(
             "create-workflow-template", help="Create a workflow template"
         )
@@ -393,6 +400,11 @@ class Cli:
                     self.args.work_request_id,
                     priority_adjustment=self.args.set_priority_adjustment,
                 )
+            case "reschedule-work-request":
+                self._reschedule_work_request(
+                    debusine,
+                    self.args.work_request_id,
+                )
             case "create-artifact":
                 if self.args.data is not None:
                     data = self.args.data.read()
@@ -555,6 +567,17 @@ class Cli:
             debusine.work_request_update,
             work_request_id,
             priority_adjustment=priority_adjustment,
+        )
+
+    def _reschedule_work_request(
+        self,
+        debusine: Debusine,
+        work_request_id: int,
+    ) -> None:
+        """Reschedule an aborted/failed work request."""
+        self._api_call_or_fail(
+            debusine.work_request_reschedule,
+            work_request_id,
         )
 
     def _create_workflow_template(
