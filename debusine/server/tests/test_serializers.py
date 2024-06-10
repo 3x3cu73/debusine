@@ -173,7 +173,7 @@ class WorkerRegisterSerializerTests(TestCase):
         worker_register_serializer = WorkerRegisterSerializer()
         data = worker_register_serializer.data
 
-        self.assertCountEqual(data.keys(), {'token', 'fqdn'})
+        self.assertCountEqual(data.keys(), {'token', 'fqdn', 'worker_type'})
 
 
 class WorkRequestCompletedSerializerTests(TestCase):

@@ -215,7 +215,11 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # Server side received expected registration data
         self.assertEqual(
             registration_request.json_content,
-            {'token': self.config.token, 'fqdn': socket.getfqdn()},
+            {
+                'token': self.config.token,
+                'fqdn': socket.getfqdn(),
+                'worker_type': WorkerType.EXTERNAL,
+            },
         )
 
     def test_registration_failure(self):

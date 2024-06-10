@@ -30,6 +30,7 @@ from debusine.db.models import (
 )
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import Workflow
+from debusine.tasks.models import WorkerType
 
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
@@ -124,6 +125,9 @@ class WorkerRegisterSerializer(serializers.Serializer[Never]):
 
     token = serializers.CharField(max_length=64)
     fqdn = serializers.CharField(max_length=400)
+    worker_type = serializers.ChoiceField(
+        choices=WorkerType, default=WorkerType.EXTERNAL
+    )
 
 
 class WorkRequestCompletedSerializer(serializers.ModelSerializer[WorkRequest]):
