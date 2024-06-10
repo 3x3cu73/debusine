@@ -30,6 +30,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
 )
+from debusine.db.models.work_requests import CannotReschedule
 from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkRequestUpdateSerializer,
@@ -263,7 +264,7 @@ class WorkRequestRescheduleView(APIView):
 
         try:
             new_work_request = work_request.reschedule()
-        except ValueError as e:
+        except CannotReschedule as e:
             return ProblemResponse(
                 "Cannot reschedule work request",
                 status_code=status.HTTP_400_BAD_REQUEST,
