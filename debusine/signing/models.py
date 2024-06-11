@@ -248,6 +248,7 @@ class AuditLog(models.Model):
     created_by_work_request_id = models.IntegerField()
 
     class Meta(TypedModelMeta):
+        app_label = "signing"
         indexes = [
             models.Index(
                 "purpose",
@@ -323,6 +324,7 @@ class Key(models.Model):
     updated_at = models.DateTimeField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
+        app_label = "signing"
         constraints = [
             models.UniqueConstraint(
                 fields=("purpose", "fingerprint"),

@@ -95,8 +95,6 @@ def _make_fake_fingerprint(length=64):
 class KeyManagerTests(TestCase):
     """Unit tests for `KeyManager`."""
 
-    databases = {"signing_db"}
-
     def test_generate_uefi(self) -> None:
         """Generate a UEFI key."""
         # Generating keys is slow, so we just test that the correct
@@ -200,8 +198,6 @@ class KeyManagerTests(TestCase):
 
 class KeyTests(TestHelpersMixin, TestCase):
     """Unit tests for `Key`."""
-
-    databases = {"signing_db"}
 
     def test_sign_uefi(self) -> None:
         """Sign data using a UEFI key."""

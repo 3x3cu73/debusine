@@ -22,14 +22,13 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from debusine.db.models import FileStore
+from debusine.django import checks as common_checks
 from debusine.project import checks
 from debusine.test import TestHelpersMixin
 
 
 class ChecksTests(TestHelpersMixin, TestCase):
     """Tests for functions in checks.py."""
-
-    databases = {"default", "signing_db"}
 
     @override_settings()
     def test_check_directories_owners_mandatory_dirs_ok(self):
@@ -159,7 +158,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
         # Ensure that the original one is restored.
         self.addCleanup(self.restore_argv, sys.argv[:])
 
-        for command in checks._migration_commands:
+        for command in common_checks._migration_commands:
             with self.subTest(command=command):
                 sys.argv[1] = command
                 self.assertEqual(
@@ -306,7 +305,10 @@ class ChecksTests(TestHelpersMixin, TestCase):
 
     def test_all_migrations_applied(self):
         """all_migrations_applied() do not return any error."""
-        self.assertEqual(checks.all_migrations_applied(app_configs=None), [])
+        self.assertEqual(
+            checks.all_migrations_applied("debusine-admin", app_configs=None),
+            [],
+        )
 
     def _create_empty_migration(self, app_name: str) -> str:
         """Create empty migration file, return name of the migration."""
@@ -349,7 +351,8 @@ class ChecksTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(
-            checks.all_migrations_applied(app_configs=None), [expected_error]
+            checks.all_migrations_applied("debusine-admin", app_configs=None),
+            [expected_error],
         )
 
     @staticmethod
@@ -375,11 +378,14 @@ class ChecksTests(TestHelpersMixin, TestCase):
         # Ensure that the original one is restored.
         self.addCleanup(self.restore_argv, sys.argv[:])
 
-        for command in checks._migration_commands:
+        for command in common_checks._migration_commands:
             with self.subTest(command=command):
                 sys.argv[1] = command
                 self.assertEqual(
-                    checks.all_migrations_applied(app_configs=None), []
+                    checks.all_migrations_applied(
+                        "debusine-admin", app_configs=None
+                    ),
+                    [],
                 )
 
     def test_local_file_store_directories_exist(self):
@@ -455,7 +461,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
 
         self.addCleanup(self.restore_argv, sys.argv[:])
 
-        for command in checks._migration_commands:
+        for command in common_checks._migration_commands:
             with self.subTest(command=command):
                 sys.argv[1] = command
                 self.assertEqual(

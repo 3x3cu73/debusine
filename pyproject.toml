@@ -17,6 +17,7 @@ modules = [
 ]
 exclude = [
     '^debusine/project/settings/local\.py$',
+    '^debusine/signing/settings/local\.py$',
 ]
 # This is a workaround for django still missing typing information
 follow_imports = "silent"
@@ -45,6 +46,10 @@ ignore_missing_imports = true
 # lying around.  Just ignore it.
 [[tool.mypy.overrides]]
 module = "debusine.project.settings.local"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "debusine.signing.settings.local"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

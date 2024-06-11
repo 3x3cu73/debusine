@@ -16,4 +16,4 @@ from .pkg_paths import *  # noqa
 EOF
 
 export DJANGO_SETTINGS_MODULE=debusine.project.settings
-runuser -u debusine-server -- django-admin test -v 2 debusine.db debusine.server debusine.signing debusine.web debusine.test debusine.project
+runuser -u debusine-server -- django-admin test -v 2 debusine.db debusine.server debusine.web debusine.test debusine.project
