@@ -297,6 +297,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Return a QuerySet of tasks in aborted status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.ABORTED)
 
+    def aborted_or_failed(self) -> QuerySet["WorkRequest"]:
+        """Return a QuerySet of tasks that aborted or failed."""
+        return WorkRequest.objects.filter(
+            Q(status=WorkRequest.Statuses.ABORTED)
+            | Q(
+                status=WorkRequest.Statuses.COMPLETED,
+                result=WorkRequest.Results.FAILURE,
+            )
+        )
+
     def expired(self, at: datetime) -> QuerySet["WorkRequest"]:
         """
         Return queryset with work requests that have expired.

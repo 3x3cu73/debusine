@@ -800,6 +800,20 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
 
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
+    def test_aborted_or_failed(self):
+        """WorkRequestManager.aborted() returns aborted WorkRequests."""
+        wr_aborted = self.create_work_request(
+            status=WorkRequest.Statuses.ABORTED
+        )
+        wr_failed = self.create_work_request(
+            result=WorkRequest.Results.FAILURE,
+        )
+        self.create_work_request(status=WorkRequest.Statuses.RUNNING)
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.aborted_or_failed(), [wr_aborted, wr_failed]
+        )
+
     def test_expired(self):
         """Test expired() method."""
         wr = self.create_work_request(task_name="noop")
