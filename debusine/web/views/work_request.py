@@ -12,12 +12,17 @@
 import functools
 from typing import Any, Optional
 
+from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import redirect
 from django.urls import reverse
+from django.views.generic.base import View
 
 import yaml
 
 from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models.work_requests import CannotReschedule
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
@@ -206,3 +211,32 @@ class WorkRequestCreateView(
     def get_success_url(self):
         """Redirect to work_requests:detail for the created WorkRequest."""
         return reverse("work_requests:detail", kwargs={"pk": self.object.id})
+
+
+class WorkRequestRescheduleView(ValidatePermissionsMixin, View):
+    """Form view for rescheduling a work request."""
+
+    permission_denied_message = (
+        "You need to be authenticated to reschedule a Work Request"
+    )
+    permission_classes = [IsUserAuthenticated]
+
+    @functools.cached_property
+    def work_request(self) -> WorkRequest:
+        """Return the work request for this request."""
+        try:
+            return WorkRequest.objects.get(pk=self.kwargs["pk"])
+        except WorkRequest.DoesNotExist:
+            raise Http404(f"Work request {self.kwargs['pk']} not found")
+
+    def post(
+        self, request: HttpRequest, *args, **kwargs  # noqa: U100
+    ) -> HttpResponse:
+        """Handle POST requests."""
+        try:
+            new_work_request = self.work_request.reschedule()
+        except CannotReschedule as e:
+            messages.error(self.request, f"Cannot reschedule: {e}")
+            return redirect("work_requests:detail", pk=self.work_request.pk)
+
+        return redirect("work_requests:detail", pk=new_work_request.pk)

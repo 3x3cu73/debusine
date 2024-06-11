@@ -1,6 +1,18 @@
 {% extends "web/_base.html" %}
 {% block title %}Work request{% endblock %}
 {% block content %}
+    <div class="btn-group-vertical float-end"
+         role="toolbar"
+         aria-label="Work request actions">
+        {% if user.is_authenticated and work_request.can_reschedule %}
+            <form method="post"
+                  action="{% url 'work_requests:reschedule' pk=work_request.id %}"
+                  id="form-reschedule">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">Reschedule</button>
+            </form>
+        {% endif %}
+    </div>
     {% if work_request.is_part_of_workflow %}
         <h1>Workflow information</h1>
         <ul>
@@ -37,6 +49,16 @@
             Result:
             {% include "web/_work_request-result.html" with result=work_request.result only %}
         </li>
+        {% if work_request.superseded %}
+            <li id="link-superseded">
+                Superseded by: <a href="{% url "work_requests:detail" pk=work_request.superseded.id %}">{{ work_request.superseded }}</a>
+            </li>
+        {% endif %}
+        {% if work_request.supersedes %}
+            <li id="link-supersedes">
+                Supersedes: <a href="{% url "work_requests:detail" pk=work_request.supersedes.id %}">{{ work_request.supersedes }}</a>
+            </li>
+        {% endif %}
         <li>
             Worker:
             {% if work_request.worker %}

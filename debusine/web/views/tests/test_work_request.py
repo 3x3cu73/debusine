@@ -15,6 +15,7 @@ from types import GeneratorType
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.template.loader import get_template
 from django.test import TestCase
@@ -53,9 +54,13 @@ from debusine.web.views.work_request import (
 class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
     """Tests for WorkRequestDetailView class."""
 
-    def setUp(self):
+    workspace: ClassVar[Workspace]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls):
         """Set up common objects."""
-        self.workspace = Workspace.objects.first()
+        cls.workspace = Workspace.objects.first()
         started_at = timezone.now()
         duration = 73
         task_data = {
@@ -64,9 +69,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         }
         completed_at = started_at + timedelta(seconds=duration)
 
-        self.work_request = self.create_work_request(
+        cls.work_request = cls.create_work_request(
             mark_running=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
             started_at=timezone.now(),
             completed_at=completed_at,
             task_data=task_data,
@@ -191,6 +196,93 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "<li>Artifacts:</li>", html=True)
+
+    def test_get_work_request_no_reschedule_if_logged_out(self):
+        """No reschedule link if the user is logged out."""
+        self.work_request.task_name = "noop"
+        self.work_request.task_data = {}
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertEqual(tree.xpath("//form[@id='form-reschedule']"), [])
+
+    def test_get_work_request_no_reschedule_if_successful(self):
+        """No reschedule link if the work request is successful."""
+        self.work_request.task_name = "noop"
+        self.work_request.task_data = {}
+        self.work_request.save()
+
+        self.client.force_login(self.get_test_user())
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertEqual(tree.xpath("//form[@id='form-reschedule']"), [])
+
+    def test_get_work_request_can_reschedule(self):
+        """Show the reschedule link if a work request can be rescheduled."""
+        self.work_request.task_name = "noop"
+        self.work_request.task_data = {}
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+
+        self.client.force_login(self.get_test_user())
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        form = tree.xpath("//form[@id='form-reschedule']")[0]
+        self.assertEqual(form.button.text.strip(), "Reschedule")
+        self.assertEqual(form.get("method"), "post")
+        self.assertEqual(
+            form.get("action"),
+            reverse(
+                "work-requests:reschedule", kwargs={"pk": self.work_request.id}
+            ),
+        )
+
+    def test_get_work_request_superseded(self):
+        """Check that superseding/superseded links show up."""
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.result = WorkRequest.Results.NONE
+        self.work_request.save()
+
+        wr_new = self.create_work_request()
+        wr_new.supersedes = self.work_request
+        wr_new.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        li = tree.xpath("//li[@id='link-superseded']")[0]
+        self.assertEqual(li.text.strip(), "Superseded by:")
+        self.assertEqual(
+            li.a.get("href"),
+            reverse("work-requests:detail", kwargs={"pk": wr_new.pk}),
+        )
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": wr_new.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        li = tree.xpath("//li[@id='link-supersedes']")[0]
+        self.assertEqual(li.text.strip(), "Supersedes:")
+        self.assertEqual(
+            li.a.get("href"),
+            reverse(
+                "work-requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
 
     def make_work_request_lintian(self, work_request: WorkRequest):
         """Change work_request to "lintian", create source artifact."""
@@ -526,12 +618,11 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         "in public workspaces are listed."
     )
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         """Create workspaces used in the tests."""
-        self.private_workspace = self.create_workspace(name="Private")
-        self.public_workspace = self.create_workspace(
-            name="Public", public=True
-        )
+        cls.private_workspace = cls.create_workspace(name="Private")
+        cls.public_workspace = cls.create_workspace(name="Public", public=True)
 
     def test_get_no_work_request(self):
         """No work requests in the server: 'No work requests' in response."""
@@ -812,4 +903,108 @@ class WorkRequestCreateViewTests(TestCase):
         self.assertIn(
             "Select a valid choice. servernoop is not one",
             response.content.decode(),
+        )
+
+
+class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkRequestRescheduleView."""
+
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls):
+        """Initialize class data."""
+        cls.user = cls.get_test_user()
+        cls.workspace = Workspace.objects.first()
+        cls.work_request = cls.create_work_request(
+            workspace=cls.workspace,
+            task_name="noop",
+            task_data={},
+            status=WorkRequest.Statuses.ABORTED,
+        )
+
+    def test_reschedule_not_logged_in(self):
+        """A non-authenticated request cannot reschedule."""
+        for method in [self.client.get, self.client.post]:
+            with self.subTest(method):
+                response = method(
+                    reverse(
+                        "work_requests:reschedule",
+                        kwargs={"pk": self.work_request.pk},
+                    )
+                )
+                self.assertContains(
+                    response,
+                    "You need to be authenticated to reschedule a Work Request",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+    def test_reschedule_invalid(self):
+        """Try rescheduling a work request that cannot be rescheduled."""
+        self.work_request.status = WorkRequest.Statuses.COMPLETED
+        self.work_request.result = WorkRequest.Results.SUCCESS
+        self.work_request.save()
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse(
+                "work_requests:reschedule",
+                kwargs={"pk": self.work_request.pk},
+            )
+        )
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail",
+                kwargs={"pk": self.work_request.pk},
+            ),
+        )
+        messages = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages), 1)
+        self.assertEqual(
+            messages[0].message,
+            "Cannot reschedule:"
+            " Only aborted or failed tasks can be rescheduled",
+        )
+
+    def test_reschedule_does_not_exist(self):
+        """Try rescheduling a nonexistent work request."""
+        pk = self.work_request.pk
+        self.work_request.delete()
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse(
+                "work_requests:reschedule",
+                kwargs={"pk": pk},
+            )
+        )
+        self.assertContains(
+            response,
+            f"Work request {pk} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_reschedule(self):
+        """Try rescheduling a work request that cannot be rescheduled."""
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse(
+                "work_requests:reschedule",
+                kwargs={"pk": self.work_request.pk},
+            )
+        )
+
+        self.work_request.refresh_from_db()
+        self.assertTrue(getattr(self.work_request, "superseded"))
+        new_wr = self.work_request.superseded
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail",
+                kwargs={"pk": new_wr.pk},
+            ),
         )

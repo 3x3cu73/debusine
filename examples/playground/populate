@@ -286,6 +286,35 @@ class Playground:
         self.user.set_password("playground")
         self.user.save()
 
+    def populate_work_requests(self) -> None:
+        """Simulate some work requests."""
+
+        kwargs = {
+            "workspace": self.workspace,
+            "task_name": "noop",
+            "task_data": {},
+            "created_by": self.user,
+        }
+
+        WorkRequest.objects.create(
+            status=WorkRequest.Statuses.COMPLETED,
+            result=WorkRequest.Results.SUCCESS,
+            **kwargs,
+        )
+        WorkRequest.objects.create(
+            status=WorkRequest.Statuses.COMPLETED,
+            result=WorkRequest.Results.FAILURE,
+            **kwargs,
+        )
+        WorkRequest.objects.create(
+            status=WorkRequest.Statuses.COMPLETED,
+            result=WorkRequest.Results.ERROR,
+            **kwargs,
+        )
+        WorkRequest.objects.create(
+            status=WorkRequest.Statuses.ABORTED, **kwargs
+        )
+
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -334,6 +363,7 @@ def main():
     with transaction.atomic():
         playground.populate_suite()
         playground.populate_users()
+        playground.populate_work_requests()
 
 
 if __name__ == '__main__':
