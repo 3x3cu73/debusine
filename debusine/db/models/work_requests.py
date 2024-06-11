@@ -11,7 +11,7 @@
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Optional, TYPE_CHECKING, TypeAlias
+from typing import Any, Optional, Self, TYPE_CHECKING, TypeAlias
 
 from django.core.exceptions import FieldError, ValidationError
 from django.db import models
@@ -628,10 +628,38 @@ class WorkRequest(models.Model):
             return False
         return True
 
-    def retry(self) -> "WorkRequest":
-        """Create a WorkRequest that supersedes this one."""
-        self._check_retry()
+    def _retry_workflow(self) -> Self:
+        """Retry logic for workflows."""
+        from debusine.server.scheduler import populate_workflow
 
+        # Set the workflow back to running, so that further actions execute in
+        # a running workflow
+        self.status = self.Statuses.PENDING
+        self.mark_running()
+
+        try:
+            # Give the workflow a chance to update its graph
+            populate_workflow(self)
+
+            # Retry failed child work requests
+            for child in (
+                WorkRequest.objects.aborted_or_failed()
+                .filter(parent=self)
+                .order_by("id")
+            ):
+                try:
+                    child.retry()
+                except CannotRetry as exc:
+                    raise CannotRetry(
+                        f"child work request {child.pk} cannot be retried"
+                    ) from exc
+        finally:
+            self.maybe_finish_workflow()
+
+        return self
+
+    def _retry_supersede(self) -> "WorkRequest":
+        """Retry logic superseding work requests."""
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             created_by=self.created_by,
@@ -669,6 +697,15 @@ class WorkRequest(models.Model):
             workflow.save()
 
         return work_request
+
+    def retry(self) -> "WorkRequest":
+        """Create a WorkRequest that supersedes this one."""
+        self._check_retry()
+
+        if self.task_type == TaskTypes.WORKFLOW:
+            return self._retry_workflow()
+        else:
+            return self._retry_supersede()
 
     def clean(self):
         """
