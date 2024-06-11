@@ -660,6 +660,8 @@ class WorkRequest(models.Model):
 
         # If the task was part of an aborted workflow, set it back to running
         if (workflow := work_request.parent) and workflow.is_aborted_failed():
+            # We cannot use mark_running, as it would fail to run when the
+            # workflow is failed or aborted
             workflow.status = WorkRequest.Statuses.RUNNING
             workflow.result = WorkRequest.Results.NONE
             workflow.completed_at = None
