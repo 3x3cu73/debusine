@@ -16,7 +16,7 @@ from django.core.management import CommandError
 from django.db import IntegrityError, transaction
 
 from debusine.db.models import FileStore
-from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
 class Command(DebusineBaseCommand):

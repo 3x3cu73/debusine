@@ -17,10 +17,10 @@ from pathlib import Path
 
 from nacl.public import PrivateKey
 
-from debusine.signing.management.base_command import DebusineSigningBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
-class Command(DebusineSigningBaseCommand):
+class Command(DebusineBaseCommand):
     """Command to generate a service private key."""
 
     help = "Generate a service private key"

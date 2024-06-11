@@ -16,8 +16,8 @@ from pathlib import Path
 from django.utils import timezone
 
 from debusine.db.models import FileInStore, FileStore, FileUpload
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.project import settings
-from debusine.server.management.debusine_base_command import DebusineBaseCommand
 
 
 class Command(DebusineBaseCommand):

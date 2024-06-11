@@ -7,4 +7,4 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for debusine signing management."""
+"""Common utilities for Django management."""

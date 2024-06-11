@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright 2022 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for DebusineSigningBaseCommand class."""
+"""Tests for DebusineBaseCommand class."""
 
 import signal
 from io import StringIO
@@ -18,7 +18,7 @@ from django.db import connections
 from django.db.utils import DatabaseError
 from django.test import TestCase, TransactionTestCase
 
-from debusine.signing.management.base_command import DebusineSigningBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.test import TestHelpersMixin
 
 
@@ -36,11 +36,11 @@ class TestSignalHandlersMixin:
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
 
-class DebusineSigningBaseCommandRunFromArgv(
+class DebusineBaseCommandRunFromArgv(
     TestHelpersMixin, TestSignalHandlersMixin, TransactionTestCase
 ):
     """
-    Tests for the DebusineSigningBaseCommand that use run_from_argv method.
+    Tests for the DebusineBaseCommand that use run_from_argv method.
 
     Django's BaseCommand.run_from_argv calls connections.close_all() . After
     each test it's calling 'connections["default"].connect()' so the
@@ -53,17 +53,16 @@ class DebusineSigningBaseCommandRunFromArgv(
         super().setUp()
 
     def test_signal_handlers_sigint_sigterm_setup(self):
-        """Test DebusineSigningBaseCommand set SIGINT/SIGTERM handlers."""
+        """Test DebusineBaseCommand set SIGINT/SIGTERM handlers."""
 
-        class DebusineSignalSpy(DebusineSigningBaseCommand):
+        class DebusineSignalSpy(DebusineBaseCommand):
             def handle(self, *args, **kwargs):
                 self.sigint_handler = signal.getsignal(signal.SIGINT)
                 self.sigterm_handler = signal.getsignal(signal.SIGTERM)
 
         debusine_command = DebusineSignalSpy()
 
-        # DebusineSigningBaseCommand.__init__ does not change the signal
-        # handlers
+        # DebusineBaseCommand.__init__ does not change the signal handlers
         self.assertEqual(
             signal.getsignal(signal.SIGINT), self.default_sigint_handler
         )
@@ -71,34 +70,30 @@ class DebusineSigningBaseCommandRunFromArgv(
             signal.getsignal(signal.SIGTERM), self.default_sigterm_handler
         )
 
-        debusine_command.run_from_argv(["debusine-signing", "test-command"])
+        debusine_command.run_from_argv(["debusine-admin", "test-command"])
 
-        # DebusineSigningBaseCommand.execute() sets the handlers correctly
-        # (at the time that DebusineSignalSpy.handle() was called the
-        # handlers were correctly set)
+        # DebusineBaseCommand.execute() set the handlers correctly (at the time
+        # that DebusineSignalSpy.handle() was called the handlers were correctly
+        # set)
         self.assertEqual(
-            debusine_command.sigint_handler,
-            DebusineSigningBaseCommand._exit_handler,
+            debusine_command.sigint_handler, DebusineBaseCommand._exit_handler
         )
         self.assertEqual(
-            debusine_command.sigterm_handler,
-            DebusineSigningBaseCommand._exit_handler,
+            debusine_command.sigterm_handler, DebusineBaseCommand._exit_handler
         )
 
         # It is a global change
         self.assertEqual(
-            signal.getsignal(signal.SIGINT),
-            DebusineSigningBaseCommand._exit_handler,
+            signal.getsignal(signal.SIGINT), DebusineBaseCommand._exit_handler
         )
         self.assertEqual(
-            signal.getsignal(signal.SIGTERM),
-            DebusineSigningBaseCommand._exit_handler,
+            signal.getsignal(signal.SIGTERM), DebusineBaseCommand._exit_handler
         )
 
     def test_exit_handler(self):
-        """DebusineSigningBaseCommand.exit_handler() raises SystemExit(3)."""
+        """DebusineBaseCommand.exit_handler() raises SystemExit(3)."""
         with self.assertRaisesSystemExit(3):
-            DebusineSigningBaseCommand._exit_handler(None, None)
+            DebusineBaseCommand._exit_handler(None, None)
 
     @staticmethod
     def run_set_verbosity_value_in_handle(
@@ -107,19 +102,19 @@ class DebusineSigningBaseCommandRunFromArgv(
         """
         Run a command and set self.verbosity_value to self.verbosity.
 
-        DebusineSigningBaseCommand.execute() is expected to set self.verbosity
+        DebusineBaseCommand.execute() is expected to set self.verbosity
         before "handle()" is called. handle() set verbosity_value to allow
         asserting that self.verbosity was set correctly.
         """
 
-        class SetVerbosityValueInHandle(DebusineSigningBaseCommand):
+        class SetVerbosityValueInHandle(DebusineBaseCommand):
             def handle(self, *args, **kwargs):
                 self.verbosity_value = self.verbosity
 
         command = SetVerbosityValueInHandle()
         command.run_from_argv(
             [
-                "debusine-signing",
+                "debusine-admin",
                 "test-command",
                 verbosity_option,
                 str(verbosity_level),
@@ -128,7 +123,7 @@ class DebusineSigningBaseCommandRunFromArgv(
         return command.verbosity_value
 
     def test_verbosity_long_is_set(self):
-        """execute() sets verbosity to --verbosity value."""
+        """DebusineBaseCommand.execute() set verbosity to --verbosity value."""
         verbosity = 3
         self.assertEqual(
             self.run_set_verbosity_value_in_handle("--verbosity", verbosity),
@@ -136,17 +131,17 @@ class DebusineSigningBaseCommandRunFromArgv(
         )
 
     def test_verbosity_short_is_set(self):
-        """execute() sets verbosity to -v value."""
+        """DebusineBaseCommand.execute() set verbosity to -v value."""
         verbosity = 2
         self.assertEqual(
             self.run_set_verbosity_value_in_handle("-v", verbosity), verbosity
         )
 
 
-class DebusineSigningBaseCommandTests(
+class DebusineBaseCommandTests(
     TestHelpersMixin, TestSignalHandlersMixin, TestCase
 ):
-    """Tests for the DebusineSigningBaseCommand."""
+    """Tests for the DebusineBaseCommand."""
 
     def test_operational_error_is_caught(self):
         """Test that OperationalError raised in execute is dealt with."""
@@ -158,9 +153,23 @@ class DebusineSigningBaseCommandTests(
         self.addCleanup(patch.stop)
 
         err = StringIO()
-        command = DebusineSigningBaseCommand(stderr=err)
+        command = DebusineBaseCommand(stderr=err)
 
         with self.assertRaisesRegex(CommandError, "^Database error: ") as exc:
             command.execute(verbosity="1")
 
         self.assertEqual(exc.exception.returncode, 3)
+
+    def test_print_verbose(self):
+        """Test print_verbose() when used with different verbosity levels."""
+        stdout = StringIO()
+        command = DebusineBaseCommand(stdout=stdout)
+
+        for test in [
+            {"verbosity": 1, "msg": "test", "expected": ""},
+            {"verbosity": 2, "msg": "test", "expected": "test\n"},
+        ]:
+            with self.subTest(test):
+                command.verbosity = test["verbosity"]
+                command.print_verbose(test["msg"])
+                self.assertEqual(stdout.getvalue(), test["expected"])
