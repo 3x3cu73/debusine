@@ -573,6 +573,13 @@ class WorkRequest(models.Model):
             return False
         return True
 
+    def is_aborted_failed(self) -> bool:
+        """Check if the work request was aborted or failed."""
+        return self.status == WorkRequest.Statuses.ABORTED or (
+            self.status == WorkRequest.Statuses.COMPLETED
+            and self.result == WorkRequest.Results.FAILURE
+        )
+
     def _check_retry(self) -> None:
         """
         Check if a work request can be retried.
@@ -596,13 +603,7 @@ class WorkRequest(models.Model):
         if hasattr(self, "superseded"):
             raise CannotRetry("Cannot retry old superseded tasks")
 
-        if not (
-            self.status == WorkRequest.Statuses.ABORTED
-            or (
-                self.status == WorkRequest.Statuses.COMPLETED
-                and self.result == WorkRequest.Results.FAILURE
-            )
-        ):
+        if not self.is_aborted_failed():
             raise CannotRetry("Only aborted or failed tasks can be retried")
 
         if not self.can_satisfy_dynamic_data():
@@ -648,13 +649,7 @@ class WorkRequest(models.Model):
             dep.add_dependency(work_request)
 
         # If the task was part of an aborted workflow, set it back to running
-        if (workflow := work_request.parent) and (
-            workflow.status == WorkRequest.Statuses.ABORTED
-            or (
-                workflow.status == WorkRequest.Statuses.COMPLETED
-                and workflow.result == WorkRequest.Results.FAILURE
-            )
-        ):
+        if (workflow := work_request.parent) and workflow.is_aborted_failed():
             workflow.status = WorkRequest.Statuses.RUNNING
             workflow.completed_at = None
             workflow.save()
