@@ -6,3 +6,8 @@ usr/lib/python3*/dist-packages/debusine/tasks/
 usr/lib/python3*/dist-packages/debusine/test/
 usr/lib/python3*/dist-packages/debusine/utils/
 usr/lib/python3*/dist-packages/debusine/worker/
+
+# Modules that require Django, but without a direct dependency.  These
+# should only be used from other parts of debusine that require Django and
+# declare a proper dependency.
+usr/lib/python3*/dist-packages/debusine/django/

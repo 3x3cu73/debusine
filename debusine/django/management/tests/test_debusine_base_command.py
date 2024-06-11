@@ -18,7 +18,7 @@ from django.db import connections
 from django.db.utils import DatabaseError
 from django.test import TestCase, TransactionTestCase
 
-from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.test import TestHelpersMixin
 
 

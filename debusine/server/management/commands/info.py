@@ -15,7 +15,7 @@ import textwrap
 
 from django.conf import settings
 
-from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
 class Command(DebusineBaseCommand):

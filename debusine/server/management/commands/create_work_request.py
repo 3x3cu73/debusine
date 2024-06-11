@@ -28,7 +28,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.tasks.models import TaskTypes
 
 

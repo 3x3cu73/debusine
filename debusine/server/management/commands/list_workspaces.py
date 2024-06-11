@@ -10,7 +10,7 @@
 """debusine-admin command to list workspaces."""
 
 from debusine.db.models import Workspace
-from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_workspaces
 
 

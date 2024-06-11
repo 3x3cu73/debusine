@@ -15,7 +15,7 @@ from django.core.management import CommandError
 from django.db import IntegrityError
 
 from debusine.db.models import Collection, DEFAULT_WORKSPACE_NAME, Workspace
-from debusine.server.management.debusine_base_command import DebusineBaseCommand
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
 class Command(DebusineBaseCommand):
