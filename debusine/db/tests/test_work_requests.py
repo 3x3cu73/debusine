@@ -1361,6 +1361,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         """Test behaviour of retry."""
         # An aborted workflow, with a failed task and one depending on it
         self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
 
@@ -1429,6 +1430,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
         self.workflow.refresh_from_db()
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
         self.assertIsNone(self.workflow.completed_at)
 
     def test_retry_in_running_workflow(self) -> None:
