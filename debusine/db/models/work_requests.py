@@ -598,23 +598,24 @@ class WorkRequest(models.Model):
                             retried
         """
         if self.task_type not in {
+            TaskTypes.WORKFLOW,
             TaskTypes.WORKER,
             TaskTypes.INTERNAL,
             TaskTypes.SIGNING,
         }:
             raise CannotRetry(
-                "Only worker, internal, or signing tasks can be retried"
+                "Only workflow, worker, internal, or signing tasks"
+                " can be retried"
             )
-
-        # TODO: implement retrying a workflow, which can involve more
-        # complex work like retrying each of its work requests that aborted
-        # or failed (see #416)
 
         if hasattr(self, "superseded"):
             raise CannotRetry("Cannot retry old superseded tasks")
 
         if not self.is_aborted_failed():
             raise CannotRetry("Only aborted or failed tasks can be retried")
+
+        if self.task_type == TaskTypes.WORKFLOW:
+            return
 
         if not self.can_satisfy_dynamic_data():
             raise CannotRetry("Task dependencies cannot be satisfied")

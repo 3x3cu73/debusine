@@ -1210,14 +1210,6 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         # Supersedes is set to None
         self.assertIsNone(wr1.supersedes)
 
-    def test_cant_retry_workflows(self) -> None:
-        """Workflows cannot be retried."""
-        with self.assertRaisesRegex(
-            CannotRetry,
-            r"^Only worker, internal, or signing tasks can be retried$",
-        ):
-            self.workflow.retry()
-
     def test_cant_retry_superseded(self) -> None:
         """Superseded work requests cannot be retried."""
         wr = self.workflow.create_child("noop")
@@ -1281,14 +1273,10 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr.result = WorkRequest.Results.SUCCESS
         wr.save()
 
-        msg = r"^Only worker, internal, or signing tasks can be retried$"
-        wr.task_type = TaskTypes.WORKFLOW
-        wr.status = WorkRequest.Statuses.ABORTED
-        wr.result = WorkRequest.Results.NONE
-        wr.save()
-        self.assertFalse(wr.can_retry())
-        with self.assertRaisesRegex(CannotRetry, msg):
-            wr.retry()
+        msg = (
+            r"^Only workflow, worker, internal, or signing tasks"
+            " can be retried$"
+        )
 
         wr.task_type = TaskTypes.SERVER
         wr.status = WorkRequest.Statuses.ABORTED
