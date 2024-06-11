@@ -37,7 +37,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.db.models.work_requests import CannotReschedule
+from debusine.db.models.work_requests import CannotRetry
 from debusine.db.models.workers import WorkerManager
 from debusine.server.collections import (
     CollectionManagerInterface,
@@ -1196,108 +1196,108 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         # Supersedes is set to None
         self.assertIsNone(wr1.supersedes)
 
-    def test_cant_reschedule_workflows(self) -> None:
-        """Workflows cannot be rescheduled."""
+    def test_cant_retry_workflows(self) -> None:
+        """Workflows cannot be retried."""
         with self.assertRaisesRegex(
-            CannotReschedule,
-            r"^Only worker, internal, or signing tasks can be rescheduled$",
+            CannotRetry,
+            r"^Only worker, internal, or signing tasks can be retried$",
         ):
-            self.workflow.reschedule()
+            self.workflow.retry()
 
-    def test_cant_reschedule_superseded(self) -> None:
-        """Superseded work requests cannot be rescheduled."""
+    def test_cant_retry_superseded(self) -> None:
+        """Superseded work requests cannot be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.save()
-        self.assertTrue(wr.can_reschedule())
+        self.assertTrue(wr.can_retry())
 
         wr1 = self.workflow.create_child("noop")
         wr1.supersedes = wr
-        self.assertFalse(wr.can_reschedule())
+        self.assertFalse(wr.can_retry())
         with self.assertRaisesRegex(
-            CannotReschedule, r"^Cannot reschedule old superseded tasks$"
+            CannotRetry, r"^Cannot retry old superseded tasks$"
         ):
-            wr.reschedule()
+            wr.retry()
 
-    def test_can_reschedule_aborted_failed(self) -> None:
-        """Only aborted/failed work requests can be rescheduled."""
+    def test_can_retry_aborted_failed(self) -> None:
+        """Only aborted/failed work requests can be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.SUCCESS
         wr.save()
 
-        msg = r"^Only aborted or failed tasks can be rescheduled$"
+        msg = r"^Only aborted or failed tasks can be retried$"
 
-        self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        self.assertFalse(wr.can_retry())
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.ERROR
         wr.save()
-        self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        self.assertFalse(wr.can_retry())
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
         wr.status = WorkRequest.Statuses.PENDING
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        self.assertFalse(wr.can_retry())
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
         wr.status = WorkRequest.Statuses.RUNNING
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        self.assertFalse(wr.can_retry())
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
         wr.status = WorkRequest.Statuses.BLOCKED
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        self.assertFalse(wr.can_retry())
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
-    def test_can_reschedule_task_type(self) -> None:
-        """Only some task types can be rescheduled."""
+    def test_can_retry_task_type(self) -> None:
+        """Only some task types can be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.SUCCESS
         wr.save()
 
-        msg = r"^Only worker, internal, or signing tasks can be rescheduled$"
+        msg = r"^Only worker, internal, or signing tasks can be retried$"
         wr.task_type = TaskTypes.WORKFLOW
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        self.assertFalse(wr.can_retry())
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
         wr.task_type = TaskTypes.SERVER
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_reschedule())
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        self.assertFalse(wr.can_retry())
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
-    def test_cant_reschedule_invalid_task_data(self) -> None:
-        """Work request with invalid task data cannot be rescheduled."""
+    def test_cant_retry_invalid_task_data(self) -> None:
+        """Work request with invalid task data cannot be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
         wr.task_name = "sbuild"
         wr.save()
-        self.assertFalse(wr.can_reschedule())
+        self.assertFalse(wr.can_retry())
         msg = "^Task dependencies cannot be satisfied$"
-        with self.assertRaisesRegex(CannotReschedule, msg):
-            wr.reschedule()
+        with self.assertRaisesRegex(CannotRetry, msg):
+            wr.retry()
 
-    def test_cant_reschedule_if_lookups_fail(self) -> None:
-        """Work requests with unsatisfiable lookups can't reschedule."""
+    def test_cant_retry_if_lookups_fail(self) -> None:
+        """Work requests with unsatisfiable lookups can't retry."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
@@ -1328,10 +1328,10 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
                 status=WorkRequest.Statuses.ABORTED,
             )
 
-            self.assertFalse(wr.can_reschedule())
+            self.assertFalse(wr.can_retry())
             msg = r"^Task dependencies cannot be satisfied$"
-            with self.assertRaisesRegex(CannotReschedule, msg):
-                wr.reschedule()
+            with self.assertRaisesRegex(CannotRetry, msg):
+                wr.retry()
 
             # Create the looked up artifact
             tarball, _ = self.create_artifact(
@@ -1340,11 +1340,11 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             )
             collection.manager.add_artifact(tarball, user=self.user)
 
-            self.assertTrue(wr.can_reschedule())
-            wr.reschedule()
+            self.assertTrue(wr.can_retry())
+            wr.retry()
 
-    def test_reschedule(self) -> None:
-        """Test behaviour of reschedule."""
+    def test_retry(self) -> None:
+        """Test behaviour of retry."""
         # An aborted workflow, with a failed task and one depending on it
         self.workflow.status = WorkRequest.Statuses.ABORTED
         self.workflow.completed_at = timezone.now()
@@ -1370,9 +1370,9 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         )
         wr_failed.dependencies.add(wr_fdep1)
 
-        # wr_failed gets rescheduled
-        self.assertTrue(wr_failed.can_reschedule())
-        wr_new = wr_failed.reschedule()
+        # wr_failed gets retried
+        self.assertTrue(wr_failed.can_retry())
+        wr_new = wr_failed.retry()
 
         self.assertEqual(wr_new.workspace, wr_failed.workspace)
         self.assertGreater(wr_new.created_at, wr_failed.created_at)
@@ -1417,8 +1417,8 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
 
-    def test_reschedule_in_running_workflow(self) -> None:
-        """Test rescheduling a task in a running workflow."""
+    def test_retry_in_running_workflow(self) -> None:
+        """Test retrying a task in a running workflow."""
         # An aborted workflow, with a failed task and one depending on it
         now = timezone.now()
         self.workflow.status = WorkRequest.Statuses.RUNNING
@@ -1431,15 +1431,15 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
 
-        # wr_failed gets rescheduled
-        wr_failed.reschedule()
+        # wr_failed gets retried
+        wr_failed.retry()
 
         self.workflow.refresh_from_db()
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.workflow.completed_at, now)
 
-    def test_reschedule_in_failed_workflow(self) -> None:
-        """Test rescheduling a task in a failed workflow."""
+    def test_retry_in_failed_workflow(self) -> None:
+        """Test retrying a task in a failed workflow."""
         # An aborted workflow, with a failed task and one depending on it
         now = timezone.now()
         self.workflow.status = WorkRequest.Statuses.COMPLETED
@@ -1453,8 +1453,8 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr_failed.result = WorkRequest.Results.FAILURE
         wr_failed.save()
 
-        # wr_failed gets rescheduled
-        wr_failed.reschedule()
+        # wr_failed gets retried
+        wr_failed.retry()
 
         # The workflow is set to running again
         self.workflow.refresh_from_db()

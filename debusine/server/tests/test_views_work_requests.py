@@ -654,8 +654,8 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
 
 
-class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
-    """Tests for WorkRequestRescheduleView class."""
+class WorkRequestRetryViewTests(TestHelpersMixin, TestCase):
+    """Tests for WorkRequestRetryView class."""
 
     work_request: ClassVar[WorkRequest]
     token: ClassVar[Token]
@@ -675,7 +675,7 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
         """Post work_request to the endpoint api:work-requests."""
         return self.client.post(
             reverse(
-                'api:work-requests-reschedule',
+                'api:work-requests-retry',
                 kwargs={
                     "work_request_id": (
                         self.work_request.id
@@ -690,14 +690,14 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
         )
 
     def test_check_permissions_post_token_must_be_enabled(self):
-        """An enabled token is needed to reschedule a WorkRequest."""
+        """An enabled token is needed to retry a WorkRequest."""
         self.token.disable()
         self.token.save()
         response = self.post(token=self.token)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_check_permissions_post_token_must_have_user_associated(self):
-        """The token must have a user for rescheduling a WorkRequest."""
+        """The token must have a user for retrying a WorkRequest."""
         self.token.user = None
         self.token.save()
         response = self.post(token=self.token)
@@ -712,24 +712,24 @@ class WorkRequestRescheduleViewTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_post_cannot_reschedule(self):
-        """Target work request cannot be rescheduled."""
-        self.assertFalse(self.work_request.can_reschedule())
+    def test_post_cannot_retry(self):
+        """Target work request cannot be retried."""
+        self.assertFalse(self.work_request.can_retry())
         response = self.post()
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertResponseProblem(
             response,
-            "Cannot reschedule work request",
-            detail_pattern="Only aborted or failed tasks can be rescheduled",
+            "Cannot retry work request",
+            detail_pattern="Only aborted or failed tasks can be retried",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     def test_post_success(self):
-        """Client POST reschedules the WorkRequest and the new gets created."""
+        """Client POST retries the WorkRequest and the new gets created."""
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
         self.assertFalse(hasattr(self.work_request, "superseded"))
-        self.assertTrue(self.work_request.can_reschedule())
+        self.assertTrue(self.work_request.can_retry())
         response = self.post()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 

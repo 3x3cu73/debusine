@@ -11,7 +11,7 @@ Server
 ~~~~~~
 
 * Rename some leftovers of "internal" naming for server tasks.
-* Added method to check if a work request can be rescheduled.
+* Added method to check if a work request can be retried.
 * Fix ``Architecture: all`` matching in ``sbuild`` workflow.
 
 Web UI
@@ -35,7 +35,7 @@ Server
 * Namespace collections under workspaces.
 * Refresh worker from database before marking it disconnected, so that we
   don't lose changes made using ``debusine-admin edit_worker_metadata``.
-* Add backend capability to reschedule aborted or failed work requests.
+* Add backend capability to retry aborted or failed work requests.
 * ``sbuild`` workflow:
 
   * Fix task data for ``Architecture: all`` work requests.

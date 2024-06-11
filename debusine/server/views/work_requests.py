@@ -30,7 +30,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
 )
-from debusine.db.models.work_requests import CannotReschedule
+from debusine.db.models.work_requests import CannotRetry
 from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkRequestUpdateSerializer,
@@ -245,13 +245,13 @@ class WorkRequestView(
         return super().patch(request, *args, **kwargs)
 
 
-class WorkRequestRescheduleView(APIView):
+class WorkRequestRetryView(APIView):
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [IsTokenUserAuthenticated]
 
     def post(self, *args, **kwargs):
-        """Reschedule a work request."""
+        """Retry a work request."""
         try:
             work_request = WorkRequest.objects.get(
                 pk=self.kwargs["work_request_id"]
@@ -263,10 +263,10 @@ class WorkRequestRescheduleView(APIView):
             )
 
         try:
-            new_work_request = work_request.reschedule()
-        except CannotReschedule as e:
+            new_work_request = work_request.retry()
+        except CannotRetry as e:
             return ProblemResponse(
-                "Cannot reschedule work request",
+                "Cannot retry work request",
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(e),
             )

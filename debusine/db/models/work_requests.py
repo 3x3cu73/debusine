@@ -49,8 +49,8 @@ else:
 logger = logging.getLogger(__name__)
 
 
-class CannotReschedule(Exception):
-    """Exception raised if a work request cannot be rescheduled."""
+class CannotRetry(Exception):
+    """Exception raised if a work request cannot be retried."""
 
 
 class WorkflowTemplate(models.Model):
@@ -573,28 +573,28 @@ class WorkRequest(models.Model):
             return False
         return True
 
-    def _check_reschedule(self) -> None:
+    def _check_retry(self) -> None:
         """
-        Check if a work request can be rescheduled.
+        Check if a work request can be retried.
 
         :raises ValueError: raised with an explanation of why it cannot be
-                            rescheduled
+                            retried
         """
         if self.task_type not in {
             TaskTypes.WORKER,
             TaskTypes.INTERNAL,
             TaskTypes.SIGNING,
         }:
-            raise CannotReschedule(
-                "Only worker, internal, or signing tasks can be rescheduled"
+            raise CannotRetry(
+                "Only worker, internal, or signing tasks can be retried"
             )
 
-        # TODO: implement rescheduling a workflow, which can involve more
-        # complex work like rescheduling each of its work requests that aborted
+        # TODO: implement retrying a workflow, which can involve more
+        # complex work like retrying each of its work requests that aborted
         # or failed (see #416)
 
         if hasattr(self, "superseded"):
-            raise CannotReschedule("Cannot reschedule old superseded tasks")
+            raise CannotRetry("Cannot retry old superseded tasks")
 
         if not (
             self.status == WorkRequest.Statuses.ABORTED
@@ -603,24 +603,22 @@ class WorkRequest(models.Model):
                 and self.result == WorkRequest.Results.FAILURE
             )
         ):
-            raise CannotReschedule(
-                "Only aborted or failed tasks can be rescheduled"
-            )
+            raise CannotRetry("Only aborted or failed tasks can be retried")
 
         if not self.can_satisfy_dynamic_data():
-            raise CannotReschedule("Task dependencies cannot be satisfied")
+            raise CannotRetry("Task dependencies cannot be satisfied")
 
-    def can_reschedule(self) -> bool:
-        """Check if this work request can be rescheduled."""
+    def can_retry(self) -> bool:
+        """Check if this work request can be retried."""
         try:
-            self._check_reschedule()
-        except CannotReschedule:
+            self._check_retry()
+        except CannotRetry:
             return False
         return True
 
-    def reschedule(self) -> "WorkRequest":
+    def retry(self) -> "WorkRequest":
         """Create a WorkRequest that supersedes this one."""
-        self._check_reschedule()
+        self._check_retry()
 
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
