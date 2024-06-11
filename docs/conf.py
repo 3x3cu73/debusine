@@ -228,3 +228,9 @@ linkcheck_ignore = [
     r'https://matrix\.to',
     r'http://localhost',
 ]
+
+linkcheck_anchors_ignore = [
+    r"^!",
+    # GitLab comments
+    r"^note_[0-9]+$",
+]
