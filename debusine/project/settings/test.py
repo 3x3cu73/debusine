@@ -1,13 +1,7 @@
 """Appropriate settings to run the test suite."""
 
-import copy
-
-from debusine.project.settings import defaults, development
+from debusine.project.settings import defaults
 from debusine.project.settings.development import *  # noqa: F401, F403
-
-DATABASES = copy.deepcopy(development.DATABASES)
-DATABASES['signing_db'] = copy.deepcopy(DATABASES['default'])
-DATABASES['signing_db']['TEST'] = {'NAME': 'debusine-test-signing'}
 
 # Don't use bcrypt to run tests (speed gain)
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.SHA1PasswordHasher']

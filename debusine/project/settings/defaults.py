@@ -223,12 +223,7 @@ INSTALLED_APPS: list[str] = [
     'rest_framework',
     'debusine.db',
     'debusine.server',
-    'debusine.signing',
     'debusine.web',
-]
-
-DATABASE_ROUTERS = [
-    "debusine.signing.routers.SigningRouter",
 ]
 
 # This will need to be tightened up later.

@@ -17,6 +17,7 @@
 /data
 
 /debusine/project/settings/local.py
+/debusine/signing/settings/local.py
 
 /docs/_build/
 

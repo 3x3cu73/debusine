@@ -12,12 +12,12 @@
 import getpass
 import os
 import pathlib
-import sys
+from functools import partial
 
 from django.conf import settings
 from django.core.checks import Error, register
-from django.db import connections
-from django.db.migrations.loader import MigrationLoader
+
+from debusine.django.checks import all_migrations_applied, is_migration_command
 
 
 def _check_directories_owners(setting_names, *, missing_ok):
@@ -46,7 +46,7 @@ def _check_directories_owners(setting_names, *, missing_ok):
 @register()
 def directories_owners_check(app_configs, **kwargs):  # noqa: U100
     """Check optional directories, if they exist, have the correct owner."""
-    if _is_migration_command():
+    if is_migration_command():
         return []
 
     return _check_directories_owners(
@@ -105,47 +105,7 @@ def disable_automatic_scheduling_false_in_production(
     return []
 
 
-_migration_commands = (
-    "makemigrations",
-    "migrate",
-    "showmigrations",
-    "sqlmigrate",
-    "squashmigrations",
-)
-
-
-def _is_migration_command():
-    return sys.argv[1] in _migration_commands
-
-
-@register()
-def all_migrations_applied(app_configs, **kwargs):  # noqa: U100
-    """
-    Check that all migrations have been applied.
-
-    Avoid checking if any migration related command is being ran
-    """
-    if _is_migration_command():
-        return []
-
-    loader = MigrationLoader(connection=connections["default"], load=True)
-
-    applied_migrations = loader.applied_migrations.keys()
-    disk_migrations = loader.graph.nodes.keys()
-
-    to_apply_migrations = sorted(disk_migrations - applied_migrations)
-
-    errors = []
-
-    for migration in to_apply_migrations:
-        errors.append(
-            Error(
-                f"Non-applied migration: {migration[0]} {migration[1]}",
-                hint='Run "debusine-admin migrate"',
-            )
-        )
-
-    return errors
+register(partial(all_migrations_applied, "debusine-admin"))
 
 
 @register()
@@ -153,9 +113,9 @@ def local_file_store_directories_writable(app_configs, **kwargs):  # noqa: U100
     """
     Check that each local file store base_directory exist.
 
-    Avoid checking it if a migration command is being ran
+    Avoid checking it if a migration command is being run.
     """
-    if _is_migration_command():
+    if is_migration_command():
         return []
 
     from debusine.db.models import FileStore

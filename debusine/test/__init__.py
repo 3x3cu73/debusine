@@ -519,7 +519,7 @@ class _BaseTestHelpersMixin:
         cast(TestCase, self).addCleanup(patcher.stop)
 
 
-if "DJANGO_SETTINGS_MODULE" in os.environ:
+if os.environ.get("DJANGO_SETTINGS_MODULE") == "debusine.project.settings":
     from debusine.test.django import _DatabaseHelpersMixin
 
     class TestHelpersMixin(_DatabaseHelpersMixin):

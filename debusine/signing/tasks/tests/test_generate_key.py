@@ -33,8 +33,6 @@ class GenerateKeyTests(
 ):
     """Test the :py:class:`GenerateKey` task."""
 
-    databases = {"default", "signing_db"}
-
     def test_uefi(self):
         """Integration test: generate and store a real UEFI key."""
         signing_private_key = PrivateKey.generate()
