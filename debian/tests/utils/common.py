@@ -9,6 +9,7 @@
 """Common utility methods."""
 import argparse
 import logging
+import socket
 import subprocess
 import sys
 import unittest
@@ -22,8 +23,12 @@ logger = logging.getLogger(__name__)
 class Configuration:
     """Configuration setup for the integration tests."""
 
-    BASE_URL = 'http://localhost'
     DEBUSINE_SERVER_USER = 'debusine-server'
+
+    @classmethod
+    def get_base_url(cls) -> str:
+        """Return the base URL for the test server."""
+        return f"https://{socket.getfqdn()}"
 
 
 class RunResult:
