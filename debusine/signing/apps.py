@@ -16,3 +16,8 @@ class SigningConfig(AppConfig):
     """Django's AppConfig for the signing application."""
 
     name = "debusine.signing"
+
+    def ready(self):
+        """Finish initializing the signing application."""
+        # Import signing tasks so that they are registered.
+        import debusine.signing.tasks  # noqa: F401
