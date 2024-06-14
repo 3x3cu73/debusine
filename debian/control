@@ -11,6 +11,7 @@ Build-Depends:
  libjs-jquery-isonscreen,
  libjs-jquery-tablesorter,
  libjs-jquery-throttle-debounce,
+ openssl,
  postgresql,
  pybuild-plugin-pyproject,
  python3,
@@ -47,6 +48,7 @@ Build-Depends:
  python3-tenacity,
  python3-yaml,
  redis-server,
+ sbsigntool,
 Standards-Version: 4.6.2
 Homepage: https://salsa.debian.org/freexian-team/debusine
 Vcs-Browser: https://salsa.debian.org/freexian-team/debusine

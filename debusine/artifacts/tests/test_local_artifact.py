@@ -25,7 +25,9 @@ from debusine.artifacts import (
     LintianArtifact,
     LocalArtifact,
     PackageBuildLog,
+    SigningInputArtifact,
     SigningKeyArtifact,
+    SigningOutputArtifact,
     SourcePackage,
     Upload,
     WorkRequestDebugLogs,
@@ -1316,3 +1318,75 @@ class SigningKeyArtifactTests(TestHelpersMixin, TestCase):
             },
         )
         self.assertEqual(artifact.public_key_bytes, b"a public key")
+
+
+class SigningInputArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for SigningInputArtifact."""
+
+    def test_create(self) -> None:
+        """Create a valid SigningInputArtifact."""
+        base_dir = self.create_temporary_directory()
+        unsigned = base_dir / "package" / "dir" / "file"
+        unsigned.parent.mkdir(parents=True)
+        unsigned.write_text("contents")
+
+        artifact = SigningInputArtifact.create([unsigned], base_dir)
+
+        artifact.validate_model()
+        self.assertEqual(artifact.data, {"trusted_certs": None})
+        self.assertEqual(artifact.files, {"package/dir/file": unsigned})
+
+    def test_create_trusted_certs(self):
+        """Create a SigningInputArtifact with trusted_certs."""
+        base_dir = self.create_temporary_directory()
+        unsigned_1 = base_dir / "package" / "dir" / "file"
+        unsigned_1.parent.mkdir(parents=True)
+        unsigned_1.write_text("contents")
+        unsigned_2 = base_dir / "package" / "another-dir" / "another-file"
+        unsigned_2.parent.mkdir(parents=True)
+        unsigned_2.write_text("other-contents")
+
+        artifact = SigningInputArtifact.create(
+            [unsigned_1, unsigned_2], base_dir, trusted_certs=["0" * 64]
+        )
+
+        artifact.validate_model()
+        self.assertEqual(artifact.data, {"trusted_certs": ["0" * 64]})
+        self.assertEqual(
+            artifact.files,
+            {
+                "package/dir/file": unsigned_1,
+                "package/another-dir/another-file": unsigned_2,
+            },
+        )
+
+    def test_create_no_files(self):
+        """A SigningInputArtifact must have at least one file."""
+        base_dir = self.create_temporary_directory()
+
+        artifact = SigningInputArtifact.create([], base_dir)
+
+        with self.assertRaisesRegex(ValueError, "Expected at least one file"):
+            artifact.validate_model()
+
+
+class SigningOutputArtifactTests(TestHelpersMixin, TestCase):
+    """Tests for SigningOutputArtifact."""
+
+    def test_create(self) -> None:
+        """Create a valid SigningOutputArtifact."""
+        base_dir = self.create_temporary_directory()
+        output_file = base_dir / "package" / "dir" / "file.sig"
+        output_file.parent.mkdir(parents=True)
+        output_file.write_text("signature")
+        result = data_models.SigningResult(
+            file="package/dir/file", output_file="package/dir/file.sig"
+        )
+
+        artifact = SigningOutputArtifact.create(
+            [result], [output_file], base_dir
+        )
+
+        artifact.validate_model()
+        self.assertEqual(artifact.data, {"results": [result]})
+        self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})

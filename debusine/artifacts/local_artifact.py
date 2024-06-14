@@ -769,3 +769,52 @@ class SigningKeyArtifact(LocalArtifact[data_models.DebusineSigningKey]):
     def public_key_bytes(self) -> bytes:
         """Return the public key as bytes."""
         return base64.b64decode(self.data.public_key.encode())
+
+
+class SigningInputArtifact(LocalArtifact[data_models.DebusineSigningInput]):
+    """Input to a Sign task."""
+
+    _category = data_models.ArtifactCategory.SIGNING_INPUT
+
+    @classmethod
+    def create(
+        cls,
+        files: Iterable[Path],
+        base_dir: Path,
+        trusted_certs: list[str] | None = None,
+    ) -> Self:
+        """Return a new SigningInputArtifact."""
+        data = data_models.DebusineSigningInput(
+            trusted_certs=None if trusted_certs is None else list(trusted_certs)
+        )
+        artifact = cls(category=cls._category, data=data)
+        for file in files:
+            artifact.add_local_file(file, artifact_base_dir=base_dir)
+        return artifact
+
+    @pydantic.validator("files")
+    def validate_at_least_one_file(cls, files: dict[str, Path]):  # noqa: U100
+        """Validate that artifact has at least one file."""
+        if not files:
+            raise ValueError("Expected at least one file")
+        return files
+
+
+class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
+    """Output of a Sign task."""
+
+    _category = data_models.ArtifactCategory.SIGNING_OUTPUT
+
+    @classmethod
+    def create(
+        cls,
+        results: Iterable[data_models.SigningResult],
+        files: Iterable[Path],
+        base_dir: Path,
+    ) -> Self:
+        """Return a new SigningOutputArtifact."""
+        data = data_models.DebusineSigningOutput(results=list(results))
+        artifact = cls(category=cls._category, data=data)
+        for file in files:
+            artifact.add_local_file(file, artifact_base_dir=base_dir)
+        return artifact

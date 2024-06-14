@@ -196,3 +196,33 @@ class DebianUploadTests(TestCase):
         self.assertEqual(
             data, data_models.DebianUpload.metadata_contains_dsc_if_source(data)
         )
+
+
+class SigningResultTests(TestCase):
+    """Test the SigningResult model."""
+
+    def test_output_file(self) -> None:
+        """A SigningResult may have an output_file and no error_message."""
+        data_models.SigningResult(file="file", output_file="file.sig")
+
+    def test_error_message(self) -> None:
+        """A SigningResult may have an error_message and no output_file."""
+        data_models.SigningResult(file="file", error_message="Boom")
+
+    def test_both_output_file_and_error_message(self) -> None:
+        """A SigningResult may not have both output_file and error_message."""
+        with self.assertRaisesRegex(
+            ValueError,
+            "Exactly one of output_file and error_message must be set",
+        ):
+            data_models.SigningResult(
+                file="file", output_file="file.sig", error_message="Boom"
+            )
+
+    def test_neither_output_file_nor_error_message(self) -> None:
+        """A SigningResult must have either output_file or error_message."""
+        with self.assertRaisesRegex(
+            ValueError,
+            "Exactly one of output_file and error_message must be set",
+        ):
+            data_models.SigningResult(file="file")
