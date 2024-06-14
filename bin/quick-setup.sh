@@ -63,7 +63,7 @@ install_packages() {
     $SUDO apt-get $APT_OPTIONS install $packages
 
     for package in $packages; do
-        minver=$(sed -Ene "s/.*# deb: $package >= //p" setup.cfg)
+        minver=$(sed -Ene "s/.*# deb: $package >= //p" setup.cfg | uniq)
         if [ -n "$minver" ]; then
             verify_minimum_package_version "$package" "$minver"
         fi

@@ -21,9 +21,6 @@ from typing import BinaryIO, Self, TYPE_CHECKING, TypeAlias
 from django.conf import settings
 from django.db import models
 
-from nacl.exceptions import CryptoError
-from nacl.public import PrivateKey, PublicKey, SealedBox
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -33,6 +30,7 @@ from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
+    from nacl.public import PrivateKey, PublicKey
 else:
     TypedModelMeta = object
 
@@ -79,15 +77,17 @@ class ProtectedKeyNaCl(pydantic.BaseModel):
         return base64.b64decode(self.encrypted.encode())
 
     @classmethod
-    def encrypt(cls, public_key: PublicKey, data: bytes) -> Self:
+    def encrypt(cls, public_key: "PublicKey", data: bytes) -> Self:
         """Encrypt data using a NaCl public key."""
+        from nacl.public import SealedBox
+
         try:
             encrypted = SealedBox(public_key).encrypt(data)
         except Exception as e:
             raise ProtectedKeyError(str(e)) from e
         return cls(public_key=bytes(public_key), encrypted=encrypted)
 
-    def decrypt(self, private_keys: Iterable[PrivateKey]) -> bytes:
+    def decrypt(self, private_keys: Iterable["PrivateKey"]) -> bytes:
         """
         Decrypt data using any of an iterable of NaCl private keys.
 
@@ -97,6 +97,9 @@ class ProtectedKeyNaCl(pydantic.BaseModel):
         :raises ProtectedKeyError: if none of the given private keys match
           the stored public key.
         """
+        from nacl.exceptions import CryptoError
+        from nacl.public import SealedBox
+
         public_key_bytes = self.public_key_bytes
         for private_key in private_keys:
             if bytes(private_key.public_key) == public_key_bytes:
