@@ -26,8 +26,8 @@ This collection configures the signing keys that are suitable for signing a
   * ``purpose``: the purpose of this key (copied from underlying artifact
     for ease of lookup)
   * ``source_package_name``: the source package name that this key is
-    restricted to (note that a single key may be added multiple times for
-    different packages)
+    restricted to, if any (note that a single key may be added multiple
+    times for different packages)
 
 * Lookup names:
 

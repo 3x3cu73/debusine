@@ -30,6 +30,9 @@ from debusine.server.collections.debian_suite import (  # noqa: F401
 from debusine.server.collections.debian_suite_lintian import (  # noqa: F401
     DebianSuiteLintianManager,
 )
+from debusine.server.collections.debian_suite_signing_keys import (  # noqa: E501, F401
+    DebianSuiteSigningKeysManager,
+)
 from debusine.server.collections.workflow_internal import (  # noqa: F401
     WorkflowInternalManager,
 )
