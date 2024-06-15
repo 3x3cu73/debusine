@@ -70,6 +70,7 @@ Architecture: all
 Section: python
 Depends:
  python3-debusine (= ${source:Version}),
+ python3-debusine-signing (= ${source:Version}),
  python3-django (>= 2:3.2),
  ${misc:Depends},
  ${python3:Depends},
@@ -78,6 +79,24 @@ Description: Server part of the Python library for debusine
  Debian-based distribution.
  .
  This package contains the server related part of the Python libraries.
+
+Package: python3-debusine-signing
+Architecture: all
+Section: python
+Depends:
+ python3-debusine (= ${source:Version}),
+ ${misc:Depends},
+ ${python3:Depends},
+Breaks:
+ python3-debusine-server (<< 0.3.3~)
+Replaces:
+ python3-debusine-server (<< 0.3.3~)
+Description: Signing worker part of the Python library for debusine
+ Debusine is a general purpose software factory tailored to the needs of a
+ Debian-based distribution.
+ .
+ This package contains the signing worker related part of the Python
+ libraries.
 
 Package: debusine-server
 Architecture: all
@@ -143,6 +162,21 @@ Description: Standalone daemon handling work requests for a debusine server
  .
  This package provides the services to run a debusine worker executing work
  requests sent by a debusine server.
+
+Package: debusine-signing
+Architecture: all
+Depends:
+ openssl,
+ python3-debusine-signing (= ${source:Version}),
+ sbsigntool,
+ ${misc:Depends},
+ ${python3:Depends},
+Description: Signing service for debusine
+ Debusine is a general purpose software factory tailored to the needs of a
+ Debian-based distribution.
+ .
+ This package provides a service that holds private keys and uses them to
+ sign data on behalf of debusine.
 
 Package: debusine-doc
 Architecture: all

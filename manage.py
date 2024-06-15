@@ -16,7 +16,14 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 def main():
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
+    os.environ.setdefault(
+        "DJANGO_SETTINGS_MODULE",
+        (
+            "debusine.signing.settings"
+            if os.path.basename(sys.argv[0]) == "debusine-signing"
+            else "debusine.project.settings"
+        ),
+    )
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:

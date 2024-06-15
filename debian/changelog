@@ -1,3 +1,9 @@
+debusine (0.3.3) UNRELEASED; urgency=medium
+
+  * Add a signing worker.
+
+ -- Colin Watson <cjwatson@debian.org>  Sun, 16 Jun 2024 00:07:41 +0100
+
 debusine (0.3.2) unstable; urgency=medium
 
   * New release, mainly to fix autopkgtest failures on slow architectures.

@@ -1,0 +1,41 @@
+#!/bin/sh
+
+set -e
+
+case "$1" in
+	configure)
+		user="debusine-signing"
+		group="$user"
+
+		# Create debusine-signing user
+		if ! getent passwd "$user" > /dev/null 2>&1
+		then
+			useradd --system \
+				--comment "Debusine Signing System user" \
+				--home-dir "/var/lib/debusine/signing" \
+				--create-home \
+				"$user"
+		fi
+    
+		# Create directories
+		directories="/etc/debusine/signing /var/log/debusine/signing"
+
+		# shellcheck disable=SC2086
+		mkdir -p $directories
+
+		# Change directory permissions
+		# shellcheck disable=SC2086
+		chown "$user:$group" $directories
+
+		# Apply the migrations only on package upgrade.
+		# If the package is being installed for first time: the documentation explains
+		# how to setup the database connection and run the migrations
+		if [ -n "$2" ]; then
+			runuser -u "$user" -- debusine-signing migrate --no-color --no-input -v 0 2> /dev/null || echo "Error applying migrations. Check the documentation"
+		fi
+	;;
+esac
+
+#DEBHELPER#
+
+exit 0
