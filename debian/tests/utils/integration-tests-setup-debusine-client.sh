@@ -18,7 +18,7 @@ cat << EOF > "$debusine_client_config_directory/config.ini"
 default-server = integration-test
 
 [server:integration-test]
-api-url = http://localhost/api
+api-url = https://$(hostname -f)/api
 token = $token_client
 EOF
 

@@ -50,8 +50,9 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
         # reachable if it's not ready yet
         self.assertTrue(
             DebusineServer.wait_for_server_ready(),
-            'debusine-server should be available (in '
-            f'{Configuration.BASE_URL}) before the integration tests are ran',
+            f"debusine-server should be available (in "
+            f"{Configuration.get_base_url()}) before the integration tests "
+            f"are run",
         )
 
     def test_blhc_input_source_artifact(self):

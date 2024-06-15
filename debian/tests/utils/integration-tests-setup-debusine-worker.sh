@@ -2,12 +2,14 @@
 
 set -e
 
-# Set up debusine-worker: copies the example config.ini and prints
-# the token (disabled at this moment) in the stdout
+# Set up debusine-worker: creates config.ini and writes the token (disabled
+# at the moment) to stdout
 
 debusine_worker_config_directory=/etc/debusine/worker
 
-cp /usr/share/doc/debusine-worker/examples/config.ini "$debusine_worker_config_directory"
+sed "s,api-url = .*,api-url = https://$(hostname -f)/api," \
+	/usr/share/doc/debusine-worker/examples/config.ini \
+	>"$debusine_worker_config_directory/config.ini"
 chown debusine-worker:debusine-worker "$debusine_worker_config_directory"
 
 systemctl restart debusine-worker

@@ -24,6 +24,7 @@ Restrictions: allow-stderr, needs-root
 Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc
 Depends:
  autopkgtest,
+ ca-certificates,
  debootstrap,
  debusine-client,
  debusine-server,
@@ -34,6 +35,7 @@ Depends:
  redis-server,
  sbuild,
  schroot,
+ ssl-cert,
  sudo,
  uidmap,
 Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-internet
@@ -41,6 +43,7 @@ Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-in
 Tests: integration-tests-task-simplesystemimagebuild
 Architecture: amd64
 Depends:
+ ca-certificates,
  debos,
  debusine-client,
  debusine-server,
@@ -53,17 +56,20 @@ Depends:
  postgresql,
  qemu-utils,
  redis-server,
+ ssl-cert,
  sudo,
  xz-utils,
 Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
 
 Tests: integration-tests-generic
 Depends:
+ ca-certificates,
  debusine-client,
  debusine-server,
  debusine-worker,
  nginx,
  postgresql,
  redis-server,
+ ssl-cert,
  sudo,
 Restrictions: allow-stderr, needs-root
