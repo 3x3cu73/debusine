@@ -41,15 +41,12 @@ More settings:
 """
 import os.path
 from os.path import dirname
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import django
 from django.core.exceptions import ImproperlyConfigured
 
-if TYPE_CHECKING:
-    from nacl.public import PrivateKey
-else:
-    PrivateKey = object
+from debusine.signing.utils import read_private_key
 
 if django.VERSION < (3, 2):
     raise ImproperlyConfigured("Debusine needs Django >= 3.2")
@@ -173,7 +170,10 @@ LOGGING = {
 # Encryption keys used by the signing service to encrypt private keys; the
 # first in the list is used for newly-encrypted private keys, while the
 # others may also be used for decryption
-DEBUSINE_SIGNING_PRIVATE_KEYS: list[PrivateKey] = []
+DEBUSINE_SIGNING_PRIVATE_KEYS = [
+    read_private_key(path)
+    for path in sorted(Path(__file__).parent.glob("*.key"))
+]
 
 # The lambda functions are evaluated at the end of the settings import
 # logic. They provide default values to settings which have not yet been

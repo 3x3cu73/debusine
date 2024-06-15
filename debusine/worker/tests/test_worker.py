@@ -16,6 +16,7 @@ import logging
 import signal
 import socket
 import threading
+from pathlib import Path
 from typing import Any, Literal
 from unittest import mock
 from unittest.mock import MagicMock
@@ -182,7 +183,26 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         # Worker() created a ConfigHandler default object and set it
         # to Worker._config
         self.assertIsNotNone(worker._config)
-        mocked_config_handler.assert_called()
+        mocked_config_handler.assert_called_once_with()
+
+    def test_worker_init_signing(self):
+        """Signing workers use different dirs and require an HTTPS api-url."""
+        mocked_config_handler = self.patch_config_handler()
+
+        worker = Worker(
+            log_file="/dev/null",
+            log_level=logging.WARNING,
+            worker_type=WorkerType.SIGNING,
+        )
+
+        self.assertIsNotNone(worker._config)
+        mocked_config_handler.assert_called_once_with(
+            directories=[
+                str(Path.home() / ".config/debusine/signing"),
+                "/etc/debusine/signing",
+            ],
+            require_https=True,
+        )
 
     def test_worker_init_use_config_handler(self):
         """worker.set_config_handler() sets the ConfigHandler."""

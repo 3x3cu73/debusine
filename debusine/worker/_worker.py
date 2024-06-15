@@ -48,6 +48,7 @@ import secrets
 import signal
 import socket
 from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
 from threading import Lock
 from typing import Any, Literal, assert_never
 
@@ -100,9 +101,17 @@ class Worker:
         self._original_log_level = log_level
         self._worker_type = worker_type
 
-        self._config: ConfigHandler
         if config is None:
-            self._config = ConfigHandler()
+            if worker_type == WorkerType.SIGNING:
+                self._config = ConfigHandler(
+                    directories=[
+                        str(Path.home() / ".config/debusine/signing"),
+                        "/etc/debusine/signing",
+                    ],
+                    require_https=True,
+                )
+            else:
+                self._config = ConfigHandler()
         else:
             self._config = config
 
