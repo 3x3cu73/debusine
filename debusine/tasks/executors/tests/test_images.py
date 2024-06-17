@@ -34,8 +34,8 @@ from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
-    """Unit tests for ImageCache class that don't work with images."""
+class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
+    """Common setup for unit tests of ImageCache class."""
 
     def setUp(self):
         """Mock the Debusine API for tests."""
@@ -45,6 +45,10 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.debusine_api.artifact_get.return_value = self.artifact
+
+
+class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
+    """Unit tests for ImageCache class that don't work with images."""
 
     def test_cache_artifact_path(self):
         """Test that cache_artifact_path builds the correct path."""
@@ -91,7 +95,7 @@ class ImageCacheMetadataTests(ExternalTaskHelperMixin[Noop], TestCase):
             self.image_cache.image_artifact(42)
 
 
-class ImageCacheTests(TestHelpersMixin, ImageCacheMetadataTests):
+class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
     """Unit tests for ImageCache class that work with images."""
 
     def setUp(self):
