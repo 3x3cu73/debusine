@@ -11,7 +11,7 @@
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Optional, TYPE_CHECKING, TypeAlias
+from typing import Any, Optional, Self, TYPE_CHECKING, TypeAlias
 
 from django.core.exceptions import FieldError, ValidationError
 from django.db import models
@@ -297,6 +297,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Return a QuerySet of tasks in aborted status."""
         return WorkRequest.objects.filter(status=WorkRequest.Statuses.ABORTED)
 
+    def aborted_or_failed(self) -> QuerySet["WorkRequest"]:
+        """Return a QuerySet of tasks that aborted or failed."""
+        return WorkRequest.objects.filter(
+            Q(status=WorkRequest.Statuses.ABORTED)
+            | Q(
+                status=WorkRequest.Statuses.COMPLETED,
+                result=WorkRequest.Results.FAILURE,
+            )
+        )
+
     def expired(self, at: datetime) -> QuerySet["WorkRequest"]:
         """
         Return queryset with work requests that have expired.
@@ -573,6 +583,13 @@ class WorkRequest(models.Model):
             return False
         return True
 
+    def is_aborted_failed(self) -> bool:
+        """Check if the work request was aborted or failed."""
+        return self.status == WorkRequest.Statuses.ABORTED or (
+            self.status == WorkRequest.Statuses.COMPLETED
+            and self.result == WorkRequest.Results.FAILURE
+        )
+
     def _check_retry(self) -> None:
         """
         Check if a work request can be retried.
@@ -581,29 +598,24 @@ class WorkRequest(models.Model):
                             retried
         """
         if self.task_type not in {
+            TaskTypes.WORKFLOW,
             TaskTypes.WORKER,
             TaskTypes.INTERNAL,
             TaskTypes.SIGNING,
         }:
             raise CannotRetry(
-                "Only worker, internal, or signing tasks can be retried"
+                "Only workflow, worker, internal, or signing tasks"
+                " can be retried"
             )
-
-        # TODO: implement retrying a workflow, which can involve more
-        # complex work like retrying each of its work requests that aborted
-        # or failed (see #416)
 
         if hasattr(self, "superseded"):
             raise CannotRetry("Cannot retry old superseded tasks")
 
-        if not (
-            self.status == WorkRequest.Statuses.ABORTED
-            or (
-                self.status == WorkRequest.Statuses.COMPLETED
-                and self.result == WorkRequest.Results.FAILURE
-            )
-        ):
+        if not self.is_aborted_failed():
             raise CannotRetry("Only aborted or failed tasks can be retried")
+
+        if self.task_type == TaskTypes.WORKFLOW:
+            return
 
         if not self.can_satisfy_dynamic_data():
             raise CannotRetry("Task dependencies cannot be satisfied")
@@ -616,10 +628,38 @@ class WorkRequest(models.Model):
             return False
         return True
 
-    def retry(self) -> "WorkRequest":
-        """Create a WorkRequest that supersedes this one."""
-        self._check_retry()
+    def _retry_workflow(self) -> Self:
+        """Retry logic for workflows."""
+        from debusine.server.scheduler import populate_workflow
 
+        # Set the workflow back to running, so that further actions execute in
+        # a running workflow
+        self.status = self.Statuses.PENDING
+        self.mark_running()
+
+        try:
+            # Give the workflow a chance to update its graph
+            populate_workflow(self)
+
+            # Retry failed child work requests
+            for child in (
+                WorkRequest.objects.aborted_or_failed()
+                .filter(parent=self)
+                .order_by("id")
+            ):
+                try:
+                    child.retry()
+                except CannotRetry as exc:
+                    raise CannotRetry(
+                        f"child work request {child.pk} cannot be retried"
+                    ) from exc
+        finally:
+            self.maybe_finish_workflow()
+
+        return self
+
+    def _retry_supersede(self) -> "WorkRequest":
+        """Retry logic superseding work requests."""
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             created_by=self.created_by,
@@ -648,18 +688,24 @@ class WorkRequest(models.Model):
             dep.add_dependency(work_request)
 
         # If the task was part of an aborted workflow, set it back to running
-        if (workflow := work_request.parent) and (
-            workflow.status == WorkRequest.Statuses.ABORTED
-            or (
-                workflow.status == WorkRequest.Statuses.COMPLETED
-                and workflow.result == WorkRequest.Results.FAILURE
-            )
-        ):
+        if (workflow := work_request.parent) and workflow.is_aborted_failed():
+            # We cannot use mark_running, as it would fail to run when the
+            # workflow is failed or aborted
             workflow.status = WorkRequest.Statuses.RUNNING
+            workflow.result = WorkRequest.Results.NONE
             workflow.completed_at = None
             workflow.save()
 
         return work_request
+
+    def retry(self) -> "WorkRequest":
+        """Create a WorkRequest that supersedes this one."""
+        self._check_retry()
+
+        if self.task_type == TaskTypes.WORKFLOW:
+            return self._retry_workflow()
+        else:
+            return self._retry_supersede()
 
     def clean(self):
         """

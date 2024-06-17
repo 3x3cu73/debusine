@@ -13,10 +13,12 @@ import io
 import logging
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
+from unittest import mock
 
 from asgiref.sync import sync_to_async
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.test import TestCase
 from django.utils import timezone
 
@@ -800,6 +802,20 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
 
         self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
 
+    def test_aborted_or_failed(self):
+        """WorkRequestManager.aborted() returns aborted WorkRequests."""
+        wr_aborted = self.create_work_request(
+            status=WorkRequest.Statuses.ABORTED
+        )
+        wr_failed = self.create_work_request(
+            result=WorkRequest.Results.FAILURE,
+        )
+        self.create_work_request(status=WorkRequest.Statuses.RUNNING)
+
+        self.assertQuerysetEqual(
+            WorkRequest.objects.aborted_or_failed(), [wr_aborted, wr_failed]
+        )
+
     def test_expired(self):
         """Test expired() method."""
         wr = self.create_work_request(task_name="noop")
@@ -1196,14 +1212,6 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         # Supersedes is set to None
         self.assertIsNone(wr1.supersedes)
 
-    def test_cant_retry_workflows(self) -> None:
-        """Workflows cannot be retried."""
-        with self.assertRaisesRegex(
-            CannotRetry,
-            r"^Only worker, internal, or signing tasks can be retried$",
-        ):
-            self.workflow.retry()
-
     def test_cant_retry_superseded(self) -> None:
         """Superseded work requests cannot be retried."""
         wr = self.workflow.create_child("noop")
@@ -1267,14 +1275,10 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         wr.result = WorkRequest.Results.SUCCESS
         wr.save()
 
-        msg = r"^Only worker, internal, or signing tasks can be retried$"
-        wr.task_type = TaskTypes.WORKFLOW
-        wr.status = WorkRequest.Statuses.ABORTED
-        wr.result = WorkRequest.Results.NONE
-        wr.save()
-        self.assertFalse(wr.can_retry())
-        with self.assertRaisesRegex(CannotRetry, msg):
-            wr.retry()
+        msg = (
+            r"^Only workflow, worker, internal, or signing tasks"
+            " can be retried$"
+        )
 
         wr.task_type = TaskTypes.SERVER
         wr.status = WorkRequest.Statuses.ABORTED
@@ -1343,10 +1347,11 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             self.assertTrue(wr.can_retry())
             wr.retry()
 
-    def test_retry(self) -> None:
-        """Test behaviour of retry."""
+    def test_retry_supersede(self) -> None:
+        """Test behaviour of retry, superseding work requests."""
         # An aborted workflow, with a failed task and one depending on it
         self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
 
@@ -1415,6 +1420,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
         self.workflow.refresh_from_db()
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
         self.assertIsNone(self.workflow.completed_at)
 
     def test_retry_in_running_workflow(self) -> None:
@@ -1460,6 +1466,184 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.workflow.refresh_from_db()
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
+
+    def test_retry_empty_workflow(self) -> None:
+        """Test behaviour of retrying for an empty workflow."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.save()
+
+        wr = self.workflow.retry()
+
+        # Retrying a workflow does not create a new work request
+        self.assertEqual(wr.pk, self.workflow.pk)
+
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(self.workflow.result, WorkRequest.Results.SUCCESS)
+
+    def test_retry_workflow(self) -> None:
+        """Test behaviour of retrying for an empty workflow."""
+        wr_completed = self.workflow.create_child("noop")
+        wr_aborted = self.workflow.create_child("noop")
+
+        # Simulate the previous workflow lifecycle
+        self.assertTrue(self.workflow.mark_running())
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.workflow.unblock_workflow_children()
+        wr_completed.refresh_from_db()
+        self.assertTrue(
+            wr_completed.mark_completed(WorkRequest.Results.SUCCESS)
+        )
+        wr_completed.completed_at = (
+            orig_completed := timezone.now() - timedelta(days=7)
+        )
+        wr_completed.save()
+        wr_aborted.refresh_from_db()
+        self.assertTrue(wr_aborted.mark_aborted())
+
+        # The workflow ended up as aborted
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.ABORTED)
+
+        # Retry it
+        wr = self.workflow.retry()
+        self.assertEqual(wr.pk, self.workflow.pk)
+
+        self.workflow.refresh_from_db()
+        wr_completed.refresh_from_db()
+        wr_aborted.refresh_from_db()
+
+        # The workflow is running
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
+        self.assertEqual(wr_completed.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr_completed.result, WorkRequest.Results.SUCCESS)
+        # Successful work requests did not get restarted
+        self.assertEqual(wr_completed.completed_at, orig_completed)
+        self.assertEqual(wr_aborted.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(wr_aborted.result, WorkRequest.Results.NONE)
+        wr_aborted_new = wr_aborted.superseded
+        self.assertEqual(wr_aborted_new.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr_aborted_new.result, WorkRequest.Results.NONE)
+
+        # Complete the one running task
+        wr_aborted_new.mark_completed(WorkRequest.Results.SUCCESS)
+        self.workflow.refresh_from_db()
+
+        # Workflow completed successfully
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(self.workflow.result, WorkRequest.Results.SUCCESS)
+
+    def test_retry_workflow_calls(self) -> None:
+        """Test behaviour of retrying for an empty workflow."""
+        wr_aborted = self.workflow.create_child("noop")
+
+        # Simulate the previous workflow lifecycle
+        self.assertTrue(self.workflow.mark_running())
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+        self.workflow.unblock_workflow_children()
+        wr_aborted.refresh_from_db()
+        self.assertTrue(wr_aborted.mark_aborted())
+
+        # The workflow ended up as aborted
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.ABORTED)
+
+        with (
+            mock.patch(
+                "debusine.server.scheduler.populate_workflow"
+            ) as populate_workflow,
+            mock.patch(
+                "debusine.db.models.work_requests.WorkRequest"
+                ".maybe_finish_workflow"
+            ) as maybe_finish_workflow,
+        ):
+            self.workflow.retry()
+
+        populate_workflow.assert_called_with(self.workflow)
+        maybe_finish_workflow.assert_called()
+
+    def test_retry_workflow_child_fails(self) -> None:
+        """Test retrying a workflow with a child that cannot retry."""
+        wr_aborted1 = self.workflow.create_child("noop")
+        wr_unretriable = self.workflow.create_child("noop")
+        wr_aborted2 = self.workflow.create_child("noop")
+
+        self.assertTrue(self.workflow.mark_running())
+        self.workflow.unblock_workflow_children()
+        wr_aborted1.refresh_from_db()
+        wr_unretriable.refresh_from_db()
+        wr_aborted2.refresh_from_db()
+        self.assertTrue(wr_aborted1.mark_aborted())
+        self.assertTrue(wr_unretriable.mark_aborted())
+        self.assertTrue(wr_aborted2.mark_aborted())
+
+        # The workflow ended up as aborted
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.ABORTED)
+
+        # Make wr_unretriable unretriable
+        orig_check_retry = WorkRequest._check_retry
+
+        def test_check_retry(self):
+            if self.pk == wr_unretriable.pk:
+                raise CannotRetry("expected failure")
+            else:
+                orig_check_retry(self)
+
+        try:
+            with transaction.atomic():
+                with (
+                    mock.patch(
+                        "debusine.db.models.WorkRequest._check_retry",
+                        side_effect=test_check_retry,
+                        autospec=True,
+                    ),
+                    self.assertRaises(CannotRetry) as exc,
+                ):
+                    self.workflow.retry()
+
+                self.assertEqual(
+                    exc.exception.args[0],
+                    f"child work request {wr_unretriable.pk} cannot be retried",
+                )
+                self.assertIsNotNone(exc.exception.__context__)
+                assert exc.exception.__context__ is not None
+                self.assertEqual(
+                    exc.exception.__context__.args[0], "expected failure"
+                )
+
+                self.workflow.refresh_from_db()
+                wr_aborted1.refresh_from_db()
+                wr_aborted1_new = wr_aborted1.superseded
+                wr_unretriable.refresh_from_db()
+                wr_aborted2.refresh_from_db()
+                self.assertFalse(hasattr(wr_aborted2, "superseded"))
+                self.assertEqual(
+                    self.workflow.status, WorkRequest.Statuses.RUNNING
+                )
+                self.assertEqual(
+                    wr_aborted1_new.status, WorkRequest.Statuses.PENDING
+                )
+                self.assertEqual(
+                    wr_unretriable.status, WorkRequest.Statuses.ABORTED
+                )
+                self.assertEqual(
+                    wr_aborted2.status, WorkRequest.Statuses.ABORTED
+                )
+                # Raise to roll back the transaction
+                raise exc.exception
+        except CannotRetry as exc1:
+            self.assertIs(exc1, exc.exception)
+
+        self.workflow.refresh_from_db()
+        wr_aborted1.refresh_from_db()
+        wr_unretriable.refresh_from_db()
+        wr_aborted2.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(wr_aborted1.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(wr_unretriable.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
 
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""
