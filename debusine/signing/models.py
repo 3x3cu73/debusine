@@ -185,7 +185,7 @@ def _x509_fingerprint(
 
 
 # TODO: The signing worker's systemd unit must use something along the lines
-# of "TemporaryDirectory=/tmp:noswap /var/tmp:noswap" so that private keys
+# of "TemporaryFileSystem=/tmp:noswap /var/tmp:noswap" so that private keys
 # don't end up on disk.  The "noswap" option was added in Linux 6.4, so we'd
 # either have to skip it and accept the possibility that private keys might
 # be swapped to disk under memory pressure, or use a backported kernel for

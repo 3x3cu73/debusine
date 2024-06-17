@@ -24,8 +24,9 @@ override_dh_auto_test:
 	# dh_auto_test -- --system=custom --test-args="make coverage"
 
 execute_after_dh_auto_install:
-	# Copy python3-debusine-server settings from the distributed ones into
-	# /etc/debusine/server . Create a link from selected.py to production.py
+	# Copy python3-debusine-{server,signing} settings from the
+	# distributed ones into /etc/debusine/{server,signing}. Create a
+	# link from selected.py to production.py.
 	set -e; \
 	CONFIG_SRC_DIR=`echo debian/tmp/usr/lib/python3*/dist-packages/debusine/project/settings`; \
 	CONFIG_DEST_PACKAGED_DIR=/etc/debusine/server; \
@@ -37,10 +38,22 @@ execute_after_dh_auto_install:
 	ln -s "$$CONFIG_DEST_PACKAGED_DIR" "$$CONFIG_SRC_DIR"; \
 	ln -s --relative "$$CONFIG_DEST_DIR/production.py" "$$CONFIG_DEST_DIR/selected.py"
 
+	set -e; \
+	CONFIG_SRC_DIR=`echo debian/tmp/usr/lib/python3*/dist-packages/debusine/signing/settings`; \
+	CONFIG_DEST_PACKAGED_DIR=/etc/debusine/signing; \
+	CONFIG_DEST_DIR=debian/tmp/$$CONFIG_DEST_PACKAGED_DIR; \
+	mkdir -p "$$CONFIG_DEST_DIR"; \
+	rm "$$CONFIG_SRC_DIR/selected.py"; \
+	mv "$$CONFIG_SRC_DIR/"* "$$CONFIG_DEST_DIR"; \
+	rmdir "$$CONFIG_SRC_DIR"; \
+	ln -s "$$CONFIG_DEST_PACKAGED_DIR" "$$CONFIG_SRC_DIR"; \
+	ln -s --relative "$$CONFIG_DEST_DIR/production.py" "$$CONFIG_DEST_DIR/selected.py"
+
 override_dh_python3:
 	dh_python3 --package=python3-debusine-server --requires=debusine.egg-info/requires.txt --depends-section=server
+	dh_python3 --package=python3-debusine-signing --requires=debusine.egg-info/requires.txt --depends-section=signing
 	dh_python3 --package=python3-debusine --requires=debusine.egg-info/requires.txt
-	dh_python3 --no-package=python3-debusine --no-package=python3-debusine-server
+	dh_python3 --no-package=python3-debusine --no-package=python3-debusine-server --no-package=python3-debusine-signing
 
 execute_after_dh_installsystemd:
 	dh_installsystemd --package=debusine-server \
