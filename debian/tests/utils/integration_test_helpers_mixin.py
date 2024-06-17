@@ -223,4 +223,6 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         )["workflow_id"]
 
         # The worker should get the new work request and start executing it
-        assert Client.wait_for_work_request_completed(workflow_id, "success")
+        assert Client.wait_for_work_request_completed(
+            workflow_id, "success", timeout=1800 * len(suites)
+        )
