@@ -6,6 +6,7 @@ Tasks for administrators
 
    set-up-debusine-server
    set-up-debusine-worker
+   set-up-debusine-signing
    set-up-incus
    add-new-worker
    add-new-user
