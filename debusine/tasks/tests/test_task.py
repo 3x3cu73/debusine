@@ -542,6 +542,11 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         self.task2 = TestBaseExternalTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
 
+    def tearDown(self):
+        """Delete temporary directory, if it exists."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
     def test_can_run_on_no_version(self):
         """Ensure can_run_on returns True if no version is specified."""
         self.assertIsNone(self.task.TASK_VERSION)
@@ -567,6 +572,239 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         metadata["system:architectures"] = ["arm64"]
         self.task2.data.host_architecture = "amd64"
         self.assertFalse(self.task2.can_run_on(metadata))
+
+    def test_temporary_directory(self):
+        """
+        _temporary_directory() return a directory.
+
+        The directory is deleted when the context finishes.
+        """
+        with self.task._temporary_directory() as temp_dir:
+            self.assertIsInstance(temp_dir, Path)
+            self.assertTrue(temp_dir.is_dir())
+            self.assertTrue(
+                temp_dir.name.startswith("debusine-fetch-exec-upload-")
+            )
+
+        # Ensure the temporary directory is deleted after the context is exited
+        self.assertFalse(temp_dir.exists())
+
+    def test_fetch_artifact(self):
+        """
+        fetch_artifact() looks up and downloads a single artifact.
+
+        Update: self._source_artifacts_ids
+        """
+        directory = self.create_temporary_directory()
+
+        artifact_id = 5
+        artifact_workspace = "test"
+
+        self.task.work_request_id = 1
+        self.task.debusine = mock.create_autospec(spec=Debusine)
+        artifact_response = ArtifactResponse(
+            workspace=artifact_workspace,
+            id=5,
+            category=ArtifactCategory.TEST,
+            created_at=datetime.datetime.now(),
+            data={},
+            download_tar_gz_url="https://example.com",
+            files_to_upload=[],
+        )
+        self.task.debusine.download_artifact.return_value = artifact_response
+
+        self.assertEqual(
+            self.task.fetch_artifact(artifact_id, directory), artifact_response
+        )
+
+        self.task.debusine.download_artifact.assert_called_once_with(
+            artifact_id, directory, tarball=False
+        )
+
+        self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
+
+    def test_fetch_artifact_without_configure_server_access(self):
+        """fetch_artifact() asserts that self.debusine is set."""
+        with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
+            self.task.fetch_artifact(1, self.create_temporary_directory())
+
+    def test_fetch_input_raise_not_implemented(self):
+        """Default implementation raises NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task.fetch_input(self.create_temporary_directory())
+
+    def test_check_directory_for_consistency(self):
+        """Default implementation returns an empty list."""
+        self.assertEqual(
+            self.task.check_directory_for_consistency_errors(
+                self.create_temporary_directory()
+            ),
+            [],
+        )
+
+    def test_upload_artifacts_raise_not_implemented(self):
+        """Default implementation raises NotImplementedError."""
+        with self.assertRaises(NotImplementedError):
+            self.task.upload_artifacts(
+                self.create_temporary_directory(), execution_success=True
+            )
+
+    def test_execute_configure_for_execution_logs(self):
+        """_execute(): if configure_for_execution() raises an exc: log it."""
+        msg = "There is some exception"
+
+        exc = Exception(msg)
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True
+        ), mock.patch.object(
+            self.task, "configure_for_execution", autospec=True, side_effect=exc
+        ):
+            self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name)
+            / "configure_for_execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
+
+    def test_execute_cmdline_logs(self):
+        """_execute(): if run() raises an exc: log it."""
+        msg = "There is some exception"
+
+        exc = Exception(msg)
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True
+        ), mock.patch.object(
+            self.task, "configure_for_execution", autospec=True
+        ), mock.patch.object(
+            self.task, "run", autospec=True, side_effect=exc
+        ):
+            self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name) / "execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
+
+    def test_execute_check_directory_for_consistency_errors_logs(self):
+        """_execute(): if check_directory_for_consistency_errors() fails."""
+        msg = "There is some exception"
+
+        exc = Exception(msg)
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True
+        ), mock.patch.object(
+            self.task, "configure_for_execution", autospec=True
+        ), mock.patch.object(
+            self.task, "run", autospec=True
+        ), mock.patch.object(
+            self.task,
+            "check_directory_for_consistency_errors",
+            autospec=True,
+            side_effect=exc,
+        ):
+            self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name)
+            / "post_execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
+
+    def test_execute_check_directory_for_consistency_errors_non_empty(self):
+        """_execute(): if the output directory has consistency errors."""
+        msg = "Consistency error"
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True
+        ), mock.patch.object(
+            self.task, "configure_for_execution", autospec=True
+        ), mock.patch.object(
+            self.task, "run", autospec=True
+        ), mock.patch.object(
+            self.task,
+            "check_directory_for_consistency_errors",
+            autospec=True,
+            return_value=[msg],
+        ):
+            self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name) / "consistency.log"
+        ).read_text()
+
+        self.assertRegex(log, r"^Consistency error$")
+
+    def test_execute_upload_artifacts_logs(self):
+        """_execute(): if upload_artifacts() raises an exception: log it."""
+        msg = "There is some exception"
+
+        exc = Exception(msg)
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True
+        ), mock.patch.object(
+            self.task, "configure_for_execution", autospec=True
+        ), mock.patch.object(
+            self.task, "run", autospec=True
+        ), mock.patch.object(
+            self.task, "upload_artifacts", autospec=True, side_effect=exc
+        ):
+            self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name)
+            / "post_execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
+
+    def test_execute_cleanup_logs(self):
+        """_execute(): if cleanup() raises an exception: log it."""
+        msg = "There is some exception"
+
+        exc = Exception(msg)
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True
+        ), mock.patch.object(
+            self.task, "configure_for_execution", autospec=True
+        ), mock.patch.object(
+            self.task, "run", autospec=True
+        ), mock.patch.object(
+            self.task, "upload_artifacts", autospec=True
+        ), mock.patch.object(
+            self.task, "cleanup", autospec=True, side_effect=exc
+        ):
+            self.assertFalse(self.task._execute())
+
+        log = (
+            Path(self.task._debug_log_files_directory.name)
+            / "post_execution.log"
+        ).read_text()
+
+        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
+
+        traceback_str = "".join(traceback.format_exception(exc))
+        self.assertIn(traceback_str, log)
 
     def setup_upload_work_request_debug_logs(
         self, source_artifacts_ids: list[int] | None = None
@@ -814,91 +1052,15 @@ class RunCommandTaskTests(
         """_cmdline_as_root return False."""
         self.assertFalse(self.task._cmdline_as_root())
 
-    def test_temporary_directory(self):
-        """
-        _temporary_directory() return a directory.
-
-        The directory is deleted when the context finishes.
-        """
-        with RunCommandTask._temporary_directory() as temp_dir:
-            self.assertIsInstance(temp_dir, Path)
-            self.assertTrue(temp_dir.is_dir())
-            self.assertTrue(
-                temp_dir.name.startswith("debusine-fetch-exec-upload-")
-            )
-
-        # Ensure the temporary directory is deleted after the context is exited
-        self.assertFalse(temp_dir.exists())
-
-    def test_fetch_artifact(self):
-        """
-        fetch_artifact() looks up and downloads a single artifact.
-
-        Update: self._source_artifacts_ids
-        """
-        directory = self.create_temporary_directory()
-
-        artifact_id = 5
-        artifact_workspace = "test"
-
-        self.task.work_request_id = 1
-        self.task.debusine = mock.create_autospec(spec=Debusine)
-        artifact_response = ArtifactResponse(
-            workspace=artifact_workspace,
-            id=5,
-            category=ArtifactCategory.TEST,
-            created_at=datetime.datetime.now(),
-            data={},
-            download_tar_gz_url="https://example.com",
-            files_to_upload=[],
-        )
-        self.task.debusine.download_artifact.return_value = artifact_response
-
-        self.assertEqual(
-            self.task.fetch_artifact(artifact_id, directory), artifact_response
-        )
-
-        self.task.debusine.download_artifact.assert_called_once_with(
-            artifact_id, directory, tarball=False
-        )
-
-        self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
-
-    def test_fetch_artifact_without_configure_server_access(self):
-        """fetch_artifact() asserts that self.debusine is set."""
-        with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
-            self.task.fetch_artifact(1, self.create_temporary_directory())
-
     def test_task_succeeded(self):
         """task_succeeded() in the Mixin return True by default."""
         directory = self.create_temporary_directory()
         self.assertTrue(self.task.task_succeeded(0, directory))
 
-    def test_check_directory_for_consistency(self):
-        """Default implementation return an empty list."""
-        self.assertEqual(
-            self.task.check_directory_for_consistency_errors(
-                self.create_temporary_directory()
-            ),
-            [],
-        )
-
-    def test_upload_artifacts_raise_not_implemented(self):
-        """Mixin raise NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
-            self.task.upload_artifacts(
-                self.create_temporary_directory(), execution_success=True
-            )
-
     def test_cmdline_raise_not_implemented(self):
         """Mixin raise NotImplementedError."""
         with self.assertRaises(NotImplementedError):
             self.task._cmdline()
-
-    def test_fetch_input_raise_not_implemented(self):
-        """Mixin raise NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
-            self.task.fetch_input(self.create_temporary_directory())
 
     def test_run_cmd_run_as_root_raise_value_error(self):
         """run_cmd() raise ValueError: run_as_root requires executor."""
@@ -916,30 +1078,6 @@ class RunCommandTaskTests(
                 cmd_log=cmd_log,
                 out_file=out_file,
             )
-
-    def test_execute_configure_for_execution_logs(self):
-        """_execute(): if configure_for_execution() raise an exc: log it."""
-        msg = "There is some exception"
-
-        exc = Exception(msg)
-
-        self.patch_task("fetch_input")
-        configure_for_execution_mocked = self.patch_task(
-            "configure_for_execution"
-        )
-        configure_for_execution_mocked.side_effect = exc
-
-        self.assertFalse(self.task._execute())
-
-        log = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
-        ).read_text()
-
-        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
-
-        traceback_str = "".join(traceback.format_exception(exc))
-        self.assertIn(traceback_str, log)
 
     def test_execute_cmdline_logs(self):
         """_execute(): if _cmdline() raise an exc: log it."""
@@ -962,76 +1100,12 @@ class RunCommandTaskTests(
         traceback_str = "".join(traceback.format_exception(exc))
         self.assertIn(traceback_str, log)
 
-    def test_execute_check_directory_for_consistency_errors_logs(self):
-        """_execute(): if check_directory_for_consistency_errors() fails."""
-        msg = "There is some exception"
-
-        exc = Exception(msg)
-
-        self.patch_task("fetch_input")
-        self.patch_task("configure_for_execution")
-        self.patch_task("_cmdline")
-        self.patch_task("run_cmd")
-        self.patch_task(
-            "check_directory_for_consistency_errors"
-        ).side_effect = exc
-
-        self.assertFalse(self.task._execute())
-
-        log = (
-            Path(self.task._debug_log_files_directory.name)
-            / "post_execution.log"
-        ).read_text()
-
-        self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
-
-        traceback_str = "".join(traceback.format_exception(exc))
-        self.assertIn(traceback_str, log)
-
     def patch_task(self, method: str) -> MagicMock:
         """Patch self.task.{method}, return its mock."""
         patcher = mock.patch.object(self.task, method, autospec=True)
         mocked = patcher.start()
         self.addCleanup(patcher.stop)
         return mocked
-
-    def test_execute_call_directory_push(self):
-        """_execute(): self.executor is not None: call directory_push()."""
-        self.task.executor_instance = MagicMock(spec=InstanceInterface)
-
-        fetch_input_mocked = self.patch_task("fetch_input")
-        fetch_input_mocked.return_value = True
-        self.patch_task("configure_for_execution")
-
-        with mock.patch.object(
-            self.task, "_cmdline", autospec=True, return_value=["ls"]
-        ):
-            with mock.patch.object(
-                self.task, "upload_artifacts", autospec=True
-            ):
-                self.task._execute()
-
-        download_directory = fetch_input_mocked.call_args[0][0]
-        self.task.executor_instance.directory_push(
-            download_directory, download_directory
-        )
-
-    def test_run_cmd_shuts_down_remaining_executors(self):
-        """_execute() self.executor is not None: shut down executor."""
-        self.task.executor_instance = MagicMock(spec=InstanceInterface)
-        self.task.executor_instance.run.return_value.returncode = 0
-        self.task.executor_instance.is_started.return_value = True
-
-        fetch_input_mocked = self.patch_task("fetch_input")
-        fetch_input_mocked.return_value = True
-        self.patch_task("configure_for_execution")
-
-        with mock.patch.object(
-            self.task, "_cmdline", autospec=True, return_value=["ls"]
-        ), mock.patch.object(self.task, "upload_artifacts", autospec=True):
-            self.task._execute()
-
-        self.task.executor_instance.stop.assert_called_once()
 
     def run_signal_logger(
         self, task: RunCommandTaskForTesting, options
@@ -1629,3 +1703,45 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
         self.assertIs(self.task.executor_instance, executor_instance_mock)
         executor_instance_mock.start.assert_called_with()
+
+    def test_execute_call_directory_push(self):
+        """_execute(): self.executor is not None: call directory_push()."""
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True, return_value=True
+        ) as fetch_input_mocked, mock.patch.object(
+            self.task, "configure_for_execution", autospec=True
+        ), mock.patch.object(
+            self.task, "run", autospec=True, return_value=True
+        ), mock.patch.object(
+            self.task, "upload_artifacts", autospec=True
+        ):
+            self.task._execute()
+
+        download_directory = fetch_input_mocked.call_args[0][0]
+        self.task.executor_instance.directory_push.assert_called_once_with(
+            download_directory,
+            Path("/tmp"),
+            user=self.task.executor_instance.non_root_user,
+            group=self.task.executor_instance.non_root_user,
+        )
+
+    def test_execute_shuts_down_remaining_executors(self):
+        """_execute() self.executor is not None: shut down executor."""
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.is_started.return_value = True
+
+        with mock.patch.object(
+            self.task, "fetch_input", autospec=True, return_value=True
+        ), mock.patch.object(
+            self.task, "configure_for_execution"
+        ), mock.patch.object(
+            self.task, "run", autospec=True, return_value=True
+        ), mock.patch.object(
+            self.task, "upload_artifacts", autospec=True
+        ):
+            self.task._execute()
+
+        self.task.executor_instance.stop.assert_called_once()

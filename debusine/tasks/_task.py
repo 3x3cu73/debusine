@@ -29,7 +29,7 @@ import subprocess
 import tempfile
 import traceback
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import (
@@ -112,6 +112,7 @@ TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
+# TODO: This should be an ABC.
 class BaseTask(Generic[TD, DTD]):
     """
     Base class for tasks.
@@ -539,8 +540,26 @@ class BaseTask(Generic[TD, DTD]):
         raise NotImplementedError()
 
 
+# TODO: This should be an ABC.
 class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD]):
-    """A :class:`BaseTask` that runs on an external worker."""
+    r"""
+    A :class:`BaseTask` that runs on an external worker.
+
+    Concrete subclasses must implement:
+
+    * ``fetch_input(self, destination) -> bool``. Download the needed
+      artifacts into destination. Suggestion: can use
+      ``fetch_artifact(artifact, dir)`` to download them.
+    * ``configure_for_execution(self, download_directory: Path) -> bool``
+    * ``run(execute_directory: Path) -> bool``: Do the main work of the
+      task.
+    * ``check_directory_for_consistency_errors(self, build_directory: Path)
+      -> list[str]`` (defaults return an empty list: no-errors)
+    * ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
+      The member variable self._source_artifacts_ids is set by
+      ``fetch_input()`` and can be used to create the relations between
+      uploaded artifacts and downloaded artifacts.
+    """
 
     TASK_TYPE = TaskTypes.WORKER
 
@@ -560,6 +579,156 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD]):
     def configure_server_access(self, debusine: Debusine):
         """Set the object to access the server."""
         self.debusine = debusine
+
+    @staticmethod
+    @contextmanager
+    def _temporary_directory() -> Generator[Path, None, None]:
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-fetch-exec-upload-"
+        ) as directory:
+            yield Path(directory)
+
+    def _log_exception(self, exc: Exception, stage: str) -> None:
+        """Log an unexpected exception into the task log for stage."""
+        exc_type = type(exc).__name__
+        exc_traceback = traceback.format_exc()
+
+        log_message = [
+            f"Exception type: {exc_type}",
+            f"Message: {exc}",
+            "",
+            exc_traceback,
+        ]
+
+        self.append_to_log_file(f"{stage}.log", log_message)
+
+    def fetch_artifact(
+        self, artifact_id: int, destination: Path
+    ) -> ArtifactResponse:
+        """
+        Download artifact_id to destination.
+
+        Add artifact_id to self._source_artifacts_ids.
+        """
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
+        artifact_response = self.debusine.download_artifact(
+            artifact_id, destination, tarball=False
+        )
+        self._source_artifacts_ids.append(artifact_id)
+        return artifact_response
+
+    def fetch_input(self, destination: Path) -> bool:
+        """
+        Download artifacts needed by the task, update self.source_artifacts_ids.
+
+        Task might use self.data.input to download the relevant artifacts.
+
+        The method self.fetch_artifact(artifact, destination) might be used
+        to download the relevant artifacts and update
+        self.source_artifacts_ids.
+        """
+        raise NotImplementedError()
+
+    def configure_for_execution(self, download_directory: Path) -> bool:
+        """
+        Configure task: set variables needed for the self._cmdline().
+
+        Called after the files are downloaded via `fetch_input()`.
+        """
+        raise NotImplementedError()
+
+    def prepare_to_run(
+        self, download_directory: Path, execute_directory: Path
+    ) -> None:
+        """Prepare the execution environment to do the main work of the task."""
+        # Do nothing by default.
+
+    def run(self, execute_directory: Path) -> bool:
+        """Do the main work of the task."""
+        raise NotImplementedError()
+
+    def check_directory_for_consistency_errors(
+        self, build_directory: Path  # noqa: U100
+    ) -> list[str]:
+        """Return list of errors after doing the main work of the task."""
+        return []
+
+    def upload_artifacts(
+        self, execute_directory: Path, *, execution_success: bool
+    ):
+        """Upload the artifacts for the task."""
+        raise NotImplementedError()
+
+    def cleanup(self) -> None:
+        """Clean up after running the task."""
+        # Do nothing by default.
+
+    def _execute(self) -> bool:
+        """
+        Fetch the required input, execute the command and upload artifacts.
+
+        Flow is:
+
+        - Call ``self.fetch_input():`` download the artifacts
+        - Call ``self.configure_for_execution()``: to set any member variables
+          that might be used in ``self._cmdline()``
+        - Call ``self.prepare_to_run()`` to prepare the execution
+          environment to do the main work of the task
+        - Call ``self.run()`` to do the main work of the task
+        - Call ``self.check_directory_for_consistency_errors()``. If any
+          errors are returned save them into consistency.log.
+        - Call ``self.upload_artifacts(exec_dir, execution_success=succeeded)``.
+        - Return ``execution_succeeded`` (the Worker will set the result as
+          "Success" or "Failure")
+        """
+        with (
+            self._temporary_directory() as execute_directory,
+            self._temporary_directory() as download_directory,
+        ):
+            if not self.fetch_input(download_directory):
+                return False
+
+            try:
+                if not self.configure_for_execution(download_directory):
+                    return False
+            except Exception as exc:
+                self._log_exception(exc, stage="configure_for_execution")
+                return False
+
+            try:
+                try:
+                    self.prepare_to_run(download_directory, execute_directory)
+
+                    execution_succeeded = self.run(execute_directory)
+                except Exception as exc:
+                    self._log_exception(exc, stage="execution")
+                    return False
+
+                try:
+                    if errors := self.check_directory_for_consistency_errors(
+                        execute_directory
+                    ):
+                        self.append_to_log_file(
+                            "consistency.log", sorted(errors)
+                        )
+                        return False
+
+                    self.upload_artifacts(
+                        execute_directory, execution_success=execution_succeeded
+                    )
+                except Exception as exc:
+                    self._log_exception(exc, stage="post_execution")
+                    return False
+            finally:
+                try:
+                    self.cleanup()
+                except Exception as exc:
+                    self._log_exception(exc, stage="post_execution")
+                    return False
+
+            return execution_succeeded
 
     def _upload_work_request_debug_logs(self):
         """
@@ -599,8 +768,16 @@ TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
 DTDE = TypeVar("DTDE", bound=BaseDynamicTaskDataWithExecutor)
 
 
+# TODO: This should be an ABC.
 class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
-    """Base for tasks with executor capabilities."""
+    r"""
+    Base for tasks with executor capabilities.
+
+    Concrete subclasses must implement ``fetch_input()``,
+    ``configure_for_execution()``, ``run()``,
+    ``check_directory_for_consistency_errors()``, and
+    ``upload_artifacts()``, as documented by :class:`BaseExternalTask`.
+    """
 
     DEFAULT_BACKEND = BackendType.UNSHARE
 
@@ -683,136 +860,9 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
             backend = self.DEFAULT_BACKEND
         return backend
 
-
-class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
-    r"""
-    A :class:`BaseTask` that can execute commands and upload artifacts.
-
-    Concrete subclasses must implement:
-
-    * ``configure_for_execution(self, download_directory: Path) -> bool``
-    * ``_cmdline(self) -> list[str]``
-    * ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
-      The member variable self._source_artifacts_ids is set by
-      ``fetch_input()`` and can be used to create the relations between
-      uploaded artifacts and downloaded artifacts.
-    * ``fetch_input(self, destination) -> bool``. Download the needed
-      artifacts into destination. Suggestion: can use
-      ``fetch_artifact(artifact, dir)`` to download them.
-
-    * ``check_directory_for_consistency_errors(self, build_directory: Path)
-      -> list[str]`` (defaults return an empty list: no-errors)
-    * ``task_succeeded(self, returncode: Optional[int], execute_directory: Path)
-      -> bool`` (defaults to True)
-
-    Use ``self.append_to_log_file()`` / ``self.open_debug_log_file()`` to
-    provide information for the user (it will be available to the user as an
-    artifact).
-
-    Command execution uses process groups to make sure that the command and
-    possible spawned commands are finished, and cancels the execution of the
-    command if ``BaseTask.aborted()`` is True.
-
-    See the main entry point ``_execute()`` for details of the
-    RunCommandTask flow.
-    """
-
-    # If CAPTURE_OUTPUT_FILENAME is not None: self._execute() create a file
-    # in the cwd of the command to save the stdout. The file is available
-    # in the self.upload_artifacts().
-    CAPTURE_OUTPUT_FILENAME: str | None = None
-
-    CMD_LOG_SEPARATOR = "--------------------"
-    CMD_LOG_FILENAME = "cmd-output.log"
-
-    def _execute(self) -> bool:
-        """
-        Fetch the required input, execute the command and upload artifacts.
-
-        Flow is:
-
-        - Call ``self.fetch_input():`` download the artifacts
-        - Call ``self.configure_for_execution()``: to set any member variables
-          that might be used in ``self._cmdline()``
-        - Run the command, capturing the stdout (see CAPTURE_OUTPUT_FILENAME)
-          in the newly created execute_directory
-        - Call ``check_directory_for_consistency_errors()``. If any errors are
-          returned save them into consistency.log.
-        - Call ``self.task_succeeded()``.
-        - Call ``self.upload_artifacts(exec_dir, execution_success=succeeded)``.
-        - Return ``execution_succeeded`` (the Worker will set the result as
-          "Success" or "Failure")
-
-        .. note::
-
-          If the member variable CAPTURE_OUTPUT_FILENAME is set:
-          create a file with its name with the stdout of the command. Otherwise,
-          the stdout of the command is saved in self.CMD_LOG_FILENAME).
-        """
-        with (
-            self._temporary_directory() as execute_directory,
-            self._temporary_directory() as download_directory,
-        ):
-            if not self.fetch_input(download_directory):
-                return False
-
-            try:
-                if not self.configure_for_execution(download_directory):
-                    return False
-            except Exception as exc:
-                self._log_exception(exc, stage="configure_for_execution")
-                return False
-
-            try:
-                self._push_directories_to_executor(
-                    download_directory, execute_directory
-                )
-
-                cmd = self._cmdline()
-                self.logger.info("Executing: %s", " ".join(cmd))
-
-                returncode = self.run_cmd(
-                    cmd,
-                    execute_directory,
-                    run_as_root=self._cmdline_as_root(),
-                    capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
-                )
-
-                self.logger.info("%s exited with code %s", cmd[0], returncode)
-            except Exception as exc:
-                self._log_exception(exc, stage="execution")
-                return False
-
-            try:
-                if errors := self.check_directory_for_consistency_errors(
-                    execute_directory
-                ):
-                    self.append_to_log_file("consistency.log", sorted(errors))
-                    return False
-
-                execution_succeeded = self.task_succeeded(
-                    returncode, execute_directory
-                )
-
-                self.upload_artifacts(
-                    execute_directory, execution_success=execution_succeeded
-                )
-
-                # Some tasks use the executor in upload_artifacts
-                if (
-                    self.executor_instance
-                    and self.executor_instance.is_started()
-                ):
-                    self.executor_instance.stop()
-            except Exception as exc:
-                self._log_exception(exc, stage="post_execution")
-                return False
-
-            return execution_succeeded
-
-    def _push_directories_to_executor(
+    def prepare_to_run(
         self, download_directory: Path, execute_directory: Path
-    ):
+    ) -> None:
         """Copy the download and execution directories into the executor."""
         if self.executor_instance:
             self.executor_instance.create_user()
@@ -828,6 +878,78 @@ class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
                 user=non_root_user,
                 group=non_root_user,
             )
+
+    def cleanup(self) -> None:
+        """
+        Clean up after running the task.
+
+        Some tasks use the executor in upload_artifacts, so we clean up the
+        executor here rather than in run().
+        """
+        if self.executor_instance and self.executor_instance.is_started():
+            self.executor_instance.stop()
+
+
+# TODO: This should be an ABC.
+class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
+    r"""
+    A :class:`BaseTask` that can execute commands and upload artifacts.
+
+    Concrete subclasses must implement:
+
+    * ``_cmdline(self) -> list[str]``
+    * ``task_succeeded(self, returncode: Optional[int], execute_directory: Path)
+      -> bool`` (defaults to True)
+
+    They must also implement ``configure_for_execution()``,
+    ``fetch_input()``, ``check_directory_for_consistency_errors()``, and
+    ``upload_artifacts()``, as documented by :class:`BaseTaskWithExecutor`.
+    (They do not need to implement ``run()``, but may do so if they need to
+    run multiple commands rather than just one.)
+
+    Use ``self.append_to_log_file()`` / ``self.open_debug_log_file()`` to
+    provide information for the user (it will be available to the user as an
+    artifact).
+
+    Command execution uses process groups to make sure that the command and
+    possible spawned commands are finished, and cancels the execution of the
+    command if ``BaseTask.aborted()`` is True.
+
+    See the main entry point ``BaseTask._execute()`` for details of the
+    flow.
+    """
+
+    # If CAPTURE_OUTPUT_FILENAME is not None: self.run_via_executor()
+    # creates a file in the cwd of the command to save the stdout. The file
+    # is available in self.upload_artifacts().
+    CAPTURE_OUTPUT_FILENAME: str | None = None
+
+    CMD_LOG_SEPARATOR = "--------------------"
+    CMD_LOG_FILENAME = "cmd-output.log"
+
+    def run(self, execute_directory) -> bool:
+        """
+        Run a single command via the executor.
+
+        .. note::
+
+          If the member variable CAPTURE_OUTPUT_FILENAME is set:
+          create a file with its name with the stdout of the command. Otherwise,
+          the stdout of the command is saved in self.CMD_LOG_FILENAME).
+        """
+        cmd = self._cmdline()
+        self.logger.info("Executing: %s", " ".join(cmd))
+
+        returncode = self.run_cmd(
+            cmd,
+            execute_directory,
+            run_as_root=self._cmdline_as_root(),
+            capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
+        )
+
+        self.logger.info("%s exited with code %s", cmd[0], returncode)
+
+        return self.task_succeeded(returncode, execute_directory)
 
     def task_succeeded(
         self,  # noqa: U100
@@ -845,20 +967,6 @@ class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
         """
         return returncode == 0
 
-    def configure_for_execution(self, download_directory: Path) -> bool:
-        """
-        Configure task: set variables needed for the self._cmdline().
-
-        Called after the files are downloaded via `fetch_input()`.
-        """
-        raise NotImplementedError()
-
-    def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: U100
-    ) -> list[str]:
-        """Return list of errors after executing the command."""
-        return []
-
     def _cmdline(self) -> list[str]:
         """Return the command to execute, as a list of program arguments."""
         raise NotImplementedError()
@@ -867,49 +975,6 @@ class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
     def _cmdline_as_root() -> bool:
         """Run _cmdline() as root."""
         return False
-
-    def fetch_input(self, destination: Path) -> bool:
-        """
-        Download artifacts needed by the task, update self.source_artifacts_ids.
-
-        Task might use self.data.input to download the relevant artifacts.
-
-        The method self.fetch_artifact(artifact, destination) might be used
-        to download the relevant artifacts and update
-        self.source_artifacts_ids.
-        """
-        raise NotImplementedError()
-
-    def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
-    ):
-        """Upload the artifacts for the task."""
-        raise NotImplementedError()
-
-    def fetch_artifact(
-        self, artifact_id: int, destination: Path
-    ) -> ArtifactResponse:
-        """
-        Download artifact_id to destination.
-
-        Add artifact_id to self._source_artifacts_ids.
-        """
-        if not self.debusine:
-            raise AssertionError("self.debusine not set")
-
-        artifact_response = self.debusine.download_artifact(
-            artifact_id, destination, tarball=False
-        )
-        self._source_artifacts_ids.append(artifact_id)
-        return artifact_response
-
-    @staticmethod
-    @contextmanager
-    def _temporary_directory() -> Iterator[Path]:
-        with tempfile.TemporaryDirectory(
-            prefix="debusine-fetch-exec-upload-"
-        ) as directory:
-            yield Path(directory)
 
     @staticmethod
     def _write_utf8(file: BinaryIO, text: str) -> None:
@@ -1134,17 +1199,3 @@ class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
             os.killpg(process_group, signal)
         except ProcessLookupError:
             pass
-
-    def _log_exception(self, exc: Exception, stage: str):
-        """Log an unexpected exception into the task log for stage."""
-        exc_type = type(exc).__name__
-        exc_traceback = traceback.format_exc()
-
-        log_message = [
-            f"Exception type: {exc_type}",
-            f"Message: {exc}",
-            "",
-            exc_traceback,
-        ]
-
-        self.append_to_log_file(f"{stage}.log", log_message)
