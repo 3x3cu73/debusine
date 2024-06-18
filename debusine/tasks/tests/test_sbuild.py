@@ -1836,7 +1836,8 @@ class SbuildTaskTests(
                             "Package": "package",
                             "Version": "1.0",
                             "Architecture": "amd64",
-                            "Maintainer": "Example Person <person@example.org>",
+                            "Maintainer": "Example Maintainer"
+                            " <example@example.org>",
                             "Description": "Example description",
                             "Source": (
                                 f"{dsc_data['Source']} ({dsc_data['Version']})"
