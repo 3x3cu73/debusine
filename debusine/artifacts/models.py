@@ -313,4 +313,6 @@ class SigningResult(ArtifactData):
 class DebusineSigningOutput(ArtifactData):
     """Output of a Sign task."""
 
+    purpose: KeyPurpose
+    fingerprint: str
     results: list[SigningResult]

@@ -433,11 +433,13 @@ class SignIntegrationTests(
                         category=SigningOutputArtifact._category,
                         files={"image.sig": uploaded_paths[0]},
                         data=DebusineSigningOutput(
+                            purpose=KeyPurpose.UEFI,
+                            fingerprint=key.fingerprint,
                             results=[
                                 SigningResult(
                                     file="image", output_file="image.sig"
                                 )
-                            ]
+                            ],
                         ),
                     ),
                     workspace="System",

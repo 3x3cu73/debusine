@@ -808,12 +808,16 @@ class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
     @classmethod
     def create(
         cls,
+        purpose: data_models.KeyPurpose,
+        fingerprint: str,
         results: Iterable[data_models.SigningResult],
         files: Iterable[Path],
         base_dir: Path,
     ) -> Self:
         """Return a new SigningOutputArtifact."""
-        data = data_models.DebusineSigningOutput(results=list(results))
+        data = data_models.DebusineSigningOutput(
+            purpose=purpose, fingerprint=fingerprint, results=list(results)
+        )
         artifact = cls(category=cls._category, data=data)
         for file in files:
             artifact.add_local_file(file, artifact_base_dir=base_dir)

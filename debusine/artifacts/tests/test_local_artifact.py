@@ -1384,9 +1384,20 @@ class SigningOutputArtifactTests(TestHelpersMixin, TestCase):
         )
 
         artifact = SigningOutputArtifact.create(
-            [result], [output_file], base_dir
+            data_models.KeyPurpose.UEFI,
+            "0" * 64,
+            [result],
+            [output_file],
+            base_dir,
         )
 
         artifact.validate_model()
-        self.assertEqual(artifact.data, {"results": [result]})
+        self.assertEqual(
+            artifact.data,
+            {
+                "purpose": data_models.KeyPurpose.UEFI,
+                "fingerprint": "0" * 64,
+                "results": [result],
+            },
+        )
         self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})

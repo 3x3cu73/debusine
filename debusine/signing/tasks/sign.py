@@ -16,7 +16,7 @@ from typing import Any
 from django.conf import settings
 
 from debusine.artifacts import SigningOutputArtifact
-from debusine.artifacts.models import SigningResult
+from debusine.artifacts.models import KeyPurpose, SigningResult
 from debusine.client.models import FilesResponseType
 from debusine.signing.models import Key
 from debusine.signing.tasks import BaseSigningTask
@@ -142,8 +142,11 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         assert self.dynamic_data is not None
         assert self.work_request_id is not None
         assert self.debusine is not None
+        assert self._key is not None
 
         signing_output_artifact = SigningOutputArtifact.create(
+            KeyPurpose(self._key.purpose),
+            self._key.fingerprint,
             self._results,
             [
                 execute_directory / "output" / result.output_file
