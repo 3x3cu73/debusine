@@ -9,6 +9,7 @@
 
 """Base support for tasks that run on server-side Celery workers."""
 
+from abc import ABCMeta
 from pathlib import Path
 from typing import TypeVar
 
@@ -26,7 +27,7 @@ from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 TD = TypeVar("TD", bound=BaseTaskData)
 
 
-class BaseServerTask(BaseTask[TD, BaseDynamicTaskData]):
+class BaseServerTask(BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):
     """Base class for tasks that run on server-side Celery workers."""
 
     TASK_TYPE = TaskTypes.SERVER

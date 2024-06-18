@@ -406,6 +406,10 @@ class WorkRequestManagerTestsTestWorkflow(Workflow[TestWorkflowData]):
     # This needs a unique name to avoid conflicting with other tests, because
     # it gets registered as a Workflow subclass
 
+    def populate(self) -> None:
+        """Unused abstract method from Workflow."""
+        raise NotImplementedError()
+
 
 class WorkRequestManagerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestManager."""
@@ -2556,6 +2560,10 @@ class WorkflowTemplateTests(TestCase):
                     """data-controlled validation."""
                     if msg := data.get("error"):
                         raise ValueError(msg)
+
+                def populate(self) -> None:
+                    """Unused abstract method from Workflow."""
+                    raise NotImplementedError()
 
             wt = WorkflowTemplate.objects.create(
                 name="test",

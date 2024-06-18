@@ -21,36 +21,40 @@ from django.test import TransactionTestCase, override_settings
 from nacl.public import PrivateKey, SealedBox
 
 from debusine.artifacts import SigningKeyArtifact, WorkRequestDebugLogs
-from debusine.artifacts.models import EmptyArtifactData
+from debusine.artifacts.models import EmptyArtifactData, KeyPurpose
+from debusine.client.debusine import Debusine
 from debusine.signing.models import Key
 from debusine.signing.tasks.generate_key import GenerateKey
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
 
-class GenerateKeyTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[GenerateKey], TransactionTestCase
-):
+class GenerateKeyTests(TestHelpersMixin, TransactionTestCase):
     """Test the :py:class:`GenerateKey` task."""
 
-    def test_uefi(self):
+    def mock_debusine(self, task: GenerateKey) -> mock.MagicMock:
+        """Create a Debusine mock and configure a task for it."""
+        debusine_mock = mock.create_autospec(spec=Debusine)
+        task.configure_server_access(debusine_mock)
+        return debusine_mock
+
+    def test_uefi(self) -> None:
         """Integration test: generate and store a real UEFI key."""
         service_private_key = PrivateKey.generate()
-        self.task = GenerateKey(
+        task = GenerateKey(
             task_data={"purpose": "uefi", "description": "A UEFI key"},
             dynamic_task_data={},
         )
-        debusine_mock = self.mock_debusine()
-        self.task.work_request_id = 1
-        self.task.workspace_name = "System"
+        debusine_mock = self.mock_debusine(task)
+        task.work_request_id = 1
+        task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
-        self.task._debug_log_files_directory = debug_log_files_directory
+        task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(self.task.execute())
+            self.assertTrue(task.execute())
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct subject.
@@ -75,7 +79,7 @@ class GenerateKeyTests(
             [
                 mock.call(
                     SigningKeyArtifact.create(
-                        "uefi", key.fingerprint, key.public_key
+                        KeyPurpose.UEFI, key.fingerprint, key.public_key
                     ),
                     workspace="System",
                     work_request=1,
@@ -95,4 +99,45 @@ class GenerateKeyTests(
                     work_request=1,
                 ),
             ]
+        )
+
+    def test_uefi_generate_failure(self) -> None:
+        """If key generation fails, the task does not upload a signing key."""
+        task = GenerateKey(
+            task_data={"purpose": "uefi", "description": "A UEFI key"},
+            dynamic_task_data={},
+        )
+        debusine_mock = self.mock_debusine(task)
+        task.work_request_id = 1
+        task.workspace_name = "System"
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+
+        with mock.patch.object(
+            Key.objects,
+            "generate",
+            side_effect=Exception("Key generation failed"),
+        ):
+            self.assertFalse(task.execute())
+
+        # No key was generated.
+        self.assertQuerysetEqual(Key.objects.all(), [])
+
+        # Only a debug logs artifact was uploaded, not a signing key artifact.
+        debusine_mock.upload_artifact.assert_called_once_with(
+            WorkRequestDebugLogs(
+                category=WorkRequestDebugLogs._category,
+                data=EmptyArtifactData(),
+                files={
+                    "cmd-output.log": (
+                        Path(debug_log_files_directory.name) / "cmd-output.log"
+                    ),
+                    "execution.log": (
+                        Path(debug_log_files_directory.name) / "execution.log"
+                    ),
+                },
+            ),
+            workspace="System",
+            work_request=1,
         )

@@ -20,7 +20,7 @@ of the class must be unique among all child classes.
 A child class must, at the very least, override the :py:meth:`BaseTask.execute`
 method.
 """
-import abc
+import inspect
 import logging
 import os
 import shlex
@@ -28,6 +28,7 @@ import signal
 import subprocess
 import tempfile
 import traceback
+from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -112,8 +113,7 @@ TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-# TODO: This should be an ABC.
-class BaseTask(Generic[TD, DTD]):
+class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
     """
     Base class for tasks.
 
@@ -171,14 +171,8 @@ class BaseTask(Generic[TD, DTD]):
             extract_generic_type_arguments(cls, BaseTask)
         )
 
-        if abc.ABC in cls.__bases__:
-            # Ideally we would check cls.__abstractmethods__: classes
-            # with abstract methods should not be listed as tasks.
-            # But, at the point that __init_subclass__ is called the
-            # methods decorated as @abc.abstractmethod are not yet
-            # added in cls.__abstractmethods__. For now: if the class
-            # is a direct descendent of abc.ABC it is not added here
-            # because is probably an ontology and not a task.
+        if inspect.isabstract(cls):
+            # Don't list abstract base classes as tasks.
             return
 
         registry = cls._sub_tasks[cls.TASK_TYPE]
@@ -449,6 +443,7 @@ class BaseTask(Generic[TD, DTD]):
 
         return result
 
+    @abstractmethod
     def _execute(self) -> bool:
         """
         Execute the requested task.
@@ -466,7 +461,6 @@ class BaseTask(Generic[TD, DTD]):
         :raises TaskConfigError: if the parameters of the work request are
             incompatible with the worker.
         """
-        raise NotImplementedError()
 
     def abort(self):
         """Task does not need to be executed. Once aborted cannot be changed."""
@@ -527,6 +521,7 @@ class BaseTask(Generic[TD, DTD]):
         """Return list of sub-task names not of type TaskTypes.SERVER."""
         return sorted(BaseTask._sub_tasks[TaskTypes.WORKER].keys())
 
+    @abstractmethod
     def _upload_work_request_debug_logs(self):
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
@@ -537,28 +532,33 @@ class BaseTask(Generic[TD, DTD]):
         For each self._source_artifacts_ids: create a relation from
         WorkRequestDebugLogs to source_artifact_id.
         """
-        raise NotImplementedError()
 
 
-# TODO: This should be an ABC.
-class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD]):
+class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
     r"""
     A :class:`BaseTask` that runs on an external worker.
 
     Concrete subclasses must implement:
 
+    * ``run(execute_directory: Path) -> bool``: Do the main work of the
+      task.
+
+    Most concrete subclasses should also implement:
+
     * ``fetch_input(self, destination) -> bool``. Download the needed
       artifacts into destination. Suggestion: can use
       ``fetch_artifact(artifact, dir)`` to download them.
+      (default: return True)
     * ``configure_for_execution(self, download_directory: Path) -> bool``
-    * ``run(execute_directory: Path) -> bool``: Do the main work of the
-      task.
+      (default: return True)
     * ``check_directory_for_consistency_errors(self, build_directory: Path)
-      -> list[str]`` (defaults return an empty list: no-errors)
+      -> list[str]``
+      (default: return an empty list, indicating no errors)
     * ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
       The member variable self._source_artifacts_ids is set by
       ``fetch_input()`` and can be used to create the relations between
       uploaded artifacts and downloaded artifacts.
+      (default: return True)
     """
 
     TASK_TYPE = TaskTypes.WORKER
@@ -619,7 +619,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD]):
         self._source_artifacts_ids.append(artifact_id)
         return artifact_response
 
-    def fetch_input(self, destination: Path) -> bool:
+    def fetch_input(self, destination: Path) -> bool:  # noqa: U100
         """
         Download artifacts needed by the task, update self.source_artifacts_ids.
 
@@ -629,25 +629,27 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD]):
         to download the relevant artifacts and update
         self.source_artifacts_ids.
         """
-        raise NotImplementedError()
+        return True
 
-    def configure_for_execution(self, download_directory: Path) -> bool:
+    def configure_for_execution(
+        self, download_directory: Path  # noqa: U100
+    ) -> bool:
         """
         Configure task: set variables needed for the self._cmdline().
 
         Called after the files are downloaded via `fetch_input()`.
         """
-        raise NotImplementedError()
+        return True
 
     def prepare_to_run(
-        self, download_directory: Path, execute_directory: Path
+        self, download_directory: Path, execute_directory: Path  # noqa: U100
     ) -> None:
         """Prepare the execution environment to do the main work of the task."""
         # Do nothing by default.
 
-    def run(self, execute_directory: Path) -> bool:
+    @abstractmethod
+    def run(self, execute_directory: Path) -> bool:  # noqa: U100
         """Do the main work of the task."""
-        raise NotImplementedError()
 
     def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100
@@ -656,10 +658,10 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD]):
         return []
 
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
+        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ):
         """Upload the artifacts for the task."""
-        raise NotImplementedError()
+        return True
 
     def cleanup(self) -> None:
         """Clean up after running the task."""
@@ -890,8 +892,9 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
             self.executor_instance.stop()
 
 
-# TODO: This should be an ABC.
-class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
+class RunCommandTask(
+    BaseExternalTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta
+):
     r"""
     A :class:`BaseTask` that can execute commands and upload artifacts.
 
@@ -967,9 +970,9 @@ class RunCommandTask(BaseExternalTask[TD, DTD], Generic[TD, DTD]):
         """
         return returncode == 0
 
+    @abstractmethod
     def _cmdline(self) -> list[str]:
         """Return the command to execute, as a list of program arguments."""
-        raise NotImplementedError()
 
     @staticmethod
     def _cmdline_as_root() -> bool:

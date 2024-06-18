@@ -9,7 +9,7 @@
 
 """Unit tests for the SbuildValidatorMixin class."""
 
-
+from pathlib import Path
 from unittest import TestCase
 
 from debusine.tasks import BaseExternalTask
@@ -23,6 +23,10 @@ class TaskWithSbuildValidatorMixin(
     SbuildValidatorMixin, BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
 ):
     """Minimum class to test SbuildValidatorMixin."""
+
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
 
 
 class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):

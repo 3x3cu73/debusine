@@ -24,11 +24,19 @@ from debusine.test import TestHelpersMixin
 class TestBaseServerTask(BaseServerTask[BaseTaskData]):
     """Sample class to test BaseServerTask class."""
 
+    def _execute(self) -> bool:
+        """Unused abstract method from BaseTask."""
+        raise NotImplementedError()
+
 
 class TestBaseServerTask2(BaseServerTask[TestBaseTask2Data]):
     """Test BaseServerTask class with jsonschema validation."""
 
     TASK_VERSION = 1
+
+    def _execute(self) -> bool:
+        """Unused abstract method from BaseTask."""
+        raise NotImplementedError()
 
 
 class BaseServerTaskTests(TestHelpersMixin, TestCase):
