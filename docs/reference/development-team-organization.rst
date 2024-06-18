@@ -143,7 +143,6 @@ or as backup when the main person is not available.
 
   * Carles Pina
   * Colin Watson
-  * Emilio Pozuelo Monfort
   * Enrico Zini
   * Jochen Sprickerhof
   * Stefano Rivera
