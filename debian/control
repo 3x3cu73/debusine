@@ -48,7 +48,7 @@ Build-Depends:
  python3-tenacity,
  python3-yaml,
  redis-server,
- sbsigntool,
+ sbsigntool [amd64 arm64 armhf i386 riscv64],
 Standards-Version: 4.6.2
 Homepage: https://salsa.debian.org/freexian-team/debusine
 Vcs-Browser: https://salsa.debian.org/freexian-team/debusine
@@ -170,9 +170,10 @@ Architecture: all
 Depends:
  openssl,
  python3-debusine-signing (= ${source:Version}),
- sbsigntool,
  ${misc:Depends},
  ${python3:Depends},
+Recommends:
+ sbsigntool,
 Description: Signing service for debusine
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.

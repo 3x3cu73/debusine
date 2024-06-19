@@ -38,10 +38,13 @@ worker.
 
 The ``task_data`` for this task may contain the following keys:
 
+* ``purpose`` (required): the purpose of the key to sign with: ``uefi`` or
+  ``kmod`` (needed separately from ``key`` so that the scheduler can check
+  whether the worker has the necessary tools available)
 * ``unsigned`` (:ref:`lookup-single`, required): the
   ``debusine:signing-input`` artifact whose contents should be signed
 * ``key`` (:ref:`lookup-single`, required): the ``debusine:signing-key``
-  artifact to sign with
+  artifact to sign with; must match ``purpose``
 
 The output will be provided as a :ref:`debusine:signing-output
 <artifact-signing-output>` artifact.

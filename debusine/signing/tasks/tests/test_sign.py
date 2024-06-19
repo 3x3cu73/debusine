@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
-from unittest import mock
+from unittest import mock, skipUnless
 
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
@@ -49,9 +49,10 @@ from debusine.client.models import (
 from debusine.signing.models import Key
 from debusine.signing.tasks.models import KeyPurpose, SignDynamicData
 from debusine.signing.tasks.sign import Sign
+from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestHelpersMixin
-from debusine.utils import calculate_hash
+from debusine.utils import calculate_hash, is_command_available
 
 
 # Bare minimum that sbsigntool will recognize as a valid PE/COFF image.
@@ -146,6 +147,69 @@ class SignTestMixin:
 class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
     """Unit tests for the :py:class:`Sign` task."""
 
+    def test_analyze_worker(self) -> None:
+        """Test the analyze_worker() method."""
+        self.mock_is_command_available({"sbsign": True})
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        metadata = task.analyze_worker()
+        self.assertEqual(metadata["signing:sign:available:uefi"], True)
+
+    def test_analyze_worker_sbsign_not_available(self) -> None:
+        """analyze_worker() handles sbsign not being available."""
+        self.mock_is_command_available({"sbsign": False})
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        metadata = task.analyze_worker()
+        self.assertEqual(metadata["signing:sign:available:uefi"], False)
+
+    def test_can_run_on_uefi(self) -> None:
+        """can_run_on returns True for UEFI if sbsign is available."""
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        self.assertTrue(
+            task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.SIGNING,
+                    "signing:sign:available:uefi": True,
+                    "signing:sign:version": task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_mismatched_task_version(self) -> None:
+        """can_run_on returns False for mismatched task versions."""
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        self.assertFalse(
+            task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.SIGNING,
+                    "signing:sign:available:uefi": True,
+                    "signing:sign:version": task.TASK_VERSION + 1,
+                }
+            )
+        )
+
+    def test_can_run_on_uefi_missing_tool(self) -> None:
+        """can_run_on returns False for UEFI if sbsign is not available."""
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        self.assertFalse(
+            task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.SIGNING,
+                    "signing:sign:available:uefi": False,
+                    "signing:sign:version": task.TASK_VERSION,
+                }
+            )
+        )
+
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         key_lookup = "bookworm@debian:suite-signing-keys/key:uefi"
@@ -158,7 +222,13 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             }
         )
 
-        task = Sign(task_data={"unsigned": 2, "key": key_lookup})
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": 2,
+                "key": key_lookup,
+            }
+        )
         self.assertEqual(
             task.compute_dynamic_data(task_db),
             SignDynamicData(unsigned_id=2, key_id=1),
@@ -177,7 +247,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             return self.make_artifact_response(signing_input, artifact_id)
 
         task = Sign(
-            task_data={"unsigned": 2, "key": 1},
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1},
             dynamic_task_data={"unsigned_id": 2, "key_id": 1},
         )
         debusine_mock = self.mock_debusine(task)
@@ -228,7 +298,11 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             return responses[artifact_id]
 
         task = Sign(
-            task_data={"unsigned": signing_input_id, "key": signing_key_id},
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
             dynamic_task_data={
                 "unsigned_id": signing_input_id,
                 "key_id": signing_key_id,
@@ -269,7 +343,11 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             return responses[artifact_id]
 
         task = Sign(
-            task_data={"unsigned": signing_input_id, "key": signing_key_id},
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
             dynamic_task_data={
                 "unsigned_id": signing_input_id,
                 "key_id": signing_key_id,
@@ -300,7 +378,9 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
         (image := download_directory / "image").touch()
-        task = Sign(task_data={"unsigned": 2, "key": 1})
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
         task.work_request_id = 1
         task._files = self.make_files_response({"image": image})
         task._key = key
@@ -324,7 +404,9 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
         (image := download_directory / "image").touch()
-        task = Sign(task_data={"unsigned": 2, "key": 1})
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
         task.work_request_id = 1
         task._files = self.make_files_response({"image": image})
         task._key = key
@@ -350,6 +432,7 @@ class SignIntegrationTests(
 ):
     """Integration tests for the :py:class:`Sign` task."""
 
+    @skipUnless(is_command_available("sbsign"), "requires sbsign")
     def test_uefi(self) -> None:
         """Integration test: sign using a real UEFI key."""
         service_private_key = PrivateKey.generate()
@@ -404,7 +487,11 @@ class SignIntegrationTests(
             return RemoteArtifact(id=signing_output_id, workspace="System")
 
         task = Sign(
-            task_data={"unsigned": signing_input_id, "key": signing_key_id},
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
             dynamic_task_data={
                 "unsigned_id": signing_input_id,
                 "key_id": signing_key_id,

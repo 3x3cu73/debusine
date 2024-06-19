@@ -29,20 +29,6 @@ Actions:
 EOF
 }
 
-verify_minimum_package_version() {
-    package_name="$1"
-    minimum_version="$2"
-
-    installed_version=$(dpkg-query -W -f'${Version}' "$package_name")
-
-    if dpkg --compare-versions "$installed_version" lt "$minimum_version"; then
-        echo "ERROR: you need $package_name >= $minimum_version" >&2
-        exit 1
-    else
-        echo "INFO: you have $package_name $installed_version >= $minimum_version"
-    fi
-}
-
 sanity_checks() {
     if [ -e debusine/project/settings/local.py ]; then
         echo "ERROR: You already have a configuration file (debusine/project/settings/local.py)" >&2
@@ -57,17 +43,10 @@ sanity_checks() {
 
 install_packages() {
     echo ">>> Ensuring we have the required packages"
-    packages="$(sed -Ene 's/.*# deb: (\S*).*/\1/p' setup.cfg)"
+    packages="$(sed -Ene 's/.*# deb: (.*)/\1,/p' setup.cfg)"
 
     # shellcheck disable=SC2086
-    $SUDO apt-get $APT_OPTIONS install $packages
-
-    for package in $packages; do
-        minver=$(sed -Ene "s/.*# deb: $package >= //p" setup.cfg | uniq)
-        if [ -n "$minver" ]; then
-            verify_minimum_package_version "$package" "$minver"
-        fi
-    done
+    $SUDO apt-get $APT_OPTIONS satisfy "$packages"
 }
 
 setup_settings() {
