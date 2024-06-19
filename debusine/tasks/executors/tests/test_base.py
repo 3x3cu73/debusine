@@ -11,7 +11,6 @@
 from pathlib import Path, PurePath
 from subprocess import CalledProcessError, CompletedProcess, PIPE
 from typing import Any, AnyStr, Literal
-from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
 from debusine.tasks.executors.base import (
@@ -21,7 +20,7 @@ from debusine.tasks.executors.base import (
     _backends,
     analyze_worker_all_executors,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
 class TestInstance(InstanceInterface):
@@ -68,7 +67,7 @@ class TestInstance(InstanceInterface):
         raise NotImplementedError()
 
 
-class ExecutorTests(TestHelpersMixin, TestCase):
+class ExecutorTests(TestCase):
     """Unit tests for the Executor basic interface."""
 
     def test_backends_populated(self):
@@ -91,7 +90,7 @@ class ExecutorTests(TestHelpersMixin, TestCase):
         self.assertTrue(executors_metadata["executor:unshare:available"])
 
 
-class InstanceTests(TestCase, TestHelpersMixin):
+class InstanceTests(TestCase):
     """Unit tests for the Instance basic interface."""
 
     def setUp(self):

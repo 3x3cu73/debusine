@@ -16,10 +16,9 @@ from unittest import mock
 from django.core.management import CommandError
 from django.db import connections
 from django.db.utils import DatabaseError
-from django.test import TestCase, TransactionTestCase
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase, TransactionTestCase
 
 
 class TestSignalHandlersMixin:
@@ -37,7 +36,7 @@ class TestSignalHandlersMixin:
 
 
 class DebusineBaseCommandRunFromArgv(
-    TestHelpersMixin, TestSignalHandlersMixin, TransactionTestCase
+    TestSignalHandlersMixin, TransactionTestCase
 ):
     """
     Tests for the DebusineBaseCommand that use run_from_argv method.
@@ -138,9 +137,7 @@ class DebusineBaseCommandRunFromArgv(
         )
 
 
-class DebusineBaseCommandTests(
-    TestHelpersMixin, TestSignalHandlersMixin, TestCase
-):
+class DebusineBaseCommandTests(TestSignalHandlersMixin, TestCase):
     """Tests for the DebusineBaseCommand."""
 
     def test_operational_error_is_caught(self):

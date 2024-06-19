@@ -31,7 +31,6 @@ from debusine.db.models import (
 )
 from debusine.db.models.collections import _CollectionRetainsArtifacts
 from debusine.tasks.models import TaskTypes, WorkerType
-from debusine.test import TestHelpersMixin
 
 
 def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:
@@ -53,7 +52,7 @@ def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:
         connection.check_constraints()
 
 
-class MigrationTests(TestHelpersMixin, TestCase):
+class MigrationTests(TestCase):
     """Test migrations."""
 
     @staticmethod

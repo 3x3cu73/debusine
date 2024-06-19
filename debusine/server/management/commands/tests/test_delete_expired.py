@@ -19,7 +19,6 @@ from unittest import mock
 
 from django.db import OperationalError, connection, transaction
 from django.db.models.manager import Manager
-from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -51,11 +50,11 @@ from debusine.server.management.commands.delete_expired import (
     DeleteOperation,
 )
 from debusine.server.management.commands.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.utils import tomorrow
 
 
-class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
+class DeleteExpiredCommandTests(TestCase):
     """Tests for delete_expired command."""
 
     def setUp(self):
@@ -211,7 +210,7 @@ class DeleteExpiredCommandTests(TestHelpersMixin, TestCase):
         )
 
 
-class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
+class DeleteExpiredArtifactsTests(TestCase):
     """Tests for the DeleteExpiredArtifacts class."""
 
     def setUp(self):
@@ -638,9 +637,7 @@ class DeleteExpiredArtifactsTests(TestHelpersMixin, TestCase):
         self.assertTrue(File.objects.filter(id=fileobj.id).exists())
 
 
-class DeleteExpiredArtifactsTransactionTests(
-    TestHelpersMixin, TransactionTestCase
-):
+class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
     """Tests for DeleteExpiredArtifacts that require transactions."""
 
     def setUp(self):
@@ -904,7 +901,7 @@ class MockWorkRequest:
         self.internal_collection = internal_collection
 
 
-class DeleteExpiredWorkRequestsTests(TestHelpersMixin, TestCase):
+class DeleteExpiredWorkRequestsTests(TestCase):
     """Tests for the DeleteExpiredWorkRequests class."""
 
     def setUp(self):

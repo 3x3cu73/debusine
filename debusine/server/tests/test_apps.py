@@ -11,14 +11,12 @@
 import importlib
 from unittest.mock import patch
 
-from django.test import TestCase
-
 from debusine.db.models import Worker
 from debusine.server.apps import ServerConfig
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class ServerConfigTests(TestHelpersMixin, TestCase):
+class ServerConfigTests(TestCase):
     """Tests for ServerConfig class."""
 
     def setUp(self):
