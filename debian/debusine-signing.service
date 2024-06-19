@@ -9,7 +9,6 @@ WantedBy=multi-user.target
 [Service]
 User=debusine-signing
 Group=debusine-signing
-SupplementaryGroups=kvm
 WorkingDirectory=~
 PrivateMounts=true
 # TODO: Once we can assume Linux >= 6.4, this should become "/tmp:noswap
