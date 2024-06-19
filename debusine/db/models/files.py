@@ -25,13 +25,14 @@ from django.db.models import (
 from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
+    MemoryFileBackendConfiguration,
 )
 from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.server.file_backend.local import LocalFileBackend
+    from debusine.server.file_backend.interface import FileBackendInterface
 else:
     TypedModelMeta = object
 
@@ -117,6 +118,7 @@ class _FileStoreBackendChoices(models.TextChoices):
 
     LOCAL = "Local", "Local"
     EXTERNAL_DEBIAN_SUITE = "ExternalDebianSuite", "ExternalDebianSuite"
+    MEMORY = "Memory", "Memory"
 
 
 DEFAULT_FILE_STORE_NAME = "Default"
@@ -144,6 +146,7 @@ class FileStore(models.Model):
         BackendChoices.EXTERNAL_DEBIAN_SUITE: (
             ExternalDebianSuiteBackendConfiguration
         ),
+        BackendChoices.MEMORY: MemoryFileBackendConfiguration,
     }
 
     name = models.CharField(max_length=255, unique=True)
@@ -178,16 +181,29 @@ class FileStore(models.Model):
                 {"configuration": f"invalid file store configuration: {e}"}
             )
 
-    def get_backend_object(self) -> "LocalFileBackend":  # noqa: F821
+    def get_backend_object(self) -> "FileBackendInterface[Any]":
         """Instantiate the correct FileBackend and return it."""
-        if self.backend == _FileStoreBackendChoices.LOCAL:
-            from debusine.server.file_backend.local import LocalFileBackend
+        match self.backend:
+            case _FileStoreBackendChoices.LOCAL:
+                from debusine.server.file_backend.local import LocalFileBackend
 
-            return LocalFileBackend(self)
+                return LocalFileBackend(self)
+            case _FileStoreBackendChoices.MEMORY:
+                from debusine.server.file_backend.memory import (
+                    MemoryFileBackend,
+                )
 
-        raise NotImplementedError(
-            f"Cannot create FileStore for backend type: {self.backend}"
-        )
+                return MemoryFileBackend(self)
+            case _FileStoreBackendChoices.EXTERNAL_DEBIAN_SUITE:
+                from debusine.server.file_backend.external import (
+                    ExternalDebianSuiteFileBackend,
+                )
+
+                return ExternalDebianSuiteFileBackend(self)
+            case _ as unreachable:
+                raise NotImplementedError(
+                    f"backend {unreachable!r} not supported"
+                )
 
 
 class FileInStore(models.Model):

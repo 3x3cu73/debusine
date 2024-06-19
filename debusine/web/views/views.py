@@ -235,9 +235,7 @@ class DownloadPathView(
             # The client can download the file from the backend
             return redirect(url)
 
-        with open(
-            file_backend.get_local_path(file_in_artifact.file), "rb"
-        ) as file:
+        with file_backend.get_stream(file_in_artifact.file) as file:
             file_size = file_in_artifact.file.size
             status_code: int
             if content_range is None:

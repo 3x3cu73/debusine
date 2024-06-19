@@ -37,3 +37,9 @@ class ExternalDebianSuiteBackendConfiguration(FileBackendConfiguration):
     archive_root_url: str
     suite: str
     components: list[str]
+
+
+class MemoryFileBackendConfiguration(FileBackendConfiguration):
+    """Configuration for `MemoryFileBackend`."""
+
+    name: str
