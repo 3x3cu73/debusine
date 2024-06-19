@@ -15,6 +15,7 @@ from typing import Any
 
 from django.conf import settings
 
+from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
 from debusine.artifacts.models import KeyPurpose, SigningResult
 from debusine.client.models import FilesResponseType
@@ -40,6 +41,30 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         self._files: FilesResponseType | None = None
         self._key: Key | None = None
         self._results: list[SigningResult] = []
+
+    @classmethod
+    def analyze_worker(cls):
+        """Report metadata for this task on this worker."""
+        metadata = super().analyze_worker()
+
+        metadata[cls.prefix_with_task_name("available:uefi")] = (
+            utils.is_command_available("sbsign")
+        )
+
+        return metadata
+
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
+        """Check if the specified worker can run the task."""
+        if not super().can_run_on(worker_metadata):
+            return False
+
+        available_key = self.prefix_with_task_name(
+            f"available:{self.data.purpose}"
+        )
+        if not worker_metadata.get(available_key, False):
+            return False
+
+        return True
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
