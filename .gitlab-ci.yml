@@ -126,11 +126,11 @@ unit-tests-pip:
   <<: *unit-tests-shared
   script:
     - *prepare-test
-    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make
+    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool
     - python3 -m venv venv
     - . venv/bin/activate
     - sed -i 's/psycopg2/&-binary/' setup.cfg
-    - pip install -e .[server,tests] coverage
+    - pip install -e .[server,signing,tests] coverage
     - *unit-tests-shared-prepare
     - su - debusine-test -c ". venv/bin/activate; make coverage VERBOSE=1"
     - *unit-tests-shared-cleanup

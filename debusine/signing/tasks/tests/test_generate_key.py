@@ -35,7 +35,7 @@ class GenerateKeyTests(
 
     def test_uefi(self):
         """Integration test: generate and store a real UEFI key."""
-        signing_private_key = PrivateKey.generate()
+        service_private_key = PrivateKey.generate()
         self.task = GenerateKey(
             task_data={"purpose": "uefi", "description": "A UEFI key"},
             dynamic_task_data={},
@@ -48,7 +48,7 @@ class GenerateKeyTests(
         self.task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
-            DEBUSINE_SIGNING_PRIVATE_KEYS=[signing_private_key]
+            DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
             self.assertTrue(self.task.execute())
 
@@ -64,9 +64,9 @@ class GenerateKeyTests(
         self.assertEqual(key.private_key["storage"], "nacl")
         self.assertEqual(
             base64.b64decode(key.private_key["data"]["public_key"].encode()),
-            bytes(signing_private_key.public_key),
+            bytes(service_private_key.public_key),
         )
-        SealedBox(signing_private_key).decrypt(
+        SealedBox(service_private_key).decrypt(
             base64.b64decode(key.private_key["data"]["encrypted"].encode())
         )
 

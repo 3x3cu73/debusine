@@ -33,6 +33,8 @@ class ArtifactCategory(enum.StrEnum):
     BLHC = "debian:blhc"
     SYSTEM_IMAGE = "debian:system-image"
     SIGNING_KEY = "debusine:signing-key"
+    SIGNING_INPUT = "debusine:signing-input"
+    SIGNING_OUTPUT = "debusine:signing-output"
 
     # Only implemented in tests.
     TEST = "debusine:test"
@@ -278,3 +280,39 @@ class DebusineSigningKey(ArtifactData):
     purpose: KeyPurpose
     fingerprint: str
     public_key: str  # base64-encoded bytes
+
+
+class DebusineSigningInput(ArtifactData):
+    """Input to a Sign task."""
+
+    trusted_certs: list[str] | None = None
+
+
+class SigningResult(ArtifactData):
+    """Result of signing a single file."""
+
+    file: str
+    output_file: str | None = None
+    error_message: str | None = None
+
+    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
+    # first argument to be `cls`; however calling it anything other than `self`
+    # makes flake8 complain about an unused argument
+    @pydantic.root_validator(allow_reuse=True)
+    def check_exactly_one_result(cls, values):  # noqa: U100
+        """Ensure exactly one of output_file and error_message is present."""
+        if (values.get("output_file") is None) == (
+            values.get("error_message") is None
+        ):
+            raise ValueError(
+                "Exactly one of output_file and error_message must be set"
+            )
+        return values
+
+
+class DebusineSigningOutput(ArtifactData):
+    """Output of a Sign task."""
+
+    purpose: KeyPurpose
+    fingerprint: str
+    results: list[SigningResult]

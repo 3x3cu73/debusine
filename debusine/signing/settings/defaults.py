@@ -175,6 +175,11 @@ DEBUSINE_SIGNING_PRIVATE_KEYS = [
     for path in sorted(Path(__file__).parent.glob("*.key"))
 ]
 
+# Allow signing objects that declare a trust chain to these certificate
+# fingerprints.  See
+# https://wiki.debian.org/SecureBoot/Discussion#Describing_the_trust_chain.
+DEBUSINE_SIGNING_TRUSTED_CERTS: list[str] = []
+
 # The lambda functions are evaluated at the end of the settings import
 # logic. They provide default values to settings which have not yet been
 # set (neither above nor in local.py).

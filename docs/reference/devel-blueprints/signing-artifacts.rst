@@ -65,6 +65,9 @@ This artifact contains the output of a :ref:`Sign task <task-sign>`.
 
 * Data:
 
+  * ``purpose``: the purpose of the key used to sign these files: ``uefi``
+    or ``kmod``
+  * ``fingerprint``: the fingerprint of the key used to sign these files
   * ``results``: a list of dictionaries describing signed files, as follows
     (exactly one of ``output_file`` and ``error_message`` must be present):
 
