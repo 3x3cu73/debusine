@@ -12,9 +12,10 @@
 import contextlib
 import logging
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import Generic, IO, TypeVar
 
 import requests
 
@@ -92,7 +93,7 @@ class FileBackendInterface(Generic[FBC], ABC):
         raise NotImplementedError()
 
     @contextlib.contextmanager
-    def get_stream(self, fileobj: File):
+    def get_stream(self, fileobj: File) -> Iterator[IO[bytes]]:
         """
         Return a file-like object that can be read.
 

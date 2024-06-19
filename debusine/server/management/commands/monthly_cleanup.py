@@ -191,14 +191,14 @@ class Command(DebusineBaseCommand):
 
     @staticmethod
     def _file_paths_from_files_in_file_stores_db() -> set[Path]:
-        files_in_db = set()
+        files_in_db: set[Path] = set()
 
         for store in FileStore.objects.all():
             store_backend = store.get_backend_object()
             for file_in_store in FileInStore.objects.filter(store=store):
-                files_in_db.add(
-                    store_backend.get_local_path(file_in_store.file)
-                )
+                path = store_backend.get_local_path(file_in_store.file)
+                assert path is not None
+                files_in_db.add(path)
 
         return files_in_db
 

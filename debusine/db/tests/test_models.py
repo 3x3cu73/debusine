@@ -43,6 +43,9 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
+from debusine.server.file_backend.external import ExternalDebianSuiteFileBackend
+from debusine.server.file_backend.local import LocalFileBackend
+from debusine.server.file_backend.memory import MemoryFileBackend
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import data_generator
@@ -379,6 +382,34 @@ class FileStoreTests(TestHelpersMixin, TestCase):
 
         # Assert that self.file_store through model return the expected file
         self.assertEqual(self.file_store.files.first(), file)
+
+    def test_get_backend_object(self) -> None:
+        """get_backend_object instantiates the right backend."""
+        fs_local = FileStore(
+            name="local",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration={"base_directory": "/tmp"},
+        )
+        fs_memory = FileStore(
+            name="memory",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "test"},
+        )
+        fs_external = FileStore(
+            name="external",
+            backend=FileStore.BackendChoices.EXTERNAL_DEBIAN_SUITE,
+            configuration={
+                "archive_root_url": "https://deb.debian.org/debian",
+                "suite": "bookworm",
+                "components": ["main"],
+            },
+        )
+
+        self.assertIsInstance(fs_local.get_backend_object(), LocalFileBackend)
+        self.assertIsInstance(fs_memory.get_backend_object(), MemoryFileBackend)
+        self.assertIsInstance(
+            fs_external.get_backend_object(), ExternalDebianSuiteFileBackend
+        )
 
     def test_default(self):
         """default() returns FileStore with name=="Default"."""
