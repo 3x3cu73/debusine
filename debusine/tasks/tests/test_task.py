@@ -61,6 +61,10 @@ class TestBaseTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
 
     __test__ = False
 
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
+
 
 class TestBaseTaskWithExecutor(
     BaseTaskWithExecutor[
@@ -70,6 +74,10 @@ class TestBaseTaskWithExecutor(
     """Sample class to test BaseTaskWithExecutor class."""
 
     __test__ = False
+
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
 
 
 class TestBaseTask2Data(BaseTaskData):
@@ -88,6 +96,10 @@ class TestBaseTask2(BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]):
     __test__ = False
 
     TASK_VERSION = 1
+
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
 
 
 class TestBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
@@ -109,6 +121,10 @@ class TestBaseTaskWithExecutorAndArchitecture(
     __test__ = False
 
     TASK_VERSION = 1
+
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
 
 
 class BaseTaskTests(TestHelpersMixin, TestCase):
@@ -153,12 +169,24 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             class TestServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
                 TASK_TYPE = TaskTypes.SERVER
 
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
+
+                def _upload_work_request_debug_logs(self):
+                    raise NotImplementedError()
+
             self.assertEqual(
                 TestServer.prefix_with_task_name("foo"), "server:testserver:foo"
             )
 
             class TestInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
                 TASK_TYPE = TaskTypes.INTERNAL
+
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
+
+                def _upload_work_request_debug_logs(self):
+                    raise NotImplementedError()
 
             self.assertEqual(
                 TestInternal.prefix_with_task_name("foo"),
@@ -167,6 +195,12 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
             class TestWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
                 TASK_TYPE = TaskTypes.WORKFLOW
+
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
+
+                def _upload_work_request_debug_logs(self):
+                    raise NotImplementedError()
 
             self.assertEqual(
                 TestWorkflow.prefix_with_task_name("foo"),
@@ -245,11 +279,6 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         # Assert that metadata contains data
         self.assertNotEqual(metadata, {})
 
-    def test_execute(self):
-        """Ensure execute raises NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
-            self.task.execute()
-
     def test_class_for_name_invalid_type(self):
         """class_from_name raises a ValueError exception."""
         with self.assertRaisesRegex(
@@ -285,12 +314,18 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 class Somesubclassname(
                     BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
                 ):
-                    pass
+                    def run(
+                        self, execute_directory: Path  # noqa: U100
+                    ) -> bool:
+                        raise NotImplementedError()
 
                 class SomeSubclassName(
                     BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
                 ):
-                    pass
+                    def run(
+                        self, execute_directory: Path  # noqa: U100
+                    ) -> bool:
+                        raise NotImplementedError()
 
     def test_conflict_names_server_worker(self) -> None:
         """Server and Worker tasks namespaces are shared."""
@@ -303,10 +338,19 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 ):
                     TASK_TYPE = TaskTypes.SERVER
 
+                    def _execute(self) -> bool:
+                        raise NotImplementedError()
+
+                    def _upload_work_request_debug_logs(self):
+                        raise NotImplementedError()
+
                 class SomeSubclassName(
                     BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
                 ):
-                    pass
+                    def run(
+                        self, execute_directory: Path  # noqa: U100
+                    ) -> bool:
+                        raise NotImplementedError()
 
         with preserve_task_registry():
             msg = "'somesubclassname1' already registered as a Worker task"
@@ -315,12 +359,21 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 class SomeSubclassName1(
                     BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
                 ):
-                    pass
+                    def run(
+                        self, execute_directory: Path  # noqa: U100
+                    ) -> bool:
+                        raise NotImplementedError()
 
                 class Somesubclassname1(
                     BaseTask[BaseTaskData, BaseDynamicTaskData]
                 ):
                     TASK_TYPE = TaskTypes.SERVER
+
+                    def _execute(self) -> bool:
+                        raise NotImplementedError()
+
+                    def _upload_work_request_debug_logs(self):
+                        raise NotImplementedError()
 
     def test_init_subclass_no_register_abstract_class(self):
         """BaseTask.__init_subclass__ does not register abstract classes."""
@@ -333,6 +386,10 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         for task_type, registry in BaseTask._sub_tasks.items():
             with self.subTest(type=task_type):
                 self.assertNotIn("abstract", registry)
+                self.assertNotIn("basetask", registry)
+                self.assertNotIn("baseexternaltask", registry)
+                self.assertNotIn("basetaskwithexecutor", registry)
+                self.assertNotIn("runcommandtask", registry)
 
     def test_execute_logging_exceptions_execute(self):
         """BaseTask.execute_logging_exceptions() executes self.execute."""
@@ -522,6 +579,10 @@ class TestBaseExternalTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
 
     __test__ = False
 
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
+
 
 class TestBaseExternalTask2(
     BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
@@ -531,6 +592,10 @@ class TestBaseExternalTask2(
     __test__ = False
 
     TASK_VERSION = 1
+
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
 
 
 class BaseExternalTaskTests(TestHelpersMixin, TestCase):
@@ -628,10 +693,11 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
             self.task.fetch_artifact(1, self.create_temporary_directory())
 
-    def test_fetch_input_raise_not_implemented(self):
-        """Default implementation raises NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
+    def test_fetch_input_default_returns_true(self):
+        """Default implementation returns True."""
+        self.assertTrue(
             self.task.fetch_input(self.create_temporary_directory())
+        )
 
     def test_check_directory_for_consistency(self):
         """Default implementation returns an empty list."""
@@ -642,12 +708,13 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
             [],
         )
 
-    def test_upload_artifacts_raise_not_implemented(self):
-        """Default implementation raises NotImplementedError."""
-        with self.assertRaises(NotImplementedError):
+    def test_upload_artifacts_default_returns_true(self):
+        """Default implementation returns True."""
+        self.assertTrue(
             self.task.upload_artifacts(
                 self.create_temporary_directory(), execution_success=True
             )
+        )
 
     def test_execute_configure_for_execution_logs(self):
         """_execute(): if configure_for_execution() raises an exc: log it."""
@@ -1026,6 +1093,10 @@ class RunCommandTaskForTesting(
             raise result
         else:
             return result
+
+    def _cmdline(self) -> list[str]:
+        """Unused abstract method from RunCommandTask."""
+        raise NotImplementedError()
 
 
 class RunCommandTaskTests(

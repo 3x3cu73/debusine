@@ -9,6 +9,8 @@
 
 """no operation task. Waits and returns. Used in the integration tests."""
 
+from pathlib import Path
+
 from debusine.tasks import BaseExternalTask
 from debusine.tasks.models import BaseDynamicTaskData, NoopData
 
@@ -22,6 +24,6 @@ class Noop(BaseExternalTask[NoopData, BaseDynamicTaskData]):
 
     TASK_VERSION = 1
 
-    def execute(self) -> bool:
+    def run(self, execute_directory: Path) -> bool:  # noqa: U100
         """Return self.data.result (was sent by the client)."""
         return self.data.result

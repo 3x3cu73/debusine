@@ -16,3 +16,6 @@ class NoopWorkflow(Workflow[BaseWorkflowData]):
     """Workflow that does nothing."""
 
     TASK_NAME = "noop"
+
+    def populate(self) -> None:
+        """Do nothing."""

@@ -9,6 +9,8 @@
 
 """Unit tests for base signing task classes."""
 
+from pathlib import Path
+
 from django.db import connections
 from django.test import TestCase, TransactionTestCase
 
@@ -19,7 +21,8 @@ from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 class TestBaseSigningTask(BaseSigningTask[BaseTaskData, BaseDynamicTaskData]):
     """Sample class to test BaseSigningTask class."""
 
-    def _execute(self) -> bool:
+    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+        """Succeed if this task is running in a transaction."""
         return connections["default"].in_atomic_block
 
 
@@ -37,6 +40,10 @@ class TestBaseSigningTask2(
     """Test BaseSigningTask class with jsonschema validation."""
 
     TASK_VERSION = 1
+
+    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
 
 
 class BaseSigningTaskTests(TestCase):

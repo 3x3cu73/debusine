@@ -839,6 +839,12 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
 
+            def _execute(self) -> bool:
+                raise NotImplementedError()
+
+            def _upload_work_request_debug_logs(self):
+                raise NotImplementedError()
+
         self.addCleanup(
             BaseTask._sub_tasks[TaskTypes.SERVER].__delitem__, "servertest"
         )
@@ -879,6 +885,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SIGNING
+
+            def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                raise NotImplementedError()
 
         self.addCleanup(
             BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
@@ -948,6 +957,9 @@ class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SIGNING
+
+            def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                raise NotImplementedError()
 
         self.addCleanup(
             BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"

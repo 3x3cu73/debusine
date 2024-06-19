@@ -33,6 +33,10 @@ class WorkflowTests(TestCase):
             class ExampleWorkflow(Workflow[BaseWorkflowData]):
                 """Concrete workflow instance to use for tests."""
 
+                def populate(self) -> None:
+                    """Unused abstract method from Workflow."""
+                    raise NotImplementedError()
+
             wr = WorkRequest(task_data={}, workspace=default_workspace())
             wf = ExampleWorkflow(wr)
             self.assertEqual(wf.data, BaseWorkflowData())
@@ -48,6 +52,10 @@ class WorkflowTests(TestCase):
             class ExampleWorkflow(Workflow[BaseWorkflowData]):
                 """Concrete workflow instance to use for tests."""
 
+                def populate(self) -> None:
+                    """Unused abstract method from Workflow."""
+                    raise NotImplementedError()
+
             class ExampleWorkflowABC(Workflow[BaseWorkflowData], abc.ABC):
                 """Abstract workflow subclass to use for tests."""
 
@@ -55,6 +63,10 @@ class WorkflowTests(TestCase):
                 """Workflow subclass with a custom name."""
 
                 TASK_NAME = "examplename"
+
+                def populate(self) -> None:
+                    """Unused abstract method from Workflow."""
+                    raise NotImplementedError()
 
             # name gets filled
             self.assertEqual(ExampleWorkflow.name, "exampleworkflow")

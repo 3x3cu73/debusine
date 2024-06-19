@@ -12,7 +12,7 @@ Base Workflow infrastructure.
 See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
-import abc
+from abc import ABCMeta, abstractmethod
 from typing import Any, TYPE_CHECKING, TypeVar, cast
 
 from debusine.server.tasks.base import BaseServerTask
@@ -30,7 +30,7 @@ class WorkflowValidationError(Exception):
     """Raised if a workflow fails to validate its inputs."""
 
 
-class Workflow(abc.ABC, BaseServerTask[Model]):
+class Workflow(BaseServerTask[Model], metaclass=ABCMeta):
     """
     Base class for workflow orchestrators.
 
@@ -82,6 +82,7 @@ class Workflow(abc.ABC, BaseServerTask[Model]):
         """
         # Do nothing by default
 
+    @abstractmethod
     def populate(self) -> None:
         """
         Create the initial WorkRequest structure.
@@ -93,7 +94,6 @@ class Workflow(abc.ABC, BaseServerTask[Model]):
         with the same argument MUST result in the same WorkRequest structure as
         calling it once
         """
-        # Do nothing by default
 
     def callback(self, work_request: "WorkRequest") -> None:
         """
@@ -110,3 +110,7 @@ class Workflow(abc.ABC, BaseServerTask[Model]):
         calling it once
         """
         # Do nothing by default
+
+    def _execute(self) -> bool:
+        """Unused abstract method from BaseTask: populate() is used instead."""
+        raise NotImplementedError()

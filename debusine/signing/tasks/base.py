@@ -9,6 +9,7 @@
 
 """Base support for tasks that run on signing workers."""
 
+from abc import ABCMeta
 from typing import TypeVar
 
 from django.db import close_old_connections, transaction
@@ -21,7 +22,7 @@ TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-class BaseSigningTask(BaseExternalTask[TD, DTD]):
+class BaseSigningTask(BaseExternalTask[TD, DTD], metaclass=ABCMeta):
     """Base class for tasks that run on signing workers."""
 
     TASK_TYPE = TaskTypes.SIGNING
