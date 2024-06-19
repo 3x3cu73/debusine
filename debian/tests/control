@@ -21,6 +21,13 @@ Depends:
  redis-server,
 Restrictions: allow-stderr, needs-root
 
+Tests: unit-tests-signing
+Depends:
+ debusine-signing,
+ postgresql,
+ python3-cryptography,
+Restrictions: allow-stderr, needs-root
+
 Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc
 Depends:
  autopkgtest,
@@ -60,6 +67,20 @@ Depends:
  sudo,
  xz-utils,
 Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
+
+Tests: integration-tests-task-signing
+Depends:
+ ca-certificates,
+ debusine-client,
+ debusine-server,
+ debusine-signing,
+ nginx,
+ postgresql,
+ redis-server,
+ sbsigntool [amd64 arm64 armhf i386 riscv64],
+ ssl-cert,
+ sudo,
+Restrictions: allow-stderr, needs-root, isolation-container
 
 Tests: integration-tests-generic
 Depends:

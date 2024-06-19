@@ -46,11 +46,11 @@ class DebusineServer:
 
     @staticmethod
     def execute_command(
-        command, *args, user=Configuration.DEBUSINE_SERVER_USER
+        command, *args, user=Configuration.DEBUSINE_SERVER_USER, stdin=None
     ) -> RunResult:
         """Execute a debusine server management command."""
         cmd = ["debusine-admin"] + [command] + [*args]
-        result = common.run_as(user, cmd)
+        result = common.run_as(user, cmd, stdin=stdin)
 
         return result
 

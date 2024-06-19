@@ -10,6 +10,7 @@
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import requests
 
@@ -27,10 +28,49 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
 
     @staticmethod
     def _create_artifact(
-        package_name: str, apt_get_command: str, artifact_type: ArtifactCategory
+        artifact_type: ArtifactCategory,
+        data: dict[str, Any],
+        files: list[Path],
+        base_directory: Path,
     ) -> int:
         """
         Create an artifact.
+
+        :param artifact_type: type of artifact (e.g. debian:source-package,
+          debian:binary-packages).
+        :param data: type-specific data to attach to the artifact.
+        :param files: list of paths to files to attach to the artifact.
+        :param base_directory: base directory for files to upload (to allow
+          calculating relative paths)
+        """
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-integration-tests-"
+        ) as temp_directory:
+            data_yaml = Path(temp_directory) / "artifact-data.yaml"
+            data_yaml.write_text(yaml.safe_dump(data))
+
+            return Client.execute_command(
+                "create-artifact",
+                artifact_type,
+                "--workspace",
+                "System",
+                "--data",
+                data_yaml,
+                "--upload-base-directory",
+                base_directory,
+                "--upload",
+                *files,
+            )["artifact_id"]
+
+    @classmethod
+    def _create_apt_artifact(
+        cls,
+        package_name: str,
+        apt_get_command: str,
+        artifact_type: ArtifactCategory,
+    ) -> int:
+        """
+        Download files using apt and create an artifact from them.
 
         :param package_name: package contained in the artifact.
         :param apt_get_command: e.g. "source", "download".
@@ -49,7 +89,6 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
 
             files = list(temp_path.iterdir())
 
-            data_yaml = temp_path / "artifact-data.yaml"
             if artifact_type == ArtifactCategory.SOURCE_PACKAGE:
                 [dsc_file] = [
                     file for file in files if file.name.endswith(".dsc")
@@ -58,39 +97,28 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                 src_artifact = SourcePackage.create(
                     name=package_name, version=version, files=files
                 )
-                data_yaml.write_text(yaml.safe_dump(src_artifact.data.dict()))
+                data = src_artifact.data.dict()
             elif artifact_type == ArtifactCategory.BINARY_PACKAGE:
                 bin_artifact = BinaryPackage.create(file=files[0])
-                data_yaml.write_text(yaml.safe_dump(bin_artifact.data.dict()))
+                data = bin_artifact.data.dict()
             else:
                 raise NotImplementedError(
                     f"cannot generate artifact data for {artifact_type}"
                 )
 
-            artifact_id = Client.execute_command(
-                "create-artifact",
-                artifact_type,
-                "--workspace",
-                "System",
-                "--data",
-                data_yaml,
-                "--upload",
-                *files,
-            )["artifact_id"]
-
-            return artifact_id
+            return cls._create_artifact(artifact_type, data, files, temp_path)
 
     @classmethod
     def create_artifact_source(cls, package_name: str) -> int:
         """Create a source artifact with hello files."""
-        return cls._create_artifact(
+        return cls._create_apt_artifact(
             package_name, "source", ArtifactCategory.SOURCE_PACKAGE
         )
 
     @classmethod
     def create_artifact_binary(cls, package_name: str) -> int:
         """Create a binary artifact."""
-        return cls._create_artifact(
+        return cls._create_apt_artifact(
             package_name, "download", ArtifactCategory.BINARY_PACKAGES
         )
 
@@ -119,8 +147,8 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                 changes_file,
             )["artifact_id"]
 
-    @staticmethod
-    def create_artifact_build_logs(filename: str, contents: str) -> int:
+    @classmethod
+    def create_artifact_build_logs(cls, filename: str, contents: str) -> int:
         """
         Create a build-log artifact.
 
@@ -136,29 +164,36 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             (temp_path / filename).write_text(contents)
             files = list(temp_path.iterdir())
 
-            data_yaml = temp_path / "artifact-data.yaml"
-            data_yaml.write_text(
-                yaml.safe_dump(
-                    {
-                        "source": "test",
-                        "version": "1.0",
-                        "filename": filename,
-                    }
-                )
+            data = {
+                "source": "test",
+                "version": "1.0",
+                "filename": filename,
+            }
+
+            return cls._create_artifact(artifact_type, data, files, temp_path)
+
+    @classmethod
+    def create_artifact_signing_input(
+        cls, filename: str, contents: bytes
+    ) -> int:
+        """
+        Create a signing-input artifact.
+
+        :param filename: filename that is being created
+        :param contents: contents of the file being created
+        """
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-integration-tests-"
+        ) as temp_directory:
+            artifact_type = ArtifactCategory.SIGNING_INPUT
+
+            temp_path = Path(temp_directory)
+            (temp_path / filename).parent.mkdir(parents=True, exist_ok=True)
+            (temp_path / filename).write_bytes(contents)
+
+            return cls._create_artifact(
+                artifact_type, {}, [temp_path / filename], temp_path
             )
-
-            artifact_id = Client.execute_command(
-                "create-artifact",
-                artifact_type,
-                "--workspace",
-                "System",
-                "--data",
-                data_yaml,
-                "--upload",
-                *files,
-            )["artifact_id"]
-
-            return artifact_id
 
     @staticmethod
     def print_work_request_debug_logs(work_request_id: int):
