@@ -20,11 +20,88 @@ from typing import Any
 
 import debian.deb822 as deb822
 
-from debusine.artifacts.local_artifact import deb822dict_to_dict
+from debusine.artifacts.local_artifact import (
+    BinaryPackage,
+    PackageBuildLog,
+    SourcePackage,
+    deb822dict_to_dict,
+)
 
 
 class ArtifactPlayground:
     """Create mock artifact data."""
+
+    @classmethod
+    def create_source_package(
+        cls,
+        destdir: Path,
+        *,
+        name: str = "hello",
+        version: str = "1.0-1",
+    ) -> SourcePackage:
+        """Create a SourcePackage artifact."""
+        dsc = destdir / f"{name}_{version}.dsc"
+        sources: list[Path] = []
+        v_parts = version.split("-", 1)
+        if len(v_parts) == 2:
+            sources.append(destdir / f"{name}_{version}.debian.tar.xz")
+            sources.append(destdir / f"{name}_{v_parts[0]}.orig.tar.gz")
+        else:
+            sources.append(destdir / f"{name}_{version}.tar.gz")
+        for source in sources:
+            (destdir / source).write_bytes(source.name.encode())
+        cls.write_deb822_file(
+            deb822.Dsc, dsc, sources, source=name, version=version
+        )
+        return SourcePackage.create(
+            name=name, version=version, files=[dsc] + sources
+        )
+
+    @classmethod
+    def create_binary_package(
+        cls,
+        destdir: Path,
+        *,
+        name: str = "hello",
+        version: str = "1.0-1",
+        architecture: str = "all",
+    ) -> BinaryPackage:
+        """Create a BinaryPackage artifact."""
+        deb = destdir / f"{name}_{version}_{architecture}.deb"
+        cls.write_deb_file(deb, source_name=name, source_version=version)
+        return BinaryPackage.create(file=deb)
+
+    @classmethod
+    def create_package_build_log(
+        cls,
+        file: Path,
+        *,
+        source: str | None = None,
+        version: str | None = None,
+    ) -> PackageBuildLog:
+        """Create a PackageBuildLog artifact."""
+        if source is None or version is None:
+            if m := re.match(
+                r"([a-z][a-z0-9+-.]+)"
+                r"_([0-9][A-Za-z0-9+-.~:]*)"
+                r"_([a-z0-9-]+).build$",
+                file.name,
+            ):
+                if source is None:
+                    source = m.group(1)
+                if version is None:
+                    version = m.group(2)
+            else:
+                raise ValueError(
+                    "source or version not provided"
+                    " and cannot be inferred from file name"
+                )
+
+        return PackageBuildLog.create(
+            file=file,
+            source=source,
+            version=version,
+        )
 
     @classmethod
     def write_deb_file(
@@ -84,7 +161,6 @@ class ArtifactPlayground:
         files: list[Path],
         *,
         source: str = "hello-traditional",
-        binaries: list[str] | None = None,
         version: str,
         binnmu: bool = False,
         maintainer: str = "Example Maintainer <example@example.org>",
@@ -108,9 +184,6 @@ class ArtifactPlayground:
                     " only Dsc and Changes are supported"
                 )
 
-        if binaries is None:
-            binaries = [source]
-
         if binnmu:
             source += f" ({version})"
             version += "+b1"
@@ -120,14 +193,14 @@ class ArtifactPlayground:
                 f"""\
                 Format: 3.0 (quilt)
                 Source: {source}
-                Binary: {', '.join(binaries)}
+                Binary: {source}
                 Architecture: {' '.join(sorted(architectures))}
                 Version: {version}
                 Maintainer: {maintainer}
-                Homepage: http://www.gnu.org/software/hello/
+                Homepage: http://www.gnu.org/software/{source}/
                 Standards-Version: 4.3.0
                 Package-List:
-                 hello-traditional deb devel optional arch=any
+                 {source} deb devel optional arch=any
                 """
             )
             + cls.hash_deb822_files(
