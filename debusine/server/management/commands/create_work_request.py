@@ -21,6 +21,8 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError
 from django.db import transaction
 
+import yaml
+
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     SYSTEM_USER_NAME,
@@ -115,5 +117,8 @@ class Command(DebusineBaseCommand):
                 raise CommandError(
                     f"Failed to create work request: {e}", returncode=3
                 )
+            else:
+                print("---")
+                print(yaml.safe_dump({"work_request_id": work_request.id}))
 
         raise SystemExit(0)

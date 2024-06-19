@@ -49,10 +49,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             str(data_file),
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
@@ -60,6 +56,11 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(work_request.created_by, system_user())
         self.assertEqual(work_request.task_data, data)
         self.assertEqual(work_request.event_reactions, EventReactions())
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_data_from_stdin(self):
         """`create_work_request` accepts data from stdin."""
@@ -71,10 +72,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             stdin=io.StringIO(yaml.safe_dump(data)),
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
@@ -82,6 +79,11 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(work_request.created_by, system_user())
         self.assertEqual(work_request.task_data, data)
         self.assertEqual(work_request.event_reactions, EventReactions())
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_event_reactions(self):
         """`create_work_request` handles event reactions."""
@@ -101,10 +103,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             stdin=io.StringIO(yaml.safe_dump(data)),
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
@@ -115,6 +113,11 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             work_request.event_reactions,
             EventReactions(on_success=[ActionSendNotification(channel="foo")]),
         )
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_server(self):
         """`create_work_request` can create server work requests."""
@@ -140,10 +143,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             stdin=io.StringIO(yaml.safe_dump(data)),
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
@@ -160,6 +159,11 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
                 ]
             ),
         )
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_signing(self):
         """`create_work_request` can create signing work requests."""
@@ -185,10 +189,6 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             stdin=io.StringIO(yaml.safe_dump(data)),
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.SIGNING, task_name="generatekey"
         )
@@ -206,20 +206,26 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             ),
         )
 
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
     def test_empty_data(self):
         """`create_work_request` defaults data to {}."""
         stdout, stderr, exit_code = call_command(
             "create_work_request", "worker", "noop", stdin=io.StringIO()
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         self.assertEqual(work_request.task_data, {})
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_different_created_by(self):
         """`create_work_request` can use a different created-by user."""
@@ -233,14 +239,15 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             stdin=io.StringIO(yaml.safe_dump({"result": True})),
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         self.assertEqual(work_request.created_by, user)
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_different_workspace(self):
         """`create_work_request` can use a non-default workspace."""
@@ -255,14 +262,15 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
             stdin=io.StringIO(),
         )
 
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         self.assertEqual(work_request.workspace.name, workspace_name)
+
+        expected = yaml.safe_dump({"work_request_id": work_request.id})
+        self.assertEqual(stdout, f"---\n{expected}\n")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
 
     def test_invalid_data_yaml(self):
         """`create_work_request` returns error: cannot parse data."""
