@@ -75,6 +75,16 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             self.dynamic_data.key_id, destination
         )
         purpose = key_artifact.data["purpose"]
+        # TODO: We can't test this until more than one KeyPurpose is defined.
+        if purpose != self.data.purpose:  # pragma: no cover
+            self.append_to_log_file(
+                "fetch_input.log",
+                [
+                    f"Signing key has purpose {purpose}; expected "
+                    f"{self.data.purpose}"
+                ],
+            )
+            return False
         fingerprint = key_artifact.data["fingerprint"]
         try:
             self._key = Key.objects.get(

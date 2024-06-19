@@ -158,7 +158,13 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             }
         )
 
-        task = Sign(task_data={"unsigned": 2, "key": key_lookup})
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": 2,
+                "key": key_lookup,
+            }
+        )
         self.assertEqual(
             task.compute_dynamic_data(task_db),
             SignDynamicData(unsigned_id=2, key_id=1),
@@ -177,7 +183,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             return self.make_artifact_response(signing_input, artifact_id)
 
         task = Sign(
-            task_data={"unsigned": 2, "key": 1},
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1},
             dynamic_task_data={"unsigned_id": 2, "key_id": 1},
         )
         debusine_mock = self.mock_debusine(task)
@@ -228,7 +234,11 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             return responses[artifact_id]
 
         task = Sign(
-            task_data={"unsigned": signing_input_id, "key": signing_key_id},
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
             dynamic_task_data={
                 "unsigned_id": signing_input_id,
                 "key_id": signing_key_id,
@@ -269,7 +279,11 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             return responses[artifact_id]
 
         task = Sign(
-            task_data={"unsigned": signing_input_id, "key": signing_key_id},
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
             dynamic_task_data={
                 "unsigned_id": signing_input_id,
                 "key_id": signing_key_id,
@@ -300,7 +314,9 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
         (image := download_directory / "image").touch()
-        task = Sign(task_data={"unsigned": 2, "key": 1})
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
         task.work_request_id = 1
         task._files = self.make_files_response({"image": image})
         task._key = key
@@ -324,7 +340,9 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
         (image := download_directory / "image").touch()
-        task = Sign(task_data={"unsigned": 2, "key": 1})
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
         task.work_request_id = 1
         task._files = self.make_files_response({"image": image})
         task._key = key
@@ -404,7 +422,11 @@ class SignIntegrationTests(
             return RemoteArtifact(id=signing_output_id, workspace="System")
 
         task = Sign(
-            task_data={"unsigned": signing_input_id, "key": signing_key_id},
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
             dynamic_task_data={
                 "unsigned_id": signing_input_id,
                 "key_id": signing_key_id,

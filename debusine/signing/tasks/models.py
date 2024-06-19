@@ -27,6 +27,7 @@ class GenerateKeyData(BaseTaskData):
 class SignData(BaseTaskData):
     """In-memory task data for the Sign task."""
 
+    purpose: KeyPurpose
     unsigned: LookupSingle
     key: LookupSingle
 
