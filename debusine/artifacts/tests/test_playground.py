@@ -29,6 +29,7 @@ class ArtifactPlaygroundTest(TestCase):
                 'hello_1.0.orig.tar.gz': workdir / "hello_1.0.orig.tar.gz",
             },
         )
+        self.assert_source_artifact_equal(src.data)
 
     def test_source_package_native(self) -> None:
         """Check building a source package."""
@@ -41,6 +42,7 @@ class ArtifactPlaygroundTest(TestCase):
                 'hello_1.0.tar.gz': workdir / "hello_1.0.tar.gz",
             },
         )
+        self.assert_source_artifact_equal(src.data, version="1.0")
 
     def test_package_build_log(self):
         """Check building a package build log."""
