@@ -51,6 +51,7 @@ from debusine.db.models import (
 from debusine.server.file_backend.interface import (
     FileBackendInterface,
 )  # noqa: E402
+from debusine.test.playground import Playground
 
 
 def debusine(*args: str, **kwargs: Any) -> subprocess.CompletedProcess:
@@ -94,54 +95,50 @@ def debusine_admin(
         return subprocess.run(cmdline, **kwargs)
 
 
-class Playground:
+class Populate(Playground):
     """Populate a database with simulated activity."""
 
     def __init__(self):
-        pass
+        """Initialize playground generator."""
+        super().__init__(
+            default_user_password="playground",
+        )
 
     @cached_property
     def workspace(self) -> Workspace:
         """Return the Playground workspace."""
-        return Workspace.objects.get(name="Playground")
+        return self.create_workspace(name="Playground", public=True)
 
     @cached_property
     def user(self) -> User:
         """Return the Playground user."""
-        try:
-            return User.objects.get(username="playground")
-        except User.DoesNotExist:
-            debusine_admin(
-                "create_user",
-                "playground",
-                "playground@example.org",
-                stdout=subprocess.DEVNULL,
-            )
-        return User.objects.get(username="playground")
+        return self.get_default_user()
 
     @cached_property
     def suite_collection(self) -> Collection:
-        return Collection.objects.get(
-            name="play_bookworm", category=CollectionCategory.SUITE
+        return self.create_collection(
+            workspace=self.workspace,
+            name="play_bookworm",
+            category=CollectionCategory.SUITE,
+            data={
+                "may_reuse_versions": False,
+                "release_fields": {
+                    "Suite": "stable",
+                    "Codename": "bookworm",
+                    "Architectures": "all amd64 arm64 armel armhf i386"
+                    " mips64el mipsel ppc64el s390x",
+                    "Components": "main contrib non-free-firmware non-free",
+                },
+            },
         )
 
     @cached_property
     def archive_collection(self) -> Collection:
-        return Collection.objects.get(
-            name="play_debian", category="debian:archive"
-        )
-
-    @staticmethod
-    def create_artifact_relation(
-        artifact: Artifact,
-        target: Artifact,
-        relation_type: ArtifactRelation.Relations = (
-            ArtifactRelation.Relations.RELATES_TO
-        ),
-    ) -> ArtifactRelation:
-        """Create an ArtifactRelation."""
-        return ArtifactRelation.objects.create(
-            artifact=artifact, target=target, type=relation_type
+        return self.create_collection(
+            name="play_debian",
+            category="debian:archive",
+            workspace=self.workspace,
+            data={"may_reuse_versions": False},
         )
 
     def create_file_in_backend(
@@ -319,38 +316,10 @@ class Playground:
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
-    playground = Playground()
-
     # Remove possible data from an old playground
     debusine_admin("delete_workspace", "Playground", "--yes", "--force")
 
-    debusine_admin("create_workspace", "--public", "Playground")
-    debusine_admin(
-        "create_collection",
-        "--workspace",
-        "Playground",
-        "play_bookworm",
-        CollectionCategory.SUITE,
-        input_data={
-            "may_reuse_versions": False,
-            "release_fields": {
-                "Suite": "stable",
-                "Codename": "bookworm",
-                "Architectures": "all amd64 arm64 armel armhf i386"
-                " mips64el mipsel ppc64el s390x",
-                "Components": "main contrib non-free-firmware non-free",
-            },
-        },
-    )
-
-    debusine_admin(
-        "create_collection",
-        "--workspace",
-        "Playground",
-        "play_debian",
-        "debian:archive",
-        input_data={"may_reuse_versions": False},
-    )
+    playground = Populate()
 
     # TODO: Add bookworm suite to debian archive (see #388)
     # with transaction.atomic():
