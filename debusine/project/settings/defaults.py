@@ -394,11 +394,11 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 # The fully qualified domain name for the Debusine deployment
 DEBUSINE_FQDN = socket.getfqdn()
 
-# Default CHANNELS_LAYERS pointing at a Redis local configuration
+# Default CHANNEL_LAYERS pointing at a Redis local configuration
 CHANNEL_LAYERS = {
     "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [("127.0.0.1", 6379)]},
+        "BACKEND": "channels_redis.pubsub.RedisPubSubChannelLayer",
+        "CONFIG": {"hosts": ["redis://localhost:6379"]},
     }
 }
 

@@ -38,7 +38,11 @@ from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 
 
-class TestChannelsHelpersMixinTests(ChannelsHelpersMixin, TestCase):
+# TODO: coverage is confused by something here, possibly
+# https://github.com/python/cpython/issues/106749
+class TestChannelsHelpersMixinTests(
+    ChannelsHelpersMixin, TestCase
+):  # pragma: no cover
     """Tests for methods in ChannelsHelpersMixin."""
 
     # Default channel name to be used during the tests.
