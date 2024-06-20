@@ -13,7 +13,7 @@ import base64
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import mock
 
 import debian.deb822 as deb822
 
@@ -39,7 +39,7 @@ from debusine.artifacts.local_artifact import (
     deb822dict_to_dict,
 )
 from debusine.client.models import FileRequest
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
 def unregister_local_artifact_subclass(
@@ -53,7 +53,7 @@ def unregister_local_artifact_subclass(
     del LocalArtifact._local_artifacts_category_to_class[category]
 
 
-class LocalArtifactTests(TestHelpersMixin, TestCase):
+class LocalArtifactTests(TestCase):
     """Tests for LocalArtifact class."""
 
     def setUp(self):
@@ -284,7 +284,7 @@ class LocalArtifactTests(TestHelpersMixin, TestCase):
         self.assertEqual(serialized["expire_at"], expire_at.isoformat())
 
 
-class PackageBuildLogTests(TestHelpersMixin, TestCase):
+class PackageBuildLogTests(TestCase):
     """Tests for PackageBuildLog."""
 
     def setUp(self):
@@ -371,7 +371,7 @@ class PackageBuildLogTests(TestHelpersMixin, TestCase):
         )
 
 
-class UploadTests(TestHelpersMixin, TestCase):
+class UploadTests(TestCase):
     """Tests for Upload."""
 
     def setUp(self):
@@ -560,7 +560,7 @@ class Deb822DictToDictTests(TestCase):
         self.assert_deb822dict_return_correct_value(to_convert, expected)
 
 
-class BinaryPackageTests(TestHelpersMixin, TestCase):
+class BinaryPackageTests(TestCase):
     """Tests for BinaryPackage."""
 
     def test_create(self):
@@ -651,7 +651,7 @@ class BinaryPackageTests(TestHelpersMixin, TestCase):
         )
 
 
-class BinaryPackagesTests(TestHelpersMixin, TestCase):
+class BinaryPackagesTests(TestCase):
     """Tests for BinaryPackages."""
 
     def test_create(self):
@@ -744,7 +744,7 @@ class BinaryPackagesTests(TestHelpersMixin, TestCase):
         )
 
 
-class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
+class WorkRequestDebugLogsTests(TestCase):
     """Tests for WorkRequestDebugLogs class."""
 
     def test_create(self):
@@ -778,7 +778,7 @@ class WorkRequestDebugLogsTests(TestHelpersMixin, TestCase):
         )
 
 
-class SourcePackageTests(TestHelpersMixin, TestCase):
+class SourcePackageTests(TestCase):
     """Tests for SourcePackage class."""
 
     def test_create(self):
@@ -871,7 +871,7 @@ class SourcePackageTests(TestHelpersMixin, TestCase):
         )
 
 
-class LintianTests(TestHelpersMixin, TestCase):
+class LintianTests(TestCase):
     """Tests for the LintianArtifact."""
 
     @classmethod
@@ -996,7 +996,7 @@ class LintianTests(TestHelpersMixin, TestCase):
         )
 
 
-class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
+class AutopkgtestArtifactTests(TestCase):
     """Tests for AutopkgtestArtifact class."""
 
     def setUp(self):
@@ -1069,7 +1069,7 @@ class AutopkgtestArtifactTests(TestHelpersMixin, TestCase):
         )
 
 
-class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
+class DebianSystemTarballArtifactTests(TestCase):
     """Tests for DebianSystemTarballArtifactTests."""
 
     def test_create(self):
@@ -1143,7 +1143,7 @@ class DebianSystemTarballArtifactTests(TestHelpersMixin, TestCase):
             )
 
 
-class BlhcArtifactTests(TestHelpersMixin, TestCase):
+class BlhcArtifactTests(TestCase):
     """Tests for BlhcArtifact class."""
 
     @classmethod
@@ -1190,7 +1190,7 @@ class BlhcArtifactTests(TestHelpersMixin, TestCase):
         )
 
 
-class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
+class DebianSystemImageArtifactTests(TestCase):
     """Tests for DebianSystemImageArtifactTests."""
 
     def test_create_tar_xz(self):
@@ -1300,7 +1300,7 @@ class DebianSystemImageArtifactTests(TestHelpersMixin, TestCase):
             DebianSystemImageArtifact._validate_files(files)
 
 
-class SigningKeyArtifactTests(TestHelpersMixin, TestCase):
+class SigningKeyArtifactTests(TestCase):
     """Tests for SigningKeyArtifact."""
 
     def test_create(self) -> None:
@@ -1320,7 +1320,7 @@ class SigningKeyArtifactTests(TestHelpersMixin, TestCase):
         self.assertEqual(artifact.public_key_bytes, b"a public key")
 
 
-class SigningInputArtifactTests(TestHelpersMixin, TestCase):
+class SigningInputArtifactTests(TestCase):
     """Tests for SigningInputArtifact."""
 
     def test_create(self) -> None:
@@ -1370,7 +1370,7 @@ class SigningInputArtifactTests(TestHelpersMixin, TestCase):
             artifact.validate_model()
 
 
-class SigningOutputArtifactTests(TestHelpersMixin, TestCase):
+class SigningOutputArtifactTests(TestCase):
     """Tests for SigningOutputArtifact."""
 
     def test_create(self) -> None:

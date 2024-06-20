@@ -20,7 +20,6 @@ from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 
-from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from rest_framework.fields import DateTimeField
@@ -35,7 +34,7 @@ from debusine.db.models import (
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
 from debusine.server.routing import websocket_urlpatterns
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
 
@@ -47,7 +46,7 @@ class WebSocketURLTests(TestCase):
         URLRouter(websocket_urlpatterns)
 
 
-class WorkerConsumerMixin(TestHelpersMixin):
+class WorkerConsumerMixin:
     """Methods used by different WorkerConsumer tests classes."""
 
     CONNECTED_PAYLOAD = {
@@ -68,9 +67,9 @@ class WorkerConsumerMixin(TestHelpersMixin):
     @database_sync_to_async
     def acreate_worker(self):
         """Async version to return a new Worker."""
-        return self.create_worker()
+        return self._create_worker()
 
-    def create_worker(self):
+    def _create_worker(self):
         """Return a new Worker."""
         token = self.create_token_enabled()
 
@@ -524,7 +523,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         await worker.disconnect(0)
 
 
-class WorkRequestCompletedConsumerTests(TestHelpersMixin, TransactionTestCase):
+class WorkRequestCompletedConsumerTests(TransactionTestCase):
     """Tests for OnWorkRequestCompletedConsumer class."""
 
     CONNECTED_PAYLOAD = {

@@ -23,7 +23,7 @@ import urllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
 
@@ -59,7 +59,7 @@ from debusine.client.models import (
 from debusine.client.tests import server
 from debusine.client.tests.server import DebusineAioHTTPTestCase
 from debusine.tasks.models import LookupMultiple
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import (
     create_artifact_response,
     create_listing_response,
@@ -68,7 +68,7 @@ from debusine.test.utils import (
 )
 
 
-class DebusineTests(TestHelpersMixin, TestCase):
+class DebusineTests(TestCase):
     """Tests for the Debusine class."""
 
     def setUp(self):
@@ -970,7 +970,7 @@ class DebusineTests(TestHelpersMixin, TestCase):
         mocker.assert_called_with(url, headers=headers, stream=True)
 
 
-class DebusineAsyncTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
+class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
     """
     Tests for Debusine client asynchronous functionality.
 

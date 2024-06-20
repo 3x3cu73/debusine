@@ -16,7 +16,6 @@ from shutil import rmtree
 from subprocess import CalledProcessError, CompletedProcess, DEVNULL, PIPE
 from tempfile import NamedTemporaryFile, mkdtemp
 from typing import cast
-from unittest import TestCase
 from unittest.mock import ANY, MagicMock, call, create_autospec, patch
 
 import yaml
@@ -40,7 +39,7 @@ from debusine.tasks.executors.incus import (
     run_incus_cmd,
 )
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
 class RunIncusCmdTest(TestCase):
@@ -289,9 +288,7 @@ class IncusImageCacheTests(IncusImageCacheTestMixin, TestCase):
             self.assertEqual(member.linkname, "bar")
 
 
-class IncusLXCImageCacheTests(
-    IncusImageCacheTestMixin, TestHelpersMixin, TestCase
-):
+class IncusLXCImageCacheTests(IncusImageCacheTestMixin, TestCase):
     """Unit tests for IncusLXCImageCache."""
 
     def setUp(self):
@@ -513,7 +510,7 @@ class IncusVMImageCacheTests(IncusImageCacheTestMixin, TestCase):
         )
 
 
-class IncusExecutorCommon(TestHelpersMixin, ExternalTaskHelperMixin[Noop]):
+class IncusExecutorCommon(ExternalTaskHelperMixin[Noop]):
     """Unit tests that apply to both Incus Executors."""
 
     executor_cls: type[ExecutorInterface]
@@ -722,7 +719,7 @@ class IncusVMExecutorTests(IncusExecutorCommon, TestCase):
         )
 
 
-class IncusInstanceTests(TestHelpersMixin, TestCase):
+class IncusInstanceTests(TestCase):
     """Tests for IncusInstance class."""
 
     def setUp(self):

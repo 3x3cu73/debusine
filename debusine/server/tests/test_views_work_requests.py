@@ -19,7 +19,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Max
 from django.http import HttpResponse
 from django.http.response import HttpResponseBase
-from django.test import TestCase, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils.http import urlencode
 
@@ -40,7 +40,7 @@ from debusine.server.views.work_requests import (
     WorkRequestPagination,
 )
 from debusine.tasks.models import TaskTypes
-from debusine.test import JSONResponseProtocol, TestHelpersMixin
+from debusine.test.django import JSONResponseProtocol, TestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
 
@@ -178,7 +178,7 @@ class WorkRequestMixin:
         )
 
 
-class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
+class WorkRequestViewTests(WorkRequestMixin, TestCase):
     """Tests for WorkRequestView class."""
 
     def setUp(self):
@@ -654,7 +654,7 @@ class WorkRequestViewTests(TestHelpersMixin, WorkRequestMixin, TestCase):
         )
 
 
-class WorkRequestRetryViewTests(TestHelpersMixin, TestCase):
+class WorkRequestRetryViewTests(TestCase):
     """Tests for WorkRequestRetryView class."""
 
     work_request: ClassVar[WorkRequest]

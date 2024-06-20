@@ -44,7 +44,7 @@ from debusine.tasks import BaseExternalTask, BaseTask, TaskConfigError
 from debusine.tasks.models import TaskTypes, WorkerType
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 from debusine.worker.system_information import system_metadata
@@ -52,7 +52,7 @@ from debusine.worker.tests import server
 from debusine.worker.tests.server import ServerConfig
 
 
-class WorkerTests(TestHelpersMixin, server.DebusineAioHTTPTestCase):
+class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
     """Test Worker class."""
 
     async def setUpAsync(self) -> None:

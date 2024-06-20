@@ -17,7 +17,7 @@ from unittest import mock
 
 from channels.db import database_sync_to_async
 
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -41,7 +41,7 @@ from debusine.server.tasks.noop import ServerNoop
 from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase, TransactionTestCase
 
 
 class HelperMixin:
@@ -72,7 +72,7 @@ class HelperMixin:
         cast(TestCase, self).addCleanup(task_database_patcher.stop)
 
     @classmethod
-    def create_worker(
+    def _create_worker(
         cls, *, enabled: bool, worker_type: WorkerType = WorkerType.EXTERNAL
     ) -> Worker:
         """Create and return a Worker."""
@@ -97,9 +97,9 @@ class HelperMixin:
         return worker
 
     @classmethod
-    def create_work_request(cls, assign_to: Worker | None = None):
+    def create_sample_sbuild_work_request(cls, assign_to: Worker | None = None):
         """Create and return a WorkRequest."""
-        work_request = TestHelpersMixin.create_work_request(task_name='sbuild')
+        work_request = TestCase.create_work_request(task_name='sbuild')
         work_request.task_data = dict(cls.SAMPLE_TASK_DATA)
         work_request.save()
 
@@ -119,7 +119,7 @@ class HelperMixin:
         self.worker.save()
 
 
-class TaskDatabaseTests(TestHelpersMixin, TestCase):
+class TaskDatabaseTests(TestCase):
     """Test database interaction in worker tasks."""
 
     def test_lookup_single_artifact(self) -> None:
@@ -207,21 +207,21 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def setUp(self):
         """Initialize test case."""
-        self.work_request_1 = self.create_work_request()
-        self.work_request_2 = self.create_work_request()
+        self.work_request_1 = self.create_sample_sbuild_work_request()
+        self.work_request_2 = self.create_sample_sbuild_work_request()
         self.patch_task_database()
 
     def test_no_work_request_available(self):
         """schedule() returns nothing when no work request is available."""
-        self.create_worker(enabled=True)
+        self._create_worker(enabled=True)
         WorkRequest.objects.all().delete()
 
         self.assertEqual(schedule(), [])
 
     def test_only_unhandled_work_requests_available(self):
         """schedule() returns nothing when no work request is available."""
-        self.create_worker(enabled=True)
-        user = TestHelpersMixin.get_test_user()
+        self._create_worker(enabled=True)
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
 
         WorkRequest.objects.create(
@@ -237,7 +237,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_synchronization_points(self):
         """schedule() marks pending synchronization points as completed."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
 
         parent = WorkRequest.objects.create(
@@ -272,7 +272,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflow_callbacks(self) -> None:
         """schedule() runs workflow callbacks and marks them as completed."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         parent = WorkRequest.objects.create(
             workspace=default_workspace(),
@@ -300,7 +300,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflow_callback_outside_workflow(self) -> None:
         """Workflow callbacks outside workflows are skipped."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
@@ -326,7 +326,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflow_callback_bad_task_data(self) -> None:
         """Workflow callbacks with bad task data are skipped."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         parent = WorkRequest.objects.create(
             workspace=default_workspace(),
@@ -361,7 +361,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflow_callback_fails(self) -> None:
         """schedule() logs workflow callbacks that fail."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         parent = WorkRequest.objects.create(
             workspace=default_workspace(),
@@ -397,7 +397,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflows(self) -> None:
         """schedule() populates workflows and leaves them running."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
@@ -418,7 +418,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflows_bad_task_data(self) -> None:
         """Workflows with bad task data are skipped."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
@@ -453,7 +453,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflow_fails(self) -> None:
         """schedule() logs workflows that fail."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
@@ -482,7 +482,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_workflow_unblocks_children(self) -> None:
         """schedule() unblocks workflow children if possible."""
-        user = TestHelpersMixin.get_test_user()
+        user = self.get_test_user()
         WorkRequest.objects.all().delete()
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
@@ -513,8 +513,8 @@ class SchedulerTests(HelperMixin, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_worker_connected_without_a_work_request(self):
         """schedule() goes over all workers."""
-        self.create_worker(enabled=True)
-        self.create_worker(enabled=True)
+        self._create_worker(enabled=True)
+        self._create_worker(enabled=True)
 
         result = schedule()
 
@@ -525,7 +525,7 @@ class SchedulerTests(HelperMixin, TestCase):
     def test_worker_connected_with_a_work_request(self):
         """schedule() skips a worker with assigned work requests."""
         # Create worker_1 and assigns to work_request_1
-        worker_1 = self.create_worker(enabled=True)
+        worker_1 = self._create_worker(enabled=True)
         self.work_request_1.assign_worker(worker_1)
 
         # schedule() has no worker available
@@ -533,7 +533,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_worker_not_connected(self):
         """schedule() skips the workers that are not connected."""
-        worker = self.create_worker(enabled=True)
+        worker = self._create_worker(enabled=True)
         worker.connected_at = None
         worker.save()
 
@@ -541,7 +541,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_worker_not_enabled(self):
         """schedule() skips workers that are not enabled."""
-        worker = self.create_worker(enabled=False)
+        worker = self._create_worker(enabled=False)
         worker.mark_connected()
 
         self.assertEqual(schedule(), [])
@@ -552,7 +552,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
     def setUp(self) -> None:
         """Initialize test case."""
-        self.worker = self.create_worker(enabled=True)
+        self.worker = self._create_worker(enabled=True)
         self.patch_task_database()
 
     def test_no_work_request(self):
@@ -562,8 +562,8 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
     def test_skips_assigned_work_requests(self):
         """schedule_for_worker() doesn't pick assigned work requests."""
         # Create a running work request
-        worker_2 = self.create_worker(enabled=True)
-        work_request_1 = self.create_work_request()
+        worker_2 = self._create_worker(enabled=True)
+        work_request_1 = self.create_sample_sbuild_work_request()
         work_request_1.assign_worker(worker_2)
 
         result = schedule_for_worker(self.worker)
@@ -573,15 +573,19 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
     def test_skips_non_pending_work_requests(self):
         """schedule_for_worker() skips non-pending work requests."""
         # Create a completed work request
-        worker_2 = self.create_worker(enabled=True)
-        work_request_1 = self.create_work_request(assign_to=worker_2)
+        worker_2 = self._create_worker(enabled=True)
+        work_request_1 = self.create_sample_sbuild_work_request(
+            assign_to=worker_2
+        )
         work_request_1.mark_running()
         work_request_1.mark_completed(WorkRequest.Results.SUCCESS)
         # Create a running work request
-        work_request_2 = self.create_work_request(assign_to=worker_2)
+        work_request_2 = self.create_sample_sbuild_work_request(
+            assign_to=worker_2
+        )
         work_request_2.mark_running()
         # Create an aborted work request
-        work_request_2 = self.create_work_request()
+        work_request_2 = self.create_sample_sbuild_work_request()
         work_request_2.mark_aborted()
 
         result = schedule_for_worker(self.worker)
@@ -590,7 +594,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
     def test_skips_work_request_based_on_can_run_on(self):
         """schedule_for_worker() calls task->can_run_on."""
-        self.create_work_request()
+        self.create_sample_sbuild_work_request()
         # The request is for unstable-amd64, so can_run_on will return False
         self.worker.dynamic_metadata = {
             "system.worker_type": WorkerType.EXTERNAL,
@@ -605,7 +609,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
     def test_with_pending_unassigned_work_request(self):
         """schedule_for_worker() picks up the pending work request."""
         with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
-            work_request = self.create_work_request()
+            work_request = self.create_sample_sbuild_work_request()
 
         with self.captureOnCommitCallbacks() as on_commit:
             result = schedule_for_worker(self.worker)
@@ -620,7 +624,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
     def test_with_failing_configure_call(self):
         """schedule_for_worker() skips invalid data and marks it as an error."""
-        work_request = self.create_work_request()
+        work_request = self.create_sample_sbuild_work_request()
         work_request.task_data = {}  # invalid: it's missing required properties
         work_request.save()
 
@@ -641,7 +645,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
     def test_with_failing_compute_dynamic_data(self):
         """schedule_for_worker() handles failure to compute dynamic data."""
-        work_request = self.create_work_request()
+        work_request = self.create_sample_sbuild_work_request()
         work_request.task_data["backend"] = "unshare"
         del work_request.task_data["distribution"]
         work_request.task_data["environment"] = "bad-lookup"
@@ -668,14 +672,14 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_skips_tasks_in_deny_list(self):
         """schedule_for_worker() doesn't schedule task in denylist."""
-        self.create_work_request()  # is sbuild task
+        self.create_sample_sbuild_work_request()  # is sbuild task
         self.set_tasks_denylist(["foobar", "sbuild", "baz"])
 
         self.assertIsNone(schedule_for_worker(self.worker))
 
     def test_skips_tasks_not_in_allow_list(self):
         """schedule_for_worker() doesn't schedule task in denylist."""
-        self.create_work_request()  # is sbuild task
+        self.create_sample_sbuild_work_request()  # is sbuild task
         self.set_tasks_allowlist(["foobar", "baz"])
 
         self.assertIsNone(schedule_for_worker(self.worker))
@@ -683,7 +687,9 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_allowlist_takes_precedence_over_denylist(self):
         """A task that is in both allow/denylist is allowed."""
-        work_request = self.create_work_request()  # is sbuild task
+        work_request = (
+            self.create_sample_sbuild_work_request()
+        )  # is sbuild task
         self.set_tasks_allowlist(["sbuild"])
         self.set_tasks_denylist(["sbuild"])
 
@@ -701,7 +707,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
             (10, 0),
             (10, 1),
         ):
-            work_request = self.create_work_request()
+            work_request = self.create_sample_sbuild_work_request()
             work_request.priority_base = priority_base
             work_request.priority_adjustment = priority_adjustment
             work_request.save()
@@ -717,7 +723,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         now = timezone.now()
         list_of_work_requests = []
         for offset in (1, 0, 2):  # The second object created will be the oldest
-            work_request = self.create_work_request()
+            work_request = self.create_sample_sbuild_work_request()
             work_request.created_at = now + timedelta(seconds=offset)
             work_request.save()
             list_of_work_requests.append(work_request)
@@ -728,11 +734,11 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
     def test_signing_work_request(self):
         """schedule_for_worker() assigns a signing work request."""
-        signing_worker = self.create_worker(
+        signing_worker = self._create_worker(
             enabled=True, worker_type=WorkerType.SIGNING
         )
         with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
-            work_request = TestHelpersMixin.create_work_request(
+            work_request = self.create_work_request(
                 task_type=TaskTypes.SIGNING,
                 task_name="generatekey",
                 task_data={"purpose": "uefi", "description": "A UEFI key"},
@@ -745,8 +751,10 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
 
     def assert_schedule_for_worker_return_none(self, status):
         """Schedule_for_worker returns None if it has WorkRequest in status."""
-        work_request = self.create_work_request(assign_to=self.worker)
-        self.create_work_request()
+        work_request = self.create_sample_sbuild_work_request(
+            assign_to=self.worker
+        )
+        self.create_sample_sbuild_work_request()
 
         work_request.status = status
         work_request.save()
@@ -778,12 +786,12 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         }
 
         for _ in range(3):
-            work_request = TestHelpersMixin.create_work_request(
+            work_request = self.create_work_request(
                 task_type=TaskTypes.SERVER, task_name="servernoop"
             )
             self.assertEqual(work_request, schedule_for_worker(worker))
 
-        work_request = TestHelpersMixin.create_work_request(
+        work_request = self.create_work_request(
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
         self.assertIsNone(schedule_for_worker(worker))
@@ -810,7 +818,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
 
     def setUp(self):
         """Initialize test case."""
-        self.worker = self.create_worker(enabled=True)
+        self.worker = self._create_worker(enabled=True)
         self.patch_task_database()
 
     @override_settings(
@@ -819,7 +827,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     async def test_schedule_from_work_request_changed(self):
         """End to end: from WorkRequest.save(), notification to schedule()."""
         work_request_1 = await database_sync_to_async(
-            self.create_work_request
+            self.create_sample_sbuild_work_request
         )()
 
         self.assertIsNone(work_request_1.worker)
@@ -837,7 +845,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
 
         # Create another work request
         work_request_2 = await database_sync_to_async(
-            self.create_work_request
+            self.create_sample_sbuild_work_request
         )()
         self.assertIsNone(work_request_2.worker)
 
@@ -874,7 +882,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         await database_sync_to_async(self.worker.mark_disconnected)()
 
         work_request_1 = await database_sync_to_async(
-            self.create_work_request
+            self.create_sample_sbuild_work_request
         )()
 
         # The Worker is not connected: the work_request_1.worker is None
@@ -895,7 +903,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_worker_is_locked(self):
         """schedule_for_worker() fails when it fails to lock the Worker."""
-        self.create_work_request()
+        self.create_sample_sbuild_work_request()
 
         thread = RunInParallelTransaction(
             lambda: Worker.objects.select_for_update().get(id=self.worker.id)
@@ -910,7 +918,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_work_request_is_locked(self):
         """schedule_for_worker() fails when it fails to lock the WorkRequest."""
-        work_request = self.create_work_request()
+        work_request = self.create_sample_sbuild_work_request()
 
         thread = RunInParallelTransaction(
             lambda: WorkRequest.objects.select_for_update().get(
@@ -933,7 +941,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
         }
-        work_request = TestHelpersMixin.create_work_request(
+        work_request = self.create_work_request(
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
 

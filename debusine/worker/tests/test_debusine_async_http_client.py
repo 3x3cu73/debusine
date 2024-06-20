@@ -13,15 +13,13 @@ import itertools
 import logging
 
 
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
 from debusine.worker.tests import server
 
 
-class TestDebusineAsyncHttpClient(
-    TestHelpersMixin, server.DebusineAioHTTPTestCase
-):
+class TestDebusineAsyncHttpClient(server.DebusineAioHTTPTestCase, TestCase):
     """Tests for DebusineAsyncHttpClient."""
 
     async def setUpAsync(self):

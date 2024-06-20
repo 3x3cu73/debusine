@@ -13,7 +13,6 @@ import logging
 from unittest import mock
 
 from django.db import connections, transaction
-from django.test import TestCase, TransactionTestCase
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import (
@@ -23,7 +22,7 @@ from debusine.server.celery import (
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseTaskData, TaskTypes
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase, TransactionTestCase
 
 
 class TestTaskNotManagingTransactions(BaseServerTask[BaseTaskData]):
@@ -45,7 +44,7 @@ class TestTaskManagingTransactions(BaseServerTask[BaseTaskData]):
         return not connections["default"].in_atomic_block
 
 
-class RunServerTaskTests(TestHelpersMixin, TestCase):
+class RunServerTaskTests(TestCase):
     """Unit tests for :py:func:`run_server_task`."""
 
     def setUp(self):
@@ -208,7 +207,7 @@ class RunServerTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
 
 
-class RunServerTaskTransactionTests(TestHelpersMixin, TransactionTestCase):
+class RunServerTaskTransactionTests(TransactionTestCase):
     """Unit tests for :py:func:`run_server_task`."""
 
     def test_task_not_managing_transactions(self):

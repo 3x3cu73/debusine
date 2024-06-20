@@ -10,18 +10,28 @@
 """Common test-helper code involving django usage."""
 
 import asyncio
+import unittest
 from datetime import timedelta
-from typing import Any, cast
-from unittest import TestCase
+from typing import (
+    Any,
+    Protocol,
+    TYPE_CHECKING,
+    cast,
+    runtime_checkable,
+)
 from unittest.util import safe_repr
 
 from channels.layers import get_channel_layer
 
+import django.test
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 
+import requests
+
+# Relative import needed to break an import loop
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
@@ -44,22 +54,100 @@ from debusine.db.models import (
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.tasks.models import WorkerType
-from debusine.test import _BaseTestHelpersMixin
 from debusine.test.utils import data_generator
 
+from .base import TestCase as BaseTestCase  # noqa: ABS101
 
-class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
+if TYPE_CHECKING:
+    from debusine.server.views import ProblemResponse
+
+
+@runtime_checkable
+class JSONResponseProtocol(Protocol):
+    """A Django test client response with a monkey-patched json() method."""
+
+    def json(self) -> Any:
+        """Return the body of the response, parsed as JSON."""
+
+
+class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     """
-    Collection of database-related methods to help write unit tests.
+    Django-specific Debusine test methods.
 
-    This mixin-class provides different methods to set up various database
-    entries using the corresponding Django models.
+    This augments debusine.test.TestCase with django-specific assert statements
+    and factory functions.
 
-    In unit tests use TestHelpersMixin class.
+    This is the common base class for TestCase and TransactionTestCase, for
+    tests that do depend on Django code.
     """
 
-    @staticmethod
-    def get_test_user():
+    def assertResponse400(self, response, contents: str):
+        """Assert that response is Http400 and contents is in response."""
+        self.assertContains(
+            response,
+            contents,
+            status_code=400,
+            html=True,
+        )
+
+    def assertResponseProblem(
+        self,
+        response: "ProblemResponse",
+        title: str,
+        detail_pattern: str | None = None,
+        status_code: int = requests.codes.bad_request,
+    ):
+        """
+        Assert that response is a valid application/problem+json.
+
+        Assert that the content_type is application/problem+json and the
+        title exist and matches title.
+
+        :param response: response that it is asserting
+        :param status_code: assert response.status_code == status_code
+        :param title: exact match with response.data["title"]
+        :param detail_pattern: if not None: assertRegex with
+           response.data["detail"]. If None checks that response.data does not
+           contain "detail".
+        """
+        self.assertEqual(
+            response.status_code,
+            status_code,
+            f"response status {response.status_code} != {status_code}",
+        )
+
+        content_type = response.headers["Content-Type"]
+        self.assertEqual(
+            content_type,
+            "application/problem+json",
+            f'content_type "{content_type}" != ' f'"application/problem+json"',
+        )
+
+        assert isinstance(response, JSONResponseProtocol)
+        data = response.json()
+
+        self.assertIn("title", data, '"title" not found in response')
+
+        response_title = data["title"]
+        self.assertEqual(
+            response_title, title, f'title "{response_title}" != "{title}"'
+        )
+
+        if detail_pattern is not None:
+            self.assertIn("detail", data, '"detail" not found in response')
+
+            response_detail = str(data["detail"])
+            self.assertRegex(
+                response_detail,
+                detail_pattern,
+                f'Detail regexp "{detail_pattern}" did not '
+                f'match "{response_detail}"',
+            )
+        else:
+            self.assertNotIn("detail", data, '"detail" is in the response')
+
+    @classmethod
+    def get_test_user(cls):
         """Return a test user."""
         user_model = get_user_model()
         try:
@@ -70,10 +158,12 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
                 password="userpassword",
                 email="usertest@example.org",
             )
-        return user
+            return user
 
     @classmethod
-    def create_token_enabled(cls, with_user: bool = False, **kwargs):
+    def create_token_enabled(
+        cls, with_user: bool = False, **kwargs: Any
+    ) -> Token:
         """
         Return an enabled Token.
 
@@ -283,9 +373,10 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
             name=DEFAULT_WORKSPACE_NAME, default_file_store=file_store
         )
 
-        defaults = {"workspace": workspace}
+        defaults: dict[str, Any] = {"workspace": workspace}
         if "created_by" not in kwargs:
             token = cls.create_token_enabled(with_user=True)
+            assert token.user is not None
             defaults["created_by"] = token.user
 
         defaults.update(kwargs)
@@ -383,6 +474,20 @@ class _DatabaseHelpersMixin(_BaseTestHelpersMixin):
         )
 
 
+class TransactionTestCase(
+    BaseDjangoTestCase,
+    django.test.TransactionTestCase,
+):
+    """Debusine-specific extensions to django's TransactionTestCase."""
+
+
+class TestCase(
+    BaseDjangoTestCase,
+    django.test.TestCase,
+):
+    """Debusine-specific extensions to django's TestCase."""
+
+
 class ChannelsHelpersMixin:
     """
     Channel-related methods to help writing unit tests.
@@ -411,7 +516,7 @@ class ChannelsHelpersMixin:
         except asyncio.exceptions.TimeoutError:
             pass
         else:
-            cast(TestCase, self).fail(
+            cast(unittest.TestCase, self).fail(
                 "Expected nothing. Received: '%s'" % safe_repr(received)
             )
 
@@ -421,8 +526,8 @@ class ChannelsHelpersMixin:
             received = await asyncio.wait_for(
                 channel["layer"].receive(channel["name"]), timeout=0.1
             )
-            cast(TestCase, self).assertEqual(received, data)
+            cast(unittest.TestCase, self).assertEqual(received, data)
         except asyncio.exceptions.TimeoutError:
-            cast(TestCase, self).fail(
+            cast(unittest.TestCase, self).fail(
                 "Expected '%s' received nothing" % safe_repr(data)
             )
