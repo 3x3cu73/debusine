@@ -75,6 +75,7 @@ class BootstrapMixinTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up common data for tests."""
+        super().setUpTestData()
         cls.form = BootstrapMixinForm()
 
     def test_charfield_bootstrap_class(self):
@@ -162,6 +163,7 @@ class TokenFormTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize test objects."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
@@ -219,6 +221,7 @@ class WorkRequestFormTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize test objects."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
@@ -433,6 +436,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize test objects."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
@@ -692,6 +696,7 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize test objects."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )

@@ -30,6 +30,8 @@ from debusine.test import TestHelpersMixin
 class ChecksTests(TestHelpersMixin, TestCase):
     """Tests for functions in checks.py."""
 
+    playground_memory_file_store = False
+
     @override_settings()
     def test_check_directories_owners_mandatory_dirs_ok(self):
         """_check_directories_owners with mandatory dirs return empty list."""

@@ -12,7 +12,7 @@
 from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -44,7 +44,7 @@ from debusine.test.django import JSONResponseProtocol, TestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
 
-class WorkRequestMixin:
+class WorkRequestTestCase(TestCase):
     """Helper methods for tests with WorkRequest as response."""
 
     def check_response_for_work_request(
@@ -64,7 +64,7 @@ class WorkRequestMixin:
             .values_list("id", flat=True)
         )
 
-        cast(TestCase, self).assertEqual(
+        self.assertEqual(
             response.json(),
             {
                 'id': work_request.pk,
@@ -142,7 +142,7 @@ class WorkRequestMixin:
                 )
             work_requests = work_requests[start : start + page_size]
 
-        cast(TestCase, self).assertEqual(
+        self.assertEqual(
             response.json(),
             {
                 'next': next_url,
@@ -178,7 +178,7 @@ class WorkRequestMixin:
         )
 
 
-class WorkRequestViewTests(WorkRequestMixin, TestCase):
+class WorkRequestViewTests(WorkRequestTestCase):
     """Tests for WorkRequestView class."""
 
     def setUp(self):
@@ -663,6 +663,7 @@ class WorkRequestRetryViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up common data."""
+        super().setUpTestData()
         cls.work_request = cls.create_work_request(task_name="noop")
         # This token would be used by a debusine client using the API
         cls.token = cls.create_token_enabled(with_user=True)

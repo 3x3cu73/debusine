@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from django.test import TestCase
+import django.test
 
 from nacl.public import PrivateKey
 
+import debusine.test
 from debusine.signing.models import (
     AuditLog,
     Key,
@@ -30,10 +31,9 @@ from debusine.signing.models import (
     ProtectedKeyNaCl,
     ProtectedKeyStorage,
 )
-from debusine.test import TestHelpersMixin
 
 
-class ProtectedKeyNaClTests(TestCase):
+class ProtectedKeyNaClTests(django.test.TestCase):
     """Unit tests for `ProtectedKeyNaCl`."""
 
     def test_encrypt_error(self) -> None:
@@ -92,7 +92,7 @@ def _make_fake_fingerprint(length=64):
     return "".join(random.choices("0123456789ABCDEF", k=length))
 
 
-class KeyManagerTests(TestCase):
+class KeyManagerTests(django.test.TestCase):
     """Unit tests for `KeyManager`."""
 
     def test_generate_uefi(self) -> None:
@@ -196,7 +196,7 @@ class KeyManagerTests(TestCase):
         self.assertEqual(audit_log.created_by_work_request_id, 123)
 
 
-class KeyTests(TestHelpersMixin, TestCase):
+class KeyTests(debusine.test.TestCase, django.test.TestCase):
     """Unit tests for `Key`."""
 
     def test_sign_uefi(self) -> None:

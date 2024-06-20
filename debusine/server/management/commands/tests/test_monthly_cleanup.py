@@ -32,6 +32,8 @@ from debusine.test import TestHelpersMixin
 class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
     """Tests for monthly_cleanup command."""
 
+    playground_memory_file_store = False
+
     def setUp(self):
         """Set common objects and settings."""
         # Using override_settings does not work (perhaps because it's a

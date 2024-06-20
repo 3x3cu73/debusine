@@ -22,6 +22,8 @@ from debusine.test import TestHelpersMixin
 class TarArtifactTests(TestHelpersMixin, TestCase):
     """Tests for TarArtifact class."""
 
+    playground_memory_file_store = False
+
     def test_tar_small_chunks(self):
         """Assert that TarArtifact return data in small chunks."""
         file_paths = ["README"]

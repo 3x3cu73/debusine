@@ -213,7 +213,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
     def test_task_not_managing_transactions(self):
         """An atomic block is used for tasks that do not manage transactions."""
         worker = Worker.objects.get_or_create_celery()
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.SERVER,
             task_name="testtasknotmanagingtransactions",
             task_data={},
@@ -226,7 +226,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
     def test_task_managing_transactions(self):
         """An atomic block is not used for tasks that manage transactions."""
         worker = Worker.objects.get_or_create_celery()
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.SERVER,
             task_name="testtaskmanagingtransactions",
             task_data={},

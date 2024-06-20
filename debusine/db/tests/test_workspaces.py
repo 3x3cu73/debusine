@@ -59,6 +59,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up common data for tests."""
+        super().setUpTestData()
         cls.a = cls.create_workspace(name="a", public=True)
         cls.b = cls.create_workspace(name="b", public=True)
         cls.c = cls.create_workspace(name="c", public=True)
