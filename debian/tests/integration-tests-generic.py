@@ -89,8 +89,8 @@ class IntegrationGenericTests(unittest.TestCase):
         tmp_key_file = "/var/lib/debusine/server/key.tmp"
 
         shutil.move(key_file, tmp_key_file)
-        self.addCleanup(shutil.move, tmp_key_file, key_file)
         self.addCleanup(DebusineServer.restart)
+        self.addCleanup(shutil.move, tmp_key_file, key_file)
 
         # Cannot start because key file cannot be read
         self.assertEqual(DebusineServer.restart().returncode, 1)
