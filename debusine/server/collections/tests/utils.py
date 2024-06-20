@@ -11,12 +11,10 @@
 
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
-    Collection,
     CollectionItem,
-    default_workspace,
 )
 from debusine.server.collections import (
     DebianSuiteLintianManager,
@@ -135,14 +133,4 @@ class CollectionTestMixin(TestHelpersMixin):
             self.create_lintian_artifact(related_item.artifact),
             user=user,
             variables={"derived_from_ids": [related_item.id]},
-        )
-
-    def create_debian_environments_collection(
-        self, name: str = "debian"
-    ) -> Collection:
-        """Create a debian:environments collection."""
-        return Collection.objects.create(
-            name=name,
-            category=CollectionCategory.ENVIRONMENTS,
-            workspace=default_workspace(),
         )
