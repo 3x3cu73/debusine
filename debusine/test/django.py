@@ -373,7 +373,11 @@ class ChannelsHelpersMixin:
     Provides methods to setup a channel and assert messages or lack of messages.
     """
 
-    async def create_channel(self, group_name) -> dict[str, Any]:
+    # TODO: coverage is confused by something here, possibly
+    # https://github.com/python/cpython/issues/106749
+    async def create_channel(
+        self, group_name
+    ) -> dict[str, Any]:  # pragma: no cover
         """
         Create a channel and add it to the group named ``group_name``.
 

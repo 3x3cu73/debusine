@@ -586,6 +586,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         consumer.channel_layer = mock.AsyncMock()
         consumer.channel_name = "some-channel-name"
+        consumer._channel_added_to_group = True
         await consumer.disconnect("close_code")
 
         consumer.channel_layer.group_discard.assert_awaited_once_with(

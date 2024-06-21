@@ -246,6 +246,11 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
         self._query_string: dict[str, str] = {}
 
+        # RedisPubSubChannelLayer in channels_redis 4.0.0 has a bug in
+        # group_discard where it fails if group_add hadn't been called.
+        # This was fixed in 4.1.0, but work around it.
+        self._channel_added_to_group: bool = False
+
     async def _get_workspaces_from_query_params(self):
         workspace_names = self._query_string.get("workspaces")
 
@@ -302,6 +307,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         await self.channel_layer.group_add(
             "work_request_completed", self.channel_name
         )
+        self._channel_added_to_group = True
 
         await self.send(
             text_data=json.dumps(
@@ -313,9 +319,11 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code):  # noqa: U100
         """Client is disconnecting, clean-up."""
-        await self.channel_layer.group_discard(
-            "work_request_completed", self.channel_name
-        )
+        if self._channel_added_to_group:
+            await self.channel_layer.group_discard(
+                "work_request_completed", self.channel_name
+            )
+        self._channel_added_to_group = False
 
     @database_sync_to_async
     def _get_pending_work_requests(
