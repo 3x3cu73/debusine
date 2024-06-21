@@ -15,10 +15,11 @@ from unittest.mock import MagicMock
 import psutil
 
 from debusine.tasks.models import WorkerType
+from debusine.test import TestHelpersMixin
 from debusine.worker import system_information
 
 
-class TestSystemInformation(TestCase):
+class TestSystemInformation(TestHelpersMixin, TestCase):
     """Test for system_information.py functions."""
 
     def test_total_physical_memory(self):
@@ -45,9 +46,9 @@ class TestSystemInformation(TestCase):
         # Check that it matches the underlying implementation
         self.assertEqual(cpu_count, psutil.cpu_count())
 
-    def test_architecture(self):
-        """Test architecture function."""
-        architecture = system_information.architecture()
+    def test_host_architecture(self):
+        """Test host_architecture() function."""
+        architecture = system_information.host_architecture()
 
         # Assert that architecture "looks good": type, length, no end of line
         self.assertIsInstance(architecture, str)
@@ -68,58 +69,132 @@ class TestSystemInformation(TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def test_architecture_not_available(self):
-        """Test architecture function: return None, dpkg not available."""
+    def test_host_architecture_dpkg_not_available(self):
+        """
+        Test host_architecture function: return None.
+
+        dpkg is not available or returns an error.
+        """
         mocked = self.patch_subprocess_check_output()
         mocked.side_effect = FileNotFoundError()
-        self.assertIsNone(system_information.architecture())
+        self.assertIsNone(system_information.host_architecture())
 
         mocked.side_effect = subprocess.CalledProcessError(
             1, ["dpkg", "--print-architecture"]
         )
-        self.assertIsNone(system_information.architecture())
+        self.assertIsNone(system_information.host_architecture())
 
-    def test_system_metadata_without_architecture(self):
-        """system_metadata() does not include architecture related keys."""
-        with mock.patch(
-            "debusine.worker.system_information.architecture", return_value=None
-        ) as mocked:
-            metadata = system_information.system_metadata(WorkerType.EXTERNAL)
+    def test_kernel_supported_architectures_arch_test_not_available(self):
+        """
+        Test kernel_supported_architectures return None.
 
-        mocked.assert_called()
-        self.assertNotIn("system:host_architecture", metadata)
+        arch-test is not available or returns an error.
+        """
+        mocked = self.patch_subprocess_check_output()
 
-    def test_system_metadata_external(self):
-        """system_metadata() returns valid metadata for an external worker."""
-        total_physical_memory = system_information.total_physical_memory()
-        cpu_count = system_information.cpu_count()
-        host_architecture = system_information.architecture()
+        # arch-test is not found (e.g. not installed)
+        mocked.side_effect = FileNotFoundError()
+        self.assertIsNone(system_information.kernel_supported_architectures())
+
+        # arch-test return an error
+        mocked.side_effect = subprocess.CalledProcessError(
+            1, ["arch-test", "-n"]
+        )
+        self.assertIsNone(system_information.kernel_supported_architectures())
+
+    def test_kernel_supported_architectures(self):
+        """Test kernel_supported_architectures returns a list of archs."""
+        mocked = self.patch_subprocess_check_output()
+
+        architectures = ["x1", "x2"]
+        mocked.side_effect = ["x2\nx1\n"]
 
         self.assertEqual(
-            system_information.system_metadata(WorkerType.EXTERNAL),
-            {
-                "system:cpu_count": cpu_count,
-                "system:total_physical_memory": total_physical_memory,
-                "system:worker_type": WorkerType.EXTERNAL,
-                "system:host_architecture": host_architecture,
-                "system:architectures": [host_architecture],
-            },
+            system_information.kernel_supported_architectures(), architectures
         )
+
+    def test_system_metadata_without_host_kernel_supported_architectures(self):
+        """
+        system_metadata() does not include architectures related keys.
+
+        Functions host_architecture and kernel_supported_architectures returned
+        None.
+        """
+        with mock.patch(
+            "debusine.worker.system_information.host_architecture",
+            return_value=None,
+        ) as architecture_mocked, mock.patch(
+            "debusine.worker.system_information.kernel_supported_architectures",
+            return_value=None,
+        ) as kernel_supported_architectures_mocked:
+            metadata = system_information.system_metadata(WorkerType.EXTERNAL)
+
+        architecture_mocked.assert_called()
+        kernel_supported_architectures_mocked.assert_called()
+
+        self.assertNotIn("system:host_architecture", metadata)
+        self.assertNotIn("system:architectures", metadata)
+
+    def test_system_metadata_architectures_same_as_host_architecture(self):
+        """
+        system_metadata() returns valid metadata for an external worker.
+
+        Method system_information.kernel_supported_architectures() returns
+        None: architectures is the same as host_architecture.
+        """
+        total_physical_memory = system_information.total_physical_memory()
+        cpu_count = system_information.cpu_count()
+        host_architecture = system_information.host_architecture()
+
+        with mock.patch(
+            "debusine.worker.system_information.kernel_supported_architectures",
+            return_value=None,
+        ):
+            self.assertEqual(
+                system_information.system_metadata(WorkerType.EXTERNAL),
+                {
+                    "system:cpu_count": cpu_count,
+                    "system:total_physical_memory": total_physical_memory,
+                    "system:worker_type": WorkerType.EXTERNAL,
+                    "system:host_architecture": host_architecture,
+                    "system:architectures": [host_architecture],
+                },
+            )
+
+    def test_system_metadata_architectures_different_to_host_architecture(self):
+        """system_metadata() populates architectures."""
+        host_architecture = system_information.host_architecture()
+        kernel_supported_architectures = ["x1", "x2"]
+        with mock.patch(
+            "debusine.worker.system_information.kernel_supported_architectures",
+            return_value=kernel_supported_architectures,
+        ):
+            self.assertDictContainsAll(
+                system_information.system_metadata(WorkerType.EXTERNAL),
+                {
+                    "system:host_architecture": host_architecture,
+                    "system:architectures": kernel_supported_architectures,
+                },
+            )
 
     def test_system_metadata_celery(self):
         """system_metadata() returns valid metadata for a Celery worker."""
         total_physical_memory = system_information.total_physical_memory()
         cpu_count = system_information.cpu_count()
-        host_architecture = system_information.architecture()
+        host_architecture = system_information.host_architecture()
+
+        system_metadata = system_information.system_metadata(WorkerType.CELERY)
+
+        # system:architectures is tested in other unit tests
+        system_metadata.pop("system:architectures")
 
         self.assertEqual(
-            system_information.system_metadata(WorkerType.CELERY),
+            system_metadata,
             {
                 "system:cpu_count": cpu_count,
                 "system:total_physical_memory": total_physical_memory,
                 "system:worker_type": WorkerType.CELERY,
                 "system:host_architecture": host_architecture,
-                "system:architectures": [host_architecture],
             },
         )
 
@@ -127,15 +202,19 @@ class TestSystemInformation(TestCase):
         """system_metadata() returns valid metadata for a signing worker."""
         total_physical_memory = system_information.total_physical_memory()
         cpu_count = system_information.cpu_count()
-        host_architecture = system_information.architecture()
+        host_architecture = system_information.host_architecture()
+
+        system_metadata = system_information.system_metadata(WorkerType.SIGNING)
+
+        # system:architectures is tested in other unit tests
+        system_metadata.pop("system:architectures")
 
         self.assertEqual(
-            system_information.system_metadata(WorkerType.SIGNING),
+            system_metadata,
             {
                 "system:cpu_count": cpu_count,
                 "system:total_physical_memory": total_physical_memory,
                 "system:worker_type": WorkerType.SIGNING,
                 "system:host_architecture": host_architecture,
-                "system:architectures": [host_architecture],
             },
         )

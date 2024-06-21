@@ -142,6 +142,7 @@ Depends:
  ${misc:Depends},
  ${python3:Depends},
 Recommends:
+ arch-test,
  autopkgtest,
  debootstrap,
  debos,
