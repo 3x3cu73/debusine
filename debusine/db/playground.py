@@ -19,10 +19,13 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.playground import ArtifactPlayground
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
+    CollectionItem,
     DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     File,
@@ -38,12 +41,20 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
-from debusine.tasks.models import WorkerType
+from debusine.server.workflows.models import WorkRequestWorkflowData
+from debusine.tasks.models import (
+    BackendType,
+    SbuildBuildComponent,
+    SbuildData,
+    SbuildInput,
+    WorkerType,
+)
 from debusine.test.utils import data_generator
 
 
-class Playground:
+class Playground(ArtifactPlayground):
     """Generate data scenarios for the database."""
 
     def __init__(
@@ -384,3 +395,255 @@ class Playground:
         return ArtifactRelation.objects.create(
             artifact=artifact, target=target, type=relation_type
         )
+
+    def create_source_artifact(
+        self,
+        *,
+        name: str = "hello",
+        version: str = "1.0-1",
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        create_files: bool = False,
+    ) -> Artifact:
+        """Create an artifact for a source package."""
+        with tempfile.TemporaryDirectory() as tempdir:
+            workdir = Path(tempdir)
+            source_package = self.create_source_package(
+                workdir, name=name, version=version
+            )
+            source, _ = self.create_artifact(
+                paths={
+                    name: path.read_bytes()
+                    for name, path in source_package.files.items()
+                },
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                workspace=workspace or self.get_default_workspace(),
+                data=model_to_json_serializable_dict(source_package.data),
+                created_by=created_by or self.get_default_user(),
+                create_files=create_files,
+            )
+            return source
+
+    def create_debian_environments_collection(
+        self, name: str = "debian", *, workspace: Workspace | None = None
+    ) -> Collection:
+        """Create a debian:environments collection."""
+        if workspace is None:
+            workspace = self.get_default_workspace()
+        collection, _ = Collection.objects.get_or_create(
+            name=name,
+            category=CollectionCategory.ENVIRONMENTS,
+            workspace=workspace,
+        )
+        return collection
+
+    def create_debian_environment(  # noqa: C901
+        self,
+        *,
+        environment: Artifact | None = None,
+        category: ArtifactCategory = ArtifactCategory.SYSTEM_TARBALL,
+        codename: str = "bookworm",
+        architecture: str = "amd64",
+        variant: str | None = None,
+        collection: Collection | None = None,
+        user: User | None = None,
+        variables: dict[str, Any] | None = None,
+        workspace: Workspace | None = None,
+    ) -> CollectionItem:
+        """Create a debian build environment."""
+        if workspace is None:
+            workspace = self.get_default_workspace()
+        if collection is None:
+            collection = self.create_debian_environments_collection()
+        if user is None:
+            user = self.get_default_user()
+        if variant is None and variables is not None:
+            variant = variables.get("variant")
+        if variant is None:
+            variant = "apt"
+        if environment is None:
+            # Try looking up an existing environment
+            lookup_string = (
+                f"{collection.name}@{collection.category}"
+                f"/match:codename={codename}"
+                f":architecture={architecture}"
+                # FIXME with this match fails when run twice in a row
+                f":variant={variant or variables}"
+            )
+            if category == ArtifactCategory.SYSTEM_TARBALL:
+                lookup_string += ":format=tarball"
+            else:
+                lookup_string += ":format=image"
+            try:
+                lookup_result = lookup_single(
+                    lookup_string, workspace, user=user
+                )
+                assert lookup_result.collection_item is not None
+                return lookup_result.collection_item
+            except KeyError:
+                pass
+        if environment is None:
+            # Lookup failed: create it
+            data = {
+                "codename": codename,
+                "architecture": architecture,
+                "variant": variant,
+            }
+            environment, _ = self.create_artifact(
+                category=category,
+                data={**data, "with_dev": True},
+                workspace=workspace,
+            )
+        if variables is None:
+            variables = {"backend": "unshare", "variant": variant}
+
+        try:
+            return CollectionItem.active_objects.get(
+                parent_collection=collection,
+                artifact=environment,
+                data__contains=variables,
+            )
+        except CollectionItem.DoesNotExist:
+            pass
+
+        manager = collection.manager
+        item = manager.add_artifact(environment, user=user, variables=variables)
+        return item
+
+    def create_sbuild_work_request(
+        self,
+        *,
+        source: Artifact,
+        architecture: str = "all",
+        environment: Artifact,
+        workflow: WorkRequest | None = None,
+        workspace: Workspace | None = None,
+    ) -> WorkRequest:
+        """Create a sbuild work request."""
+        task_data = SbuildData(
+            input=SbuildInput(source_artifact=source.pk),
+            host_architecture=architecture,
+            environment=environment.pk,
+            backend=BackendType.UNSHARE,
+            build_components=[
+                (
+                    SbuildBuildComponent.ALL
+                    if architecture == "all"
+                    else SbuildBuildComponent.ANY
+                )
+            ],
+        )
+        if workflow:
+            return workflow.create_child(
+                task_name="sbuild",
+                task_data=task_data.dict(),
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Build {architecture}",
+                    step=f"build-{architecture}",
+                ),
+            )
+        else:
+            return self.create_work_request(
+                task_name="sbuild",
+                task_data=task_data.dict(),
+                workspace=workspace or self.get_default_workspace(),
+            )
+
+    def simulate_package_build(
+        self,
+        source: Artifact,
+        *,
+        architecture: str = "all",
+        workflow: WorkRequest | None = None,
+        environment: Artifact | None = None,
+        worker: Worker | None = None,
+    ) -> WorkRequest:
+        """Generate database objects as if a package build happened."""
+        workspace = source.workspace
+        name = source.data["name"]
+        version = source.data["version"]
+
+        if environment is None:
+            environment_item = self.create_debian_environment()
+            assert environment_item.artifact is not None
+            environment = environment_item.artifact
+
+        build_arch = environment.data["architecture"]
+
+        # Create sbuild work request
+        work_request = self.create_sbuild_work_request(
+            source=source,
+            architecture=architecture,
+            environment=environment,
+            workflow=workflow,
+            workspace=workspace,
+        )
+
+        # Assign a worker
+        if worker is None:
+            worker = self.create_worker()
+        work_request.assign_worker(worker)
+        work_request.mark_running()
+
+        with tempfile.TemporaryDirectory() as tempdir:
+            workdir = Path(tempdir)
+
+            # Add a build log
+            buildlog_file = workdir / f"{name}_{version}_{build_arch}.build"
+            buildlog_file.write_text(buildlog_file.name)
+            buildlog = self.create_package_build_log(buildlog_file)
+            buildlog_artifact, _ = self.create_artifact(
+                paths={buildlog_file.name: buildlog_file.read_bytes()},
+                category=buildlog.category,
+                workspace=workspace,
+                data=model_to_json_serializable_dict(buildlog.data),
+                work_request=work_request,
+                created_by=work_request.created_by,
+                create_files=True,
+            )
+            self.create_artifact_relation(
+                buildlog_artifact, source, ArtifactRelation.Relations.RELATES_TO
+            )
+
+            # Add the .deb
+            binarypackage = self.create_binary_package(
+                workdir, name=name, version=version, architecture=architecture
+            )
+            deb_file = next(iter(binarypackage.files.values()))
+            binarypackage_artifact, _ = self.create_artifact(
+                paths={deb_file.name: deb_file.read_bytes()},
+                category=binarypackage.category,
+                workspace=workspace,
+                data=model_to_json_serializable_dict(binarypackage.data),
+                work_request=work_request,
+                created_by=work_request.created_by,
+                create_files=True,
+            )
+            self.create_artifact_relation(
+                binarypackage_artifact,
+                source,
+                ArtifactRelation.Relations.BUILT_USING,
+            )
+            self.create_artifact_relation(
+                buildlog_artifact,
+                binarypackage_artifact,
+                ArtifactRelation.Relations.RELATES_TO,
+            )
+
+            # TODO: create the .changes file / Upload artifact
+            # TODO:     adding the .dsc, the sources, the .deb
+            # TODO: self.create_artifact_relation(
+            # TODO:     upload,
+            # TODO:     binarypackage_artifact,
+            # TODO:     ArtifactRelation.Relations.EXTENDS,
+            # TODO: )
+            # TODO: self.create_artifact_relation(
+            # TODO:     upload,
+            # TODO:     binarypackage_artifact,
+            # TODO:     ArtifactRelation.Relations.RELATES_TO,
+            # TODO: )
+
+            # Complete the task
+            work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+        return work_request

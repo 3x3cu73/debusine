@@ -8,13 +8,12 @@
 # contained in the LICENSE file.
 
 """Unit tests for the SbuildWorkflow class."""
-from typing import Any, cast
+from typing import Any
 
 from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
-from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
@@ -57,24 +56,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         """Test that validate_input passes a valid case."""
         user = self.get_test_user()
 
-        environments = self.create_debian_environments_collection()
-        environments_manager = cast(
-            DebianEnvironmentsManager, environments.manager
-        )
-
-        data = {
-            "codename": "bookworm",
-            "architecture": "amd64",
-            "variant": "apt",
-        }
-        tarball, _ = self.create_artifact(
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data={**data, "with_dev": True},
-        )
-
-        tarball_item = environments_manager.add_artifact(
-            tarball, user=user, variables={"backend": "unshare"}
-        )
+        tarball_item = self.playground.create_debian_environment()
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all"}
@@ -112,9 +94,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             data={**data, "with_dev": True},
         )
         # add with explicit :variant
-        tarball_item = environments_manager.add_artifact(
-            tarball,
-            user=user,
+        tarball_item = self.playground.create_debian_environment(
+            environment=tarball_item.artifact,
             variables={"variant": "buildd", "backend": "unshare"},
         )
 
@@ -260,7 +241,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_work_request_unshare(self) -> None:
         """Test creating a Sbuild workflow workrequest with unshare."""
-        environments = self.create_debian_environments_collection()
+        environments = self.playground.create_debian_environments_collection()
         tarballs = {
             arch: self.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
@@ -446,7 +427,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         orchestrator = create_orchestrator(source, backend="qemu")
         self.assertEqual(orchestrator.environment_type, "image")
 
-        self.create_debian_environments_collection()
+        self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(
             WorkflowValidationError, "environment not found for"
         ):

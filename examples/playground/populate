@@ -37,11 +37,12 @@ django.setup()
 from django.core.management import execute_from_command_line
 from django.db import transaction  # noqa: E402
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
+    CollectionItem,
     File,
     FileInArtifact,
     User,
@@ -141,142 +142,43 @@ class Populate(Playground):
             data={"may_reuse_versions": False},
         )
 
-    def create_file_in_backend(
-        self,
-        backend: FileBackendInterface[Any],
-        contents: bytes = b"test",
-    ) -> File:
-        """
-        Create a temporary file and adds it in the backend.
-
-        :param backend: file backend to add the file in
-        :param contents: contents of the file
-        :param remove_file_from_backend: schedule removing file from the backend
-        """
-        with tempfile.NamedTemporaryFile() as tf:
-            tf.write(contents)
-            tf.flush()
-            temporary_file = Path(tf.name)
-
-            fileobj = backend.add_file(temporary_file)
-        return fileobj
-
-    def create_artifact(
-        self,
-        files: dict[str, bytes],
-        *,
-        category: str = "test",
-        data: dict[str, Any] | None = None,
-        expiration_delay: int | None = None,
-        work_request: WorkRequest | None = None,
-    ) -> Artifact:
-        """
-        Create an artifact and return tuple with the artifact and files data.
-
-        :param paths: list of paths to create (will contain random data)
-        :param files_size: size of the test data
-        :param category: this artifact's category (see :ref:`artifacts`)
-        :param data: key-value data for this artifact (see :ref:`artifacts`)
-        :param expiration_delay: set expiration_delay field (in days)
-        :param work_request: work request that created this artifact
-        :param created_by: set Artifact.created_by to it
-        :param create_files: create a file and add it into the LocalFileBackend
-
-        This method returns a tuple:
-        - artifact: Artifact
-        - files_contents: Dict[str, bytes] (paths and test data)
-        """
-        artifact = Artifact.objects.create(
-            category=category,
-            workspace=self.workspace,
-            data=data or {},
-            expiration_delay=(
-                datetime.timedelta(expiration_delay)
-                if expiration_delay is not None
-                else None
-            ),
-            created_by_work_request=work_request,
-            created_by=self.user,
-        )
-
-        file_backend = self.workspace.default_file_store.get_backend_object()
-        for path, contents in files.items():
-            fileobj = self.create_file_in_backend(file_backend, contents)
-            FileInArtifact.objects.create(
-                artifact=artifact, path=path, file=fileobj
-            )
-
-        return artifact
-
-    def create_source_package(
-        self, name: str, version: str, paths: list[str]
-    ) -> Artifact:
-        """Create a minimal `debian:source-package` artifact."""
-        return self.create_artifact(
-            category="debian:source-package",
-            data={
-                "name": name,
-                "version": version,
-                "type": "dpkg",
-                "dsc_fields": {},
-            },
-            files={path: path.encode() for path in paths},
-        )
-
-    def create_binary_package(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        name: str,
-        version: str,
-        architecture: str,
-        paths: list[str],
-    ) -> Artifact:
-        """Create a minimal `debian:binary-package` artifact."""
-        return self.create_artifact(
-            category="debian:binary-package",
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "deb_fields": {
-                    "Package": name,
-                    "Version": version,
-                    "Architecture": architecture,
-                },
-                "deb_control_files": [],
-            },
-            files={path: path.encode() for path in paths},
-        )
-
-    def populate_suite(self):
-        """Populate the debian:suite collection with artifacts."""
-        srcpkg = self.create_source_package(
-            "hello",
-            "1.0-1",
-            [
-                "hello_1.0-1.dsc",
-                "hello_1.0-1.debian.tar.xz",
-                "hello_1.0.orig.tar.xz",
-            ],
-        )
-        binpkg = self.create_binary_package(
-            "hello", "1.0-1", "hello", "1.0-1", "all", ["hello_1.0-1_all.deb"]
-        )
-        self.create_artifact_relation(
-            binpkg, srcpkg, ArtifactRelation.Relations.BUILT_USING
+    def add_results_to_suite(self, work_request: WorkRequest) -> None:
+        """Add the work request build results to suite_collection."""
+        source = Artifact.objects.get(
+            pk=work_request.task_data["input"]["source_artifact"]
         )
 
         suite_manager = self.suite_collection.manager
-        suite_manager.add_source_package(
-            srcpkg, user=self.user, component="main", section="devel"
-        )
-        suite_manager.add_binary_package(
-            binpkg,
-            user=self.user,
-            component="main",
-            section="devel",
-            priority="optional",
-        )
+
+        if not CollectionItem.active_objects.filter(
+            parent_collection=self.suite_collection, artifact=source
+        ).exists():
+            suite_manager.add_source_package(
+                source, user=self.user, component="main", section="devel"
+            )
+        for binary in Artifact.objects.filter(
+            created_by_work_request=work_request,
+            category=ArtifactCategory.BINARY_PACKAGE,
+        ):
+            suite_manager.add_binary_package(
+                binary,
+                user=self.user,
+                component="main",
+                section="devel",
+                priority="optional",
+            )
+
+    def populate_suite(self):
+        """Populate the debian:suite collection with artifacts."""
+        hello = self.create_source_artifact(name="hello", version="1.0-1")
+        wr = self.simulate_package_build(hello, architecture="amd64")
+        self.add_results_to_suite(wr)
+
+        dpkg = self.create_source_artifact(name="dpkg", version="1.21.22")
+        wr = self.simulate_package_build(dpkg, architecture="amd64")
+        self.add_results_to_suite(wr)
+        wr = self.simulate_package_build(dpkg, architecture="armhf")
+        self.add_results_to_suite(wr)
 
     def populate_users(self):
         """Set password for test user."""
