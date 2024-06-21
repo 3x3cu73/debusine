@@ -52,7 +52,7 @@ from debusine.db.models import (
 from debusine.server.file_backend.interface import (
     FileBackendInterface,
 )  # noqa: E402
-from debusine.test.playground import Playground
+from debusine.db.playground import Playground
 
 
 def debusine(*args: str, **kwargs: Any) -> subprocess.CompletedProcess:
