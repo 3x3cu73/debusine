@@ -1,0 +1,14 @@
+{% extends "web/_base.html" %}
+{% block main-layout %}
+    <div class="row">
+        <div class="col">
+            {% block content %}{% endblock %}
+        </div>
+        <div class="col-3">
+            <div class="btn-group d-block" role="toolbar" aria-label="Quick actions">
+                {% block quick-actions %}{% endblock %}
+            </div>
+            {% block content-right %}{% endblock %}
+        </div>
+    </div>
+{% endblock %}
