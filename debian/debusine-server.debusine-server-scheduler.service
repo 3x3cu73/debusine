@@ -10,6 +10,6 @@ User=debusine-server
 Group=debusine-server
 WorkingDirectory=~
 PrivateTmp=true
-ExecStart=/usr/bin/python3 -m celery -A debusine.project worker -l INFO -Q scheduler --concurrency 1
+ExecStart=/usr/bin/python3 -m celery -A debusine.project worker -l INFO -n scheduler@%%h -Q scheduler --concurrency 1
 Restart=on-failure
 RestartSec=5
