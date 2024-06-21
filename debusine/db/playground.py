@@ -51,7 +51,6 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.test.utils import data_generator
 
 
 class Playground(ArtifactPlayground):
@@ -312,6 +311,9 @@ class Playground(ArtifactPlayground):
         - artifact: Artifact
         - files_contents: Dict[str, bytes] (paths and test data)
         """
+        # Import here to avoid a circular loop
+        from debusine.test.utils import data_generator
+
         if skip_add_files_in_store and not create_files:
             raise ValueError(
                 "skip_add_files_in_store must be False if create_files is False"
