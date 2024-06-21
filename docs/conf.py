@@ -27,8 +27,8 @@ django.setup()
 # -- Project information -----------------------------------------------------
 
 project = 'Debusine'
-copyright = f'2019-{date.today().year}, The Debusine developers'
-author = 'The Debusine developers'
+copyright = f'2019-{date.today().year}, The Debusine Developers'
+author = 'The Debusine Developers'
 
 # The short X.Y version
 version = ''
