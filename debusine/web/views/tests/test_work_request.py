@@ -122,29 +122,33 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             info_list.li[6], f"Task name: {self.work_request.task_name}"
         )
 
-        for artifact in Artifact.objects.filter(
-            created_by_work_request=self.work_request
-        ):
-            artifact_url = reverse(
-                "artifacts:detail",
-                kwargs={"artifact_id": artifact.id},
-            )
-
-            # Contains artifact's URL, download link and category
-            artifact_download_url = (
-                reverse(
-                    "artifacts:download",
-                    kwargs={"artifact_id": artifact.id},
-                )
-                + "?archive=tar.gz"
-            )
-            self.assertContains(
-                response,
-                f'<li>Id: <a href="{artifact_url}">{artifact.id}</a> '
-                f'(<a href="{artifact_download_url}">download</a>) '
-                f'Category: {artifact.category}</li>',
-                html=True,
-            )
+        # Check artifact list
+        output_artifacts = tree.xpath("//div[@id='output-artifacts']")[0]
+        self.assertEqual(len(output_artifacts.div), 1)
+        card = output_artifacts.div[0]
+        card_header = card.div
+        self.assertEqual("".join(card_header.itertext()).strip(), "Artifact")
+        artifact_li = card.ul.li[0]
+        self.assertEqual(
+            artifact_li.a.get("href"),
+            reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
+        )
+        self.assertEqual("".join(card_header.itertext()).strip(), "Artifact")
+        card_actions = card.ul.li[0].div.div[0]
+        self.assertEqual(len(card_actions.a), 2)
+        self.assertEqual(
+            card_actions.a[0].get("href"),
+            reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
+        )
+        self.assertEqual(card_actions.a[0].span.get("class"), "bi bi-search")
+        self.assertEqual(
+            card_actions.a[1].get("href"),
+            reverse("artifacts:download", kwargs={"artifact_id": artifact.id})
+            + "?archive=tar.gz",
+        )
+        self.assertEqual(
+            card_actions.a[1].span.get("class"), "bi bi-file-earmark-arrow-down"
+        )
 
         self.assertEqual(
             response.context["artifacts"].query.order_by, ("category", "id")
@@ -183,15 +187,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             response, "<h1>Workflow information</h1>", html=True
         )
 
-    def test_get_work_request_artifacts_expired(self):
-        """A completed request with no artifacts means they expired."""
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "<li>Artifacts: expired</li>", html=True)
-
     def test_get_work_request_artifacts_aborted(self):
         """An aborted request with no artifacts does not mean they expired."""
         self.work_request.status = WorkRequest.Statuses.ABORTED
@@ -202,7 +197,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "<li>Artifacts:</li>", html=True)
+        tree = self.assertHTMLValid(response)
+        info_list = tree.xpath("//ul[@id='work-request-information']")[0]
+        # The "Built artifacts: expired" entry is not shown
+        self.assertRegex(info_list.li[7].text.strip(), r"^Created by:")
 
     def test_get_work_request_no_retry_if_logged_out(self):
         """No retry link if the user is logged out."""
@@ -246,7 +244,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
         form = tree.xpath("//form[@id='form-retry']")[0]
-        self.assertEqual(form.button.text.strip(), "Retry")
+        self.assertEqual(form.button.get("title").strip(), "Retry")
         self.assertEqual(form.get("method"), "post")
         self.assertEqual(
             form.get("action"),
@@ -292,9 +290,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
     def make_work_request_lintian(self, work_request: WorkRequest):
         """Change work_request to "lintian", create source artifact."""
         work_request.task_name = "lintian"
-        source_artifact, _ = self.create_artifact(
-            paths=["hello.dsc"], create_files=True
-        )
+        source_artifact = self.playground.create_source_artifact()
         work_request.task_data = {
             "input": {
                 "source_artifact": source_artifact.id,
@@ -337,14 +333,20 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         artifact, _ = self.create_artifact(
             paths=[Lintian.CAPTURE_OUTPUT_FILENAME],
             create_files=True,
+            category=LintianArtifact._category,
+            data={
+                "summary": {
+                    "package_filename": {"hello": "hello.dsc"},
+                    "tags_count_by_severity": {},
+                    "tags_found": [],
+                    "overridden_tags_found": [],
+                    "lintian_version": "2.117.0",
+                    "distribution": "sid",
+                },
+            },
         )
-        artifact.category = LintianArtifact._category
         artifact.created_by_work_request = self.work_request
-        artifact.data = {
-            "summary": {"package_filename": {"hello": "hello.dsc"}}
-        }
         artifact.save()
-
         return artifact
 
     def test_do_not_use_available_plugin_use_default(self):

@@ -9,10 +9,10 @@
 
 """Tests for override_query_parameters."""
 
+from unittest import TestCase
 from unittest.mock import MagicMock
 
 from django.http import QueryDict
-from django.test import TestCase
 
 from debusine.web.templatetags.override_query_parameters import (
     override_query_parameters,
