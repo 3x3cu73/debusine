@@ -256,10 +256,21 @@ class Playground(contextlib.ExitStack):
         """Get the IPv6 address to connect to the server."""
         return server.public_net.ipv6.ip.split("/")[0] + "1"
 
+    def get_address_ipv4(
+        self, server: hcloud.servers.client.BoundServer
+    ) -> str:
+        """Get the IPv4 address to connect to the server."""
+        return server.public_net.ipv4.ip
+
     @cached_property
     def address_ipv6(self) -> str:
         """Return the IPv6 address to connect to the server."""
         return self.get_address_ipv6(self.server)
+
+    @cached_property
+    def address_ipv4(self) -> str:
+        """Return the IPv4 address to connect to the server."""
+        return self.get_address_ipv4(self.server)
 
     def create_server_dns_record(
         self, server: hcloud.servers.client.BoundServer | None = None
@@ -270,6 +281,9 @@ class Playground(contextlib.ExitStack):
         address = self.get_address_ipv6(server)
         log.info("Creating DNS record %s AAAA %s", server.name, address)
         self.dns.create_record(name=server.name, type="AAAA", value=address)
+        address = self.get_address_ipv4(server)
+        log.info("Creating DNS record %s A %s", server.name, address)
+        self.dns.create_record(name=server.name, type="A", value=address)
 
     def delete_server_dns_record(self, record: dict[str, Any]) -> None:
         """Create a server DNS record."""
@@ -296,6 +310,7 @@ class Playground(contextlib.ExitStack):
         grid.add_row("Name: ", f"[link=https://{hostname}]{hostname}[/link]")
         grid.add_row("Status: ", server.status)
         grid.add_row("IPv6: ", server.public_net.ipv6.ip)
+        grid.add_row("IPv4: ", server.public_net.ipv4.ip)
 
         rich.print(grid)
 
@@ -785,6 +800,19 @@ class DNSCheck(Command):
             else:
                 address = self.playground.get_address_ipv6(server)
                 log.info("Missing DNS record %s AAAA %s", name, address)
+
+        # Servers with incomplete records
+        recreate: set[str] = set()
+        for name in servers.keys() & records.keys():
+            for type in {"AAAA", "A"} - records[name].keys():
+                recreate.add(name)
+                log.info("Missing DNS record %s %s", name, type)
+        if self.args.fix:
+            for name in recreate:
+                server = servers[name]
+                for record in records[name].values():
+                    self.playground.delete_server_dns_record(record)
+                self.playground.create_server_dns_record(server)
 
         # Records without servers
         for name in records.keys() - servers.keys():
