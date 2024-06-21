@@ -12,7 +12,7 @@
 import inspect
 import logging
 from datetime import timedelta
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -43,6 +43,9 @@ from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase, TransactionTestCase
 
+if TYPE_CHECKING:
+    from debusine.test.playground import Playground
+
 
 class HelperMixin:
     """Additional methods to help test scheduler related functions."""
@@ -59,6 +62,8 @@ class HelperMixin:
             "all",
         ],
     }
+
+    playground: "Playground"
 
     def patch_task_database(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
@@ -96,11 +101,12 @@ class HelperMixin:
 
         return worker
 
-    @classmethod
-    def create_sample_sbuild_work_request(cls, assign_to: Worker | None = None):
+    def create_sample_sbuild_work_request(
+        self, assign_to: Worker | None = None
+    ):
         """Create and return a WorkRequest."""
-        work_request = TestCase.create_work_request(task_name='sbuild')
-        work_request.task_data = dict(cls.SAMPLE_TASK_DATA)
+        work_request = self.playground.create_work_request(task_name='sbuild')
+        work_request.task_data = dict(self.SAMPLE_TASK_DATA)
         work_request.save()
 
         if assign_to:
@@ -738,7 +744,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
             enabled=True, worker_type=WorkerType.SIGNING
         )
         with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
-            work_request = self.create_work_request(
+            work_request = self.playground.create_work_request(
                 task_type=TaskTypes.SIGNING,
                 task_name="generatekey",
                 task_data={"purpose": "uefi", "description": "A UEFI key"},
@@ -786,12 +792,12 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         }
 
         for _ in range(3):
-            work_request = self.create_work_request(
+            work_request = self.playground.create_work_request(
                 task_type=TaskTypes.SERVER, task_name="servernoop"
             )
             self.assertEqual(work_request, schedule_for_worker(worker))
 
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
         self.assertIsNone(schedule_for_worker(worker))
@@ -818,6 +824,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
 
     def setUp(self):
         """Initialize test case."""
+        super().setUp()
         self.worker = self._create_worker(enabled=True)
         self.patch_task_database()
 
@@ -941,7 +948,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
         }
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
 

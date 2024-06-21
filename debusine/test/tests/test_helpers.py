@@ -102,6 +102,8 @@ class TestChannelsHelpersMixinTests(ChannelsHelpersMixin, TestCase):
 class TestHelpersMixinTests(TestHelpersMixin, TestCase):
     """Tests for methods in TestHelpersMixin."""
 
+    playground_memory_file_store = False
+
     def test_create_temp_config_directory(self):
         """create_temp_config_directory write the configuration."""
         config = {
@@ -286,7 +288,8 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         contents = b"some-test-data"
 
         fileobj = self.create_file_in_backend(
-            file_backend, contents, remove_file_from_backend=False
+            file_backend,
+            contents,
         )
 
         self.assertIsInstance(fileobj.id, int)

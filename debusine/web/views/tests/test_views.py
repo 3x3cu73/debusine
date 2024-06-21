@@ -282,6 +282,8 @@ class LogoutViewTests(TestCase):
 class DownloadPathViewTests(TestHelpersMixin, TestCase):
     """Tests for the DownloadPathView class."""
 
+    playground_memory_file_store = False
+
     def setUp(self):
         """Set up test data."""
         self.token = self.create_token_enabled()
@@ -972,6 +974,7 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up common data."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser",
             password="testpassword",
@@ -1087,6 +1090,7 @@ class UserTokenCreateViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize class data."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
@@ -1158,6 +1162,7 @@ class UserTokenUpdateViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize class data."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass", email="user@example.com"
         )
@@ -1250,6 +1255,7 @@ class UserTokenDeleteViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up objects used in the tests."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
@@ -1362,6 +1368,7 @@ class CreateArtifactViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up test data."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpassword"
         )

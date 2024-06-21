@@ -60,6 +60,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up common objects."""
+        super().setUpTestData()
         cls.workspace = Workspace.objects.first()
         started_at = timezone.now()
         duration = 73
@@ -619,6 +620,7 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Create workspaces used in the tests."""
+        super().setUpTestData()
         cls.private_workspace = cls.create_workspace(name="Private")
         cls.public_workspace = cls.create_workspace(name="Public", public=True)
 
@@ -784,6 +786,7 @@ class WorkRequestCreateViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize class data."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
@@ -914,6 +917,7 @@ class WorkRequestRetryViewTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Initialize class data."""
+        super().setUpTestData()
         cls.user = cls.get_test_user()
         cls.workspace = Workspace.objects.first()
         cls.work_request = cls.create_work_request(

@@ -44,6 +44,7 @@ class LookupMixin(TestHelpersMixin):
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )

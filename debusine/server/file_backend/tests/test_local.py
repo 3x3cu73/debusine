@@ -25,6 +25,8 @@ from debusine.test import TestHelpersMixin
 class LocalFileBackendTests(TestHelpersMixin, TestCase):
     """Tests for LocalFileBackend."""
 
+    playground_memory_file_store = False
+
     def setUp(self):
         """Initialize file backend to be tested."""
         self.default_file_store = FileStore.default()
@@ -88,9 +90,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
         file_backend = LocalFileBackend(local_store)
 
-        fileobj = self.create_file_in_backend(
-            file_backend, remove_file_from_backend=False
-        )
+        fileobj = self.create_file_in_backend(file_backend)
         # No need to schedule deletion of the file because
         # the local_store_directory is cleaned up
 
@@ -120,7 +120,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             self.file_backend.get_local_path(file),
-            Path(settings.DEBUSINE_STORE_DIRECTORY)
+            Path(self.default_file_store.configuration["base_directory"])
             / hash_hex[0:2]
             / hash_hex[2:4]
             / hash_hex[4:6]
@@ -319,7 +319,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
     def test_remove_file(self):
         """LocalFileBackend._remove_file delete the file from the backend."""
         file = self.create_file_in_backend(
-            self.file_backend, remove_file_from_backend=False
+            self.file_backend,
         )
 
         self.assertTrue(self.file_backend.get_local_path(file).exists())

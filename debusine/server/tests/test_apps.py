@@ -21,7 +21,7 @@ class ServerConfigTests(TestCase):
 
     def setUp(self):
         """Set up test objects."""
-        self.worker = self.create_worker()
+        self.worker = self.playground.create_worker()
         self.worker.mark_connected()
 
         app_name = "debusine.server"

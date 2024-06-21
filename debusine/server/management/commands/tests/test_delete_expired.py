@@ -27,15 +27,12 @@ from debusine.db.models import (
     ArtifactRelation,
     Collection,
     CollectionItem,
-    DEFAULT_FILE_STORE_NAME,
-    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileInStore,
     FileStore,
     WorkRequest,
     WorkflowTemplate,
-    Workspace,
     default_file_store,
     default_workspace,
 )
@@ -212,6 +209,8 @@ class DeleteExpiredCommandTests(TestCase):
 
 class DeleteExpiredArtifactsTests(TestCase):
     """Tests for the DeleteExpiredArtifacts class."""
+
+    playground_memory_file_store = False
 
     def setUp(self):
         """Initialize test."""
@@ -640,26 +639,23 @@ class DeleteExpiredArtifactsTests(TestCase):
 class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
     """Tests for DeleteExpiredArtifacts that require transactions."""
 
+    playground_memory_file_store = False
+
     def setUp(self):
         """Initialize test."""
-        file_store, _ = FileStore.objects.get_or_create(
-            name=DEFAULT_FILE_STORE_NAME, backend=FileStore.BackendChoices.LOCAL
-        )
-        self.workspace, _ = Workspace.objects.get_or_create(
-            name=DEFAULT_WORKSPACE_NAME,
-            defaults={"default_file_store": file_store},
-        )
+        super().setUp()
+        self.workspace = self.playground.get_default_workspace()
 
-        self.artifact_1, _ = self.create_artifact(
+        self.artifact_1, _ = self.playground.create_artifact(
             expiration_delay=1, paths=["README"], create_files=True
         )
         self.artifact_1.created_at = timezone.now() - timedelta(days=2)
         self.artifact_1.save()
-        self.artifact_2, _ = self.create_artifact(expiration_delay=1)
+        self.artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
         self.artifact_2.created_at = timezone.now() - timedelta(days=2)
         self.artifact_2.save()
 
-        self.artifact_relation = self.create_artifact_relation(
+        self.artifact_relation = self.playground.create_artifact_relation(
             self.artifact_1, self.artifact_2
         )
 
@@ -793,7 +789,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
     def test_on_commit_cleanup_delete_files(self):
         """File is deleted from the store if the transaction is committed."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             paths=["README"], create_files=True, expiration_delay=1
         )
         artifact.created_at = timezone.now() - timedelta(days=2)
@@ -832,7 +828,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         # that expires tomorrow. This is to simplify the test
         self.artifact_relation.delete()
         self.artifact_2.delete()
-        self.create_artifact(expiration_delay=1)
+        self.playground.create_artifact(expiration_delay=1)
 
         patcher = mock.patch.object(
             self.delete_expired,

@@ -266,6 +266,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         """Set up the Worker for the tests."""
+        super().setUpTestData()
         cls.worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
         )
@@ -878,8 +879,9 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         """Add a sample user to the test fixture."""
-        cls.user = cls.get_test_user()
-        cls.template = cls.create_workflow_template(
+        super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
+        cls.template = cls.playground.create_workflow_template(
             name="test",
             task_name="noop",
         )

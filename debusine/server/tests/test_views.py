@@ -27,7 +27,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import Http404, HttpRequest
 from django.http.response import HttpResponseBase
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, override_settings
 from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.http import urlencode
@@ -57,7 +57,7 @@ from debusine.server.serializers import (
     ArtifactSerializerResponse,
     WorkRequestSerializer,
 )
-from debusine.server.tests.test_views_work_requests import WorkRequestMixin
+from debusine.server.tests.test_views_work_requests import WorkRequestTestCase
 from debusine.server.views.artifacts import (
     UploadFileView,
 )
@@ -80,13 +80,13 @@ from debusine.server.views.workers import (
     UpdateWorkerDynamicMetadataView,
 )
 from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.test.utils import (
     data_generator,
 )
 
 
-class RegisterViewTests(TestHelpersMixin, TestCase):
+class RegisterViewTests(TestCase):
     """Tests for the RegisterView class."""
 
     def test_create_token_and_worker(self):
@@ -187,7 +187,7 @@ class RegisterViewTests(TestHelpersMixin, TestCase):
         self.assertFalse(Worker.objects.filter(name='worker-lan').exists())
 
 
-class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
+class GetNextWorkRequestViewTests(WorkRequestTestCase):
     """Tests for GetNextWorkRequestView."""
 
     def setUp(self):
@@ -200,7 +200,7 @@ class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
         """Return a new work_request as specified by the parameters."""
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        work_request = TestHelpersMixin.create_work_request(
+        work_request = self.playground.create_work_request(
             worker=self.worker,
             task_name="sbuild",
             task_data=task_data,
@@ -332,7 +332,7 @@ class GetNextWorkRequestViewTests(WorkRequestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
-class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
+class UpdateWorkRequestAsCompletedTests(TestCase):
     """Tests for UpdateWorkRequestAsCompleted class."""
 
     def setUp(self):
@@ -458,7 +458,7 @@ class UpdateWorkRequestAsCompletedTests(TestHelpersMixin, TestCase):
         )
 
 
-class UpdateWorkerDynamicMetadataTests(TestHelpersMixin, TestCase):
+class UpdateWorkerDynamicMetadataTests(TestCase):
     """Tests for DynamicMetadata."""
 
     def setUp(self):
@@ -503,8 +503,10 @@ class UpdateWorkerDynamicMetadataTests(TestHelpersMixin, TestCase):
         self.assertIsNone(self.worker_02.dynamic_metadata_updated_at)
 
 
-class ArtifactTests(TestHelpersMixin, TestCase):
+class ArtifactTests(TestCase):
     """Tests for Artifact."""
+
+    playground_memory_file_store = False
 
     def setUp(self):
         """Set up common objects."""
@@ -977,7 +979,7 @@ class ArtifactTests(TestHelpersMixin, TestCase):
         )
 
 
-class IsWorkerAuthenticatedTests(TestHelpersMixin, TestCase):
+class IsWorkerAuthenticatedTests(TestCase):
     """Tests for IsWorkerAuthenticated."""
 
     def setUp(self):
@@ -1022,7 +1024,7 @@ class IsWorkerAuthenticatedTests(TestHelpersMixin, TestCase):
         )
 
 
-class IsTokenAuthenticatedTests(TestHelpersMixin, TestCase):
+class IsTokenAuthenticatedTests(TestCase):
     """Tests for IsTokenAuthenticated."""
 
     def setUp(self):
@@ -1067,7 +1069,7 @@ class IsTokenAuthenticatedTests(TestHelpersMixin, TestCase):
         )
 
 
-class IsTokenUserAuthenticatedTests(TestHelpersMixin, TestCase):
+class IsTokenUserAuthenticatedTests(TestCase):
     """Tests for IsTokenUserAuthenticated class."""
 
     def setUp(self):
@@ -1121,7 +1123,7 @@ class IsTokenUserAuthenticatedTests(TestHelpersMixin, TestCase):
         )
 
 
-class IsUserAuthenticatedTests(TestHelpersMixin, TestCase):
+class IsUserAuthenticatedTests(TestCase):
     """Tests for IsUserAuthenticated class."""
 
     def setUp(self):
@@ -1173,7 +1175,7 @@ class IsGetTests(TestCase):
         self.assertFalse(self.is_get.has_permission(self.http_request, None))
 
 
-class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):
+class ArtifactInPublicWorkspaceTests(TestCase):
     """Tests for ArtifactInPublicWorkspace class."""
 
     def setUp(self):
@@ -1218,7 +1220,7 @@ class ArtifactInPublicWorkspaceTests(TestHelpersMixin, TestCase):
         )
 
 
-class UploadFileViewTests(TestHelpersMixin, TestCase):
+class UploadFileViewTests(TestCase):
     """Tests for UploadFileView class."""
 
     def setUp(self):
@@ -1923,7 +1925,7 @@ class ValidatePermissionsMixinTests(TestCase):
             self.permissions_mixin.dispatch(request)
 
 
-class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
+class ArtifactRelationsViewTests(TestCase):
     """Tests for ArtifactRelationsView class."""
 
     def setUp(self):
@@ -2222,7 +2224,7 @@ class ArtifactRelationsViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.artifact.relations.all().count(), 0)
 
 
-class LookupSingleViewTests(TestHelpersMixin, TestCase):
+class LookupSingleViewTests(TestCase):
     """Tests for LookupSingleView."""
 
     def setUp(self):
@@ -2458,7 +2460,7 @@ class LookupSingleViewTests(TestHelpersMixin, TestCase):
         )
 
 
-class LookupMultipleViewTests(TestHelpersMixin, TestCase):
+class LookupMultipleViewTests(TestCase):
     """Tests for LookupMultipleView."""
 
     def setUp(self):
@@ -2772,7 +2774,7 @@ class LookupMultipleViewTests(TestHelpersMixin, TestCase):
         )
 
 
-class WorkflowTemplateViewTests(TestHelpersMixin, TestCase):
+class WorkflowTemplateViewTests(TestCase):
     """Tests for WorkflowTemplate."""
 
     def setUp(self):
@@ -3105,7 +3107,7 @@ class WorkflowTemplateViewTests(TestHelpersMixin, TestCase):
             template.refresh_from_db()
 
 
-class WorkflowViewTests(TestHelpersMixin, TestCase):
+class WorkflowViewTests(TestCase):
     """Tests for WorkflowView."""
 
     def setUp(self):

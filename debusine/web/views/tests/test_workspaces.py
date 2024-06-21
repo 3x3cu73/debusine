@@ -49,6 +49,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
+        super().setUpTestData()
         cls.workspace_public = cls.create_workspace(name="Public", public=True)
         cls.workspace_private = cls.create_workspace(name="Private")
 

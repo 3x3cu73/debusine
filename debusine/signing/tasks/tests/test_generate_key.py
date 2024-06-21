@@ -25,10 +25,10 @@ from debusine.artifacts.models import EmptyArtifactData, KeyPurpose
 from debusine.client.debusine import Debusine
 from debusine.signing.models import Key
 from debusine.signing.tasks.generate_key import GenerateKey
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class GenerateKeyTests(TestHelpersMixin, TransactionTestCase):
+class GenerateKeyTests(TestCase, TransactionTestCase):
     """Test the :py:class:`GenerateKey` task."""
 
     def mock_debusine(self, task: GenerateKey) -> mock.MagicMock:

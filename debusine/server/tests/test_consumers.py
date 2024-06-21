@@ -71,7 +71,7 @@ class WorkerConsumerMixin:
 
     def _create_worker(self):
         """Return a new Worker."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
 
         worker = Worker.objects.create_with_fqdn("computer.lan", token)
 
@@ -248,7 +248,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
-        await database_sync_to_async(self.create_work_request)(
+        await database_sync_to_async(self.playground.create_work_request)(
             status=WorkRequest.Statuses.PENDING, worker=worker
         )
 
@@ -264,7 +264,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
-        await database_sync_to_async(self.create_work_request)(
+        await database_sync_to_async(self.playground.create_work_request)(
             status=WorkRequest.Statuses.RUNNING, worker=worker
         )
 
@@ -327,7 +327,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         communicator, worker = await self.connect_to_new_worker()
 
         work_request: WorkRequest = await database_sync_to_async(
-            self.create_work_request
+            self.playground.create_work_request
         )(task_name="sbuild")
 
         await database_sync_to_async(work_request.assign_worker)(worker)
@@ -422,7 +422,9 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         mocked = patcher.start()
         self.addCleanup(patcher.stop)
 
-        token = await database_sync_to_async(self.create_token_enabled)()
+        token = await database_sync_to_async(
+            self.playground.create_token_enabled
+        )()
         await database_sync_to_async(Worker.objects.create)(
             registered_at=timezone.now(), token=token
         )
@@ -454,7 +456,9 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         communicator, worker = await self.connect_to_new_worker()
 
         def assign_work_request(worker):
-            work_request = self.create_work_request(task_name="sbuild")
+            work_request = self.playground.create_work_request(
+                task_name="sbuild"
+            )
             work_request.assign_worker(worker)
 
         await database_sync_to_async(assign_work_request)(worker)
@@ -533,7 +537,8 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
     def setUp(self):
         """Initialize test."""
-        self.token = self.create_token_enabled(with_user=True)
+        super().setUp()
+        self.token = self.playground.create_token_enabled(with_user=True)
 
     async def connect(
         self,
@@ -636,7 +641,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         now = timezone.now()
 
         work_request_notified = await database_sync_to_async(
-            self.create_work_request
+            self.playground.create_work_request
         )(
             task_name="sbuild",
             assign_new_worker=True,
@@ -648,7 +653,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         await database_sync_to_async(work_request_notified.save)()
 
         work_request_to_notify = await database_sync_to_async(
-            self.create_work_request
+            self.playground.create_work_request
         )(
             task_name="sbuild",
             assign_new_worker=True,
@@ -691,7 +696,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         now = timezone.now()
 
-        await database_sync_to_async(self.create_work_request)(
+        await database_sync_to_async(self.playground.create_work_request)(
             task_name="sbuild",
             assign_new_worker=True,
             mark_running=True,
@@ -724,7 +729,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         now = timezone.now()
 
         work_request_last_created_1 = await database_sync_to_async(
-            self.create_work_request
+            self.playground.create_work_request
         )(
             task_name="sbuild",
             assign_new_worker=True,
@@ -736,7 +741,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         await database_sync_to_async(work_request_last_created_1.save)()
 
         work_request_last_created_2 = await database_sync_to_async(
-            self.create_work_request
+            self.playground.create_work_request
         )(
             task_name="sbuild",
             assign_new_worker=True,
@@ -784,7 +789,9 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
     async def create_sbuild_work_request(self, workspace: Workspace):
         """."""
-        return await database_sync_to_async(self.create_work_request)(
+        return await database_sync_to_async(
+            self.playground.create_work_request
+        )(
             task_name="sbuild",
             workspace=workspace,
             assign_new_worker=True,
@@ -804,9 +811,9 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
     async def test_work_request_completed_selected_workspace(self):
         """Notification is received: from a monitored workspace."""
         workspace_name = "lts"
-        workspace = await database_sync_to_async(self.create_workspace)(
-            name=workspace_name
-        )
+        workspace = await database_sync_to_async(
+            self.playground.create_workspace
+        )(name=workspace_name)
 
         workspace_names = f"{workspace_name},{workspace_name}"
         communicator = await self.connect(
@@ -839,13 +846,13 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
     async def test_work_request_completed_workspace_not_monitored(self):
         """Notification not received: from a non-monitored workspace."""
         # Need to exist when connecting
-        await database_sync_to_async(self.create_workspace)(
+        await database_sync_to_async(self.playground.create_workspace)(
             name=DEFAULT_WORKSPACE_NAME
         )
 
-        workspace = await database_sync_to_async(self.create_workspace)(
-            name="lts"
-        )
+        workspace = await database_sync_to_async(
+            self.playground.create_workspace
+        )(name="lts")
 
         communicator = await self.connect(
             token_key=self.token.key,
@@ -858,7 +865,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         result = WorkRequest.Results.SUCCESS
 
-        await database_sync_to_async(self.create_work_request)(
+        await database_sync_to_async(self.playground.create_work_request)(
             task_name="sbuild",
             workspace=workspace,
             assign_new_worker=True,
@@ -875,7 +882,9 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         result = WorkRequest.Results.SUCCESS
 
-        workspace = await database_sync_to_async(self.create_workspace)()
+        workspace = await database_sync_to_async(
+            self.playground.create_workspace
+        )()
 
         work_request = await self.create_sbuild_work_request(workspace)
 

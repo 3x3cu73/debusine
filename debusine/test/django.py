@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine developers
+# Copyright 2022-2024 The Debusine developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -11,9 +11,9 @@
 
 import asyncio
 import unittest
-from datetime import timedelta
 from typing import (
     Any,
+    ClassVar,
     Protocol,
     TYPE_CHECKING,
     cast,
@@ -24,9 +24,6 @@ from unittest.util import safe_repr
 from channels.layers import get_channel_layer
 
 import django.test
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
-from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 
 import requests
@@ -37,24 +34,15 @@ from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
-    DEFAULT_FILE_STORE_NAME,
-    DEFAULT_WORKSPACE_NAME,
     File,
-    FileInArtifact,
-    FileStore,
-    FileUpload,
     Token,
     User,
     WorkRequest,
-    Worker,
     WorkflowTemplate,
     Workspace,
-    default_workspace,
 )
-from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.interface import FileBackendInterface
-from debusine.tasks.models import WorkerType
-from debusine.test.utils import data_generator
+from debusine.test.playground import Playground
 
 from .base import TestCase as BaseTestCase  # noqa: ABS101
 
@@ -68,6 +56,27 @@ class JSONResponseProtocol(Protocol):
 
     def json(self) -> Any:
         """Return the body of the response, parsed as JSON."""
+
+
+class PlaygroundMixin:
+    """Playground-specific test case setup."""
+
+    #: set to False if you do not need a playground in your test case
+    playground_needed: bool = True
+
+    #: set to False if you need a playground with a LocalFileStore instead of
+    #: an in-memory version
+    playground_memory_file_store: bool = True
+
+    @classmethod
+    def create_playground(cls) -> Playground:
+        """
+        Create the playground object.
+
+        This method can be overridden by subclasses to create a playground with
+        a different configuration
+        """
+        return Playground(memory_file_store=cls.playground_memory_file_store)
 
 
 class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
@@ -146,19 +155,47 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         else:
             self.assertNotIn("detail", data, '"detail" is in the response')
 
+
+class TransactionTestCase(
+    PlaygroundMixin,
+    BaseDjangoTestCase,
+    django.test.TransactionTestCase,
+):
+    """Debusine-specific extensions to django's TransactionTestCase."""
+
+    playground: Playground
+
+    def setUp(self) -> None:
+        """Create a playground for TransactionTestCase."""
+        super().setUp()
+        if self.playground_needed:
+            # TransactionTestCase does not support setUpTestData, so we need a
+            # playground instance per test method
+            self.playground = self.enterContext(self.create_playground())
+
+
+class TestCase(
+    PlaygroundMixin,
+    BaseDjangoTestCase,
+    django.test.TestCase,
+):
+    """Debusine-specific extensions to django's TestCase."""
+
+    playground: ClassVar[Playground]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Create a playground to setup test data."""
+        super().setUpTestData()
+        if cls.playground_needed:
+            # For TransactionTestCase, setUpTestData is not called, and a
+            # playground will have to be instantiated in setUp instead
+            cls.playground = cls.enterClassContext(cls.create_playground())
+
     @classmethod
     def get_test_user(cls):
         """Return a test user."""
-        user_model = get_user_model()
-        try:
-            return user_model.objects.get(username="usertest")
-        except user_model.DoesNotExist:
-            user = get_user_model().objects.create_user(
-                username="usertest",
-                password="userpassword",
-                email="usertest@example.org",
-            )
-            return user
+        return cls.playground.get_default_user()
 
     @classmethod
     def create_token_enabled(
@@ -169,52 +206,32 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
 
         :param with_user: if True it assigns a User to this token.
         """
-        if "enabled" in kwargs:
-            raise ValueError('"enabled" cannot be set in create_token_enabled')
+        return cls.playground.create_token_enabled(with_user, **kwargs)
 
-        if with_user:
-            kwargs["user"] = cls.get_test_user()
-
-        token = Token.objects.create(**kwargs)
-        token.enable()
-        return token
-
+    @classmethod
     def add_user_permission(
-        self, user: User, model: type[Model], codename: str
+        cls, user: User, model: type[Model], codename: str
     ) -> None:
         """Add a permission to a user."""
-        user.user_permissions.add(
-            Permission.objects.get(
-                codename=codename,
-                content_type=ContentType.objects.get_for_model(model),
-            )
-        )
+        cls.playground.add_user_permission(user, model, codename)
 
+    @classmethod
     def create_file_in_backend(
-        self,
+        cls,
         backend: FileBackendInterface[Any],
         contents: bytes = b"test",
-        *,
-        remove_file_from_backend=True,
     ) -> File:
         """
         Create a temporary file and adds it in the backend.
 
         :param backend: file backend to add the file in
         :param contents: contents of the file
-        :param remove_file_from_backend: schedule removing file from the backend
         """
-        temporary_file = self.create_temporary_file(contents=contents)
+        return cls.playground.create_file_in_backend(backend, contents)
 
-        fileobj = backend.add_file(temporary_file)
-
-        if remove_file_from_backend:
-            cast(TestCase, self).addCleanup(backend.remove_file, fileobj)
-
-        return fileobj
-
-    @staticmethod
+    @classmethod
     def create_artifact_relation(
+        cls,
         artifact: Artifact,
         target: Artifact,
         relation_type: ArtifactRelation.Relations = (
@@ -222,12 +239,13 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         ),
     ) -> ArtifactRelation:
         """Create an ArtifactRelation."""
-        return ArtifactRelation.objects.create(
-            artifact=artifact, target=target, type=relation_type
+        return cls.playground.create_artifact_relation(
+            artifact, target, relation_type
         )
 
+    @classmethod
     def create_artifact(
-        self,
+        cls,
         paths: list[str] | None = None,
         files_size: int = 100,
         *,
@@ -258,90 +276,37 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         - artifact: Artifact
         - files_contents: Dict[str, bytes] (paths and test data)
         """
-        if skip_add_files_in_store and not create_files:
-            raise ValueError(
-                "skip_add_files_in_store must be False if create_files is False"
-            )
-
-        artifact = Artifact.objects.create(
+        return cls.playground.create_artifact(
+            paths,
+            files_size,
             category=category,
-            workspace=workspace or default_workspace(),
-            data=data or {},
-            expiration_delay=(
-                timedelta(expiration_delay)
-                if expiration_delay is not None
-                else None
-            ),
-            created_by_work_request=work_request,
+            workspace=workspace,
+            data=data,
+            expiration_delay=expiration_delay,
+            work_request=work_request,
             created_by=created_by,
+            create_files=create_files,
+            skip_add_files_in_store=skip_add_files_in_store,
         )
 
-        data_gen = data_generator(files_size)
-
-        files_contents = {}
-
-        if paths is not None:
-            for path in paths:
-                files_contents[path] = next(data_gen)
-
-        if create_files:
-            file_backend = FileStore.default().get_backend_object()
-
-            for path, contents in files_contents.items():
-                if skip_add_files_in_store:
-                    fileobj, _ = File.get_or_create(
-                        hash_digest=_calculate_hash_from_data(contents),
-                        size=len(contents),
-                    )
-                else:
-                    fileobj = self.create_file_in_backend(
-                        file_backend, contents
-                    )
-
-                FileInArtifact.objects.create(
-                    artifact=artifact, path=path, file=fileobj
-                )
-
-        return artifact, files_contents
-
-    def create_file_upload(self):
+    @classmethod
+    def create_file_upload(cls):
         """
         Create a new FileUpload object.
 
         Create the workspace, artifact, file and file_in_artifact associated
         to the file_upload object.
         """
-        artifact, _ = self.create_artifact(
-            paths=["README"], create_files=True, skip_add_files_in_store=True
-        )
+        return cls.playground.create_file_upload()
 
-        file_in_artifact = artifact.fileinartifact_set.first()
-
-        file_upload = FileUpload.objects.create(
-            file_in_artifact=file_in_artifact,
-            path="temp_file_aaaa",
-        )
-
-        file_path = file_upload.absolute_file_path()
-
-        self.addCleanup(file_path.unlink, missing_ok=True)
-
-        return file_upload
-
-    def create_file(self, contents: bytes = b"test"):
+    @classmethod
+    def create_file(cls, contents: bytes = b"test"):
         """
         Create a File model and return the saved fileobj.
 
         :param contents: used to compute hash digest and size
         """
-        hashed = _calculate_hash_from_data(contents)
-
-        file, _ = File.get_or_create(hash_digest=hashed, size=len(contents))
-
-        cast(TestCase, self).assertEqual(file.hash_digest, hashed)
-        cast(TestCase, self).assertEqual(file.size, len(contents))
-
-        return file
+        return cls.playground.create_file(contents)
 
     @classmethod
     def create_work_request(
@@ -349,7 +314,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         mark_running: bool = False,
         assign_new_worker: bool = False,
         result: WorkRequest.Results | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> WorkRequest:
         """
         Return a new instance of WorkRequest.
@@ -359,88 +324,21 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         :param result: if not None call mark_completed(result)
         :param kwargs: use them when creating the WorkRequest model
         """
-        # FileStore and Workspace are usually created by the migrations
-        # When using a TransactionTestCase with async methods
-        # the tests don't have access to the created FileStore / Workspace
-        # yet (need verification, but they seem to be in a non-committed
-        # transaction and the test code is in a different thread because
-        # of the implementation of database_sync_to_async
-        file_store, _ = FileStore.objects.get_or_create(
-            name=DEFAULT_FILE_STORE_NAME
+        return cls.playground.create_work_request(
+            mark_running=mark_running,
+            assign_new_worker=assign_new_worker,
+            result=result,
+            **kwargs,
         )
-
-        workspace, _ = Workspace.objects.get_or_create(
-            name=DEFAULT_WORKSPACE_NAME, default_file_store=file_store
-        )
-
-        defaults: dict[str, Any] = {"workspace": workspace}
-        if "created_by" not in kwargs:
-            token = cls.create_token_enabled(with_user=True)
-            assert token.user is not None
-            defaults["created_by"] = token.user
-
-        defaults.update(kwargs)
-
-        created_at = kwargs.pop("created_at", None)
-
-        work_request = WorkRequest.objects.create(**defaults)
-
-        # created_at is set to now automatically by create via auto_now_add, so
-        # if a specific value was requested we need to set it after creation
-        if created_at is not None:
-            work_request.created_at = created_at
-            work_request.save()
-
-        if assign_new_worker:
-            work_request.assign_worker(cls.create_worker())
-
-        if mark_running:
-            work_request.mark_running()
-
-        if result is not None:
-            work_request.mark_completed(result)
-
-        if completed_at := kwargs.get("completed_at"):
-            work_request.completed_at = completed_at
-            work_request.save()
-
-        return work_request
 
     @classmethod
-    def create_worker(cls, worker_type: WorkerType = WorkerType.EXTERNAL):
-        """Return a new Worker."""
-        token = cls.create_token_enabled()
-
-        worker = Worker.objects.create_with_fqdn("computer.lan", token)
-
-        worker.set_dynamic_metadata(
-            {
-                "system:cpu_cores": 4,
-                "system:worker_type": worker_type,
-                "sbuild:version": 1,
-                "sbuild:chroots": "bullseye-amd64",
-            }
-        )
-
-        return worker
-
-    @staticmethod
-    def create_workspace(**kwargs) -> Workspace:
+    def create_workspace(cls, **kwargs) -> Workspace:
         """Create a Workspace and return it."""
-        file_store, _ = FileStore.objects.get_or_create(
-            name=DEFAULT_FILE_STORE_NAME
-        )
+        return cls.playground.create_workspace(**kwargs)
 
-        workspace_name = kwargs.pop("name", DEFAULT_WORKSPACE_NAME)
-        workspace, _ = Workspace.objects.get_or_create(
-            name=workspace_name,
-            defaults={**{"default_file_store": file_store, **kwargs}},
-        )
-
-        return workspace
-
-    @staticmethod
+    @classmethod
     def create_collection(
+        cls,
         name: str,
         category: CollectionCategory,
         *,
@@ -448,15 +346,13 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         data: dict[str, Any] | None = None,
     ) -> Collection:
         """Create a collection."""
-        return Collection.objects.create(
-            name=name,
-            category=category,
-            workspace=workspace or default_workspace(),
-            data=data or {},
+        return cls.playground.create_collection(
+            name, category, workspace=workspace, data=data
         )
 
-    @staticmethod
+    @classmethod
     def create_workflow_template(
+        cls,
         name: str,
         task_name: str,
         *,
@@ -465,27 +361,9 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         **kwargs: Any,
     ) -> WorkflowTemplate:
         """Create a workflow template."""
-        return WorkflowTemplate.objects.create(
-            name=name,
-            workspace=workspace or default_workspace(),
-            task_name=task_name,
-            task_data=task_data or {},
-            **kwargs,
+        return cls.playground.create_workflow_template(
+            name, task_name, workspace=workspace, task_data=task_data
         )
-
-
-class TransactionTestCase(
-    BaseDjangoTestCase,
-    django.test.TransactionTestCase,
-):
-    """Debusine-specific extensions to django's TransactionTestCase."""
-
-
-class TestCase(
-    BaseDjangoTestCase,
-    django.test.TestCase,
-):
-    """Debusine-specific extensions to django's TestCase."""
 
 
 class ChannelsHelpersMixin:
