@@ -442,6 +442,43 @@ When possible (actual and expected are the same type), use ``self.assertEqual()`
 instead of methods such as ``self.assertDictEqual()``. ``self.assertEqual()`` will
 use the correct underlying method.
 
+Populating the database: Playground
+***********************************
+
+If, while writing test code, you end up creating factory methods to create
+pydantic or database model objects, for example creating source or binary
+packages, check if suitable code already exists in the various Playground
+classes.
+
+If you need to create new ones, consider adding them to Playground classes so
+they can be reused, both in tests and in creating scenarios for testing UI
+prototypes.
+
+Playground integrates well with Django's ``TestCase.setUpTestData``, so if you
+are testing a nontrivial scenario you can create it once per test class, and
+have it rolled back to its pristine state before every test method. Playground
+takes care to ensure this also works for file store changes.
+
+Evaluating UI prototypes
+************************
+
+There is a ``bin/playground-vm`` script that will deploy the branch from a
+merge request to a newly created VM, explicitly intended to be used to publish
+a draft UI prototype for evaluation by other developers.
+
+The script runs ``examples/playground/populate`` during provisioning, so,
+to discuss a UI prototype, you can:
+
+1. Code the prototype views and templates; at this stage your branch doesn't
+   need to pass CI or have full code coverage.
+2. Make sure ``examples/playground/populate`` populates the database with
+   enough information to show the features you are coding. Feel free to extend
+   it otherwise.
+3. Push your branch to a merge request. You can push without running the CI by
+   using ``git push -o ci.skip``
+4. Use ``bin/playground-vm`` to deploy the merge request to a publicly
+   accessible VM.
+
 Naming data keys
 ~~~~~~~~~~~~~~~~
 
