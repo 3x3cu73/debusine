@@ -1167,7 +1167,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
             "Package": "pkg",
             "Version": version,
             "Architecture": "all",
-            "Maintainer": "Example Person <person@example.org>",
+            "Maintainer": "Example Maintainer <example@example.org>",
             "Description": "Example description",
         }
         if binnmu:

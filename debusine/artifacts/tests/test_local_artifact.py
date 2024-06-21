@@ -587,7 +587,7 @@ class BinaryPackageTests(TestCase):
                 "Package": "hello",
                 "Version": version,
                 "Architecture": architecture,
-                "Maintainer": "Example Person <person@example.org>",
+                "Maintainer": "Example Maintainer <example@example.org>",
                 "Description": "Example description",
                 "Source": f"{srcpkg_name} ({srcpkg_version})",
             },

@@ -20,6 +20,7 @@ import requests
 
 import responses
 
+from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.exceptions import (
     ClientConnectionError,
     ContentTooLargeError,
@@ -121,7 +122,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
             file_type = Deb822
         full_body = (
             body
-            + self.hash_deb822_files(
+            + ArtifactPlayground.hash_deb822_files(
                 file_type=file_type,
                 file_contents={file: self.bodies[file] for file in files},
                 break_hashes=break_hashes,

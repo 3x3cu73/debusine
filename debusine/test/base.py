@@ -10,15 +10,11 @@
 """Debusine extensions to Python's standard unittest.TestCase."""
 
 import contextlib
-import hashlib
 import os
-import re
 import shutil
-import subprocess
 import tempfile
 import textwrap
 import unittest
-from collections.abc import Set
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Any
@@ -30,6 +26,7 @@ import debian.deb822 as deb822
 import responses
 
 from debusine.artifacts.local_artifact import deb822dict_to_dict
+from debusine.artifacts.playground import ArtifactPlayground
 
 
 class TestCase(unittest.TestCase):
@@ -266,7 +263,9 @@ class TestCase(unittest.TestCase):
         cls, path: Path, files: list[Path], version: str = "2.10-5"
     ) -> dict[str, Any]:
         """Write a debian .dsc file."""
-        return cls.write_deb822_file(deb822.Dsc, path, files, version=version)
+        return ArtifactPlayground.write_deb822_file(
+            deb822.Dsc, path, files, version=version
+        )
 
     def write_deb_file(
         self,
@@ -277,39 +276,12 @@ class TestCase(unittest.TestCase):
         control_file_names: list[str] | None = None,
     ) -> dict[str, Any]:
         """Write a debian control file."""
-        build_directory = self.create_temporary_directory()
-        (build_directory / "DEBIAN").mkdir()
-        if m := re.match(
-            r"([a-z][a-z0-9+-.]+)_([0-9][A-Za-z0-9+-.~:]*)_([a-z0-9-]+).u?deb$",
-            path.name,
-        ):
-            package, version, architecture = m.groups()
-        else:  # pragma: no cover
-            raise ValueError(f"Badly-formed .deb file name: {path}")
-        source = source_name if source_name is not None else package
-        if source_version is not None and source_version != version:
-            source += f" ({source_version})"
-
-        control_contents = textwrap.dedent(
-            f"""\
-            Package: {package}
-            Version: {version}
-            Architecture: {architecture}
-            Maintainer: Example Person <person@example.org>
-            Description: Example description
-            """
+        return ArtifactPlayground.write_deb_file(
+            path,
+            source_name=source_name,
+            source_version=source_version,
+            control_file_names=control_file_names,
         )
-        if source != package:
-            control_contents += f"Source: {source}\n"
-        (build_directory / "DEBIAN" / "control").write_text(control_contents)
-        for name in control_file_names or []:
-            (build_directory / "DEBIAN" / name).touch()
-        subprocess.run(
-            ["dpkg-deb", "--build", build_directory, path],
-            stdout=subprocess.DEVNULL,
-        )
-
-        return deb822dict_to_dict(deb822.Deb822(control_contents.encode()))
 
     @classmethod
     def write_changes_file(
@@ -320,102 +292,9 @@ class TestCase(unittest.TestCase):
         binnmu: bool = False,
     ) -> dict[str, Any]:
         """Write a debian .changes file."""
-        return cls.write_deb822_file(
+        return ArtifactPlayground.write_deb822_file(
             deb822.Changes, path, files, version=version, binnmu=binnmu
         )
-
-    @classmethod
-    def write_deb822_file(
-        cls,
-        file_type: type[deb822.Deb822],
-        path: Path,
-        files: list[Path],
-        version: str,
-        binnmu: bool = False,
-    ) -> dict[str, Any]:
-        """Write changes file with files information."""
-        architectures = set()
-        if file_type == deb822.Dsc:
-            architectures.add("any")
-        elif file_type == deb822.Changes:
-            for file in files:
-                name = file.name
-                if name.endswith(".dsc"):
-                    architectures.add("source")
-                elif name.endswith((".deb", ".udeb")):
-                    if m := re.match(r".*_([a-z0-9-]+).u?deb$", name):
-                        architectures.add(m.group(1))
-        else:  # pragma: no cover
-            raise NotImplementedError("Only Dsc and Changes are supported")
-
-        source = "hello-traditional"
-        if binnmu:
-            source += f" ({version})"
-            version += "+b1"
-        changes_contents = (
-            textwrap.dedent(
-                f"""\
-                Format: 3.0 (quilt)
-                Source: {source}
-                Binary: hello-traditional
-                Architecture: {' '.join(sorted(architectures))}
-                Version: {version}
-                Maintainer: Santiago Vila <sanvila@debian.org>
-                Homepage: http://www.gnu.org/software/hello/
-                Standards-Version: 4.3.0
-                Package-List:
-                 hello-traditional deb devel optional arch=any
-                """
-            )
-            + cls.hash_deb822_files(
-                file_type, {file.name: file.read_bytes() for file in files}
-            )
-        )
-
-        path.write_text(changes_contents)
-
-        return deb822dict_to_dict(file_type(path.read_bytes()))
-
-    @staticmethod
-    def hash_deb822_files(
-        file_type: type[deb822.Deb822],
-        file_contents: dict[str, bytes],
-        break_hashes: Set[str] = frozenset(),
-        break_sizes: Set[str] = frozenset(),
-    ) -> str:
-        """
-        Build the file-manifest parts of a Deb822 file that we're generating.
-
-        Hash the files in file_contents, a dict of {filename: file_contents}.
-        file_type refers to the kind of Deb822 object that we're generating.
-        For any hash named in break_hashes, the relevant hashes will be
-        incorrect. break_sizes works similarly, but alters the size of the
-        file, in the named hash block.
-
-        The returned string is a block of deb822-formatted file content.
-        """
-        output = []
-        for hash_ in ("sha256", "sha1", "md5"):
-            if hash_ == "md5":
-                output.append("Files:")
-            else:
-                output.append(f"Checksums-{hash_.title()}:")
-            for filename, contents in file_contents.items():
-                hasher = hashlib.new(hash_)
-                hasher.update(contents)
-                size = len(contents)
-                if hash_ in break_hashes:
-                    hasher.update(b"oops!")
-                if hash_ in break_sizes:
-                    size += 1
-                if hash_ == "md5" and file_type == deb822.Changes:
-                    output.append(
-                        f" {hasher.hexdigest()} {size} unknown optional "
-                        f"{filename}"
-                    )
-                else:
-                    output.append(f" {hasher.hexdigest()} {size} {filename}")
-        return "\n".join(output)
 
     def mock_is_command_available(self, commands: dict[str, bool]) -> None:
         """
