@@ -1,3 +1,9 @@
+debusine (0.4.0.1) unstable; urgency=medium
+
+  * Reupload 0.4.0 with binaries.
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 24 Jun 2024 12:49:28 +0100
+
 debusine (0.4.0) unstable; urgency=medium
 
   * New release.  Highlights:
