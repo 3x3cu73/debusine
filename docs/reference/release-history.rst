@@ -4,6 +4,55 @@
 Release history
 ===============
 
+0.4.0 (2024-06-24)
+------------------
+
+Server
+~~~~~~
+
+* Add API endpoint to retry work requests.
+* Implement retrying workflows.
+* Give the scheduler Celery worker a different node name.
+* Switch to ``RedisPubSubChannelLayer``.
+
+Web UI
+~~~~~~
+
+* Add UI to retry work requests.
+
+Worker
+~~~~~~
+
+* Add binary-only NMU support to ``sbuild`` task.
+* Use ``arch-test`` to provide better defaults for ``system:architectures``.
+
+Signing
+~~~~~~~
+
+* Add a new signing service.  This currently supports generating keys
+  (though currently only in software, as opposed to an HSM) and signing UEFI
+  Secure Boot images with them.  A few more pieces still need to be
+  assembled before this is useful.
+
+Documentation
+~~~~~~~~~~~~~
+
+* Document HTTPS setup.
+* Document signing worker.
+
+Quality
+~~~~~~~
+
+* Remove now-unnecessary autopkgtest schroot creation from integration
+  tests.
+* Add a "playground" system to manage test object creation and to allow
+  discussion of UI prototypes.
+* Use HTTPS in integration tests.
+* Bump timeout for ``mmdebstrap`` integration tests.
+* Reorganize test cases for improved type-safety.
+* Fix cleanup order in an integration test which caused failures on slow
+  architectures.
+
 0.3.2 (2024-06-03)
 ------------------
 
