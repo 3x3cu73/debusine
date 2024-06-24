@@ -20,6 +20,10 @@ Usage:
 * `playground-vm provision nnn`: provision the server
 * `playground-vm delete nnn`: remove the server
 * `playground-vm login nnn`: root login on the given server
+
+To redeploy the MR branch after iterating on changes:
+
+* `playground-vm provision nnn`
 """
 
 import abc
@@ -81,6 +85,7 @@ DEPLOY_PLAYBOOK = r"""
        dest: "/srv/sources/debusine"
        repo: "https://salsa.debian.org/freexian-team/debusine.git"
        version: "{{source_branch}}"
+       force: true
      register: fetch_sources
    - name: Install debusine build-deps
      ansible.builtin.apt:
@@ -96,6 +101,15 @@ DEPLOY_PLAYBOOK = r"""
        cmd: "dpkg-parsechangelog -SVersion"
        chdir: "/srv/sources/debusine"
      register: deb
+   - name: "Remove old versions of built debs"
+     ansible.builtin.apt:
+       name: "{{item}}"
+       state: absent
+     loop:
+      - debusine-server
+      - python3-debusine-server
+      - python3-debusine-signing
+      - python3-debusine
    - name: "Install built debs"
      ansible.builtin.apt:
        deb: "/srv/sources/{{item}}_{{deb.stdout}}_all.deb"
