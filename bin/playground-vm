@@ -101,6 +101,7 @@ DEPLOY_PLAYBOOK = r"""
        deb: "/srv/sources/{{item}}_{{deb.stdout}}_all.deb"
      loop:
       - python3-debusine
+      - python3-debusine-signing
       - python3-debusine-server
       - debusine-server
    - name: "Create debusine-server postgres user"
