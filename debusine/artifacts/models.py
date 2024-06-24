@@ -9,6 +9,7 @@
 
 """Models used for artifact data."""
 
+import abc
 import enum
 from typing import Any, Literal
 
@@ -68,7 +69,7 @@ class BaseArtifactDataModel(pydantic.BaseModel):
         return super().dict(**kwargs)
 
 
-class ArtifactData(BaseArtifactDataModel):
+class ArtifactData(BaseArtifactDataModel, abc.ABC):
     """
     Base class for artifact data.
 
@@ -77,17 +78,21 @@ class ArtifactData(BaseArtifactDataModel):
     validation.
     """
 
+    @abc.abstractmethod
     def get_label(self) -> str | None:
         """
         Return a short human-readable label for the artifact.
 
         :return: None if no label could be computed from artifact data
         """
-        return None
 
 
 class EmptyArtifactData(ArtifactData):
     """Placeholder type for artifacts that have empty data."""
+
+    def get_label(self) -> None:
+        """Return a short human-readable label for the artifact."""
+        return None
 
 
 class DebianPackageBuildLog(ArtifactData):

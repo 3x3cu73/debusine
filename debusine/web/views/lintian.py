@@ -15,13 +15,13 @@ from typing import Any
 from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import ArtifactData
+from debusine.artifacts.models import BaseArtifactDataModel
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Lintian
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
-class LintianAnalysisOccurrence(ArtifactData):
+class LintianAnalysisOccurrence(BaseArtifactDataModel):
     """A location where a Lintian tag occurred."""
 
     pointer: str
@@ -29,7 +29,7 @@ class LintianAnalysisOccurrence(ArtifactData):
     comment: str
 
 
-class LintianAnalysisTag(ArtifactData):
+class LintianAnalysisTag(BaseArtifactDataModel):
     """Information about a Lintian tag, with its occurrences grouped."""
 
     explanation: str
