@@ -26,6 +26,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.models import ArtifactData
 from debusine.db.models.files import File
 from debusine.db.models.workspaces import Workspace
 
@@ -182,6 +183,23 @@ class Artifact(models.Model):
             raise ValidationError(
                 {"data": f"invalid artifact data: {e}"}
             ) from e
+
+    def create_data(self) -> ArtifactData:
+        """Instantiate ArtifactData from data."""
+        artifact_cls = LocalArtifact.class_from_category(self.category)
+        return artifact_cls.create_data(self.data)
+
+    def get_label(self, data: ArtifactData | None = None) -> str:
+        """
+        Return a label for this artifact.
+
+        Optionally reuse an already instantiated data model.
+        """
+        if data is None:
+            data = self.create_data()
+        if label := data.get_label():
+            return label
+        return str(self.category)
 
     def effective_expiration_delay(self):
         """Return expiration_delay, inherited if None."""
