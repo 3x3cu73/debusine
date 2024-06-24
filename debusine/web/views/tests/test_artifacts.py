@@ -19,8 +19,8 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db.models import Max
 from django.http.response import HttpResponseBase
-from django.test import TestCase
 from django.urls import reverse
 from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date
@@ -30,30 +30,256 @@ from rest_framework import status
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
-    FileInArtifact,
     FileStore,
+    Token,
     User,
     default_workspace,
 )
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.local import LocalFileBackend
-from debusine.test import TestHelpersMixin
-from debusine.web.views.artifacts import DownloadPathView
+from debusine.test.django import TestCase
+from debusine.web.views.artifacts import ArtifactDetailView, DownloadPathView
 
 
-class DownloadPathViewTests(TestHelpersMixin, TestCase):
+class ArtifactDetailViewTests(TestCase):
+    """Tests for the ArtifactDetailView class."""
+
+    token: ClassVar[Token]
+    path_in_artifact: ClassVar[str]
+    file_size: ClassVar[int]
+    artifact: ClassVar[Artifact]
+    files_contents: ClassVar[dict[str, bytes]]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up the test fixture."""
+        super().setUpTestData()
+        cls.token = cls.playground.create_token_enabled()
+        cls.path_in_artifact = "README.md"
+        cls.file_size = 100
+        cls.artifact, cls.files_contents = cls.playground.create_artifact(
+            [cls.path_in_artifact, "AUTHORS"],
+            files_size=cls.file_size,
+            expiration_delay=1,
+            create_files=True,
+        )
+
+    def _get(
+        self,
+        pk: int | None = None,
+        include_token: bool = True,
+    ) -> HttpResponseBase:
+        """GET request on the ArtifactDetail view."""
+        headers: dict[str, Any] = {}
+        if pk is None:
+            pk = self.artifact.pk
+        if include_token:
+            headers["HTTP_TOKEN"] = self.token.key
+        return self.client.get(
+            reverse("artifacts:detail", kwargs={"artifact_id": pk}), **headers
+        )
+
+    def test_invalid_artifact_id(self):
+        """Test viewing an artifact ID that does not exist."""
+        artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
+        response = self._get(pk=artifact_id)
+        self.assertContains(
+            response,
+            f"Artifact {artifact_id} does not exist",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_check_permissions_denied(self):
+        """Permission denied: no token, logged user or public workspace."""
+        response = self._get(include_token=False)
+        self.assertContains(
+            response,
+            DownloadPathView.permission_denied_message,
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_check_permissions_valid_token_allowed(self):
+        """Permission granted: valid token."""
+        self.assertFalse(self.artifact.workspace.public)
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_permissions_public_workspace(self):
+        """Permission granted: without a token but it is a public workspace."""
+        workspace = self.artifact.workspace
+        workspace.public = True
+        workspace.save()
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_permission_logged_user(self):
+        """Permission granted: user is logged in."""
+        self.assertFalse(self.artifact.workspace.public)
+        user = get_user_model().objects.create_user(
+            username="testuser", password="testpassword"
+        )
+        self.client.force_login(user)
+
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_get_success_html_list_root(self):
+        """View returns HTML with list of files."""
+        work_request = self.playground.create_work_request()
+        self.artifact.created_by_work_request = work_request
+        self.artifact.save()
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        for fileinartifact in self.artifact.fileinartifact_set.all():
+            self.assertContains(response, fileinartifact.path)
+            self.assertContains(response, fileinartifact.file.size)
+            self.assertContains(
+                response,
+                reverse(
+                    "artifacts:download-path",
+                    kwargs={
+                        "artifact_id": self.artifact.id,
+                        "path": fileinartifact.path,
+                    },
+                ),
+            )
+
+        self.assertContains(response, f"Files in artifact {self.artifact.id}")
+        self.assertContains(response, "Subdirectory: /")
+
+        self.assertContains(
+            response, f"<li>Id: {self.artifact.id}</li>", html=True
+        )
+
+        self.assertContains(
+            response, f"<li>Category: {self.artifact.category}</li>", html=True
+        )
+        self.assertContains(
+            response,
+            f"<li>Workspace: {self.artifact.workspace.name}</li>",
+            html=True,
+        )
+        self.assertContains(
+            response,
+            f"<li>Created: {_date_format(self.artifact.created_at)}</li>",
+            html=True,
+        )
+
+        self.assertContains(
+            response,
+            f"<li>Expire: {_date_format(self.artifact.expire_at)}</li>",
+            html=True,
+        )
+
+        url_work_request = reverse(
+            "work_requests:detail",
+            kwargs={"pk": self.artifact.created_by_work_request_id},
+        )
+
+        self.assertContains(
+            response,
+            f"<li>Created by work request: "
+            f'<a href="{url_work_request}">'
+            f'{self.artifact.created_by_work_request_id}'
+            f'</a></li>',
+            html=True,
+        )
+
+        self.assertContains(
+            response,
+            f"<li>Data: <pre><code>{self.artifact.data}</code></pre></li>",
+            html=True,
+        )
+
+        url_download_artifact = (
+            reverse(
+                "artifacts:download",
+                kwargs={"artifact_id": self.artifact.id},
+            )
+            + "?archive=tar.gz"
+        )
+        self.assertContains(response, url_download_artifact)
+
+        self.assertIsInstance(
+            response.context["elided_page_range"], GeneratorType
+        )
+
+    def test_get_success_default_values(self):
+        """
+        Artifact have some default values.
+
+        View display "Expire: -", "Created by by work request: -" and
+        "Created by: -".
+        """
+        artifact, _ = self.create_artifact([])
+        response = self._get(artifact.id)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.assertContains(
+            response,
+            "<li>Expire: -</li>",
+            html=True,
+        )
+
+        self.assertContains(
+            response,
+            "<li>Created by work request: -</li>",
+            html=True,
+        )
+
+        self.assertContains(
+            response,
+            "<li>Created by user: -</li>",
+            html=True,
+        )
+
+    def test_get_success_created_by_user(self):
+        """View render "created by user: username"."""
+        user = self.playground.get_default_user()
+        self.artifact.created_by = user
+        self.artifact.save()
+        response = self._get()
+        self.assertContains(
+            response,
+            f"<li>Created by user: {user.username}</li>",
+            html=True,
+        )
+
+    def test_get_success_html_empty_artifact(self):
+        """Test HTML output if there are no files in the artifact."""
+        artifact, _ = self.create_artifact([])
+        response = self._get(artifact.id)
+        self.assertContains(response, "The artifact does not have any files.")
+
+    def test_pagination(self):
+        """Pagination is set up and rendered by the template."""
+        response = self._get()
+        self.assertGreaterEqual(ArtifactDetailView.paginate_by, 10)
+        self.assertContains(response, '<nav aria-label="pagination">')
+
+
+class DownloadPathViewTests(TestCase):
     """Tests for the DownloadPathView class."""
 
     playground_memory_file_store = False
 
-    def setUp(self):
-        """Set up test data."""
-        self.token = self.create_token_enabled()
-        self.path_in_artifact = "README.md"
-        self.file_size = 100
-        self.artifact, self.files_contents = self.create_artifact(
-            [self.path_in_artifact],
-            files_size=self.file_size,
+    token: ClassVar[Token]
+    path_in_artifact: ClassVar[str]
+    file_size: ClassVar[int]
+    artifact: ClassVar[Artifact]
+    files_contents: ClassVar[dict[str, bytes]]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up the test fixture."""
+        super().setUpTestData()
+        cls.token = cls.playground.create_token_enabled()
+        cls.path_in_artifact = "README.md"
+        cls.file_size = 100
+        cls.artifact, cls.files_contents = cls.playground.create_artifact(
+            [cls.path_in_artifact],
+            files_size=cls.file_size,
             create_files=True,
         )
 
@@ -92,7 +318,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         return self.client.get(
             reverse(
-                "artifacts:detail-path",
+                "artifacts:download-path",
                 kwargs={
                     "artifact_id": artifact_id,
                     "path": path_file,
@@ -128,6 +354,19 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             b"".join(response.streaming_content), response_contents
         )
 
+    def test_normalise_path(self) -> None:
+        """Test ArtifactDetailView.normalise_path."""
+        f = DownloadPathView.normalise_path
+        self.assertEqual(f(""), "/")
+        self.assertEqual(f("/"), "/")
+        self.assertEqual(f("."), "/")
+        self.assertEqual(f(".."), "/")
+        self.assertEqual(f("../"), "/")
+        self.assertEqual(f("../../.././../../"), "/")
+        self.assertEqual(f("src/"), "/src/")
+        self.assertEqual(f("src/.."), "/")
+        self.assertEqual(f("/a/b/../c/./d//e/f/../g/"), "/a/c/d/e/g/")
+
     def test_path_url_does_not_end_in_slash(self):
         """
         URL to download a file does not end in /.
@@ -136,7 +375,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         instead of using Content-Disposition filename.
         """
         url = reverse(
-            "artifacts:detail-path",
+            "artifacts:download-path",
             kwargs={"artifact_id": 10, "path": "package.deb"},
         )
         self.assertFalse(url.endswith("/"))
@@ -169,20 +408,16 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
     def test_check_permission_logged_user(self):
         """Permission granted: user is logged in."""
         self.assertFalse(self.artifact.workspace.public)
-
-        user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword"
-        )
-
-        self.client.force_login(user)
+        self.client.force_login(self.playground.get_default_user())
 
         response = self.client.get(
             reverse(
-                "artifacts:detail",
+                "artifacts:download",
                 kwargs={
                     "artifact_id": self.artifact.id,
                 },
             )
+            + "?archive=tar.gz"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -355,10 +590,10 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
     ) -> HttpResponseBase:
         """Request to download an artifact_id."""
         reverse_kwargs: dict[str, Any] = {"artifact_id": artifact_id}
-        viewname = "artifacts:detail"
+        viewname = "artifacts:download"
 
         if subdirectory is not None:
-            viewname = "artifacts:detail-path"
+            viewname = "artifacts:download-path"
             reverse_kwargs["path"] = subdirectory
 
         if archive is not None:
@@ -400,6 +635,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
 
         subdirectory = "src/lib"
         response = self.get_artifact(artifact.id, "tar.gz", subdirectory)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.headers["Content-Disposition"],
             f'attachment; filename="artifact-{artifact.id}-src_lib.tar.gz"',
@@ -425,6 +661,13 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             'Supported: "tar.gz"',
         )
 
+    def test_path_without_archive(self):
+        """Check downloading a path with a missing archive format."""
+        response = self.get_artifact(self.artifact.id, archive=None)
+        self.assertResponse400(
+            response, "archive argument needed when downloading directories"
+        )
+
     def test_get_success_tar_gz(self):
         """View return a .tar.gz file."""
         paths = ["README", "src/main.c"]
@@ -433,6 +676,7 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
         )
 
         response = self.get_artifact(artifact.id, "tar.gz")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         response_content = io.BytesIO(b"".join(response.streaming_content))
 
@@ -455,282 +699,11 @@ class DownloadPathViewTests(TestHelpersMixin, TestCase):
             http_date(artifact.created_at.timestamp()),
         )
 
-    def test_get_success_html_list_root(self):
-        """View returns HTML with list of files."""
-        paths = ["README", "AUTHORS"]
-
-        work_request = self.create_work_request()
-
-        artifact, _ = self.create_artifact(
-            paths,
-            create_files=True,
-            expiration_delay=1,
-            work_request=work_request,
-        )
-
-        response = self.get_artifact(artifact.id)
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        for fileinartifact in artifact.fileinartifact_set.all():
-            self.assertContains(response, fileinartifact.path)
-            self.assertContains(response, fileinartifact.file.size)
-            self.assertContains(
-                response,
-                reverse(
-                    "artifacts:detail-path",
-                    kwargs={
-                        "artifact_id": artifact.id,
-                        "path": fileinartifact.path,
-                    },
-                ),
-            )
-
-        self.assertContains(response, f"Files in artifact {artifact.id}")
-        self.assertContains(response, "Subdirectory: /")
-
-        self.assertContains(response, f"<li>Id: {artifact.id}</li>", html=True)
-
-        self.assertContains(
-            response, f"<li>Category: {artifact.category}</li>", html=True
-        )
-        self.assertContains(
-            response,
-            f"<li>Workspace: {artifact.workspace.name}</li>",
-            html=True,
-        )
-        self.assertContains(
-            response,
-            f"<li>Created: {_date_format(artifact.created_at)}</li>",
-            html=True,
-        )
-
-        self.assertContains(
-            response,
-            f"<li>Expire: {_date_format(artifact.expire_at)}</li>",
-            html=True,
-        )
-
-        url_work_request = reverse(
-            "work_requests:detail",
-            kwargs={"pk": artifact.created_by_work_request_id},
-        )
-
-        self.assertContains(
-            response,
-            f"<li>Created by work request: "
-            f'<a href="{url_work_request}">'
-            f'{artifact.created_by_work_request_id}'
-            f'</a></li>',
-            html=True,
-        )
-
-        self.assertContains(
-            response,
-            f"<li>Data: <pre><code>{artifact.data}</code></pre></li>",
-            html=True,
-        )
-
-        url_download_artifact = (
-            reverse(
-                "artifacts:detail",
-                kwargs={"artifact_id": artifact.id},
-            )
-            + "?archive=tar.gz"
-        )
-        self.assertContains(response, url_download_artifact)
-
-        self.assertIsInstance(
-            response.context["elided_page_range"], GeneratorType
-        )
-
-    def test_get_success_default_values(self):
-        """
-        Artifact have some default values.
-
-        View display "Expire: -", "Created by by work request: -" and
-        "Created by: -".
-        """
-        artifact, _ = self.create_artifact([])
-
-        response = self.get_artifact(artifact.id)
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        self.assertContains(
-            response,
-            "<li>Expire: -</li>",
-            html=True,
-        )
-
-        self.assertContains(
-            response,
-            "<li>Created by work request: -</li>",
-            html=True,
-        )
-
-        self.assertContains(
-            response,
-            "<li>Created by user: -</li>",
-            html=True,
-        )
-
-    def test_get_success_created_by_user(self):
-        """View render "created by user: username"."""
-        user = get_user_model().objects.create_user(username="test")
-        artifact, _ = self.create_artifact(created_by=user)
-
-        response = self.get_artifact(artifact.id)
-
-        self.assertContains(
-            response,
-            f"<li>Created by user: {user.username}</li>",
-            html=True,
-        )
-
-    def test_get_success_html_list_subdirectory(self):
-        """View returns HTML with a subdirectory link."""
-        subdirectory = "src"
-
-        artifact, _ = self.create_artifact(
-            [subdirectory + "/main.c"], create_files=True
-        )
-
-        response = self.get_artifact(artifact.id, subdirectory=subdirectory)
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        url_download_subdirectory = reverse(
-            "artifacts:detail-path",
-            kwargs={
-                "artifact_id": artifact.id,
-                "path": subdirectory,
-            },
-        )
-        self.assertContains(response, url_download_subdirectory)
-
-    def test_get_success_html_empty_artifact(self):
-        """Test HTML output if there are no files in the artifact."""
-        artifact, _ = self.create_artifact([])
-
-        response = self.get_artifact(artifact.id)
-
-        self.assertContains(response, "The artifact does not have any files.")
-
-    def assert_get_queryset(
-        self,
-        artifact: Artifact,
-        expected_paths: list[str],
-        subdirectory: str | None = None,
-        parent_directory: str | None = None,
-    ):
-        """Assert DownloadArtifactView.get_queryset() return expected files."""
-        # To help debugging: assert the paths first (and check sorting)
-        view = DownloadPathView()
-        view.kwargs = {"artifact_id": artifact.id}
-
-        if subdirectory is not None:
-            view._subdirectory = subdirectory
-
-        files_in_view = view.get_queryset()
-
-        expected_paths = sorted(expected_paths, key=lambda p: p.lower())
-
-        if parent_directory is not None:
-            expected_paths.insert(0, parent_directory)
-
-        # Create list of the expected result (based on expected_paths
-        # and FileInArtifact).
-        expected: list[dict[str, int | str]] = []
-        for path in expected_paths:
-            name = Path(path).name
-            size: int | str
-            if path.endswith("/"):
-                # it's a directory
-                path = path.removesuffix("/")
-                name += "/"
-                size = "-"
-                hash_hex = "-"
-            elif path.endswith("/.."):
-                # it's the parent directory
-                name = "../"
-                size = "-"
-                hash_hex = "-"
-            else:
-                # a file: it fetches size and hash_hex from the DB
-                file_in_artifact = FileInArtifact.objects.get(
-                    artifact=artifact, path=path
-                )
-                size = file_in_artifact.file.size
-                hash_hex = file_in_artifact.file.hash_digest.hex()
-
-            fileinartifact = {
-                "path": path,
-                "name": name,
-                "size": size,
-                "hash": hash_hex,
-            }
-            expected.append(fileinartifact)
-
-        self.assertEqual(
-            [
-                view._get_file_list_context(fileinartifact)
-                for fileinartifact in files_in_view
-            ],
-            expected,
-        )
-
-    def test_get_queryset_only_root(self):
-        """get_queryset() return root files and dirs."""
-        paths = [
-            "README",
-            "doc/README",
-            "doc/README2",
-            "documentation",
-            "src/main.c" "src/lib/libmain.c",
-            "src/lib/utils.c",
-        ]
-        artifact, _ = self.create_artifact(paths, create_files=True)
-
-        expected_paths = ["doc/", "documentation", "README", "src/"]
-
-        self.assert_get_queryset(artifact, expected_paths)
-
-    def test_get_queryset_subdirectory(self):
-        """get_queryset() return files and dirs from subdir."""
-        paths = [
-            "README",
-            "doc/README",
-            "doc/README2",
-            "documentation",
-            "src/lib/main.c",
-            "src/lib/utils.c",
-            "src/main.c",
-            "src/time.c",
-        ]
-        artifact, _ = self.create_artifact(paths, create_files=True)
-
-        expected_paths = ["src/lib/", "src/main.c", "src/time.c"]
-
-        self.assert_get_queryset(
-            artifact,
-            expected_paths,
-            subdirectory="src/",
-            parent_directory="src/..",
-        )
-
-    def test_pagination(self):
-        """Pagination is set up and rendered by the template."""
-        artifact, _ = self.create_artifact(["foo"], create_files=True)
-        response = self.get_artifact(artifact.id)
-
-        self.assertGreaterEqual(DownloadPathView.paginate_by, 10)
-        self.assertContains(response, '<nav aria-label="pagination">')
-
 
 class CreateArtifactViewTests(TestCase):
     """Tests for CreateArtifactView."""
 
+    playground_memory_file_store = False
     user: ClassVar[User]
 
     @classmethod

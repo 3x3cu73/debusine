@@ -77,7 +77,7 @@
                     {% for artifact in artifacts %}
                         <li>
                             Id: <a href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.id }}</a>
-                            (<a href="{% url "artifacts:detail" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
+                            (<a href="{% url "artifacts:download" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
                             Category: {{ artifact.category }}
                         </li>
                     {% endfor %}

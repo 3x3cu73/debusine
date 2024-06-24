@@ -158,7 +158,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         """Test get_context_data() return the expected context data."""
         lintian_txt_path = (
             reverse(
-                "artifacts:detail",
+                "artifacts:download",
                 kwargs={"artifact_id": self.binary_artifact.id},
             )
             + "lintian.txt"
@@ -432,7 +432,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         lintian_txt_path = (
             reverse(
-                "artifacts:detail",
+                "artifacts:download",
                 kwargs={"artifact_id": self.binary_artifact.id},
             )
             + "lintian.txt"

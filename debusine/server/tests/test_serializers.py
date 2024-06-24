@@ -336,7 +336,8 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         )
 
         download_url = (
-            f"http://{host}/artifact/{self.artifact.id}/?archive=tar.gz"
+            f"http://{host}/artifact/{self.artifact.id}"
+            "/download/?archive=tar.gz"
         )
         created_at = utils.date_time_to_isoformat_rest_framework(
             self.artifact.created_at
@@ -354,7 +355,8 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
                 "size": len(file_content),
                 "checksums": checksums,
                 "type": "file",
-                "url": f"http://{host}/artifact/{self.artifact.id}/{file_name}",
+                "url": f"http://{host}/artifact/{self.artifact.id}"
+                f"/download/{file_name}",
             }
 
         self.assertEqual(
@@ -383,7 +385,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         actual = ArtifactSerializerResponse._build_absolute_download_url(
             artifact_id, request
         )
-        expected = f"{request.scheme}://{host}/artifact/" f"{artifact_id}/"
+        expected = f"{request.scheme}://{host}/artifact/{artifact_id}/download/"
 
         self.assertEqual(actual, expected)
 
