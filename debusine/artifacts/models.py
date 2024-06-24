@@ -9,6 +9,7 @@
 
 """Models used for artifact data."""
 
+import abc
 import enum
 from typing import Any, Literal
 
@@ -53,14 +54,8 @@ class CollectionCategory(enum.StrEnum):
     TEST = "debusine:test"
 
 
-class ArtifactData(pydantic.BaseModel):
-    """
-    Base class for artifact data.
-
-    Artifact data is encoded as JSON in the database and in the API, and it is
-    modeled as a pydantic data structure in memory for both ease of access and
-    validation.
-    """
+class BaseArtifactDataModel(pydantic.BaseModel):
+    """Base pydantic model for artifact data and their components."""
 
     class Config:
         """Set up stricter pydantic Config."""
@@ -74,8 +69,30 @@ class ArtifactData(pydantic.BaseModel):
         return super().dict(**kwargs)
 
 
+class ArtifactData(BaseArtifactDataModel, abc.ABC):
+    """
+    Base class for artifact data.
+
+    Artifact data is encoded as JSON in the database and in the API, and it is
+    modeled as a pydantic data structure in memory for both ease of access and
+    validation.
+    """
+
+    @abc.abstractmethod
+    def get_label(self) -> str | None:
+        """
+        Return a short human-readable label for the artifact.
+
+        :return: None if no label could be computed from artifact data
+        """
+
+
 class EmptyArtifactData(ArtifactData):
     """Placeholder type for artifacts that have empty data."""
+
+    def get_label(self) -> None:
+        """Return a short human-readable label for the artifact."""
+        return None
 
 
 class DebianPackageBuildLog(ArtifactData):
@@ -85,12 +102,27 @@ class DebianPackageBuildLog(ArtifactData):
     version: str
     filename: str
 
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return self.source
+
 
 class DebianUpload(ArtifactData):
     """Data for debian:upload artifacts."""
 
     type: Literal["dpkg"]
     changes_fields: dict[str, Any]
+
+    def get_label(self) -> str | None:
+        """Return a short human-readable label for the artifact."""
+        if label := self.changes_fields.get("Source"):
+            return label
+        if files := self.changes_fields.get("Files"):
+            for file in files:
+                if (name := file["name"]).endswith(".changes"):
+                    return name
+            return files[0]["name"]
+        return None
 
     @staticmethod
     def _changes_architectures(
@@ -101,6 +133,15 @@ class DebianUpload(ArtifactData):
     @staticmethod
     def _changes_filenames(changes_fields: dict[str, Any]) -> list[str]:
         return [file["name"] for file in changes_fields["Files"]]
+
+    @pydantic.validator("changes_fields")
+    def metadata_mandatory_fields(cls, data: dict[str, Any]):  # noqa: U100
+        """Validate that changes_fields contains Architecture and Files."""
+        if "Architecture" not in data:
+            raise ValueError("changes_fields must contain Architecture")
+        if "Files" not in data:
+            raise ValueError("changes_fields must contain Files")
+        return data
 
     @pydantic.validator("changes_fields")
     def metadata_contains_debs_if_binary(cls, data: dict[str, Any]):
@@ -162,6 +203,10 @@ class DebianSourcePackage(ArtifactData):
     type: Literal["dpkg"]
     dsc_fields: dict[str, Any]
 
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return self.name
+
 
 class DebianBinaryPackage(ArtifactData):
     """Data for debian:binary-package artifacts."""
@@ -170,6 +215,10 @@ class DebianBinaryPackage(ArtifactData):
     srcpkg_version: str
     deb_fields: dict[str, Any]
     deb_control_files: list[str]
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return self.srcpkg_name
 
 
 class DebianBinaryPackages(ArtifactData):
@@ -180,6 +229,10 @@ class DebianBinaryPackages(ArtifactData):
     version: str
     architecture: str
     packages: list[str]
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return self.srcpkg_name
 
 
 class DebianSystemTarball(ArtifactData):
@@ -194,6 +247,10 @@ class DebianSystemTarball(ArtifactData):
     architecture: str
     with_dev: bool
     with_init: bool
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return self.filename
 
 
 class DebianSystemImage(DebianSystemTarball):
@@ -217,7 +274,7 @@ class DebianLintianSeverity(enum.StrEnum):
     CLASSIFICATION = "classification"
 
 
-class DebianLintianSummary(ArtifactData):
+class DebianLintianSummary(BaseArtifactDataModel):
     """Summary of lintian results."""
 
     tags_count_by_severity: dict[DebianLintianSeverity, int]
@@ -233,6 +290,12 @@ class DebianLintian(ArtifactData):
 
     summary: DebianLintianSummary
 
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return min(
+            self.summary.package_filename.keys(), key=lambda name: len(name)
+        )
+
 
 class DebianAutopkgtestResultStatus(enum.StrEnum):
     """Possible values for status."""
@@ -243,14 +306,14 @@ class DebianAutopkgtestResultStatus(enum.StrEnum):
     SKIP = "SKIP"
 
 
-class DebianAutopkgtestResult(ArtifactData):
+class DebianAutopkgtestResult(BaseArtifactDataModel):
     """A single result for an autopkgtest test."""
 
     status: DebianAutopkgtestResultStatus
     details: str | None = None
 
 
-class DebianAutopkgtestSource(ArtifactData):
+class DebianAutopkgtestSource(BaseArtifactDataModel):
     """The source package for an autopkgtest run."""
 
     name: str
@@ -267,6 +330,10 @@ class DebianAutopkgtest(ArtifactData):
     architecture: str
     distribution: str
 
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return self.source_package.name
+
 
 class KeyPurpose(enum.StrEnum):
     """The purpose of a key."""
@@ -281,14 +348,22 @@ class DebusineSigningKey(ArtifactData):
     fingerprint: str
     public_key: str  # base64-encoded bytes
 
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return self.fingerprint
+
 
 class DebusineSigningInput(ArtifactData):
     """Input to a Sign task."""
 
     trusted_certs: list[str] | None = None
 
+    def get_label(self) -> None:
+        """Return a short human-readable label for the artifact."""
+        return None
 
-class SigningResult(ArtifactData):
+
+class SigningResult(BaseArtifactDataModel):
     """Result of signing a single file."""
 
     file: str
@@ -316,3 +391,7 @@ class DebusineSigningOutput(ArtifactData):
     purpose: KeyPurpose
     fingerprint: str
     results: list[SigningResult]
+
+    def get_label(self) -> None:
+        """Return a short human-readable label for the artifact."""
+        return None

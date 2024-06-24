@@ -21,11 +21,10 @@ import django.db.utils
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, EmptyArtifactData
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -46,8 +45,7 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.external import ExternalDebianSuiteFileBackend
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.server.file_backend.memory import MemoryFileBackend
-from debusine.test import TestHelpersMixin
-from debusine.test.django import ChannelsHelpersMixin
+from debusine.test.django import ChannelsHelpersMixin, TestCase
 from debusine.test.utils import data_generator
 
 
@@ -189,7 +187,7 @@ class TokenManagerTests(TestCase):
         )
 
 
-class FileManagerTests(TestHelpersMixin, TestCase):
+class FileManagerTests(TestCase):
     """Unit tests for the ``FileManager`` class."""
 
     def test_create(self):
@@ -204,7 +202,7 @@ class FileManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(file.hash_digest.hex(), file_hash)
 
 
-class FileTests(TestHelpersMixin, TestCase):
+class FileTests(TestCase):
     """Tests for the File class."""
 
     def setUp(self):
@@ -321,7 +319,7 @@ class FileTests(TestHelpersMixin, TestCase):
         self.assertTrue(created)
 
 
-class FileStoreTests(TestHelpersMixin, TestCase):
+class FileStoreTests(TestCase):
     """Tests for the FileStore class."""
 
     def setUp(self):
@@ -471,7 +469,7 @@ class FileInStoreTests(TestCase):
         )
 
 
-class ArtifactManagerTests(TestHelpersMixin, TestCase):
+class ArtifactManagerTests(TestCase):
     """Tests for the ArtifactManager class."""
 
     def setUp(self):
@@ -657,8 +655,49 @@ class ArtifactTests(TestCase):
             r" 3 validation errors for DebianPackageBuildLog\n",
         )
 
+    def test_get_label_from_data(self):
+        """Test getting artifact label from its data."""
+        artifact = Artifact.objects.create(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            workspace=self.playground.get_default_workspace(),
+            data={
+                "name": "test",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+        )
+        self.assertEqual(artifact.get_label(), "test")
 
-class FileInArtifactTests(TestHelpersMixin, TestCase):
+    def test_get_label_from_category(self):
+        """Test getting artifact label from its data."""
+        artifact = Artifact.objects.create(
+            category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
+            workspace=self.playground.get_default_workspace(),
+            data={},
+        )
+        self.assertEqual(
+            artifact.get_label(), "debusine:work-request-debug-logs"
+        )
+
+    def test_get_label_from_data_reuse_model(self):
+        """Test getting artifact label from its data."""
+        artifact = Artifact.objects.create(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            workspace=self.playground.get_default_workspace(),
+            data={
+                "name": "test",
+                "version": "1.0-1",
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+        )
+        self.assertEqual(
+            artifact.get_label(EmptyArtifactData()), "debian:source-package"
+        )
+
+
+class FileInArtifactTests(TestCase):
     """Tests for the FileInArtifact class."""
 
     def create_file_in_artifact(
@@ -709,7 +748,7 @@ class FileInArtifactTests(TestHelpersMixin, TestCase):
         )
 
 
-class FileUploadTests(TestHelpersMixin, TestCase):
+class FileUploadTests(TestCase):
     """Tests for FileUpload class."""
 
     def setUp(self):
