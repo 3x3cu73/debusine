@@ -206,6 +206,9 @@ a few labels all starting with "MR:" (for easy auto-completion):
   set later if we realize that the submitter is not dealing with
   comments in a timely fashion. The label can be dropped by the submitter
   after having handled all the issues that have been identified.
+* ``MR: UI review needed``: the merge request contains a prototype UI that
+  needs usability feedback (usually via a ``playground-vm`` machine) before
+  proceeding with further work
 
 Note that any merge request without any "MR" label is thus implicitly in a
 status where the branch is assumed to be ready and where the submitter is
