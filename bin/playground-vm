@@ -65,6 +65,12 @@ class Fail(Exception):
 DEPLOY_PLAYBOOK = r"""
 - name: Provision a playground system
   hosts: all
+  vars:
+    debusine_packages:
+     - python3-debusine
+     - python3-debusine-signing
+     - python3-debusine-server
+     - debusine-server
   handlers:
    - name: Restart nginx
      ansible.builtin.service:
@@ -105,19 +111,11 @@ DEPLOY_PLAYBOOK = r"""
      ansible.builtin.apt:
        name: "{{item}}"
        state: absent
-     loop:
-      - debusine-server
-      - python3-debusine-server
-      - python3-debusine-signing
-      - python3-debusine
+     loop: "{{debusine_packages|reverse}}"
    - name: "Install built debs"
      ansible.builtin.apt:
        deb: "/srv/sources/{{item}}_{{deb.stdout}}_all.deb"
-     loop:
-      - python3-debusine
-      - python3-debusine-signing
-      - python3-debusine-server
-      - debusine-server
+     loop: "{{debusine_packages}}"
    - name: "Create debusine-server postgres user"
      become: yes
      become_user: postgres
@@ -474,12 +472,14 @@ class AnsibleEnvironment(contextlib.ExitStack):
         super().__init__()
         self.playground = playground
         self.playbook = yaml.safe_load(DEPLOY_PLAYBOOK)
-        self.playbook[0]["vars"] = {
-            "hostname": self.playground.server.name
-            + "."
-            + self.playground.dns.domain,
-            "source_branch": self.playground.mr.source_branch,
-        }
+        self.playbook[0]["vars"].update(
+            {
+                "hostname": self.playground.server.name
+                + "."
+                + self.playground.dns.domain,
+                "source_branch": self.playground.mr.source_branch,
+            }
+        )
 
     def __enter__(self) -> Self:
         """Enter context."""
