@@ -11,20 +11,20 @@
 
 from django.urls import path
 
-from debusine.web.views import CreateArtifactView, DownloadPathView
+import debusine.web.views.artifacts as views
 
 app_name = "artifacts"
 
 urlpatterns = [
     path(
         "<int:artifact_id>/<path:path>",
-        DownloadPathView.as_view(),
+        views.DownloadPathView.as_view(),
         name="detail-path",
     ),
     path(
         "<int:artifact_id>/",
-        DownloadPathView.as_view(),
+        views.DownloadPathView.as_view(),
         name="detail",
     ),
-    path("create/", CreateArtifactView.as_view(), name="create"),
+    path("create/", views.CreateArtifactView.as_view(), name="create"),
 ]
