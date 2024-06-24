@@ -1,8 +1,12 @@
-debusine (0.3.3) UNRELEASED; urgency=medium
+debusine (0.4.0) unstable; urgency=medium
 
-  * Add a signing worker.
+  * New release.  Highlights:
+    - Allow retrying work requests.
+    - Binary-only NMU support for sbuild.
+    - Add a signing service.
+    - Fix some integration test failures.
 
- -- Colin Watson <cjwatson@debian.org>  Sun, 16 Jun 2024 00:07:41 +0100
+ -- Colin Watson <cjwatson@debian.org>  Mon, 24 Jun 2024 11:32:34 +0100
 
 debusine (0.3.2) unstable; urgency=medium
 
