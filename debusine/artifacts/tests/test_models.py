@@ -9,6 +9,7 @@
 
 """Unit tests for classes in models.py."""
 
+from typing import Any
 from unittest import TestCase
 
 import debusine.artifacts.models as data_models
@@ -29,6 +30,25 @@ class EnumTests(TestCase):
                         self.assertEqual(str(el), el.value)
 
 
+class EmptyArtifactDataTest(TestCase):
+    """Test the EmptyArtifactData model."""
+
+    def test_get_label(self):
+        """get_label returns None."""
+        self.assertIsNone(data_models.EmptyArtifactData().get_label())
+
+
+class DebianPackageBuildLogTest(TestCase):
+    """Test the DebianPackageBuildLog model."""
+
+    def test_get_label(self):
+        """get_label returns source."""
+        data = data_models.DebianPackageBuildLog(
+            source="test", version="1.0-1", filename="test_1.0-1_amd64.buildlog"
+        )
+        self.assertEqual(data.get_label(), "test")
+
+
 class DebianSourcePackageTests(TestCase):
     """Test the DebianSourcePackage model."""
 
@@ -47,6 +67,7 @@ class DebianSourcePackageTests(TestCase):
         self.assertEqual(data.version, "test-version")
         self.assertEqual(data.type, "dpkg")
         self.assertEqual(data.dsc_fields, {"key": "val"})
+        self.assertEqual(data.get_label(), "test-name")
 
     def test_dsc_fields_missing(self):
         """Test checking that dsc_fields is present."""
@@ -64,6 +85,52 @@ class DebianSourcePackageTests(TestCase):
 
 class DebianUploadTests(TestCase):
     """Test the DebianUpload model."""
+
+    def test_label(self) -> None:
+        """Test get_label scenarios."""
+
+        def make_upload(files: list[str], **kwargs: Any):
+            kwargs["Files"] = [{"name": name} for name in files]
+            return data_models.DebianUpload(
+                type="dpkg",
+                changes_fields={"Architecture": "amd64", **kwargs},
+            )
+
+        self.assertEqual(
+            make_upload(["test.deb"], Source="test").get_label(),
+            "test",
+        )
+        self.assertEqual(
+            make_upload(["test.deb", "test.changes"]).get_label(),
+            "test.changes",
+        )
+        self.assertEqual(
+            make_upload(["test2.deb", "test1.deb"]).get_label(),
+            "test2.deb",
+        )
+        upload = make_upload(["test.deb"])
+        upload.changes_fields["Files"] = []
+        self.assertIsNone(upload.get_label())
+
+    def test_metadata_contains_architecture(self):
+        """changes_fields must contain Architecture."""
+        data = {
+            "Files": [{"name": "foo.dsc"}],
+        }
+        with self.assertRaisesRegex(
+            ValueError, r"changes_fields must contain Architecture"
+        ):
+            data_models.DebianUpload(changes_fields=data)
+
+    def test_metadata_contains_files(self):
+        """changes_fields must contain Architecture."""
+        data = {
+            "Architecture": "amd64",
+        }
+        with self.assertRaisesRegex(
+            ValueError, r"changes_fields must contain Files"
+        ):
+            data_models.DebianUpload(changes_fields=data)
 
     def test_metadata_contains_debs_if_binary_requires_debs_for_binaries(self):
         """metadata_contains_debs_if_binary requires at least one .deb."""
@@ -198,6 +265,147 @@ class DebianUploadTests(TestCase):
         )
 
 
+class DebianBinaryPackageTest(TestCase):
+    """Test the DebianBinaryPackage model."""
+
+    def test_get_label(self):
+        """get_label returns srcpkg_name."""
+        data = data_models.DebianBinaryPackage(
+            srcpkg_name="test",
+            srcpkg_version="1.0-1",
+            deb_fields={},
+            deb_control_files=[],
+        )
+        self.assertEqual(data.get_label(), "test")
+
+
+class DebianBinaryPackagesTest(TestCase):
+    """Test the DebianBinaryPackages model."""
+
+    def test_get_label(self):
+        """get_label returns srcpkg_name."""
+        data = data_models.DebianBinaryPackages(
+            srcpkg_name="test",
+            srcpkg_version="1.0-1",
+            version="1.0",
+            architecture="amd64",
+            packages=[],
+        )
+        self.assertEqual(data.get_label(), "test")
+
+
+class DebianSystemTarballTest(TestCase):
+    """Test the DebianSystemTarball model."""
+
+    def test_get_label(self):
+        """get_label returns filename."""
+        data = data_models.DebianSystemTarball(
+            filename="bookworm.tar.gz",
+            vendor="debian",
+            codename="bookworm",
+            mirror="https://deb.debian.org",
+            variant=None,
+            pkglist={},
+            architecture="amd64",
+            with_dev=False,
+            with_init=False,
+        )
+        self.assertEqual(data.get_label(), "bookworm.tar.gz")
+
+
+class DebianSystemImageTest(TestCase):
+    """Test the DebianSystemImage model."""
+
+    def test_get_label(self):
+        """get_label returns filename."""
+        data = data_models.DebianSystemImage(
+            filename="bookworm.qcow2",
+            vendor="debian",
+            codename="bookworm",
+            mirror="https://deb.debian.org",
+            variant=None,
+            pkglist={},
+            architecture="amd64",
+            with_dev=False,
+            with_init=False,
+            image_format="qcow2",
+            filesystem="ext4",
+            size=123456,
+            boot_mechanism="efi",
+        )
+        self.assertEqual(data.get_label(), "bookworm.qcow2")
+
+
+class DebianLintianTest(TestCase):
+    """Test the DebianLintian model."""
+
+    def test_get_label(self):
+        """get_label returns shortest package name."""
+
+        def make_lintian(**kwargs: str):
+            return data_models.DebianLintian(
+                summary=data_models.DebianLintianSummary(
+                    tags_count_by_severity={},
+                    package_filename=kwargs,
+                    tags_found=[],
+                    overridden_tags_found=[],
+                    lintian_version="1.0",
+                    distribution="bookworm",
+                )
+            )
+
+        self.assertEqual(
+            make_lintian(hello="hello_1.0-1.dsc").get_label(), "hello"
+        )
+        self.assertEqual(
+            make_lintian(
+                libhello="libhello_1.0-1.deb", hello="hello_1.0-1.deb"
+            ).get_label(),
+            "hello",
+        )
+
+
+class DebianAutopkgtestTest(TestCase):
+    """Test the DebianAutopkgtest model."""
+
+    def test_get_label(self):
+        """get_label returns source_package.name."""
+        data = data_models.DebianAutopkgtest(
+            results={},
+            cmdline="",
+            source_package=data_models.DebianAutopkgtestSource(
+                name="hello",
+                version="1.0-1",
+                url="https://deb.debian.org/pool/h/hello",
+            ),
+            architecture="amd64",
+            distribution="bookworm",
+        )
+        self.assertEqual(data.get_label(), "hello")
+
+
+class DebusineSigningKeyTest(TestCase):
+    """Test the DebusineSigningKey model."""
+
+    def test_get_label(self):
+        """get_label returns fingerprint."""
+        data = data_models.DebusineSigningKey(
+            purpose=data_models.KeyPurpose.UEFI,
+            fingerprint="123456ABCD",
+            public_key="",
+        )
+        self.assertEqual(data.get_label(), "123456ABCD")
+
+
+class DebusineSigningInputTest(TestCase):
+    """Test the DebusineSigningInput model."""
+
+    def test_get_label(self):
+        """get_label returns None."""
+        data = data_models.DebusineSigningInput(trusted_certs=[])
+        self.assertIsNone(data.get_label())
+
+
 class SigningResultTests(TestCase):
     """Test the SigningResult model."""
 
@@ -226,3 +434,16 @@ class SigningResultTests(TestCase):
             "Exactly one of output_file and error_message must be set",
         ):
             data_models.SigningResult(file="file")
+
+
+class DebusineSigningOutputTest(TestCase):
+    """Test the DebusineSigningOutput model."""
+
+    def test_get_label(self):
+        """get_label returns None."""
+        data = data_models.DebusineSigningOutput(
+            purpose=data_models.KeyPurpose.UEFI,
+            fingerprint="123456ABCD",
+            results=[],
+        )
+        self.assertIsNone(data.get_label())
