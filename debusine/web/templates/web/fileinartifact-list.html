@@ -1,12 +1,7 @@
-{% extends "web/_base.html" %}
-{% block title %}Files in artifact {{ artifact.id }}{% endblock %}
+{% extends "web/_base_rightbar.html" %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-    <h1>Files in artifact {{ artifact.id }}</h1>
-    Download: <a href="{{ download_artifact_tar_gz_url }}">artifact</a>
-    {% if download_directory_tar_gz_url %}
-        || <a href="{{ download_directory_tar_gz_url }}">current directory</a>
-    {% endif %}
-    <p>Subdirectory: {{ subdirectory|default:"/" }}</p>
+    <h1>{{ title }}</h1>
     <ul>
         <li>Id: {{ artifact.id }}</li>
         <li>Category: {{ artifact.category }}</li>
