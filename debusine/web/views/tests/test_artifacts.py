@@ -10,6 +10,7 @@
 """Tests for the artifact views."""
 
 import io
+import re
 import tarfile
 from datetime import datetime
 from pathlib import Path
@@ -39,6 +40,7 @@ from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test.django import TestCase
 from debusine.web.views.artifacts import ArtifactDetailView, DownloadPathView
+from debusine.web.views.tests.utils import ViewTestMixin
 
 
 class ArtifactDetailViewTests(TestCase):
@@ -802,6 +804,108 @@ class CreateArtifactViewTests(TestCase):
                     "You need to be authenticated to create an Artifact",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
+
+
+class BuildLogViewTests(ViewTestMixin, TestCase):
+    """Tests for the BuildLogView class."""
+
+    token: ClassVar[Token]
+    filename: ClassVar[str]
+    lines: ClassVar[list[str]]
+    artifact: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up the test fixture."""
+        super().setUpTestData()
+        cls.token = cls.playground.create_token_enabled()
+        cls.lines = [f"line {number}" for number in range(1, 11)]
+        cls.filename = "hello_1.0-1_amd64.buildlog"
+        cls.artifact, _ = cls.playground.create_artifact(
+            paths={cls.filename: "\n".join(cls.lines).encode()},
+            create_files=True,
+        )
+
+    def _get(
+        self,
+        pk: int | None = None,
+        include_token: bool = True,
+    ) -> HttpResponseBase:
+        """GET request on the ArtifactDetail view."""
+        headers: dict[str, Any] = {}
+        if pk is None:
+            pk = self.artifact.pk
+        if include_token:
+            headers["HTTP_TOKEN"] = self.token.key
+        return self.client.get(
+            reverse("artifacts:build-log", kwargs={"artifact_id": pk}),
+            **headers,
+        )
+
+    def test_invalid_artifact_id(self):
+        """Test viewing an artifact ID that does not exist."""
+        artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
+        response = self._get(pk=artifact_id)
+        self.assertContains(
+            response,
+            "No artifact found matching the query",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_check_permissions_denied(self):
+        """Permission denied: no token, logged user or public workspace."""
+        response = self._get(include_token=False)
+        self.assertContains(
+            response,
+            DownloadPathView.permission_denied_message,
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_check_permissions_valid_token_allowed(self):
+        """Permission granted: valid token."""
+        self.assertFalse(self.artifact.workspace.public)
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_permissions_public_workspace(self):
+        """Permission granted: without a token but it is a public workspace."""
+        workspace = self.artifact.workspace
+        workspace.public = True
+        workspace.save()
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_permission_logged_user(self):
+        """Permission granted: user is logged in."""
+        self.assertFalse(self.artifact.workspace.public)
+        user = get_user_model().objects.create_user(
+            username="testuser", password="testpassword"
+        )
+        self.client.force_login(user)
+
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_get_success_html_list_root(self):
+        """View returns HTML with list of files."""
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        lines = tree.xpath("//ul[@id='buildlog-lines']")[0]
+        self.assertEqual(len(lines.li), 10)
+
+        line = lines.li[4]
+        self.assertEqual(line.a.get("id"), "L5")
+        self.assertEqual(line.a.get("href"), "#L5")
+        self.assertEqual(line.a.text.strip(), "5")
+        self.assertEqual(line.span.text.strip(), "line 5")
+
+        title = tree.xpath("//head/title")[0]
+        self.assertRegex(title.text.strip(), re.escape(self.filename))
+
+        title = tree.xpath("//h1")[0]
+        self.assertEqual(title.text.strip(), self.filename)
 
 
 def _date_format(dt: datetime) -> str:

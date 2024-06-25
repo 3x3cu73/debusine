@@ -48,6 +48,7 @@ from debusine.utils import parse_range_header
 from debusine.web.forms import ArtifactForm
 from debusine.web.views.base import (
     CreateViewBase,
+    DetailViewBase,
     ListViewBase,
 )
 from debusine.web.views.mixins import PaginationMixin
@@ -381,3 +382,37 @@ class CreateArtifactView(
             "artifacts:detail",
             kwargs={"artifact_id": self.object.id},
         )
+
+
+class BuildLogView(ValidatePermissionsMixin, DetailViewBase[Artifact]):
+    """Nice display of a build log."""
+
+    model = Artifact
+    pk_url_kwarg = "artifact_id"
+    context_object_name = "buildlog"
+    template_name = "web/build-log-detail.html"
+    permission_denied_message = (
+        "Non-public artifact: you might need to login "
+        "or make a request with a valid Token header"
+    )
+
+    permission_classes = [
+        IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
+    ]
+
+    def get_context_data(self, **kwargs):
+        """Add the build log contents."""
+        context = super().get_context_data(**kwargs)
+        file_in_artifact = FileInArtifact.objects.filter(
+            artifact=self.object
+        ).first()
+        context["path"] = file_in_artifact.path
+        context["file_in_artifact"] = file_in_artifact
+        workspace = self.object.workspace
+        file_backend = workspace.default_file_store.get_backend_object()
+        with file_backend.get_stream(file_in_artifact.file) as lines:
+            context["lines"] = list(
+                (lineno, line.decode())
+                for lineno, line in enumerate(lines, start=1)
+            )
+        return context
