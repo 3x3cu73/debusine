@@ -84,19 +84,14 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         )
         self.assertIsNone(system_information.host_architecture())
 
-    def test_kernel_supported_architectures_arch_test_not_available(self):
+    def test_kernel_supported_architectures_arch_test_fails(self):
         """
         Test kernel_supported_architectures return None.
 
-        arch-test is not available or returns an error.
+        arch-test returns an error.
         """
         mocked = self.patch_subprocess_check_output()
 
-        # arch-test is not found (e.g. not installed)
-        mocked.side_effect = FileNotFoundError()
-        self.assertIsNone(system_information.kernel_supported_architectures())
-
-        # arch-test return an error
         mocked.side_effect = subprocess.CalledProcessError(
             1, ["arch-test", "-n"]
         )

@@ -40,7 +40,7 @@ def kernel_supported_architectures() -> list[str] | None:
     """
     Return the architectures supported by the kernel (using arch-test).
 
-    If arch-test is not available or fails: return None.
+    If arch-test fails: return None.
     """
     try:
         return sorted(
@@ -48,7 +48,7 @@ def kernel_supported_architectures() -> list[str] | None:
             .strip()
             .split("\n")
         )
-    except (FileNotFoundError, subprocess.CalledProcessError):
+    except subprocess.CalledProcessError:
         return None
 
 
