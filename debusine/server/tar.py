@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -24,9 +24,6 @@ class TarArtifact:
     def __init__(self, artifact: Artifact, subdirectory: str | None = None):
         """Initialize member variables."""
         self._artifact = artifact
-
-        if subdirectory is not None and not subdirectory.endswith("/"):
-            subdirectory = subdirectory + "/"
 
         self._files = self._get_file_list(artifact, subdirectory)
         self._pos = 0

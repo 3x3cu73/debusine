@@ -131,7 +131,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             )
 
             # Contains artifact's URL, download link and category
-            artifact_download_url = artifact_url + "?archive=tar.gz"
+            artifact_download_url = (
+                reverse(
+                    "artifacts:download",
+                    kwargs={"artifact_id": artifact.id},
+                )
+                + "?archive=tar.gz"
+            )
             self.assertContains(
                 response,
                 f'<li>Id: <a href="{artifact_url}">{artifact.id}</a> '

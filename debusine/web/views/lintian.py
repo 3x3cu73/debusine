@@ -169,7 +169,7 @@ class LintianView(WorkRequestPlugin):
                 if file_in_artifact.path == Lintian.CAPTURE_OUTPUT_FILENAME:
                     return (
                         reverse(
-                            "artifacts:detail",
+                            "artifacts:download",
                             kwargs={"artifact_id": artifact.id},
                         )
                         + Lintian.CAPTURE_OUTPUT_FILENAME

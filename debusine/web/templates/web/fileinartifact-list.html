@@ -39,7 +39,7 @@
                 {% for fileinartifact in file_list %}
                     <tr>
                         <td>
-                            <a href="{% url "artifacts:detail-path" artifact_id=artifact.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
+                            <a href="{% url "artifacts:download-path" artifact_id=artifact.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
                         </td>
                         <td>{{ fileinartifact.size }}</td>
                         <td>

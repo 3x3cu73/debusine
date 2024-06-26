@@ -78,7 +78,7 @@
             {% endfor %}
             <li>
                 Output: <a href="{% url "artifacts:detail" artifact_id=result_artifact.id %}">{{ result_artifact.id }}</a>
-                (<a href="{% url "artifacts:detail" artifact_id=result_artifact.id %}?archive=tar.gz">download</a>)
+                (<a href="{% url "artifacts:download" artifact_id=result_artifact.id %}?archive=tar.gz">download</a>)
             </li>
         </ul>
     {% endif %}

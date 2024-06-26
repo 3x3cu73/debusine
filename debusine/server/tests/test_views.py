@@ -740,13 +740,15 @@ class ArtifactTests(TestCase):
         artifact: Artifact, hostname: str
     ) -> dict[str, Any]:
         """Return dict: server return to the client."""
-        path = reverse("artifacts:detail", kwargs={"artifact_id": artifact.id})
+        path = reverse(
+            "artifacts:download", kwargs={"artifact_id": artifact.id}
+        )
 
         with mock.patch.object(
             ArtifactSerializerResponse,
             "_build_absolute_download_url",
             autospec=True,
-            return_value=f"http://{hostname}/artifact/{artifact.id}/",
+            return_value=f"http://{hostname}/artifact/{artifact.id}/download/",
         ):
             unused_request = MagicMock()
             serialized = ArtifactSerializerResponse.from_artifact(
