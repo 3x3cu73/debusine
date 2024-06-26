@@ -6,9 +6,6 @@ set -e
 sudo -u postgres createuser debusine-signing || true
 sudo -u postgres createdb --owner debusine-signing debusine-signing || true
 
-# Execute migration
-sudo -u debusine-signing debusine-signing migrate >&2
-
 debusine_signing_config_directory=/etc/debusine/signing
 
 # Create configuration file

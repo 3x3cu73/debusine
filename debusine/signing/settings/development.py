@@ -5,7 +5,11 @@ When running in development mode, selected.py should point to this file.
 """
 
 from debusine.signing.settings import defaults
-from debusine.signing.settings.db_postgresql import DATABASES
+
+try:
+    from debusine.signing.settings.db_postgresql import DATABASES
+except (ModuleNotFoundError, PermissionError):
+    from debusine.signing.settings.db_postgresql_default import DATABASES
 
 __all__ = [
     'DATABASES',

@@ -108,6 +108,7 @@ Depends:
  adduser,
  arch-test,
  daphne,
+ dbconfig-pgsql | dbconfig-no-thanks,
  python3-debusine-server (= ${source:Version}),
  ${misc:Depends},
  ${python3:Depends},
@@ -173,6 +174,7 @@ Package: debusine-signing
 Architecture: all
 Depends:
  arch-test,
+ dbconfig-pgsql | dbconfig-no-thanks,
  openssl,
  python3-debusine-signing (= ${source:Version}),
  ${misc:Depends},

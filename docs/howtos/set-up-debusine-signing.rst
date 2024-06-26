@@ -47,6 +47,11 @@ Install the ``debusine-signing`` package.
 The :ref:`Initial setup using debusine server <initial-setup-debusine-server>`
 has the instructions how to add the debusine repository.
 
+     .. code-block:: console
+
+       $ sudo apt install postgresql  # if you need to install PostgreSQL
+       $ sudo apt install debusine-signing
+
 To know what the package does
 during installation see the :ref:`What the package does on installation
 <what-debusine-signing-package-does-on-installation>` section. Follow
@@ -55,23 +60,9 @@ the steps below to finalize the set-up.
   #. By default, the package is configured to use a PostgreSQL database
      using the default local Unix socket and the authentication is done at
      the user level. The package creates a "debusine-signing" Unix account.
-     Create a "debusine-signing" database that can be managed by the
-     "debusine-signing" user. This can be done with:
-
-     .. code-block:: console
-
-       $ sudo apt install postgresql  # if you need to install PostgreSQL
-       $ sudo -u postgres createuser debusine-signing
-       $ sudo -u postgres createdb --owner debusine-signing debusine-signing
 
      The database configuration can be edited in
      ``/etc/debusine/signing/db_postgresql.py`` .
-
-  #. Initialize the database:
-
-     .. code-block:: console
-
-       $ sudo -u debusine-signing debusine-signing migrate
 
   #. Create the file ``/etc/debusine/signing/config.ini`` . Use
      ``/usr/share/doc/debusine-signing/examples/config.ini`` as an example:

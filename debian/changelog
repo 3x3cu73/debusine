@@ -1,3 +1,9 @@
+debusine (0.4.2~1) UNRELEASED; urgency=medium
+
+  * Temporary version for dbconfig-common migration of Salsa-CI packages.
+
+ -- Jochen Sprickerhof <jspricke@debian.org>  Tue, 16 Jul 2024 17:47:25 +0200
+
 debusine (0.4.1) unstable; urgency=medium
 
   * New release.
