@@ -667,7 +667,7 @@ class ArtifactTests(TestCase):
                 "dsc_fields": {},
             },
         )
-        self.assertEqual(artifact.get_label(), "test")
+        self.assertEqual(artifact.get_label(), "test_1.0-1")
 
     def test_get_label_from_category(self):
         """Test getting artifact label from its data."""
