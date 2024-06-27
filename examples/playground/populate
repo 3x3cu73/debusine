@@ -103,12 +103,15 @@ class Populate(Playground):
         """Initialize playground generator."""
         super().__init__(
             default_user_password="playground",
+            default_workspace_name="playground",
         )
+        self.workspace.public = True
+        self.workspace.save()
 
     @cached_property
     def workspace(self) -> Workspace:
         """Return the Playground workspace."""
-        return self.create_workspace(name="Playground", public=True)
+        return self.get_default_workspace()
 
     @cached_property
     def user(self) -> User:
