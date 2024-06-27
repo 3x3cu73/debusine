@@ -95,7 +95,7 @@ class EmptyArtifactData(ArtifactData):
         return None
 
 
-class DoseDistCheckHyphenize(ArtifactData):
+class DoseDistCheckHyphenize(BaseArtifactDataModel):
     """Fix dose3 field convention that uses Python-incompatible hyphens."""
 
     class Config:
@@ -104,7 +104,7 @@ class DoseDistCheckHyphenize(ArtifactData):
         alias_generator = lambda x: x.replace("_", "-")  # noqa: E731
 
 
-class DoseDistCheckBasePkg(pydantic.BaseModel):
+class DoseDistCheckBasePkg(BaseArtifactDataModel):
     """Data for dose-distcheck package, common fields."""
 
     package: str
@@ -118,7 +118,7 @@ class DoseDistCheckDepchainPkg(DoseDistCheckBasePkg):
     depends: str | None = None
 
 
-class DoseDistCheckDepchain(ArtifactData):
+class DoseDistCheckDepchain(BaseArtifactDataModel):
     """Data for dose-distcheck dependency chain."""
 
     depchain: list[DoseDistCheckDepchainPkg]
@@ -132,14 +132,14 @@ class DoseDistCheckReasonMissingPkg(
     unsat_dependency: str | None = None
 
 
-class DoseDistCheckReasonMissingExt(ArtifactData):
+class DoseDistCheckReasonMissingExt(BaseArtifactDataModel):
     """Actual data for dose-distcheck reason, missing variant."""
 
     pkg: DoseDistCheckReasonMissingPkg
     depchains: list[DoseDistCheckDepchain] = []
 
 
-class DoseDistCheckReasonMissing(ArtifactData):
+class DoseDistCheckReasonMissing(BaseArtifactDataModel):
     """Data for dose-distcheck reason, missing variant."""
 
     missing: DoseDistCheckReasonMissingExt
@@ -153,7 +153,7 @@ class DoseDistCheckReasonConflictPkg(
     unsat_conflict: str | None = None
 
 
-class DoseDistCheckReasonConflictExt(ArtifactData):
+class DoseDistCheckReasonConflictExt(BaseArtifactDataModel):
     """Actual data for dose-distcheck reason, conflict variant."""
 
     pkg1: DoseDistCheckReasonConflictPkg
@@ -162,7 +162,7 @@ class DoseDistCheckReasonConflictExt(ArtifactData):
     depchain2: list[DoseDistCheckDepchain] = []
 
 
-class DoseDistCheckReasonConflict(ArtifactData):
+class DoseDistCheckReasonConflict(BaseArtifactDataModel):
     """Data for dose-distcheck reason, conflict variant."""
 
     conflict: DoseDistCheckReasonConflictExt
