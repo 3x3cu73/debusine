@@ -195,6 +195,17 @@ class RelationResponse(RelationCreateRequest):
     id: int
 
 
+class RelationsResponse(StrictBaseModel):
+    """A response from the server with multiple RelationResponse objects."""
+
+    # This model parses a list, not an object/dict.
+    __root__: Sequence[RelationResponse]
+
+    def __iter__(self):
+        """Iterate over individual relation responses."""
+        return iter(self.__root__)
+
+
 class CollectionItemType(StrEnum):
     """A collection item type."""
 

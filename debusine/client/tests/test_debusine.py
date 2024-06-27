@@ -51,6 +51,7 @@ from debusine.client.models import (
     LookupSingleResponse,
     RelationCreateRequest,
     RelationResponse,
+    RelationsResponse,
     RemoteArtifact,
     WorkRequestRequest,
     WorkflowTemplateRequest,
@@ -628,6 +629,52 @@ class DebusineTests(TestCase):
                 artifact=artifact_id, target=target_id, type=relation_type
             ),
         )
+
+    def test_relation_list_no_ids(self) -> None:
+        """relation_list() requires an artifact or target ID."""
+        with self.assertRaisesRegex(
+            ValueError, "Exactly one of artifact_id or target_id must be set"
+        ):
+            self.debusine.relation_list()
+
+    def test_relation_list_both_ids(self) -> None:
+        """relation_list() requires only one of artifact or target ID."""
+        with self.assertRaisesRegex(
+            ValueError, "Exactly one of artifact_id or target_id must be set"
+        ):
+            self.debusine.relation_list(artifact_id=1, target_id=2)
+
+    @responses.activate
+    def test_relation_list_artifact(self) -> None:
+        """relation_list() with an artifact ID makes an HTTP GET."""
+        url = self.api_url + "/1.0/artifact-relation/?artifact=1"
+        relation_response = RelationResponse(
+            id=7, artifact=1, target=2, type="extends"
+        )
+        responses.add(responses.GET, url, json=[dict(relation_response)])
+
+        self.assertEqual(
+            self.debusine.relation_list(artifact_id=1),
+            RelationsResponse.parse_obj([relation_response]),
+        )
+
+        responses.assert_call_count(url, 1)
+
+    @responses.activate
+    def test_relation_list_target(self) -> None:
+        """relation_list() with a target ID makes an HTTP GET."""
+        url = self.api_url + "/1.0/artifact-relation/?target_artifact=2"
+        relation_response = RelationResponse(
+            id=7, artifact=1, target=2, type="extends"
+        )
+        responses.add(responses.GET, url, json=[dict(relation_response)])
+
+        self.assertEqual(
+            self.debusine.relation_list(target_id=2),
+            RelationsResponse.parse_obj([relation_response]),
+        )
+
+        responses.assert_call_count(url, 1)
 
     def add_get_download_artifact_response(self) -> ArtifactResponse:
         """
