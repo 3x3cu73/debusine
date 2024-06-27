@@ -9,6 +9,8 @@
 """Helper mixin for the integration tests."""
 import subprocess
 import tempfile
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +29,16 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
     """Utility methods for the integration tests."""
 
     @staticmethod
+    @contextmanager
+    def _temporary_directory() -> Generator[Path, None, None]:
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-integration-tests-"
+        ) as temp_directory:
+            yield Path(temp_directory)
+
+    @classmethod
     def _create_artifact(
+        cls,
         artifact_type: ArtifactCategory,
         data: dict[str, Any],
         files: list[Path],
@@ -43,10 +54,8 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         :param base_directory: base directory for files to upload (to allow
           calculating relative paths)
         """
-        with tempfile.TemporaryDirectory(
-            prefix="debusine-integration-tests-"
-        ) as temp_directory:
-            data_yaml = Path(temp_directory) / "artifact-data.yaml"
+        with cls._temporary_directory() as temp_path:
+            data_yaml = temp_path / "artifact-data.yaml"
             data_yaml.write_text(yaml.safe_dump(data))
 
             return Client.execute_command(
@@ -77,11 +86,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         :param artifact_type: type of artifact (e.g. debian:source-package,
           debian:binary-packages).
         """
-        with tempfile.TemporaryDirectory(
-            prefix="debusine-integration-tests-"
-        ) as temp_directory:
-            temp_path = Path(temp_directory)
-
+        with cls._temporary_directory() as temp_path:
             subprocess.check_call(
                 ["apt-get", apt_get_command, "--download-only", package_name],
                 cwd=temp_path,
@@ -119,17 +124,13 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
     def create_artifact_binary(cls, package_name: str) -> int:
         """Create a binary artifact."""
         return cls._create_apt_artifact(
-            package_name, "download", ArtifactCategory.BINARY_PACKAGES
+            package_name, "download", ArtifactCategory.BINARY_PACKAGE
         )
 
     @classmethod
     def create_artifact_upload(cls, package_names: list[str]) -> int:
         """Create an upload artifact containing some binary packages."""
-        with tempfile.TemporaryDirectory(
-            prefix="debusine-integration-tests-"
-        ) as temp_directory:
-            temp_path = Path(temp_directory)
-
+        with cls._temporary_directory() as temp_path:
             for package_name in package_names:
                 subprocess.check_call(
                     ["apt-get", "download", "--download-only", package_name],
@@ -155,12 +156,9 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         :param filename: filename that is being created
         :param contents: contents of the file being created
         """
-        with tempfile.TemporaryDirectory(
-            prefix="debusine-integration-tests-"
-        ) as temp_directory:
+        with cls._temporary_directory() as temp_path:
             artifact_type = ArtifactCategory.PACKAGE_BUILD_LOG
 
-            temp_path = Path(temp_directory)
             (temp_path / filename).write_text(contents)
             files = list(temp_path.iterdir())
 
@@ -173,26 +171,26 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             return cls._create_artifact(artifact_type, data, files, temp_path)
 
     @classmethod
-    def create_artifact_signing_input(
-        cls, filename: str, contents: bytes
-    ) -> int:
+    def create_artifact_signing_input(cls, files: dict[str, bytes]) -> int:
         """
         Create a signing-input artifact.
 
-        :param filename: filename that is being created
-        :param contents: contents of the file being created
+        :param files: mapping of filenames to contents, each of which is to
+          be signed
+        :return: the created artifact ID
         """
-        with tempfile.TemporaryDirectory(
-            prefix="debusine-integration-tests-"
-        ) as temp_directory:
+        with cls._temporary_directory() as temp_path:
             artifact_type = ArtifactCategory.SIGNING_INPUT
 
-            temp_path = Path(temp_directory)
-            (temp_path / filename).parent.mkdir(parents=True, exist_ok=True)
-            (temp_path / filename).write_bytes(contents)
+            for filename, contents in files.items():
+                (temp_path / filename).parent.mkdir(parents=True, exist_ok=True)
+                (temp_path / filename).write_bytes(contents)
 
             return cls._create_artifact(
-                artifact_type, {}, [temp_path / filename], temp_path
+                artifact_type,
+                {},
+                [temp_path / filename for filename in files],
+                temp_path,
             )
 
     @staticmethod
