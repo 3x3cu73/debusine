@@ -192,6 +192,8 @@ AUTHENTICATION_BACKENDS = [
     'debusine.server.signon.auth.SignonAuthBackend',
 ]
 
+LOGIN_REDIRECT_URL = "homepage:homepage"
+
 # AUTHENTICATION_BACKENDS = [
 #    'django_email_accounts.auth.UserEmailBackend',
 # ]

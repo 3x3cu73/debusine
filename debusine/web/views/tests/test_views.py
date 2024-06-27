@@ -89,7 +89,7 @@ class HomepageViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         login_url = reverse("accounts:login")
 
         expected_login_html = (
-            f'<a class="nav-link" href="{login_url}">Log in</a>'
+            f'<a class="nav-link" href="{login_url}?next=/">Log in</a>'
         )
         self.assertContains(response, expected_login_html, html=True)
 
