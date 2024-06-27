@@ -95,12 +95,117 @@ class EmptyArtifactData(ArtifactData):
         return None
 
 
+class DoseDistCheckHyphenize(ArtifactData):
+    """Fix dose3 field convention that uses Python-incompatible hyphens."""
+
+    class Config:
+        """Replace all _ by - in fields."""
+
+        alias_generator = lambda x: x.replace("_", "-")  # noqa: E731
+
+
+class DoseDistCheckBasePkg(pydantic.BaseModel):
+    """Data for dose-distcheck package, common fields."""
+
+    package: str
+    version: str
+    architecture: str | None = None
+
+
+class DoseDistCheckDepchainPkg(DoseDistCheckBasePkg):
+    """Data for dose-distcheck dependency chain package."""
+
+    depends: str | None = None
+
+
+class DoseDistCheckDepchain(ArtifactData):
+    """Data for dose-distcheck dependency chain."""
+
+    depchain: list[DoseDistCheckDepchainPkg]
+
+
+class DoseDistCheckReasonMissingPkg(
+    DoseDistCheckBasePkg, DoseDistCheckHyphenize
+):
+    """Data for dose-distcheck reason, missing variant, missing package."""
+
+    unsat_dependency: str | None = None
+
+
+class DoseDistCheckReasonMissingExt(ArtifactData):
+    """Actual data for dose-distcheck reason, missing variant."""
+
+    pkg: DoseDistCheckReasonMissingPkg
+    depchains: list[DoseDistCheckDepchain] = []
+
+
+class DoseDistCheckReasonMissing(ArtifactData):
+    """Data for dose-distcheck reason, missing variant."""
+
+    missing: DoseDistCheckReasonMissingExt
+
+
+class DoseDistCheckReasonConflictPkg(
+    DoseDistCheckBasePkg, DoseDistCheckHyphenize
+):
+    """Data for dose-distcheck reason, conflict variant, conflicting package."""
+
+    unsat_conflict: str | None = None
+
+
+class DoseDistCheckReasonConflictExt(ArtifactData):
+    """Actual data for dose-distcheck reason, conflict variant."""
+
+    pkg1: DoseDistCheckReasonConflictPkg
+    pkg2: DoseDistCheckReasonConflictPkg
+    depchain1: list[DoseDistCheckDepchain] = []
+    depchain2: list[DoseDistCheckDepchain] = []
+
+
+class DoseDistCheckReasonConflict(ArtifactData):
+    """Data for dose-distcheck reason, conflict variant."""
+
+    conflict: DoseDistCheckReasonConflictExt
+
+
+class DoseDistCheckPackage(DoseDistCheckBasePkg):
+    """Data for dose-distcheck main package."""
+
+    essential: bool | None = None
+    type: str | None = None
+    source: str | None = None
+    status: Literal["broken"] | Literal["ok"]
+    success: str | None = None
+    reasons: list[DoseDistCheckReasonMissing | DoseDistCheckReasonConflict]
+
+
+class DoseDistCheck(DoseDistCheckHyphenize):
+    """Dose3 output, limited to dose-debcheck as invoked by sbuild."""
+
+    # original spec (<1.0):
+    # https://gitlab.com/irill/dose3/-/blob/master/doc/debcheck/proposals/distcheck.yaml
+    # proposed fix: https://gitlab.com/irill/dose3/-/issues/19
+
+    output_version: str
+    native_architecture: str | None = None
+    foreign_architecture: str | None = None
+    host_architecture: str | None = None
+
+    report: list[DoseDistCheckPackage]
+
+    total_packages: int
+    broken_packages: int
+    background_packages: int
+    foreground_packages: int
+
+
 class DebianPackageBuildLog(ArtifactData):
     """Data for debian:package-build-log artifacts."""
 
     source: str
     version: str
     filename: str
+    bd_uninstallable: DoseDistCheck | None = None
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
