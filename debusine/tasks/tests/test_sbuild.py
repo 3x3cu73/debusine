@@ -22,7 +22,7 @@ from debusine.artifacts import (
     PackageBuildLog,
     Upload,
 )
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import CollectionCategory, DoseDistCheck
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
@@ -1189,6 +1189,263 @@ class SbuildTaskTests(
                 )
             ]
         )
+
+    def test_extract_dose3_explanation(self):
+        """Extract dose3 explanation from build log."""
+        # missing
+        temp_directory = self.create_temporary_directory()
+        (log_file := temp_directory / "log.build").write_text(
+            """
+Setting up sbuild-build-depends-dose3-dummy (0.invalid.0) ...
+(I)Doseparse: Parsing and normalizing...
+(I)Dose_deb: Parsing Packages file -...
+(I)Dose_common: total packages 66138
+(I)Dose_applications: Cudf Universe: 66138 packages
+(I)Dose_applications: --checkonly specified, consider all packages as background packages
+(I)Dose_applications: Solving...
+output-version: 1.2
+native-architecture: amd64
+report:
+ -
+  package: sbuild-build-depends-main-dummy
+  version: 0.invalid.0
+  architecture: amd64
+  status: broken
+  reasons:
+   -
+    missing:
+     pkg:
+      package: sbuild-build-depends-main-dummy
+      version: 0.invalid.0
+      architecture: amd64
+      unsat-dependency: debhelper-compat:amd64 (= 14) | debhelper-compat:amd64 (= 14)
+ 
+background-packages: 66137
+foreground-packages: 1
+total-packages: 66138
+broken-packages: 1
+
++------------------------------------------------------------------------------+
+| Cleanup                                                                      |
++------------------------------------------------------------------------------+
+
+"""  # noqa: E501, W293
+        )
+        self.assertEqual(
+            self.task._extract_dose3_explanation(log_file),
+            DoseDistCheck.parse_obj(
+                {
+                    'output-version': '1.2',
+                    'native-architecture': 'amd64',
+                    'report': [
+                        {
+                            'package': 'sbuild-build-depends-main-dummy',
+                            'version': '0.invalid.0',
+                            'architecture': 'amd64',
+                            'status': 'broken',
+                            'reasons': [
+                                {
+                                    'missing': {
+                                        'pkg': {
+                                            'package': 'sbuild-build-depends-main-dummy',  # noqa: E501
+                                            'version': '0.invalid.0',
+                                            'architecture': 'amd64',
+                                            'unsat-dependency': 'debhelper-compat:amd64 (= 14) | debhelper-compat:amd64 (= 14)',  # noqa: E501
+                                        }
+                                    }
+                                }
+                            ],
+                        }
+                    ],
+                    'background-packages': 66137,
+                    'foreground-packages': 1,
+                    'total-packages': 66138,
+                    'broken-packages': 1,
+                }
+            ),
+        )
+
+        # conflict
+        temp_directory = self.create_temporary_directory()
+        (log_file := temp_directory / "log.build").write_text(
+            """
+Setting up sbuild-build-depends-dose3-dummy (0.invalid.0) ...
+(I)Doseparse: Parsing and normalizing...
+(I)Dose_deb: Parsing Packages file -...
+(I)Dose_common: total packages 66081
+(I)Dose_applications: Cudf Universe: 66081 packages
+(I)Dose_applications: --checkonly specified, consider all packages as background packages
+(I)Dose_applications: Solving...
+output-version: 1.2
+native-architecture: amd64
+report:
+ -
+  package: sbuild-build-depends-main-dummy
+  version: 0.invalid.0
+  architecture: amd64
+  status: broken
+  reasons:
+   -
+    conflict:
+     pkg1:
+      package: systemd-sysv
+      version: 256-1
+      architecture: amd64
+      unsat-conflict: sysvinit-core:amd64
+     pkg2:
+      package: sysvinit-core
+      version: 3.09-2
+      architecture: amd64
+     depchain1:
+      -
+       depchain:
+        -
+         package: sbuild-build-depends-main-dummy
+         version: 0.invalid.0
+         architecture: amd64
+         depends: systemd-sysv:amd64
+     depchain2:
+      -
+       depchain:
+        -
+         package: sbuild-build-depends-main-dummy
+         version: 0.invalid.0
+         architecture: amd64
+         depends: sysvinit-core:amd64
+ 
+background-packages: 66080
+foreground-packages: 1
+total-packages: 66081
+broken-packages: 1
+
++------------------------------------------------------------------------------+
+| Cleanup                                                                      |
++------------------------------------------------------------------------------+
+"""  # noqa: E501, W293
+        )
+
+        self.assertEqual(
+            self.task._extract_dose3_explanation(log_file),
+            DoseDistCheck.parse_obj(
+                {
+                    'output-version': '1.2',
+                    'native-architecture': 'amd64',
+                    'report': [
+                        {
+                            'package': 'sbuild-build-depends-main-dummy',
+                            'version': '0.invalid.0',
+                            'architecture': 'amd64',
+                            'status': 'broken',
+                            'reasons': [
+                                {
+                                    'conflict': {
+                                        'pkg1': {
+                                            'package': 'systemd-sysv',
+                                            'version': '256-1',
+                                            'architecture': 'amd64',
+                                            'unsat-conflict': 'sysvinit-core:amd64',  # noqa: E501
+                                        },
+                                        'pkg2': {
+                                            'package': 'sysvinit-core',
+                                            'version': '3.09-2',
+                                            'architecture': 'amd64',
+                                        },
+                                        'depchain1': [
+                                            {
+                                                'depchain': [
+                                                    {
+                                                        'package': 'sbuild-build-depends-main-dummy',  # noqa: E501
+                                                        'version': '0.invalid.0',  # noqa: E501
+                                                        'architecture': 'amd64',
+                                                        'depends': 'systemd-sysv:amd64',  # noqa: E501
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        'depchain2': [
+                                            {
+                                                'depchain': [
+                                                    {
+                                                        'package': 'sbuild-build-depends-main-dummy',  # noqa: E501
+                                                        'version': '0.invalid.0',  # noqa: E501
+                                                        'architecture': 'amd64',
+                                                        'depends': 'sysvinit-core:amd64',  # noqa: E501
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                    }
+                                }
+                            ],
+                        }
+                    ],
+                    'background-packages': 66080,
+                    'foreground-packages': 1,
+                    'total-packages': 66081,
+                    'broken-packages': 1,
+                }
+            ),
+        )
+
+        # malformed dose3 yaml output (package names, versions)
+        temp_directory = self.create_temporary_directory()
+        (log_file := temp_directory / "log.build").write_text(
+            """
+(I)Dose_applications: Solving...
+output-version: 1.2
+report:
+ -
+  package: 0xffff
+  version: 0.6e-7
+  status: broken
+  reasons: []
+background-packages: 1
+foreground-packages: 2
+total-packages: 3
+broken-packages: 4
++------------------------------------------------------------------------------+
+"""  # noqa: E501, W293
+        )
+        self.assertEqual(
+            self.task._extract_dose3_explanation(log_file),
+            DoseDistCheck.parse_obj(
+                {
+                    'output-version': '1.2',
+                    'report': [
+                        {
+                            'package': '0xffff',  # not: 65535
+                            'version': '0.6e-7',  # not: 6.0e-08
+                            'status': 'broken',
+                            'reasons': [],
+                        }
+                    ],
+                    'background-packages': 1,
+                    'foreground-packages': 2,
+                    'total-packages': 3,
+                    'broken-packages': 4,
+                }
+            ),
+        )
+
+        # Unsupported - no exception
+        temp_directory = self.create_temporary_directory()
+        (log_file := temp_directory / "log.build").write_text(
+            """
+(I)Dose_applications: Solving...
+output-version: 1.2
+total-packages: 6392
+broken-packages: 2
+missing-packages: 2
+conflict-packages: 0
+unique-missing-packages: 0
+unique-conflict-packages: 0
+unique-self-conflicting-packages: 0
+conflict-missing-ratio:
+ 0-1: 2
+summary:
+"""
+        )
+        self.assertIsNone(self.task._extract_dose3_explanation(log_file))
 
     def test_upload_validation_errors(self):
         """upload_artifacts() does not try to upload deb files."""

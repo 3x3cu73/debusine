@@ -385,6 +385,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'filename': 'hello_1.0-1_amd64.build',
                 'source': 'hello',
                 'version': '1.0-1',
+                'bd_uninstallable': None,
             },
         )
 
@@ -503,6 +504,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'filename': 'test_2.0_amd64.build',
                 'source': 'test',
                 'version': '2.0',
+                'bd_uninstallable': None,
             },
         )
 

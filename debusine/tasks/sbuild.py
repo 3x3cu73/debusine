@@ -19,7 +19,14 @@ import subprocess
 from pathlib import Path
 from typing import Any, cast
 
+try:
+    from pydantic.v1 import ValidationError
+except ImportError:
+    from pydantic import ValidationError  # type: ignore
+
 import debian.deb822 as deb822
+
+import yaml
 
 import debusine.utils
 from debusine.artifacts import (
@@ -28,7 +35,11 @@ from debusine.artifacts import (
     PackageBuildLog,
     Upload,
 )
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DoseDistCheck,
+)
 from debusine.client.models import RemoteArtifact
 from debusine.tasks import (
     BaseTaskWithExecutor,
@@ -309,6 +320,9 @@ class Sbuild(
             if self.data.binnmu.maintainer is not None:
                 cmd.append(f"--maintainer={self.data.binnmu.maintainer}")
 
+        # BD-Uninstallable
+        cmd.append("--bd-uninstallable-explainer=dose3")
+
         for package in self._extra_packages:
             cmd.append(f"--extra-package={package}")
 
@@ -330,6 +344,40 @@ class Sbuild(
 
         return super().execute()
 
+    @staticmethod
+    def _extract_dose3_explanation(
+        build_log_path: Path,
+    ) -> DoseDistCheck | None:
+        """Isolate and parse dose3 output in BD-Uninstallable scenario."""
+        output = ''
+        f = open(build_log_path)
+
+        # find start of dose-debcheck output
+        while (line := f.readline()) != '':
+            if line == '(I)Dose_applications: Solving...\n':
+                break
+
+        # exit if no/invalid output
+        if not (line := f.readline()).startswith('output-version'):
+            return None
+        output += line
+
+        # grab until next section
+        while (line := f.readline()) != '':
+            if line.startswith('+----'):
+                break
+            output += line
+
+        # convert & validate to Pydantic structure
+        # Use yaml.CBaseLoad to work-around malformed yaml
+        # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=834059#22
+        # https://gitlab.com/irill/dose3/-/issues/18
+        parsed_dict = yaml.load(output, yaml.CBaseLoader)
+        try:
+            return DoseDistCheck.parse_obj(parsed_dict)
+        except ValidationError:
+            return None
+
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
     ) -> RemoteArtifact | None:
@@ -342,9 +390,16 @@ class Sbuild(
         if build_log_path is None:
             return None
 
+        # BD-Uninstallable: look for the dose3 output
+        explanation = self._extract_dose3_explanation(build_log_path)
+
         package_build_log = PackageBuildLog.create(
-            source=source, version=version, file=build_log_path
+            source=source,
+            version=version,
+            file=build_log_path,
+            bd_uninstallable=explanation,
         )
+
         return self.debusine.upload_artifact(
             package_build_log,
             workspace=self.workspace_name,
