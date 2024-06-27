@@ -896,6 +896,39 @@ class ImageCacheUsageLog(BaseTaskDataModel):
         return version
 
 
+class AssembleSignedSourceData(BaseTaskDataWithExecutor):
+    """In-memory task data for the AssembleSignedSource task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    template: LookupSingle
+    signed: LookupMultiple
+
+    @pydantic.validator("backend")
+    @classmethod
+    def backend_is_auto(cls, backend: str) -> str:
+        """Ensure that the backend is "auto"."""
+        if backend != BackendType.AUTO:
+            raise ValueError(
+                f'AssembleSignedSource only accepts backend "auto", not '
+                f'"{backend}"'
+            )
+        return backend
+
+
+class AssembleSignedSourceDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the AssembleSignedSource task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    template_id: int
+    signed_ids: list[int]
+
+
 # Workarounds for https://github.com/yaml/pyyaml/issues/722
 yaml.SafeDumper.add_multi_representer(
     StrEnum,

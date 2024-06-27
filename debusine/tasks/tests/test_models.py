@@ -465,6 +465,35 @@ class ImageCacheUsageLogTests(TestCase):
             task_models.ImageCacheUsageLog(version=99)
 
 
+class AssembleSignedSourceDataTests(TestCase):
+    """Tests for AssembleSignedSourceData."""
+
+    def test_backend_validation_succeeds(self):
+        """Test AssembleSignedSourceData accepts no backend or backend=auto."""
+        task_models.AssembleSignedSourceData(
+            environment=1, template=2, signed=[3]
+        )
+        task_models.AssembleSignedSourceData(
+            environment=1,
+            backend=task_models.BackendType.AUTO,
+            template=2,
+            signed=[3],
+        )
+
+    def test_backend_validation_fails(self):
+        """Test AssembleSignedSourceData rejects backends other than auto."""
+        with self.assertRaisesRegex(
+            ValueError,
+            'AssembleSignedSource only accepts backend "auto", not "qemu"',
+        ):
+            task_models.AssembleSignedSourceData(
+                environment=1,
+                backend=task_models.BackendType.QEMU,
+                template=2,
+                signed=[3],
+            )
+
+
 class EventReactionsTests(TestCase):
     """Tests for EventReactions."""
 
