@@ -104,7 +104,7 @@ class DebianPackageBuildLog(ArtifactData):
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
-        return self.source
+        return self.filename.removesuffix(".build")
 
 
 class DebianUpload(ArtifactData):
@@ -115,8 +115,10 @@ class DebianUpload(ArtifactData):
 
     def get_label(self) -> str | None:
         """Return a short human-readable label for the artifact."""
-        if label := self.changes_fields.get("Source"):
-            return label
+        source = self.changes_fields.get("Source")
+        version = self.changes_fields.get("Version")
+        if source and version:
+            return f"{source}_{version}"
         if files := self.changes_fields.get("Files"):
             for file in files:
                 if (name := file["name"]).endswith(".changes"):
@@ -205,7 +207,7 @@ class DebianSourcePackage(ArtifactData):
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
-        return self.name
+        return f"{self.name}_{self.version}"
 
 
 class DebianBinaryPackage(ArtifactData):
@@ -218,7 +220,10 @@ class DebianBinaryPackage(ArtifactData):
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
-        return self.srcpkg_name
+        if architecture := self.deb_fields.get("Architecture"):
+            return f"{self.srcpkg_name}_{self.srcpkg_version}_{architecture}"
+        else:
+            return f"{self.srcpkg_name}_{self.srcpkg_version}"
 
 
 class DebianBinaryPackages(ArtifactData):
@@ -232,7 +237,7 @@ class DebianBinaryPackages(ArtifactData):
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
-        return self.srcpkg_name
+        return f"{self.srcpkg_name}_{self.srcpkg_version}"
 
 
 class DebianSystemTarball(ArtifactData):

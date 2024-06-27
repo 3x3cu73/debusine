@@ -46,7 +46,7 @@ class DebianPackageBuildLogTest(TestCase):
         data = data_models.DebianPackageBuildLog(
             source="test", version="1.0-1", filename="test_1.0-1_amd64.buildlog"
         )
-        self.assertEqual(data.get_label(), "test")
+        self.assertEqual(data.get_label(), "test_1.0-1_amd64.buildlog")
 
 
 class DebianSourcePackageTests(TestCase):
@@ -67,7 +67,7 @@ class DebianSourcePackageTests(TestCase):
         self.assertEqual(data.version, "test-version")
         self.assertEqual(data.type, "dpkg")
         self.assertEqual(data.dsc_fields, {"key": "val"})
-        self.assertEqual(data.get_label(), "test-name")
+        self.assertEqual(data.get_label(), "test-name_test-version")
 
     def test_dsc_fields_missing(self):
         """Test checking that dsc_fields is present."""
@@ -97,8 +97,14 @@ class DebianUploadTests(TestCase):
             )
 
         self.assertEqual(
+            make_upload(
+                ["test.deb"], Source="test", Version="1.0-1"
+            ).get_label(),
+            "test_1.0-1",
+        )
+        self.assertEqual(
             make_upload(["test.deb"], Source="test").get_label(),
-            "test",
+            "test.deb",
         )
         self.assertEqual(
             make_upload(["test.deb", "test.changes"]).get_label(),
@@ -276,7 +282,15 @@ class DebianBinaryPackageTest(TestCase):
             deb_fields={},
             deb_control_files=[],
         )
-        self.assertEqual(data.get_label(), "test")
+        self.assertEqual(data.get_label(), "test_1.0-1")
+
+        data = data_models.DebianBinaryPackage(
+            srcpkg_name="test",
+            srcpkg_version="1.0-1",
+            deb_fields={"Architecture": "amd64"},
+            deb_control_files=[],
+        )
+        self.assertEqual(data.get_label(), "test_1.0-1_amd64")
 
 
 class DebianBinaryPackagesTest(TestCase):
@@ -291,7 +305,7 @@ class DebianBinaryPackagesTest(TestCase):
             architecture="amd64",
             packages=[],
         )
-        self.assertEqual(data.get_label(), "test")
+        self.assertEqual(data.get_label(), "test_1.0-1")
 
 
 class DebianSystemTarballTest(TestCase):
