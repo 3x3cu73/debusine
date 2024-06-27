@@ -288,6 +288,15 @@ class WorkRequestDebugLogs(LocalArtifact[data_models.EmptyArtifactData]):
         return artifact
 
 
+class DebusineTest(LocalArtifact[data_models.EmptyArtifactData]):
+    """DebusineTest: noop artifact used in Debusine tests."""
+
+    _category = data_models.ArtifactCategory.TEST
+    data: data_models.EmptyArtifactData = pydantic.Field(
+        default_factory=data_models.EmptyArtifactData
+    )
+
+
 class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
     """PackageBuildLog: represents a build log file."""
 

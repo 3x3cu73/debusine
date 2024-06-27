@@ -576,8 +576,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form = ArtifactForm(user=self.user)
         choices = []
         for category in sorted(ArtifactCategory):
-            if category != ArtifactCategory.TEST:
-                choices.append((str(category), str(category)))
+            choices.append((str(category), str(category)))
 
         self.assertEqual(form.fields["category"].choices, choices)
 
