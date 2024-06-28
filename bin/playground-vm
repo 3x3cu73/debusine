@@ -755,15 +755,15 @@ class Cleanup(Command):
             str, list[hcloud.servers.client.BoundServer]
         ] = defaultdict(list)
         for server in self.playground.hetzner.servers.get_all():
-            server_type, mr, variant = server.name.split("-", 3)
-            if server_type != "playground":
+            server_name = ServerName.parse(server.name)
+            if server_name.type != "playground":
                 log.warn(
                     "Server %r has unsupported type prefix %r",
                     server.name,
-                    server_type,
+                    server_name.type,
                 )
                 continue
-            servers[int(mr)].append(server)
+            servers[server_name.mr].append(server)
 
         for iid in servers.keys() - mrs:
             for server in servers[iid]:
