@@ -18,7 +18,11 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianPackageBuildLog,
+)
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import (
@@ -426,6 +430,42 @@ class Playground(ArtifactPlayground):
             )
             return source
 
+    def create_build_log_artifact(
+        self,
+        *,
+        source: str = "hello",
+        version: str = "1.0-1",
+        build_arch: str = "amd64",
+        workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
+        created_by: User | None = None,
+        contents: bytes | None = None,
+    ) -> Artifact:
+        """Create an artifact for a build log."""
+        filename = f"{source}_{version}_{build_arch}.buildlog"
+        if contents is None:
+            contents = "\n".join(
+                f"Line {lineno} of {filename}" for lineno in range(1, 11)
+            ).encode()
+        if created_by is None:
+            if work_request is not None:
+                created_by = work_request.created_by
+            else:
+                created_by = self.get_default_user()
+        data = DebianPackageBuildLog(
+            source=source, version=version, filename=filename
+        )
+        artifact, _ = self.create_artifact(
+            paths={filename: contents},
+            category=ArtifactCategory.PACKAGE_BUILD_LOG,
+            workspace=workspace or self.get_default_workspace(),
+            data=data.dict(),
+            work_request=work_request,
+            created_by=created_by,
+            create_files=True,
+        )
+        return artifact
+
     def create_debian_environments_collection(
         self, name: str = "debian", *, workspace: Workspace | None = None
     ) -> Collection:
@@ -591,17 +631,12 @@ class Playground(ArtifactPlayground):
             workdir = Path(tempdir)
 
             # Add a build log
-            buildlog_file = workdir / f"{name}_{version}_{build_arch}.build"
-            buildlog_file.write_text(buildlog_file.name)
-            buildlog = self.create_package_build_log(buildlog_file)
-            buildlog_artifact, _ = self.create_artifact(
-                paths={buildlog_file.name: buildlog_file.read_bytes()},
-                category=buildlog.category,
+            buildlog_artifact = self.create_build_log_artifact(
+                source=name,
+                version=version,
+                build_arch=build_arch,
                 workspace=workspace,
-                data=model_to_json_serializable_dict(buildlog.data),
                 work_request=work_request,
-                created_by=work_request.created_by,
-                create_files=True,
             )
             self.create_artifact_relation(
                 buildlog_artifact, source, ArtifactRelation.Relations.RELATES_TO
