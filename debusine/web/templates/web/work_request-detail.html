@@ -1,18 +1,26 @@
 {% extends "web/_base_rightbar.html" %}
 {% block title %}Work request{% endblock %}
+{% block quick-actions %}
+    {% if user.is_authenticated and work_request.can_retry %}
+        <form method="post"
+              action="{% url 'work_requests:retry' pk=work_request.id %}"
+              id="form-retry">
+            {% csrf_token %}
+            <button type="submit"
+                    class="btn btn-primary bi bi-arrow-repeat"
+                    title="Retry"></button>
+        </form>
+    {% endif %}
+{% endblock %}
+{% block content-right %}
+    <h5>Output</h5>
+    {% if artifacts %}
+        <div id="output-artifacts">{% include "web/_artifact-list.html" with artifacts=artifacts only %}</div>
+    {% else %}
+        No artifacts produced
+    {% endif %}
+{% endblock %}
 {% block content %}
-    <div class="btn-group-vertical float-end"
-         role="toolbar"
-         aria-label="Work request actions">
-        {% if user.is_authenticated and work_request.can_retry %}
-            <form method="post"
-                  action="{% url 'work_requests:retry' pk=work_request.id %}"
-                  id="form-retry">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-primary">Retry</button>
-            </form>
-        {% endif %}
-    </div>
     {% if work_request.is_part_of_workflow %}
         <h1>Workflow information</h1>
         <ul>
@@ -70,22 +78,6 @@
         <li>Workspace: {{ work_request.workspace.name }}</li>
         <li>Task type: {{ work_request.task_type }}</li>
         <li>Task name: {{ work_request.task_name }}</li>
-        <li>
-            Artifacts:
-            {% if artifacts %}
-                <ul>
-                    {% for artifact in artifacts %}
-                        <li>
-                            Id: <a href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.id }}</a>
-                            (<a href="{% url "artifacts:download" artifact_id=artifact.id %}?archive=tar.gz">download</a>)
-                            Category: {{ artifact.category }}
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% elif work_request.status == "completed" %}
-                expired
-            {% endif %}
-        </li>
         <li>Created by: {{ work_request.created_by }}</li>
         <li>Created at: {{ work_request.created_at }}</li>
         <li>Started at: {{ work_request.started_at|default_if_none:"N/A" }}</li>
