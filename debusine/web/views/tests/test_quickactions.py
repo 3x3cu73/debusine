@@ -9,17 +9,19 @@
 
 """Tests for the quickactions base view."""
 
-import unittest
 from typing import ClassVar
 
 from django.urls import reverse
 
 from debusine.db.models import Artifact, WorkRequest
 from debusine.test.django import TestCase
+from debusine.web.templatetags.quickactions import (
+    quick_actions as template_quick_actions,
+)
 from debusine.web.views.quickactions import QuickAction, QuickActionsView
 
 
-class TestQuickAction(TestCase):
+class TestQuickActions(TestCase):
     """Tests for QuickAction."""
 
     work_request: ClassVar[WorkRequest]
@@ -59,14 +61,26 @@ class TestQuickAction(TestCase):
             ),
         )
 
-    def test_artifact_view(self) -> None:
+    def test_artifact_view_raw(self) -> None:
         """Test create_artifact_view."""
-        action = QuickAction.create_artifact_view(self.source)
+        action = QuickAction.create_artifact_view_raw(self.source)
         self.assertEqual(action.label, "View artifact")
         self.assertEqual(action.icon, "zoom-in")
         self.assertEqual(
             action.url,
             reverse("artifacts:detail", kwargs={"artifact_id": self.source.pk}),
+        )
+
+    def test_artifact_view(self) -> None:
+        """Test create_artifact_view."""
+        action = QuickAction.create_artifact_view(self.source)
+        self.assertEqual(
+            action, QuickAction.create_artifact_view_raw(self.source)
+        )
+
+        action = QuickAction.create_artifact_view(self.buildlog)
+        self.assertEqual(
+            action, QuickAction.create_build_log_view(self.buildlog)
         )
 
     def test_build_log_view(self) -> None:
@@ -94,12 +108,20 @@ class TestQuickAction(TestCase):
             + "?archive=tar.gz",
         )
 
-
-class TestQuickActionsView(unittest.TestCase):
-    """Tests for QuickActionsView."""
-
     def test_quick_actions_in_context_data(self) -> None:
         """Test that quick actions are added to context."""
         view = QuickActionsView()
         actions = view.get_context_data()
         self.assertEqual(actions["main_quick_actions"], [])
+
+    def test_object_actions(self) -> None:
+        """Test that stored object actions can be retrieved."""
+        action1 = QuickAction.create_artifact_view(self.buildlog)
+        action2 = QuickAction.create_artifact_download(self.buildlog)
+        view = QuickActionsView()
+        view.add_object_actions(self.buildlog, action1)
+        view.add_object_actions(self.buildlog, action2)
+        self.assertEqual(
+            template_quick_actions(self.buildlog), [action1, action2]
+        )
+        self.assertEqual(template_quick_actions(self.work_request), [])

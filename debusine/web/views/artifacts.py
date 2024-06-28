@@ -117,6 +117,10 @@ class ArtifactDetailView(
         else:
             build_log = None
 
+        # TODO: I am not sure yet how to architecture category-dependenty
+        # behaviour, and I'll postpone doing it until we have more cases that
+        # should make it more obvious which way to refactor the code to avoid
+        # a scattering of UI-related category matches
         if work_request := self.artifact.created_by_work_request:
             actions.append(QuickAction.create_work_request_view(work_request))
             if build_log is None:
