@@ -4,6 +4,32 @@
 Release history
 ===============
 
+0.4.1 (2024-06-28)
+------------------
+
+Server
+~~~~~~
+
+* Make ``debusine:test`` artifact instantiable.
+
+Web UI
+~~~~~~
+
+* Introduce a common base layout with a right sidebar.
+* Implement labels for artifacts.
+* Add specialized view for showing build log artifacts.
+
+Worker
+~~~~~~
+
+* Run ``sbuild`` with ``--bd-uninstallable-explainer=dose3`` and parse its
+  output.
+
+Quality
+~~~~~~~
+
+* Fix license classifier in ``setup.cfg``.
+
 0.4.0 (2024-06-24)
 ------------------
 
