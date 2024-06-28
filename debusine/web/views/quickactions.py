@@ -17,6 +17,7 @@ provide a shortcut to commonly used actions related to it.
 from typing import NamedTuple, Self
 
 from django.db.models import Model
+from django.template.backends.utils import csrf_input
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
@@ -36,7 +37,7 @@ class QuickAction(NamedTuple):
     #: Target URL for the action
     url: str
 
-    def as_a(self) -> SafeString:
+    def render(self, context) -> SafeString:  # noqa: U100
         """Render the quick action as an <a> button."""
         return format_html(
             "<a class='btn btn-outline-secondary'"
@@ -55,6 +56,17 @@ class QuickAction(NamedTuple):
             label="View work request",
             icon="hammer",
             url=reverse("work_requests:detail", kwargs={"pk": work_request.pk}),
+        )
+
+    @classmethod
+    def create_work_request_retry(
+        cls, work_request: WorkRequest
+    ) -> "QuickAction":
+        """Create a quick action to retry a work request."""
+        return QuickActionPOST(
+            label="Retry work request",
+            icon="arrow-repeat",
+            url=reverse("work_requests:retry", kwargs={"pk": work_request.pk}),
         )
 
     @classmethod
@@ -98,6 +110,23 @@ class QuickAction(NamedTuple):
                 "artifacts:download", kwargs={"artifact_id": artifact.pk}
             )
             + "?archive=tar.gz",
+        )
+
+
+class QuickActionPOST(QuickAction):
+    """Quick action that triggers a POST."""
+
+    def render(self, context) -> SafeString:
+        """Render the quick action as a form."""
+        return format_html(
+            "<form method='post' action='{url}'>{csrf}"
+            "<button type='submit' class='btn btn-primary bi bi-{icon}'"
+            " title='{label}'></button>"
+            "</form>",
+            csrf=csrf_input(context["request"]),
+            label=self.label,
+            icon=self.icon,
+            url=self.url,
         )
 
 

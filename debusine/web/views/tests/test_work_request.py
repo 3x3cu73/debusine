@@ -37,6 +37,7 @@ from debusine.db.models import (
 from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
+from debusine.web.views.quickactions import QuickAction
 from debusine.web.views.tests.test_views import (
     _date_format,
     _html_work_request_result,
@@ -209,8 +210,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        self.assertEqual(tree.xpath("//form[@id='form-retry']"), [])
+        self.assertEqual(
+            response.context["main_quick_actions"],
+            [],
+        )
 
     def test_get_work_request_no_retry_if_successful(self):
         """No retry link if the work request is successful."""
@@ -223,8 +226,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        self.assertEqual(tree.xpath("//form[@id='form-retry']"), [])
+        self.assertEqual(
+            response.context["main_quick_actions"],
+            [],
+        )
 
     def test_get_work_request_can_retry(self):
         """Show the retry link if a work request can be retried."""
@@ -238,13 +243,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        form = tree.xpath("//form[@id='form-retry']")[0]
-        self.assertEqual(form.button.get("title").strip(), "Retry")
-        self.assertEqual(form.get("method"), "post")
         self.assertEqual(
-            form.get("action"),
-            reverse("work-requests:retry", kwargs={"pk": self.work_request.id}),
+            response.context["main_quick_actions"],
+            [
+                QuickAction.create_work_request_retry(self.work_request),
+            ],
         )
 
     def test_get_work_request_superseded(self):

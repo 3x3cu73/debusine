@@ -78,6 +78,13 @@ class WorkRequestDetailView(QuickActionsView, DetailViewBase[WorkRequest]):
             and self._validation_error_message is None
         )
 
+    def get_main_quick_actions(self) -> list[QuickAction]:
+        """Return a list of quick actions for this view."""
+        actions = super().get_main_quick_actions()
+        if self.request.user.is_authenticated and self.object.can_retry():
+            actions.append(QuickAction.create_work_request_retry(self.object))
+        return actions
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """
         Add context to the default DetailView context.

@@ -19,7 +19,9 @@
                              role="group"
                              aria-label="Artifact quick actions">
                             {% quick_actions artifact as actions %}
-                            {% for action in actions %}{{ action.as_a }}{% endfor %}
+                            {% for action in actions %}
+                                {% render_quick_action action %}
+                            {% endfor %}
                         </div>
                     </div>
                 </li>

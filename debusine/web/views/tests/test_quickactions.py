@@ -42,7 +42,7 @@ class TestQuickActions(TestCase):
         """Test rendering to HTML."""
         action = QuickAction(label="LABEL", icon="ICON", url="URL")
         self.assertEqual(
-            action.as_a(),
+            action.render(None),
             "<a class='btn btn-outline-secondary'"
             " href='URL' title='LABEL'>"
             "<span class='bi bi-ICON'></span>"
