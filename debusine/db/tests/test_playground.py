@@ -15,6 +15,7 @@ from django.contrib.auth.hashers import check_password
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianPackageBuildLog,
     DebianSourcePackage,
 )
 from debusine.db.models import (
@@ -133,6 +134,76 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(files[0].path, "hello_1.0-1.debian.tar.xz")
         self.assertEqual(files[1].path, "hello_1.0-1.dsc")
         self.assertEqual(files[2].path, "hello_1.0.orig.tar.gz")
+
+    def test_create_build_log_artifact(self) -> None:
+        """Test creating a build log artifact."""
+        playground = Playground()
+        buildlog = playground.create_build_log_artifact()
+        self.assertEqual(buildlog.category, ArtifactCategory.PACKAGE_BUILD_LOG)
+        self.assertEqual(buildlog.workspace, playground.get_default_workspace())
+        self.assertEqual(buildlog.files.count(), 1)
+        self.assertEqual(buildlog.created_by, playground.get_default_user())
+        self.assertIsNone(buildlog.created_by_work_request)
+
+        artifact = DebianPackageBuildLog(**buildlog.data)
+        self.assertEqual(artifact.source, "hello")
+        self.assertEqual(artifact.version, "1.0-1")
+        self.assertEqual(artifact.filename, "hello_1.0-1_amd64.buildlog")
+
+        file = buildlog.files.first()
+        assert file is not None
+        backend = buildlog.workspace.default_file_store.get_backend_object()
+        with backend.get_stream(file) as fd:
+            self.assertEqual(
+                fd.readlines()[3].decode(),
+                "Line 4 of hello_1.0-1_amd64.buildlog\n",
+            )
+
+    def test_create_build_log_artifact_custom(self) -> None:
+        """Test creating a build log artifact with custom arguments."""
+        test_contents = b"test contents"
+        playground = Playground()
+        user = User.objects.create_user(
+            username="custom", email="custom@example.org"
+        )
+        work_request = playground.create_work_request(created_by=user)
+        buildlog = playground.create_build_log_artifact(
+            source="test",
+            version="2.0",
+            build_arch="arm64",
+            work_request=work_request,
+            contents=test_contents,
+        )
+        self.assertEqual(buildlog.category, ArtifactCategory.PACKAGE_BUILD_LOG)
+        self.assertEqual(buildlog.workspace, playground.get_default_workspace())
+        self.assertEqual(buildlog.files.count(), 1)
+        self.assertEqual(buildlog.created_by, user)
+        self.assertEqual(buildlog.created_by_work_request, work_request)
+
+        artifact = DebianPackageBuildLog(**buildlog.data)
+        self.assertEqual(artifact.source, "test")
+        self.assertEqual(artifact.version, "2.0")
+        self.assertEqual(artifact.filename, "test_2.0_arm64.buildlog")
+
+        file = buildlog.files.first()
+        assert file is not None
+        backend = buildlog.workspace.default_file_store.get_backend_object()
+        with backend.get_stream(file) as fd:
+            self.assertEqual(fd.read(), test_contents)
+
+    def test_create_build_log_artifact_custom_user(self) -> None:
+        """Test creating a build log artifact with custom user."""
+        playground = Playground()
+        user = User.objects.create_user(
+            username="custom", email="custom@example.org"
+        )
+        work_request = playground.create_work_request()
+        buildlog = playground.create_build_log_artifact(
+            work_request=work_request,
+            created_by=user,
+        )
+        self.assertEqual(buildlog.created_by, user)
+        self.assertEqual(buildlog.created_by_work_request, work_request)
 
     def test_create_debian_env_collection_defaults(self) -> None:
         """Test create_debian_environments_collection."""
@@ -382,7 +453,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             buildlog.data,
             {
-                'filename': 'hello_1.0-1_amd64.build',
+                'filename': 'hello_1.0-1_amd64.buildlog',
                 'source': 'hello',
                 'version': '1.0-1',
                 'bd_uninstallable': None,
@@ -501,7 +572,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             buildlog.data,
             {
-                'filename': 'test_2.0_amd64.build',
+                'filename': 'test_2.0_amd64.buildlog',
                 'source': 'test',
                 'version': '2.0',
                 'bd_uninstallable': None,
