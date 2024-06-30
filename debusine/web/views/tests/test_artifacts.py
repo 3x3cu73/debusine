@@ -40,10 +40,11 @@ from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test.django import TestCase
 from debusine.web.views.artifacts import ArtifactDetailView, DownloadPathView
+from debusine.web.views.quickactions import QuickAction
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class ArtifactDetailViewTests(TestCase):
+class ArtifactDetailViewTests(ViewTestMixin, TestCase):
     """Tests for the ArtifactDetailView class."""
 
     token: ClassVar[Token]
@@ -146,9 +147,6 @@ class ArtifactDetailViewTests(TestCase):
                     },
                 ),
             )
-
-        self.assertContains(response, f"Files in artifact {self.artifact.id}")
-        self.assertContains(response, "Subdirectory: /")
 
         self.assertContains(
             response, f"<li>Id: {self.artifact.id}</li>", html=True
@@ -259,6 +257,83 @@ class ArtifactDetailViewTests(TestCase):
         response = self._get()
         self.assertGreaterEqual(ArtifactDetailView.paginate_by, 10)
         self.assertContains(response, '<nav aria-label="pagination">')
+
+    def test_quick_actions_source(self):
+        """Check that quick actions for source packages are as expected."""
+        artifact = self.playground.create_source_artifact()
+        response = self._get(pk=artifact.pk)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_quick_actions"],
+            [
+                QuickAction.create_artifact_download(artifact),
+            ],
+        )
+
+    def test_quick_actions_source_with_work_request(self):
+        """Check actions for artifact with a work request."""
+        work_request = self.playground.create_work_request()
+        artifact = self.playground.create_source_artifact()
+        artifact.created_by_work_request = work_request
+        artifact.save()
+        response = self._get(pk=artifact.pk)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_quick_actions"],
+            [
+                QuickAction.create_work_request_view(work_request),
+                QuickAction.create_artifact_download(artifact),
+            ],
+        )
+
+    def test_quick_actions_build_log(self):
+        """Check quick actions for build logs."""
+        artifact = self.playground.create_build_log_artifact()
+        response = self._get(pk=artifact.pk)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_quick_actions"],
+            [
+                QuickAction.create_build_log_view(artifact),
+                QuickAction.create_artifact_download(artifact),
+            ],
+        )
+
+    def test_quick_actions_build_log_with_work_request(self):
+        """Check quick actions for build logs part of a work request."""
+        work_request = self.playground.create_work_request()
+        artifact = self.playground.create_build_log_artifact(
+            work_request=work_request
+        )
+        response = self._get(pk=artifact.pk)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_quick_actions"],
+            [
+                QuickAction.create_work_request_view(work_request),
+                QuickAction.create_build_log_view(artifact),
+                QuickAction.create_artifact_download(artifact),
+            ],
+        )
+
+    def test_quick_actions_related_build_log(self):
+        """Check quick actions for build logs."""
+        work_request = self.playground.create_work_request()
+        self.artifact.created_by_work_request = work_request
+        self.artifact.save()
+        build_log = self.playground.create_build_log_artifact(
+            work_request=work_request
+        )
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_quick_actions"],
+            [
+                QuickAction.create_work_request_view(work_request),
+                QuickAction.create_build_log_view(build_log),
+                QuickAction.create_artifact_download(self.artifact),
+            ],
+        )
 
 
 class DownloadPathViewTests(TestCase):

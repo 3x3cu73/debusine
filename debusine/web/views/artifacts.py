@@ -1,4 +1,4 @@
-# Copyright 2022--2024 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -31,6 +31,7 @@ from rest_framework import status
 
 import yaml
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     File,
@@ -52,10 +53,14 @@ from debusine.web.views.base import (
     ListViewBase,
 )
 from debusine.web.views.mixins import PaginationMixin
+from debusine.web.views.quickactions import QuickAction, QuickActionsView
 
 
 class ArtifactDetailView(
-    ValidatePermissionsMixin, PaginationMixin, ListViewBase[FileInArtifact]
+    QuickActionsView,
+    ValidatePermissionsMixin,
+    PaginationMixin,
+    ListViewBase[FileInArtifact],
 ):
     """Display an artifact and its files."""
 
@@ -77,7 +82,9 @@ class ArtifactDetailView(
         """Return the artifact for this view."""
         artifact_id = self.kwargs["artifact_id"]
         try:
-            return Artifact.objects.get(pk=artifact_id)
+            return Artifact.objects.select_related(
+                "created_by_work_request"
+            ).get(pk=artifact_id)
         except Artifact.DoesNotExist:
             raise Http404(f"Artifact {artifact_id} does not exist")
 
@@ -101,9 +108,39 @@ class ArtifactDetailView(
             "hash": fileinartifact.file.hash_digest.hex(),
         }
 
+    def get_main_quick_actions(self) -> list[QuickAction]:
+        """Return a list of quick actions for this view."""
+        actions = super().get_main_quick_actions()
+
+        if self.artifact.category == ArtifactCategory.PACKAGE_BUILD_LOG:
+            build_log = self.artifact
+        else:
+            build_log = None
+
+        if work_request := self.artifact.created_by_work_request:
+            actions.append(QuickAction.create_work_request_view(work_request))
+            if build_log is None:
+                try:
+                    build_log = Artifact.objects.get(
+                        created_by_work_request=work_request,
+                        category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                    )
+                except Artifact.DoesNotExist:
+                    pass
+
+        if build_log:
+            actions.append(QuickAction.create_build_log_view(build_log))
+
+        actions.append(QuickAction.create_artifact_download(self.artifact))
+
+        return actions
+
     def get_context_data(self, *args, **kwargs):
         """Return context for this view."""
         context = super().get_context_data(*args, **kwargs)
+        context["title"] = (
+            f"Artifact {self.artifact.id} ({self.artifact.get_label()})"
+        )
         context["file_list"] = [
             self._get_file_list_context(obj) for obj in self.object_list
         ]
@@ -117,6 +154,7 @@ class ArtifactDetailView(
             )
             + "?archive=tar.gz"
         )
+
         return context
 
 
