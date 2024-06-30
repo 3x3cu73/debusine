@@ -350,33 +350,32 @@ class Sbuild(
     ) -> DoseDistCheck | None:
         """Isolate and parse dose3 output in BD-Uninstallable scenario."""
         output = ''
-        f = open(build_log_path)
+        with open(build_log_path) as f:
+            # find start of dose-debcheck output
+            while (line := f.readline()) != '':
+                if line == '(I)Dose_applications: Solving...\n':
+                    break
 
-        # find start of dose-debcheck output
-        while (line := f.readline()) != '':
-            if line == '(I)Dose_applications: Solving...\n':
-                break
-
-        # exit if no/invalid output
-        if not (line := f.readline()).startswith('output-version'):
-            return None
-        output += line
-
-        # grab until next section
-        while (line := f.readline()) != '':
-            if line.startswith('+----'):
-                break
+            # exit if no/invalid output
+            if not (line := f.readline()).startswith('output-version'):
+                return None
             output += line
 
-        # convert & validate to Pydantic structure
-        # Use yaml.CBaseLoad to work-around malformed yaml
-        # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=834059#22
-        # https://gitlab.com/irill/dose3/-/issues/18
-        parsed_dict = yaml.load(output, yaml.CBaseLoader)
-        try:
-            return DoseDistCheck.parse_obj(parsed_dict)
-        except ValidationError:
-            return None
+            # grab until next section
+            while (line := f.readline()) != '':
+                if line.startswith('+----'):
+                    break
+                output += line
+
+            # convert & validate to Pydantic structure
+            # Use yaml.CBaseLoad to work-around malformed yaml
+            # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=834059#22
+            # https://gitlab.com/irill/dose3/-/issues/18
+            parsed_dict = yaml.load(output, yaml.CBaseLoader)
+            try:
+                return DoseDistCheck.parse_obj(parsed_dict)
+            except ValidationError:
+                return None
 
     def _upload_package_build_log(
         self, build_directory: Path, source: str, version: str
