@@ -10,7 +10,7 @@
 """debusine WorkRequest view."""
 
 import functools
-from typing import Any, Optional
+from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -32,6 +32,7 @@ from debusine.web.views.base import (
     ListViewBase,
 )
 from debusine.web.views.mixins import PaginationMixin
+from debusine.web.views.quickactions import QuickAction, QuickActionsView
 
 
 class WorkRequestDumper(yaml.SafeDumper):
@@ -44,7 +45,7 @@ class WorkRequestDumper(yaml.SafeDumper):
         return super().represent_scalar(tag, value, style=style)
 
 
-class WorkRequestDetailView(DetailViewBase[WorkRequest]):
+class WorkRequestDetailView(QuickActionsView, DetailViewBase[WorkRequest]):
     """List work requests."""
 
     model = WorkRequest
@@ -77,7 +78,7 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
             and self._validation_error_message is None
         )
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """
         Add context to the default DetailView context.
 
@@ -87,7 +88,7 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
 
         plugin_view = WorkRequestPlugin.plugin_for(self.object.task_name)
 
-        if self._current_view_is_specialized():
+        if plugin_view is not None and self._current_view_is_specialized():
             return {**context, **plugin_view().get_context_data(self.object)}
 
         if self._validation_error_message is not None:
@@ -97,9 +98,21 @@ class WorkRequestDetailView(DetailViewBase[WorkRequest]):
             # response will return the generic WorkRequest view
             context["specialized_view_path"] = self.request.path
 
-        context["artifacts"] = Artifact.objects.filter(
-            created_by_work_request=self.object
-        ).order_by("category", "id")
+        artifacts = list(
+            Artifact.objects.filter(
+                created_by_work_request=self.object
+            ).order_by("category", "id")
+        )
+
+        # Generate quick actions for artifacts
+        for artifact in artifacts:
+            actions: list[QuickAction] = [
+                QuickAction.create_artifact_view(artifact),
+                QuickAction.create_artifact_download(artifact),
+            ]
+            self.add_object_actions(artifact, *actions)
+
+        context["artifacts"] = artifacts
         context["task_data"] = yaml.dump(
             self.object.task_data, Dumper=WorkRequestDumper
         )
@@ -125,18 +138,18 @@ class WorkRequestPlugin:
     - Must implement "get_context_data(work_request)"
     """
 
-    _work_request_plugins: dict[str, "WorkRequestPlugin"] = {}
+    _work_request_plugins: dict[str, type["WorkRequestPlugin"]] = {}
 
     def __init_subclass__(cls, **kwargs):  # noqa: U100
         """Register the plugin."""
         cls._work_request_plugins[cls.task_name] = cls
 
     @classmethod
-    def plugin_for(cls, task_name: str) -> Optional["WorkRequestPlugin"]:
+    def plugin_for(cls, task_name: str) -> type["WorkRequestPlugin"] | None:
         """Return WorkRequestPlugin for task_name or None."""
         return cls._work_request_plugins.get(task_name)
 
-    def get_context_data(self, work_request: WorkRequest):
+    def get_context_data(self, work_request: WorkRequest) -> dict[str, Any]:
         """Must be implemented by subclasses."""
         raise NotImplementedError()
 

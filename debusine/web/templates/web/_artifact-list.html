@@ -1,4 +1,5 @@
 {% load artifacts %}
+{% load quickactions %}
 {% regroup artifacts by category as artifact_categories %}
 {% for category in artifact_categories %}
     <div class="card">
@@ -17,16 +18,8 @@
                         <div class="btn-group btn-group-sm"
                              role="group"
                              aria-label="Artifact quick actions">
-                            <a class="btn btn-outline-secondary"
-                               title="View"
-                               href="{% url "artifacts:detail" artifact_id=artifact.id %}">
-                                <span class="bi bi-search"></span>
-                            </a>
-                            <a class="btn btn-outline-secondary"
-                               title="Download"
-                               href="{% url "artifacts:download" artifact_id=artifact.id %}?archive=tar.gz">
-                                <span class="bi bi-file-earmark-arrow-down"></span>
-                            </a>
+                            {% quick_actions artifact as actions %}
+                            {% for action in actions %}{{ action.as_a }}{% endfor %}
                         </div>
                     </div>
                 </li>

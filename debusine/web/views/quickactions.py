@@ -7,15 +7,22 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""View extension to add context-dependent quick action widgets."""
+"""
+View extension to add context-dependent quick action widgets.
+
+A quick action is a widget that can be rendered associated to a UI element to
+provide a shortcut to commonly used actions related to it.
+"""
 
 from typing import NamedTuple, Self
 
+from django.db.models import Model
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.views.generic.base import ContextMixin
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, WorkRequest
 
 
@@ -52,6 +59,15 @@ class QuickAction(NamedTuple):
 
     @classmethod
     def create_artifact_view(cls, artifact: Artifact) -> Self:
+        """Create a quick action to view an artifact."""
+        match artifact.category:
+            case ArtifactCategory.PACKAGE_BUILD_LOG:
+                return cls.create_build_log_view(artifact)
+            case _:
+                return cls.create_artifact_view_raw(artifact)
+
+    @classmethod
+    def create_artifact_view_raw(cls, artifact: Artifact) -> Self:
         """Create a quick action to view an artifact."""
         return cls(
             label="View artifact",
@@ -91,6 +107,20 @@ class QuickActionsView(ContextMixin):
     def get_main_quick_actions(self) -> list[QuickAction]:
         """Return a list of quick actions for this view."""
         return []
+
+    def add_object_actions(self, obj: Model, *actions: QuickAction) -> None:
+        """
+        Store a quick action for an object.
+
+        This allows computing object-specific shortcuts when it's possible to
+        do it in a database-efficient way, and stores them to be looked up in a
+        way that is convenient for the templates.
+        """
+        stored = getattr(obj, "_quick_actions", None)
+        if stored is None:
+            stored = []
+            setattr(obj, "_quick_actions", stored)
+        stored.extend(actions)
 
     def get_context_data(self, **kwargs):
         """Add main quick actions to the template context."""
