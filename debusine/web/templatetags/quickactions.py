@@ -11,6 +11,7 @@
 
 from django import template
 from django.db.models import Model
+from django.utils.safestring import SafeString
 
 from debusine.web.views.quickactions import QuickAction
 
@@ -24,3 +25,9 @@ def quick_actions(obj: Model) -> list[QuickAction]:
     if stored is None:
         return []
     return stored
+
+
+@register.simple_tag(takes_context=True)
+def render_quick_action(context, action: QuickAction) -> SafeString:
+    """Render a quick action."""
+    return action.render(context)

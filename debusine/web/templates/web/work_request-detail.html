@@ -1,17 +1,5 @@
 {% extends "web/_base_rightbar.html" %}
 {% block title %}Work request{% endblock %}
-{% block quick-actions %}
-    {% if user.is_authenticated and work_request.can_retry %}
-        <form method="post"
-              action="{% url 'work_requests:retry' pk=work_request.id %}"
-              id="form-retry">
-            {% csrf_token %}
-            <button type="submit"
-                    class="btn btn-primary bi bi-arrow-repeat"
-                    title="Retry"></button>
-        </form>
-    {% endif %}
-{% endblock %}
 {% block content-right %}
     <h5>Output</h5>
     {% if artifacts %}

@@ -1,4 +1,5 @@
 {% extends "web/_base.html" %}
+{% load quickactions %}
 {% block main-layout %}
     <div class="row">
         <div class="col">
@@ -10,7 +11,9 @@
                  aria-label="Quick actions"
                  id="right-sidebar-quick-actions">
                 {% block quick-actions %}
-                    {% for action in main_quick_actions %}{{ action.as_a }}{% endfor %}
+                    {% for action in main_quick_actions %}
+                        {% render_quick_action action %}
+                    {% endfor %}
                 {% endblock %}
             </div>
             {% block content-right %}{% endblock %}
