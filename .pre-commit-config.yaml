@@ -1,0 +1,110 @@
+---
+# See https://pre-commit.com for more information
+# See https://pre-commit.com/hooks.html for more hooks
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-ast
+      - id: check-merge-conflict
+      - id: check-yaml
+        args:
+          # .gitlab-ci.yml uses extensions, so do a syntax-only check.
+          - --unsafe
+      - id: debug-statements
+  - repo: https://github.com/asottile/pyupgrade
+    rev: v3.16.0
+    hooks:
+      - id: pyupgrade
+        args:
+          - --keep-percent-format
+          - --py311-plus
+        # TODO: apply pyupgrade changes here
+        exclude: ^bin/playground-vm$
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 24.4.2
+    hooks:
+      - id: black
+        # TODO: apply black changes here
+        exclude: ^docs/conf.py$
+  - repo: https://github.com/djlint/djLint
+    rev: v1.34.1
+    hooks:
+      - id: djlint-reformat
+  - repo: https://github.com/PyCQA/flake8
+    rev: 7.1.0
+    hooks:
+      - id: flake8
+        args:
+          - --docstring-convention=all
+          - --unused-arguments-ignore-variadic-names
+          - --unused-arguments-ignore-stub-functions
+        additional_dependencies:
+          - flake8-absolute-import
+          - flake8-builtins
+          - flake8-docstrings
+          - flake8-import-order
+          - flake8-logging-format
+          - flake8-rst-docstrings
+          - flake8-unused-arguments
+        # for now
+        exclude: ^manage\.py$
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.3.0
+    hooks:
+      - id: codespell
+        exclude: ^data/
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    # Deliberately pinned to an old version for compatibility with Django
+    # 3.2.
+    rev: v1.7.1
+    hooks:
+      - id: mypy
+        args: []
+        pass_filenames: false
+        additional_dependencies:
+          # Unfortunately we have to duplicate the relevant parts of
+          # .[server,signing,tests] here; see
+          # https://github.com/pre-commit/pre-commit/issues/730.
+          - aiohttp
+          - celery[redis]
+          - channels
+          - channels_redis
+          - cryptography
+          - daphne
+          - Django>=3.2.19,<4
+          - django-celery-results
+          - djangorestframework
+          - email_validator
+          - fasteners
+          - jsonpath-rw
+          - jwcrypto
+          - lxml
+          - psycopg2
+          - psutil
+          - pydantic
+          - PyNaCl
+          - python-dateutil
+          - python_debian
+          - PyYAML
+          - requests
+          - requests-oauthlib
+          - requests-toolbelt
+          - responses
+          - tabulate
+          - tenacity
+          # Dependencies specific to mypy.
+          - django-stubs[compatible-mypy]<5
+          - djangorestframework-stubs[compatible-mypy]
+          - pydantic[email]
+          - types-lxml
+          - types-psutil
+          - types-python-dateutil
+          - types-PyYAML
+          - types-requests
+          - types-tabulate
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
