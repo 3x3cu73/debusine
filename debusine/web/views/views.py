@@ -13,7 +13,7 @@ from typing import Any
 
 from django.contrib.auth import views as auth_views
 from django.template.response import TemplateResponse
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse_lazy
 from django.views.generic import TemplateView
 
 from debusine.db.models import (
@@ -62,14 +62,6 @@ class HomepageView(TemplateView):
             context["work_request_list"] = None
 
         return context
-
-
-class LoginView(auth_views.LoginView):
-    """Class for the login view."""
-
-    def get_success_url(self):
-        """Login succeeds: redirect to the homepage."""
-        return reverse("homepage:homepage")
 
 
 class LogoutView(SignonLogoutMixin, auth_views.LogoutView):
