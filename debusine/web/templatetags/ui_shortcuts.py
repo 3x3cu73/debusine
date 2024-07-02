@@ -7,27 +7,27 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Template tag library to render quick actions."""
+"""Template tag library to render UI shortcuts."""
 
 from django import template
 from django.db.models import Model
 from django.utils.safestring import SafeString
 
-from debusine.web.views.quickactions import QuickAction
+from debusine.web.views.ui_shortcuts import UIShortcut
 
 register = template.Library()
 
 
 @register.simple_tag
-def quick_actions(obj: Model) -> list[QuickAction]:
-    """Return the stored quick actions for the given object."""
-    stored = getattr(obj, "_quick_actions", None)
+def ui_shortcuts(obj: Model) -> list[UIShortcut]:
+    """Return the stored UI shortcuts for the given object."""
+    stored = getattr(obj, "_ui_shortcuts", None)
     if stored is None:
         return []
     return stored
 
 
 @register.simple_tag(takes_context=True)
-def render_quick_action(context, action: QuickAction) -> SafeString:
-    """Render a quick action."""
-    return action.render(context)
+def render_ui_shortcut(context, shortcut: UIShortcut) -> SafeString:
+    """Render a UI shortcut."""
+    return shortcut.render(context)

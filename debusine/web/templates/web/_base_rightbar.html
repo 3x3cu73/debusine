@@ -1,5 +1,5 @@
 {% extends "web/_base.html" %}
-{% load quickactions %}
+{% load ui_shortcuts %}
 {% block main-layout %}
     <div class="row">
         <div class="col">
@@ -8,11 +8,11 @@
         <div class="col-4">
             <div class="btn-group"
                  role="toolbar"
-                 aria-label="Quick actions"
-                 id="right-sidebar-quick-actions">
-                {% block quick-actions %}
-                    {% for action in main_quick_actions %}
-                        {% render_quick_action action %}
+                 aria-label="Shortcuts"
+                 id="right-sidebar-shortcuts">
+                {% block ui-shortcuts %}
+                    {% for shortcut in main_ui_shortcuts %}
+                        {% render_ui_shortcut shortcut %}
                     {% endfor %}
                 {% endblock %}
             </div>

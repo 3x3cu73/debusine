@@ -37,7 +37,6 @@ from debusine.db.models import (
 from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
-from debusine.web.views.quickactions import QuickAction
 from debusine.web.views.tests.test_views import (
     _date_format,
     _html_work_request_result,
@@ -46,6 +45,7 @@ from debusine.web.views.tests.test_views import (
     _sort_table_handle,
 )
 from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.ui_shortcuts import UIShortcut
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
     WorkRequestListView,
@@ -210,10 +210,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            response.context["main_quick_actions"],
-            [],
-        )
+        self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_no_retry_if_successful(self):
         """No retry link if the work request is successful."""
@@ -226,10 +223,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            response.context["main_quick_actions"],
-            [],
-        )
+        self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_can_retry(self):
         """Show the retry link if a work request can be retried."""
@@ -244,9 +238,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.context["main_quick_actions"],
+            response.context["main_ui_shortcuts"],
             [
-                QuickAction.create_work_request_retry(self.work_request),
+                UIShortcut.create_work_request_retry(self.work_request),
             ],
         )
 
