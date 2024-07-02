@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path, PurePath
-from typing import Any
+from typing import Any, assert_never
 
 from django.db.models import QuerySet
 from django.db.models.functions import Lower
@@ -240,8 +240,8 @@ class DownloadPathView(ValidatePermissionsMixin, View):
     def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
         """Download files from the artifact in .tar.gz."""
         if not self.path:
-            # List files or download .tar.gz of the whole artifact
-            return self._get_directory()
+            # Download the whole artifact
+            return self._get_artifact()
 
         try:
             # Try to return a file
@@ -268,6 +268,20 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         return TemplateResponse(
             request, "404.html", context, status=status.HTTP_404_NOT_FOUND
         )
+
+    def _get_artifact(self) -> HttpResponseBase:
+        match self.download_format:
+            case DownloadFormat.AUTO:
+                if self.artifact.fileinartifact_set.count() == 1:
+                    file_in_artifact = self.artifact.fileinartifact_set.first()
+                    assert file_in_artifact is not None
+                    return self._get_file(file_in_artifact)
+                else:
+                    return self._get_directory_tar_gz()
+            case DownloadFormat.TAR_GZ:
+                return self._get_directory_tar_gz()
+            case _ as unreachable:
+                assert_never(unreachable)
 
     def _get_directory(self) -> HttpResponseBase:
         match self.download_format:
@@ -407,7 +421,9 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         # If it will need more complexity in the future,
         # debusine.artfacts.models.ArtifactData can be extended with a
         # get_content_type method that computes the content type for a file in
-        # the artifact
+        # the artifact.
+        # Another thing we may want to consider is adding a content_type
+        # argument to File.
         if filename.suffix in (
             ".txt",
             ".log",
