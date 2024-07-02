@@ -734,8 +734,8 @@ class DownloadPathViewTests(TestCase):
         response = self.get_artifact(artifact.id, archive_format)
         self.assertResponse400(
             response,
-            f'Invalid archive parameter: "{archive_format}". '
-            'Supported: "tar.gz"',
+            f"Invalid archive parameter: '{archive_format}'. "
+            "Supported: auto, tar.gz",
         )
 
     def test_path_without_archive(self):

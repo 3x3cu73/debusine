@@ -13,13 +13,19 @@ import io
 import mmap
 import os.path
 from collections.abc import Iterable
+from enum import StrEnum
 from functools import cached_property
 from pathlib import Path, PurePath
 from typing import Any
 
 from django.db.models import QuerySet
 from django.db.models.functions import Lower
-from django.http import FileResponse, Http404, StreamingHttpResponse
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpRequest,
+    StreamingHttpResponse,
+)
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -52,6 +58,7 @@ from debusine.web.views.base import (
     DetailViewBase,
     ListViewBase,
 )
+from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.mixins import PaginationMixin
 from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
 
@@ -162,6 +169,13 @@ class ArtifactDetailView(
         return context
 
 
+class DownloadFormat(StrEnum):
+    """Available download formats."""
+
+    AUTO = "auto"
+    TAR_GZ = "tar.gz"
+
+
 class DownloadPathView(ValidatePermissionsMixin, View):
     """View to download an artifact (in .tar.gz or list its files)."""
 
@@ -205,23 +219,26 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             return "/"
         return self.normalise_path(path)
 
-    def get(self, request, **kwargs):
-        """Download files from the artifact in .tar.gz."""
-        archive = request.GET.get("archive", None)
-        path = self.kwargs.get("path")
-
-        if archive is not None and archive != "tar.gz":
-            context = {
-                "error": f'Invalid archive parameter: "{archive}". '
-                f'Supported: "tar.gz"'
-            }
-            return TemplateResponse(
-                request, "400.html", context, status=status.HTTP_400_BAD_REQUEST
+    @cached_property
+    def download_format(self) -> DownloadFormat:
+        """Return the download format."""
+        if (archive := self.request.GET.get("archive", None)) is None:
+            return DownloadFormat.AUTO
+        try:
+            return DownloadFormat(archive)
+        except ValueError:
+            values = ", ".join(e.value for e in DownloadFormat)
+            raise HttpError400(
+                f"Invalid archive parameter: {archive!r}. Supported: {values}"
             )
 
+    @catch_http_errors
+    def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
+        """Download files from the artifact in .tar.gz."""
+        path = self.kwargs.get("path")
         if path is None:
             # List files or download .tar.gz of the whole artifact
-            return self._get_directory(archive)
+            return self._get_directory()
 
         try:
             # Try to return a file
@@ -236,7 +253,7 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             path__startswith=self.subdirectory[1:]
         ).exists()
         if directory_exists:
-            return self._get_directory(archive)
+            return self._get_directory()
 
         # Neither a file nor directory existed, HTTP 404
         context = {
@@ -247,23 +264,16 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             request, "404.html", context, status=status.HTTP_404_NOT_FOUND
         )
 
-    def _get_directory(self, archive: str | None):
-        match archive:
-            case "tar.gz":
+    def _get_directory(self) -> HttpResponseBase:
+        match self.download_format:
+            case DownloadFormat.TAR_GZ:
                 return self._get_directory_tar_gz()
             case _:
-                context = {
-                    "error": "archive argument needed"
-                    " when downloading directories"
-                }
-                return TemplateResponse(
-                    self.request,
-                    "400.html",
-                    context,
-                    status=status.HTTP_400_BAD_REQUEST,
+                raise HttpError400(
+                    "archive argument needed when downloading directories"
                 )
 
-    def _get_directory_tar_gz(self):
+    def _get_directory_tar_gz(self) -> HttpResponseBase:
         # Currently due to https://code.djangoproject.com/ticket/33735
         # the .tar.gz file is kept in memory by Django (asgi) and the
         # first byte to be sent to the client happens when the .tar.gz has
