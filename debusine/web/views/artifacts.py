@@ -386,6 +386,8 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             response["Content-Length"] = end - start + 1
             if file_size > 0:
                 response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+            disposition = f'attachment; filename="{filename.name}"'
+            response["Content-Disposition"] = disposition
 
             self._set_content_type(filename, response)
 
@@ -401,6 +403,11 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         these files' Content-Type is application/octet-stream, but it is
         preferred to view them in the browser (so text/plain).
         """
+        # TODO: this is currently rather simple minded.
+        # If it will need more complexity in the future,
+        # debusine.artfacts.models.ArtifactData can be extended with a
+        # get_content_type method that computes the content type for a file in
+        # the artifact
         if filename.suffix in (
             ".txt",
             ".log",

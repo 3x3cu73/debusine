@@ -424,7 +424,7 @@ class DownloadPathViewTests(TestCase):
 
         filename = Path(self.path_in_artifact).name
         self.assertEqual(
-            headers["Content-Disposition"], f'inline; filename="{filename}"'
+            headers["Content-Disposition"], f'attachment; filename="{filename}"'
         )
 
         self.assertEqual(
