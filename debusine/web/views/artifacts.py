@@ -212,12 +212,16 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             raise Http404(f"Artifact {artifact_id} does not exist")
 
     @cached_property
-    def subdirectory(self) -> str:
-        """Return the current subdirectory as requested by the user."""
-        path = self.kwargs.get("path")
-        if not path:
-            return "/"
-        return self.normalise_path(path)
+    def path(self) -> str:
+        """
+        Return the current subdirectory as requested by the user.
+
+        This returns a path relative to the root of the artifact, with ""
+        standing for the whole artifact
+        """
+        if not (path := self.kwargs.get("path")):
+            return ""
+        return self.normalise_path(path)[1:]
 
     @cached_property
     def download_format(self) -> DownloadFormat:
@@ -235,22 +239,23 @@ class DownloadPathView(ValidatePermissionsMixin, View):
     @catch_http_errors
     def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
         """Download files from the artifact in .tar.gz."""
-        path = self.kwargs.get("path")
-        if path is None:
+        if not self.path:
             # List files or download .tar.gz of the whole artifact
             return self._get_directory()
 
         try:
             # Try to return a file
-            file_in_artifact = self.artifact.fileinartifact_set.get(path=path)
-            return self._get_file(request.headers, file_in_artifact)
+            file_in_artifact = self.artifact.fileinartifact_set.get(
+                path=self.path.rstrip("/")
+            )
+            return self._get_file(file_in_artifact)
         except FileInArtifact.DoesNotExist:
             # No file exist
             pass
 
         # Try to return a .tar.gz / list of files for the directory
         directory_exists = self.artifact.fileinartifact_set.filter(
-            path__startswith=self.subdirectory[1:]
+            path__startswith=self.path
         ).exists()
         if directory_exists:
             return self._get_directory()
@@ -284,15 +289,15 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         response = StreamingHttpResponse(
             TarArtifact(
                 self.artifact,
-                None if self.subdirectory == "/" else self.subdirectory[1:],
+                None if self.path == "" else self.path,
             ),
             status=status.HTTP_200_OK,
         )
         response["Content-Type"] = "application/octet-stream"
 
         directory_name = ""
-        if self.subdirectory != "/":
-            directory_name = self.subdirectory[1:].removesuffix("/")
+        if self.path != "":
+            directory_name = self.path.removesuffix("/")
             directory_name = directory_name.replace("/", "_")
             directory_name = f"-{directory_name}"
 
@@ -305,10 +310,10 @@ class DownloadPathView(ValidatePermissionsMixin, View):
 
         return response
 
-    def _get_file(self, headers, file_in_artifact: FileInArtifact):
+    def _get_file(self, file_in_artifact: FileInArtifact) -> HttpResponseBase:
         """Download path_file from artifact_id."""
         try:
-            content_range = parse_range_header(headers)
+            content_range = parse_range_header(self.request.headers)
         except ValueError as exc:
             # It returns ProblemResponse because ranges are not used
             # by end users directly
