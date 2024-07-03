@@ -39,7 +39,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.db.models.work_requests import CannotRetry
+from debusine.db.models.work_requests import CannotRetry, InternalTaskError
 from debusine.db.models.workers import WorkerManager
 from debusine.server.collections import (
     CollectionManagerInterface,
@@ -48,11 +48,14 @@ from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
 )
+from debusine.server.tasks import ServerNoop
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.server.workflows.noop import NoopWorkflow
+from debusine.signing.tasks import SigningNoop
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
@@ -1738,6 +1741,32 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
         wr.expiration_delay = None
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=2))
+
+    def test_get_task(self) -> None:
+        """Test get_task with various task types."""
+        workspace = self.playground.get_default_workspace()
+        kwargs = {"workspace": workspace, "task_data": {}}
+        for task_type, task_name, expected_class in (
+            (TaskTypes.WORKER, "noop", Noop),
+            (TaskTypes.SERVER, "servernoop", ServerNoop),
+            (TaskTypes.SIGNING, "noop", SigningNoop),
+            (TaskTypes.WORKFLOW, "noop", NoopWorkflow),
+        ):
+            with self.subTest(task_type=task_type):
+                wr = WorkRequest(
+                    task_type=task_type, task_name=task_name, **kwargs
+                )
+                task = wr.get_task()
+                self.assertIsInstance(task, expected_class)
+
+        with self.subTest(task_type=TaskTypes.INTERNAL):
+            wr = WorkRequest(
+                task_type=TaskTypes.INTERNAL, task_name="workflow", **kwargs
+            )
+            with self.assertRaisesRegex(
+                InternalTaskError, "Internal tasks cannot be instantiated"
+            ):
+                wr.get_task()
 
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
