@@ -119,8 +119,8 @@ class TestUIShortcuts(TestCase):
         action1 = UIShortcut.create_artifact_view(self.buildlog)
         action2 = UIShortcut.create_artifact_download(self.buildlog)
         view = UIShortcutsView()
-        view.add_object_actions(self.buildlog, action1)
-        view.add_object_actions(self.buildlog, action2)
+        view.add_object_shortcuts(self.buildlog, action1)
+        view.add_object_shortcuts(self.buildlog, action2)
         self.assertEqual(
             template_ui_shortcuts(self.buildlog), [action1, action2]
         )

@@ -137,7 +137,7 @@ class UIShortcutsView(ContextMixin):
         """Return a list of shortcuts for this view."""
         return []
 
-    def add_object_actions(self, obj: Model, *actions: UIShortcut) -> None:
+    def add_object_shortcuts(self, obj: Model, *actions: UIShortcut) -> None:
         """
         Store a shortcut for an object.
 

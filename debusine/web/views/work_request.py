@@ -134,7 +134,7 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
                 UIShortcut.create_artifact_view(artifact),
                 UIShortcut.create_artifact_download(artifact),
             ]
-            self.add_object_actions(artifact, *actions)
+            self.add_object_shortcuts(artifact, *actions)
 
         context["artifacts"] = artifacts
         context["task_data"] = yaml.dump(
