@@ -26,7 +26,7 @@ from debusine.db.models import CollectionItem, WorkRequest, Worker
 from debusine.server.celery import run_server_task
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import Workflow
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupMultiple, LookupSingle, TaskTypes
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -107,9 +107,7 @@ def _assign_work_request_to_worker(
     :return: The assigned work request, or None if it could not be assigned.
     """
     try:
-        task = BaseTask.class_from_name(
-            TaskTypes(work_request.task_type), work_request.task_name
-        )(work_request.task_data)
+        task = work_request.get_task()
     except TaskConfigError as exc:
         logger.warning(  # noqa: G200
             "WorkRequest %s failed to configure, aborting it. "

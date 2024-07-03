@@ -53,6 +53,10 @@ class CannotRetry(Exception):
     """Exception raised if a work request cannot be retried."""
 
 
+class InternalTaskError(Exception):
+    """Exception raised when trying to instantiate an internal task."""
+
+
 class WorkflowTemplate(models.Model):
     """
     Database model for Workflow templates.
@@ -570,11 +574,8 @@ class WorkRequest(models.Model):
         """Check if dynamic data can still be looked up."""
         from debusine.server.scheduler import TaskDatabase
 
-        task_cls = BaseTask.class_from_name(
-            TaskTypes(self.task_type), self.task_name
-        )
         try:
-            task = task_cls(task_data=self.task_data)
+            task = self.get_task()
         except TaskConfigError:
             return False
         try:
@@ -779,6 +780,34 @@ class WorkRequest(models.Model):
             case _:
                 raise NotImplementedError(
                     f"task type {self.task_type} not yet supported"
+                )
+
+    def get_task(self) -> BaseTask[Any, Any]:
+        """
+        Instantiate the Task for this work request.
+
+        :raise InternalTaskError: if the work request is for an internal task
+        """
+        match self.task_type:
+            case TaskTypes.WORKER | TaskTypes.SERVER | TaskTypes.SIGNING:
+                task_cls = BaseTask.class_from_name(
+                    self.task_type, self.task_name
+                )
+                return task_cls(
+                    task_data=self.task_data,
+                    dynamic_task_data=self.dynamic_task_data,
+                )
+            case TaskTypes.WORKFLOW:
+                # Import here to prevent circular imports
+                from debusine.server.workflows import Workflow
+
+                workflow_cls = Workflow.from_name(self.task_name)
+                return workflow_cls(self)
+            case TaskTypes.INTERNAL:
+                raise InternalTaskError("Internal tasks cannot be instantiated")
+            case _ as unreachable:
+                raise NotImplementedError(
+                    f"task type {unreachable} not yet supported"
                 )
 
     def mark_running(self) -> bool:
