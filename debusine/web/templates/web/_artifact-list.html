@@ -1,5 +1,5 @@
 {% load artifacts %}
-{% load quickactions %}
+{% load ui_shortcuts %}
 {% regroup artifacts by category as artifact_categories %}
 {% for category in artifact_categories %}
     <div class="card">
@@ -17,10 +17,10 @@
                     <div class="ms-1">
                         <div class="btn-group btn-group-sm"
                              role="group"
-                             aria-label="Artifact quick actions">
-                            {% quick_actions artifact as actions %}
-                            {% for action in actions %}
-                                {% render_quick_action action %}
+                             aria-label="Artifact shortcuts">
+                            {% ui_shortcuts artifact as shortcuts %}
+                            {% for shortcut in shortcuts %}
+                                {% render_ui_shortcut shortcut %}
                             {% endfor %}
                         </div>
                     </div>

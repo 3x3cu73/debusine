@@ -32,7 +32,7 @@ from debusine.web.views.base import (
     ListViewBase,
 )
 from debusine.web.views.mixins import PaginationMixin
-from debusine.web.views.quickactions import QuickAction, QuickActionsView
+from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
 
 
 class WorkRequestDumper(yaml.SafeDumper):
@@ -45,7 +45,7 @@ class WorkRequestDumper(yaml.SafeDumper):
         return super().represent_scalar(tag, value, style=style)
 
 
-class WorkRequestDetailView(QuickActionsView, DetailViewBase[WorkRequest]):
+class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
     """List work requests."""
 
     model = WorkRequest
@@ -78,11 +78,11 @@ class WorkRequestDetailView(QuickActionsView, DetailViewBase[WorkRequest]):
             and self._validation_error_message is None
         )
 
-    def get_main_quick_actions(self) -> list[QuickAction]:
-        """Return a list of quick actions for this view."""
-        actions = super().get_main_quick_actions()
+    def get_main_ui_shortcuts(self) -> list[UIShortcut]:
+        """Return a list of UI shortcuts for this view."""
+        actions = super().get_main_ui_shortcuts()
         if self.request.user.is_authenticated and self.object.can_retry():
-            actions.append(QuickAction.create_work_request_retry(self.object))
+            actions.append(UIShortcut.create_work_request_retry(self.object))
         return actions
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
@@ -111,11 +111,11 @@ class WorkRequestDetailView(QuickActionsView, DetailViewBase[WorkRequest]):
             ).order_by("category", "id")
         )
 
-        # Generate quick actions for artifacts
+        # Generate UI shortcuts for artifacts
         for artifact in artifacts:
-            actions: list[QuickAction] = [
-                QuickAction.create_artifact_view(artifact),
-                QuickAction.create_artifact_download(artifact),
+            actions: list[UIShortcut] = [
+                UIShortcut.create_artifact_view(artifact),
+                UIShortcut.create_artifact_download(artifact),
             ]
             self.add_object_actions(artifact, *actions)
 

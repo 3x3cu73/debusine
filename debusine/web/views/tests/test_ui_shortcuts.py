@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the quickactions base view."""
+"""Tests for the UIShortcuts base view."""
 
 from typing import ClassVar
 
@@ -15,14 +15,14 @@ from django.urls import reverse
 
 from debusine.db.models import Artifact, WorkRequest
 from debusine.test.django import TestCase
-from debusine.web.templatetags.quickactions import (
-    quick_actions as template_quick_actions,
+from debusine.web.templatetags.ui_shortcuts import (
+    ui_shortcuts as template_ui_shortcuts,
 )
-from debusine.web.views.quickactions import QuickAction, QuickActionsView
+from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
 
 
-class TestQuickActions(TestCase):
-    """Tests for QuickAction."""
+class TestUIShortcuts(TestCase):
+    """Tests for UIShortcut."""
 
     work_request: ClassVar[WorkRequest]
     source: ClassVar[Artifact]
@@ -40,7 +40,7 @@ class TestQuickActions(TestCase):
 
     def test_as_a(self) -> None:
         """Test rendering to HTML."""
-        action = QuickAction(label="LABEL", icon="ICON", url="URL")
+        action = UIShortcut(label="LABEL", icon="ICON", url="URL")
         self.assertEqual(
             action.render(None),
             "<a class='btn btn-outline-secondary'"
@@ -51,7 +51,7 @@ class TestQuickActions(TestCase):
 
     def test_work_request_view(self) -> None:
         """Test create_work_request_view."""
-        action = QuickAction.create_work_request_view(self.work_request)
+        action = UIShortcut.create_work_request_view(self.work_request)
         self.assertEqual(action.label, "View work request")
         self.assertEqual(action.icon, "hammer")
         self.assertEqual(
@@ -63,7 +63,7 @@ class TestQuickActions(TestCase):
 
     def test_artifact_view_raw(self) -> None:
         """Test create_artifact_view."""
-        action = QuickAction.create_artifact_view_raw(self.source)
+        action = UIShortcut.create_artifact_view_raw(self.source)
         self.assertEqual(action.label, "View artifact")
         self.assertEqual(action.icon, "zoom-in")
         self.assertEqual(
@@ -73,19 +73,19 @@ class TestQuickActions(TestCase):
 
     def test_artifact_view(self) -> None:
         """Test create_artifact_view."""
-        action = QuickAction.create_artifact_view(self.source)
+        action = UIShortcut.create_artifact_view(self.source)
         self.assertEqual(
-            action, QuickAction.create_artifact_view_raw(self.source)
+            action, UIShortcut.create_artifact_view_raw(self.source)
         )
 
-        action = QuickAction.create_artifact_view(self.buildlog)
+        action = UIShortcut.create_artifact_view(self.buildlog)
         self.assertEqual(
-            action, QuickAction.create_build_log_view(self.buildlog)
+            action, UIShortcut.create_build_log_view(self.buildlog)
         )
 
     def test_build_log_view(self) -> None:
         """Test create_build_log_view."""
-        action = QuickAction.create_build_log_view(self.buildlog)
+        action = UIShortcut.create_build_log_view(self.buildlog)
         self.assertEqual(action.label, "View build log")
         self.assertEqual(action.icon, "journal-text")
         self.assertEqual(
@@ -97,7 +97,7 @@ class TestQuickActions(TestCase):
 
     def test_artifact_download(self) -> None:
         """Test create_artifact_download."""
-        action = QuickAction.create_artifact_download(self.source)
+        action = UIShortcut.create_artifact_download(self.source)
         self.assertEqual(action.label, "Download artifact")
         self.assertEqual(action.icon, "file-earmark-arrow-down")
         self.assertEqual(
@@ -108,20 +108,20 @@ class TestQuickActions(TestCase):
             + "?archive=tar.gz",
         )
 
-    def test_quick_actions_in_context_data(self) -> None:
-        """Test that quick actions are added to context."""
-        view = QuickActionsView()
+    def test_ui_shortcuts_in_context_data(self) -> None:
+        """Test that UI shortcuts are added to context."""
+        view = UIShortcutsView()
         actions = view.get_context_data()
-        self.assertEqual(actions["main_quick_actions"], [])
+        self.assertEqual(actions["main_ui_shortcuts"], [])
 
     def test_object_actions(self) -> None:
         """Test that stored object actions can be retrieved."""
-        action1 = QuickAction.create_artifact_view(self.buildlog)
-        action2 = QuickAction.create_artifact_download(self.buildlog)
-        view = QuickActionsView()
+        action1 = UIShortcut.create_artifact_view(self.buildlog)
+        action2 = UIShortcut.create_artifact_download(self.buildlog)
+        view = UIShortcutsView()
         view.add_object_actions(self.buildlog, action1)
         view.add_object_actions(self.buildlog, action2)
         self.assertEqual(
-            template_quick_actions(self.buildlog), [action1, action2]
+            template_ui_shortcuts(self.buildlog), [action1, action2]
         )
-        self.assertEqual(template_quick_actions(self.work_request), [])
+        self.assertEqual(template_ui_shortcuts(self.work_request), [])

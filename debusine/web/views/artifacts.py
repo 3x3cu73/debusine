@@ -53,11 +53,11 @@ from debusine.web.views.base import (
     ListViewBase,
 )
 from debusine.web.views.mixins import PaginationMixin
-from debusine.web.views.quickactions import QuickAction, QuickActionsView
+from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
 
 
 class ArtifactDetailView(
-    QuickActionsView,
+    UIShortcutsView,
     ValidatePermissionsMixin,
     PaginationMixin,
     ListViewBase[FileInArtifact],
@@ -108,9 +108,9 @@ class ArtifactDetailView(
             "hash": fileinartifact.file.hash_digest.hex(),
         }
 
-    def get_main_quick_actions(self) -> list[QuickAction]:
-        """Return a list of quick actions for this view."""
-        actions = super().get_main_quick_actions()
+    def get_main_ui_shortcuts(self) -> list[UIShortcut]:
+        """Return a list of UI shortcuts for this view."""
+        actions = super().get_main_ui_shortcuts()
 
         if self.artifact.category == ArtifactCategory.PACKAGE_BUILD_LOG:
             build_log = self.artifact
@@ -122,7 +122,7 @@ class ArtifactDetailView(
         # should make it more obvious which way to refactor the code to avoid
         # a scattering of UI-related category matches
         if work_request := self.artifact.created_by_work_request:
-            actions.append(QuickAction.create_work_request_view(work_request))
+            actions.append(UIShortcut.create_work_request_view(work_request))
             if build_log is None:
                 try:
                     build_log = Artifact.objects.get(
@@ -133,9 +133,9 @@ class ArtifactDetailView(
                     pass
 
         if build_log:
-            actions.append(QuickAction.create_build_log_view(build_log))
+            actions.append(UIShortcut.create_build_log_view(build_log))
 
-        actions.append(QuickAction.create_artifact_download(self.artifact))
+        actions.append(UIShortcut.create_artifact_download(self.artifact))
 
         return actions
 

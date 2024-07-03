@@ -40,8 +40,8 @@ from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test.django import TestCase
 from debusine.web.views.artifacts import ArtifactDetailView, DownloadPathView
-from debusine.web.views.quickactions import QuickAction
 from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.ui_shortcuts import UIShortcut
 
 
 class ArtifactDetailViewTests(ViewTestMixin, TestCase):
@@ -258,20 +258,20 @@ class ArtifactDetailViewTests(ViewTestMixin, TestCase):
         self.assertGreaterEqual(ArtifactDetailView.paginate_by, 10)
         self.assertContains(response, '<nav aria-label="pagination">')
 
-    def test_quick_actions_source(self):
-        """Check that quick actions for source packages are as expected."""
+    def test_ui_shortcuts_source(self):
+        """Check that UI shortcuts for source packages are as expected."""
         artifact = self.playground.create_source_artifact()
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.context["main_quick_actions"],
+            response.context["main_ui_shortcuts"],
             [
-                QuickAction.create_artifact_download(artifact),
+                UIShortcut.create_artifact_download(artifact),
             ],
         )
 
-    def test_quick_actions_source_with_work_request(self):
-        """Check actions for artifact with a work request."""
+    def test_ui_shortcuts_source_with_work_request(self):
+        """Check UI shortcuts for artifact with a work request."""
         work_request = self.playground.create_work_request()
         artifact = self.playground.create_source_artifact()
         artifact.created_by_work_request = work_request
@@ -279,28 +279,28 @@ class ArtifactDetailViewTests(ViewTestMixin, TestCase):
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.context["main_quick_actions"],
+            response.context["main_ui_shortcuts"],
             [
-                QuickAction.create_work_request_view(work_request),
-                QuickAction.create_artifact_download(artifact),
+                UIShortcut.create_work_request_view(work_request),
+                UIShortcut.create_artifact_download(artifact),
             ],
         )
 
-    def test_quick_actions_build_log(self):
-        """Check quick actions for build logs."""
+    def test_ui_shortcuts_build_log(self):
+        """Check UI shortcuts for build logs."""
         artifact = self.playground.create_build_log_artifact()
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.context["main_quick_actions"],
+            response.context["main_ui_shortcuts"],
             [
-                QuickAction.create_build_log_view(artifact),
-                QuickAction.create_artifact_download(artifact),
+                UIShortcut.create_build_log_view(artifact),
+                UIShortcut.create_artifact_download(artifact),
             ],
         )
 
-    def test_quick_actions_build_log_with_work_request(self):
-        """Check quick actions for build logs part of a work request."""
+    def test_ui_shortcuts_build_log_with_work_request(self):
+        """Check UI shortcuts for build logs part of a work request."""
         work_request = self.playground.create_work_request()
         artifact = self.playground.create_build_log_artifact(
             work_request=work_request
@@ -308,16 +308,16 @@ class ArtifactDetailViewTests(ViewTestMixin, TestCase):
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.context["main_quick_actions"],
+            response.context["main_ui_shortcuts"],
             [
-                QuickAction.create_work_request_view(work_request),
-                QuickAction.create_build_log_view(artifact),
-                QuickAction.create_artifact_download(artifact),
+                UIShortcut.create_work_request_view(work_request),
+                UIShortcut.create_build_log_view(artifact),
+                UIShortcut.create_artifact_download(artifact),
             ],
         )
 
-    def test_quick_actions_related_build_log(self):
-        """Check quick actions for build logs."""
+    def test_ui_shortcuts_related_build_log(self):
+        """Check UI shortcuts for build logs."""
         work_request = self.playground.create_work_request()
         self.artifact.created_by_work_request = work_request
         self.artifact.save()
@@ -327,11 +327,11 @@ class ArtifactDetailViewTests(ViewTestMixin, TestCase):
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.context["main_quick_actions"],
+            response.context["main_ui_shortcuts"],
             [
-                QuickAction.create_work_request_view(work_request),
-                QuickAction.create_build_log_view(build_log),
-                QuickAction.create_artifact_download(self.artifact),
+                UIShortcut.create_work_request_view(work_request),
+                UIShortcut.create_build_log_view(build_log),
+                UIShortcut.create_artifact_download(self.artifact),
             ],
         )
 
