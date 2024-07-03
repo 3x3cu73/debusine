@@ -574,11 +574,8 @@ class WorkRequest(models.Model):
         """Check if dynamic data can still be looked up."""
         from debusine.server.scheduler import TaskDatabase
 
-        task_cls = BaseTask.class_from_name(
-            TaskTypes(self.task_type), self.task_name
-        )
         try:
-            task = task_cls(task_data=self.task_data)
+            task = self.get_task()
         except TaskConfigError:
             return False
         try:

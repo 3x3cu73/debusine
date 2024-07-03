@@ -18,7 +18,7 @@ from django.db import transaction
 
 from debusine.db.models import WorkRequest
 from debusine.server.tasks import BaseServerTask
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
 
 
@@ -38,7 +38,6 @@ def run_server_task(work_request_id: int) -> bool:
         logger.error("Work request %d does not exist", work_request_id)
         raise
     task_name = work_request.task_name
-    task_data = work_request.task_data
     work_request.mark_running()
 
     if work_request.task_type != TaskTypes.SERVER:
@@ -47,7 +46,7 @@ def run_server_task(work_request_id: int) -> bool:
         raise CeleryWorkerRequiresServerTask
 
     try:
-        task = BaseTask.class_from_name(TaskTypes.SERVER, task_name)(task_data)
+        task = work_request.get_task()
     except ValueError:
         logger.error("Task: %s does not exist", task_name)
         work_request.mark_completed(WorkRequest.Results.ERROR)
