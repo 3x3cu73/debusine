@@ -170,11 +170,15 @@ class Populate(Playground):
 
     def populate_suite(self):
         """Populate the debian:suite collection with artifacts."""
-        hello = self.create_source_artifact(name="hello", version="1.0-1")
+        hello = self.create_source_artifact(
+            name="hello", version="1.0-1", create_files=True
+        )
         wr = self.simulate_package_build(hello, architecture="amd64")
         self.add_results_to_suite(wr)
 
-        dpkg = self.create_source_artifact(name="dpkg", version="1.21.22")
+        dpkg = self.create_source_artifact(
+            name="dpkg", version="1.21.22", create_files=True
+        )
         wr = self.simulate_package_build(dpkg, architecture="amd64")
         self.add_results_to_suite(wr)
         wr = self.simulate_package_build(dpkg, architecture="armhf")
