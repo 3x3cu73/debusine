@@ -24,6 +24,7 @@ import yaml
 from debusine.db.models import Artifact, WorkRequest
 from debusine.db.models.work_requests import CannotRetry
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
 from debusine.web.views.base import (
@@ -104,6 +105,22 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
             # plugin_view for WorkRequest.task_name exists, but the
             # response will return the generic WorkRequest view
             context["specialized_view_path"] = self.request.path
+
+        try:
+            task = self.object.get_task()
+        except TaskConfigError:
+            task = None
+        try:
+            if task and (
+                source_artifact_ids := task.get_source_artifacts_ids()
+            ):
+                context["source_artifacts"] = Artifact.objects.filter(
+                    pk__in=source_artifact_ids
+                )
+        except NotImplementedError:
+            # TODO: remove this once get_source_artifacts_ids has been
+            # implemented for all artifact types
+            context["source_artifacts_not_implemented"] = True
 
         artifacts = list(
             Artifact.objects.filter(
