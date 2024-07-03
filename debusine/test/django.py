@@ -47,6 +47,8 @@ from debusine.test.playground import Playground
 from .base import TestCase as BaseTestCase  # noqa: ABS101
 
 if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
+
     from debusine.server.views import ProblemResponse
 
 
@@ -90,14 +92,12 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     tests that do depend on Django code.
     """
 
-    def assertResponse400(self, response, contents: str):
+    def assertResponse400(
+        self, response: "_MonkeyPatchedWSGIResponse", error: str
+    ):
         """Assert that response is Http400 and contents is in response."""
-        self.assertContains(
-            response,
-            contents,
-            status_code=400,
-            html=True,
-        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.context["error"], error)
 
     def assertResponseProblem(
         self,

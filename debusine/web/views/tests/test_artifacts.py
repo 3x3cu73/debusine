@@ -344,8 +344,11 @@ class DownloadPathViewTests(TestCase):
     token: ClassVar[Token]
     path_in_artifact: ClassVar[str]
     file_size: ClassVar[int]
+    tree_paths: ClassVar[list[str]]
     artifact: ClassVar[Artifact]
+    tree: ClassVar[Artifact]
     files_contents: ClassVar[dict[str, bytes]]
+    tree_files_contents: ClassVar[dict[str, bytes]]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -358,6 +361,17 @@ class DownloadPathViewTests(TestCase):
             [cls.path_in_artifact],
             files_size=cls.file_size,
             create_files=True,
+        )
+        cls.tree_paths = [
+            "README",
+            "doc/README",
+            "doc/README2",
+            "documentation",
+            "src/lib/main.c",
+            "src/lib/utils.c",
+        ]
+        cls.tree, cls.tree_files_contents = cls.playground.create_artifact(
+            cls.tree_paths, create_files=True
         )
 
     def get_file(
@@ -404,6 +418,30 @@ class DownloadPathViewTests(TestCase):
             **headers,
         )
 
+    def get_artifact(
+        self,
+        artifact_id: int,
+        archive: str | None = None,
+        subdirectory: str | None = None,
+        **get_kwargs,
+    ) -> HttpResponseBase:
+        """Request to download an artifact_id."""
+        reverse_kwargs: dict[str, Any] = {"artifact_id": artifact_id}
+        viewname = "artifacts:download"
+
+        if subdirectory is not None:
+            viewname = "artifacts:download-path"
+            reverse_kwargs["path"] = subdirectory
+
+        if archive is not None:
+            get_kwargs["archive"] = archive
+
+        return self.client.get(
+            reverse(viewname, kwargs=reverse_kwargs),
+            get_kwargs,
+            HTTP_TOKEN=self.token.key,
+        )
+
     def assertFileResponse(self, response, status_code, range_start, range_end):
         """Assert that response has the expected headers and content."""
         self.assertEqual(response.status_code, status_code)
@@ -424,11 +462,38 @@ class DownloadPathViewTests(TestCase):
 
         filename = Path(self.path_in_artifact).name
         self.assertEqual(
-            headers["Content-Disposition"], f'inline; filename="{filename}"'
+            headers["Content-Disposition"], f'attachment; filename="{filename}"'
         )
 
         self.assertEqual(
             b"".join(response.streaming_content), response_contents
+        )
+
+    def assertResponseDownloadsTree(self, response) -> None:
+        """Ensure response is a tar download of the self.tree artifact."""
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        response_content = io.BytesIO(b"".join(response.streaming_content))
+
+        tar = tarfile.open(fileobj=response_content, mode="r:gz")
+
+        # Check contents of the tar file
+        for path in self.tree_paths:
+            reader = tar.extractfile(path)
+            assert reader is not None
+            self.assertEqual(reader.read(), self.tree_files_contents[path])
+
+        # Check relevant headers
+        self.assertEqual(
+            response.headers["Content-Type"], "application/octet-stream"
+        )
+        self.assertEqual(
+            response.headers["Content-Disposition"],
+            f'attachment; filename="artifact-{self.tree.id}.tar.gz"',
+        )
+        self.assertEqual(
+            response.headers["Last-Modified"],
+            http_date(self.tree.created_at.timestamp()),
         )
 
     def test_normalise_path(self) -> None:
@@ -658,41 +723,14 @@ class DownloadPathViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_302_FOUND)
         self.assertEqual(response.url, destination_url)
 
-    def get_artifact(
-        self,
-        artifact_id: int,
-        archive: str | None = None,
-        subdirectory: str | None = None,
-        **get_kwargs,
-    ) -> HttpResponseBase:
-        """Request to download an artifact_id."""
-        reverse_kwargs: dict[str, Any] = {"artifact_id": artifact_id}
-        viewname = "artifacts:download"
-
-        if subdirectory is not None:
-            viewname = "artifacts:download-path"
-            reverse_kwargs["path"] = subdirectory
-
-        if archive is not None:
-            get_kwargs["archive"] = archive
-
-        return self.client.get(
-            reverse(viewname, kwargs=reverse_kwargs),
-            get_kwargs,
-            HTTP_TOKEN=self.token.key,
-        )
-
     def test_get_subdirectory_does_not_exist_404(self):
         """View return HTTP 404 Not Found: no files in the subdirectory."""
-        paths = ["README"]
-        artifact, _ = self.create_artifact(paths)
-
         subdirectory = "does-not-exist"
-        response = self.get_artifact(artifact.id, "tar.gz", subdirectory)
+        response = self.get_artifact(self.artifact.id, "tar.gz", subdirectory)
 
         self.assertContains(
             response,
-            f'Artifact {artifact.id} does not have any file or '
+            f'Artifact {self.artifact.id} does not have any file or '
             f'directory for "{subdirectory}"',
             status_code=status.HTTP_404_NOT_FOUND,
             html=True,
@@ -700,81 +738,60 @@ class DownloadPathViewTests(TestCase):
 
     def test_get_subdirectory_only_tar_gz(self):
         """View return tar.gz file with the files from a subdirectory."""
-        paths = [
-            "README",
-            "doc/README",
-            "doc/README2",
-            "documentation",
-            "src/lib/main.c",
-            "src/lib/utils.c",
-        ]
-        artifact, _ = self.create_artifact(paths, create_files=True)
-
         subdirectory = "src/lib"
-        response = self.get_artifact(artifact.id, "tar.gz", subdirectory)
+        response = self.get_artifact(self.tree.id, "tar.gz", subdirectory)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.headers["Content-Disposition"],
-            f'attachment; filename="artifact-{artifact.id}-src_lib.tar.gz"',
+            f'attachment; filename="artifact-{self.tree.id}-src_lib.tar.gz"',
         )
         response_content = io.BytesIO(b"".join(response.streaming_content))
 
         tar = tarfile.open(fileobj=response_content, mode="r:gz")
 
         expected_files = list(
-            filter(lambda x: x.startswith(subdirectory + "/"), paths)
+            filter(lambda x: x.startswith(subdirectory + "/"), self.tree_paths)
         )
         self.assertEqual(tar.getnames(), expected_files)
 
     def test_get_unsupported_archive_parameter(self):
         """View return HTTP 400 Bad Request: unsupported archive parameter."""
         archive_format = "tar.xz"
-        artifact, _ = self.create_artifact([])
-
-        response = self.get_artifact(artifact.id, archive_format)
+        response = self.get_artifact(self.artifact.id, archive_format)
         self.assertResponse400(
             response,
-            f'Invalid archive parameter: "{archive_format}". '
-            'Supported: "tar.gz"',
+            f"Invalid archive parameter: '{archive_format}'. "
+            "Supported: auto, tar.gz",
         )
 
     def test_path_without_archive(self):
         """Check downloading a path with a missing archive format."""
-        response = self.get_artifact(self.artifact.id, archive=None)
+        response = self.get_artifact(
+            self.tree.id, archive=None, subdirectory="src"
+        )
         self.assertResponse400(
             response, "archive argument needed when downloading directories"
         )
 
-    def test_get_success_tar_gz(self):
-        """View return a .tar.gz file."""
-        paths = ["README", "src/main.c"]
-        artifact, files_contents = self.create_artifact(
-            paths, create_files=True
-        )
-
-        response = self.get_artifact(artifact.id, "tar.gz")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        response_content = io.BytesIO(b"".join(response.streaming_content))
-
-        tar = tarfile.open(fileobj=response_content, mode="r:gz")
-
-        # Check contents of the tar file
-        for path in paths:
-            self.assertEqual(tar.extractfile(path).read(), files_contents[path])
-
-        # Check relevant headers
-        self.assertEqual(
-            response.headers["Content-Type"], "application/octet-stream"
+    def test_get_artifact_auto_file(self):
+        """Check downloading whole artifact with auto download format."""
+        response = self.get_artifact(self.artifact.id, archive=None)
+        self.assertFileResponse(
+            response, status.HTTP_200_OK, 0, self.file_size - 1
         )
         self.assertEqual(
-            response.headers["Content-Disposition"],
-            f'attachment; filename="artifact-{artifact.id}.tar.gz"',
+            response.headers["content-type"], "text/markdown; charset=utf-8"
         )
-        self.assertEqual(
-            response.headers["Last-Modified"],
-            http_date(artifact.created_at.timestamp()),
-        )
+
+    def test_get_artifact_auto_tree(self):
+        """Check downloading whole artifact with auto download format."""
+        response = self.get_artifact(self.tree.id, archive=None)
+        self.assertResponseDownloadsTree(response)
+
+    def test_get_artifact_tar_gz(self):
+        """Download a whole artifact as .tar.gz."""
+        response = self.get_artifact(self.tree.id, "tar.gz")
+        self.assertResponseDownloadsTree(response)
 
 
 class CreateArtifactViewTests(TestCase):

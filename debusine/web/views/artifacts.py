@@ -13,13 +13,19 @@ import io
 import mmap
 import os.path
 from collections.abc import Iterable
+from enum import StrEnum
 from functools import cached_property
 from pathlib import Path, PurePath
-from typing import Any
+from typing import Any, assert_never
 
 from django.db.models import QuerySet
 from django.db.models.functions import Lower
-from django.http import FileResponse, Http404, StreamingHttpResponse
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpRequest,
+    StreamingHttpResponse,
+)
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -52,6 +58,7 @@ from debusine.web.views.base import (
     DetailViewBase,
     ListViewBase,
 )
+from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.mixins import PaginationMixin
 from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
 
@@ -162,6 +169,13 @@ class ArtifactDetailView(
         return context
 
 
+class DownloadFormat(StrEnum):
+    """Available download formats."""
+
+    AUTO = "auto"
+    TAR_GZ = "tar.gz"
+
+
 class DownloadPathView(ValidatePermissionsMixin, View):
     """View to download an artifact (in .tar.gz or list its files)."""
 
@@ -198,45 +212,53 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             raise Http404(f"Artifact {artifact_id} does not exist")
 
     @cached_property
-    def subdirectory(self) -> str:
-        """Return the current subdirectory as requested by the user."""
-        path = self.kwargs.get("path")
-        if not path:
-            return "/"
-        return self.normalise_path(path)
+    def path(self) -> str:
+        """
+        Return the current subdirectory as requested by the user.
 
-    def get(self, request, **kwargs):
-        """Download files from the artifact in .tar.gz."""
-        archive = request.GET.get("archive", None)
-        path = self.kwargs.get("path")
+        This returns a path relative to the root of the artifact, with ""
+        standing for the whole artifact
+        """
+        if not (path := self.kwargs.get("path")):
+            return ""
+        return self.normalise_path(path)[1:]
 
-        if archive is not None and archive != "tar.gz":
-            context = {
-                "error": f'Invalid archive parameter: "{archive}". '
-                f'Supported: "tar.gz"'
-            }
-            return TemplateResponse(
-                request, "400.html", context, status=status.HTTP_400_BAD_REQUEST
+    @cached_property
+    def download_format(self) -> DownloadFormat:
+        """Return the download format."""
+        if (archive := self.request.GET.get("archive", None)) is None:
+            return DownloadFormat.AUTO
+        try:
+            return DownloadFormat(archive)
+        except ValueError:
+            values = ", ".join(e.value for e in DownloadFormat)
+            raise HttpError400(
+                f"Invalid archive parameter: {archive!r}. Supported: {values}"
             )
 
-        if path is None:
-            # List files or download .tar.gz of the whole artifact
-            return self._get_directory(archive)
+    @catch_http_errors
+    def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
+        """Download files from the artifact in .tar.gz."""
+        if not self.path:
+            # Download the whole artifact
+            return self._get_artifact()
 
         try:
             # Try to return a file
-            file_in_artifact = self.artifact.fileinartifact_set.get(path=path)
-            return self._get_file(request.headers, file_in_artifact)
+            file_in_artifact = self.artifact.fileinartifact_set.get(
+                path=self.path.rstrip("/")
+            )
+            return self._get_file(file_in_artifact)
         except FileInArtifact.DoesNotExist:
             # No file exist
             pass
 
         # Try to return a .tar.gz / list of files for the directory
         directory_exists = self.artifact.fileinartifact_set.filter(
-            path__startswith=self.subdirectory[1:]
+            path__startswith=self.path
         ).exists()
         if directory_exists:
-            return self._get_directory(archive)
+            return self._get_directory()
 
         # Neither a file nor directory existed, HTTP 404
         context = {
@@ -247,23 +269,30 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             request, "404.html", context, status=status.HTTP_404_NOT_FOUND
         )
 
-    def _get_directory(self, archive: str | None):
-        match archive:
-            case "tar.gz":
+    def _get_artifact(self) -> HttpResponseBase:
+        match self.download_format:
+            case DownloadFormat.AUTO:
+                if self.artifact.fileinartifact_set.count() == 1:
+                    file_in_artifact = self.artifact.fileinartifact_set.first()
+                    assert file_in_artifact is not None
+                    return self._get_file(file_in_artifact)
+                else:
+                    return self._get_directory_tar_gz()
+            case DownloadFormat.TAR_GZ:
+                return self._get_directory_tar_gz()
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    def _get_directory(self) -> HttpResponseBase:
+        match self.download_format:
+            case DownloadFormat.TAR_GZ:
                 return self._get_directory_tar_gz()
             case _:
-                context = {
-                    "error": "archive argument needed"
-                    " when downloading directories"
-                }
-                return TemplateResponse(
-                    self.request,
-                    "400.html",
-                    context,
-                    status=status.HTTP_400_BAD_REQUEST,
+                raise HttpError400(
+                    "archive argument needed when downloading directories"
                 )
 
-    def _get_directory_tar_gz(self):
+    def _get_directory_tar_gz(self) -> HttpResponseBase:
         # Currently due to https://code.djangoproject.com/ticket/33735
         # the .tar.gz file is kept in memory by Django (asgi) and the
         # first byte to be sent to the client happens when the .tar.gz has
@@ -274,15 +303,15 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         response = StreamingHttpResponse(
             TarArtifact(
                 self.artifact,
-                None if self.subdirectory == "/" else self.subdirectory[1:],
+                None if self.path == "" else self.path,
             ),
             status=status.HTTP_200_OK,
         )
         response["Content-Type"] = "application/octet-stream"
 
         directory_name = ""
-        if self.subdirectory != "/":
-            directory_name = self.subdirectory[1:].removesuffix("/")
+        if self.path != "":
+            directory_name = self.path.removesuffix("/")
             directory_name = directory_name.replace("/", "_")
             directory_name = f"-{directory_name}"
 
@@ -295,10 +324,10 @@ class DownloadPathView(ValidatePermissionsMixin, View):
 
         return response
 
-    def _get_file(self, headers, file_in_artifact: FileInArtifact):
+    def _get_file(self, file_in_artifact: FileInArtifact) -> HttpResponseBase:
         """Download path_file from artifact_id."""
         try:
-            content_range = parse_range_header(headers)
+            content_range = parse_range_header(self.request.headers)
         except ValueError as exc:
             # It returns ProblemResponse because ranges are not used
             # by end users directly
@@ -371,6 +400,8 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             response["Content-Length"] = end - start + 1
             if file_size > 0:
                 response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+            disposition = f'attachment; filename="{filename.name}"'
+            response["Content-Disposition"] = disposition
 
             self._set_content_type(filename, response)
 
@@ -386,6 +417,13 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         these files' Content-Type is application/octet-stream, but it is
         preferred to view them in the browser (so text/plain).
         """
+        # TODO: this is currently rather simple minded.
+        # If it will need more complexity in the future,
+        # debusine.artfacts.models.ArtifactData can be extended with a
+        # get_content_type method that computes the content type for a file in
+        # the artifact.
+        # Another thing we may want to consider is adding a content_type
+        # argument to File.
         if filename.suffix in (
             ".txt",
             ".log",
