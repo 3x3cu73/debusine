@@ -3,6 +3,7 @@
 %:
 	dh $@ --buildsystem=pybuild
 
+ifeq (,$(filter $(DEB_BUILD_OPTIONS),nodoc))
 execute_after_dh_auto_build:
 	bin/quick-setup.sh create_directories # so data/logs exist, needed during the documentation building step
 	# LANG settings to work around a bug in Python: https://github.com/python/cpython/issues/93251
@@ -16,6 +17,7 @@ execute_after_dh_auto_build:
 	LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx --no-color -bhtml docs/ build/html # HTML generator
 	sed -i -e "s|/usr/share/doc/python3-doc/html|https://docs.python.org/|" docs/conf.py
 	# LANG= LC_ALL= LANGUAGE= PYTHONPATH=. python3 -m sphinx --no-color -bman docs/ build/man # Manpage generator
+endif
 
 override_dh_auto_test:
 	# XXX: Disable tests as they require postgresql and redis to run
