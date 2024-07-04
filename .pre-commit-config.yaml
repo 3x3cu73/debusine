@@ -24,8 +24,6 @@ repos:
     rev: 24.4.2
     hooks:
       - id: black
-        # TODO: apply black changes here
-        exclude: ^docs/conf.py$
   - repo: https://github.com/djlint/djLint
     rev: v1.34.1
     hooks:
