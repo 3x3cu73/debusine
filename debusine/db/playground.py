@@ -47,6 +47,7 @@ from debusine.db.models import (
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     BackendType,
@@ -491,6 +492,12 @@ class Playground(ArtifactPlayground):
         user: User | None = None,
         variables: dict[str, Any] | None = None,
         workspace: Workspace | None = None,
+        vendor: str = "Debian",
+        mirror: str = "https://deb.debian.org",
+        pkglist: list[str] | None = None,
+        with_init: bool = True,
+        with_dev: bool = True,
+        create_files: bool = False,
     ) -> CollectionItem:
         """Create a debian build environment."""
         if workspace is None:
@@ -527,14 +534,21 @@ class Playground(ArtifactPlayground):
         if environment is None:
             # Lookup failed: create it
             data = {
+                "filename": "test",
+                "vendor": vendor,
+                "mirror": mirror,
+                "pkglist": pkglist or [],
                 "codename": codename,
                 "architecture": architecture,
                 "variant": variant,
+                "with_init": with_init,
+                "with_dev": with_dev,
             }
             environment, _ = self.create_artifact(
                 category=category,
-                data={**data, "with_dev": True},
+                data=data,
                 workspace=workspace,
+                create_files=create_files,
             )
         if variables is None:
             variables = {"backend": "unshare", "variant": variant}
@@ -591,6 +605,15 @@ class Playground(ArtifactPlayground):
                 workspace=workspace or self.get_default_workspace(),
             )
 
+    def compute_dynamic_data(self, work_request: WorkRequest) -> None:
+        """Compute dynamic data for the work request, and save it."""
+        task = work_request.get_task()
+        if data := task.compute_dynamic_data(TaskDatabase(work_request)):
+            work_request.dynamic_task_data = data.dict()
+        else:
+            work_request.dynamic_task_data = None
+        work_request.save()
+
     def simulate_package_build(
         self,
         source: Artifact,
@@ -620,6 +643,9 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
+
+        # Resolve dynamic data
+        self.compute_dynamic_data(work_request)
 
         # Assign a worker
         if worker is None:

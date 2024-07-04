@@ -1,6 +1,14 @@
 {% extends "web/_base_rightbar.html" %}
 {% block title %}Work request{% endblock %}
 {% block content-right %}
+    <h5>Input</h5>
+    {% if source_artifacts %}
+        <div id="input-artifacts">{% include "web/_artifact-list.html" with artifacts=source_artifacts only %}</div>
+    {% elif source_artifacts_not_implemented %}
+        Listing source artifacts not yet implemented for this task type
+    {% else %}
+        No input artifacts
+    {% endif %}
     <h5>Output</h5>
     {% if artifacts %}
         <div id="output-artifacts">{% include "web/_artifact-list.html" with artifacts=artifacts only %}</div>

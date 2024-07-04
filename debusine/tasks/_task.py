@@ -167,9 +167,10 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         # The task data types, computed by introspecting the type arguments
         # used to specialize this generic class.
-        [cls.task_data_type, cls.dynamic_task_data_type] = (
-            extract_generic_type_arguments(cls, BaseTask)
-        )
+        [
+            cls.task_data_type,
+            cls.dynamic_task_data_type,
+        ] = extract_generic_type_arguments(cls, BaseTask)
 
         if inspect.isabstract(cls):
             # Don't list abstract base classes as tasks.
@@ -227,6 +228,9 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
+        #
+        # This is distinct from get_source_artifacts_ids, which is used to
+        # extract IDs from dynamic_data for use by UI views
         self._source_artifacts_ids: list[int] = []
 
         self._debug_log_files_directory: None | (
@@ -532,6 +536,22 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         For each self._source_artifacts_ids: create a relation from
         WorkRequestDebugLogs to source_artifact_id.
         """
+
+    def get_source_artifacts_ids(self) -> list[int]:
+        """
+        Return the list of source artifact IDs used by this task.
+
+        This refers to the artifacts actually used by the task. If
+        dynamic_data is empty, this returns the empty list.
+
+        This is used by views to show what artifacts were used by a task.
+        `_source_artifacts_ids` cannot be used for this purpose because it is
+        only set during task execution.
+        """
+        raise NotImplementedError(
+            f"{self.__class__.__name__}.get_source_artifacts_ids"
+            " not yet implemented"
+        )
 
 
 class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):

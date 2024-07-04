@@ -1219,7 +1219,7 @@ report:
       version: 0.invalid.0
       architecture: amd64
       unsat-dependency: debhelper-compat:amd64 (= 14) | debhelper-compat:amd64 (= 14)
- 
+
 background-packages: 66137
 foreground-packages: 1
 total-packages: 66138
@@ -1312,7 +1312,7 @@ report:
          version: 0.invalid.0
          architecture: amd64
          depends: sysvinit-core:amd64
- 
+
 background-packages: 66080
 foreground-packages: 1
 total-packages: 66081
@@ -2116,3 +2116,26 @@ summary:
                 ),
             ],
         )
+
+    def test_get_source_artifacts_ids(self) -> None:
+        """Test get_source_artifacts_ids."""
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=1,
+            environment_id=2,
+            input_extra_binary_artifacts_ids=[],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1])
+
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=1,
+            environment_id=None,
+            input_extra_binary_artifacts_ids=[],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [1])
+
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=1,
+            environment_id=2,
+            input_extra_binary_artifacts_ids=[3, 4],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])

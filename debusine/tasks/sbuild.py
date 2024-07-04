@@ -99,6 +99,22 @@ class Sbuild(
             ),
         )
 
+    def get_source_artifacts_ids(self) -> list[int]:
+        """
+        Return the list of source artifact IDs used by this task.
+
+        This refers to the artifacts actually used by the task. If
+        dynamic_data is empty, this returns the empty list.
+        """
+        if not self.dynamic_data:
+            return []
+        result: list[int] = []
+        if val := self.dynamic_data.environment_id:
+            result.append(val)
+        result.append(self.dynamic_data.input_source_artifact_id)
+        result.extend(self.dynamic_data.input_extra_binary_artifacts_ids)
+        return result
+
     @property
     def chroot_name(self) -> str:
         """Build name of required chroot."""

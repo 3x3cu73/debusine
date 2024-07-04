@@ -621,14 +621,6 @@ class SystemBootstrapOptionsVariant(StrEnum):
     MINBASE = "minbase"
 
 
-# Currently needed by SimpleSystemImageBuild, workaround for
-# https://github.com/yaml/pyyaml/issues/722
-yaml.SafeDumper.add_representer(
-    SystemBootstrapOptionsVariant,
-    yaml.representer.SafeRepresenter.represent_str,
-)
-
-
 class SystemBootstrapOptions(BaseTaskDataModel):
     """Structure of SystemBootstrap options."""
 
@@ -902,3 +894,10 @@ class ImageCacheUsageLog(BaseTaskDataModel):
         if version != 1:
             raise ValueError(f"Unknown usage log version {version}")
         return version
+
+
+# Workarounds for https://github.com/yaml/pyyaml/issues/722
+yaml.SafeDumper.add_multi_representer(
+    StrEnum,
+    yaml.representer.SafeRepresenter.represent_str,
+)

@@ -29,7 +29,12 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
-from debusine.tasks.models import BackendType, SbuildBuildComponent, TaskTypes
+from debusine.tasks.models import (
+    BackendType,
+    SbuildBuildComponent,
+    SbuildDynamicData,
+    TaskTypes,
+)
 from debusine.test import TestCase
 from debusine.test.playground import Playground
 
@@ -108,6 +113,36 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             name="custom", file_store=custom_store
         )
         self.assertEqual(ws2.default_file_store, custom_store)
+
+    def test_compute_dynamic_data_noop(self) -> None:
+        """Test compute_dynamic_data with empty result."""
+        playground = Playground()
+        wr = playground.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        playground.compute_dynamic_data(wr)
+        self.assertIsNone(wr.dynamic_task_data)
+
+    def test_compute_dynamic_data_sbuild(self) -> None:
+        """Test compute_dynamic_data with nonempty result."""
+        playground = Playground()
+        source = playground.create_source_artifact()
+        environment_item = playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        environment = environment_item.artifact
+        wr = playground.create_sbuild_work_request(
+            source=source,
+            environment=environment,
+        )
+        playground.compute_dynamic_data(wr)
+        self.assertEqual(
+            wr.dynamic_task_data,
+            {
+                "environment_id": environment.pk,
+                "input_extra_binary_artifacts_ids": [],
+                "input_source_artifact_id": source.pk,
+            },
+        )
 
     def test_create_source_artifact(self) -> None:
         """Test creating a source artifact."""
@@ -254,10 +289,15 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             env.data,
             {
-                "codename": "bookworm",
                 "architecture": "amd64",
-                "variant": "apt",
+                "codename": "bookworm",
+                'filename': 'test',
+                'mirror': 'https://deb.debian.org',
+                'pkglist': [],
+                'variant': 'apt',
+                'vendor': 'Debian',
                 "with_dev": True,
+                'with_init': True,
             },
         )
 
@@ -295,10 +335,16 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             env.data,
             {
-                "codename": "bookworm",
                 "architecture": "amd64",
+                "codename": "bookworm",
+                'filename': 'test',
+                'mirror': 'https://deb.debian.org',
+                'pkglist': [],
                 "variant": "apt",
+                'variant': 'apt',
+                'vendor': 'Debian',
                 "with_dev": True,
+                'with_init': True,
             },
         )
 
@@ -343,10 +389,15 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             env.data,
             {
-                "codename": "bookworm",
                 "architecture": "amd64",
-                "variant": "apt",
+                "codename": "bookworm",
+                'filename': 'test',
+                'mirror': 'https://deb.debian.org',
+                'pkglist': [],
+                'variant': 'apt',
+                'vendor': 'Debian',
                 "with_dev": True,
+                'with_init': True,
             },
         )
 
@@ -435,7 +486,13 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 },
             },
         )
-        self.assertIsNone(wr.dynamic_task_data)
+        self.assertEqual(
+            wr.dynamic_task_data,
+            SbuildDynamicData(
+                environment_id=environment.pk,
+                input_source_artifact_id=source.pk,
+            ),
+        )
         self.assertIsNone(wr.parent)
 
         # Test environment
@@ -560,7 +617,13 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 },
             },
         )
-        self.assertIsNone(wr.dynamic_task_data)
+        self.assertEqual(
+            wr.dynamic_task_data,
+            SbuildDynamicData(
+                environment_id=environment.pk,
+                input_source_artifact_id=source.pk,
+            ),
+        )
         self.assertIsNone(wr.parent)
 
         # Test environment

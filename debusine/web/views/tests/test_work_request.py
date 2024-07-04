@@ -56,31 +56,35 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
     """Tests for WorkRequestDetailView class."""
 
     workspace: ClassVar[Workspace]
+    source: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
 
     @classmethod
     def setUpTestData(cls):
         """Set up common objects."""
         super().setUpTestData()
-        cls.workspace = Workspace.objects.first()
+        cls.workspace = cls.playground.get_default_workspace()
         started_at = timezone.now()
         duration = 73
-        task_data = {
-            "build_components": ["any", "all"],
-            "distribution": "stable",
-        }
         completed_at = started_at + timedelta(seconds=duration)
 
-        cls.work_request = cls.create_work_request(
-            mark_running=True,
-            workspace=cls.workspace,
-            started_at=timezone.now(),
-            completed_at=completed_at,
-            task_data=task_data,
-            assign_new_worker=True,
-            task_name="sbuild",
-            result=WorkRequest.Results.SUCCESS,
+        environment_item = cls.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        environment = environment_item.artifact
+
+        cls.source = cls.playground.create_source_artifact()
+        cls.work_request = cls.playground.create_sbuild_work_request(
+            source=cls.source,
+            architecture="all",
+            environment=environment,
         )
+        cls.playground.compute_dynamic_data(cls.work_request)
+        cls.work_request.mark_running()
+        cls.work_request.assign_worker(cls.playground.create_worker())
+        cls.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        cls.work_request.started_at = started_at
+        cls.work_request.completed_at = completed_at
+        cls.work_request.save()
 
     def test_get_work_request(self):
         """View detail return work request information."""
@@ -229,6 +233,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         """Show the retry link if a work request can be retried."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
+        self.work_request.dynamic_task_data = {}
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
@@ -250,9 +255,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.work_request.result = WorkRequest.Results.NONE
         self.work_request.save()
 
-        wr_new = self.create_work_request()
-        wr_new.supersedes = self.work_request
-        wr_new.save()
+        wr_new = self.work_request.retry()
 
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
@@ -290,6 +293,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 "binary_artifacts": [],
             }
         }
+        work_request.dynamic_task_data = None
         work_request.save()
         work_request.artifact_set.add(self.create_lintian_source_artifact())
 
