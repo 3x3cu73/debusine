@@ -105,6 +105,7 @@ Package: debusine-server
 Architecture: all
 Depends:
  adduser,
+ arch-test,
  daphne,
  python3-debusine-server (= ${source:Version}),
  ${misc:Depends},
@@ -138,12 +139,12 @@ Package: debusine-worker
 Architecture: all
 Depends:
  adduser,
+ arch-test,
  python3-debusine (= ${source:Version}),
  udev,
  ${misc:Depends},
  ${python3:Depends},
 Recommends:
- arch-test,
  autopkgtest,
  debootstrap,
  debos,
@@ -170,6 +171,7 @@ Description: Standalone daemon handling work requests for a debusine server
 Package: debusine-signing
 Architecture: all
 Depends:
+ arch-test,
  openssl,
  python3-debusine-signing (= ${source:Version}),
  ${misc:Depends},
