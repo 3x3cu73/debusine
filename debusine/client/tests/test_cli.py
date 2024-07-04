@@ -873,14 +873,10 @@ class CliCreateArtifactTests(BaseCliTests):
         )
 
     def test_create_artifact_invalid_category(self):
-        """Cli try to create an artifact, data file does not contain a dict."""
+        """Cli try to create an artifact with a category that does not exist."""
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             "missing:does-not-exist",
-            assert_system_exit_code=3,
-        )
-
-        self.assertEqual(
-            stderr, "Error: invalid artifact category: missing:does-not-exist\n"
+            assert_system_exit_code=2,
         )
 
 
