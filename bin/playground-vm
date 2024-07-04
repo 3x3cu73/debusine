@@ -39,7 +39,7 @@ from collections import defaultdict
 from configparser import ConfigParser
 from functools import cached_property
 from pathlib import Path
-from typing import Any, NamedTuple, Optional, Self
+from typing import Any, NamedTuple, Self
 
 import gitlab
 import gitlab.v4.objects
@@ -521,7 +521,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
 class Command(contextlib.ExitStack, abc.ABC):
     """Base class for actions run from command line."""
 
-    NAME: Optional[str] = None
+    NAME: str | None = None
 
     def __init__(self, args: argparse.Namespace):
         """Initialize this subcommand."""
