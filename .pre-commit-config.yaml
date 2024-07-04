@@ -20,14 +20,10 @@ repos:
         args:
           - --keep-percent-format
           - --py311-plus
-        # TODO: apply pyupgrade changes here
-        exclude: ^bin/playground-vm$
   - repo: https://github.com/psf/black-pre-commit-mirror
     rev: 24.4.2
     hooks:
       - id: black
-        # TODO: apply black changes here
-        exclude: ^docs/conf.py$
   - repo: https://github.com/djlint/djLint
     rev: v1.34.1
     hooks:
@@ -48,8 +44,6 @@ repos:
           - flake8-logging-format
           - flake8-rst-docstrings
           - flake8-unused-arguments
-        # for now
-        exclude: ^manage\.py$
   - repo: https://github.com/codespell-project/codespell
     rev: v2.3.0
     hooks:

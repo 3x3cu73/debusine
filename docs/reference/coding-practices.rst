@@ -90,6 +90,11 @@ To run linters over all files rather than just changed files, run
 the git hooks that ``pre-commit`` uses by default don't run on rebase (and
 the ones that do run on rebase don't operate on specific files anyway).
 
+``pre-commit run -a`` is also useful if you want to check unstaged files,
+since ``pre-commit`` normally only checks committed and staged files, and
+temporarily stashes unstaged changes.  Things will normally work better if
+you ``git add`` your changes first.
+
 To skip a particular pre-commit hook, you can set the ``SKIP`` environment
 variable to a comma-separated list of hook IDs: for example, ``SKIP=mypy``.
 

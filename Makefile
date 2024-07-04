@@ -11,7 +11,7 @@ endif
 
 # Quick sanity check to run before each commit
 check:
-	tox -e pyupgrade,black,djlint,flake8,codespell,mypy,shellcheck
+	pre-commit run -a
 
 # Reformat the code and show changes made by black
 format black:
