@@ -12,10 +12,12 @@
 """Django's command-line utility for administrative tasks."""
 import os
 import sys
+
 from django.core.exceptions import ImproperlyConfigured
 
 
 def main():
+    """Run a management command."""
     os.environ.setdefault(
         "DJANGO_SETTINGS_MODULE",
         (

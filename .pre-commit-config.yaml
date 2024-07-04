@@ -44,8 +44,6 @@ repos:
           - flake8-logging-format
           - flake8-rst-docstrings
           - flake8-unused-arguments
-        # for now
-        exclude: ^manage\.py$
   - repo: https://github.com/codespell-project/codespell
     rev: v2.3.0
     hooks:
