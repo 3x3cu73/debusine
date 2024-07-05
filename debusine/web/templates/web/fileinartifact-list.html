@@ -1,4 +1,5 @@
 {% extends "web/_base_rightbar.html" %}
+{% load ui_shortcuts %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
     <h1>{{ title }}</h1>
@@ -28,19 +29,28 @@
                     <th>Name</th>
                     <th>Size (bytes)</th>
                     <th>Hash ({{ hash_algorithm }})</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
                 {% for fileinartifact in file_list %}
                     <tr>
                         <td>
-                            <a href="{% url "artifacts:download-path" artifact_id=artifact.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
+                            <a href="{% url "artifacts:detail-file" artifact_id=artifact.id file_in_artifact_id=fileinartifact.file.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
                         </td>
                         <td>{{ fileinartifact.size }}</td>
                         <td>
                             <code>
                                 {{ fileinartifact.hash }}
                             </code>
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm" role="toolbar" aria-label="Shortcuts">
+                                {% ui_shortcuts fileinartifact.file as shortcuts %}
+                                {% for shortcut in shortcuts %}
+                                    {% render_ui_shortcut shortcut %}
+                                {% endfor %}
+                            </div>
                         </td>
                     </tr>
                 {% endfor %}

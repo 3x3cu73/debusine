@@ -24,7 +24,7 @@ from django.utils.safestring import SafeString
 from django.views.generic.base import ContextMixin
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 
 
 class UIShortcut(NamedTuple):
@@ -83,9 +83,56 @@ class UIShortcut(NamedTuple):
         """Create a shortcut to view an artifact."""
         return cls(
             label="View artifact",
-            icon="zoom-in",
+            icon="folder",
             url=reverse(
                 "artifacts:detail", kwargs={"artifact_id": artifact.pk}
+            ),
+        )
+
+    @classmethod
+    def create_file_view(cls, file_in_artifact: FileInArtifact) -> Self:
+        """Create a shortcut to view a file."""
+        return cls(
+            label=f"View {file_in_artifact.path}",
+            icon="file-earmark",
+            url=reverse(
+                "artifacts:detail-file",
+                kwargs={
+                    "artifact_id": file_in_artifact.artifact_id,
+                    "file_in_artifact_id": file_in_artifact.id,
+                    "path": file_in_artifact.path,
+                },
+            ),
+        )
+
+    @classmethod
+    def create_file_view_raw(cls, file_in_artifact: FileInArtifact) -> Self:
+        """Create a shortcut to stream a file inline."""
+        return cls(
+            label=f"View {file_in_artifact.path} raw",
+            icon="file-earmark-code",
+            url=reverse(
+                "artifacts:detail-file-raw",
+                kwargs={
+                    "artifact_id": file_in_artifact.artifact_id,
+                    "file_in_artifact_id": file_in_artifact.id,
+                    "path": file_in_artifact.path,
+                },
+            ),
+        )
+
+    @classmethod
+    def create_file_download(cls, file_in_artifact: FileInArtifact) -> Self:
+        """Create a shortcut to download a file."""
+        return cls(
+            label=f"Download {file_in_artifact.path}",
+            icon="file-earmark-arrow-down",
+            url=reverse(
+                "artifacts:download-path",
+                kwargs={
+                    "artifact_id": file_in_artifact.artifact_id,
+                    "path": file_in_artifact.path,
+                },
             ),
         )
 
@@ -105,7 +152,7 @@ class UIShortcut(NamedTuple):
         """Create a shortcut to download an artifact."""
         return cls(
             label="Download artifact",
-            icon="file-earmark-arrow-down",
+            icon="download",
             url=reverse(
                 "artifacts:download", kwargs={"artifact_id": artifact.pk}
             )

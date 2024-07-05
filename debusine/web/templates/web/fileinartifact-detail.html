@@ -1,0 +1,6 @@
+{% extends "web/_base_rightbar.html" %}
+{% block title %}{{ file_in_artifact.path }}{% endblock %}
+{% block content %}
+    <h1>{{ file_in_artifact.path }}</h1>
+    {% include file_template %}
+{% endblock %}

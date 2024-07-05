@@ -11,9 +11,13 @@
 
 import io
 import re
-from typing import TYPE_CHECKING, cast
+import unittest
+from typing import Any, TYPE_CHECKING, TypeVar, cast
 
-from django.test import TestCase
+from django.contrib.auth.models import AnonymousUser
+from django.http import HttpRequest
+from django.test import RequestFactory
+from django.views.generic.base import View
 
 import lxml.etree
 import lxml.objectify
@@ -23,14 +27,44 @@ from debusine.web.utils import ui_prototype
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
+ViewClass = TypeVar("ViewClass", bound=View)
 
-class ViewTestMixin:
+
+class ViewTestMixin(unittest.TestCase):
     """TestCase functions used to test Debusine views."""
 
     # LXML does not seem to know about HTML5 structural tags
     re_lxml_false_positive_tags = re.compile(
         r"Tag (?:nav|footer|header|article) invalid"
     )
+
+    def make_request(self, url: str) -> HttpRequest:
+        """Create a request that can be manipulated before invoking a view."""
+        factory = RequestFactory()
+        request = factory.get(url)
+        request.user = AnonymousUser()
+        return request
+
+    def instantiate_view_class(
+        self,
+        view_class: type[ViewClass],
+        request_or_url: HttpRequest | str,
+        **kwargs: Any,
+    ) -> ViewClass:
+        """
+        Instantiate a View subclass with the given request.
+
+        For convenience, if request is a string it will be passed to
+        make_request.
+        """
+        request: HttpRequest
+        if isinstance(request_or_url, str):
+            request = self.make_request(request_or_url)
+        else:
+            request = request_or_url
+        view = view_class()
+        view.setup(request, **kwargs)
+        return view
 
     def _filter_parser_error_log(
         self, error_log: lxml.etree._ListErrorLog
@@ -68,7 +102,7 @@ class ViewTestMixin:
         with io.BytesIO(response.content) as fd:
             root = lxml.etree.parse(fd, parser)
         errors = self._filter_parser_error_log(parser.error_log)
-        cast(TestCase, self).assertEqual(errors, [])
+        self.assertEqual(errors, [])
         return cast(lxml.objectify.ObjectifiedElement, root)
 
     def assertNodeTextEqual(
@@ -81,7 +115,7 @@ class ViewTestMixin:
         browser
         """
         sample = re.sub(r"\s+", " ", node.text or "").strip()
-        cast(TestCase, self).assertEqual(sample, text)
+        self.assertEqual(sample, text)
 
     def workspace_list_table_rows(
         self, tree: lxml.etree._Element
@@ -89,7 +123,7 @@ class ViewTestMixin:
         """Find the workspace list table in the page and return it."""
         table = tree.xpath("//table[@id='workspace-list-table']")
         if not table:
-            cast(TestCase, self).fail("page has no workspace list table")
+            self.fail("page has no workspace list table")
         return table[0].tbody.tr
 
     @ui_prototype
@@ -99,5 +133,5 @@ class ViewTestMixin:
         """Find the collection list table in the page and return it."""
         table = tree.xpath("//table[@id='collection-list-table']")
         if not table:
-            cast(TestCase, self).fail("page has no collection list table")
+            self.fail("page has no collection list table")
         return table[0].tbody.tr

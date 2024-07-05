@@ -65,7 +65,7 @@ class TestUIShortcuts(TestCase):
         """Test create_artifact_view."""
         action = UIShortcut.create_artifact_view_raw(self.source)
         self.assertEqual(action.label, "View artifact")
-        self.assertEqual(action.icon, "zoom-in")
+        self.assertEqual(action.icon, "folder")
         self.assertEqual(
             action.url,
             reverse("artifacts:detail", kwargs={"artifact_id": self.source.pk}),
@@ -99,7 +99,7 @@ class TestUIShortcuts(TestCase):
         """Test create_artifact_download."""
         action = UIShortcut.create_artifact_download(self.source)
         self.assertEqual(action.label, "Download artifact")
-        self.assertEqual(action.icon, "file-earmark-arrow-down")
+        self.assertEqual(action.icon, "download")
         self.assertEqual(
             action.url,
             reverse(

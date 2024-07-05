@@ -1,5 +1,5 @@
 {% extends "web/_base_rightbar.html" %}
-{% block title %}{{ path }}{% endblock %}
+{% block title %}{{ file_in_artifact.path }}{% endblock %}
 {% block content-right %}
     {{ block.super }}
     <!-- TODO: link to work request -->
@@ -20,14 +20,6 @@
     </ul>
 {% endblock %}
 {% block content %}
-    <h1 class="mb-4">{{ path }}</h1>
-    <ul class="list-unstyled font-monospace text-nowrap border shadow-sm p-1"
-        id="buildlog-lines">
-        {% for lineno, line in lines %}
-            <li>
-                <a class="text-decoration-none" id="L{{ lineno }}" href="#L{{ lineno }}">{{ lineno }}</a>
-                <span>{{ line }}</span>
-            </li>
-        {% endfor %}
-    </ul>
+    <h1 class="mb-4">{{ file_in_artifact.path }}</h1>
+    {% include file_template %}
 {% endblock %}
