@@ -28,7 +28,6 @@
                 <tr>
                     <th>Name</th>
                     <th>Size (bytes)</th>
-                    <th>Hash ({{ hash_algorithm }})</th>
                     <th></th>
                 </tr>
             </thead>
@@ -39,11 +38,6 @@
                             <a href="{% url "artifacts:detail-file" artifact_id=artifact.id file_in_artifact_id=fileinartifact.file.id path=fileinartifact.path %}">{{ fileinartifact.name }}</a>
                         </td>
                         <td>{{ fileinartifact.size }}</td>
-                        <td>
-                            <code>
-                                {{ fileinartifact.hash }}
-                            </code>
-                        </td>
                         <td>
                             <div class="btn-group btn-group-sm" role="toolbar" aria-label="Shortcuts">
                                 {% ui_shortcuts fileinartifact.file as shortcuts %}
