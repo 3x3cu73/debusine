@@ -104,7 +104,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     @staticmethod
     def artifact_categories() -> list[str]:
         """Return list of artifact categories."""
-        return list(LocalArtifact._local_artifacts_category_to_class.keys())
+        return sorted(LocalArtifact._local_artifacts_category_to_class.keys())
 
     @pydantic.validator("category", pre=True)
     def _validate_category(cls, category: str) -> str:
