@@ -9,9 +9,9 @@
 
 """debusine artifact views."""
 
+import os.path
 from enum import StrEnum
 from functools import cached_property
-from pathlib import PurePath
 from typing import Any, assert_never
 
 from django.db.models import QuerySet
@@ -35,7 +35,6 @@ import yaml
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
-    File,
     FileInArtifact,
 )
 from debusine.server.tar import TarArtifact
@@ -50,7 +49,6 @@ from debusine.web.utils import ui_prototype
 from debusine.web.views.base import (
     CreateViewBase,
     DetailViewBase,
-    ListViewBase,
 )
 from debusine.web.views.files import (
     FileDownloadMixin,
@@ -59,123 +57,84 @@ from debusine.web.views.files import (
     PathMixin,
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
-from debusine.web.views.mixins import PaginationMixin
 from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
 
 
 class ArtifactDetailView(
     UIShortcutsView,
     ValidatePermissionsMixin,
-    PaginationMixin,
-    ListViewBase[FileInArtifact],
+    DetailViewBase[Artifact],
 ):
-    """Display an artifact and its files."""
+    """Display an artifact and its file(s)."""
 
-    model = FileInArtifact
-    template_name = "web/fileinartifact-list.html"
-    ordering = "path"
-    paginate_by = 50
+    model = Artifact
+    pk_url_kwarg = "artifact_id"
+    template_name = "web/artifact-detail.html"
+    context_object_name = "artifact"
     permission_denied_message = (
         "Non-public artifact: you might need to login "
         "or make a request with a valid Token header"
     )
-
     permission_classes = [
         IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
     ]
-
-    @cached_property
-    def artifact(self) -> Artifact:
-        """Return the artifact for this view."""
-        artifact_id = self.kwargs["artifact_id"]
-        try:
-            return Artifact.objects.select_related(
-                "created_by_work_request"
-            ).get(pk=artifact_id)
-        except Artifact.DoesNotExist:
-            raise Http404(f"Artifact {artifact_id} does not exist")
-
-    def get_queryset(self) -> QuerySet[FileInArtifact]:
-        """Return the QuerySet for the current view."""
-        return (
-            self.model.objects.filter(artifact=self.artifact)
-            .select_related("file")
-            .order_by(Lower("path"))
-        )
-
-    @staticmethod
-    def _get_file_list_context(
-        fileinartifact: FileInArtifact,
-    ) -> dict[str, Any]:
-        """Get context data for a :class:`FileInArtifact`."""
-        return {
-            "file": fileinartifact,
-            "path": fileinartifact.path,
-            "name": PurePath(fileinartifact.path).name,
-            "size": fileinartifact.file.size,
-            "hash": fileinartifact.file.hash_digest.hex(),
-        }
 
     def get_main_ui_shortcuts(self) -> list[UIShortcut]:
         """Return a list of UI shortcuts for this view."""
         shortcuts = super().get_main_ui_shortcuts()
 
-        if self.artifact.category == ArtifactCategory.PACKAGE_BUILD_LOG:
-            build_log = self.artifact
-        else:
-            build_log = None
-
         # TODO: I am not sure yet how to architecture category-dependenty
         # behaviour, and I'll postpone doing it until we have more cases that
         # should make it more obvious which way to refactor the code to avoid
         # a scattering of UI-related category matches
-        if work_request := self.artifact.created_by_work_request:
+        if work_request := self.object.created_by_work_request:
             shortcuts.append(UIShortcut.create_work_request_view(work_request))
-            if build_log is None:
+            if self.object.category != ArtifactCategory.PACKAGE_BUILD_LOG:
                 try:
                     build_log = Artifact.objects.get(
                         created_by_work_request=work_request,
                         category=ArtifactCategory.PACKAGE_BUILD_LOG,
                     )
+                    shortcuts.append(
+                        UIShortcut.create_build_log_view(build_log)
+                    )
                 except Artifact.DoesNotExist:
                     pass
-
-        if build_log:
-            shortcuts.append(UIShortcut.create_build_log_view(build_log))
-
-        shortcuts.append(UIShortcut.create_artifact_download(self.artifact))
+        shortcuts.append(UIShortcut.create_artifact_download(self.object))
 
         return shortcuts
+
+    def get_files_queryset(self) -> QuerySet[FileInArtifact]:
+        """Return the QuerySet for the files in the artifact."""
+        return (
+            FileInArtifact.objects.filter(artifact=self.object)
+            .select_related("file")
+            .order_by(Lower("path"))
+        )
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view."""
         context = super().get_context_data(**kwargs)
         context["title"] = (
-            f"Artifact {self.artifact.id} ({self.artifact.get_label()})"
+            f"Artifact {self.object.id} ({self.object.get_label()})"
         )
 
-        file_list: list[dict[str, Any]] = []
-        for file_in_artifact in self.object_list:
-            file_list.append(self._get_file_list_context(file_in_artifact))
+        file_list: list[FileInArtifact] = []
+        for file_in_artifact in self.get_files_queryset():
+            file_list.append(file_in_artifact)
+            setattr(
+                file_in_artifact,
+                "basename",
+                os.path.basename(file_in_artifact.path),
+            )
             self.add_object_shortcuts(
                 file_in_artifact,
                 UIShortcut.create_file_view(file_in_artifact),
                 UIShortcut.create_file_view_raw(file_in_artifact),
                 UIShortcut.create_file_download(file_in_artifact),
             )
-            # TODO: UI shortcuts
         context["file_list"] = file_list
-        context["artifact"] = self.artifact
-        context["hash_algorithm"] = File.current_hash_algorithm
-        context["data_yaml"] = yaml.safe_dump(self.artifact.data)
-        context["download_artifact_tar_gz_url"] = (
-            reverse(
-                "artifacts:download",
-                kwargs={"artifact_id": self.artifact.id},
-            )
-            + "?archive=tar.gz"
-        )
-
+        context["data_yaml"] = yaml.safe_dump(self.object.data)
         return context
 
 
