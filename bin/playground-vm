@@ -276,6 +276,10 @@ class Playground(contextlib.ExitStack):
         """Get the IPv4 address to connect to the server."""
         return server.public_net.ipv4.ip
 
+    def get_address_ssh(self, server: hcloud.servers.client.BoundServer) -> str:
+        """Get the address to use to connect via ssh."""
+        return self.get_address_ipv6(server)
+
     @cached_property
     def address_ipv6(self) -> str:
         """Return the IPv6 address to connect to the server."""
@@ -285,6 +289,11 @@ class Playground(contextlib.ExitStack):
     def address_ipv4(self) -> str:
         """Return the IPv4 address to connect to the server."""
         return self.get_address_ipv4(self.server)
+
+    @cached_property
+    def address_ssh(self) -> str:
+        """Return the address to connect to the server via ssh."""
+        return self.get_address_ssh(self.server)
 
     def create_server_dns_record(
         self, server: hcloud.servers.client.BoundServer | None = None
@@ -494,7 +503,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
 
     def run_playbook(self) -> None:
         """Run the Ansible playbook for this environment."""
-        address = self.playground.address_ipv6
+        address = self.playground.address_ssh
         with self.path_inventory.open("w") as fd:
             print(
                 f"{self.playground.server_name}"
@@ -722,7 +731,7 @@ class Login(ServerCommand):
 
     def run(self):
         """Run `login` command."""
-        address = self.playground.address_ipv6
+        address = self.playground.address_ssh
         # TODO: run ssh-keygen to edit host keys to auth?
         os.execlp("ssh", "ssh", f"root@{address}")
 
