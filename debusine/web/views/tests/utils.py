@@ -105,6 +105,18 @@ class ViewTestMixin(unittest.TestCase):
         self.assertEqual(errors, [])
         return cast(lxml.objectify.ObjectifiedElement, root)
 
+    def assertTextContentEqual(
+        self, node: lxml.objectify.ObjectifiedElement, text: str
+    ) -> None:
+        """
+        Ensure that node.text matches the given text.
+
+        Multiple spaces in node.text are compacted like it would happen in a
+        browser
+        """
+        sample = "".join(block.strip() for block in node.itertext())
+        self.assertEqual(sample, text)
+
     def assertNodeTextEqual(
         self, node: lxml.objectify.ObjectifiedElement, text: str
     ) -> None:

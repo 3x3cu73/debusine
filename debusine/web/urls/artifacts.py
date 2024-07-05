@@ -41,10 +41,5 @@ urlpatterns = [
         views.ArtifactDetailView.as_view(),
         name="detail",
     ),
-    path(
-        "build-log/<int:artifact_id>/",
-        views.BuildLogView.as_view(),
-        name="build-log",
-    ),
     path("create/", views.CreateArtifactView.as_view(), name="create"),
 ]

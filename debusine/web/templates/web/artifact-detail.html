@@ -1,29 +1,22 @@
 {% extends "web/_base_rightbar.html" %}
+{% load artifacts %}
 {% load ui_shortcuts %}
-{% block title %}{{ title }}{% endblock %}
+{% block title %}Artifact {{ artifact_label }}{% endblock %}
+{% block content-right %}
+    {% include "web/_artifact-sidebar.html" with artifact=artifact only %}
+{% endblock %}
 {% block content %}
-    <h1>{{ title }}</h1>
-    <ul>
-        <li>Id: {{ artifact.id }}</li>
-        <li>Category: {{ artifact.category }}</li>
-        <li>Workspace: {{ artifact.workspace.name }}</li>
-        <li>Created: {{ artifact.created_at }}</li>
-        <li>Expire: {{ artifact.expire_at | default:"-" }}</li>
-        <li>
-            Created by work request:
-            {% if artifact.created_by_work_request %}
-                <a href="{% url "work_requests:detail" pk=artifact.created_by_work_request %}">{{ artifact.created_by_work_request }}</a>
-            {% else %}
-                -
-            {% endif %}
-        </li>
-        <li>Created by user: {{ artifact.created_by | default:"-" }}</li>
-        <li>
-            Data: <pre><code>{{ data_yaml }}</code></pre>
-        </li>
-    </ul>
-    {% if file_list %}
-        <table class="table table-sm">
+    <h1 class="mb-4" title="{{ artifact.category }}">
+        <span class="bi bi-{{ artifact|artifact_icon_name }}"></span>
+        Artifact {{ artifact_label }}
+    </h1>
+    <h2>Metadata</h2>
+    <pre><code>{{ data_yaml }}</code></pre>
+    <h2>Files</h2>
+    {% if file_template %}
+        {% include file_template %}
+    {% elif file_list %}
+        <table id="file-list" class="table table-sm">
             <thead>
                 <tr>
                     <th>Name</th>
@@ -37,7 +30,7 @@
                         <td>
                             <a href="{% url "artifacts:detail-file" artifact_id=artifact.id file_in_artifact_id=fileinartifact.id path=fileinartifact.path %}">{{ fileinartifact.basename }}</a>
                         </td>
-                        <td>{{ fileinartifact.file.size }}</td>
+                        <td title="{{ fileinartifact.file.size }}">{{ fileinartifact.file.size|filesizeformat }}</td>
                         <td>
                             <div class="btn-group btn-group-sm" role="toolbar" aria-label="Shortcuts">
                                 {% ui_shortcuts fileinartifact as shortcuts %}
@@ -51,8 +44,7 @@
             </tbody>
         </table>
     {% else %}
-        <p>The artifact does not have any files.</p>
+        <p id="no-files">The artifact does not have any files.</p>
     {% endif %}
-    {% include "web/_pagination.html" %}
     <br>
 {% endblock %}

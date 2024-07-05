@@ -25,6 +25,10 @@ from django.views.generic.base import ContextMixin
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.db.models.artifacts import (
+    ARTIFACT_CATEGORY_ICON_NAMES,
+    ARTIFACT_CATEGORY_SHORT_NAMES,
+)
 
 
 class UIShortcut(NamedTuple):
@@ -72,18 +76,11 @@ class UIShortcut(NamedTuple):
     @classmethod
     def create_artifact_view(cls, artifact: Artifact) -> Self:
         """Create a shortcut to view an artifact."""
-        match artifact.category:
-            case ArtifactCategory.PACKAGE_BUILD_LOG:
-                return cls.create_build_log_view(artifact)
-            case _:
-                return cls.create_artifact_view_raw(artifact)
-
-    @classmethod
-    def create_artifact_view_raw(cls, artifact: Artifact) -> Self:
-        """Create a shortcut to view an artifact."""
+        category = ArtifactCategory(artifact.category)
+        short_name = ARTIFACT_CATEGORY_SHORT_NAMES.get(category, "artifact")
         return cls(
-            label="View artifact",
-            icon="folder",
+            label=f"View {short_name} artifact",
+            icon=ARTIFACT_CATEGORY_ICON_NAMES.get(category, "folder"),
             url=reverse(
                 "artifacts:detail", kwargs={"artifact_id": artifact.pk}
             ),
@@ -133,17 +130,6 @@ class UIShortcut(NamedTuple):
                     "artifact_id": file_in_artifact.artifact_id,
                     "path": file_in_artifact.path,
                 },
-            ),
-        )
-
-    @classmethod
-    def create_build_log_view(cls, artifact: Artifact) -> Self:
-        """Create a shortcut to view a build log."""
-        return cls(
-            label="View build log",
-            icon="journal-text",
-            url=reverse(
-                "artifacts:build-log", kwargs={"artifact_id": artifact.pk}
             ),
         )
 

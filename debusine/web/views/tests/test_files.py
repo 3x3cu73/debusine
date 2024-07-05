@@ -374,12 +374,12 @@ class FileViewTests(ViewTestMixin, TestCase):
         cls.large.file.save()
 
     def get_view(
-        self, file_in_artifact: FileInArtifact
+        self, file_in_artifact: FileInArtifact | None
     ) -> type[TestableFileView]:
         """Get a FileView for file_in_artifact."""
 
         class _ConcreteFileView(TestableFileView):
-            def get_file_in_artifact(self) -> FileInArtifact:
+            def get_file_in_artifact(self) -> FileInArtifact | None:
                 return file_in_artifact
 
         return _ConcreteFileView
@@ -399,8 +399,8 @@ class FileViewTests(ViewTestMixin, TestCase):
         ):
             view.file_in_artifact
 
-    def test_getters(self) -> None:
-        """Test view getters."""
+    def test_getters_fileinartifact(self) -> None:
+        """Test view getters with a FileInArtifact."""
         request = self.make_request("/")
         view = self.instantiate_view_class(self.get_view(self.text), request)
         self.assertEqual(view.get_file_in_artifact(), self.text)
@@ -409,6 +409,15 @@ class FileViewTests(ViewTestMixin, TestCase):
         file_ui = FileUI.from_file_in_artifact(self.text)
         self.assertEqual(view.get_file_ui(), file_ui)
         self.assertEqual(view.file_ui, file_ui)
+
+    def test_getters_none(self) -> None:
+        """Test view getters with no FileInArtifact."""
+        request = self.make_request("/")
+        view = self.instantiate_view_class(self.get_view(None), request)
+        self.assertIsNone(view.get_file_in_artifact())
+        self.assertIsNone(view.file_in_artifact)
+        self.assertIsNone(view.get_file_ui())
+        self.assertIsNone(view.file_ui)
 
     def test_context_data_text(self) -> None:
         """Test context for text files."""
@@ -472,5 +481,16 @@ class FileViewTests(ViewTestMixin, TestCase):
                 "file_ui": FileUI.from_file_in_artifact(file),
                 "file_template": "web/_file_too_big.html",
                 "file_max_size": MAX_FILE_SIZE,
+            },
+        )
+
+    def test_context_data_none(self) -> None:
+        """Test context with no file."""
+        request = self.make_request("/")
+        view = self.instantiate_view_class(self.get_view(None), request)
+        self.assertEqual(
+            view.get_context_data(),
+            {
+                "view": view,
             },
         )

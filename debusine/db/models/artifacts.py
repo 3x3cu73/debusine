@@ -26,7 +26,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import ArtifactData
+from debusine.artifacts.models import ArtifactCategory, ArtifactData
 from debusine.db.models.files import File
 from debusine.db.models.workspaces import Workspace
 
@@ -36,6 +36,40 @@ if TYPE_CHECKING:
     from debusine.db.models.work_requests import WorkRequest
 else:
     TypedModelMeta = object
+
+ARTIFACT_CATEGORY_ICON_NAMES = {
+    ArtifactCategory.AUTOPKGTEST: "folder",
+    ArtifactCategory.BINARY_PACKAGE: "folder",
+    ArtifactCategory.BINARY_PACKAGES: "folder",
+    ArtifactCategory.BLHC: "folder",
+    ArtifactCategory.LINTIAN: "folder",
+    ArtifactCategory.PACKAGE_BUILD_LOG: "journal-text",
+    ArtifactCategory.SIGNING_INPUT: "folder",
+    ArtifactCategory.SIGNING_KEY: "folder",
+    ArtifactCategory.SIGNING_OUTPUT: "folder",
+    ArtifactCategory.SOURCE_PACKAGE: "folder",
+    ArtifactCategory.SYSTEM_IMAGE: "folder",
+    ArtifactCategory.SYSTEM_TARBALL: "folder",
+    ArtifactCategory.UPLOAD: "folder",
+    ArtifactCategory.WORK_REQUEST_DEBUG_LOGS: "folder",
+}
+
+ARTIFACT_CATEGORY_SHORT_NAMES = {
+    ArtifactCategory.AUTOPKGTEST: "autopkgtest",
+    ArtifactCategory.BINARY_PACKAGE: "binary package",
+    ArtifactCategory.BINARY_PACKAGES: "binary packages",
+    ArtifactCategory.BLHC: "blhc report",
+    ArtifactCategory.LINTIAN: "lintian report",
+    ArtifactCategory.PACKAGE_BUILD_LOG: "build log",
+    ArtifactCategory.SIGNING_INPUT: "signing input",
+    ArtifactCategory.SIGNING_KEY: "signing key",
+    ArtifactCategory.SIGNING_OUTPUT: "signing output",
+    ArtifactCategory.SOURCE_PACKAGE: "source package",
+    ArtifactCategory.SYSTEM_IMAGE: "system image",
+    ArtifactCategory.SYSTEM_TARBALL: "system tar",
+    ArtifactCategory.UPLOAD: "package upload",
+    ArtifactCategory.WORK_REQUEST_DEBUG_LOGS: "debug log",
+}
 
 
 class ArtifactManager(models.Manager["Artifact"]):

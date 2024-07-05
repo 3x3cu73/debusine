@@ -105,7 +105,7 @@ class FileUI(NamedTuple):
 class FileView(ContextMixin):
     """View mixin to handle displaying file contents."""
 
-    def get_file_in_artifact(self) -> FileInArtifact:
+    def get_file_in_artifact(self) -> FileInArtifact | None:
         """
         Return the FileInArtifact object to display.
 
@@ -121,21 +121,25 @@ class FileView(ContextMixin):
         )
 
     @cached_property
-    def file_in_artifact(self) -> FileInArtifact:
+    def file_in_artifact(self) -> FileInArtifact | None:
         """Cached version of get_file_in_artifact."""
         return self.get_file_in_artifact()
 
-    def get_file_ui(self) -> FileUI:
+    def get_file_ui(self) -> FileUI | None:
         """Return the FileUI object to drive the display."""
-        return FileUI.from_file_in_artifact(self.file_in_artifact)
+        if self.file_in_artifact:
+            return FileUI.from_file_in_artifact(self.file_in_artifact)
+        else:
+            return None
 
     @cached_property
-    def file_ui(self) -> FileUI:
+    def file_ui(self) -> FileUI | None:
         """Cached version of get_file_ui."""
         return self.get_file_ui()
 
     @contextlib.contextmanager
     def _open_file(self) -> Iterator[IO[bytes]]:
+        assert self.file_in_artifact is not None
         workspace = self.file_in_artifact.artifact.workspace
         file_backend = workspace.default_file_store.get_backend_object()
         with file_backend.get_stream(self.file_in_artifact.file) as stream:
@@ -164,6 +168,9 @@ class FileView(ContextMixin):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add context information to render a file."""
         context = super().get_context_data(**kwargs)
+        if self.file_in_artifact is None:
+            return context
+        assert self.file_ui is not None
         context["file_in_artifact"] = self.file_in_artifact
         context["file_ui"] = self.file_ui
         context["file_template"] = f"web/_file_{self.file_ui.view_type}.html"

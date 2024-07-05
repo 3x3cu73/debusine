@@ -45,7 +45,6 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
 )
 from debusine.web.forms import ArtifactForm
-from debusine.web.utils import ui_prototype
 from debusine.web.views.base import (
     CreateViewBase,
     DetailViewBase,
@@ -62,6 +61,7 @@ from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
 
 class ArtifactDetailView(
     UIShortcutsView,
+    FileView,
     ValidatePermissionsMixin,
     DetailViewBase[Artifact],
 ):
@@ -79,6 +79,10 @@ class ArtifactDetailView(
         IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
     ]
 
+    def get_queryset(self) -> QuerySet[Artifact]:
+        """Add the select_related we need to the queryset."""
+        return super().get_queryset().select_related("workspace")
+
     def get_main_ui_shortcuts(self) -> list[UIShortcut]:
         """Return a list of UI shortcuts for this view."""
         shortcuts = super().get_main_ui_shortcuts()
@@ -95,45 +99,55 @@ class ArtifactDetailView(
                         created_by_work_request=work_request,
                         category=ArtifactCategory.PACKAGE_BUILD_LOG,
                     )
-                    shortcuts.append(
-                        UIShortcut.create_build_log_view(build_log)
-                    )
+                    shortcuts.append(UIShortcut.create_artifact_view(build_log))
                 except Artifact.DoesNotExist:
                     pass
         shortcuts.append(UIShortcut.create_artifact_download(self.object))
 
         return shortcuts
 
-    def get_files_queryset(self) -> QuerySet[FileInArtifact]:
-        """Return the QuerySet for the files in the artifact."""
-        return (
+    @cached_property
+    def file_list(self) -> list[FileInArtifact]:
+        """Return the files in the artifact."""
+        file_list: list[FileInArtifact] = []
+        queryset = (
             FileInArtifact.objects.filter(artifact=self.object)
             .select_related("file")
             .order_by(Lower("path"))
         )
-
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Return context for this view."""
-        context = super().get_context_data(**kwargs)
-        context["title"] = (
-            f"Artifact {self.object.id} ({self.object.get_label()})"
-        )
-
-        file_list: list[FileInArtifact] = []
-        for file_in_artifact in self.get_files_queryset():
+        for file_in_artifact in queryset:
             file_list.append(file_in_artifact)
             setattr(
                 file_in_artifact,
                 "basename",
                 os.path.basename(file_in_artifact.path),
             )
+        return file_list
+
+    def get_file_in_artifact(self) -> FileInArtifact | None:
+        """
+        Return the FileInArtifact object to display.
+
+        It returns None of this artifact has more than one file.
+        """
+        if len(self.file_list) == 1:
+            return self.file_list[0]
+        else:
+            return None
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Return context for this view."""
+        context = super().get_context_data(**kwargs)
+        for file_in_artifact in self.file_list:
             self.add_object_shortcuts(
                 file_in_artifact,
                 UIShortcut.create_file_view(file_in_artifact),
                 UIShortcut.create_file_view_raw(file_in_artifact),
                 UIShortcut.create_file_download(file_in_artifact),
             )
-        context["file_list"] = file_list
+
+        context["artifact_label"] = self.object.get_label()
+        context["file_list"] = self.file_list
         context["data_yaml"] = yaml.safe_dump(self.object.data)
         return context
 
@@ -372,45 +386,3 @@ class CreateArtifactView(
             "artifacts:detail",
             kwargs={"artifact_id": self.object.id},
         )
-
-
-@ui_prototype
-class BuildLogView(
-    ValidatePermissionsMixin,
-    FileView,
-    UIShortcutsView,
-    DetailViewBase[Artifact],
-):
-    """Nice display of a build log."""
-
-    model = Artifact
-    pk_url_kwarg = "artifact_id"
-    context_object_name = "buildlog"
-    template_name = "web/build-log-detail.html"
-    permission_denied_message = (
-        "Non-public artifact: you might need to login "
-        "or make a request with a valid Token header"
-    )
-
-    permission_classes = [
-        IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
-    ]
-
-    def get_main_ui_shortcuts(self) -> list[UIShortcut]:
-        """Return a list of UI shortcuts for this view."""
-        shortcuts = super().get_main_ui_shortcuts()
-        if work_request := self.object.created_by_work_request:
-            shortcuts.append(UIShortcut.create_work_request_view(work_request))
-        shortcuts.append(UIShortcut.create_file_view_raw(self.file_in_artifact))
-        shortcuts.append(UIShortcut.create_file_download(self.file_in_artifact))
-        shortcuts.append(UIShortcut.create_artifact_view_raw(self.object))
-        return shortcuts
-
-    def get_file_in_artifact(self) -> FileInArtifact:
-        """Get the file_in_artifact to display."""
-        file_in_artifact = FileInArtifact.objects.filter(
-            artifact=self.object
-        ).first()
-        if file_in_artifact is None:
-            raise Http404(f"Artifact {self.object.id} does not contain files")
-        return file_in_artifact
