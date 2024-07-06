@@ -94,6 +94,7 @@ repos:
           - pydantic[email]
           - types-lxml
           - types-psutil
+          - types-pygments
           - types-python-dateutil
           - types-PyYAML
           - types-requests

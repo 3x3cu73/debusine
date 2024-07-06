@@ -36,6 +36,7 @@ Build-Depends:
  python3-psutil <!nocheck>,
  python3-psycopg2 <!nodoc>,
  python3-pydantic <!nodoc>,
+ python3-pygments <!nodoc>,
  python3-requests <!nocheck>,
  python3-requests-oauthlib <!nocheck>,
  python3-requests-toolbelt <!nodoc>,
