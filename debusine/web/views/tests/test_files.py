@@ -347,10 +347,11 @@ class FileViewTests(ViewTestMixin, TestCase):
     """Test FileView."""
 
     contents: ClassVar[dict[str, bytes]]
-    empty: ClassVar[FileInArtifact]
-    text: ClassVar[FileInArtifact]
     binary: ClassVar[FileInArtifact]
+    dsc: ClassVar[FileInArtifact]
+    empty: ClassVar[FileInArtifact]
     large: ClassVar[FileInArtifact]
+    text: ClassVar[FileInArtifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -358,6 +359,7 @@ class FileViewTests(ViewTestMixin, TestCase):
         super().setUpTestData()
         cls.contents = {
             "file.md": b"# Title\nText",
+            "file.dsc": b"Source: hello",
             "empty.bin": b"",
             "file.bin": bytes(range(256)),
             "largefile.bin": b"large",
@@ -367,6 +369,7 @@ class FileViewTests(ViewTestMixin, TestCase):
             create_files=True,
         )
         cls.empty = artifact.fileinartifact_set.get(path="empty.bin")
+        cls.dsc = artifact.fileinartifact_set.get(path="file.dsc")
         cls.text = artifact.fileinartifact_set.get(path="file.md")
         cls.binary = artifact.fileinartifact_set.get(path="file.bin")
         cls.large = artifact.fileinartifact_set.get(path="largefile.bin")
@@ -424,17 +427,42 @@ class FileViewTests(ViewTestMixin, TestCase):
         file = self.text
         request = self.make_request("/")
         view = self.instantiate_view_class(self.get_view(file), request)
+        context = view.get_context_data()
+
+        file_linenumbers = context.pop("file_linenumbers")
+        self.assertIn("L1", file_linenumbers)
+        file_content = context.pop("file_content")
+        self.assertIn("# Title", file_content)
+
         self.assertEqual(
-            view.get_context_data(),
+            context,
             {
                 "view": view,
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
                 "file_template": "web/_file_text.html",
-                "file_lines": [
-                    (1, "# Title"),
-                    (2, "Text"),
-                ],
+            },
+        )
+
+    def test_context_data_dsc(self) -> None:
+        """Test context for text files."""
+        file = self.dsc
+        request = self.make_request("/")
+        view = self.instantiate_view_class(self.get_view(file), request)
+        context = view.get_context_data()
+
+        file_linenumbers = context.pop("file_linenumbers")
+        self.assertIn("L1", file_linenumbers)
+        file_content = context.pop("file_content")
+        self.assertIn('<span class="k">Source</span>', file_content)
+
+        self.assertEqual(
+            context,
+            {
+                "view": view,
+                "file_in_artifact": file,
+                "file_ui": FileUI.from_file_in_artifact(file),
+                "file_template": "web/_file_text.html",
             },
         )
 
