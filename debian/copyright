@@ -14,6 +14,10 @@ Files: debusine/web/static/web/vendor/bootstrap/*
 Copyright: 2011-2023 The Bootstrap Authors (https://github.com/twbs/bootstrap/graphs/contributors)
 License: Expat
 
+Files: debusine/web/static/web/css/debusine-code-highlight.css
+Copyright: 2006-2023 Pygments team
+License: BSD-2-clause
+
 Files: debusine/tasks/data/overlays/incus-agent/*
        debusine/tasks/executors/data/lxc.generator
 Copyright: 2020-2024, The Distrobuilder Authors (https://github.com/lxc/distrobuilder/graphs/contributors)
