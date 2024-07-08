@@ -107,6 +107,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         return sorted(LocalArtifact._local_artifacts_category_to_class.keys())
 
     @pydantic.validator("category", pre=True)
+    @classmethod
     def _validate_category(cls, category: str) -> str:
         """Validate that the category is known."""
         if category not in cls._local_artifacts_category_to_class:
@@ -229,7 +230,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     @classmethod
     def _validate_files_length(
         cls, files: dict[str, Path], number_of_files: int
-    ) -> dict[str, Path]:  # noqa: U100
+    ) -> dict[str, Path]:
         """Raise ValueError if number of files is not number_of_files."""
         if (actual_number_files := len(files)) != number_of_files:
             raise ValueError(
@@ -241,7 +242,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     @classmethod
     def _validate_files_end_in(
         cls, files: dict[str, Path], suffixes: Sequence[str]
-    ) -> dict[str, Path]:  # noqa: U100
+    ) -> dict[str, Path]:
         """Raise ValueError if any file does not end in one of suffixes."""
         for file_name in files.keys():
             if not file_name.endswith(tuple(suffixes)):
@@ -254,7 +255,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     @classmethod
     def _validate_exactly_one_file_ends_in(
         cls, files: dict[str, Path], suffix: str
-    ) -> dict[str, Path]:  # noqa: U100
+    ) -> dict[str, Path]:
         """Raise ValueError if files doesn't have exactly 1 file with suffix."""
         changes_files = sum(1 for file in files if file.endswith(suffix))
         if changes_files != 1:
@@ -327,16 +328,16 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
         return artifact
 
     @pydantic.validator("files")
+    @classmethod
     def validate_files_length_is_one(
-        cls, files: dict[str, Path]  # noqa: U100
+        cls, files: dict[str, Path]
     ) -> dict[str, Path]:
         """Validate that artifact has only one file."""
         return super()._validate_files_length(files, 1)
 
     @pydantic.validator("files")
-    def file_must_end_in_build(
-        cls, files: dict[str, Path]  # noqa: U100
-    ) -> dict[str, Path]:
+    @classmethod
+    def file_must_end_in_build(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Raise ValueError if the file does not end in .build."""
         return super()._validate_files_end_in(files, [".build"])
 
@@ -406,14 +407,14 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         return artifact
 
     @pydantic.validator("files")
+    @classmethod
     def files_contain_changes(cls, files: dict[str, Path]):
         """Raise ValueError when files does not have exactly 1 .changes file."""
         return cls._validate_exactly_one_file_ends_in(files, ".changes")
 
     @pydantic.validator("files")
-    def files_contains_files_in_changes(
-        cls, files: dict[str, Path]  # noqa: U100
-    ):
+    @classmethod
+    def files_contains_files_in_changes(cls, files: dict[str, Path]):
         """
         Validate that set(files) == set(files_in_changes_file).
 
@@ -455,12 +456,14 @@ class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
         return artifact
 
     @pydantic.validator("files")
+    @classmethod
     def files_contain_one_dsc(cls, files: dict[str, Path]):
         """Raise ValueError when files does not have exactly 1 .dsc file."""
         return cls._validate_exactly_one_file_ends_in(files, ".dsc")
 
     @pydantic.validator("files")
-    def files_contains_files_in_dsc(cls, files: dict[str, Path]):  # noqa: U100
+    @classmethod
+    def files_contains_files_in_dsc(cls, files: dict[str, Path]):
         """
         Validate that set(files) == set(files_in_dsc_file).
 
@@ -506,16 +509,16 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
         return artifact
 
     @pydantic.validator("files")
+    @classmethod
     def files_must_end_in_deb_or_udeb(
-        cls, files: dict[str, Path]  # noqa: U100
+        cls, files: dict[str, Path]
     ) -> dict[str, Path]:
         """Raise ValueError if a file does not end in .deb or .udeb."""
         return super()._validate_files_end_in(files, [".deb", ".udeb"])
 
     @pydantic.validator("files")
-    def files_exactly_one(
-        cls, files: dict[str, Path]  # noqa: U100
-    ) -> dict[str, Path]:
+    @classmethod
+    def files_exactly_one(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Raise ValueError if len(files) != 1."""
         if len(files) != 1:
             raise ValueError("Must have exactly one file")
@@ -558,16 +561,16 @@ class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
         return artifact
 
     @pydantic.validator("files")
+    @classmethod
     def files_must_end_in_deb_or_udeb(
-        cls, files: dict[str, Path]  # noqa: U100
+        cls, files: dict[str, Path]
     ) -> dict[str, Path]:
         """Raise ValueError if a file does not end in .deb or .udeb."""
         return super()._validate_files_end_in(files, [".deb", ".udeb"])
 
     @pydantic.validator("files")
-    def files_more_than_zero(
-        cls, files: dict[str, Path]  # noqa: U100
-    ) -> dict[str, Path]:
+    @classmethod
+    def files_more_than_zero(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Raise ValueError if len(files) == 0."""
         if len(files) == 0:
             raise ValueError("Must have at least one file")
@@ -598,8 +601,9 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
         return artifact
 
     @pydantic.validator("files")
+    @classmethod
     def _validate_required_files(
-        cls, files: dict[str, Path]  # noqa: U100
+        cls, files: dict[str, Path]
     ) -> dict[str, Path]:
         """Artifact contain "analysis.json, "lintian.txt"."""
         # The .create() method already enforces having the correct files
@@ -625,8 +629,9 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
                 raise ValueError(f"{file_name} is not valid JSON: {exc}")
 
     @pydantic.validator("files")
+    @classmethod
     def _validate_file_analysis_is_json(
-        cls, files: dict[str, Path]  # noqa: U100
+        cls, files: dict[str, Path]
     ) -> dict[str, Path]:
         """Validate that "analysis.json" is valid JSON."""
         cls._file_is_json_or_raise_value_error("analysis.json", files)
@@ -684,8 +689,9 @@ class DebianSystemTarballArtifact(
         return artifact
 
     @pydantic.validator("files")
+    @classmethod
     def _validate_file_name_ends_in_tar_xz(
-        cls, files: dict[str, Path]  # noqa: U100
+        cls, files: dict[str, Path]
     ) -> dict[str, Path]:
         """Check if the artifact contains only one file and it is a .tar.xz."""
         if not len(files) == 1:
@@ -740,9 +746,8 @@ class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
         return artifact
 
     @pydantic.validator("files")
-    def _validate_files(
-        cls, files: dict[str, Path]  # noqa: U100
-    ) -> dict[str, Path]:
+    @classmethod
+    def _validate_files(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Check if the artifact contains only one file and it's ending."""
         if not len(files) == 1:
             raise ValueError(
@@ -806,7 +811,8 @@ class SigningInputArtifact(LocalArtifact[data_models.DebusineSigningInput]):
         return artifact
 
     @pydantic.validator("files")
-    def validate_at_least_one_file(cls, files: dict[str, Path]):  # noqa: U100
+    @classmethod
+    def validate_at_least_one_file(cls, files: dict[str, Path]):
         """Validate that artifact has at least one file."""
         if not files:
             raise ValueError("Expected at least one file")

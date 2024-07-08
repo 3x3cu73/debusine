@@ -713,7 +713,7 @@ class DownloadPathViewTests(PermissionTests):
         self.assertEqual(headers["Content-Length"], str(len(response_contents)))
         self.assertEqual(
             headers["Content-Range"],
-            f"bytes {0}-{self.file_size-1}/{self.file_size}",
+            f"bytes {0}-{self.file_size - 1}/{self.file_size}",
         )
 
         filename = Path(self.path_in_artifact).name

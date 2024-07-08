@@ -193,13 +193,9 @@ class LookupDict(BaseTaskDataModel):
     # hashable.
     data_matchers: tuple[tuple[str, CollectionItemMatcher], ...] = ()
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator(pre=True, allow_reuse=True)
-    def normalize_matchers(
-        cls, values: dict[str, Any]  # noqa: U100
-    ) -> dict[str, Any]:
+    @classmethod
+    def normalize_matchers(cls, values: dict[str, Any]) -> dict[str, Any]:
         """
         Transform the lookup syntax into a form more convenient for pydantic.
 
@@ -310,11 +306,9 @@ class LookupMultiple(BaseTaskDataModel):
     # into a tuple so that lookups are hashable
     __root__: tuple[LookupSingle | LookupDict, ...]
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.validator("__root__", pre=True, allow_reuse=True)
-    def normalize(cls, values: Any) -> tuple[Any, ...]:  # noqa: U100
+    @classmethod
+    def normalize(cls, values: Any) -> tuple[Any, ...]:
         """Normalize into a list of multiple matchers."""
         if isinstance(values, dict):
             return (values,)
@@ -513,11 +507,9 @@ class LintianInput(BaseTaskDataModel):
         default_factory=empty_lookup_multiple
     )
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator(allow_reuse=True)
-    def check_one_of_source_or_binary(cls, values):  # noqa: U100
+    @classmethod
+    def check_one_of_source_or_binary(cls, values):
         """Ensure a source or binary artifact is present."""
         if values.get("source_artifact") is None and (
             not isinstance(values.get("binary_artifacts"), LookupMultiple)
@@ -669,11 +661,9 @@ class SystemBootstrapRepository(BaseTaskDataModel):
     keyring_package: str | None = None
     keyring: SystemBootstrapRepositoryKeyring | None = None
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator(allow_reuse=True)
-    def _check_external_keyring(cls, values: Any) -> Any:  # noqa: U100
+    @classmethod
+    def _check_external_keyring(cls, values: Any) -> Any:
         """Require keyring if check_signature_with is external."""
         if (
             values.get("check_signature_with")
@@ -821,11 +811,9 @@ class SbuildData(BaseTaskDataWithExecutor):
     )
     binnmu: SbuildBinNMU | None = None
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator
-    def check_one_of_backend_or_environment(cls, values):  # noqa: U100
+    @classmethod
+    def check_one_of_backend_or_environment(cls, values):
         """Make sure that backends have the arguments they need."""
         if values.get("backend") == BackendType.SCHROOT:
             if values.get("distribution") is None:
@@ -866,11 +854,9 @@ class ImageCacheUsageLogEntry(BaseTaskDataModel):
     backend: str | None = None
     timestamp: datetime
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.validator("timestamp")
-    def timestamp_is_aware(cls, timestamp: datetime) -> datetime:  # noqa: U100
+    @classmethod
+    def timestamp_is_aware(cls, timestamp: datetime) -> datetime:
         """Ensure that the timestamp is TZ-aware."""
         tzinfo = timestamp.tzinfo
         if tzinfo is None or tzinfo.utcoffset(timestamp) is None:
@@ -885,11 +871,9 @@ class ImageCacheUsageLog(BaseTaskDataModel):
     backends: set[str] = pydantic.Field(default_factory=set)
     usage: list[ImageCacheUsageLogEntry] = pydantic.Field(default_factory=list)
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.validator("version")
-    def version_is_known(cls, version: int) -> int:  # noqa: U100
+    @classmethod
+    def version_is_known(cls, version: int) -> int:
         """Ensure that the version is known."""
         if version != 1:
             raise ValueError(f"Unknown usage log version {version}")
