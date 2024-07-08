@@ -145,15 +145,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             card_actions.a[0].get("href"),
             reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
         )
-        self.assertEqual(card_actions.a[0].span.get("class"), "bi bi-zoom-in")
+        self.assertEqual(card_actions.a[0].span.get("class"), "bi bi-folder")
         self.assertEqual(
             card_actions.a[1].get("href"),
             reverse("artifacts:download", kwargs={"artifact_id": artifact.id})
             + "?archive=tar.gz",
         )
-        self.assertEqual(
-            card_actions.a[1].span.get("class"), "bi bi-file-earmark-arrow-down"
-        )
+        self.assertEqual(card_actions.a[1].span.get("class"), "bi bi-download")
 
         self.assertContains(
             response,

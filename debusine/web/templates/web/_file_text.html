@@ -1,0 +1,12 @@
+{% extends "web/_file_base.html" %}
+{% block file_contents %}
+    <ul class="list-unstyled font-monospace text-nowrap overflow-auto p-1"
+        id="buildlog-lines">
+        {% for lineno, line in file_lines %}
+            <li>
+                <a class="text-decoration-none" id="L{{ lineno }}" href="#L{{ lineno }}">{{ lineno }}</a>
+                <span>{{ line }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+{% endblock %}

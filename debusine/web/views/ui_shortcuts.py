@@ -24,7 +24,11 @@ from django.utils.safestring import SafeString
 from django.views.generic.base import ContextMixin
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.db.models.artifacts import (
+    ARTIFACT_CATEGORY_ICON_NAMES,
+    ARTIFACT_CATEGORY_SHORT_NAMES,
+)
 
 
 class UIShortcut(NamedTuple):
@@ -72,31 +76,60 @@ class UIShortcut(NamedTuple):
     @classmethod
     def create_artifact_view(cls, artifact: Artifact) -> Self:
         """Create a shortcut to view an artifact."""
-        match artifact.category:
-            case ArtifactCategory.PACKAGE_BUILD_LOG:
-                return cls.create_build_log_view(artifact)
-            case _:
-                return cls.create_artifact_view_raw(artifact)
-
-    @classmethod
-    def create_artifact_view_raw(cls, artifact: Artifact) -> Self:
-        """Create a shortcut to view an artifact."""
+        category = ArtifactCategory(artifact.category)
+        short_name = ARTIFACT_CATEGORY_SHORT_NAMES.get(category, "artifact")
         return cls(
-            label="View artifact",
-            icon="zoom-in",
+            label=f"View {short_name} artifact",
+            icon=ARTIFACT_CATEGORY_ICON_NAMES.get(category, "folder"),
             url=reverse(
                 "artifacts:detail", kwargs={"artifact_id": artifact.pk}
             ),
         )
 
     @classmethod
-    def create_build_log_view(cls, artifact: Artifact) -> Self:
-        """Create a shortcut to view a build log."""
+    def create_file_view(cls, file_in_artifact: FileInArtifact) -> Self:
+        """Create a shortcut to view a file."""
         return cls(
-            label="View build log",
-            icon="journal-text",
+            label=f"View {file_in_artifact.path}",
+            icon="file-earmark",
             url=reverse(
-                "artifacts:build-log", kwargs={"artifact_id": artifact.pk}
+                "artifacts:detail-file",
+                kwargs={
+                    "artifact_id": file_in_artifact.artifact_id,
+                    "file_in_artifact_id": file_in_artifact.id,
+                    "path": file_in_artifact.path,
+                },
+            ),
+        )
+
+    @classmethod
+    def create_file_view_raw(cls, file_in_artifact: FileInArtifact) -> Self:
+        """Create a shortcut to stream a file inline."""
+        return cls(
+            label=f"View {file_in_artifact.path} raw",
+            icon="file-earmark-code",
+            url=reverse(
+                "artifacts:detail-file-raw",
+                kwargs={
+                    "artifact_id": file_in_artifact.artifact_id,
+                    "file_in_artifact_id": file_in_artifact.id,
+                    "path": file_in_artifact.path,
+                },
+            ),
+        )
+
+    @classmethod
+    def create_file_download(cls, file_in_artifact: FileInArtifact) -> Self:
+        """Create a shortcut to download a file."""
+        return cls(
+            label=f"Download {file_in_artifact.path}",
+            icon="file-earmark-arrow-down",
+            url=reverse(
+                "artifacts:download-path",
+                kwargs={
+                    "artifact_id": file_in_artifact.artifact_id,
+                    "path": file_in_artifact.path,
+                },
             ),
         )
 
@@ -105,7 +138,7 @@ class UIShortcut(NamedTuple):
         """Create a shortcut to download an artifact."""
         return cls(
             label="Download artifact",
-            icon="file-earmark-arrow-down",
+            icon="download",
             url=reverse(
                 "artifacts:download", kwargs={"artifact_id": artifact.pk}
             )
@@ -137,7 +170,7 @@ class UIShortcutsView(ContextMixin):
         """Return a list of shortcuts for this view."""
         return []
 
-    def add_object_actions(self, obj: Model, *actions: UIShortcut) -> None:
+    def add_object_shortcuts(self, obj: Model, *actions: UIShortcut) -> None:
         """
         Store a shortcut for an object.
 

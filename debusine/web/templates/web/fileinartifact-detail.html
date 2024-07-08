@@ -1,0 +1,8 @@
+{% extends "web/_base_rightbar.html" %}
+{% block title %}{{ file_in_artifact.path }}{% endblock %}
+{% block content-right %}
+    {% include "web/_artifact-sidebar.html" with artifact=file_in_artifact.artifact only %}
+{% endblock %}
+{% block content %}
+    {% include file_template %}
+{% endblock %}
