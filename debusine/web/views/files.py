@@ -283,9 +283,9 @@ class PathMixin(View):
     """View that accepts a path kwarg."""
 
     @staticmethod
-    def normalise_path(path: str) -> str:
+    def normalize_path(path: str) -> str:
         """
-        Normalise a path used as a subdirectory prefix.
+        Normalize a path used as a subdirectory prefix.
 
         It will also constrain paths not to point above themselves by extra ../
         components
@@ -307,4 +307,4 @@ class PathMixin(View):
         """
         if not (path := self.kwargs.get("path")):
             return ""
-        return self.normalise_path(path)[1:]
+        return self.normalize_path(path)[1:]

@@ -115,9 +115,9 @@ class FileUITests(unittest.TestCase):
 class PathMixinTests(ViewTestMixin, unittest.TestCase):
     """Tests for the ArtifactDetailView class."""
 
-    def test_normalise_path(self) -> None:
-        """Test PathMixin.normalise_path."""
-        f = PathMixin.normalise_path
+    def test_normalize_path(self) -> None:
+        """Test PathMixin.normalize_path."""
+        f = PathMixin.normalize_path
         self.assertEqual(f(""), "/")
         self.assertEqual(f("/"), "/")
         self.assertEqual(f("."), "/")
