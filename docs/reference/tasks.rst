@@ -527,15 +527,6 @@ d. ``debusine:work-request-debug-logs``: debusine-specific worker logs
 
    * relates-to: ``source_artifact``
 
-e. ``debusine:signing-input`` (optional): if the build produced a template
-   package indicating that some of its files need to be signed, then this
-   artifact contains the necessary input to the :ref:`Sign task <task-sign>`
-   extracted from
-   ``/usr/share/code-signing/$binary_package_name/files.json`` in that
-   template package.  The names of this artifact's files are composed of the
-   binary package name, followed by ``/``, followed by the path in the
-   corresponding ``file`` key in ``files.json``.
-
 
 Piuparts task
 -------------
