@@ -113,6 +113,7 @@ class ArtifactPlayground:
         control_file_names: list[str] | None = None,
         maintainer: str = "Example Maintainer <example@example.org>",
         data_files: dict[PurePath, bytes] | None = None,
+        data_symlinks: dict[PurePath, PurePath] | None = None,
     ) -> dict[str, Any]:
         """Write a debian control file."""
         with tempfile.TemporaryDirectory() as tempdir:
@@ -154,6 +155,13 @@ class ArtifactPlayground:
                         parents=True, exist_ok=True
                     )
                     (build_directory / data_path).write_bytes(data_contents)
+            if data_symlinks is not None:
+                for data_path, target in data_symlinks.items():
+                    assert not data_path.is_absolute()
+                    (build_directory / data_path).parent.mkdir(
+                        parents=True, exist_ok=True
+                    )
+                    (build_directory / data_path).symlink_to(target)
             subprocess.run(
                 ["dpkg-deb", "--build", build_directory, path],
                 stdout=subprocess.DEVNULL,

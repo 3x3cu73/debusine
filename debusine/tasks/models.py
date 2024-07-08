@@ -880,6 +880,45 @@ class ImageCacheUsageLog(BaseTaskDataModel):
         return version
 
 
+class ExtractForSigningInput(BaseTaskDataModel):
+    """Input for the ExtractForSigning task."""
+
+    template_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+
+class ExtractForSigningData(BaseTaskDataWithExecutor):
+    """In-memory task data for the ExtractForSigning task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    input: ExtractForSigningInput
+
+    @pydantic.validator("backend")
+    @classmethod
+    def backend_is_auto(cls, backend: str) -> str:
+        """Ensure that the backend is "auto"."""
+        if backend != BackendType.AUTO:
+            raise ValueError(
+                f'ExtractForSigning only accepts backend "auto", not '
+                f'"{backend}"'
+            )
+        return backend
+
+
+class ExtractForSigningDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the ExtractForSigning task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_template_artifact_id: int
+    input_binary_artifacts_ids: list[int]
+
+
 class AssembleSignedSourceData(BaseTaskDataWithExecutor):
     """In-memory task data for the AssembleSignedSource task."""
 
