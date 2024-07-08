@@ -114,6 +114,10 @@ This is a worker task that takes :ref:`debusine:signing-output
 
 The ``task_data`` for this task may contain the following keys:
 
+* ``environment`` (:ref:`lookup-single` with default category
+  ``debian:environments``, required): ``debian:system-tarball`` artifact
+  that will be used to pack the source package.  ``dpkg-dev`` will be
+  installed there if necessary.
 * ``template`` (:ref:`lookup-single`, required): a
   :ref:`debian:binary-package <artifact-binary-package>` artifact containing
   a `source template
@@ -133,7 +137,11 @@ The task operates as follows:
   components.
 * For each package name and file name in the template's ``files.json``, it
   finds the corresponding file in the signed artifacts and copies it into
-  ``debian/signatures/$package/$file.sig``.
+  ``debian/signatures/$package/$file.sig``.  For this to work, the names of
+  the files in the ``debusine:signing-input`` and
+  ``debusine:signing-output`` artifacts must be composed of the binary
+  package name, followed by ``/``, followed by the path in the corresponding
+  ``file`` key in ``files.json``.
 * It packs the resulting assembled source package using ``dpkg-source -b``,
   and makes a suitable ``.changes`` file for it using ``dpkg-genchanges``.
 

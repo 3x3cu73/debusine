@@ -126,7 +126,7 @@ unit-tests-pip:
   <<: *unit-tests-shared
   script:
     - *prepare-test
-    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool arch-test
+    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool arch-test dpkg-dev
     - python3 -m venv venv
     - . venv/bin/activate
     - sed -i 's/psycopg2/&-binary/' setup.cfg

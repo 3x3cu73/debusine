@@ -24,6 +24,8 @@ from debusine.client.models import (
     LookupMultipleResponse,
     LookupSingleResponse,
     RelationCreateRequest,
+    RelationResponse,
+    RelationsResponse,
     StrictBaseModel,
     model_to_json_serializable_dict,
 )
@@ -205,6 +207,27 @@ class RelationCreateRequestTests(TestCase):
         """Exception is raised if a non-valid relation type is set."""
         with self.assertRaises(pydantic.ValidationError):
             RelationCreateRequest(artifact=1, target=2, type="does-not-exist")
+
+
+class RelationsResponseTests(TestCase):
+    """Tests for RelationsResponse."""
+
+    def test_iter(self):
+        """`__iter__` iterates over individual relation responses."""
+        response = RelationsResponse.parse_obj(
+            [
+                {"id": i, "artifact": i + 1, "target": i, "type": "extends"}
+                for i in (1, 2)
+            ]
+        )
+
+        self.assertEqual(
+            list(response),
+            [
+                RelationResponse(id=i, artifact=i + 1, target=i, type="extends")
+                for i in (1, 2)
+            ],
+        )
 
 
 class LookupMultipleResponseTests(TestCase):

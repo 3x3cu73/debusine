@@ -56,6 +56,7 @@ from debusine.client.models import (
     RelationCreateRequest,
     RelationCreateRequestType,
     RelationResponse,
+    RelationsResponse,
     RemoteArtifact,
     WorkRequestRequest,
     WorkRequestResponse,
@@ -354,6 +355,34 @@ class Debusine:
             RelationResponse,
             data=relation_request.dict(include={"artifact", "target", "type"}),
             expected_statuses=[requests.codes.ok, requests.codes.created],
+        )
+
+    def relation_list(
+        self, *, artifact_id: int | None = None, target_id: int | None = None
+    ) -> RelationsResponse:
+        """
+        List relations associated with an artifact.
+
+        Exactly one of artifact_id or target_id must be set.
+
+        :param artifact_id: search for relations from this artifact
+        :param target_id: search for relations to this artifact
+        :return: a list of relations
+        :raises ValueError: if exactly one of artifact_id or target_id is not
+          set
+        """
+        if (artifact_id is None) == (target_id is None):
+            raise ValueError(
+                "Exactly one of artifact_id or target_id must be set"
+            )
+        params = {}
+        if artifact_id is not None:
+            params["artifact"] = str(artifact_id)
+        else:
+            assert target_id is not None
+            params["target_artifact"] = str(target_id)
+        return self._debusine_http_client.get(
+            "/artifact-relation/?" + urlencode(params), RelationsResponse
         )
 
     @staticmethod
