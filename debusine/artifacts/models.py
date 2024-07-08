@@ -242,7 +242,8 @@ class DebianUpload(ArtifactData):
         return [file["name"] for file in changes_fields["Files"]]
 
     @pydantic.validator("changes_fields")
-    def metadata_mandatory_fields(cls, data: dict[str, Any]):  # noqa: U100
+    @classmethod
+    def metadata_mandatory_fields(cls, data: dict[str, Any]):
         """Validate that changes_fields contains Architecture and Files."""
         if "Architecture" not in data:
             raise ValueError("changes_fields must contain Architecture")
@@ -251,6 +252,7 @@ class DebianUpload(ArtifactData):
         return data
 
     @pydantic.validator("changes_fields")
+    @classmethod
     def metadata_contains_debs_if_binary(cls, data: dict[str, Any]):
         """
         Validate that binary uploads reference binaries.
@@ -277,6 +279,7 @@ class DebianUpload(ArtifactData):
         return data
 
     @pydantic.validator("changes_fields")
+    @classmethod
     def metadata_contains_dsc_if_source(cls, data: dict[str, Any]):
         """
         Validate that source uploads contain one and only one source package.
@@ -480,11 +483,9 @@ class SigningResult(BaseArtifactDataModel):
     output_file: str | None = None
     error_message: str | None = None
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator(allow_reuse=True)
-    def check_exactly_one_result(cls, values):  # noqa: U100
+    @classmethod
+    def check_exactly_one_result(cls, values):
         """Ensure exactly one of output_file and error_message is present."""
         if (values.get("output_file") is None) == (
             values.get("error_message") is None
