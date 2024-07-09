@@ -10,8 +10,8 @@
         No input artifacts
     {% endif %}
     <h5>Output</h5>
-    {% if artifacts %}
-        <div id="output-artifacts">{% include "web/_artifact-list.html" with artifacts=artifacts only %}</div>
+    {% if built_artifacts %}
+        <div id="output-artifacts">{% include "web/_artifact-list.html" with artifacts=built_artifacts only %}</div>
     {% else %}
         No artifacts produced
     {% endif %}

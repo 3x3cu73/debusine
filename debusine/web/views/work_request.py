@@ -110,33 +110,35 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
             task = self.object.get_task()
         except TaskConfigError:
             task = None
+        source_artifacts: list[Artifact] = []
         try:
             if task and (
                 source_artifact_ids := task.get_source_artifacts_ids()
             ):
-                context["source_artifacts"] = Artifact.objects.filter(
-                    pk__in=source_artifact_ids
+                source_artifacts.extend(
+                    Artifact.objects.filter(pk__in=source_artifact_ids)
                 )
+                context["source_artifacts"] = source_artifacts
         except NotImplementedError:
             # TODO: remove this once get_source_artifacts_ids has been
             # implemented for all artifact types
             context["source_artifacts_not_implemented"] = True
 
-        artifacts = list(
+        built_artifacts = list(
             Artifact.objects.filter(
                 created_by_work_request=self.object
             ).order_by("category", "id")
         )
 
         # Generate UI shortcuts for artifacts
-        for artifact in artifacts:
+        for artifact in source_artifacts + built_artifacts:
             actions: list[UIShortcut] = [
                 UIShortcut.create_artifact_view(artifact),
                 UIShortcut.create_artifact_download(artifact),
             ]
             self.add_object_shortcuts(artifact, *actions)
 
-        context["artifacts"] = artifacts
+        context["built_artifacts"] = built_artifacts
         context["task_data"] = yaml.dump(
             self.object.task_data, Dumper=WorkRequestDumper
         )
