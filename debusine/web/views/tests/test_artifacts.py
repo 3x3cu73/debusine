@@ -340,6 +340,27 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             ],
         )
 
+    def test_ui_shortcuts_multiple_build_log(self) -> None:
+        """Check UI shortcuts for a work request with multiple build logs."""
+        work_request = self.playground.create_work_request()
+        self.artifact.created_by_work_request = work_request
+        self.artifact.save()
+        # This can happen if the work request is retried.
+        build_logs = [
+            self.playground.create_build_log_artifact(work_request=work_request)
+            for _ in range(2)
+        ]
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_ui_shortcuts"],
+            [
+                UIShortcut.create_work_request_view(work_request),
+                UIShortcut.create_artifact_view(build_logs[-1]),
+                UIShortcut.create_artifact_download(self.artifact),
+            ],
+        )
+
 
 class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
     """Test ArtifactDetailFileView."""

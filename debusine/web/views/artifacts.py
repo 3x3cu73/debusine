@@ -95,10 +95,10 @@ class ArtifactDetailView(
             shortcuts.append(UIShortcut.create_work_request_view(work_request))
             if self.object.category != ArtifactCategory.PACKAGE_BUILD_LOG:
                 try:
-                    build_log = Artifact.objects.get(
+                    build_log = Artifact.objects.filter(
                         created_by_work_request=work_request,
                         category=ArtifactCategory.PACKAGE_BUILD_LOG,
-                    )
+                    ).latest("created_at")
                     shortcuts.append(UIShortcut.create_artifact_view(build_log))
                 except Artifact.DoesNotExist:
                     pass
