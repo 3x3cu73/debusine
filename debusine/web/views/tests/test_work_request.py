@@ -24,8 +24,6 @@ from django.utils import timezone
 
 from rest_framework import status
 
-import yaml
-
 from debusine.artifacts import LintianArtifact
 from debusine.db.models import (
     Artifact,
@@ -38,10 +36,7 @@ from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
 from debusine.web.views.lintian import LintianView
 from debusine.web.views.tests.test_views import (
-    _date_format,
-    _html_work_request_result,
     _html_work_request_row,
-    _html_work_request_status,
     _sort_table_handle,
 )
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -99,107 +94,44 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
 
-        info_list = tree.xpath("//ul[@id='work-request-information']")[0]
-
-        # Check some fields
-        self.assertNodeTextEqual(info_list.li[0], f"Id: {self.work_request.id}")
-        self.assertContains(
-            response,
-            f"<li>Status: "
-            f"{_html_work_request_status(self.work_request.status)}",
-            html=True,
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(
+            sidebar[0].content,
+            f'{self.work_request.id} '
+            f'<span title="{self.work_request.task_type} task">'
+            f'{self.work_request.task_name}</span>',
         )
-        self.assertContains(
-            response,
-            "<li>Result: "
-            f"{_html_work_request_result(self.work_request.result)}</li>",
-            html=True,
+        self.assertEqual(sidebar[1].content, "none")
+        self.assertEqual(
+            sidebar[2].content,
+            '<span class="badge text-bg-primary">Completed</span>',
         )
-        self.assertNodeTextEqual(
-            info_list.li[3], f"Worker: {self.work_request.worker.name}"
+        self.assertEqual(
+            sidebar[3].content,
+            '<span class="badge text-bg-success">Success</span>',
         )
-        self.assertNodeTextEqual(
-            info_list.li[4],
-            f"Workspace: {self.work_request.workspace.name}",
-        )
-        self.assertNodeTextEqual(info_list.li[5], "Task type: Worker")
-        self.assertNodeTextEqual(
-            info_list.li[6], f"Task name: {self.work_request.task_name}"
-        )
+        self.assertEqual(sidebar[4].content, self.work_request.workspace.name)
+        self.assertEqual(sidebar[5].content, str(self.work_request.created_by))
+        self.assertEqual(sidebar[7].content, self.work_request.worker.name)
+        self.assertEqual(sidebar[8].content, "0\xa0minutes")
+        self.assertEqual(sidebar[9].content, "1\xa0minute")
+        self.assertEqual(sidebar[10].content, "-")
 
         # Check artifact list
-        output_artifacts = tree.xpath("//div[@id='output-artifacts']")[0]
-        self.assertEqual(len(output_artifacts.div), 1)
-        card = output_artifacts.div[0]
-        card_header = card.div
-        self.assertEqual("".join(card_header.itertext()).strip(), "Artifact")
-        artifact_li = card.ul.li[0]
+        tbody = tree.xpath("//table[@id='artifacts']")[0].tbody[1]
+        self.assertEqual(len(tbody.tr), 2)
+        tr = tbody.tr[1]
+        self.assertTextContentEqual(tr.td[0], "Artifact")
         self.assertEqual(
-            artifact_li.a.get("href"),
+            tr.td[1].a.get("href"),
             reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
         )
-        self.assertEqual("".join(card_header.itertext()).strip(), "Artifact")
-        card_actions = card.ul.li[0].div.div[0]
-        self.assertEqual(len(card_actions.a), 2)
-        self.assertEqual(
-            card_actions.a[0].get("href"),
-            reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
-        )
-        self.assertEqual(card_actions.a[0].span.get("class"), "bi bi-folder")
-        self.assertEqual(
-            card_actions.a[1].get("href"),
-            reverse("artifacts:download", kwargs={"artifact_id": artifact.id})
-            + "?archive=tar.gz",
-        )
-        self.assertEqual(card_actions.a[1].span.get("class"), "bi bi-download")
-
-        self.assertContains(
-            response,
-            f"Created by: {self.work_request.created_by.username}",
-            html=True,
-        )
-
-        # Contains started_at, completed_at and duration
-        created_at_fmt = _date_format(self.work_request.created_at)
-        started_at_fmt = _date_format(self.work_request.started_at)
-        self.assertContains(
-            response, f"Created at: {created_at_fmt}", html=True
-        )
-        self.assertContains(
-            response, f"Started at: {started_at_fmt}", html=True
-        )
-        self.assertContains(
-            response,
-            f"Duration: {round(self.work_request.duration)} seconds",
-            html=True,
-        )
-
-        task_data_fmt = yaml.safe_dump(self.work_request.task_data)
-        self.assertContains(
-            response,
-            f"<li>Task data:<pre><code>{task_data_fmt}</code></pre></li>",
-            html=True,
-        )
+        self.assertTextContentEqual(tr.td[1].a, "debusine:test")
 
         # Not in a workflow
         self.assertNotContains(
-            response, "<h1>Workflow information</h1>", html=True
+            response, "<h2>Workflow information</h2>", html=True
         )
-
-    def test_get_work_request_artifacts_aborted(self):
-        """An aborted request with no artifacts does not mean they expired."""
-        self.work_request.status = WorkRequest.Statuses.ABORTED
-        self.work_request.save()
-
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        info_list = tree.xpath("//ul[@id='work-request-information']")[0]
-        # The "Built artifacts: expired" entry is not shown
-        self.assertRegex(info_list.li[7].text.strip(), r"^Created by:")
 
     def test_get_work_request_no_retry_if_logged_out(self):
         """No retry link if the user is logged out."""
@@ -259,11 +191,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        li = tree.xpath("//li[@id='link-superseded']")[0]
-        self.assertEqual(li.text.strip(), "Superseded by:")
+
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(sidebar[1].content, str(wr_new))
+        self.assertEqual(sidebar[1].title, "Superseded by")
         self.assertEqual(
-            li.a.get("href"),
+            sidebar[1].url,
             reverse("work-requests:detail", kwargs={"pk": wr_new.pk}),
         )
 
@@ -271,11 +204,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": wr_new.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        li = tree.xpath("//li[@id='link-supersedes']")[0]
-        self.assertEqual(li.text.strip(), "Supersedes:")
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(sidebar[1].content, str(self.work_request))
+        self.assertEqual(sidebar[1].title, "Supersedes")
         self.assertEqual(
-            li.a.get("href"),
+            sidebar[1].url,
             reverse(
                 "work-requests:detail", kwargs={"pk": self.work_request.pk}
             ),
@@ -411,7 +344,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertContains(
             response,
-            f"Validation error: <pre><code>{validation_error}</code></pre>",
+            "<h2>Validation error</h2>"
+            f"<pre><code>{validation_error}</code></pre>",
             html=True,
         )
 
@@ -432,22 +366,21 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(
-            response,
-            textwrap.dedent(
-                """\
-                <li>Task data:<pre><code>bootstrap_options:\n
-                  architecture: amd64
-                bootstrap_repositories:
-                - mirror: https://deb.debian.org/debian
-                  suite: bookworm
-                customization_script: |
-                  multi-line
-                  string
-                </code></pre></li>
-                """
-            ),
-            html=True,
+        tree = self.assertHTMLValid(response)
+        card = tree.xpath("//div[@id='metadata']")[0]
+
+        self.assertTextContentEqual(
+            card.div[1],
+            """\
+            bootstrap_options:
+              architecture: amd64
+            bootstrap_repositories:
+            - mirror: https://deb.debian.org/debian
+              suite: bookworm
+            customization_script: |
+              multi-line
+              string
+            """,
         )
 
     def test_workflow_root(self):
@@ -505,7 +438,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             response,
             textwrap.dedent(
                 f"""
-                <h1>Workflow information</h1>
+                <h2>Workflow information</h2>
                 <ul>
                     <li>
                         <details>
@@ -592,7 +525,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             response,
             textwrap.dedent(
                 f"""
-                <h1>Workflow information</h1>
+                <h2>Workflow information</h2>
                 <ul>
                     <li>Root: {root_link}</li>
                     <li>Parent: {root_link}</li>

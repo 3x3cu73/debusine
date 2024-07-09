@@ -106,27 +106,22 @@ class ViewTestMixin(unittest.TestCase):
         return cast(lxml.objectify.ObjectifiedElement, root)
 
     def assertTextContentEqual(
-        self, node: lxml.objectify.ObjectifiedElement, text: str
+        self,
+        node: lxml.objectify.ObjectifiedElement,
+        text: str,
     ) -> None:
         """
         Ensure that node.text matches the given text.
 
-        Multiple spaces in node.text are compacted like it would happen in a
-        browser
+        Both expected and actual text are normalised so that consecutive
+        whitespace and newlines become a single space, to simplify dealing with
+        the way HTML collapses whitespace.
         """
-        sample = "".join(block.strip() for block in node.itertext())
-        self.assertEqual(sample, text)
-
-    def assertNodeTextEqual(
-        self, node: lxml.objectify.ObjectifiedElement, text: str
-    ) -> None:
-        """
-        Ensure that node.text matches the given text.
-
-        Multiple spaces in node.text are compacted like it would happen in a
-        browser
-        """
-        sample = re.sub(r"\s+", " ", node.text or "").strip()
+        # itertext will iterate on whitespace-only blocks, so it needs to
+        # passes: one to reconstruct the test, and one to normalise whitespace
+        sample = "".join(node.itertext())
+        sample = " ".join(sample.strip().split())
+        text = " ".join(text.strip().split())
         self.assertEqual(sample, text)
 
     def workspace_list_table_rows(

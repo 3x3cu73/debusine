@@ -11,6 +11,7 @@
 
 from typing import Any
 
+from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
 import pygments
@@ -45,7 +46,7 @@ class UIDumper(yaml.SafeDumper):
         return super().represent_scalar(tag, value, style=style)
 
 
-def format_yaml(data: Any) -> SafeString:
+def format_yaml(data: Any) -> str:
     """Format YAML data as syntax highlighted HTML."""
     lexer = pygments.lexers.get_lexer_by_name("yaml")
     formatter = pygments.formatters.HtmlFormatter(
@@ -56,3 +57,10 @@ def format_yaml(data: Any) -> SafeString:
         yaml.dump(data, Dumper=UIDumper), lexer, formatter
     )
     return SafeString(formatted)
+
+
+def title_text(title: str, text: str) -> str:
+    """Return the given text with title as a tooltip."""
+    return format_html(
+        '<span title="{title}">{text}</span>', title=title, text=text
+    )

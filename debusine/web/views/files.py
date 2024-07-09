@@ -130,7 +130,7 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
             self.line_count += val[0]
             yield val
 
-    def render_linenos(self) -> SafeString:
+    def render_linenos(self) -> str:
         """Render line numbers to go alongside rendered contents."""
         width = len(str(self.line_count))
         return SafeString(

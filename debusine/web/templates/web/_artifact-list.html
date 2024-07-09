@@ -1,31 +1,24 @@
 {% load artifacts %}
 {% load ui_shortcuts %}
-{% regroup artifacts by category as artifact_categories %}
-{% for category in artifact_categories %}
-    <div class="card">
-        <div class="card-header">
-            <span class="bi bi-{{ category.grouper|artifact_icon_name }}"></span>
-            {{ category.grouper|artifact_category_label|capfirst }}
-        </div>
-        <ul class="list-group list-group-flush">
-            {% for artifact in category.list %}
-                <li class="list-group-item d-flex justify-content-between">
-                    <a class="text-decoration-none"
-                       href="{% url "artifacts:detail" artifact_id=artifact.id %}">
-                        <small class="text-break">{{ artifact.get_label }}</small>
-                    </a>
-                    <div class="ms-1">
-                        <div class="btn-group btn-group-sm"
-                             role="group"
-                             aria-label="Artifact shortcuts">
-                            {% ui_shortcuts artifact as shortcuts %}
-                            {% for shortcut in shortcuts %}
-                                {% render_ui_shortcut shortcut %}
-                            {% endfor %}
-                        </div>
-                    </div>
-                </li>
-            {% endfor %}
-        </ul>
-    </div>
+{% for artifact in artifacts %}
+    <tr>
+        <td>
+            <span class="bi bi-{{ artifact|artifact_icon_name }}"></span>
+            {{ artifact|artifact_category_label|capfirst }}
+        </td>
+        <td>
+            <a class="text-decoration-none"
+               href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.get_label }}</a>
+        </td>
+        <td>
+            <div class="btn-group btn-group-sm"
+                 role="group"
+                 aria-label="Artifact shortcuts">
+                {% ui_shortcuts artifact as shortcuts %}
+                {% for shortcut in shortcuts %}
+                    {% render_ui_shortcut shortcut %}
+                {% endfor %}
+            </div>
+        </td>
+    </tr>
 {% endfor %}

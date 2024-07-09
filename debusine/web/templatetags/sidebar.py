@@ -8,20 +8,16 @@
 # contained in the LICENSE file.
 
 
-"""Template tag library to render time-related information."""
-
-from datetime import datetime, timedelta
+"""Template tag library to render sidebar elements."""
 
 from django import template
-from django.utils.timesince import timesince
+
+from debusine.web.views.ui_shortcuts import SidebarItem
 
 register = template.Library()
 
 
-@register.filter
-def format_timedelta(delta: timedelta | float) -> str:
-    """Format a timedelta value."""
-    if isinstance(delta, float):
-        delta = timedelta(days=0, seconds=delta)
-    dummy_reference = datetime(2001, 1, 1)
-    return timesince(dummy_reference, dummy_reference + delta)
+@register.simple_tag(takes_context=True)
+def render_sidebar_item(context, item: SidebarItem) -> str:
+    """Render a sidebar item."""
+    return item.render(context)
