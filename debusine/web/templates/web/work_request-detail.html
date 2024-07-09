@@ -135,7 +135,11 @@
 {% endif %}
 {% endblock %}
 {% block content %}
-    <h1>Work request information</h1>
+    <h1>
+        <span class="bi bi-hammer" title="Work request"></span>
+        Work request {{ work_request.id }}
+        <span title="{{ work_request.task_type }} task">({{ work_request.task_name }})</span>
+    </h1>
     {% if specialized_view_path %}
         <p>
             <a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a>
@@ -145,6 +149,8 @@
         <h2>Validation error</h2>
         <pre><code>{{ validation_error }}</code></pre>
     {% endif %}
-    <h2>Metadata</h2>
-    <pre><code>{{ task_data }}</code></pre>
+    <div id="metadata" class="card">
+        <div class="card-header">Metadata</div>
+        <div class="card-body text-white bg-dark">{{ task_data }}</div>
+    </div>
 {% endblock %}

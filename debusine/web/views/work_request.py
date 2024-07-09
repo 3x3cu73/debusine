@@ -19,8 +19,6 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.generic.base import View
 
-import yaml
-
 from debusine.db.models import Artifact, WorkRequest
 from debusine.db.models.work_requests import CannotRetry
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
@@ -32,18 +30,8 @@ from debusine.web.views.base import (
     DetailViewBase,
     ListViewBase,
 )
-from debusine.web.views.mixins import PaginationMixin
 from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
-
-
-class WorkRequestDumper(yaml.SafeDumper):
-    """A YAML dumper that represents multi-line strings in the literal style."""
-
-    def represent_scalar(self, tag, value, style=None):
-        """Represent multi-line strings in the literal style."""
-        if style is None and "\n" in value:
-            style = "|"
-        return super().represent_scalar(tag, value, style=style)
+from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
 class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
@@ -139,9 +127,7 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
             self.add_object_shortcuts(artifact, *actions)
 
         context["built_artifacts"] = built_artifacts
-        context["task_data"] = yaml.dump(
-            self.object.task_data, Dumper=WorkRequestDumper
-        )
+        context["task_data"] = format_yaml(self.object.task_data)
         return context
 
     def get_template_names(self):

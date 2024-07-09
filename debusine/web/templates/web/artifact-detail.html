@@ -11,8 +11,10 @@
         <span class="bi bi-{{ artifact|artifact_icon_name }}"></span>
         Artifact {{ artifact_label }}
     </h1>
-    <h2>Metadata</h2>
-    <pre><code>{{ data_yaml }}</code></pre>
+    <div id="metadata" class="card">
+        <div class="card-header">Metadata</div>
+        <div class="card-body text-white bg-dark">{{ artifact_data }}</div>
+    </div>
     <h2>Files</h2>
     {% if file_template %}
         {% include file_template %}

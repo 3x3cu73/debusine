@@ -208,9 +208,6 @@ class FileView(ContextMixin):
         formatter = LinenoHtmlFormatter(
             cssclass="file_highlighted",
             linenos=False,
-            # linenos="table",
-            # lineanchors="L",
-            # anchorlinenos=True,
         )
 
         with self._open_file() as stream:
