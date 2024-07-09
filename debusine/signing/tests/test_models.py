@@ -22,14 +22,20 @@ import django.test
 
 from nacl.public import PrivateKey
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 import debusine.test
 from debusine.signing.models import (
     AuditLog,
+    AvailableKeyFileSystem,
+    AvailableKeyPKCS11,
     Key,
-    ProtectedKey,
     ProtectedKeyError,
     ProtectedKeyNaCl,
-    ProtectedKeyStorage,
+    ProtectedKeyPKCS11Static,
 )
 
 
@@ -64,7 +70,7 @@ class ProtectedKeyNaClTests(django.test.TestCase):
     def test_decrypt_error(self) -> None:
         """Other decryption errors raise ProtectedKeyError."""
         private_key = PrivateKey.generate()
-        protected = ProtectedKeyNaCl(
+        protected = ProtectedKeyNaCl.create(
             public_key=bytes(private_key.public_key), encrypted=b"nonsense" * 8
         )
         with self.assertRaisesRegex(
@@ -85,6 +91,71 @@ class ProtectedKeyNaClTests(django.test.TestCase):
             private_keys[1].public_key, b"data"
         )
         self.assertEqual(protected.decrypt(private_keys), b"data")
+
+    def test_available(self) -> None:
+        """The key can be made temporarily available."""
+        storage_private_key = PrivateKey.generate()
+        private_key = random.randbytes(64)
+        public_key = random.randbytes(64)
+        protected = ProtectedKeyNaCl.encrypt(
+            storage_private_key.public_key, private_key
+        )
+
+        with (
+            self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
+            protected.available(public_key) as available,
+        ):
+            assert isinstance(available, AvailableKeyFileSystem)
+            temp_dir = available.temp_dir
+            key_path = temp_dir / "tmp.key"
+            certificate_path = temp_dir / "tmp.crt"
+            self.assertEqual(key_path.read_bytes(), private_key)
+            self.assertEqual(certificate_path.read_bytes(), public_key)
+            self.assertEqual(
+                available.sbsign_args,
+                ["--key", str(key_path), "--cert", str(certificate_path)],
+            )
+
+        # After the context manager exits, the key and certificate are no
+        # longer on the file system.
+        self.assertFalse(temp_dir.exists())
+
+
+class ProtectedKeyPKCS11StaticTests(django.test.TestCase):
+    """Unit tests for `ProtectedKeyPKCS11Static`."""
+
+    def test_bad_pkcs11_uri(self) -> None:
+        """The PKCS#11 URI must use the "pkcs11" scheme."""
+        with self.assertRaisesRegex(
+            pydantic.ValidationError, "pkcs11_uri must start with 'pkcs11:'"
+        ):
+            ProtectedKeyPKCS11Static.create(pkcs11_uri="https://example.com/")
+
+    def test_available(self) -> None:
+        """The key can be made temporarily available."""
+        public_key = random.randbytes(64)
+        protected = ProtectedKeyPKCS11Static.create(pkcs11_uri="pkcs11:id=1")
+
+        with protected.available(public_key) as available:
+            assert isinstance(available, AvailableKeyPKCS11)
+            temp_dir = available.temp_dir
+            certificate_path = temp_dir / "tmp.crt"
+            self.assertEqual(certificate_path.read_bytes(), public_key)
+            self.assertEqual(
+                available.sbsign_args,
+                [
+                    "--engine",
+                    "pkcs11",
+                    "--key",
+                    "pkcs11:id=1",
+                    "--cert",
+                    str(certificate_path),
+                ],
+            )
+
+        # After the context manager exits, the certificate is no longer on
+        # the file system.
+        self.assertFalse(temp_dir.exists())
 
 
 def _make_fake_fingerprint(length=64):
@@ -178,11 +249,9 @@ class KeyManagerTests(django.test.TestCase):
         )
         self.assertEqual(key.purpose, Key.Purpose.UEFI)
         self.assertEqual(key.fingerprint, fingerprint)
+        assert isinstance(key.stored_private_key.__root__, ProtectedKeyNaCl)
         self.assertEqual(
-            key.stored_private_key.storage, ProtectedKeyStorage.NACL
-        )
-        self.assertEqual(
-            key.stored_private_key.data.decrypt([storage_private_key]),
+            key.stored_private_key.__root__.decrypt([storage_private_key]),
             private_key,
         )
         self.assertEqual(key.public_key, public_key)
@@ -210,11 +279,8 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
         key = Key.objects.create(
             purpose=Key.Purpose.UEFI,
             fingerprint=fingerprint,
-            private_key=ProtectedKey(
-                storage=ProtectedKeyStorage.NACL,
-                data=ProtectedKeyNaCl.encrypt(
-                    storage_private_key.public_key, private_key
-                ),
+            private_key=ProtectedKeyNaCl.encrypt(
+                storage_private_key.public_key, private_key
             ).dict(),
             public_key=public_key,
         )
