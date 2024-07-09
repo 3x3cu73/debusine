@@ -1,99 +1,150 @@
 {% extends "web/_base_rightbar.html" %}
+{% load timeformat %}
 {% block title %}Work request{% endblock %}
 {% block content-right %}
-    <h5>Input</h5>
-    {% if source_artifacts %}
-        <div id="input-artifacts">{% include "web/_artifact-list.html" with artifacts=source_artifacts only %}</div>
-    {% elif source_artifacts_not_implemented %}
-        Listing source artifacts not yet implemented for this task type
-    {% else %}
-        No input artifacts
-    {% endif %}
-    <h5>Output</h5>
-    {% if built_artifacts %}
-        <div id="output-artifacts">{% include "web/_artifact-list.html" with artifacts=built_artifacts only %}</div>
-    {% else %}
-        No artifacts produced
-    {% endif %}
-{% endblock %}
-{% block content %}
-    {% if work_request.is_part_of_workflow %}
-        <h1>Workflow information</h1>
-        <ul>
-            {% with work_request_root=work_request.get_workflow_root %}
-                {% if work_request_root != work_request %}
-                    <li>
-                        Root: <a href="{% url "work_requests:detail" pk=work_request_root.id %}">{{ work_request_root.workflow_display_name }}</a>
-                    </li>
-                {% endif %}
+    {{ block.super }}
+    <div id="workrequest-sidebar" class="mt-2 list-group">
+        <span class="list-group-item">
+            <span class="bi bi-hammer" title="Work request"></span>
+            {{ work_request.id }}
+            <span title="{{ work_request.task_type }} task">{{ work_request.task_name }}</span>
+        </span>
+        {% if work_request.superseded %}
+            <a id="link-superseded"
+               class="list-group-item list-group-item-action"
+               title="Superseded by"
+               href="{% url "work_requests:detail" pk=work_request.superseded.id %}">
+                <span class="bi bi-arrow-repeat"></span>
+                {{ work_request.superseded }}
+            </a>
+        {% endif %}
+        {% if work_request.supersedes %}
+            <a id="link-supersedes"
+               class="list-group-item list-group-item-action"
+               title="Supersedes"
+               href="{% url "work_requests:detail" pk=work_request.supersedes.id %}">
+                <span class="bi bi-shuffle"></span>
+                {{ work_request.supersedes }}
+            </a>
+        {% endif %}
+        {% if work_request.is_part_of_workflow %}
+            {% with work_request.get_workflow_root as workflow %}
+                <a class="list-group-item list-group-item-action"
+                   title="Workflow"
+                   href="{% url "work_requests:detail" pk=workflow %}">
+                    <span class="bi bi-diagram-3"></span>
+                    {{ workflow }}
+                </a>
             {% endwith %}
-            {% if work_request.parent %}
+        {% else %}
+            <span class="list-group-item" title="Workflow">
+                <span class="bi bi-diagram-3"></span>
+                none
+            </span>
+        {% endif %}
+        <span class="list-group-item">
+            <span title="Status" class="bi bi-heart-pulse"></span>
+            {% include "web/_work_request-status.html" with status=work_request.status only %}
+        </span>
+        <span class="list-group-item">
+            <span title="Result" class="bi bi-check2-circle"></span>
+            {% include "web/_work_request-result.html" with result=work_request.result only %}
+        </span>
+    </span>
+    <a class="list-group-item list-group-item-action"
+       title="Workspace"
+       href="{% url "workspaces:detail" wname=work_request.workspace.name %}">
+        <span class="bi bi-box"></span>
+        {{ work_request.workspace.name }}
+    </a>
+    <span class="list-group-item" title="User who created the work request">
+        <span class="bi bi-person-circle"></span>
+        {{ work_request.created_by | default:"-" }}
+    </span>
+    <span class="list-group-item">
+        <span title="Created" class="bi bi-clock"></span>
+        <span title="{{ work_request.created_at }}">{{ work_request.created_at|timesince }} ago</span>
+    </span>
+    <span class="list-group-item">
+        <span title="Worker" class="bi bi-server"></span>
+        {% if work_request.worker %}
+            {{ work_request.worker.name }}
+        {% else %}
+            N/A
+        {% endif %}
+    </span>
+    <span class="list-group-item">
+        <span title="Time from creation to start" class="bi bi-rocket-takeoff"></span>
+        {% if work_request.started_at %}
+            <span title="{{ work_request.started_at }}">{{ work_request.wait_time_before_start|format_timedelta }}</span>
+        {% else %}
+            N/A
+        {% endif %}
+    </span>
+    <span class="list-group-item">
+        <span title="Duration" class="bi bi-stopwatch"></span>
+        {% if work_request.duration != None %}
+            <span title="{{ work_request.completed_at }}">{{ work_request.duration|format_timedelta }}</span>
+            {{ work_request.duration|floatformat:0 }} seconds
+        {% else %}
+            N/A
+        {% endif %}
+    </span>
+    <span class="list-group-item">
+        <span title="Expiration date" class="bi bi-hourglass-split"></span>
+        {% if work_request.expire_at %}
+            <span title="{{ work_request.expire_at }}">{{ work_request.expire_at|timesince }}</span>
+        {% else %}
+            never
+        {% endif %}
+    </span>
+</div>
+<h5>Input</h5>
+{% if source_artifacts %}
+    <div id="input-artifacts">{% include "web/_artifact-list.html" with artifacts=source_artifacts only %}</div>
+{% elif source_artifacts_not_implemented %}
+    Listing source artifacts not yet implemented for this task type
+{% else %}
+    No input artifacts
+{% endif %}
+<h5>Output</h5>
+{% if built_artifacts %}
+    <div id="output-artifacts">{% include "web/_artifact-list.html" with artifacts=built_artifacts only %}</div>
+{% else %}
+    No artifacts produced
+{% endif %}
+{% if work_request.is_part_of_workflow %}
+    <h1>Workflow information</h1>
+    <ul>
+        {% with work_request_root=work_request.get_workflow_root %}
+            {% if work_request_root != work_request %}
                 <li>
-                    Parent: <a href="{% url "work_requests:detail" pk=work_request.parent.id %}">{{ work_request.parent.workflow_display_name }}</a>
+                    Root: <a href="{% url "work_requests:detail" pk=work_request_root.id %}">{{ work_request_root.workflow_display_name }}</a>
                 </li>
             {% endif %}
-            {% if work_request.children.all %}
-                <li>{% include "web/_work_request-descendants.html" %}</li>
-            {% endif %}
-        </ul>
-    {% endif %}
+        {% endwith %}
+        {% if work_request.parent %}
+            <li>
+                Parent: <a href="{% url "work_requests:detail" pk=work_request.parent.id %}">{{ work_request.parent.workflow_display_name }}</a>
+            </li>
+        {% endif %}
+        {% if work_request.children.all %}
+            <li>{% include "web/_work_request-descendants.html" %}</li>
+        {% endif %}
+    </ul>
+{% endif %}
+{% endblock %}
+{% block content %}
     <h1>Work request information</h1>
     {% if specialized_view_path %}
         <p>
             <a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a>
         </p>
     {% endif %}
-    <ul id="work-request-information">
-        <li>Id: {{ work_request.id }}</li>
-        <li>
-            Status:
-            {% include "web/_work_request-status.html" with status=work_request.status only %}
-        </li>
-        <li>
-            Result:
-            {% include "web/_work_request-result.html" with result=work_request.result only %}
-        </li>
-        {% if work_request.superseded %}
-            <li id="link-superseded">
-                Superseded by: <a href="{% url "work_requests:detail" pk=work_request.superseded.id %}">{{ work_request.superseded }}</a>
-            </li>
-        {% endif %}
-        {% if work_request.supersedes %}
-            <li id="link-supersedes">
-                Supersedes: <a href="{% url "work_requests:detail" pk=work_request.supersedes.id %}">{{ work_request.supersedes }}</a>
-            </li>
-        {% endif %}
-        <li>
-            Worker:
-            {% if work_request.worker %}
-                {{ work_request.worker.name }}
-            {% else %}
-                N/A
-            {% endif %}
-        </li>
-        <li>Workspace: {{ work_request.workspace.name }}</li>
-        <li>Task type: {{ work_request.task_type }}</li>
-        <li>Task name: {{ work_request.task_name }}</li>
-        <li>Created by: {{ work_request.created_by }}</li>
-        <li>Created at: {{ work_request.created_at }}</li>
-        <li>Started at: {{ work_request.started_at|default_if_none:"N/A" }}</li>
-        <li>
-            Duration:
-            {% if work_request.duration != None %}
-                {{ work_request.duration|floatformat:0 }} seconds
-            {% else %}
-                N/A
-            {% endif %}
-        </li>
-        <li>
-            Task data:
-            <pre><code>{{ task_data }}</code></pre>
-        </li>
-        {% if validation_error %}
-            <li>
-                Validation error:
-                <pre><code>{{ validation_error }}</code></pre>
-            </li>
-        {% endif %}
-    </ul>
+    {% if validation_error %}
+        <h2>Validation error</h2>
+        <pre><code>{{ validation_error }}</code></pre>
+    {% endif %}
+    <h2>Metadata</h2>
+    <pre><code>{{ task_data }}</code></pre>
 {% endblock %}

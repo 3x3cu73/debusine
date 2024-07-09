@@ -3,6 +3,7 @@
 {% load ui_shortcuts %}
 {% block title %}Artifact {{ artifact_label }}{% endblock %}
 {% block content-right %}
+    {{ block.super }}
     {% include "web/_artifact-sidebar.html" with artifact=artifact only %}
 {% endblock %}
 {% block content %}

@@ -1186,6 +1186,21 @@ class WorkRequest(models.Model):
             expiration_delay = self.workspace.default_expiration_delay
         return expiration_delay
 
+    @property
+    def wait_time_before_start(self) -> timedelta | None:
+        """Return the time elapsed from creation to start."""
+        if self.started_at is None:
+            return None
+        return self.started_at - self.created_at
+
+    @property
+    def expire_at(self) -> datetime | None:
+        """Return computed expiration date."""
+        delay = self.effective_expiration_delay()
+        if delay == timedelta(0):
+            return None
+        return self.created_at + delay
+
 
 class NotificationChannel(models.Model):
     """Model to store notification configuration."""
