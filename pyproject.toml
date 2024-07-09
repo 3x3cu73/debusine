@@ -19,10 +19,6 @@ exclude = [
     '^debusine/project/settings/local\.py$',
     '^debusine/signing/settings/local\.py$',
 ]
-# This is a workaround for django still missing typing information
-follow_imports = "silent"
-# Occasionally uncomment this to check what is actually being skipped
-# follow_imports = "error"
 plugins = [
     "mypy_django_plugin.main",
     "mypy_drf_plugin.main",
@@ -61,19 +57,11 @@ module = "jwcrypto.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = "nacl.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = "requests_oauthlib"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "requests_toolbelt.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "responses"
 ignore_missing_imports = true
 
 [tool.django-stubs]
