@@ -12,7 +12,6 @@
 import hashlib
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import is_password_usable
 from django.db import connection
 from django.db.migrations.exceptions import IrreversibleError
@@ -527,6 +526,7 @@ class MigrationTests(TestCase):
         )
 
     def test_autopkgtest_source_artifact_id_rename(self):
+        """Work requests for autopkgtest rename source_artifact_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
@@ -545,6 +545,7 @@ class MigrationTests(TestCase):
         )
 
     def test_autopkgtest_binary_artifacts_ids_rename(self):
+        """Work requests for autopkgtest rename binary_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
@@ -563,6 +564,7 @@ class MigrationTests(TestCase):
         )
 
     def test_autopkgtest_context_artifacts_ids_rename(self):
+        """Work requests for autopkgtest rename context_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
@@ -581,6 +583,7 @@ class MigrationTests(TestCase):
         )
 
     def test_lintian_source_artifact_id_rename(self):
+        """Work requests for lintian rename source_artifact_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0045_autopkgtest_lookup",
             migrate_to="0046_lintian_lookup",
@@ -599,6 +602,7 @@ class MigrationTests(TestCase):
         )
 
     def test_lintian_binary_artifacts_ids_rename(self):
+        """Work requests for lintian rename binary_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0045_autopkgtest_lookup",
             migrate_to="0046_lintian_lookup",
@@ -617,6 +621,7 @@ class MigrationTests(TestCase):
         )
 
     def test_sbuild_source_artifact_id_rename(self):
+        """Work requests for sbuild rename source_artifact_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0046_lintian_lookup",
             migrate_to="0047_sbuild_lookup",
@@ -635,6 +640,7 @@ class MigrationTests(TestCase):
         )
 
     def test_sbuild_extra_binary_artifacts_ids_rename(self):
+        """Work requests for sbuild rename extra_binary_artifact_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0046_lintian_lookup",
             migrate_to="0047_sbuild_lookup",
@@ -653,6 +659,7 @@ class MigrationTests(TestCase):
         )
 
     def test_updatesuitelintiancollection_base_collection_id_rename(self):
+        """Work Requests for USLC rename base_collection_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0048_alter_collection_retains_artifacts",
             migrate_to="0049_update_suite_lintian_collection_lookup",
@@ -669,6 +676,7 @@ class MigrationTests(TestCase):
         )
 
     def test_updatesuitelintiancollection_derived_collection_id_rename(self):
+        """Work requests for USLC rename derived_collection_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0048_alter_collection_retains_artifacts",
             migrate_to="0049_update_suite_lintian_collection_lookup",
@@ -844,15 +852,13 @@ class MigrationTests(TestCase):
 
         Worker = old_apps.get_model("db", "Worker")
         Token = old_apps.get_model("db", "Token")
-        external_workers = [
+        for i in range(2):
             Worker.objects.create(
                 name=f"worker-{i}",
                 token=Token.objects.create(hash=_generate_hash(str(i))),
                 registered_at=timezone.now(),
             )
-            for i in range(2)
-        ]
-        celery_worker = Worker.objects.create(
+        Worker.objects.create(
             name="celery", internal=True, registered_at=timezone.now()
         )
 
