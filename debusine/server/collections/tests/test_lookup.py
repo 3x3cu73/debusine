@@ -972,3 +972,34 @@ class LookupMultipleTests(LookupMixin, TestCase):
             ],
             items[1:],
         )
+
+    def test_query_count(self) -> None:
+        """`lookup_multiple` makes a constant number of DB queries."""
+        collection = self.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        artifact_items = [
+            self.create_artifact_item(collection, f"artifact{i}")
+            for i in range(10)
+        ]
+        collection_items = [
+            self.create_collection_item(collection, f"collection{i}")
+            for i in range(10)
+        ]
+
+        # Each of these makes three queries: one for the workspace (in
+        # assert_lookup_equal), one for the containing collection, and one
+        # for the set of collection items.
+        with self.assertNumQueries(3):
+            self.assert_lookup_equal(
+                {"collection": f"collection@{CollectionCategory.TEST}"},
+                artifact_items,
+            )
+        with self.assertNumQueries(3):
+            self.assert_lookup_equal(
+                {
+                    "collection": f"collection@{CollectionCategory.TEST}",
+                    "child_type": "collection",
+                },
+                collection_items,
+            )
