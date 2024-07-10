@@ -1,12 +1,9 @@
 {% extends "web/_file_base.html" %}
 {% block file_contents %}
-    <ul class="list-unstyled font-monospace text-nowrap overflow-auto p-1"
-        id="buildlog-lines">
-        {% for lineno, line in file_lines %}
-            <li>
-                <a class="text-decoration-none" id="L{{ lineno }}" href="#L{{ lineno }}">{{ lineno }}</a>
-                <span>{{ line }}</span>
-            </li>
-        {% endfor %}
-    </ul>
+    <div class="d-flex flex-nowrap">
+        <div class="flex-shrink">
+            <pre class='me-2 file_contents_lineno'>{{ file_linenumbers }}</pre>
+        </div>
+        <div class="flex-fill flex-grow overflow-auto">{{ file_content }}</div>
+    </div>
 {% endblock %}

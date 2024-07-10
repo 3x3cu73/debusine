@@ -9,29 +9,43 @@
 
 """View extension to display contents of files."""
 
-import codecs
 import contextlib
 import io
 import mimetypes
 import mmap
 import os.path
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable, Iterator
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
-from typing import Any, IO, NamedTuple, Self
+from typing import Any, IO, NamedTuple, Self, TYPE_CHECKING
 
 from django.core.exceptions import ImproperlyConfigured
 from django.http import FileResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
+from django.utils.safestring import SafeString
 from django.views.generic.base import ContextMixin, View
+
+import pygments
+import pygments.formatters
+import pygments.lexers
 
 from rest_framework import status
 
 from debusine.db.models import FileInArtifact
 from debusine.server.views import ProblemResponse
 from debusine.utils import parse_range_header
+
+if TYPE_CHECKING:
+    HtmlFormatter = pygments.formatters.HtmlFormatter
+else:
+    # pygments doesn't support generic types at run-time yet.
+    class _HtmlFormatter:
+        def __class_getitem__(*args):
+            return pygments.formatters.HtmlFormatter
+
+    HtmlFormatter = _HtmlFormatter
 
 
 # Above this file size, only offer to view or download raw
@@ -53,6 +67,8 @@ class FileUI(NamedTuple):
     content_type: str
     #: tag identifying specialised view functions to display the file
     view_type: FileViewTypes
+    #: pygments lexer to use (default: autodetect from mimetype)
+    pygments_lexer: str | None = None
 
     @classmethod
     def from_file_in_artifact(cls, file: FileInArtifact) -> Self:
@@ -65,17 +81,13 @@ class FileUI(NamedTuple):
         # argument to File.
         content_type: str
         view_type: FileViewTypes
+        pygments_lexer: str | None = None
         match os.path.splitext(file.path)[1]:
-            case (
-                ".txt"
-                | ".log"
-                | ".build"
-                | ".buildinfo"
-                | ".buildlog"
-                | ".dsc"
-                | ".changes"
-                | ".sources"
-            ):
+            case ".buildinfo" | ".dsc" | ".changes":
+                content_type = "text/plain; charset=utf-8"
+                view_type = FileViewTypes.TEXT
+                pygments_lexer = "debcontrol"
+            case ".txt" | ".log" | ".build" | ".buildlog" | ".sources":
                 content_type = "text/plain; charset=utf-8"
                 view_type = FileViewTypes.TEXT
             case '.md':
@@ -99,7 +111,34 @@ class FileUI(NamedTuple):
         if file.file.size > MAX_FILE_SIZE:
             view_type = FileViewTypes.TOO_BIG
 
-        return cls(content_type, view_type)
+        return cls(content_type, view_type, pygments_lexer)
+
+
+class LinenoHtmlFormatter(HtmlFormatter[Any]):
+    """HtmlFormatter that keeps a count of line numbers."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Keep a count of line numbers."""
+        super().__init__(*args, **kwargs)
+        self.line_count = 0
+
+    def wrap(
+        self, *args: Any, **kwargs: Any
+    ) -> Generator[tuple[int, str], None, None]:
+        """Count rendered lines."""
+        for val in super().wrap(*args, **kwargs):
+            self.line_count += val[0]
+            yield val
+
+    def render_linenos(self) -> SafeString:
+        """Render line numbers to go alongside rendered contents."""
+        width = len(str(self.line_count))
+        return SafeString(
+            "\n".join(
+                f"<a id='L{n}' href='#L{n}'>{str(n).rjust(width)}</a>"
+                for n in range(1, self.line_count + 1)
+            )
+        )
 
 
 class FileView(ContextMixin):
@@ -149,13 +188,36 @@ class FileView(ContextMixin):
 
     def add_context_data_text(self, context: dict[str, Any]) -> None:
         """Add context data for text files."""
-        reader_class = codecs.getreader("utf8")
-        with self._open_file() as stream:
-            lines = reader_class(stream)
-            context["file_lines"] = list(
-                (lineno, line.rstrip("\r\n"))
-                for lineno, line in enumerate(lines, start=1)
+        # Generate CSS with:
+        # python3 -m pygments -S github-dark -f html \
+        #     > debusine/web/static/web/css/debusine-code-highlight.css
+        # See https://pygments.org/styles/ for a list of styles
+        assert self.file_ui is not None
+        if self.file_ui.pygments_lexer:
+            lexer = pygments.lexers.get_lexer_by_name(
+                self.file_ui.pygments_lexer
             )
+        else:
+            try:
+                lexer = pygments.lexers.get_lexer_for_mimetype(
+                    self.file_ui.content_type
+                )
+            except pygments.util.ClassNotFound:
+                lexer = pygments.lexers.get_lexer_for_mimetype("text/plain")
+
+        formatter = LinenoHtmlFormatter(
+            cssclass="file_highlighted",
+            linenos=False,
+            # linenos="table",
+            # lineanchors="L",
+            # anchorlinenos=True,
+        )
+
+        with self._open_file() as stream:
+            formatted = pygments.highlight(stream.read(), lexer, formatter)
+
+        context["file_linenumbers"] = SafeString(formatter.render_linenos())
+        context["file_content"] = SafeString(formatted)
 
     def add_context_data_binary(self, context: dict[str, Any]) -> None:
         """Add context data for binary files."""

@@ -33,3 +33,11 @@ footer a:visited {
  font-weight: bold;
  rotate: -30deg;
 }
+
+pre.file_contents_lineno a {
+    text-decoration: none;
+    color: inherit;
+}
+pre.file_contents_lineno a:hover {
+    text-decoration: underline;
+}
