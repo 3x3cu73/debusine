@@ -16,16 +16,7 @@ from unittest import mock
 from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
 
-try:
-    from manage import main
-except ModuleNotFoundError:
-    # When this test runs on the packaged debusine the source file "manage.py"
-    # is installed in /usr/bin/debusine-admin . debusine_admin_main_importer()
-    # return main.
-    from debusine.project.tests.utils import debusine_admin_main_importer
-
-    main = debusine_admin_main_importer()
-
+from debusine.__main__ import main
 from debusine.test import TestHelpersMixin
 
 
@@ -82,7 +73,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         self.assert_raise_error_permission_error(
             permission_error,
             "Permission error: Some error. Check that the user running "
-            'debusine-admin has access to the file "Unknown".\n',
+            'manage.py has access to the file "Unknown".\n',
         )
 
     def test_permission_error_raised_file(self):
@@ -94,6 +85,13 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         self.assert_raise_error_permission_error(
             permission_error,
             "Permission error: Some error. Check that the user running "
-            "debusine-admin has access to the file "
+            "manage.py has access to the file "
             f'"{permission_error.filename}".\n',
         )
+
+    def test_value_error(self):
+        """main() handles ValueError not caused by PermissionError."""
+        self.patch_execute_from_command_line(ValueError("Some error"))
+
+        with self.assertRaisesRegex(ValueError, "Some error"):
+            main()
