@@ -98,7 +98,7 @@ class Populate(Playground):
         """Initialize playground generator."""
         super().__init__(
             default_user_password="playground",
-            default_workspace_name="playground",
+            default_workspace_name="Playground",
         )
         self.workspace.public = True
         self.workspace.save()
