@@ -20,6 +20,22 @@ if [ "$1" = "purge" ]; then
 	fi
 fi
 
+if [ "$1" = remove ] && [ -e /usr/share/debconf/confmodule ]; then
+	# Handling web server configuration
+	db_get debusine-server/configure-webserver
+
+	if [ "$RET" = "nginx" ]; then
+		rm -f /etc/nginx/sites-enabled/debusine-server
+
+		db_get debusine-server/restart-webserver
+		if [ "$RET" = "true" ]; then
+			invoke-rc.d nginx reload
+		fi
+	fi
+
+	db_stop
+fi
+
 #DEBHELPER#
 
 exit 0

@@ -68,6 +68,22 @@ case "$1" in
 	#   the files modified timestamp didn't change and were not copied. With --clear
 	#   all files are copied across
 	runuser -u "$user" -- debusine-admin collectstatic -v 0 --no-input --clear
+
+	# Handle webserver configuration/restart
+	db_get debusine-server/configure-webserver
+
+	if [ "$RET" = "nginx" ] && [ -d /etc/nginx/sites-enabled ]; then
+		ln -s /usr/share/doc/debusine-server/examples/nginx-vhost.conf /etc/nginx/sites-enabled/debusine-server || true
+
+		db_input high debusine-server/nginx-choice || true
+
+		db_get debusine-server/restart-webserver
+		if [ "$RET" = "true" ]; then
+			invoke-rc.d nginx reload
+		fi
+	fi
+
+	db_stop
     ;;
 esac
 
