@@ -32,15 +32,74 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         mocked_pathlib_owner.side_effect = exception
         self.addCleanup(patcher.stop)
 
-    def assert_main_system_exit_with_stderr(self, stderr_expected):
+    def assert_main_drops_privileges(self, program_name, target_username):
+        """Call main(), asserting that it drops privileges."""
+        with (
+            mock.patch("sys.argv", [program_name, "--version"]),
+            mock.patch("os.geteuid", return_value=0),
+            mock.patch("os.execvp", side_effect=OSError) as mock_execvp,
+            self.assertRaises(OSError),
+        ):
+            main()
+
+        mock_execvp.assert_called_once_with(
+            "runuser",
+            [
+                "runuser",
+                f"--user={target_username}",
+                "--",
+                program_name,
+                "--version",
+            ],
+        )
+
+    def assert_main_does_not_drop_privileges(self, program_name):
+        """Call main(), asserting that it doesn't drop privileges."""
+        stdout = io.StringIO()
+
+        with (
+            mock.patch("sys.argv", [program_name, "--version"]),
+            mock.patch("os.geteuid", return_value=1),
+            mock.patch("os.execvp", side_effect=OSError) as mock_execvp,
+            contextlib.redirect_stdout(stdout),
+        ):
+            main()
+
+        mock_execvp.assert_not_called()
+
+    def assert_main_system_exit_with_stderr(
+        self, stderr_expected, program_name="debusine-admin"
+    ):
         """Call main() assert system exit code is 3 and stderr as expected."""
         stderr = io.StringIO()
 
-        with contextlib.redirect_stderr(stderr):
-            with self.assertRaisesSystemExit(3):
-                main()
+        with (
+            mock.patch("sys.argv", [program_name]),
+            mock.patch("os.geteuid", return_value=1),
+            contextlib.redirect_stderr(stderr),
+            self.assertRaisesSystemExit(3),
+        ):
+            main()
 
         self.assertEqual(stderr.getvalue(), stderr_expected)
+
+    def test_debusine_admin_as_root_drops_privileges(self):
+        """main() drops privs if running debusine-admin as root."""
+        self.assert_main_drops_privileges("debusine-admin", "debusine-server")
+
+    def test_debusine_admin_as_non_root_does_not_drop_privileges(self):
+        """main() doesn't drop privs if running debusine-admin as non-root."""
+        self.assert_main_does_not_drop_privileges("debusine-admin")
+
+    def test_debusine_signing_as_root_drops_privileges(self):
+        """main() drops privs if running debusine-signing as root."""
+        self.assert_main_drops_privileges(
+            "debusine-signing", "debusine-signing"
+        )
+
+    def test_debusine_signing_as_non_root_does_not_drop_privileges(self):
+        """main() doesn't drop privs if running debusine-signing as non-root."""
+        self.assert_main_does_not_drop_privileges("debusine-signing")
 
     def test_improperly_configured_output(self):
         """main() handle ImproperlyConfigured from execute_from_command_line."""
@@ -54,7 +113,11 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         """main() raise non-handled exception."""
         self.patch_execute_from_command_line(OSError("Some error"))
 
-        with self.assertRaises(OSError):
+        with (
+            mock.patch("sys.argv", ["debusine-admin", "--version"]),
+            mock.patch("os.geteuid", return_value=1),
+            self.assertRaises(OSError),
+        ):
             main()
 
     def assert_raise_error_permission_error(self, permission_error, msg):
@@ -73,7 +136,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         self.assert_raise_error_permission_error(
             permission_error,
             "Permission error: Some error. Check that the user running "
-            'manage.py has access to the file "Unknown".\n',
+            'debusine-admin has access to the file "Unknown".\n',
         )
 
     def test_permission_error_raised_file(self):
@@ -85,7 +148,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         self.assert_raise_error_permission_error(
             permission_error,
             "Permission error: Some error. Check that the user running "
-            "manage.py has access to the file "
+            "debusine-admin has access to the file "
             f'"{permission_error.filename}".\n',
         )
 

@@ -18,6 +18,21 @@ from django.core.exceptions import ImproperlyConfigured
 def main():
     """Run a management command."""
     basename = os.path.basename(sys.argv[0])
+
+    # Drop privileges if running one of the packaged command wrappers as
+    # root.
+    match os.geteuid(), basename:
+        case 0, "debusine-admin":
+            os.execvp(
+                "runuser",
+                ["runuser", "--user=debusine-server", "--", *sys.argv],
+            )
+        case 0, "debusine-signing":
+            os.execvp(
+                "runuser",
+                ["runuser", "--user=debusine-signing", "--", *sys.argv],
+            )
+
     os.environ.setdefault(
         "DJANGO_SETTINGS_MODULE",
         (
