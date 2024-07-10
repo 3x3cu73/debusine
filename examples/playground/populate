@@ -217,6 +217,58 @@ class Populate(Playground):
             status=WorkRequest.Statuses.ABORTED, **kwargs
         )
 
+    def populate_workflow(self) -> None:
+        """Simulate a workflow."""
+        sbuild_template = self.create_workflow_template(
+            name="Build package", task_name="sbuild", task_data={}
+        )
+
+        udev = self.create_source_artifact(
+            name="udev", version="252.26-1~deb12u2", create_files=True
+        )
+
+        workflow = WorkRequest.objects.create_workflow(
+            template=sbuild_template,
+            data={
+                "input": {
+                    "source_artifact": udev.pk,
+                },
+                "backend": "schroot",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64", "s390x"],
+            },
+            created_by=self.get_default_user(),
+        )
+        workflow.mark_running()
+        workflow.save()
+
+        # A successful build
+        self.simulate_package_build(
+            udev, workflow=workflow, architecture="amd64"
+        )
+
+        # A failed build
+        environment_item = self.create_debian_environment(architecture="s390x")
+        assert environment_item.artifact is not None
+        environment = environment_item.artifact
+        wr_s390x = self.create_sbuild_work_request(
+            source=udev,
+            architecture="s390x",
+            environment=environment,
+            workflow=workflow,
+        )
+        wr_s390x.mark_pending()
+        wr_s390x.mark_running()
+        wr_s390x.mark_completed(WorkRequest.Results.FAILURE)
+        wr_s390x.save()
+
+        # Retrying succeeded
+        new_wr_s390x = wr_s390x.retry()
+        new_wr_s390x.mark_pending()
+        new_wr_s390x.mark_running()
+        new_wr_s390x.mark_completed(WorkRequest.Results.SUCCESS)
+        new_wr_s390x.save()
+
 
 def main():
     """Run the populate program."""
@@ -239,6 +291,7 @@ def main():
         playground.populate_suite()
         playground.populate_users()
         playground.populate_work_requests()
+        playground.populate_workflow()
 
 
 if __name__ == '__main__':
