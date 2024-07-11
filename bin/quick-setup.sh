@@ -43,7 +43,7 @@ sanity_checks() {
 
 install_packages() {
     echo ">>> Ensuring we have the required packages"
-    packages="$(sed -Ene 's/.*# deb: (.*)/\1,/p' setup.cfg)"
+    packages="$(sed -Ene 's/.*# deb: (.*)/\1,/p' pyproject.toml)"
 
     # shellcheck disable=SC2086
     $SUDO apt-get $APT_OPTIONS satisfy "$packages"

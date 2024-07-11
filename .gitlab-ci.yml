@@ -116,11 +116,12 @@ unit-tests:
   <<: *unit-tests-coverage
   script:
     - *before-test
+    - apt-get -y install python3-hatchling
     - *unit-tests-shared-prepare
     - su - debusine-test -c "make coverage VERBOSE=1"
     - *unit-tests-shared-cleanup
     - "(python3 -m coverage report -m | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
-    - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
+    - hatchling metadata >/dev/null
 
 unit-tests-pip:
   <<: *unit-tests-shared
@@ -129,7 +130,7 @@ unit-tests-pip:
     - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool arch-test dpkg-dev
     - python3 -m venv venv
     - . venv/bin/activate
-    - sed -i 's/psycopg2/&-binary/' setup.cfg
+    - sed -i 's/psycopg2/&-binary/' pyproject.toml
     - pip install -e .[server,signing,tests] coverage
     - *unit-tests-shared-prepare
     - su - debusine-test -c ". venv/bin/activate; make coverage VERBOSE=1"
