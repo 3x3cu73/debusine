@@ -10,6 +10,7 @@
 """debusine-admin command to create collections."""
 
 import argparse
+import sys
 
 from django.core.management import CommandError
 from django.db import IntegrityError
@@ -39,6 +40,11 @@ class Command(DebusineBaseCommand):
             ),
             default="-",
         )
+
+    def cleanup_arguments(self, *args, **options):
+        """Clean up objects created by parsing arguments."""
+        if options["data"] != sys.stdin:
+            options["data"].close()
 
     def handle(self, *args, **options):
         """Create the collection."""

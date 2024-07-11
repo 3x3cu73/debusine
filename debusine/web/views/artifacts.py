@@ -21,7 +21,7 @@ from django.http import (
     HttpRequest,
     StreamingHttpResponse,
 )
-from django.http.response import HttpResponseBase
+from django.http.response import HttpResponse, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -386,3 +386,17 @@ class CreateArtifactView(
             "artifacts:detail",
             kwargs={"artifact_id": self.object.id},
         )
+
+    def form_valid(self, form: ArtifactForm) -> HttpResponse:
+        """Save the associated model, then clean up."""
+        try:
+            return super().form_valid(form)
+        finally:
+            form.cleanup()
+
+    def form_invalid(self, form: ArtifactForm) -> HttpResponse:
+        """Render the invalid form, then clean up."""
+        try:
+            return super().form_invalid(form)
+        finally:
+            form.cleanup()
