@@ -14,6 +14,7 @@ import os
 import random
 import re
 import subprocess
+import warnings
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -36,7 +37,28 @@ from debusine.signing.models import (
     ProtectedKeyError,
     ProtectedKeyNaCl,
     ProtectedKeyPKCS11Static,
+    SensitiveTemporaryDirectory,
 )
+
+
+class SensitiveTemporaryDirectoryTests(debusine.test.TestCase):
+    """Unit tests for `SensitiveTemporaryDirectory`."""
+
+    def test_cleanup_warnings_are_scary(self) -> None:
+        """Warnings about lack of cleanup have a suitably alarming message."""
+        temp_dir = SensitiveTemporaryDirectory()
+
+        with warnings.catch_warnings(record=True) as warnings_log:
+            warnings.simplefilter("always")
+            del temp_dir
+
+        self.assertEqual(len(warnings_log), 1)
+        self.assertEqual(warnings_log[0].category, ResourceWarning)
+        self.assertRegex(
+            str(warnings_log[0].message),
+            r"^Implicitly cleaning up <SensitiveTemporaryDirectory '.*'> "
+            r"\(SENSITIVE\)",
+        )
 
 
 class ProtectedKeyNaClTests(django.test.TestCase):
