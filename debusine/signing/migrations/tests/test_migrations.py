@@ -9,13 +9,11 @@
 
 """Unit tests for the signing migrations."""
 
-from typing import Any
-
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
 
-from debusine.signing.models import _KeyPurpose, ProtectedKeyStorage
+from debusine.signing.models import ProtectedKeyStorage, _KeyPurpose
 
 
 class MigrationTests(TestCase):
