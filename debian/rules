@@ -52,10 +52,12 @@ execute_after_dh_auto_install:
 	ln -s --relative "$$CONFIG_DEST_DIR/production.py" "$$CONFIG_DEST_DIR/selected.py"
 
 override_dh_python3:
-	dh_python3 --package=python3-debusine-server --requires=debusine.egg-info/requires.txt --depends-section=server
-	dh_python3 --package=python3-debusine-signing --requires=debusine.egg-info/requires.txt --depends-section=signing
-	dh_python3 --package=python3-debusine --requires=debusine.egg-info/requires.txt
+	dh_python3 --package=python3-debusine-server --depends-section=server
+	dh_python3 --package=python3-debusine-signing --depends-section=signing
+	dh_python3 --package=python3-debusine
 	dh_python3 --no-package=python3-debusine --no-package=python3-debusine-server --no-package=python3-debusine-signing
+	rm -rf debian/python3-debusine-server/usr/lib/python3*/dist-packages/debusine-*.dist-info
+	rm -rf debian/python3-debusine-signing/usr/lib/python3*/dist-packages/debusine-*.dist-info
 
 execute_after_dh_installsystemd:
 	dh_installsystemd --package=debusine-server \
