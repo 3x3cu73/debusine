@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Debusine worker."""
+"""Worker client to connect to Debusine."""
 
 import sys
 from typing import cast
