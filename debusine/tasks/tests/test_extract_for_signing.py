@@ -321,9 +321,10 @@ class ExtractForSigningTests(
         """_extract_binary raises ExtractError if dpkg-deb exits non-zero."""
         execute_directory = self.create_temporary_directory()
 
-        with self.assertRaisesRegex(
-            ExtractError, "dpkg-deb exited with code 1"
-        ), mock.patch.object(self.task, "run_cmd", return_value=1):
+        with (
+            self.assertRaisesRegex(ExtractError, "dpkg-deb exited with code 1"),
+            mock.patch.object(self.task, "run_cmd", return_value=1),
+        ):
             self.task._extract_binary(
                 Path("foo.deb"), execute_directory / "hello-signed-template"
             )
@@ -332,11 +333,12 @@ class ExtractForSigningTests(
         """_extract_binary calls dpkg-deb properly."""
         execute_directory = self.create_temporary_directory()
 
-        with self.assertLogs(
-            "debusine.tasks", level=logging.INFO
-        ) as log, mock.patch.object(
-            self.task, "run_cmd", return_value=0
-        ) as mock_run_cmd:
+        with (
+            self.assertLogs("debusine.tasks", level=logging.INFO) as log,
+            mock.patch.object(
+                self.task, "run_cmd", return_value=0
+            ) as mock_run_cmd,
+        ):
             self.task._extract_binary(
                 Path("foo.deb"), execute_directory / "hello-signed-template"
             )
@@ -411,11 +413,15 @@ class ExtractForSigningTests(
         self.task._remote_execute_directory = self.create_temporary_directory()
         self.task._local_execute_directory = self.create_temporary_directory()
 
-        with self.assertRaisesRegex(
-            ExtractError,
-            "File name 'usr/../../etc/passwd' may not contain '..' segments",
-        ), mock.patch.object(
-            self.task, "_pull_from_executor", side_effect=shutil.copytree
+        with (
+            self.assertRaisesRegex(
+                ExtractError,
+                "File name 'usr/../../etc/passwd' may not contain '..' "
+                "segments",
+            ),
+            mock.patch.object(
+                self.task, "_pull_from_executor", side_effect=shutil.copytree
+            ),
         ):
             self.task._make_signing_input_artifact(
                 "hello",
@@ -439,10 +445,13 @@ class ExtractForSigningTests(
         self.task._remote_execute_directory = self.create_temporary_directory()
         self.task._local_execute_directory = self.create_temporary_directory()
 
-        with self.assertRaisesRegex(
-            ExtractError, "File name '/boot/vmlinuz' may not be absolute"
-        ), mock.patch.object(
-            self.task, "_pull_from_executor", side_effect=shutil.copytree
+        with (
+            self.assertRaisesRegex(
+                ExtractError, "File name '/boot/vmlinuz' may not be absolute"
+            ),
+            mock.patch.object(
+                self.task, "_pull_from_executor", side_effect=shutil.copytree
+            ),
         ):
             self.task._make_signing_input_artifact(
                 "hello",
@@ -464,14 +473,17 @@ class ExtractForSigningTests(
         self.task._remote_execute_directory = self.create_temporary_directory()
         self.task._local_execute_directory = self.create_temporary_directory()
 
-        with self.assertRaisesRegex(
-            ExtractError,
-            "File name 'evil-symlink/etc/passwd' may not traverse symlinks to "
-            "outside the package",
-        ), mock.patch.object(
-            self.task,
-            "_pull_from_executor",
-            side_effect=partial(shutil.copytree, symlinks=True),
+        with (
+            self.assertRaisesRegex(
+                ExtractError,
+                "File name 'evil-symlink/etc/passwd' may not traverse symlinks "
+                "to outside the package",
+            ),
+            mock.patch.object(
+                self.task,
+                "_pull_from_executor",
+                side_effect=partial(shutil.copytree, symlinks=True),
+            ),
         ):
             self.task._make_signing_input_artifact(
                 "hello",
@@ -708,11 +720,14 @@ class ExtractForSigningTests(
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
 
-        with mock.patch.object(
-            self.task, "_prepare_executor_instance", autospec=True
-        ), mock.patch.object(
-            self.task, "executor_instance", autospec=True
-        ) as mock_executor_instance:
+        with (
+            mock.patch.object(
+                self.task, "_prepare_executor_instance", autospec=True
+            ),
+            mock.patch.object(
+                self.task, "executor_instance", autospec=True
+            ) as mock_executor_instance,
+        ):
             mock_executor_instance.file_pull.side_effect = shutil.copy2
             mock_executor_instance.run.side_effect = _mock_run
             self.assertTrue(self.task.execute())
