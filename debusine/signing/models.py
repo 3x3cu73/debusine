@@ -12,11 +12,21 @@
 import base64
 import re
 import subprocess
-from collections.abc import Iterable
+from abc import ABC, abstractmethod
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import BinaryIO, Self, TYPE_CHECKING, TypeAlias
+from typing import (
+    Annotated,
+    AnyStr,
+    BinaryIO,
+    Literal,
+    Self,
+    TYPE_CHECKING,
+    TypeAlias,
+)
 
 from django.conf import settings
 from django.db import models
@@ -43,17 +53,131 @@ class ProtectedKeyStorage(StrEnum):
     """Possible values for ProtectedKey.storage."""
 
     NACL = "nacl"
+    PKCS11_STATIC = "pkcs11-static"
 
 
-class ProtectedKeyNaCl(pydantic.BaseModel):
+# TODO: The signing worker's systemd unit must use something along the lines
+# of "TemporaryFileSystem=/tmp:noswap /var/tmp:noswap" so that private keys
+# don't end up on disk.  The "noswap" option was added in Linux 6.4, so we'd
+# either have to skip it and accept the possibility that private keys might
+# be swapped to disk under memory pressure, or use a backported kernel for
+# signing workers.
+class SensitiveTemporaryDirectory(TemporaryDirectory[AnyStr]):
+    """
+    A temporary directory that may contain sensitive data.
+
+    This class does nothing special right now, but it provides a marker for
+    places where we might need to add additional safety checks.
+    """
+
+    def __repr__(self) -> str:
+        """
+        Adjust repr to note that this instance contains sensitive data.
+
+        This has the effect that resource warnings about instances of this
+        class not being cleaned up correctly will have something noticeable
+        in their text.
+        """
+        return super().__repr__() + " (SENSITIVE)"
+
+
+class BaseAvailableKey(ABC):
+    """A protected key that has temporarily been made available."""
+
+    def __init__(self, *, temp_dir: Path, certificate: bytes) -> None:
+        """Construct a :py:class:`BaseAvailableKey`."""
+        self.temp_dir = temp_dir
+        self._certificate_path.write_bytes(certificate)
+
+    @property
+    def _certificate_path(self) -> Path:
+        return self.temp_dir / "tmp.crt"
+
+    @property
+    @abstractmethod
+    def sbsign_args(self) -> list[str]:
+        """Arguments for `sbsign`."""
+
+
+class BaseProtectedKey(pydantic.BaseModel, ABC):
+    """Base class for protected private keys."""
+
+    storage: ProtectedKeyStorage
+
+    @contextmanager
+    @abstractmethod
+    def available(
+        self, public_key: bytes
+    ) -> Generator[BaseAvailableKey, None, None]:
+        """
+        Make a protected key temporarily available.
+
+        Controls on the available key may vary depending on the type of
+        protection used, but they should at least ensure that private keys
+        do not end up on a persistent file system.
+        """
+
+
+class AvailableKeyFileSystem(BaseAvailableKey):
+    """An available private key on the file system."""
+
+    def __init__(
+        self, *, temp_dir: Path, certificate: bytes, key: bytes
+    ) -> None:
+        """Construct an :py:class:`AvailableKeyFileSystem`."""
+        super().__init__(temp_dir=temp_dir, certificate=certificate)
+        self._key_path.write_bytes(key)
+
+    @property
+    def _key_path(self) -> Path:
+        return self.temp_dir / "tmp.key"
+
+    @property
+    def sbsign_args(self) -> list[str]:
+        """Arguments for `sbsign`."""
+        return [
+            "--key",
+            str(self._key_path),
+            "--cert",
+            str(self._certificate_path),
+        ]
+
+
+class AvailableKeyPKCS11(BaseAvailableKey):
+    """An available private key on a PKCS#11 token."""
+
+    def __init__(
+        self, *, temp_dir: Path, certificate: bytes, pkcs11_uri: str
+    ) -> None:
+        """Construct an :py:class:`AvailableKeyPKCS11`."""
+        super().__init__(temp_dir=temp_dir, certificate=certificate)
+        self.pkcs11_uri = pkcs11_uri
+
+    @property
+    def sbsign_args(self) -> list[str]:
+        """Arguments for `sbsign`."""
+        return [
+            "--engine",
+            "pkcs11",
+            "--key",
+            self.pkcs11_uri,
+            "--cert",
+            str(self._certificate_path),
+        ]
+
+
+class ProtectedKeyNaCl(BaseProtectedKey):
     """Data for a private key encrypted in software using NaCl."""
 
+    storage: Literal[ProtectedKeyStorage.NACL]
     public_key: str
     encrypted: str
 
-    def __init__(self, public_key: str | bytes, encrypted: str | bytes) -> None:
-        """Construct a :py:class:`ProtectedKeyNaCl`."""
-        return super().__init__(
+    @classmethod
+    def create(cls, *, public_key: str | bytes, encrypted: str | bytes) -> Self:
+        """Create a new :py:class:`ProtectedKeyNaCl`."""
+        return cls(
+            storage=ProtectedKeyStorage.NACL,
             public_key=(
                 public_key
                 if isinstance(public_key, str)
@@ -85,7 +209,7 @@ class ProtectedKeyNaCl(pydantic.BaseModel):
             encrypted = SealedBox(public_key).encrypt(data)
         except Exception as e:
             raise ProtectedKeyError(str(e)) from e
-        return cls(public_key=bytes(public_key), encrypted=encrypted)
+        return cls.create(public_key=bytes(public_key), encrypted=encrypted)
 
     def decrypt(self, private_keys: Iterable["PrivateKey"]) -> bytes:
         """
@@ -111,22 +235,89 @@ class ProtectedKeyNaCl(pydantic.BaseModel):
             "Key not encrypted using any of the given private keys"
         )
 
+    @contextmanager
+    def available(
+        self, public_key: bytes
+    ) -> Generator[BaseAvailableKey, None, None]:
+        """Make this protected key temporarily available."""
+        with SensitiveTemporaryDirectory(
+            "debusine-available-nacl-"
+        ) as temp_dir:
+            yield AvailableKeyFileSystem(
+                temp_dir=Path(temp_dir),
+                certificate=public_key,
+                key=self.decrypt(settings.DEBUSINE_SIGNING_PRIVATE_KEYS),
+            )
+
+
+class ProtectedKeyPKCS11Static(BaseProtectedKey):
+    """
+    Data for a private key held on a PKCS#11 token.
+
+    This key is not extracted under wrap; it only ever lives on the token.
+    """
+
+    storage: Literal[ProtectedKeyStorage.PKCS11_STATIC]
+    pkcs11_uri: str
+
+    @classmethod
+    def create(cls, *, pkcs11_uri: str) -> Self:
+        """Create a new :py:class:`ProtectedKeyPKCS11Static`."""
+        return cls(
+            storage=ProtectedKeyStorage.PKCS11_STATIC, pkcs11_uri=pkcs11_uri
+        )
+
+    @pydantic.validator("pkcs11_uri")
+    @classmethod
+    def _pkcs11_uri_is_pkcs11(cls, value: str) -> str:
+        """Ensure that the PKCS#11 URI uses the "pkcs11" scheme."""
+        if not value.startswith("pkcs11:"):
+            raise ValueError("pkcs11_uri must start with 'pkcs11:'")
+        return value
+
+    @contextmanager
+    def available(
+        self, public_key: bytes
+    ) -> Generator[BaseAvailableKey, None, None]:
+        """Make this protected key temporarily available."""
+        with TemporaryDirectory(
+            "debusine-available-pkcs11-static-"
+        ) as temp_dir:
+            yield AvailableKeyPKCS11(
+                temp_dir=Path(temp_dir),
+                certificate=public_key,
+                pkcs11_uri=self.pkcs11_uri,
+            )
+
 
 class ProtectedKey(pydantic.BaseModel):
     """A protected private key."""
 
-    storage: ProtectedKeyStorage
-    # This should be a discriminated union, but we can't do that until we
-    # have more than one implementation.  (The next obvious choice would be
-    # a handle for a private key in an HSM.)
-    data: ProtectedKeyNaCl
+    __root__: Annotated[
+        ProtectedKeyNaCl | ProtectedKeyPKCS11Static,
+        pydantic.Field(discriminator="storage"),
+    ]
+
+    @contextmanager
+    def available(
+        self, public_key: bytes
+    ) -> Generator[BaseAvailableKey, None, None]:
+        """
+        Make a protected key temporarily available.
+
+        Controls on the available key may vary depending on the type of
+        protection used, but they should at least ensure that private keys
+        do not end up on a persistent file system.
+        """
+        with self.__root__.available(public_key) as available:
+            yield available
 
 
 def _openssl_generate(
     common_name: str, certificate_days: int, log_file: BinaryIO | None = None
 ) -> tuple[bytes, bytes]:
     """Generate a new private key and certificate using OpenSSL."""
-    with TemporaryDirectory() as tmp:
+    with SensitiveTemporaryDirectory("debusine-openssl-generate-") as tmp:
         key = Path(tmp, "tmp.key")
         certificate = Path(tmp, "tmp.crt")
         # openssl-req(1ssl) says: 'Special characters may be escaped by "\"
@@ -187,12 +378,6 @@ def _x509_fingerprint(
     )
 
 
-# TODO: The signing worker's systemd unit must use something along the lines
-# of "TemporaryFileSystem=/tmp:noswap /var/tmp:noswap" so that private keys
-# don't end up on disk.  The "noswap" option was added in Linux 6.4, so we'd
-# either have to skip it and accept the possibility that private keys might
-# be swapped to disk under memory pressure, or use a backported kernel for
-# signing workers.
 def _sbsign(
     private_key: ProtectedKey,
     public_key: bytes,
@@ -201,23 +386,11 @@ def _sbsign(
     log_file: BinaryIO | None = None,
 ):
     """Sign a UEFI boot image using `sbsign`."""
-    with TemporaryDirectory() as tmp:
-        key = Path(tmp, "tmp.key")
-        certificate = Path(tmp, "tmp.crt")
-
-        assert private_key.storage == ProtectedKeyStorage.NACL
-        key.write_bytes(
-            private_key.data.decrypt(settings.DEBUSINE_SIGNING_PRIVATE_KEYS)
-        )
-        certificate.write_bytes(public_key)
-
+    with private_key.available(public_key) as available:
         subprocess.run(
             [
                 "sbsign",
-                "--key",
-                key,
-                "--cert",
-                certificate,
+                *available.sbsign_args,
                 "--output",
                 signature_path,
                 data_path,
@@ -293,12 +466,9 @@ class KeyManager(models.Manager["Key"]):
         key = self.create(
             purpose=purpose,
             fingerprint=fingerprint,
-            private_key=ProtectedKey(
-                storage=ProtectedKeyStorage.NACL,
-                data=ProtectedKeyNaCl.encrypt(
-                    settings.DEBUSINE_SIGNING_PRIVATE_KEYS[0].public_key,
-                    private_key,
-                ),
+            private_key=ProtectedKeyNaCl.encrypt(
+                settings.DEBUSINE_SIGNING_PRIVATE_KEYS[0].public_key,
+                private_key,
             ).dict(),
             public_key=public_key,
         )
@@ -338,7 +508,7 @@ class Key(models.Model):
     @property
     def stored_private_key(self) -> ProtectedKey:
         """Access private_key as a pydantic model."""
-        return ProtectedKey(**self.private_key)
+        return ProtectedKey.parse_obj(self.private_key)
 
     def sign(
         self,

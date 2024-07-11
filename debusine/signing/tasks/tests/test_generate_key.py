@@ -67,11 +67,11 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         )
         self.assertEqual(key.private_key["storage"], "nacl")
         self.assertEqual(
-            base64.b64decode(key.private_key["data"]["public_key"].encode()),
+            base64.b64decode(key.private_key["public_key"].encode()),
             bytes(service_private_key.public_key),
         )
         SealedBox(service_private_key).decrypt(
-            base64.b64decode(key.private_key["data"]["encrypted"].encode())
+            base64.b64decode(key.private_key["encrypted"].encode())
         )
 
         # The task uploaded an artifact with the expected properties.
