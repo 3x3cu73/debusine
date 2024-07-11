@@ -22,7 +22,7 @@ def fix_task_type(
     apps: StateApps,
     schema_editor: BaseDatabaseSchemaEditor,
     *,
-    reverse: bool = False
+    reverse: bool = False,
 ) -> None:
     """
     Fix WorkRequest.task_type.

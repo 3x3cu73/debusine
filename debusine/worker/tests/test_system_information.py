@@ -115,13 +115,17 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         Functions host_architecture and kernel_supported_architectures returned
         None.
         """
-        with mock.patch(
-            "debusine.worker.system_information.host_architecture",
-            return_value=None,
-        ) as architecture_mocked, mock.patch(
-            "debusine.worker.system_information.kernel_supported_architectures",
-            return_value=None,
-        ) as kernel_supported_architectures_mocked:
+        with (
+            mock.patch(
+                "debusine.worker.system_information.host_architecture",
+                return_value=None,
+            ) as architecture_mocked,
+            mock.patch(
+                "debusine.worker.system_information"
+                ".kernel_supported_architectures",
+                return_value=None,
+            ) as kernel_supported_architectures_mocked,
+        ):
             metadata = system_information.system_metadata(WorkerType.EXTERNAL)
 
         architecture_mocked.assert_called()

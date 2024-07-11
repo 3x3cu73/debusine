@@ -47,9 +47,10 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
                 f'the configuration file ({config_dir}/config.ini)'
             )
 
-            with self.assertLogsContains(
-                log_message
-            ), self.assertRaisesSystemExit(3):
+            with (
+                self.assertLogsContains(log_message),
+                self.assertRaisesSystemExit(3),
+            ):
                 config_handler._get_section_key('non-existing-section', 'key')
 
     def test_get_section_key_missing_key(self):
@@ -66,9 +67,10 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
                 f'the configuration file ({config_dir}/config.ini)'
             )
 
-            with self.assertLogsContains(
-                log_message
-            ), self.assertRaisesSystemExit(3):
+            with (
+                self.assertLogsContains(log_message),
+                self.assertRaisesSystemExit(3),
+            ):
                 config_handler._get_section_key('General', 'non-existing-key')
 
     def test_get_section_key_section_missing_not_required(self):
@@ -115,8 +117,9 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             f"Configuration directory cannot be found in: ['{directory}']"
         )
 
-        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
-            3
+        with (
+            self.assertLogsContains(log_message),
+            self.assertRaisesSystemExit(3),
         ):
             ConfigHandler._choose_directory(directories=[directory])
 
@@ -134,9 +137,10 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         with mock.patch.object(
             ConfigHandler, 'default_directories', new=[directory]
         ):
-            with self.assertLogsContains(
-                log_message
-            ), self.assertRaisesSystemExit(3):
+            with (
+                self.assertLogsContains(log_message),
+                self.assertRaisesSystemExit(3),
+            ):
                 ConfigHandler()
 
     def test_choose_from_default_directories_succeeds(self):
@@ -210,9 +214,10 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
 
             config = ConfigHandler(directories=[temp_directory])
 
-            with self.assertLogsContains(
-                'Cannot read'
-            ), self.assertRaisesSystemExit(3):
+            with (
+                self.assertLogsContains('Cannot read'),
+                self.assertRaisesSystemExit(3),
+            ):
                 config.token
 
     def test_token_too_open_fails(self):
@@ -232,9 +237,10 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
                 'by group or others'
             )
 
-            with self.assertLogsContains(
-                log_message
-            ), self.assertRaisesSystemExit(3):
+            with (
+                self.assertLogsContains(log_message),
+                self.assertRaisesSystemExit(3),
+            ):
                 config.token
 
     def test_token_is_cached(self):
@@ -309,8 +315,9 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             f"Cannot open token file: [Errno 2] "
             f"No such file or directory: '{token_file}'"
         )
-        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
-            3
+        with (
+            self.assertLogsContains(log_message),
+            self.assertRaisesSystemExit(3),
         ):
             # it fails because temp_directory has already been deleted
             config.write_token('some-random-token')
@@ -357,9 +364,10 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             os.unlink(config_ini)
             log_message = f'Cannot read {config_ini}'
 
-            with self.assertLogsContains(
-                log_message
-            ), self.assertRaisesSystemExit(3):
+            with (
+                self.assertLogsContains(log_message),
+                self.assertRaisesSystemExit(3),
+            ):
                 ConfigHandler(directories=[temp_directory])
 
     @staticmethod

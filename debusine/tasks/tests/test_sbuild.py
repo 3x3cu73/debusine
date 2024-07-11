@@ -365,10 +365,13 @@ class SbuildTaskTests(
         debusine_mock = self.mock_debusine()
         debusine_mock.artifact_get.return_value = source_artifact
 
-        with mock.patch.object(
-            self.task, "fetch_artifact", autospec=True, return_value=True
-        ) as fetch_artifact_mocked, self.assertRaisesRegex(
-            AssertionError, r"No \.dsc file found in source package\."
+        with (
+            mock.patch.object(
+                self.task, "fetch_artifact", autospec=True, return_value=True
+            ) as fetch_artifact_mocked,
+            self.assertRaisesRegex(
+                AssertionError, r"No \.dsc file found in source package\."
+            ),
         ):
             self.task.fetch_input(directory)
 

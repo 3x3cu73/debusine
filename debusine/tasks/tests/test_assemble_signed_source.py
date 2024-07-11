@@ -461,9 +461,12 @@ class AssembleSignedSourceTests(
         """_extract_binary raises AssembleError if dpkg-deb exits non-zero."""
         execute_directory = self.create_temporary_directory()
 
-        with self.assertRaisesRegex(
-            AssembleError, "dpkg-deb exited with code 1"
-        ), mock.patch.object(self.task, "run_cmd", return_value=1):
+        with (
+            self.assertRaisesRegex(
+                AssembleError, "dpkg-deb exited with code 1"
+            ),
+            mock.patch.object(self.task, "run_cmd", return_value=1),
+        ):
             self.task._extract_binary(
                 Path("foo.deb"), execute_directory / "template"
             )
@@ -472,11 +475,12 @@ class AssembleSignedSourceTests(
         """_extract_binary calls dpkg-deb properly."""
         execute_directory = self.create_temporary_directory()
 
-        with self.assertLogs(
-            "debusine.tasks", level=logging.INFO
-        ) as log, mock.patch.object(
-            self.task, "run_cmd", return_value=0
-        ) as mock_run_cmd:
+        with (
+            self.assertLogs("debusine.tasks", level=logging.INFO) as log,
+            mock.patch.object(
+                self.task, "run_cmd", return_value=0
+            ) as mock_run_cmd,
+        ):
             self.task._extract_binary(
                 Path("foo.deb"), execute_directory / "template"
             )
@@ -725,9 +729,12 @@ class AssembleSignedSourceTests(
         local_source_path = local_execute_directory / "source"
         local_source_path.mkdir()
 
-        with self.assertRaisesRegex(
-            AssembleError, "dpkg-source exited with code 1"
-        ), mock.patch.object(self.task, "run_cmd", return_value=1):
+        with (
+            self.assertRaisesRegex(
+                AssembleError, "dpkg-source exited with code 1"
+            ),
+            mock.patch.object(self.task, "run_cmd", return_value=1),
+        ):
             self.task._build_source_package(local_source_path)
 
     def test_build_source_package_dpkg_genchanges_error(self) -> None:
@@ -750,9 +757,12 @@ class AssembleSignedSourceTests(
             )
         )
 
-        with self.assertRaisesRegex(
-            AssembleError, "dpkg-genchanges exited with code 1"
-        ), mock.patch.object(self.task, "run_cmd", side_effect=[0, 1]):
+        with (
+            self.assertRaisesRegex(
+                AssembleError, "dpkg-genchanges exited with code 1"
+            ),
+            mock.patch.object(self.task, "run_cmd", side_effect=[0, 1]),
+        ):
             self.task._build_source_package(local_source_path)
 
     def test_build_source_package_success(self) -> None:
@@ -776,11 +786,12 @@ class AssembleSignedSourceTests(
             )
         )
 
-        with self.assertLogs(
-            "debusine.tasks", level=logging.INFO
-        ) as log, mock.patch.object(
-            self.task, "run_cmd", return_value=0
-        ) as mock_run_cmd:
+        with (
+            self.assertLogs("debusine.tasks", level=logging.INFO) as log,
+            mock.patch.object(
+                self.task, "run_cmd", return_value=0
+            ) as mock_run_cmd,
+        ):
             self.task._build_source_package(local_source_path)
 
         expected_changes_path = (
@@ -1099,11 +1110,14 @@ class AssembleSignedSourceTests(
                 kwargs.setdefault("stderr", subprocess.PIPE)
                 return subprocess.run(args, **kwargs)
 
-        with mock.patch.object(
-            self.task, "_prepare_executor_instance", autospec=True
-        ), mock.patch.object(
-            self.task, "executor_instance", autospec=True
-        ) as mock_executor_instance:
+        with (
+            mock.patch.object(
+                self.task, "_prepare_executor_instance", autospec=True
+            ),
+            mock.patch.object(
+                self.task, "executor_instance", autospec=True
+            ) as mock_executor_instance,
+        ):
             mock_executor_instance.file_pull.side_effect = shutil.copy2
             mock_executor_instance.file_push.side_effect = shutil.copy2
             mock_executor_instance.run.side_effect = run

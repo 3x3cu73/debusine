@@ -78,8 +78,11 @@ class CollectionTests(TestHelpersMixin, TestCase):
             name=name, category=category, workspace=self.workspace
         )
 
-        with transaction.atomic(), self.assertRaisesRegex(
-            IntegrityError, "db_collection_unique_name_category_workspace"
+        with (
+            transaction.atomic(),
+            self.assertRaisesRegex(
+                IntegrityError, "db_collection_unique_name_category_workspace"
+            ),
         ):
             Collection.objects.create(
                 name=name, category=category, workspace=self.workspace

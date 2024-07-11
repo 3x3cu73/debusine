@@ -71,6 +71,7 @@ strict_settings = false
 [tool.black]
 line-length=80
 skip-string-normalization = true
+target-version = ["py311"]
 
 [tool.codespell]
 skip = '.git,*.pdf,*.svg,*.min.js,coverage,_build'

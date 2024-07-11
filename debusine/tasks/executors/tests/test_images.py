@@ -395,9 +395,12 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         FooExecutor = MagicMock()
         FooExecutor.clean_up_image.side_effect = Exception("Can't find it.")
 
-        with patch.dict(
-            "debusine.tasks.executors.base._backends", {"foo": FooExecutor}
-        ), self.assertLogsContains(
-            "Failed to clean up 99 backend foo", logger=images_log
+        with (
+            patch.dict(
+                "debusine.tasks.executors.base._backends", {"foo": FooExecutor}
+            ),
+            self.assertLogsContains(
+                "Failed to clean up 99 backend foo", logger=images_log
+            ),
         ):
             self.image_cache.clean_up_old_images()

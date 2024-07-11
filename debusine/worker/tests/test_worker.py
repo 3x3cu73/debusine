@@ -257,8 +257,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         self.setup_worker()
-        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
-            3
+        with (
+            self.assertLogsContains(log_message),
+            self.assertRaisesSystemExit(3),
         ):
             self.async_run(self.worker.connect())
 
@@ -312,9 +313,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         # It tried twice to connect: once before the call to
         # Worker._wait_before_reconnect and once when it has been executed
-        with self.assertLogsContains(
-            log_message, expected_count=2, level=logging.DEBUG
-        ), self.assertRaises(StopAsyncIteration):
+        with (
+            self.assertLogsContains(
+                log_message, expected_count=2, level=logging.DEBUG
+            ),
+            self.assertRaises(StopAsyncIteration),
+        ):
             await self.worker.connect()
 
         # It's called twice: first it returns None and the second time raises
@@ -335,8 +339,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             'Could not register. Server HTTP status code: 0 '
             'Body: Not available'
         )
-        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
-            3
+        with (
+            self.assertLogsContains(log_message),
+            self.assertRaisesSystemExit(3),
         ):
             await self.worker.connect()
 
@@ -355,8 +360,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             ),
         )
         log_message = "Could not register. Server unreachable: "
-        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
-            3
+        with (
+            self.assertLogsContains(log_message),
+            self.assertRaisesSystemExit(3),
         ):
             await self.worker.connect()
 
@@ -374,8 +380,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker()
 
-        with self.assertLogsContains(log_message), self.assertRaisesSystemExit(
-            3
+        with (
+            self.assertLogsContains(log_message),
+            self.assertRaisesSystemExit(3),
         ):
             self.async_run(self.worker.connect())
 
@@ -398,9 +405,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         # The first one Work._wait_before_reconnect wasn't called, then
         # twice before Work._wait_before_reconnect returns None twice
 
-        with self.assertLogsContains(
-            log_message, expected_count=3
-        ), self.assertRaises(StopAsyncIteration):
+        with (
+            self.assertLogsContains(log_message, expected_count=3),
+            self.assertRaises(StopAsyncIteration),
+        ):
             # StopAsyncIteration because mocked_sleep side_effects
             await self.worker.connect()
 
@@ -438,9 +446,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             '_asyncio_sleep', side_effect=[None, None]
         )
 
-        with self.assertRaises(StopAsyncIteration), self.assertLogsContains(
-            self.config.token, expected_count=3
-        ) as logs:
+        with (
+            self.assertRaises(StopAsyncIteration),
+            self.assertLogsContains(
+                self.config.token, expected_count=3
+            ) as logs,
+        ):
             # RuntimeError due to the implementation of the mocked
             # returning None twice
             await self.worker.connect()
@@ -522,11 +533,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertIsNone(self.server_latest_request)
 
         self.setup_worker(worker_type=WorkerType.SIGNING)
-        with mock.patch(
-            "debusine.worker._worker.analyze_worker_all_executors",
-            return_value={},
-        ), mock.patch(
-            "debusine.tasks.BaseTask.analyze_worker_all_tasks", return_value={}
+        with (
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                return_value={},
+            ),
+            mock.patch(
+                "debusine.tasks.BaseTask.analyze_worker_all_tasks",
+                return_value={},
+            ),
         ):
             await self.worker.connect()
 

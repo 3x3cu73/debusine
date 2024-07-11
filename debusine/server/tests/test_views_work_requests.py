@@ -312,9 +312,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
             work_request_serialized['workspace'] = workspace_name
 
-        with self.captureOnCommitCallbacks(execute=True), mock.patch(
-            "debusine.server.scheduler.schedule_task.delay"
-        ) as mock_schedule_task_delay:
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            mock.patch(
+                "debusine.server.scheduler.schedule_task.delay"
+            ) as mock_schedule_task_delay,
+        ):
             response = self.post_work_requests(work_request_serialized)
         assert isinstance(response, JSONResponseProtocol)
         work_request = WorkRequest.objects.latest('created_at')

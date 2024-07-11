@@ -24,10 +24,13 @@ class SigningWorkerCommandTests(TestHelpersMixin, TestCase):
 
     def test_no_options(self) -> None:
         """Default to making a signing worker logging to stderr."""
-        with mock.patch(
-            "debusine.signing.management.commands.signing_worker.Worker",
-            autospec=True,
-        ) as mock_worker, self.assertRaises(SystemExit):
+        with (
+            mock.patch(
+                "debusine.signing.management.commands.signing_worker.Worker",
+                autospec=True,
+            ) as mock_worker,
+            self.assertRaises(SystemExit),
+        ):
             mock_worker().main = AsyncMock()
 
             call_command("signing_worker")
@@ -38,10 +41,13 @@ class SigningWorkerCommandTests(TestHelpersMixin, TestCase):
 
     def test_log_file(self) -> None:
         """The --log-file option is passed through to the worker."""
-        with mock.patch(
-            "debusine.signing.management.commands.signing_worker.Worker",
-            autospec=True,
-        ) as mock_worker, self.assertRaises(SystemExit):
+        with (
+            mock.patch(
+                "debusine.signing.management.commands.signing_worker.Worker",
+                autospec=True,
+            ) as mock_worker,
+            self.assertRaises(SystemExit),
+        ):
             mock_worker().main = AsyncMock()
 
             call_command("signing_worker", "--log-file", "/dev/null")
@@ -52,10 +58,13 @@ class SigningWorkerCommandTests(TestHelpersMixin, TestCase):
 
     def test_log_level(self) -> None:
         """The --log-level option is passed through to the worker."""
-        with mock.patch(
-            "debusine.signing.management.commands.signing_worker.Worker",
-            autospec=True,
-        ) as mock_worker, self.assertRaises(SystemExit):
+        with (
+            mock.patch(
+                "debusine.signing.management.commands.signing_worker.Worker",
+                autospec=True,
+            ) as mock_worker,
+            self.assertRaises(SystemExit),
+        ):
             mock_worker().main = AsyncMock()
 
             call_command("signing_worker", "--log-level", "DEBUG")
@@ -66,13 +75,15 @@ class SigningWorkerCommandTests(TestHelpersMixin, TestCase):
 
     def test_run_worker(self) -> None:
         """Run a signing worker."""
-        with mock.patch(
-            "debusine.worker._worker.ConfigHandler", autospec=True
-        ) as mock_config_handler, mock.patch(
-            "debusine.worker.Worker.main", autospec=True
-        ) as mock_main, self.assertRaises(
-            SystemExit
-        ) as raised:
+        with (
+            mock.patch(
+                "debusine.worker._worker.ConfigHandler", autospec=True
+            ) as mock_config_handler,
+            mock.patch(
+                "debusine.worker.Worker.main", autospec=True
+            ) as mock_main,
+            self.assertRaises(SystemExit) as raised,
+        ):
             mock_config_handler().log_file = None
             mock_config_handler().log_level = None
 

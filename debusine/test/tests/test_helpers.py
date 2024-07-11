@@ -409,9 +409,10 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         )
 
         with self.assertRaisesRegex(self.failureException, expected_message):
-            with self.assertRaisesRegex(
-                SystemExit, '3'
-            ), self.assertLogsContains('The wanted message'):
+            with (
+                self.assertRaisesRegex(SystemExit, '3'),
+                self.assertLogsContains('The wanted message'),
+            ):
                 logging.warning('Unrelated message')
                 raise SystemExit(3)
 

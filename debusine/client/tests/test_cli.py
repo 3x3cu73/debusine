@@ -131,8 +131,9 @@ class BaseCliTests(TestHelpersMixin, TestCase):
         stderr = io.StringIO()
         stdout = io.StringIO()
 
-        with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(
-            stdout
+        with (
+            contextlib.redirect_stderr(stderr),
+            contextlib.redirect_stdout(stdout),
         ):
             if assert_system_exit_code is not None:
                 with self.assertRaisesSystemExit(assert_system_exit_code):

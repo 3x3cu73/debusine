@@ -195,9 +195,10 @@ class Piuparts(
         if resolvconf_symlink:
             cmd.append("--path-exclude=/etc/resolv.conf")
 
-        with self._base_tar.open("rb") as input_image, processed_tar.open(
-            "wb"
-        ) as output_image:
+        with (
+            self._base_tar.open("rb") as input_image,
+            processed_tar.open("wb") as output_image,
+        ):
             self.executor_instance.run(
                 cmd, stdin=input_image, stdout=output_image
             )
