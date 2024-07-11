@@ -25,6 +25,7 @@ from rest_framework.exceptions import (
 from rest_framework.generics import (
     CreateAPIView,
     DestroyAPIView,
+    GenericAPIView,
     ListAPIView,
     RetrieveAPIView,
     UpdateAPIView,
@@ -39,6 +40,7 @@ from debusine.db.models import (
 if TYPE_CHECKING:
     CreateAPIViewBase = CreateAPIView
     DestroyAPIViewBase = DestroyAPIView
+    GenericAPIViewBase = GenericAPIView
     ListAPIViewBase = ListAPIView
     RetrieveAPIViewBase = RetrieveAPIView
     UpdateAPIViewBase = UpdateAPIView
@@ -52,6 +54,10 @@ else:
     class _DestroyAPIViewBase:
         def __class_getitem__(*args):
             return DestroyAPIView
+
+    class _GenericAPIViewBase:
+        def __class_getitem__(*args):
+            return GenericAPIView
 
     class _ListAPIViewBase:
         def __class_getitem__(*args):
@@ -67,6 +73,7 @@ else:
 
     CreateAPIViewBase = _CreateAPIViewBase
     DestroyAPIViewBase = _DestroyAPIViewBase
+    GenericAPIViewBase = _GenericAPIViewBase
     ListAPIViewBase = _ListAPIViewBase
     RetrieveAPIViewBase = _RetrieveAPIViewBase
     UpdateAPIViewBase = _UpdateAPIViewBase

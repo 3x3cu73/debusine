@@ -1188,6 +1188,17 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
 
+    def test_retry_internal(self) -> None:
+        """Internal work requests can be retried."""
+        wr_aborted = WorkRequest.objects.create_synchronization_point(
+            parent=self.workflow,
+            step="test",
+            status=WorkRequest.Statuses.ABORTED,
+        )
+
+        self.assertTrue(wr_aborted.can_retry())
+        wr_aborted.retry()
+
     def test_retry_empty_workflow(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
         self.workflow.status = WorkRequest.Statuses.ABORTED

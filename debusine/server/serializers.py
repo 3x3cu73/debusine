@@ -30,6 +30,7 @@ from debusine.db.models import (
 )
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import Workflow
+from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import WorkerType
 
 
@@ -39,6 +40,9 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
     workspace = serializers.SlugRelatedField(
         queryset=Workspace.objects.all(), slug_field="name"
+    )
+    workflow_data = serializers.JSONField(
+        source="workflow_data_json", required=False
     )
     event_reactions = serializers.JSONField(
         source='event_reactions_json', required=False
@@ -99,6 +103,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             'dynamic_task_data',
             'priority_base',
             'priority_adjustment',
+            'workflow_data',
             'event_reactions',
             'status',
             'result',
@@ -118,6 +123,24 @@ class WorkRequestUpdateSerializer(WorkRequestSerializer):
         """Ensure that only expected fields are passed."""
         kwargs["only_fields"] = self.Meta.fields
         super().__init__(*args, **kwargs)
+
+
+class WorkRequestUnblockSerializer(serializers.Serializer[Never]):
+    """Serializer for the data used to edit a manual unblock."""
+
+    notes = serializers.CharField(max_length=65536, required=False)
+    action = serializers.ChoiceField(
+        choices=WorkRequestManualUnblockAction, required=False
+    )
+
+    def validate(self, data):
+        """Ensure at least one of notes and action is present."""
+        if not data.get("notes") and data.get("action") is None:
+            raise serializers.ValidationError(
+                "At least one of notes and action must be set"
+            )
+
+        return data
 
 
 class WorkerRegisterSerializer(serializers.Serializer[Never]):

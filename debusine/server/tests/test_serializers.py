@@ -83,6 +83,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
                 'task_name',
                 'task_type',
                 'worker',
+                'workflow_data',
                 'workspace',
             },
         )
