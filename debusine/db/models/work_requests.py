@@ -664,7 +664,7 @@ class WorkRequest(models.Model):
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             created_by=self.created_by,
-            status=WorkRequest.Statuses.PENDING,
+            status=WorkRequest.Statuses.BLOCKED,
             task_type=self.task_type,
             task_name=self.task_name,
             task_data=self.task_data,
@@ -696,6 +696,9 @@ class WorkRequest(models.Model):
             workflow.result = WorkRequest.Results.NONE
             workflow.completed_at = None
             workflow.save()
+
+        if work_request.can_be_unblocked():
+            work_request.mark_pending()
 
         return work_request
 

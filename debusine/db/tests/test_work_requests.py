@@ -1103,6 +1103,47 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
         self.assertIsNone(self.workflow.completed_at)
 
+    def test_retry_supersede_blocked_by_dep(self) -> None:
+        """A retried work request is BLOCKED if it has incomplete deps."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
+        wr_dep = self.workflow.create_child("noop")
+        wr.dependencies.add(wr_dep)
+
+        wr_new = wr.retry()
+
+        self.assertEqual(wr_new.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr_new.result, WorkRequest.Results.NONE)
+        self.assertEqual(wr_new.unblock_strategy, wr.unblock_strategy)
+        self.assertEqual(wr_new.supersedes, wr)
+        self.assertEqual(wr.superseded, wr_new)
+        self.assertQuerysetEqual(wr_new.dependencies.all(), [wr_dep])
+
+    def test_retry_supersede_blocked_manual(self) -> None:
+        """A retried work request is BLOCKED if it needs manual unblocking."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop", status=WorkRequest.Statuses.ABORTED
+        )
+        wr.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        wr.save()
+
+        wr_new = wr.retry()
+
+        self.assertEqual(wr_new.status, WorkRequest.Statuses.BLOCKED)
+        self.assertEqual(wr_new.result, WorkRequest.Results.NONE)
+        self.assertEqual(wr_new.unblock_strategy, wr.unblock_strategy)
+        self.assertEqual(wr_new.supersedes, wr)
+        self.assertEqual(wr.superseded, wr_new)
+
     def test_retry_in_running_workflow(self) -> None:
         """Test retrying a task in a running workflow."""
         # An aborted workflow, with a failed task and one depending on it
