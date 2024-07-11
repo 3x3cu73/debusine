@@ -137,9 +137,10 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         tar_artifact = TarArtifact(artifact=artifact)
 
-        with self.assertLogsContains(
-            str(local_path), expected_count=2
-        ), self.assertRaises(StopIteration):
+        with (
+            self.assertLogsContains(str(local_path), expected_count=2),
+            self.assertRaises(StopIteration),
+        ):
             tar_artifact.__next__()
 
         self.assertTrue(tar_artifact._tar_file.closed)

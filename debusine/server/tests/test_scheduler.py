@@ -348,11 +348,14 @@ class SchedulerTests(HelperMixin, TestCase):
         wr.status = WorkRequest.Statuses.PENDING
         wr.save()
 
-        with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.callback"
-        ) as mock_noop_callback, self.assertLogs(
-            "debusine.server.scheduler", level=logging.WARNING
-        ) as log:
+        with (
+            mock.patch(
+                "debusine.server.workflows.noop.NoopWorkflow.callback"
+            ) as mock_noop_callback,
+            self.assertLogs(
+                "debusine.server.scheduler", level=logging.WARNING
+            ) as log,
+        ):
             self.assertEqual(schedule(), [])
 
         mock_noop_callback.assert_not_called()
@@ -383,12 +386,15 @@ class SchedulerTests(HelperMixin, TestCase):
         wr.status = WorkRequest.Statuses.PENDING
         wr.save()
 
-        with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.callback",
-            side_effect=ValueError("Boom"),
-        ) as mock_noop_callback, self.assertLogs(
-            "debusine.server.scheduler", level=logging.WARNING
-        ) as log:
+        with (
+            mock.patch(
+                "debusine.server.workflows.noop.NoopWorkflow.callback",
+                side_effect=ValueError("Boom"),
+            ) as mock_noop_callback,
+            self.assertLogs(
+                "debusine.server.scheduler", level=logging.WARNING
+            ) as log,
+        ):
             self.assertEqual(schedule(), [])
 
         mock_noop_callback.assert_called_once_with(wr)
@@ -440,11 +446,14 @@ class SchedulerTests(HelperMixin, TestCase):
         workflow.task_data = {"nonsense": ""}
         workflow.save()
 
-        with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.populate"
-        ) as mock_noop_populate, self.assertLogs(
-            "debusine.server.scheduler", level=logging.WARNING
-        ) as log:
+        with (
+            mock.patch(
+                "debusine.server.workflows.noop.NoopWorkflow.populate"
+            ) as mock_noop_populate,
+            self.assertLogs(
+                "debusine.server.scheduler", level=logging.WARNING
+            ) as log,
+        ):
             self.assertEqual(schedule(), [])
 
         mock_noop_populate.assert_not_called()
@@ -468,12 +477,15 @@ class SchedulerTests(HelperMixin, TestCase):
             template=template, data={}, created_by=user
         )
 
-        with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.populate",
-            side_effect=ValueError("Boom"),
-        ) as mock_noop_populate, self.assertLogs(
-            "debusine.server.scheduler", level=logging.WARNING
-        ) as log:
+        with (
+            mock.patch(
+                "debusine.server.workflows.noop.NoopWorkflow.populate",
+                side_effect=ValueError("Boom"),
+            ) as mock_noop_populate,
+            self.assertLogs(
+                "debusine.server.scheduler", level=logging.WARNING
+            ) as log,
+        ):
             self.assertEqual(schedule(), [])
 
         mock_noop_populate.assert_called_once_with()

@@ -414,8 +414,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         mocker.side_effect = ValueError(msg)
         self.addCleanup(patcher.stop)
 
-        with self.assertRaisesRegex(ValueError, msg), self.assertLogs(
-            self.task.logger
+        with (
+            self.assertRaisesRegex(ValueError, msg),
+            self.assertLogs(self.task.logger),
         ):
             self.task.execute_logging_exceptions()
 
@@ -722,10 +723,14 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task,
+                "configure_for_execution",
+                autospec=True,
+                side_effect=exc,
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -745,12 +750,12 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True, side_effect=exc),
         ):
             self.assertFalse(self.task._execute())
 
@@ -769,17 +774,18 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task,
-            "check_directory_for_consistency_errors",
-            autospec=True,
-            side_effect=exc,
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task,
+                "check_directory_for_consistency_errors",
+                autospec=True,
+                side_effect=exc,
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -797,17 +803,18 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         """_execute(): if the output directory has consistency errors."""
         msg = "Consistency error"
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task,
-            "check_directory_for_consistency_errors",
-            autospec=True,
-            return_value=[msg],
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task,
+                "check_directory_for_consistency_errors",
+                autospec=True,
+                return_value=[msg],
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -823,14 +830,15 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task, "upload_artifacts", autospec=True, side_effect=exc
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -850,16 +858,16 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True
-        ), mock.patch.object(
-            self.task, "cleanup", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
+            mock.patch.object(
+                self.task, "cleanup", autospec=True, side_effect=exc
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -1135,9 +1143,10 @@ class RunCommandTaskTests(
 
     def test_run_cmd_run_as_root_raise_value_error(self):
         """run_cmd() raise ValueError: run_as_root requires executor."""
-        with self.create_temporary_file().open(
-            "wb"
-        ) as cmd_log, self.create_temporary_file().open("wb") as out_file:
+        with (
+            self.create_temporary_file().open("wb") as cmd_log,
+            self.create_temporary_file().open("wb") as out_file,
+        ):
             msg = r"^run_as_root requires an executor$"
             self.assertRaisesRegex(
                 ValueError,
@@ -1513,9 +1522,10 @@ class RunCommandTaskTests(
             expected_returncode
         )
 
-        with self.create_temporary_file().open(
-            "wb"
-        ) as cmd_log, self.create_temporary_file().open("wb") as out_file:
+        with (
+            self.create_temporary_file().open("wb") as cmd_log,
+            self.create_temporary_file().open("wb") as out_file,
+        ):
             actual_returncode = self.task._run_cmd(
                 cmd,
                 temp_directory,
@@ -1779,14 +1789,17 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         """_execute(): self.executor is not None: call directory_push()."""
         self.task.executor_instance = MagicMock(spec=InstanceInterface)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True, return_value=True
-        ) as fetch_input_mocked, mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True, return_value=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True
+        with (
+            mock.patch.object(
+                self.task, "fetch_input", autospec=True, return_value=True
+            ) as fetch_input_mocked,
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(
+                self.task, "run", autospec=True, return_value=True
+            ),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
         ):
             self.task._execute()
 
@@ -1804,14 +1817,15 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.task.executor_instance.run.return_value.returncode = 0
         self.task.executor_instance.is_started.return_value = True
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True, return_value=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution"
-        ), mock.patch.object(
-            self.task, "run", autospec=True, return_value=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True
+        with (
+            mock.patch.object(
+                self.task, "fetch_input", autospec=True, return_value=True
+            ),
+            mock.patch.object(self.task, "configure_for_execution"),
+            mock.patch.object(
+                self.task, "run", autospec=True, return_value=True
+            ),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
         ):
             self.task._execute()
 

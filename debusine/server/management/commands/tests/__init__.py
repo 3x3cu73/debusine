@@ -40,8 +40,10 @@ def call_command(
     exit_code: int | str = "command did not raise SystemExit or call sys.exit"
 
     try:
-        with redirect_stderr(stderr), redirect_stdout(stdout), _redirect_stdin(
-            stdin
+        with (
+            redirect_stderr(stderr),
+            redirect_stdout(stdout),
+            _redirect_stdin(stdin),
         ):
             django_call_command(cmd, *args, **kwargs, verbosity=verbosity)
     except SystemExit as exc:

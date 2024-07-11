@@ -124,7 +124,7 @@ class LintianView(WorkRequestPlugin):
                 tags_with_information[filename][tag_name] = LintianAnalysisTag(
                     **tags_information[tag_name],
                     uuid=uuid.uuid4(),
-                    occurrences=occurrences
+                    occurrences=occurrences,
                 )
 
         return tags_with_information
