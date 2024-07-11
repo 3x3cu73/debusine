@@ -10,10 +10,21 @@
 """Template tag library to render Debusine UI elements."""
 
 from django import template
+from django.db.models import Model
 
 from debusine.web.views.base import Widget
+from debusine.web.views.ui_shortcuts import UIShortcut
 
 register = template.Library()
+
+
+@register.simple_tag
+def ui_shortcuts(obj: Model) -> list[UIShortcut]:
+    """Return the stored UI shortcuts for the given object."""
+    stored = getattr(obj, "_ui_shortcuts", None)
+    if stored is None:
+        return []
+    return stored
 
 
 @register.simple_tag(takes_context=True)

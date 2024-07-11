@@ -1,5 +1,5 @@
 {% extends "web/_base.html" %}
-{% load ui_shortcuts %}
+{% load debusine %}
 {% block main-layout %}
     <div class="row">
         <div class="col-8">
@@ -12,10 +12,19 @@
                  id="right-sidebar-shortcuts">
                 {% block ui-shortcuts %}
                     {% for shortcut in main_ui_shortcuts %}
-                        {% render_ui_shortcut shortcut %}
+                        {% widget shortcut %}
                     {% endfor %}
                 {% endblock %}
             </div>
+            {% block sidebar %}
+                {% if sidebar_items %}
+                    <div id="workrequest-sidebar" class="mt-2 list-group">
+                        {% for item in sidebar_items %}
+                            {% widget item %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endblock %}
             {% block content-right %}{% endblock %}
         </div>
     </div>

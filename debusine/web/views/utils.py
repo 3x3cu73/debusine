@@ -11,7 +11,6 @@
 
 from typing import Any
 
-from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
 import pygments
@@ -57,10 +56,3 @@ def format_yaml(data: Any) -> str:
         yaml.dump(data, Dumper=UIDumper), lexer, formatter
     )
     return SafeString(formatted)
-
-
-def title_text(title: str, text: str) -> str:
-    """Return the given text with title as a tooltip."""
-    return format_html(
-        '<span title="{title}">{text}</span>', title=title, text=text
-    )

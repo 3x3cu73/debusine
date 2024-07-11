@@ -1,5 +1,5 @@
 {% load artifacts %}
-{% load ui_shortcuts %}
+{% load debusine %}
 {% for artifact in artifacts %}
     <tr>
         <td>
@@ -16,7 +16,7 @@
                  aria-label="Artifact shortcuts">
                 {% ui_shortcuts artifact as shortcuts %}
                 {% for shortcut in shortcuts %}
-                    {% render_ui_shortcut shortcut %}
+                    {% widget shortcut %}
                 {% endfor %}
             </div>
         </td>

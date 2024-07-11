@@ -15,36 +15,29 @@ from typing import Any
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
-from django.utils.formats import date_format
-from django.utils.html import format_html
-from django.utils.timesince import timesince
 from django.views.generic.base import View
 
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, WorkRequest, Workspace
 from debusine.db.models.work_requests import CannotRetry
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
 from debusine.web.utils import ui_prototype
+from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
+    BaseUIView,
     CreateViewBase,
     DetailViewBase,
     ListViewBase,
 )
-from debusine.web.views.ui_shortcuts import (
-    SidebarAction,
-    SidebarElement,
-    SidebarItem,
-    UIShortcut,
-    UIShortcutsView,
-)
-from debusine.web.views.utils import PaginationMixin, format_yaml, title_text
+from debusine.web.views.base_rightbar import RightbarUIView
+from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
-class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
+class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
     """List work requests."""
 
     model = WorkRequest
@@ -77,213 +70,38 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
             and self._validation_error_message is None
         )
 
-    def get_main_ui_shortcuts(self) -> list[UIShortcut]:
+    def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""
         actions = super().get_main_ui_shortcuts()
         if self.request.user.is_authenticated and self.object.can_retry():
-            actions.append(UIShortcut.create_work_request_retry(self.object))
+            actions.append(ui_shortcuts.create_work_request_retry(self.object))
         return actions
 
     @ui_prototype
-    def get_sidebar_items(self) -> list[SidebarItem]:
+    def get_sidebar_items(self) -> list[sidebar.SidebarItem]:
         """Return a list of sidebar items."""
         items = super().get_sidebar_items()
-        items.append(
-            SidebarElement(
-                icon="hammer",
-                title="Work request",
-                content=format_html(
-                    "{id} {name}",
-                    id=self.object.id,
-                    name=title_text(
-                        f"{self.object.task_type} task", self.object.task_name
-                    ),
-                ),
-            )
-        )
+        items.append(sidebar.create_work_request(self.object, link=False))
         if hasattr(self.object, "superseded"):
-            items.append(
-                SidebarAction(
-                    url=reverse(
-                        "work_requests:detail",
-                        kwargs={"pk": self.object.superseded.id},
-                    ),
-                    title="Superseded by",
-                    icon="arrow-repeat",
-                    content=str(self.object.superseded),
-                )
-            )
+            items.append(sidebar.create_work_request_superseded(self.object))
         if self.object.supersedes:
-            items.append(
-                SidebarAction(
-                    url=reverse(
-                        "work_requests:detail",
-                        kwargs={"pk": self.object.supersedes.id},
-                    ),
-                    title="Supersedes",
-                    icon="shuffle",
-                    content=str(self.object.supersedes),
-                )
-            )
-        if self.object.is_part_of_workflow:
-            workflow = self.object.get_workflow_root()
-            assert workflow is not None
-            items.append(
-                SidebarAction(
-                    url=reverse(
-                        "work_requests:detail", kwargs={"pk": workflow.pk}
-                    ),
-                    title="Workflow",
-                    icon="diagram-3",
-                    content=str(workflow),
-                )
-            )
-        else:
-            items.append(
-                SidebarElement(
-                    title="Workflow",
-                    icon="diagram-3",
-                    content="none",
-                )
-            )
-
-        match self.object.status:
-            case (
-                WorkRequest.Statuses.PENDING
-                | WorkRequest.Statuses.RUNNING
-                | WorkRequest.Statuses.BLOCKED
-            ):
-                status_bg = "secondary"
-            case WorkRequest.Statuses.COMPLETED:
-                status_bg = "primary"
-            case WorkRequest.Statuses.ABORTED:
-                status_bg = "dark"
+            items.append(sidebar.create_work_request_supersedes(self.object))
+        items.append(sidebar.create_workflow(self.object.get_workflow_root()))
+        items.append(sidebar.create_work_request_status(self.object))
+        items.append(sidebar.create_workspace(self.object.workspace))
         items.append(
-            SidebarElement(
-                icon="heart-pulse",
-                title="Status",
-                content=format_html(
-                    '<span class="badge text-bg-{bg}">{status}</span>',
-                    bg=status_bg,
-                    status=self.object.status.capitalize(),
-                ),
-            )
+            sidebar.create_user(self.object.created_by, context=self.object)
         )
-
-        result_bg: str | None
-        match self.object.result:
-            case WorkRequest.Results.NONE:
-                result_bg = None
-            case WorkRequest.Results.SUCCESS:
-                result_bg = "success"
-            case WorkRequest.Results.FAILURE:
-                result_bg = "warning"
-            case WorkRequest.Results.ERROR:
-                result_bg = "danger"
-        if result_bg is not None:
-            items.append(
-                SidebarElement(
-                    icon="check2-circle",
-                    title="Result",
-                    content=format_html(
-                        '<span class="badge text-bg-{bg}">{result}</span>',
-                        bg=result_bg,
-                        result=self.object.result.capitalize(),
-                    ),
-                )
-            )
-
-        items.append(
-            SidebarAction(
-                url=reverse(
-                    "workspaces:detail",
-                    kwargs={"wname": self.object.workspace.name},
-                ),
-                icon="person-workspace",
-                title="Workspace",
-                content=self.object.workspace.name,
-            )
-        )
-        items.append(
-            SidebarElement(
-                icon="person-circle",
-                title="User who created the work request",
-                content=str(self.object.created_by) or "-",
-            )
-        )
-        items.append(
-            SidebarElement(
-                icon="clock",
-                icon_title="Created",
-                title=date_format(self.object.created_at, "DATETIME_FORMAT"),
-                content=timesince(self.object.created_at) + " ago",
-            )
-        )
-        items.append(
-            SidebarElement(
-                icon="pc-horizontal",
-                title="Worker",
-                content=self.object.worker.name if self.object.worker else "-",
-            )
-        )
-        if self.object.started_at:
-            items.append(
-                SidebarElement(
-                    icon="rocket-takeoff",
-                    icon_title="Time from creation to start",
-                    title=date_format(
-                        self.object.started_at, "DATETIME_FORMAT"
-                    ),
-                    content=timesince(
-                        self.object.created_at, self.object.started_at
-                    ),
-                )
-            )
-        else:
-            items.append(
-                SidebarElement(
-                    icon="rocket-takeoff",
-                    title="Time from creation to start",
-                    content="-",
-                )
-            )
-        if self.object.started_at and self.object.completed_at:
-            items.append(
-                SidebarElement(
-                    icon="stopwatch",
-                    icon_title="Duration",
-                    title=date_format(
-                        self.object.completed_at, "DATETIME_FORMAT"
-                    ),
-                    content=timesince(
-                        self.object.started_at, self.object.completed_at
-                    ),
-                )
-            )
-        else:
-            items.append(
-                SidebarElement(
-                    icon="stopwatch",
-                    title="Duration",
-                    content="-",
-                )
-            )
-        if self.object.expire_at:
-            items.append(
-                SidebarElement(
-                    icon="hourglass-split",
-                    icon_title="Expiration date",
-                    title=date_format(self.object.expire_at, "DATETIME_FORMAT"),
-                    content=timesince(self.object.expire_at),
-                )
-            )
-        else:
-            items.append(
-                SidebarElement(
-                    icon="hourglass-split", title="Expiration date", content="-"
-                )
-            )
+        items.append(sidebar.create_created_at(self.object.created_at))
+        items.append(sidebar.create_worker(self.object.worker))
+        items.append(sidebar.create_work_request_started_at(self.object))
+        items.append(sidebar.create_work_request_duration(self.object))
+        items.append(sidebar.create_expire_at(self.object.expire_at))
         return items
+
+    def get_title(self) -> str:
+        """Get the title for the page."""
+        return f"Work request {self.object.id}"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """
@@ -331,11 +149,11 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
 
         # Generate UI shortcuts for artifacts
         for artifact in source_artifacts + built_artifacts:
-            actions: list[UIShortcut] = [
-                UIShortcut.create_artifact_view(artifact),
-                UIShortcut.create_artifact_download(artifact),
-            ]
-            self.add_object_shortcuts(artifact, *actions)
+            self.add_object_ui_shortcuts(
+                artifact,
+                ui_shortcuts.create_artifact_view(artifact),
+                ui_shortcuts.create_artifact_download(artifact),
+            )
 
         context["built_artifacts"] = built_artifacts
         context["task_data"] = format_yaml(self.object.task_data)
@@ -377,7 +195,9 @@ class WorkRequestPlugin:
         raise NotImplementedError()
 
 
-class WorkRequestListView(PaginationMixin, ListViewBase[WorkRequest]):
+class WorkRequestListView(
+    BaseUIView, PaginationMixin, ListViewBase[WorkRequest]
+):
     """List work requests."""
 
     model = WorkRequest
@@ -385,13 +205,18 @@ class WorkRequestListView(PaginationMixin, ListViewBase[WorkRequest]):
     context_object_name = "work_request_list"
     paginate_by = 50
 
+    def get_workspace(self) -> Workspace | None:
+        """Return the current workspace, if any."""
+        if workspace_name := self.request.GET.get("workspace"):
+            return get_object_or_404(Workspace, name=workspace_name)
+        return None
+
     def get_queryset(self):
         """Filter work requests displayed by the workspace GET parameter."""
         queryset = super().get_queryset().exclude(task_type=TaskTypes.INTERNAL)
 
-        workspace_name = self.request.GET.get("workspace")
-        if workspace_name is not None:
-            queryset = queryset.filter(workspace__name=workspace_name)
+        if self.workspace is not None:
+            queryset = queryset.filter(workspace=self.workspace)
 
         if not self.request.user.is_authenticated:
             # Non-authenticated users can only list WorkRequests in
@@ -417,9 +242,6 @@ class WorkRequestListView(PaginationMixin, ListViewBase[WorkRequest]):
 
         context["order"] = self.get_ordering().removeprefix("-")
         context["asc"] = self.request.GET.get("asc", "0")
-
-        if workspace := self.request.GET.get("workspace"):
-            context["workspace"] = workspace
 
         return context
 

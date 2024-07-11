@@ -1,4 +1,4 @@
-{% extends "web/_base.html" %}
+{% extends base_template %}
 {% block navbar_left %}
     {{ block.super }}
     {% include "web/_collection-menu.html" with collection=collection only %}
@@ -21,12 +21,6 @@
                 <th>Retains artifacts</th>
                 <td>{{ collection.retains_artifacts }}</td>
             </tr>
-            <tr>
-                <th>Workspace</th>
-                <td>
-                    <a href="{% url 'workspaces:detail' wname=collection.workspace.name %}">{{ collection.workspace.name }}</a>
-                </td>
-            </tr>
             {% if collection.workflow %}
                 <tr>
                     <th>Workflow</th>
@@ -35,16 +29,14 @@
                     </td>
                 </tr>
             {% endif %}
-            {% if data_yaml %}
-                <tr>
-                    <th>Data</th>
-                    <td>
-                        <pre>{{data_yaml}}</pre>
-                    </td>
-                </tr>
-            {% endif %}
         </tbody>
     </table>
+    {% if data %}
+        <div id="metadata" class="card mb-2">
+            <div class="card-header">Metadata</div>
+            <div class="card-body text-white bg-dark">{{ data }}</div>
+        </div>
+    {% endif %}
     <h2>Contents</h2>
     {% if not collections and not artifacts and not bare %}
         <p>The collection is empty</p>
