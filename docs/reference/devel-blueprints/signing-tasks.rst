@@ -50,7 +50,7 @@ The ``task_data`` for this task may contain the following keys:
 
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` artifact
-  that will be used to unpack binary packages
+  that will be used to unpack binary packages using the ``unshare`` backend
 
 The task operates as follows:
 
@@ -116,8 +116,8 @@ The ``task_data`` for this task may contain the following keys:
 
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` artifact
-  that will be used to pack the source package.  ``dpkg-dev`` will be
-  installed there if necessary.
+  that will be used to pack the source package using the ``unshare``
+  backend.  ``dpkg-dev`` will be installed there if necessary.
 * ``template`` (:ref:`lookup-single`, required): a
   :ref:`debian:binary-package <artifact-binary-package>` artifact containing
   a `source template
