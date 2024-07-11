@@ -42,7 +42,6 @@ from debusine.db.models import (
     Worker,
     WorkflowTemplate,
     Workspace,
-    default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
@@ -161,7 +160,7 @@ class Playground(ArtifactPlayground):
         return Collection.objects.create(
             name=name,
             category=category,
-            workspace=workspace or default_workspace(),
+            workspace=workspace or self.get_default_workspace(),
             data=data or {},
         )
 
@@ -177,7 +176,7 @@ class Playground(ArtifactPlayground):
         """Create a workflow template."""
         return WorkflowTemplate.objects.create(
             name=name,
-            workspace=workspace or default_workspace(),
+            workspace=workspace or self.get_default_workspace(),
             task_name=task_name,
             task_data=task_data or {},
             **kwargs,
