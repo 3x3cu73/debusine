@@ -30,6 +30,8 @@ import lxml
 
 from rest_framework import status
 
+import yaml
+
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
@@ -991,6 +993,34 @@ class CreateArtifactViewTests(TestCase):
                     "You need to be authenticated to create an Artifact",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
+
+    def test_invalid_form_data(self) -> None:
+        """Invalid form data returns an error."""
+        self.client.force_login(self.user)
+        post_data = {
+            "category": ArtifactCategory.PACKAGE_BUILD_LOG,
+            "workspace": default_workspace().id,
+            "files": [
+                SimpleUploadedFile("testfile.txt", b"some_file_content"),
+                SimpleUploadedFile("testfile2.txt", b"another_file_content"),
+            ],
+            "data": yaml.dump(
+                {
+                    "source": "hello",
+                    "version": "1.0-1",
+                    "filename": "testfile.txt",
+                }
+            ),
+        }
+
+        response = self.client.post(reverse("artifacts:create"), post_data)
+        self.assertContains(
+            response,
+            "Expected number of files: 1 Actual: 2",
+            # HTTP 200 seems dubious, but it's apparently how Django forms
+            # behave: https://code.djangoproject.com/ticket/22591
+            status_code=status.HTTP_200_OK,
+        )
 
 
 del PermissionTests

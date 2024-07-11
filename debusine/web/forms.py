@@ -429,6 +429,12 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
         return cleaned_data
 
+    def cleanup(self):
+        """Clean up resources."""
+        if self._temporary_directory is not None:  # pragma: no cover
+            self._temporary_directory.cleanup()
+            self._temporary_directory = None
+
     class Meta:
         model = Artifact
         fields = ["category", "workspace", "files", "data"]

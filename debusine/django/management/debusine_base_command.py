@@ -34,6 +34,14 @@ class DebusineBaseCommand(BaseCommand):
         """
         raise SystemExit(3)
 
+    def cleanup_arguments(self, *args, **options):  # noqa: U100
+        """
+        Clean up objects created by parsing arguments.
+
+        For example, this can be used to close files created by
+        :py:class:`argparse.FileType`.
+        """
+
     def execute(self, *args, **options):
         """
         Debusine BaseCommand common functionality.
@@ -53,6 +61,8 @@ class DebusineBaseCommand(BaseCommand):
             super().execute(*args, **options)
         except DatabaseError as exc:
             raise CommandError(f"Database error: {exc}", returncode=3)
+        finally:
+            self.cleanup_arguments(*args, **options)
 
     def print_verbose(self, msg: str):
         r"""Write msg + "\n" to self.stdout if self.verbosity > 1."""

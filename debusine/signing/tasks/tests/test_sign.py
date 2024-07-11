@@ -384,6 +384,9 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         task.work_request_id = 1
         task._files = self.make_files_response({"image": image})
         task._key = key
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch.object(key, "sign", side_effect=Exception("Boom")):
@@ -410,6 +413,9 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         task.work_request_id = 1
         task._files = self.make_files_response({"image": image})
         task._key = key
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch.object(key, "sign") as mock_sign:

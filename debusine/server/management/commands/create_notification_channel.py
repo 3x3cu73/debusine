@@ -10,6 +10,7 @@
 """debusine-admin command to create a notification channel."""
 
 import argparse
+import sys
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
@@ -37,6 +38,11 @@ class Command(DebusineBaseCommand):
             "the notification. YAML format. Defaults to stdin.",
             default="-",
         )
+
+    def cleanup_arguments(self, *args, **options):
+        """Clean up objects created by parsing arguments."""
+        if options["data"] != sys.stdin:
+            options["data"].close()
 
     def handle(self, *args, **options):
         """Create NotificationChannel."""

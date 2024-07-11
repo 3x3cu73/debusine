@@ -16,6 +16,7 @@ automation.
 """
 
 import argparse
+import sys
 
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError
@@ -73,6 +74,13 @@ class Command(DebusineBaseCommand):
             type=argparse.FileType("r"),
             help="File path in YAML format requesting notifications.",
         )
+
+    def cleanup_arguments(self, *args, **options):
+        """Clean up objects created by parsing arguments."""
+        if options["data"] != sys.stdin:
+            options["data"].close()
+        if options["event_reactions"] not in {None, sys.stdin}:
+            options["event_reactions"].close()
 
     def handle(self, *args, **options):
         """Create the work request."""

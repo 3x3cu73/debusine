@@ -454,6 +454,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     def test_form_save_set_created_by(self):
         """Form save(commit=False) set created_by."""
         form = ArtifactForm(data=self.form_data, user=self.user)
+        self.addCleanup(form.cleanup)
         form.is_valid()
         instance = form.save(commit=False)
 
@@ -481,6 +482,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         }
 
         form = ArtifactForm(**form_data, user=self.user)
+        self.addCleanup(form.cleanup)
 
         self.assertTrue(form.is_valid())
 
@@ -526,6 +528,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         }
 
         form = ArtifactForm(**form_data, user=self.user)
+        self.addCleanup(form.cleanup)
 
         self.assertTrue(form.is_valid())
 
@@ -561,6 +564,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         }
 
         form = ArtifactForm(**form_data, user=self.user)
+        self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
         self.assertEqual(
             form.errors,
@@ -596,6 +600,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         }
 
         form = ArtifactForm(**form_data, user=self.user)
+        self.addCleanup(form.cleanup)
         self.assertTrue(form.is_valid())
 
     def test_files_invalid(self):
@@ -626,6 +631,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         }
 
         form = ArtifactForm(**form_data, user=self.user)
+        self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
 
         expected_error = None
@@ -670,6 +676,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         }
 
         form = ArtifactForm(**form_data, user=self.user)
+        self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
 
         expected_error = None

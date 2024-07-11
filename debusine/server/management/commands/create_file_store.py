@@ -10,6 +10,7 @@
 """debusine-admin command to create file stores."""
 
 import argparse
+import sys
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
@@ -41,6 +42,11 @@ class Command(DebusineBaseCommand):
             ),
             default="-",
         )
+
+    def cleanup_arguments(self, *args, **options):
+        """Clean up objects created by parsing arguments."""
+        if options["configuration"] != sys.stdin:
+            options["configuration"].close()
 
     def handle(self, *args, **options):
         """Create the file store."""
