@@ -12,26 +12,28 @@
 import io
 
 from django.core.management import CommandError
-from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     ArtifactRelation,
+    WorkRequest,
     WorkflowTemplate,
     Workspace,
     default_workspace,
 )
 from debusine.django.management.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
+class DeleteWorkspaceCommandTests(TestCase):
     """Tests for the delete_workspace command."""
 
     def create_test_workspace(self):
         """Create a test workspace."""
         workspace = Workspace.objects.create_with_name(name="Test")
-        work_request = self.create_work_request(workspace=workspace)
+        work_request = self.create_work_request(
+            workspace=workspace, task_name="noop"
+        )
         collection = self.create_collection(
             "test", CollectionCategory.WORKFLOW_INTERNAL, workspace=workspace
         )
@@ -88,6 +90,39 @@ class DeleteWorkspaceCommandTests(TestHelpersMixin, TestCase):
         WorkflowTemplate.objects.create(
             name="test", workspace=workspace, task_name="noop"
         )
+
+        sbuild_template = self.playground.create_workflow_template(
+            name="Build package",
+            task_name="sbuild",
+            task_data={},
+            workspace=workspace,
+        )
+
+        udev = self.playground.create_source_artifact(
+            name="udev",
+            version="252.26-1~deb12u2",
+            create_files=True,
+            workspace=workspace,
+        )
+
+        workflow = WorkRequest.objects.create_workflow(
+            template=sbuild_template,
+            data={
+                "input": {
+                    "source_artifact": udev.pk,
+                },
+                "backend": "schroot",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64", "s390x"],
+            },
+            created_by=self.playground.get_default_user(),
+        )
+        workflow.mark_running()
+        workflow.save()
+
+        self.assertIsNotNone(workflow.internal_collection)
+        self.assertEqual(workflow.internal_collection.workflow, workflow)
+
         # TODO: add more kinds of elements to the workspace, to make
         # sure deletion catches them
         return workspace
