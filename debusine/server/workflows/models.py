@@ -9,6 +9,8 @@
 
 """Pydantic models used by debusine workflows."""
 
+from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 try:
@@ -26,6 +28,30 @@ class BaseWorkflowData(BaseTaskData):
     Workflow data is encoded as JSON in the database, and it is modeled as a
     pydantic data structure in memory for both ease of access and validation.
     """
+
+
+class WorkRequestManualUnblockAction(StrEnum):
+    """An action taken on a review of a manual unblock request."""
+
+    ACCEPT = "accept"
+    REJECT = "reject"
+
+
+class WorkRequestManualUnblockLog(pydantic.BaseModel):
+    """A log entry for a review of a manual unblock request."""
+
+    user_id: int
+    timestamp: datetime
+    notes: str | None = None
+    action: WorkRequestManualUnblockAction | None = None
+
+
+class WorkRequestManualUnblockData(pydantic.BaseModel):
+    """Data for a manual unblock request."""
+
+    log: list[WorkRequestManualUnblockLog] = pydantic.Field(
+        default_factory=list
+    )
 
 
 class WorkRequestWorkflowData(pydantic.BaseModel):
@@ -51,6 +77,8 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
 
     #: Name of the group within this workflow containing this work request.
     group: str | None = pydantic.Field(default=None, allow_mutation=False)
+
+    manual_unblock: WorkRequestManualUnblockData | None = None
 
 
 class SbuildWorkflowData(BaseWorkflowData):

@@ -21,6 +21,7 @@ from django.http import HttpResponse
 from django.http.response import HttpResponseBase
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import urlencode
 
 from rest_framework import status
@@ -36,10 +37,11 @@ from debusine.db.models import (
 from debusine.server.serializers import (
     WorkRequestSerializer,
 )
+from debusine.server.views.base import ProblemResponse
 from debusine.server.views.work_requests import (
     WorkRequestPagination,
 )
-from debusine.tasks.models import TaskTypes
+from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.test.django import JSONResponseProtocol, TestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
@@ -74,11 +76,12 @@ class WorkRequestTestCase(TestCase):
                 'completed_at': _timestamp(work_request.completed_at),
                 'duration': work_request.duration,
                 'worker': work_request.worker_id,
-                'task_type': TaskTypes.WORKER,
+                'task_type': work_request.task_type,
                 'task_data': work_request.task_data,
                 'dynamic_task_data': None,
                 'priority_base': work_request.priority_base,
                 'priority_adjustment': work_request.priority_adjustment,
+                'workflow_data': work_request.workflow_data_json,
                 'event_reactions': work_request.event_reactions_json,
                 'status': work_request.status,
                 'result': work_request.result,
@@ -156,11 +159,12 @@ class WorkRequestTestCase(TestCase):
                         'completed_at': _timestamp(work_request.completed_at),
                         'duration': work_request.duration,
                         'worker': work_request.worker_id,
-                        'task_type': TaskTypes.WORKER,
+                        'task_type': work_request.task_type,
                         'task_data': work_request.task_data,
                         'dynamic_task_data': None,
                         'priority_base': work_request.priority_base,
                         'priority_adjustment': work_request.priority_adjustment,
+                        'workflow_data': work_request.workflow_data_json,
                         'event_reactions': work_request.event_reactions_json,
                         'status': work_request.status,
                         'result': work_request.result,
@@ -745,3 +749,309 @@ class WorkRequestRetryViewTests(TestCase):
             response.json(),
             WorkRequestSerializer(self.work_request.superseded).data,
         )
+
+
+class WorkRequestUnblockViewTests(WorkRequestTestCase):
+    """Tests for :py:class:`WorkRequestUnblockView`."""
+
+    workflow: ClassVar[WorkRequest]
+    work_request: ClassVar[WorkRequest]
+    token: ClassVar[Token]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        template = cls.create_workflow_template("test", "noop")
+        cls.workflow = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=cls.get_test_user(),
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        cls.work_request = WorkRequest.objects.create_synchronization_point(
+            parent=cls.workflow,
+            step="test",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        cls.work_request.save()
+        # This token would be used by a debusine client using the API
+        cls.token = cls.create_token_enabled(with_user=True)
+
+    def post(
+        self,
+        work_request_id: int | None = None,
+        token: Token | None = None,
+        notes: str | None = None,
+        action: WorkRequestManualUnblockAction | None = None,
+    ) -> HttpResponseBase:
+        """Post work_request to the endpoint api:work-request-unblock."""
+        data: dict[str, str] = {}
+        if notes is not None:
+            data["notes"] = notes
+        if action is not None:
+            data["action"] = action
+        return self.client.post(
+            reverse(
+                'api:work-request-unblock',
+                kwargs={
+                    "work_request_id": (
+                        self.work_request.id
+                        if work_request_id is None
+                        else work_request_id
+                    )
+                },
+            ),
+            data=data,
+            HTTP_TOKEN=(token or self.token).key,
+            content_type="application/json",
+        )
+
+    def test_post_token_must_be_enabled(self) -> None:
+        """An enabled token is needed to unblock a WorkRequest."""
+        self.token.disable()
+        self.token.save()
+
+        response = self.post(token=self.token)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_token_must_have_user_associated(self) -> None:
+        """The token must have a user for unblocking a WorkRequest."""
+        self.token.user = None
+        self.token.save()
+
+        response = self.post(token=self.token)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_without_permission(self) -> None:
+        """Unblocking work requests requires a special permission."""
+        response = self.post(work_request_id=self.work_request.id, notes="x")
+
+        assert isinstance(response, ProblemResponse)
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You do not have permission to perform this action.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_post_neither_notes_nor_action(self) -> None:
+        """At least one of notes and action must be set."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        response = self.post(work_request_id=self.work_request.id)
+
+        assert isinstance(response, ProblemResponse)
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="At least one of notes and action must be set",
+        )
+
+    def test_post_work_request_not_found(self) -> None:
+        """Return HTTP 404 if the WorkRequest id does not exist."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
+
+        response = self.post(work_request_id=max_id + 1)
+
+        assert isinstance(response, ProblemResponse)
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="No WorkRequest matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_not_manual(self) -> None:
+        """The work request must have the manual unblock strategy."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
+        self.work_request.save()
+
+        response = self.post(work_request_id=self.work_request.id, notes="x")
+
+        assert isinstance(response, ProblemResponse)
+        self.assertResponseProblem(
+            response,
+            f"Work request {self.work_request.id} cannot be manually unblocked",
+        )
+
+    def test_post_not_part_of_workflow(self) -> None:
+        """The work request must be part of a workflow."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        work_request = self.create_work_request(
+            task_name="noop",
+            status=WorkRequest.Statuses.BLOCKED,
+            unblock_strategy=WorkRequest.UnblockStrategy.MANUAL,
+        )
+
+        response = self.post(work_request_id=work_request.id, notes="x")
+
+        assert isinstance(response, ProblemResponse)
+        self.assertResponseProblem(
+            response,
+            f"Work request {work_request.id} is not part of a workflow",
+        )
+
+    def test_post_not_blocked(self) -> None:
+        """The work request must currently be blocked."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        self.work_request.status = WorkRequest.Statuses.PENDING
+        self.work_request.save()
+
+        response = self.post(work_request_id=self.work_request.id, notes="x")
+
+        assert isinstance(response, ProblemResponse)
+        self.assertResponseProblem(
+            response, f"Work request {self.work_request.id} cannot be unblocked"
+        )
+
+    def test_post_accept(self) -> None:
+        """Accept a blocked work request."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            action=WorkRequestManualUnblockAction.ACCEPT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertIsNone(manual_unblock.log[0].notes)
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.ACCEPT
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_reject(self) -> None:
+        """Reject a blocked work request."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            notes="Go away",
+            action=WorkRequestManualUnblockAction.REJECT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Go away")
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.REJECT
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_record_notes_only(self) -> None:
+        """Record notes on a blocked work request."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id, notes="Not sure"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.BLOCKED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Not sure")
+        self.assertIsNone(manual_unblock.log[0].action)
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_reject_retry_accept(self) -> None:
+        """Reject a blocked work request, then retry it, then accept it."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            notes="Go away",
+            action=WorkRequestManualUnblockAction.REJECT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        reject_timestamp = timezone.now()
+
+        self.work_request.refresh_from_db()
+        retried_work_request = self.work_request.retry()
+
+        response = self.post(
+            work_request_id=retried_work_request.id,
+            notes="OK then",
+            action=WorkRequestManualUnblockAction.ACCEPT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        retried_work_request.refresh_from_db()
+        self.assertEqual(
+            retried_work_request.status, WorkRequest.Statuses.PENDING
+        )
+        assert retried_work_request.workflow_data is not None
+        manual_unblock = retried_work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 2)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, reject_timestamp)
+        self.assertEqual(manual_unblock.log[0].notes, "Go away")
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.REJECT
+        )
+        self.assertEqual(manual_unblock.log[1].user_id, self.token.user.id)
+        self.assertGreater(manual_unblock.log[1].timestamp, reject_timestamp)
+        self.assertLess(manual_unblock.log[1].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[1].notes, "OK then")
+        self.assertEqual(
+            manual_unblock.log[1].action, WorkRequestManualUnblockAction.ACCEPT
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, retried_work_request)

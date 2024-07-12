@@ -1188,6 +1188,17 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
 
+    def test_retry_internal(self) -> None:
+        """Internal work requests can be retried."""
+        wr_aborted = WorkRequest.objects.create_synchronization_point(
+            parent=self.workflow,
+            step="test",
+            status=WorkRequest.Statuses.ABORTED,
+        )
+
+        self.assertTrue(wr_aborted.can_retry())
+        wr_aborted.retry()
+
     def test_retry_empty_workflow(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
@@ -1366,6 +1377,16 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr_unretriable.status, WorkRequest.Statuses.ABORTED)
         self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
 
+    def test_is_workflow_task_type_workflow(self) -> None:
+        """A WORKFLOW work request is a workflow."""
+        self.assertTrue(self.workflow.is_workflow)
+
+    def test_is_workflow_child(self) -> None:
+        """A WORKER work request is not a workflow, even if it's part of one."""
+        wr = self.create_work_request(parent=self.workflow)
+
+        self.assertFalse(wr.is_workflow)
+
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""
         wr = self.create_work_request()
@@ -1373,8 +1394,8 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertFalse(wr.is_part_of_workflow)
 
     def test_is_part_of_workflow_root(self) -> None:
-        """A work request of type WORKFLOW is part of a workflow."""
-        self.assertTrue(self.workflow.is_part_of_workflow)
+        """A WORKFLOW work request with no parent is not part of a workflow."""
+        self.assertFalse(self.workflow.is_part_of_workflow)
 
     def test_is_part_of_workflow_child(self) -> None:
         """A work request with a parent is part of a workflow."""

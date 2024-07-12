@@ -9,6 +9,7 @@
 
 """Data models for db work requests."""
 
+import json
 import logging
 from datetime import datetime, timedelta
 from typing import Any, Optional, Self, TYPE_CHECKING, TypeAlias
@@ -532,9 +533,13 @@ class WorkRequest(models.Model):
         if value is None:
             self.workflow_data_json = {}
         else:
-            self.workflow_data_json = value.dict(
-                exclude_unset=True,
-            )
+            # TODO: WorkRequestWorkflowData may contain
+            # non-JSON-serializable values (timestamps in the manual unblock
+            # log), and pydantic 1's BaseModel.dict doesn't have a good way
+            # to deal with those, so we have to round-trip via JSON.  Once
+            # we can assume pydantic 2, we should use something like
+            # BaseModel.model_dump(mode="json") here.
+            self.workflow_data_json = json.loads(value.json(exclude_unset=True))
 
     @property
     def event_reactions(self) -> EventReactions:
@@ -615,7 +620,7 @@ class WorkRequest(models.Model):
         if not self.is_aborted_failed():
             raise CannotRetry("Only aborted or failed tasks can be retried")
 
-        if self.task_type == TaskTypes.WORKFLOW:
+        if self.task_type in {TaskTypes.INTERNAL, TaskTypes.WORKFLOW}:
             return
 
         if not self.can_satisfy_dynamic_data():
@@ -697,7 +702,7 @@ class WorkRequest(models.Model):
             workflow.completed_at = None
             workflow.save()
 
-        if work_request.can_be_unblocked():
+        if work_request.can_be_automatically_unblocked():
             work_request.mark_pending()
 
         return work_request
@@ -1067,13 +1072,24 @@ class WorkRequest(models.Model):
         return True
 
     def can_be_unblocked(self) -> bool:
-        """Return True if and only if this work request can be unblocked."""
+        """Return True iff this work request can be unblocked at all."""
+        # The work request must currently be blocked.
+        if self.status != WorkRequest.Statuses.BLOCKED:
+            return False
+
         # If this work request is in a workflow, then that workflow must
         # be running.
         if (
             self.parent is not None
             and self.parent.status != WorkRequest.Statuses.RUNNING
         ):
+            return False
+
+        return True
+
+    def can_be_automatically_unblocked(self) -> bool:
+        """Return True iff this work request can be automatically unblocked."""
+        if not self.can_be_unblocked():
             return False
 
         if self.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
@@ -1083,7 +1099,7 @@ class WorkRequest(models.Model):
                 ~Q(status=WorkRequest.Statuses.COMPLETED)
             ).exists()
         else:
-            # We don't know how to unblock this work request.
+            # We don't know how to unblock this work request automatically.
             return False
 
     def unblock_reverse_dependencies(self):
@@ -1098,7 +1114,7 @@ class WorkRequest(models.Model):
             # request and unblock them if no other work request is
             # blocking them
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
-                if rdep.can_be_unblocked():
+                if rdep.can_be_automatically_unblocked():
                     rdep.mark_pending()
         else:  # failure and !allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
@@ -1107,7 +1123,7 @@ class WorkRequest(models.Model):
     def unblock_workflow_children(self) -> None:
         """Unblock children of a workflow that has just started running."""
         for child in self.children.filter(status=WorkRequest.Statuses.BLOCKED):
-            if child.can_be_unblocked():
+            if child.can_be_automatically_unblocked():
                 child.mark_pending()
 
     def mark_aborted(self) -> bool:
@@ -1148,13 +1164,18 @@ class WorkRequest(models.Model):
         return self.priority_base + self.priority_adjustment
 
     @property
+    def is_workflow(self) -> bool:
+        """Return whether this work request is a workflow."""
+        return self.task_type == TaskTypes.WORKFLOW
+
+    @property
     def is_part_of_workflow(self) -> bool:
         """Return whether this work request is part of a workflow."""
-        return self.task_type == TaskTypes.WORKFLOW or self.parent is not None
+        return self.parent is not None
 
     def get_workflow_root(self) -> Optional["WorkRequest"]:
         """Return the root of this work request's workflow, if any."""
-        if not self.is_part_of_workflow:
+        if not self.is_workflow and not self.is_part_of_workflow:
             return None
         parent = self
         while parent.parent is not None:

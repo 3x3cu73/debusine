@@ -22,6 +22,7 @@ from debusine.server.views.lookups import (
 )
 from debusine.server.views.work_requests import (
     WorkRequestRetryView,
+    WorkRequestUnblockView,
     WorkRequestView,
 )
 from debusine.server.views.workers import (
@@ -63,6 +64,11 @@ urlpatterns = [
         '1.0/work-request/<int:work_request_id>/retry/',
         WorkRequestRetryView.as_view(),
         name='work-requests-retry',
+    ),
+    path(
+        '1.0/work-request/<int:work_request_id>/unblock/',
+        WorkRequestUnblockView.as_view(),
+        name='work-request-unblock',
     ),
     path(
         "1.0/artifact/",

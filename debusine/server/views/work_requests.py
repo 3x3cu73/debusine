@@ -13,12 +13,17 @@ import itertools
 import logging
 from typing import Any
 
+from django.http import Http404
+from django.http.response import HttpResponseBase
+from django.utils import timezone
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.pagination import CursorPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -33,15 +38,23 @@ from debusine.db.models import (
 from debusine.db.models.work_requests import CannotRetry
 from debusine.server.serializers import (
     WorkRequestSerializer,
+    WorkRequestUnblockSerializer,
     WorkRequestUpdateSerializer,
 )
 from debusine.server.views.base import (
+    GenericAPIViewBase,
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
+    IsTokenUserAuthenticatedDjangoModelPermissions,
     ListAPIViewBase,
     ProblemResponse,
     UpdateAPIViewBase,
+)
+from debusine.server.workflows.models import (
+    WorkRequestManualUnblockAction,
+    WorkRequestManualUnblockData,
+    WorkRequestManualUnblockLog,
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import ActionTypes, TaskTypes
@@ -274,4 +287,98 @@ class WorkRequestRetryView(APIView):
         return Response(
             WorkRequestSerializer(new_work_request).data,
             status=status.HTTP_200_OK,
+        )
+
+
+class WorkRequestUnblockViewPermissions(
+    IsTokenUserAuthenticatedDjangoModelPermissions
+):
+    """Custom permissions for :py:class:`WorkRequestUnblockView`."""
+
+    perms_map = {
+        **IsTokenUserAuthenticatedDjangoModelPermissions.perms_map,
+        # By default DjangoModelPermissions assumes that POST is used to
+        # create new objects, but in this case we're using it to change an
+        # existing object.
+        "POST": ["%(app_label)s.change_%(model_name)s"],
+    }
+
+
+class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
+    """View used to unblock a work request awaiting manual approval."""
+
+    # TODO: We should replace this with some finer-grained ACL once we have
+    # that sort of thing.  It would be useful to grant the ability to edit
+    # manual unblocks without being able to freely edit work requests, or
+    # the ability to edit manual unblocks only in certain contexts.
+    permission_classes = [WorkRequestUnblockViewPermissions]
+    serializer_class = WorkRequestUnblockSerializer
+    queryset = WorkRequest.objects
+    lookup_url_kwarg = "work_request_id"
+
+    def get_object(self) -> WorkRequest:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise NotFound(str(exc))
+
+    def post(
+        self, request: Request, *args: Any, **kwargs: Any
+    ) -> HttpResponseBase:
+        """Edit a manual unblock."""
+        work_request = self.get_object()
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        notes = serializer.validated_data.get("notes")
+        action = serializer.validated_data.get("action")
+
+        token = IsTokenUserAuthenticated().token(self.request)
+        # permission_classes is declared such that we won't get this far
+        # unless the request has an enabled token with an associated user.
+        assert token is not None
+        assert token.user is not None
+
+        if work_request.unblock_strategy != WorkRequest.UnblockStrategy.MANUAL:
+            return ProblemResponse(
+                f"Work request {work_request.id} cannot be manually unblocked"
+            )
+        if (
+            not work_request.is_part_of_workflow
+            or (workflow_data := work_request.workflow_data) is None
+        ):
+            return ProblemResponse(
+                f"Work request {work_request.id} is not part of a workflow"
+            )
+        if not work_request.can_be_unblocked():
+            return ProblemResponse(
+                f"Work request {work_request.id} cannot be unblocked"
+            )
+
+        if workflow_data.manual_unblock is None:
+            workflow_data.manual_unblock = WorkRequestManualUnblockData()
+        manual_unblock_log = list(workflow_data.manual_unblock.log)
+        manual_unblock_log.append(
+            WorkRequestManualUnblockLog(
+                user_id=token.user.id,
+                timestamp=timezone.now(),
+                notes=notes,
+                action=action,
+            )
+        )
+        workflow_data.manual_unblock.log = manual_unblock_log
+        work_request.workflow_data = workflow_data
+        work_request.save()
+
+        match action:
+            case WorkRequestManualUnblockAction.ACCEPT:
+                # Always succeeds, since we already checked that the current
+                # status is BLOCKED (via `work_request.can_be_unblocked()`).
+                assert work_request.mark_pending()
+            case WorkRequestManualUnblockAction.REJECT:
+                # The current implementation always aborts the work request.
+                assert work_request.mark_aborted()
+
+        return Response(
+            WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
         )
