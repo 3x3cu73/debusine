@@ -14,7 +14,7 @@ from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import FileStore, Workspace
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 
 
 class ManageWorkspaceCommandTests(TestCase):

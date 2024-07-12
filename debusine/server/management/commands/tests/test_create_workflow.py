@@ -23,7 +23,7 @@ from debusine.db.models import (
     default_workspace,
     system_user,
 )
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 

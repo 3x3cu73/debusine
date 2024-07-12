@@ -23,9 +23,9 @@ from debusine.db.models import (
     FileStore,
     FileUpload,
 )
+from debusine.django.management.tests import call_command
 from debusine.project import settings
 from debusine.server.management.commands.monthly_cleanup import Command
-from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
 
 

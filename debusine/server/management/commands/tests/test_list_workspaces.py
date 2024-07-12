@@ -19,7 +19,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 
 
 class ListWorkspacesCommandTests(TestCase):

@@ -14,7 +14,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from debusine.db.models import Token, Worker
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 from debusine.tasks.models import WorkerType
 
 

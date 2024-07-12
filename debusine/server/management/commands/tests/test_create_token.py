@@ -14,7 +14,7 @@ from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import Token
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 
 
 class CreateTokenCommandTests(TestCase):
