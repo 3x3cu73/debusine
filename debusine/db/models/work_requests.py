@@ -1164,13 +1164,18 @@ class WorkRequest(models.Model):
         return self.priority_base + self.priority_adjustment
 
     @property
+    def is_workflow(self) -> bool:
+        """Return whether this work request is a workflow."""
+        return self.task_type == TaskTypes.WORKFLOW
+
+    @property
     def is_part_of_workflow(self) -> bool:
         """Return whether this work request is part of a workflow."""
-        return self.task_type == TaskTypes.WORKFLOW or self.parent is not None
+        return self.parent is not None
 
     def get_workflow_root(self) -> Optional["WorkRequest"]:
         """Return the root of this work request's workflow, if any."""
-        if not self.is_part_of_workflow:
+        if not self.is_workflow and not self.is_part_of_workflow:
             return None
         parent = self
         while parent.parent is not None:

@@ -343,8 +343,10 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
             return ProblemResponse(
                 f"Work request {work_request.id} cannot be manually unblocked"
             )
-        workflow_data = work_request.workflow_data
-        if workflow_data is None:
+        if (
+            not work_request.is_part_of_workflow
+            or (workflow_data := work_request.workflow_data) is None
+        ):
             return ProblemResponse(
                 f"Work request {work_request.id} is not part of a workflow"
             )
