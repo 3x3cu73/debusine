@@ -2145,4 +2145,4 @@ summary:
 
     def test_label(self) -> None:
         """Test get_label."""
-        self.assertEqual(self.task.get_label(), "build a source package")
+        self.assertEqual(self.task.get_label(), "build a package")

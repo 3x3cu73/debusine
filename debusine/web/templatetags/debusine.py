@@ -11,6 +11,7 @@
 
 from django import template
 from django.db.models import Model
+from django.utils.html import format_html
 
 from debusine.web.views.base import Widget
 from debusine.web.views.ui_shortcuts import UIShortcut
@@ -30,4 +31,16 @@ def ui_shortcuts(obj: Model) -> list[UIShortcut]:
 @register.simple_tag(takes_context=True)
 def widget(context, widget: Widget) -> str:
     """Render a UI widget."""
-    return widget.render(context)
+    try:
+        return widget.render(context)
+    except Exception as e:
+        # FIXME: do we show an error like this? Is there a risk of accidentally
+        # exposing sensitive information?
+        # FIXME: do we return the empty string instead?
+        # FIXME: do we log the error?
+        return format_html(
+            "<span class='bg-danger text-white'>{widget}"
+            " failed to render: {error}",
+            widget=widget.__class__.__name__,
+            error=str(e),
+        )

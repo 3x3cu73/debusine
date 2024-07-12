@@ -453,4 +453,4 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
-        self.assertEqual(w.get_label(), "build a source package")
+        self.assertEqual(w.get_label(), "build a package")

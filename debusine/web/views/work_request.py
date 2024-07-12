@@ -101,7 +101,7 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
 
     def get_title(self) -> str:
         """Get the title for the page."""
-        return f"Work request {self.object.id}"
+        return f"{self.object.id}: {self.object.get_label()}"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """
