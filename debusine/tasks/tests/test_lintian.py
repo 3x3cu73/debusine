@@ -1307,3 +1307,7 @@ class LintianTests(
             / "configure_for_execution.log"
         ).read_text()
         self.assertEqual(log_file_contents, f"{dsc} is not a valid .dsc file\n")
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(self.task.get_label(), "lintian")

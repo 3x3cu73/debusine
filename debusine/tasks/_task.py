@@ -553,6 +553,14 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             " not yet implemented"
         )
 
+    @abstractmethod
+    def get_label(self) -> str:
+        """
+        Return a short human-readable label for the task.
+
+        :return: None if no label could be computed from task data
+        """
+
 
 class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
     r"""

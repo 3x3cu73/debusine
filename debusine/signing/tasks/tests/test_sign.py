@@ -568,3 +568,10 @@ class SignIntegrationTests(
             check=True,
             stdout=subprocess.DEVNULL,
         )
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        self.assertEqual(task.get_label(), "sign data for uefi")

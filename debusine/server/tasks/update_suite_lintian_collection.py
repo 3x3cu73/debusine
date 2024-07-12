@@ -153,3 +153,7 @@ class UpdateSuiteLintianCollection(
             return WorkRequest.objects.create(**params)
         else:
             return None
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "sync derived lintian collection"

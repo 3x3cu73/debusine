@@ -610,3 +610,9 @@ class Sbuild(
                     remote_binary_changes,
                     remote_binary_packages,
                 )
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        # TODO: copy the source package information in dynamic task data and
+        # use them here if available
+        return "build a source package"

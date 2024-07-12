@@ -439,3 +439,18 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             "target_distribution must be in vendor:codename format",
         ):
             orchestrator.validate_input()
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        wr = WorkRequest(
+            task_data={
+                "input": {
+                    "source_artifact": 42,
+                },
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64"],
+            },
+            workspace=default_workspace(),
+        )
+        w = SbuildWorkflow(wr)
+        self.assertEqual(w.get_label(), "build a source package")

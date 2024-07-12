@@ -338,3 +338,7 @@ class ExtractForSigning(
         if self._local_execute_directory is not None:
             shutil.rmtree(self._local_execute_directory)
         super().cleanup()
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "extract signing input"

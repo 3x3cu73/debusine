@@ -58,3 +58,7 @@ class GenerateKey(BaseSigningTask[GenerateKeyData, BaseDynamicTaskData]):
         )
 
         return True
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return f"generate {self.data.purpose} key"

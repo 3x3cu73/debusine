@@ -51,12 +51,17 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.sbuild import Sbuild
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    TestTaskMixin,
+)
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import preserve_task_registry
 
 
-class TestBaseTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
+class TestBaseTask(
+    TestTaskMixin, BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+):
     """Sample class to test BaseExternalTask class."""
 
     __test__ = False
@@ -67,9 +72,10 @@ class TestBaseTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
 
 
 class TestBaseTaskWithExecutor(
+    TestTaskMixin,
     BaseTaskWithExecutor[
         BaseTaskDataWithExecutor, BaseDynamicTaskDataWithExecutor
-    ]
+    ],
 ):
     """Sample class to test BaseTaskWithExecutor class."""
 
@@ -90,7 +96,9 @@ class TestBaseTask2Data(BaseTaskData):
     host_architecture: str | None = None
 
 
-class TestBaseTask2(BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]):
+class TestBaseTask2(
+    TestTaskMixin, BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
+):
     """Test BaseExternalTask class with data validation."""
 
     __test__ = False
@@ -102,7 +110,9 @@ class TestBaseTask2(BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]):
         raise NotImplementedError()
 
 
-class TestBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
+class TestBaseTaskDataWithExecutorAndArchitecture(
+    TestTaskMixin, BaseTaskDataWithExecutor
+):
     """BaseTaskDataWithExecutor with a host architecture."""
 
     __test__ = False
@@ -111,10 +121,11 @@ class TestBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
 
 
 class TestBaseTaskWithExecutorAndArchitecture(
+    TestTaskMixin,
     BaseTaskWithExecutor[
         TestBaseTaskDataWithExecutorAndArchitecture,
         BaseDynamicTaskDataWithExecutor,
-    ]
+    ],
 ):
     """Test BaseTaskWithExecutor with a host architecture."""
 
@@ -312,7 +323,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             with self.assertRaisesRegex(AssertionError, msg):
 
                 class Somesubclassname(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -320,7 +332,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                         raise NotImplementedError()
 
                 class SomeSubclassName(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -334,7 +347,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             with self.assertRaisesRegex(AssertionError, msg):
 
                 class Somesubclassname(
-                    BaseTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
                 ):
                     TASK_TYPE = TaskTypes.SERVER
 
@@ -345,7 +358,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                         raise NotImplementedError()
 
                 class SomeSubclassName(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -357,7 +371,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             with self.assertRaisesRegex(AssertionError, msg):
 
                 class SomeSubclassName1(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -365,7 +380,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                         raise NotImplementedError()
 
                 class Somesubclassname1(
-                    BaseTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
                 ):
                     TASK_TYPE = TaskTypes.SERVER
 
@@ -575,7 +590,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.assertFalse(self.task.is_worker_task("nonexistent"))
 
 
-class TestBaseExternalTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
+class TestBaseExternalTask(
+    TestTaskMixin, BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+):
     """Sample class to test BaseExternalTask class."""
 
     __test__ = False
@@ -586,7 +603,7 @@ class TestBaseExternalTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
 
 
 class TestBaseExternalTask2(
-    BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
+    TestTaskMixin, BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
 ):
     """Test BaseExternalTask class with data validation."""
 
@@ -980,7 +997,7 @@ class TestsTaskConfigError(TestCase):
 
 
 class RunCommandTaskForTesting(
-    RunCommandTask[BaseTaskData, BaseDynamicTaskData]
+    TestTaskMixin, RunCommandTask[BaseTaskData, BaseDynamicTaskData]
 ):
     """Used in TaskTests."""
 
@@ -1830,3 +1847,12 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             self.task._execute()
 
         self.task.executor_instance.stop.assert_called_once()
+
+
+class TestTestTaskMixin(TestCase):
+    """Test TestTaskMixin."""
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        task = TestTaskMixin()
+        self.assertEqual(task.get_label(), "test")

@@ -255,3 +255,7 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
         debusine_mock.relation_create.assert_called_once_with(
             2, 1, "relates-to"
         )
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(self.task.get_label(), "blhc")

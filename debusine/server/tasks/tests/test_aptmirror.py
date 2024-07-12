@@ -1378,3 +1378,12 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         mock_update_binaries.assert_called_once_with(
             temp_path, mock_plan_binaries.return_value
         )
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        task = self.create_apt_mirror_task(
+            "bookworm", url="https://deb.example.org/", suite="./"
+        )
+        self.assertEqual(
+            task.get_label(), "mirror bookworm from https://deb.example.org/"
+        )

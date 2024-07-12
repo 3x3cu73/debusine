@@ -670,7 +670,7 @@ class ArtifactTests(TestCase):
         self.assertEqual(artifact.get_label(), "test_1.0-1")
 
     def test_get_label_from_category(self):
-        """Test getting artifact label from its data."""
+        """Test defaults for artifact label."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=self.playground.get_default_workspace(),
@@ -681,7 +681,7 @@ class ArtifactTests(TestCase):
         )
 
     def test_get_label_from_data_reuse_model(self):
-        """Test getting artifact label from its data."""
+        """Test getting artifact label reusing the model instance."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.SOURCE_PACKAGE,
             workspace=self.playground.get_default_workspace(),

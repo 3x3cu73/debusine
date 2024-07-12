@@ -23,3 +23,7 @@ class ServerNoop(BaseServerTask[ServerNoopData]):
         if self.data.exception:
             raise RuntimeError("Client requested an exception")
         return self.data.result
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "noop"

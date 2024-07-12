@@ -379,3 +379,11 @@ class ExternalTaskHelperMixin(
             ),
             files_to_upload=[],
         )
+
+
+class TestTaskMixin:
+    """Common implementation of abstract task methods."""
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "test"

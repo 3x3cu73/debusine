@@ -183,3 +183,7 @@ class SystemBootstrap(
                 )
 
         return components
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "bootstrap a system tarball"

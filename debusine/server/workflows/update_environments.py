@@ -270,3 +270,13 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
                             action_variables=action_variables,
                             architecture=architecture,
                         )
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        if len(self.data.targets) == 1:
+            return f"update 1 {self.data.vendor} environment"
+        else:
+            return (
+                f"update {len(self.data.targets)}"
+                f" {self.data.vendor} environments"
+            )

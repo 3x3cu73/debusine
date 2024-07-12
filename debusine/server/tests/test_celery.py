@@ -22,10 +22,13 @@ from debusine.server.celery import (
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseTaskData, TaskTypes
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase, TransactionTestCase
 
 
-class TestTaskNotManagingTransactions(BaseServerTask[BaseTaskData]):
+class TestTaskNotManagingTransactions(
+    TestTaskMixin, BaseServerTask[BaseTaskData]
+):
     """A sample server task that does not manage its own transactions."""
 
     TASK_VERSION = 1
@@ -34,7 +37,7 @@ class TestTaskNotManagingTransactions(BaseServerTask[BaseTaskData]):
         return connections["default"].in_atomic_block
 
 
-class TestTaskManagingTransactions(BaseServerTask[BaseTaskData]):
+class TestTaskManagingTransactions(TestTaskMixin, BaseServerTask[BaseTaskData]):
     """A sample server task that manages its own transactions."""
 
     TASK_VERSION = 1
