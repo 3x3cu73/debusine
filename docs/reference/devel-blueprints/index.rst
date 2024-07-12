@@ -13,3 +13,4 @@ Development blueprints
     signing-artifacts
     signing-collections
     signing-tasks
+    ui-views
