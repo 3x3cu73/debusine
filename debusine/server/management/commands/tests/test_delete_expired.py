@@ -40,13 +40,13 @@ from debusine.db.tests.utils import (
     RunInParallelTransaction,
     RunInThreadAndCloseDBConnections,
 )
+from debusine.django.management.tests import call_command
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredArtifacts,
     DeleteExpiredWorkRequests,
     DeleteOperation,
 )
-from debusine.server.management.commands.tests import call_command
 from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.utils import tomorrow
 

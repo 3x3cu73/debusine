@@ -18,10 +18,10 @@ from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import Token, Worker
+from debusine.django.management.tests import call_command
 from debusine.server.management.commands.edit_worker_metadata import (
     WorkerStaticMetadataEditor,
 )
-from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
 
 

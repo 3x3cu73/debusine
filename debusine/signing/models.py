@@ -415,13 +415,14 @@ class AuditLog(models.Model):
     class Event(models.TextChoices):
         GENERATE = "generate", "Generate"
         SIGN = "sign", "Sign"
+        REGISTER = "register", "Register an externally-generated key"
 
     purpose = models.CharField(max_length=7, choices=_KeyPurpose.choices)
     fingerprint = models.CharField(max_length=64)
     event = models.CharField(max_length=8, choices=Event.choices)
     data = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
-    created_by_work_request_id = models.IntegerField()
+    created_by_work_request_id = models.IntegerField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
         app_label = "signing"
@@ -441,6 +442,47 @@ class AuditLog(models.Model):
 class KeyManager(models.Manager["Key"]):
     """Manager for the Key model."""
 
+    def get_fingerprint(
+        self,
+        *,
+        purpose: _KeyPurpose,
+        public_key: bytes,
+        log_file: BinaryIO | None = None,
+    ) -> str:
+        """Get the fingerprint for a public key."""
+        match purpose:
+            case _KeyPurpose.UEFI:
+                return _x509_fingerprint(public_key, log_file=log_file)
+            case _ as unreachable:
+                raise AssertionError(f"Unexpected purpose: {unreachable}")
+
+    def create_key(
+        self,
+        *,
+        purpose: _KeyPurpose,
+        fingerprint: str,
+        private_key: BaseProtectedKey,
+        public_key: bytes,
+        description: str,
+        event: AuditLog.Event = AuditLog.Event.GENERATE,
+        created_by_work_request_id: int | None = None,
+    ) -> "Key":
+        """Create a new key and add an audit log entry for it."""
+        key = self.create(
+            purpose=purpose,
+            fingerprint=fingerprint,
+            private_key=private_key.dict(),
+            public_key=public_key,
+        )
+        AuditLog.objects.create(
+            event=event,
+            purpose=purpose,
+            fingerprint=fingerprint,
+            data={"description": description},
+            created_by_work_request_id=created_by_work_request_id,
+        )
+        return key
+
     def generate(
         self,
         purpose: _KeyPurpose,
@@ -459,27 +501,23 @@ class KeyManager(models.Manager["Key"]):
                 private_key, public_key = _openssl_generate(
                     description, days, log_file=log_file
                 )
-                fingerprint = _x509_fingerprint(public_key, log_file=log_file)
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")
 
-        key = self.create(
+        fingerprint = self.get_fingerprint(
+            purpose=purpose, public_key=public_key, log_file=log_file
+        )
+        return self.create_key(
             purpose=purpose,
             fingerprint=fingerprint,
             private_key=ProtectedKeyNaCl.encrypt(
                 settings.DEBUSINE_SIGNING_PRIVATE_KEYS[0].public_key,
                 private_key,
-            ).dict(),
+            ),
             public_key=public_key,
-        )
-        AuditLog.objects.create(
-            event=AuditLog.Event.GENERATE,
-            purpose=purpose,
-            fingerprint=fingerprint,
-            data={"description": description},
+            description=description,
             created_by_work_request_id=created_by_work_request_id,
         )
-        return key
 
 
 class Key(models.Model):

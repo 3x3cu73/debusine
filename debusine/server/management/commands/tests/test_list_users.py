@@ -12,7 +12,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 from debusine.server.management.utils import datetime_to_isoformat
 
 

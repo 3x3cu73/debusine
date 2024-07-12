@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.test import TestCase, override_settings
 
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 
 
 class InfoTests(TestCase):
