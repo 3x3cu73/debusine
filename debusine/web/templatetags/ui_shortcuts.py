@@ -11,7 +11,6 @@
 
 from django import template
 from django.db.models import Model
-from django.utils.safestring import SafeString
 
 from debusine.web.views.ui_shortcuts import UIShortcut
 
@@ -28,6 +27,6 @@ def ui_shortcuts(obj: Model) -> list[UIShortcut]:
 
 
 @register.simple_tag(takes_context=True)
-def render_ui_shortcut(context, shortcut: UIShortcut) -> SafeString:
+def render_ui_shortcut(context, shortcut: UIShortcut) -> str:
     """Render a UI shortcut."""
     return shortcut.render(context)

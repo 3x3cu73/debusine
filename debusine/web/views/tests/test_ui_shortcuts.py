@@ -18,7 +18,12 @@ from debusine.test.django import TestCase
 from debusine.web.templatetags.ui_shortcuts import (
     ui_shortcuts as template_ui_shortcuts,
 )
-from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
+from debusine.web.views.ui_shortcuts import (
+    SidebarAction,
+    SidebarElement,
+    UIShortcut,
+    UIShortcutsView,
+)
 
 
 class TestUIShortcuts(TestCase):
@@ -99,3 +104,88 @@ class TestUIShortcuts(TestCase):
             template_ui_shortcuts(self.buildlog), [action1, action2]
         )
         self.assertEqual(template_ui_shortcuts(self.work_request), [])
+
+    def test_sidebar_action(self) -> None:
+        """Test SidebarAction rendering."""
+        el = SidebarAction(
+            title="A", icon_title="B", icon="C", content="D", url="U"
+        )
+        classes = (
+            '"list-group-item list-group-item-action'
+            ' d-flex justify-content-between"'
+        )
+        self.assertEqual(
+            el.render({}),
+            f'<a class={classes} title="A" href="U">'
+            '<span><span class="bi bi-C" title="B"></span> D</span>'
+            '<span>…</span></a>',
+        )
+
+        el = SidebarAction(icon_title="B", icon="C", content="D", url="U")
+        self.assertEqual(
+            el.render({}),
+            f'<a class={classes} href="U">'
+            '<span><span class="bi bi-C" title="B"></span> D</span>'
+            '<span>…</span></a>',
+        )
+
+        el = SidebarAction(title="A", icon="C", content="D", url="U")
+        self.assertEqual(
+            el.render({}),
+            f'<a class={classes} title="A" href="U">'
+            '<span><span class="bi bi-C"></span> D</span>'
+            '<span>…</span></a>',
+        )
+
+        el = SidebarAction(icon="C", content="D", url="U")
+        self.assertEqual(
+            el.render({}),
+            f'<a class={classes} href="U">'
+            '<span><span class="bi bi-C"></span> D</span>'
+            '<span>…</span></a>',
+        )
+
+        el = SidebarAction(content="D", url="U")
+        self.assertEqual(
+            el.render({}),
+            f'<a class={classes} href="U">'
+            '<span><span class="bi bi-app"></span> D</span>'
+            '<span>…</span></a>',
+        )
+
+    def test_sidebar_element(self) -> None:
+        """Test SidebarElement rendering."""
+        el = SidebarElement(title="A", icon_title="B", icon="C", content="D")
+        self.assertEqual(
+            el.render({}),
+            '<span class="list-group-item" title="A">'
+            '<span class="bi bi-C" title="B"></span> D</span>',
+        )
+
+        el = SidebarElement(icon_title="B", icon="C", content="D")
+        self.assertEqual(
+            el.render({}),
+            '<span class="list-group-item">'
+            '<span class="bi bi-C" title="B"></span> D</span>',
+        )
+
+        el = SidebarElement(title="A", icon="C", content="D")
+        self.assertEqual(
+            el.render({}),
+            '<span class="list-group-item" title="A">'
+            '<span class="bi bi-C"></span> D</span>',
+        )
+
+        el = SidebarElement(icon="C", content="D")
+        self.assertEqual(
+            el.render({}),
+            '<span class="list-group-item">'
+            '<span class="bi bi-C"></span> D</span>',
+        )
+
+        el = SidebarElement(content="D")
+        self.assertEqual(
+            el.render({}),
+            '<span class="list-group-item">'
+            '<span class="bi bi-app"></span> D</span>',
+        )

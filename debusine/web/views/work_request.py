@@ -17,9 +17,10 @@ from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.formats import date_format
+from django.utils.html import format_html
+from django.utils.timesince import timesince
 from django.views.generic.base import View
-
-import yaml
 
 from debusine.db.models import Artifact, WorkRequest
 from debusine.db.models.work_requests import CannotRetry
@@ -27,23 +28,20 @@ from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkRequestForm
+from debusine.web.utils import ui_prototype
 from debusine.web.views.base import (
     CreateViewBase,
     DetailViewBase,
     ListViewBase,
 )
-from debusine.web.views.mixins import PaginationMixin
-from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
-
-
-class WorkRequestDumper(yaml.SafeDumper):
-    """A YAML dumper that represents multi-line strings in the literal style."""
-
-    def represent_scalar(self, tag, value, style=None):
-        """Represent multi-line strings in the literal style."""
-        if style is None and "\n" in value:
-            style = "|"
-        return super().represent_scalar(tag, value, style=style)
+from debusine.web.views.ui_shortcuts import (
+    SidebarAction,
+    SidebarElement,
+    SidebarItem,
+    UIShortcut,
+    UIShortcutsView,
+)
+from debusine.web.views.utils import PaginationMixin, format_yaml, title_text
 
 
 class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
@@ -86,6 +84,207 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
             actions.append(UIShortcut.create_work_request_retry(self.object))
         return actions
 
+    @ui_prototype
+    def get_sidebar_items(self) -> list[SidebarItem]:
+        """Return a list of sidebar items."""
+        items = super().get_sidebar_items()
+        items.append(
+            SidebarElement(
+                icon="hammer",
+                title="Work request",
+                content=format_html(
+                    "{id} {name}",
+                    id=self.object.id,
+                    name=title_text(
+                        f"{self.object.task_type} task", self.object.task_name
+                    ),
+                ),
+            )
+        )
+        if hasattr(self.object, "superseded"):
+            items.append(
+                SidebarAction(
+                    url=reverse(
+                        "work_requests:detail",
+                        kwargs={"pk": self.object.superseded.id},
+                    ),
+                    title="Superseded by",
+                    icon="arrow-repeat",
+                    content=str(self.object.superseded),
+                )
+            )
+        if self.object.supersedes:
+            items.append(
+                SidebarAction(
+                    url=reverse(
+                        "work_requests:detail",
+                        kwargs={"pk": self.object.supersedes.id},
+                    ),
+                    title="Supersedes",
+                    icon="shuffle",
+                    content=str(self.object.supersedes),
+                )
+            )
+        if self.object.is_part_of_workflow:
+            workflow = self.object.get_workflow_root()
+            assert workflow is not None
+            items.append(
+                SidebarAction(
+                    url=reverse(
+                        "work_requests:detail", kwargs={"pk": workflow.pk}
+                    ),
+                    title="Workflow",
+                    icon="diagram-3",
+                    content=str(workflow),
+                )
+            )
+        else:
+            items.append(
+                SidebarElement(
+                    title="Workflow",
+                    icon="diagram-3",
+                    content="none",
+                )
+            )
+
+        match self.object.status:
+            case (
+                WorkRequest.Statuses.PENDING
+                | WorkRequest.Statuses.RUNNING
+                | WorkRequest.Statuses.BLOCKED
+            ):
+                status_bg = "secondary"
+            case WorkRequest.Statuses.COMPLETED:
+                status_bg = "primary"
+            case WorkRequest.Statuses.ABORTED:
+                status_bg = "dark"
+        items.append(
+            SidebarElement(
+                icon="heart-pulse",
+                title="Status",
+                content=format_html(
+                    '<span class="badge text-bg-{bg}">{status}</span>',
+                    bg=status_bg,
+                    status=self.object.status.capitalize(),
+                ),
+            )
+        )
+
+        result_bg: str | None
+        match self.object.result:
+            case WorkRequest.Results.NONE:
+                result_bg = None
+            case WorkRequest.Results.SUCCESS:
+                result_bg = "success"
+            case WorkRequest.Results.FAILURE:
+                result_bg = "warning"
+            case WorkRequest.Results.ERROR:
+                result_bg = "danger"
+        if result_bg is not None:
+            items.append(
+                SidebarElement(
+                    icon="check2-circle",
+                    title="Result",
+                    content=format_html(
+                        '<span class="badge text-bg-{bg}">{result}</span>',
+                        bg=result_bg,
+                        result=self.object.result.capitalize(),
+                    ),
+                )
+            )
+
+        items.append(
+            SidebarAction(
+                url=reverse(
+                    "workspaces:detail",
+                    kwargs={"wname": self.object.workspace.name},
+                ),
+                icon="person-workspace",
+                title="Workspace",
+                content=self.object.workspace.name,
+            )
+        )
+        items.append(
+            SidebarElement(
+                icon="person-circle",
+                title="User who created the work request",
+                content=str(self.object.created_by) or "-",
+            )
+        )
+        items.append(
+            SidebarElement(
+                icon="clock",
+                icon_title="Created",
+                title=date_format(self.object.created_at, "DATETIME_FORMAT"),
+                content=timesince(self.object.created_at) + " ago",
+            )
+        )
+        items.append(
+            SidebarElement(
+                icon="pc-horizontal",
+                title="Worker",
+                content=self.object.worker.name if self.object.worker else "-",
+            )
+        )
+        if self.object.started_at:
+            items.append(
+                SidebarElement(
+                    icon="rocket-takeoff",
+                    icon_title="Time from creation to start",
+                    title=date_format(
+                        self.object.started_at, "DATETIME_FORMAT"
+                    ),
+                    content=timesince(
+                        self.object.created_at, self.object.started_at
+                    ),
+                )
+            )
+        else:
+            items.append(
+                SidebarElement(
+                    icon="rocket-takeoff",
+                    title="Time from creation to start",
+                    content="-",
+                )
+            )
+        if self.object.started_at and self.object.completed_at:
+            items.append(
+                SidebarElement(
+                    icon="stopwatch",
+                    icon_title="Duration",
+                    title=date_format(
+                        self.object.completed_at, "DATETIME_FORMAT"
+                    ),
+                    content=timesince(
+                        self.object.started_at, self.object.completed_at
+                    ),
+                )
+            )
+        else:
+            items.append(
+                SidebarElement(
+                    icon="stopwatch",
+                    title="Duration",
+                    content="-",
+                )
+            )
+        if self.object.expire_at:
+            items.append(
+                SidebarElement(
+                    icon="hourglass-split",
+                    icon_title="Expiration date",
+                    title=date_format(self.object.expire_at, "DATETIME_FORMAT"),
+                    content=timesince(self.object.expire_at),
+                )
+            )
+        else:
+            items.append(
+                SidebarElement(
+                    icon="hourglass-split", title="Expiration date", content="-"
+                )
+            )
+        return items
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """
         Add context to the default DetailView context.
@@ -110,36 +309,36 @@ class WorkRequestDetailView(UIShortcutsView, DetailViewBase[WorkRequest]):
             task = self.object.get_task()
         except TaskConfigError:
             task = None
+        source_artifacts: list[Artifact] = []
         try:
             if task and (
                 source_artifact_ids := task.get_source_artifacts_ids()
             ):
-                context["source_artifacts"] = Artifact.objects.filter(
-                    pk__in=source_artifact_ids
+                source_artifacts.extend(
+                    Artifact.objects.filter(pk__in=source_artifact_ids)
                 )
+                context["source_artifacts"] = source_artifacts
         except NotImplementedError:
             # TODO: remove this once get_source_artifacts_ids has been
             # implemented for all artifact types
             context["source_artifacts_not_implemented"] = True
 
-        artifacts = list(
+        built_artifacts = list(
             Artifact.objects.filter(
                 created_by_work_request=self.object
             ).order_by("category", "id")
         )
 
         # Generate UI shortcuts for artifacts
-        for artifact in artifacts:
+        for artifact in source_artifacts + built_artifacts:
             actions: list[UIShortcut] = [
                 UIShortcut.create_artifact_view(artifact),
                 UIShortcut.create_artifact_download(artifact),
             ]
             self.add_object_shortcuts(artifact, *actions)
 
-        context["artifacts"] = artifacts
-        context["task_data"] = yaml.dump(
-            self.object.task_data, Dumper=WorkRequestDumper
-        )
+        context["built_artifacts"] = built_artifacts
+        context["task_data"] = format_yaml(self.object.task_data)
         return context
 
     def get_template_names(self):

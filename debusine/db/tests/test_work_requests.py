@@ -1447,6 +1447,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
 
         wr.expiration_delay = timedelta(days=1)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
+        self.assertEqual(wr.expire_at, wr.created_at + timedelta(days=1))
 
         wr.expiration_delay = timedelta(days=0)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))

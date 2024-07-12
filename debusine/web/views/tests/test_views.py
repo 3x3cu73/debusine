@@ -137,7 +137,7 @@ class HomepageViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
 
         workspace_rows = self.workspace_list_table_rows(tree)
-        self.assertNodeTextEqual(
+        self.assertTextContentEqual(
             workspace_rows[0].td.a, default_workspace().name
         )
 

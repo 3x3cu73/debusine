@@ -14,6 +14,7 @@ A UI shortcut is a widget that can be rendered associated to a UI element to
 provide a shortcut to commonly used views or actions related to it.
 """
 
+from dataclasses import dataclass
 from typing import NamedTuple, Self
 
 from django.db.models import Model
@@ -31,6 +32,81 @@ from debusine.db.models.artifacts import (
 )
 
 
+@dataclass(kw_only=True)
+class SidebarItem:
+    """Renderable element for the right sidebar."""
+
+    content: str
+    icon: str = "app"
+    icon_title: str | None = None
+    title: str | None = None
+
+    def render(self, context) -> str:
+        """Render this item."""
+        raise NotImplementedError(
+            f"{self.__class__.__name__}.render not implemented"
+        )
+
+
+@dataclass(kw_only=True)
+class SidebarElement(SidebarItem):
+    """Informative element for the right sidebar."""
+
+    def render(self, context) -> str:  # noqa: U100
+        """Render this item."""
+        if self.title:
+            main_title = format_html(' title="{}"', self.title)
+        else:
+            main_title = SafeString()
+        if self.icon_title:
+            icon_title = format_html(' title="{}"', self.icon_title)
+        else:
+            icon_title = SafeString()
+
+        return format_html(
+            '<span class="list-group-item"{main_title}>'
+            '<span class="bi bi-{icon}"{icon_title}></span> '
+            '{content}</span>',
+            main_title=main_title,
+            icon_title=icon_title,
+            icon=self.icon,
+            content=self.content,
+        )
+
+
+@dataclass(kw_only=True)
+class SidebarAction(SidebarItem):
+    """Action element for the right sidebar."""
+
+    # Action URL
+    url: str
+
+    def render(self, context) -> str:  # noqa: U100
+        """Render this item."""
+        if self.title:
+            main_title = format_html(' title="{}"', self.title)
+        else:
+            main_title = SafeString()
+        if self.icon_title:
+            icon_title = format_html(' title="{}"', self.icon_title)
+        else:
+            icon_title = SafeString()
+        return format_html(
+            '<a class="list-group-item list-group-item-action'
+            ' d-flex justify-content-between"'
+            '{main_title} href="{url}">'
+            '<span><span class="bi bi-{icon}"{icon_title}></span> '
+            '{content}</span>'
+            '<span>…</span>'
+            '</a>',
+            main_title=main_title,
+            icon_title=icon_title,
+            url=self.url,
+            icon=self.icon,
+            content=self.content,
+        )
+
+
 class UIShortcut(NamedTuple):
     """Renderable UI shortcut."""
 
@@ -41,7 +117,7 @@ class UIShortcut(NamedTuple):
     #: Target URL for the action
     url: str
 
-    def render(self, context) -> SafeString:  # noqa: U100
+    def render(self, context) -> str:  # noqa: U100
         """Render the shortcut as an <a> button."""
         return format_html(
             "<a class='btn btn-outline-secondary'"
@@ -149,7 +225,7 @@ class UIShortcut(NamedTuple):
 class UIShortcutPOST(UIShortcut):
     """UI shortcut that triggers a POST."""
 
-    def render(self, context) -> SafeString:
+    def render(self, context) -> str:
         """Render the shortcut as a form."""
         return format_html(
             "<form method='post' action='{url}'>{csrf}"
@@ -184,8 +260,13 @@ class UIShortcutsView(ContextMixin):
             setattr(obj, "_ui_shortcuts", stored)
         stored.extend(actions)
 
+    def get_sidebar_items(self) -> list[SidebarItem]:
+        """Return a list of sidebar items."""
+        return []
+
     def get_context_data(self, **kwargs):
         """Add main shortcuts to the template context."""
         context = super().get_context_data(**kwargs)
         context["main_ui_shortcuts"] = self.get_main_ui_shortcuts()
+        context["sidebar_items"] = self.get_sidebar_items()
         return context

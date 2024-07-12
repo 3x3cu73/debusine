@@ -25,7 +25,7 @@ from debusine.web.views.base import (
     FormMixinBase,
     ListViewBase,
 )
-from debusine.web.views.mixins import PaginationMixin
+from debusine.web.views.utils import PaginationMixin
 
 
 class WorkspaceViewMixin:

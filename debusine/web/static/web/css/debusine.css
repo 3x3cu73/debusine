@@ -41,3 +41,9 @@ pre.file_contents_lineno a {
 pre.file_contents_lineno a:hover {
     text-decoration: underline;
 }
+
+table.wr-artifacts tbody:before {
+    content: '';
+    margin-top: 1em;
+    display: block;
+}

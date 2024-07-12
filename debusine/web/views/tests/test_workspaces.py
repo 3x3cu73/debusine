@@ -103,8 +103,8 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertWorkspaceRow(rows[2], "System")
         self.assertEqual(len(rows), 3)
 
-        self.assertNodeTextEqual(rows[0].td[2], "Never")
-        self.assertNodeTextEqual(rows[1].td[2], "400")
+        self.assertTextContentEqual(rows[0].td[2], "Never")
+        self.assertTextContentEqual(rows[1].td[2], "400")
 
     def test_list_not_authenticated_only_public_workspaces(self):
         """Only public Workspaces are listed (request without a user)."""

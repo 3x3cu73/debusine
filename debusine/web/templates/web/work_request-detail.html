@@ -1,24 +1,27 @@
 {% extends "web/_base_rightbar.html" %}
+{% load sidebar %}
 {% block title %}Work request{% endblock %}
 {% block content-right %}
-    <h5>Input</h5>
-    {% if source_artifacts %}
-        <div id="input-artifacts">{% include "web/_artifact-list.html" with artifacts=source_artifacts only %}</div>
-    {% elif source_artifacts_not_implemented %}
-        Listing source artifacts not yet implemented for this task type
-    {% else %}
-        No input artifacts
-    {% endif %}
-    <h5>Output</h5>
-    {% if artifacts %}
-        <div id="output-artifacts">{% include "web/_artifact-list.html" with artifacts=artifacts only %}</div>
-    {% else %}
-        No artifacts produced
-    {% endif %}
+    {{ block.super }}
+    <div id="workrequest-sidebar" class="mt-2 list-group">
+        {% for item in sidebar_items %}
+            {% render_sidebar_item item %}
+        {% endfor %}
+    </div>
 {% endblock %}
 {% block content %}
+    <h1>
+        <span class="bi bi-hammer" title="Work request"></span>
+        Work request {{ work_request.id }}
+        <span title="{{ work_request.task_type }} task">({{ work_request.task_name }})</span>
+    </h1>
+    {% if specialized_view_path %}
+        <p>
+            <a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a>
+        </p>
+    {% endif %}
     {% if work_request.is_part_of_workflow %}
-        <h1>Workflow information</h1>
+        <h2>Workflow information</h2>
         <ul>
             {% with work_request_root=work_request.get_workflow_root %}
                 {% if work_request_root != work_request %}
@@ -37,63 +40,56 @@
             {% endif %}
         </ul>
     {% endif %}
-    <h1>Work request information</h1>
-    {% if specialized_view_path %}
-        <p>
-            <a href="{{ specialized_view_path }}">{{ work_request.task_name }} view</a>
-        </p>
+    {% if validation_error %}
+        <h2>Validation error</h2>
+        <pre><code>{{ validation_error }}</code></pre>
     {% endif %}
-    <ul id="work-request-information">
-        <li>Id: {{ work_request.id }}</li>
-        <li>
-            Status:
-            {% include "web/_work_request-status.html" with status=work_request.status only %}
-        </li>
-        <li>
-            Result:
-            {% include "web/_work_request-result.html" with result=work_request.result only %}
-        </li>
-        {% if work_request.superseded %}
-            <li id="link-superseded">
-                Superseded by: <a href="{% url "work_requests:detail" pk=work_request.superseded.id %}">{{ work_request.superseded }}</a>
-            </li>
-        {% endif %}
-        {% if work_request.supersedes %}
-            <li id="link-supersedes">
-                Supersedes: <a href="{% url "work_requests:detail" pk=work_request.supersedes.id %}">{{ work_request.supersedes }}</a>
-            </li>
-        {% endif %}
-        <li>
-            Worker:
-            {% if work_request.worker %}
-                {{ work_request.worker.name }}
+    <div id="metadata" class="card mb-2">
+        <div class="card-header">Metadata</div>
+        <div class="card-body text-white bg-dark">{{ task_data }}</div>
+    </div>
+    <table id="artifacts" class="table table-sm wr-artifacts">
+        <thead>
+            <tr>
+                <th></th>
+                <th>Type</th>
+                <th>Name</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <th title="Input artifacts"
+                    rowspan="{{ source_artifacts|length|add:"1" }}">
+                    <span class="bi bi-box-arrow-in-down-right"></span>
+                </th>
+            </tr>
+            {% if source_artifacts %}
+                {% include "web/_artifact-list.html" with artifacts=source_artifacts only %}
+            {% elif source_artifacts_not_implemented %}
+                <tr>
+                    <td colspan="4">Listing source artifacts not yet implemented for this task type</td>
+                </tr>
             {% else %}
-                N/A
+                <tr>
+                    <td colspan="4">No input artifacts</td>
+                </tr>
             {% endif %}
-        </li>
-        <li>Workspace: {{ work_request.workspace.name }}</li>
-        <li>Task type: {{ work_request.task_type }}</li>
-        <li>Task name: {{ work_request.task_name }}</li>
-        <li>Created by: {{ work_request.created_by }}</li>
-        <li>Created at: {{ work_request.created_at }}</li>
-        <li>Started at: {{ work_request.started_at|default_if_none:"N/A" }}</li>
-        <li>
-            Duration:
-            {% if work_request.duration != None %}
-                {{ work_request.duration|floatformat:0 }} seconds
+        </tbody>
+        <tbody>
+            <tr>
+                <th title="Output artifacts"
+                    rowspan="{{ built_artifacts|length|add:"1" }}">
+                    <span class="bi bi-box-arrow-down-right"></span>
+                </th>
+            </tr>
+            {% if built_artifacts %}
+                {% include "web/_artifact-list.html" with artifacts=built_artifacts only %}
             {% else %}
-                N/A
+                <tr>
+                    <td colspan="4">No artifacts produced</td>
+                </tr>
             {% endif %}
-        </li>
-        <li>
-            Task data:
-            <pre><code>{{ task_data }}</code></pre>
-        </li>
-        {% if validation_error %}
-            <li>
-                Validation error:
-                <pre><code>{{ validation_error }}</code></pre>
-            </li>
-        {% endif %}
-    </ul>
+        </tbody>
+    </table>
 {% endblock %}

@@ -30,8 +30,6 @@ from django.views.generic import View
 
 from rest_framework import status
 
-import yaml
-
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
@@ -57,6 +55,7 @@ from debusine.web.views.files import (
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
+from debusine.web.views.utils import format_yaml
 
 
 class ArtifactDetailView(
@@ -148,7 +147,7 @@ class ArtifactDetailView(
 
         context["artifact_label"] = self.object.get_label()
         context["file_list"] = self.file_list
-        context["data_yaml"] = yaml.safe_dump(self.object.data)
+        context["artifact_data"] = format_yaml(self.object.data)
         return context
 
 
