@@ -39,6 +39,7 @@ from debusine.signing.models import (
     ProtectedKeyPKCS11Static,
     SensitiveTemporaryDirectory,
 )
+from debusine.signing.tests import make_fake_fingerprint
 
 
 class SensitiveTemporaryDirectoryTests(debusine.test.TestCase):
@@ -180,11 +181,6 @@ class ProtectedKeyPKCS11StaticTests(django.test.TestCase):
         self.assertFalse(temp_dir.exists())
 
 
-def _make_fake_fingerprint(length=64):
-    """Generate a random string in the style of a fingerprint."""
-    return "".join(random.choices("0123456789ABCDEF", k=length))
-
-
 class KeyManagerTests(django.test.TestCase):
     """Unit tests for `KeyManager`."""
 
@@ -194,7 +190,7 @@ class KeyManagerTests(django.test.TestCase):
         # subprocesses are executed.
         private_key = random.randbytes(64)
         public_key = random.randbytes(64)
-        fingerprint = _make_fake_fingerprint()
+        fingerprint = make_fake_fingerprint()
         storage_private_key = PrivateKey.generate()
         log_file = io.BytesIO()
 
@@ -296,7 +292,7 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
         # subprocesses are executed.
         private_key = random.randbytes(64)
         public_key = random.randbytes(64)
-        fingerprint = _make_fake_fingerprint()
+        fingerprint = make_fake_fingerprint()
         storage_private_key = PrivateKey.generate()
         key = Key.objects.create(
             purpose=Key.Purpose.UEFI,
