@@ -635,3 +635,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             r"one of \['debian:suite-lintian'\]",
         ):
             self.task.execute()
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(
+            self.task.get_label(),
+            "sync derived lintian collection",
+        )

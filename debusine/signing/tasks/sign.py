@@ -205,3 +205,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             self.dynamic_data.key_id,
             "relates-to",
         )
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return f"sign data for {self.data.purpose}"

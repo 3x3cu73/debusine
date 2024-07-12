@@ -1215,6 +1215,16 @@ class WorkRequest(models.Model):
             return None
         return self.created_at + delay
 
+    def get_label(self, task: BaseTask[Any, Any] | None = None) -> str:
+        """
+        Return a label for this work request.
+
+        Optionally reuse an already instantiated task.
+        """
+        if task is None:
+            task = self.get_task()
+        return task.get_label()
+
 
 class NotificationChannel(models.Model):
     """Model to store notification configuration."""

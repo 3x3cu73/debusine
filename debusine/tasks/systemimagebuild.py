@@ -20,3 +20,7 @@ class SystemImageBuild(
     """Implement ontology SystemImageBuild."""
 
     TASK_VERSION = 1
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "bootstrap a system image"

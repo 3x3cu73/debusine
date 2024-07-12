@@ -282,3 +282,42 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             ).artifact,
             tarball,
         )
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        wr = WorkRequest(
+            task_data={
+                "vendor": "debian",
+                "targets": [
+                    {
+                        "codenames": ["bookworm"],
+                        "architectures": ["amd64"],
+                        "mmdebstrap_template": {},
+                    }
+                ],
+            },
+            workspace=default_workspace(),
+        )
+        w = UpdateEnvironmentsWorkflow(wr)
+        self.assertEqual(w.get_label(), "update 1 debian environment")
+
+        wr = WorkRequest(
+            task_data={
+                "vendor": "debian",
+                "targets": [
+                    {
+                        "codenames": ["bookworm"],
+                        "architectures": ["amd64"],
+                        "mmdebstrap_template": {},
+                    },
+                    {
+                        "codenames": ["sid"],
+                        "architectures": ["amd64"],
+                        "mmdebstrap_template": {},
+                    },
+                ],
+            },
+            workspace=default_workspace(),
+        )
+        w = UpdateEnvironmentsWorkflow(wr)
+        self.assertEqual(w.get_label(), "update 2 debian environments")

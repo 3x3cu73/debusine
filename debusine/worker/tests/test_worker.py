@@ -44,6 +44,7 @@ from debusine.tasks import BaseExternalTask, BaseTask, TaskConfigError
 from debusine.tasks.models import TaskTypes, WorkerType
 from debusine.tasks.noop import Noop
 from debusine.tasks.sbuild import Sbuild
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test import TestCase
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
@@ -849,7 +850,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class ServerTest(
-            BaseTask[ServerTestData, task_models.BaseDynamicTaskData]
+            TestTaskMixin,
+            BaseTask[ServerTestData, task_models.BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
@@ -896,7 +898,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData]
+            TestTaskMixin,
+            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SIGNING
@@ -968,7 +971,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData]
+            TestTaskMixin,
+            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SIGNING
@@ -1066,7 +1070,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         """Worker._process_message returns False."""
         msg = WSMessage(WSMsgType.TEXT, '{"text": "something"}', None)
 
-        self.setup_worker()
+        TestTaskMixin, self.setup_worker()
 
         message_processed = await self.worker._process_message(msg)
 

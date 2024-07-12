@@ -25,3 +25,7 @@ class SigningNoop(BaseSigningTask[SigningNoopData, BaseDynamicTaskData]):
     def run(self, execute_directory: Path) -> bool:  # noqa: U100
         """Do nothing."""
         return self.data.result
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "noop"

@@ -2142,3 +2142,7 @@ summary:
             input_extra_binary_artifacts_ids=[3, 4],
         )
         self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(self.task.get_label(), "build a source package")

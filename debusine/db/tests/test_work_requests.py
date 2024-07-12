@@ -63,6 +63,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.noop import Noop
 from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
 from debusine.test.utils import preserve_task_registry
@@ -75,7 +76,9 @@ class TestWorkflowData(BaseWorkflowData):
     dvar: dict[str, Any] = pydantic.Field(default_factory=dict)
 
 
-class WorkRequestManagerTestsTestWorkflow(Workflow[TestWorkflowData]):
+class WorkRequestManagerTestsTestWorkflow(
+    TestTaskMixin, Workflow[TestWorkflowData]
+):
     """Workflow used to test instantiation of data."""
 
     # This needs a unique name to avoid conflicting with other tests, because
@@ -1502,6 +1505,23 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
             ):
                 wr.get_task()
 
+    def test_get_label_from_data(self):
+        """Test getting label from data."""
+        wr = WorkRequest(
+            task_type=TaskTypes.WORKER, task_name="noop", task_data={}
+        )
+        self.assertEqual(wr.get_label(), "noop")
+
+    def test_get_label_from_data_reuse_model(self):
+        """Test getting label reusing the model instance."""
+        wr = WorkRequest(
+            task_type=TaskTypes.WORKER,
+            task_name="blhc",
+            task_data={"artifact": "TODO"},
+        )
+        task = Noop({})
+        self.assertEqual(wr.get_label(task), "noop")
+
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
     """Tests for the WorkRequest class scheduling."""
@@ -2317,7 +2337,7 @@ class WorkflowTemplateTests(TestCase):
         """Test orchestrator validation of task data."""
         with preserve_task_registry():
 
-            class ValidatingWorkflow(Workflow[BaseWorkflowData]):
+            class ValidatingWorkflow(TestTaskMixin, Workflow[BaseWorkflowData]):
                 """Workflow used to test validation of template data."""
 
                 @classmethod

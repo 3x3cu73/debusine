@@ -495,3 +495,7 @@ class APTMirror(BaseServerTask[APTMirrorData]):
             self.update_sources(temp_path, self.plan_sources(temp_path))
             self.update_binaries(temp_path, self.plan_binaries(temp_path))
         return True
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return f"mirror {self.data.collection} from {self.data.url}"

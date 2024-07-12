@@ -17,11 +17,12 @@ from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.tasks.base import BaseServerTask
 from debusine.tasks.models import BaseTaskData, WorkerType
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.tasks.tests.test_task import TestBaseTask2Data
 from debusine.test import TestHelpersMixin
 
 
-class TestBaseServerTask(BaseServerTask[BaseTaskData]):
+class TestBaseServerTask(TestTaskMixin, BaseServerTask[BaseTaskData]):
     """Sample class to test BaseServerTask class."""
 
     def _execute(self) -> bool:
@@ -29,7 +30,7 @@ class TestBaseServerTask(BaseServerTask[BaseTaskData]):
         raise NotImplementedError()
 
 
-class TestBaseServerTask2(BaseServerTask[TestBaseTask2Data]):
+class TestBaseServerTask2(TestTaskMixin, BaseServerTask[TestBaseTask2Data]):
     """Test BaseServerTask class with jsonschema validation."""
 
     TASK_VERSION = 1

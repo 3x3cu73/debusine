@@ -374,3 +374,9 @@ class Autopkgtest(
             workspace=self.workspace_name,
             work_request=self.work_request_id,
         )
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        # TODO: copy the source package information in dynamic task data and
+        # use them here if available
+        return "autopkgtest"

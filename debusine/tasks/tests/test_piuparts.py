@@ -407,3 +407,7 @@ class PiupartsTaskTests(
                 download_directory, execution_success=True
             )
         )
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(self.task.get_label(), "piuparts")

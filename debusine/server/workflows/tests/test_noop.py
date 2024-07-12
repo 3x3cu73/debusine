@@ -25,3 +25,9 @@ class NoopWorkflowTests(TestCase):
         wr = WorkRequest(task_data={}, workspace=default_workspace())
         wf = NoopWorkflow(wr)
         self.assertEqual(wf.data, BaseWorkflowData())
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        wr = WorkRequest(task_data={}, workspace=default_workspace())
+        wf = NoopWorkflow(wr)
+        self.assertEqual(wf.get_label(), "noop")
