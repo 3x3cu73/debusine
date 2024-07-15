@@ -15,7 +15,6 @@ from unittest import mock
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.test import TestCase
 from django.urls import reverse
 from django.utils.formats import date_format as django_date_format
 
@@ -28,12 +27,12 @@ from debusine.db.models import (
     WorkflowTemplate,
     default_workspace,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.web.views import UserTokenDeleteView
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class HomepageViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
+class HomepageViewTests(ViewTestMixin, TestCase):
     """Tests for the Homepage class."""
 
     no_workspaces_msg = "No workspaces."
@@ -85,13 +84,11 @@ class HomepageViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "Welcome to debusine!")
-
-        login_url = reverse("accounts:login")
-
-        expected_login_html = (
-            f'<a class="nav-link" href="{login_url}?next=/">Log in</a>'
+        tree = self.assertHTMLValid(response)
+        ul = tree.xpath("//ul[@id='navbar-right']")[0]
+        self.assertEqual(
+            ul.li.a.get("href"), reverse("accounts:login") + "?next=/"
         )
-        self.assertContains(response, expected_login_html, html=True)
 
         self.assertNotContains(
             response, self._get_logged_in_user_element("testuser"), html=True
@@ -118,16 +115,11 @@ class HomepageViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertHTMLValid(response)
 
-        logged_out_url = reverse("accounts:logout")
-
-        self.assertContains(
-            response, self._get_logged_in_user_element(username), html=True
+        ul = tree.xpath("//ul[@id='navbar-right']")[0]
+        self.assertTextContentEqual(ul.li.a, username)
+        self.assertEqual(
+            ul.li.ul.li[-1].a.get("href"), reverse("accounts:logout")
         )
-
-        expected_text = (
-            f'<a class="dropdown-item" href="{logged_out_url}">Log out</a>'
-        )
-        self.assertContains(response, expected_text, html=True)
 
         self.assertContains(response, self.list_your_tokens_html, html=True)
         self.assertContains(response, self.create_work_request_html, html=True)
@@ -263,7 +255,7 @@ class LogoutViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
-class UserTokenListViewTests(TestHelpersMixin, TestCase):
+class UserTokenListViewTests(ViewTestMixin, TestCase):
     """Tests for UserTokenListView class."""
 
     user: ClassVar[User]
@@ -278,14 +270,6 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
             email="test1@example.com",
         )
 
-    def _get_logged_in_user_element(self, username: str) -> str:
-        return (
-            '<a class="nav-link dropdown-toggle" href="#" role="button"'
-            ' data-bs-toggle="dropdown" aria-expanded="false">'
-            + username
-            + '</a>'
-        )
-
     def test_logged_no_tokens(self):
         """Logged in user with no tokens."""
         another_user = get_user_model().objects.create_user(
@@ -295,12 +279,10 @@ class UserTokenListViewTests(TestHelpersMixin, TestCase):
 
         self.client.force_login(self.user)
         response = self.client.get(reverse("user:token-list"))
+        tree = self.assertHTMLValid(response)
+        ul = tree.xpath("//ul[@id='navbar-right']")[0]
+        self.assertTextContentEqual(ul.li.a, "testuser")
 
-        self.assertContains(
-            response,
-            self._get_logged_in_user_element(self.user.username),
-            html=True,
-        )
         self.assertContains(
             response,
             "You do not currently have any tokens",

@@ -1,18 +1,9 @@
-{% extends "web/_base_rightbar.html" %}
-{% load sidebar %}
-{% block title %}Work request{% endblock %}
-{% block content-right %}
-    {{ block.super }}
-    <div id="workrequest-sidebar" class="mt-2 list-group">
-        {% for item in sidebar_items %}
-            {% render_sidebar_item item %}
-        {% endfor %}
-    </div>
-{% endblock %}
+{% extends base_template %}
+{% load debusine %}
 {% block content %}
     <h1>
         <span class="bi bi-hammer" title="Work request"></span>
-        Work request {{ work_request.id }}
+        {{ title }}
         <span title="{{ work_request.task_type }} task">({{ work_request.task_name }})</span>
     </h1>
     {% if specialized_view_path %}

@@ -9,6 +9,7 @@
 
 """debusine artifact views."""
 
+import abc
 import os.path
 from enum import StrEnum
 from functools import cached_property
@@ -34,6 +35,7 @@ from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     FileInArtifact,
+    Workspace,
 )
 from debusine.server.tar import TarArtifact
 from debusine.server.views import (
@@ -43,10 +45,12 @@ from debusine.server.views import (
     ValidatePermissionsMixin,
 )
 from debusine.web.forms import ArtifactForm
+from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
     CreateViewBase,
     DetailViewBase,
 )
+from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.files import (
     FileDownloadMixin,
     FileUI,
@@ -54,12 +58,45 @@ from debusine.web.views.files import (
     PathMixin,
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
-from debusine.web.views.ui_shortcuts import UIShortcut, UIShortcutsView
+from debusine.web.views.sidebar import SidebarItem
 from debusine.web.views.utils import format_yaml
 
 
+class ArtifactView(RightbarUIView, abc.ABC):
+    """Base view for UIs showing an artifact or part of it."""
+
+    @abc.abstractmethod
+    def get_artifact(self) -> Artifact:
+        """Return the current artifact."""
+
+    def get_workspace(self) -> Workspace | None:
+        """Return the current workspace (if any)."""
+        return self.artifact.workspace
+
+    @cached_property
+    def artifact(self) -> Artifact:
+        """Artifact for this view."""
+        return self.get_artifact()
+
+    def get_sidebar_items(self) -> list[SidebarItem]:
+        """Return a list of sidebar items."""
+        items = super().get_sidebar_items()
+        artifact = self.artifact
+        items.append(sidebar.create_artifact_category(artifact))
+        items.append(sidebar.create_workspace(artifact.workspace))
+        items.append(
+            sidebar.create_work_request(
+                artifact.created_by_work_request, link=True
+            )
+        )
+        items.append(sidebar.create_user(artifact.created_by, context=artifact))
+        items.append(sidebar.create_created_at(artifact.created_at))
+        items.append(sidebar.create_expire_at(artifact.expire_at))
+        return items
+
+
 class ArtifactDetailView(
-    UIShortcutsView,
+    ArtifactView,
     FileView,
     ValidatePermissionsMixin,
     DetailViewBase[Artifact],
@@ -78,11 +115,19 @@ class ArtifactDetailView(
         IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
     ]
 
+    def get_artifact(self) -> Artifact:
+        """Artifact for this view."""
+        return self.object
+
     def get_queryset(self) -> QuerySet[Artifact]:
         """Add the select_related we need to the queryset."""
         return super().get_queryset().select_related("workspace")
 
-    def get_main_ui_shortcuts(self) -> list[UIShortcut]:
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"Artifact {self.object.get_label()}"
+
+    def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""
         shortcuts = super().get_main_ui_shortcuts()
 
@@ -91,17 +136,21 @@ class ArtifactDetailView(
         # should make it more obvious which way to refactor the code to avoid
         # a scattering of UI-related category matches
         if work_request := self.object.created_by_work_request:
-            shortcuts.append(UIShortcut.create_work_request_view(work_request))
+            shortcuts.append(
+                ui_shortcuts.create_work_request_view(work_request)
+            )
             if self.object.category != ArtifactCategory.PACKAGE_BUILD_LOG:
                 try:
                     build_log = Artifact.objects.filter(
                         created_by_work_request=work_request,
                         category=ArtifactCategory.PACKAGE_BUILD_LOG,
                     ).latest("created_at")
-                    shortcuts.append(UIShortcut.create_artifact_view(build_log))
+                    shortcuts.append(
+                        ui_shortcuts.create_artifact_view(build_log)
+                    )
                 except Artifact.DoesNotExist:
                     pass
-        shortcuts.append(UIShortcut.create_artifact_download(self.object))
+        shortcuts.append(ui_shortcuts.create_artifact_download(self.object))
 
         return shortcuts
 
@@ -138,11 +187,11 @@ class ArtifactDetailView(
         """Return context for this view."""
         context = super().get_context_data(**kwargs)
         for file_in_artifact in self.file_list:
-            self.add_object_shortcuts(
+            self.add_object_ui_shortcuts(
                 file_in_artifact,
-                UIShortcut.create_file_view(file_in_artifact),
-                UIShortcut.create_file_view_raw(file_in_artifact),
-                UIShortcut.create_file_download(file_in_artifact),
+                ui_shortcuts.create_file_view(file_in_artifact),
+                ui_shortcuts.create_file_view_raw(file_in_artifact),
+                ui_shortcuts.create_file_download(file_in_artifact),
             )
 
         context["artifact_label"] = self.object.get_label()
@@ -153,7 +202,7 @@ class ArtifactDetailView(
 
 class ArtifactDetailFileView(
     ValidatePermissionsMixin,
-    UIShortcutsView,
+    ArtifactView,
     FileView,
     DetailViewBase[FileInArtifact],
 ):
@@ -179,18 +228,29 @@ class ArtifactDetailFileView(
             .filter(
                 artifact_id=self.kwargs["artifact_id"], path=self.kwargs["path"]
             )
+            .select_related("artifact")
         )
+
+    def get_artifact(self) -> Artifact:
+        """Artifact for this view."""
+        return self.object.artifact
 
     def get_file_in_artifact(self) -> FileInArtifact:
         """Return the file to display."""
         return self.object
 
-    def get_main_ui_shortcuts(self) -> list[UIShortcut]:
+    def get_title(self) -> str:
+        """Return the page title."""
+        return self.object.path
+
+    def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""
         shortcuts = super().get_main_ui_shortcuts()
-        shortcuts.append(UIShortcut.create_file_view_raw(self.object))
-        shortcuts.append(UIShortcut.create_file_download(self.object))
-        shortcuts.append(UIShortcut.create_artifact_view(self.object.artifact))
+        shortcuts.append(ui_shortcuts.create_file_view_raw(self.object))
+        shortcuts.append(ui_shortcuts.create_file_download(self.object))
+        shortcuts.append(
+            ui_shortcuts.create_artifact_view(self.object.artifact)
+        )
         return shortcuts
 
 

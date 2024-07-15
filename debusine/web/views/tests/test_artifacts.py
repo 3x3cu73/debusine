@@ -42,9 +42,9 @@ from debusine.db.models import (
 )
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test.django import TestCase
+from debusine.web.views import ui_shortcuts
 from debusine.web.views.artifacts import DownloadPathView
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.ui_shortcuts import UIShortcut
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -150,40 +150,42 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
     def assertArtifactSidebarMatches(
-        self, tree: lxml.etree._Element, artifact: Artifact
+        self, response: "_MonkeyPatchedWSGIResponse", artifact: Artifact
     ) -> None:
         """Check the artifact sidebar contents."""
-        sidebar = tree.xpath("//div[@id='artifact-sidebar']")[0]
-        spans = list(sidebar.span)
-        actions = list(sidebar.a)
+        sidebar = response.context["sidebar_items"]
 
-        self.assertEqual(spans.pop(0).get("title"), artifact.category)
-        self.assertTextContentEqual(actions.pop(0), artifact.workspace.name)
+        self.assertEqual(sidebar[0].detail, artifact.category)
+        self.assertEqual(sidebar[1].value, artifact.workspace.name)
+
         if artifact.created_by_work_request:
             self.assertEqual(
-                actions.pop(0).get("href"),
+                sidebar[2].url,
                 reverse(
                     "work_requests:detail",
                     kwargs={"pk": artifact.created_by_work_request.pk},
                 ),
             )
         else:
-            self.assertTextContentEqual(spans.pop(0), "none")
+            self.assertIsNone(sidebar[2].value)
+
         if artifact.created_by:
-            self.assertTextContentEqual(spans.pop(0), str(artifact.created_by))
+            self.assertEqual(sidebar[3].value, str(artifact.created_by))
         else:
-            self.assertTextContentEqual(spans.pop(0), "-")
+            self.assertIsNone(sidebar[3].value)
+
         self.assertEqual(
-            spans.pop(0).span[1].get("title"),
+            sidebar[4].detail,
             django_date_format(artifact.created_at, "DATETIME_FORMAT"),
         )
+
         if artifact.expire_at:
             self.assertEqual(
-                spans.pop(0).span[1].get("title"),
+                sidebar[5].detail,
                 django_date_format(artifact.expire_at, "DATETIME_FORMAT"),
             )
         else:
-            self.assertTextContentEqual(spans.pop(0), "never")
+            self.assertEqual(sidebar[5].value, "never")
 
     def assertFileList(
         self, tree: lxml.etree._Element, artifact: Artifact
@@ -229,9 +231,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.artifact.save()
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        self.assertArtifactSidebarMatches(tree, self.artifact)
+        self.assertArtifactSidebarMatches(response, self.artifact)
 
+        tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
         self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 0)
 
@@ -240,8 +242,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertArtifactSidebarMatches(response, self.artifact)
         tree = self.assertHTMLValid(response)
-        self.assertArtifactSidebarMatches(tree, self.artifact)
         self.assertEqual(len(tree.xpath("//table[@id='file-list']")), 0)
         self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 1)
 
@@ -264,8 +266,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.artifact.save()
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        self.assertArtifactSidebarMatches(tree, self.artifact)
+        self.assertArtifactSidebarMatches(response, self.artifact)
 
     def test_ui_shortcuts_source(self) -> None:
         """Check that UI shortcuts for source packages are as expected."""
@@ -275,7 +276,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_artifact_download(artifact),
+                ui_shortcuts.create_artifact_download(artifact),
             ],
         )
 
@@ -290,8 +291,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_work_request_view(work_request),
-                UIShortcut.create_artifact_download(artifact),
+                ui_shortcuts.create_work_request_view(work_request),
+                ui_shortcuts.create_artifact_download(artifact),
             ],
         )
 
@@ -303,7 +304,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_artifact_download(artifact),
+                ui_shortcuts.create_artifact_download(artifact),
             ],
         )
 
@@ -318,8 +319,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_work_request_view(work_request),
-                UIShortcut.create_artifact_download(artifact),
+                ui_shortcuts.create_work_request_view(work_request),
+                ui_shortcuts.create_artifact_download(artifact),
             ],
         )
 
@@ -336,9 +337,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_work_request_view(work_request),
-                UIShortcut.create_artifact_view(build_log),
-                UIShortcut.create_artifact_download(self.artifact),
+                ui_shortcuts.create_work_request_view(work_request),
+                ui_shortcuts.create_artifact_view(build_log),
+                ui_shortcuts.create_artifact_download(self.artifact),
             ],
         )
 
@@ -357,9 +358,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_work_request_view(work_request),
-                UIShortcut.create_artifact_view(build_logs[-1]),
-                UIShortcut.create_artifact_download(self.artifact),
+                ui_shortcuts.create_work_request_view(work_request),
+                ui_shortcuts.create_artifact_view(build_logs[-1]),
+                ui_shortcuts.create_artifact_download(self.artifact),
             ],
         )
 
@@ -479,9 +480,9 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_file_view_raw(self.file),
-                UIShortcut.create_file_download(self.file),
-                UIShortcut.create_artifact_view(self.artifact),
+                ui_shortcuts.create_file_view_raw(self.file),
+                ui_shortcuts.create_file_download(self.file),
+                ui_shortcuts.create_artifact_view(self.artifact),
             ],
         )
         self.assertEqual(

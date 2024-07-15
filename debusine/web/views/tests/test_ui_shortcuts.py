@@ -11,19 +11,18 @@
 
 from typing import ClassVar
 
+from django.template import Context
 from django.urls import reverse
+from django.utils.safestring import SafeString
 
 from debusine.db.models import Artifact, WorkRequest
 from debusine.test.django import TestCase
-from debusine.web.templatetags.ui_shortcuts import (
+from debusine.web.templatetags.debusine import (
     ui_shortcuts as template_ui_shortcuts,
 )
-from debusine.web.views.ui_shortcuts import (
-    SidebarAction,
-    SidebarElement,
-    UIShortcut,
-    UIShortcutsView,
-)
+from debusine.web.views import ui_shortcuts
+from debusine.web.views.base import Widget
+from debusine.web.views.base_rightbar import RightbarUIView
 
 
 class TestUIShortcuts(TestCase):
@@ -43,11 +42,17 @@ class TestUIShortcuts(TestCase):
             work_request=cls.work_request
         )
 
-    def test_as_a(self) -> None:
+    def _render(self, widget: Widget) -> str | SafeString:
+        """Render a widget."""
+        return widget.render(Context())
+
+    def test_render(self) -> None:
         """Test rendering to HTML."""
-        action = UIShortcut(label="LABEL", icon="ICON", url="URL")
+        shortcut = ui_shortcuts.UIShortcut(
+            label="LABEL", icon="ICON", url="URL"
+        )
         self.assertEqual(
-            action.render(None),
+            self._render(shortcut),
             "<a class='btn btn-outline-secondary'"
             " href='URL' title='LABEL'>"
             "<span class='bi bi-ICON'></span>"
@@ -56,7 +61,7 @@ class TestUIShortcuts(TestCase):
 
     def test_work_request_view(self) -> None:
         """Test create_work_request_view."""
-        action = UIShortcut.create_work_request_view(self.work_request)
+        action = ui_shortcuts.create_work_request_view(self.work_request)
         self.assertEqual(action.label, "View work request")
         self.assertEqual(action.icon, "hammer")
         self.assertEqual(
@@ -68,15 +73,17 @@ class TestUIShortcuts(TestCase):
 
     def test_artifact_view(self) -> None:
         """Test create_artifact_view."""
-        action = UIShortcut.create_artifact_view(self.source)
-        self.assertEqual(action, UIShortcut.create_artifact_view(self.source))
+        action = ui_shortcuts.create_artifact_view(self.source)
+        self.assertEqual(action, ui_shortcuts.create_artifact_view(self.source))
 
-        action = UIShortcut.create_artifact_view(self.buildlog)
-        self.assertEqual(action, UIShortcut.create_artifact_view(self.buildlog))
+        action = ui_shortcuts.create_artifact_view(self.buildlog)
+        self.assertEqual(
+            action, ui_shortcuts.create_artifact_view(self.buildlog)
+        )
 
     def test_artifact_download(self) -> None:
         """Test create_artifact_download."""
-        action = UIShortcut.create_artifact_download(self.source)
+        action = ui_shortcuts.create_artifact_download(self.source)
         self.assertEqual(action.label, "Download artifact")
         self.assertEqual(action.icon, "download")
         self.assertEqual(
@@ -89,103 +96,18 @@ class TestUIShortcuts(TestCase):
 
     def test_ui_shortcuts_in_context_data(self) -> None:
         """Test that UI shortcuts are added to context."""
-        view = UIShortcutsView()
+        view = RightbarUIView()
         actions = view.get_context_data()
         self.assertEqual(actions["main_ui_shortcuts"], [])
 
     def test_object_actions(self) -> None:
         """Test that stored object actions can be retrieved."""
-        action1 = UIShortcut.create_artifact_view(self.buildlog)
-        action2 = UIShortcut.create_artifact_download(self.buildlog)
-        view = UIShortcutsView()
-        view.add_object_shortcuts(self.buildlog, action1)
-        view.add_object_shortcuts(self.buildlog, action2)
+        action1 = ui_shortcuts.create_artifact_view(self.buildlog)
+        action2 = ui_shortcuts.create_artifact_download(self.buildlog)
+        view = RightbarUIView()
+        view.add_object_ui_shortcuts(self.buildlog, action1)
+        view.add_object_ui_shortcuts(self.buildlog, action2)
         self.assertEqual(
             template_ui_shortcuts(self.buildlog), [action1, action2]
         )
         self.assertEqual(template_ui_shortcuts(self.work_request), [])
-
-    def test_sidebar_action(self) -> None:
-        """Test SidebarAction rendering."""
-        el = SidebarAction(
-            title="A", icon_title="B", icon="C", content="D", url="U"
-        )
-        classes = (
-            '"list-group-item list-group-item-action'
-            ' d-flex justify-content-between"'
-        )
-        self.assertEqual(
-            el.render({}),
-            f'<a class={classes} title="A" href="U">'
-            '<span><span class="bi bi-C" title="B"></span> D</span>'
-            '<span>…</span></a>',
-        )
-
-        el = SidebarAction(icon_title="B", icon="C", content="D", url="U")
-        self.assertEqual(
-            el.render({}),
-            f'<a class={classes} href="U">'
-            '<span><span class="bi bi-C" title="B"></span> D</span>'
-            '<span>…</span></a>',
-        )
-
-        el = SidebarAction(title="A", icon="C", content="D", url="U")
-        self.assertEqual(
-            el.render({}),
-            f'<a class={classes} title="A" href="U">'
-            '<span><span class="bi bi-C"></span> D</span>'
-            '<span>…</span></a>',
-        )
-
-        el = SidebarAction(icon="C", content="D", url="U")
-        self.assertEqual(
-            el.render({}),
-            f'<a class={classes} href="U">'
-            '<span><span class="bi bi-C"></span> D</span>'
-            '<span>…</span></a>',
-        )
-
-        el = SidebarAction(content="D", url="U")
-        self.assertEqual(
-            el.render({}),
-            f'<a class={classes} href="U">'
-            '<span><span class="bi bi-app"></span> D</span>'
-            '<span>…</span></a>',
-        )
-
-    def test_sidebar_element(self) -> None:
-        """Test SidebarElement rendering."""
-        el = SidebarElement(title="A", icon_title="B", icon="C", content="D")
-        self.assertEqual(
-            el.render({}),
-            '<span class="list-group-item" title="A">'
-            '<span class="bi bi-C" title="B"></span> D</span>',
-        )
-
-        el = SidebarElement(icon_title="B", icon="C", content="D")
-        self.assertEqual(
-            el.render({}),
-            '<span class="list-group-item">'
-            '<span class="bi bi-C" title="B"></span> D</span>',
-        )
-
-        el = SidebarElement(title="A", icon="C", content="D")
-        self.assertEqual(
-            el.render({}),
-            '<span class="list-group-item" title="A">'
-            '<span class="bi bi-C"></span> D</span>',
-        )
-
-        el = SidebarElement(icon="C", content="D")
-        self.assertEqual(
-            el.render({}),
-            '<span class="list-group-item">'
-            '<span class="bi bi-C"></span> D</span>',
-        )
-
-        el = SidebarElement(content="D")
-        self.assertEqual(
-            el.render({}),
-            '<span class="list-group-item">'
-            '<span class="bi bi-app"></span> D</span>',
-        )

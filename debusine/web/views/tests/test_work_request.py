@@ -17,7 +17,6 @@ from typing import ClassVar
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
-from django.template.loader import get_template
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -34,13 +33,13 @@ from debusine.db.models import (
 )
 from debusine.tasks import Lintian
 from debusine.test import TestHelpersMixin
+from debusine.web.views import ui_shortcuts
 from debusine.web.views.lintian import LintianView
 from debusine.web.views.tests.test_views import (
     _html_work_request_row,
     _sort_table_handle,
 )
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.ui_shortcuts import UIShortcut
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
     WorkRequestListView,
@@ -96,26 +95,24 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
         sidebar = response.context["sidebar_items"]
         self.assertEqual(
-            sidebar[0].content,
-            f'{self.work_request.id} '
-            f'<span title="{self.work_request.task_type} task">'
-            f'{self.work_request.task_name}</span>',
+            sidebar[0].value,
+            f"{self.work_request.id} {self.work_request.task_name}",
         )
-        self.assertEqual(sidebar[1].content, "none")
+        self.assertEqual(
+            sidebar[0].detail, f'{self.work_request.task_type} task'
+        )
+        self.assertEqual(sidebar[1].content, "-")
         self.assertEqual(
             sidebar[2].content,
-            '<span class="badge text-bg-primary">Completed</span>',
+            '<span class="badge text-bg-primary">Completed</span>'
+            ' <span class="badge text-bg-success">Success</span>',
         )
-        self.assertEqual(
-            sidebar[3].content,
-            '<span class="badge text-bg-success">Success</span>',
-        )
-        self.assertEqual(sidebar[4].content, self.work_request.workspace.name)
-        self.assertEqual(sidebar[5].content, str(self.work_request.created_by))
-        self.assertEqual(sidebar[7].content, self.work_request.worker.name)
-        self.assertEqual(sidebar[8].content, "0\xa0minutes")
-        self.assertEqual(sidebar[9].content, "1\xa0minute")
-        self.assertEqual(sidebar[10].content, "-")
+        self.assertEqual(sidebar[3].content, self.work_request.workspace.name)
+        self.assertEqual(sidebar[4].content, str(self.work_request.created_by))
+        self.assertEqual(sidebar[6].content, self.work_request.worker.name)
+        self.assertEqual(sidebar[7].content, "0\xa0minutes")
+        self.assertEqual(sidebar[8].content, "1\xa0minute")
+        self.assertEqual(sidebar[9].content, "never")
 
         # Check artifact list
         tbody = tree.xpath("//table[@id='artifacts']")[0].tbody[1]
@@ -175,7 +172,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                UIShortcut.create_work_request_retry(self.work_request),
+                ui_shortcuts.create_work_request_retry(self.work_request),
             ],
         )
 
@@ -193,8 +190,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         sidebar = response.context["sidebar_items"]
-        self.assertEqual(sidebar[1].content, str(wr_new))
-        self.assertEqual(sidebar[1].title, "Superseded by")
+        self.assertEqual(sidebar[1].value, str(wr_new))
+        self.assertEqual(sidebar[1].label, "Superseded by")
         self.assertEqual(
             sidebar[1].url,
             reverse("work-requests:detail", kwargs={"pk": wr_new.pk}),
@@ -205,8 +202,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         sidebar = response.context["sidebar_items"]
-        self.assertEqual(sidebar[1].content, str(self.work_request))
-        self.assertEqual(sidebar[1].title, "Supersedes")
+        self.assertEqual(sidebar[1].value, str(self.work_request))
+        self.assertEqual(sidebar[1].label, "Supersedes")
         self.assertEqual(
             sidebar[1].url,
             reverse(
@@ -227,13 +224,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         work_request.dynamic_task_data = None
         work_request.save()
         work_request.artifact_set.add(self.create_lintian_source_artifact())
-
-    def test_template_work_request_detail(self):
-        """Test that the template does not output "task_name view"."""
-        rendered = get_template("web/work_request-detail.html").render(
-            {"work_request": self.work_request}
-        )
-        self.assertNotIn(f"{self.work_request.task_name} view", rendered)
 
     def test_use_specific_plugin(self):
         """Test usage of a plugin instead of generic view."""
@@ -628,24 +618,23 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
 
         self.assertContains(response, self.only_public_work_requests_message)
 
-    def test_get_work_requests_filter_by_workspace(self):
-        """Work request is created and filtered: not the requested workspace."""
+    def test_get_work_requests_filter_by_bad_workspace(self):
+        """Work request is created and filtered with an invalid name."""
         self.create_work_request()
 
-        workspace_name = "Test"
         response = self.client.get(
-            reverse("work-requests:list") + f"?workspace={workspace_name}"
+            reverse("work-requests:list") + "?workspace=does-not-exist"
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_work_requests_filter_by_good_workspace(self):
+        """Work request is created and filtered with a valid name."""
+        self.create_work_request()
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?workspace=Public"
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        self.assertQuerysetEqual(
-            response.context_data["object_list"],
-            WorkRequest.objects.filter(workspace__name=workspace_name),
-        )
-
-        self.assertContains(
-            response, f"<p>Workspace: {workspace_name}</p>", html=True
-        )
 
     def test_get_work_requests_exclude_internal(self):
         """The list excludes INTERNAL work requests."""

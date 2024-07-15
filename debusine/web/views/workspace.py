@@ -14,12 +14,13 @@ from django.http import Http404
 
 from debusine.db.models import Collection, Workspace
 from debusine.web.views.base import (
+    BaseUIView,
     DetailViewBase,
     ListViewBase,
 )
 
 
-class WorkspaceListView(ListViewBase[Workspace]):
+class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
     """List workspaces."""
 
     model = Workspace
@@ -35,7 +36,7 @@ class WorkspaceListView(ListViewBase[Workspace]):
         return queryset
 
 
-class WorkspaceDetailView(DetailViewBase[Workspace]):
+class WorkspaceDetailView(BaseUIView, DetailViewBase[Workspace]):
     """Show a workspace detail."""
 
     model = Workspace
@@ -57,6 +58,14 @@ class WorkspaceDetailView(DetailViewBase[Workspace]):
             return Workspace.objects.all()
         else:
             return Workspace.objects.filter(public=True)
+
+    def get_workspace(self) -> Workspace:
+        """Return the current workspace."""
+        return self.object
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"Workspace {self.object.name}"
 
     def get_context_data(self, *args, **kwargs):
         """Return context for this view."""

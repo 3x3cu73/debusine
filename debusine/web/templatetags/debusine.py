@@ -7,11 +7,12 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Template tag library to render UI shortcuts."""
+"""Template tag library to render Debusine UI elements."""
 
 from django import template
 from django.db.models import Model
 
+from debusine.web.views.base import Widget
 from debusine.web.views.ui_shortcuts import UIShortcut
 
 register = template.Library()
@@ -27,6 +28,6 @@ def ui_shortcuts(obj: Model) -> list[UIShortcut]:
 
 
 @register.simple_tag(takes_context=True)
-def render_ui_shortcut(context, shortcut: UIShortcut) -> str:
-    """Render a UI shortcut."""
-    return shortcut.render(context)
+def widget(context, widget: Widget) -> str:
+    """Render a UI widget."""
+    return widget.render(context)

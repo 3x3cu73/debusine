@@ -1,11 +1,6 @@
 {% extends "web/_base_rightbar.html" %}
 {% load artifacts %}
-{% load ui_shortcuts %}
-{% block title %}Artifact {{ artifact_label }}{% endblock %}
-{% block content-right %}
-    {{ block.super }}
-    {% include "web/_artifact-sidebar.html" with artifact=artifact only %}
-{% endblock %}
+{% load debusine %}
 {% block content %}
     <h1 class="mb-4" title="{{ artifact.category }}">
         <span class="bi bi-{{ artifact|artifact_icon_name }}"></span>
@@ -38,7 +33,7 @@
                             <div class="btn-group btn-group-sm" role="toolbar" aria-label="Shortcuts">
                                 {% ui_shortcuts fileinartifact as shortcuts %}
                                 {% for shortcut in shortcuts %}
-                                    {% render_ui_shortcut shortcut %}
+                                    {% widget shortcut %}
                                 {% endfor %}
                             </div>
                         </td>
