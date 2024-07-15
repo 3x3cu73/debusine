@@ -22,17 +22,18 @@ from debusine.db.models import WorkRequest
 
 
 def _html_work_request_result(result: str) -> str:
-    if result == "success":
-        text_bg = "text-bg-success"
-        text = "Success"
-    elif result == "failure":
-        text_bg = "text-bg-warning"
-        text = "Failure"
-    elif result == "error":
-        text_bg = "text-bg-danger"
-        text = "Error"
-    else:
-        return ""
+    match result:
+        case "success":
+            text_bg = "text-bg-success"
+            text = "Success"
+        case "failure":
+            text_bg = "text-bg-warning"
+            text = "Failure"
+        case "error":
+            text_bg = "text-bg-danger"
+            text = "Error"
+        case _ as unreachable:
+            raise AssertionError(f"unsupported result {unreachable}")
 
     return f'<span class="badge {text_bg}">{text}</span>'
 

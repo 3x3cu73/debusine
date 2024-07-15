@@ -48,7 +48,7 @@ def widget(context, widget: Widget) -> str:
         logger.warning("widget %r failed to render", widget, exc_info=True)
         return format_html(
             "<span class='bg-danger text-white'>{ts} UTC: {widget}"
-            " failed to render",
+            " failed to render</span>",
             widget=widget.__class__.__name__,
             ts=datetime.utcnow().isoformat(),
         )
